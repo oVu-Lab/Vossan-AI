@@ -11,7 +11,7 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/domain/habits.test.ts src/domain/gamification.test.ts src/domain/goals.test.ts src/domain/nextAction.test.ts src/application/dataPortability.test.ts src/application/aiService.test.ts src/application/localRoutingService.test.ts src/application/calibrationService.test.ts src/application/personalContextAndActions.test.ts src/application/coachSafetyMatrix.test.ts src/server/ai/aiGovernance.test.ts",
+    "test": "tsx --test src/domain/habits.test.ts src/domain/gamification.test.ts src/domain/goals.test.ts src/domain/nextAction.test.ts src/application/dataPortability.test.ts src/application/aiService.test.ts src/application/localRoutingService.test.ts src/application/calibrationService.test.ts src/application/personalContextAndActions.test.ts src/application/coachSafetyMatrix.test.ts src/server/ai/aiGovernance.test.ts src/server/ai/planGenerationFallback.test.ts",
     "test:real-ai": "tsx --test scripts/real-gemini-e2e.test.ts",
     "test:architecture": "tsx scripts/verify-dsm.ts"
   },

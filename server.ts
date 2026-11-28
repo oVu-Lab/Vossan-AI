@@ -8,8 +8,10 @@ import {
   AIError,
   validateGeminiApiKeyFormat,
   type AICapabilityId,
+  type AIErrorCategory,
   type AIProviderType,
 } from './src/domain/aiContracts';
+import { classifyAIErrorCategory } from './src/domain/aiRouting';
 import {
   ServerCredentialVault,
   verifyMutationOrigin,
@@ -120,6 +122,42 @@ function sanitizeTurnId(raw: unknown): string | undefined {
   return /^[a-zA-Z0-9_-]+$/.test(trimmed) ? trimmed : undefined;
 }
 
+export interface AIGenerateDiagnosticEvent {
+  scope: 'ai_generate';
+  requestId: string;
+  route: '/api/ai/generate';
+  provider: AIProviderType;
+  capabilityId: AICapabilityId;
+  primaryModel?: string;
+  selectedModel?: string;
+  selectedFallbackModel?: string;
+  attemptNumber: number;
+  routedViaFallback: boolean;
+  status: number;
+  upstreamStatus?: number;
+  errorCode?: string;
+  errorCategory?: AIErrorCategory;
+  errorOrigin?: AIErrorOrigin;
+  fallbackReason?: string;
+  attemptDurationMs: number;
+  completionStatus: 'succeeded' | 'failed' | 'cancelled';
+}
+
+function defaultGenerateDiagnosticLogger(event: AIGenerateDiagnosticEvent): void {
+  const line = JSON.stringify(event);
+  if (event.completionStatus === 'succeeded') {
+    console.info(line);
+  } else {
+    console.warn(line);
+  }
+}
+
+function sanitizeShortToken(raw: unknown, maxLen = 80): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim().slice(0, maxLen);
+  return /^[a-zA-Z0-9._:-]+$/.test(trimmed) ? trimmed : undefined;
+}
+
 export function createAIApiRouter(deps?: {
   vault?: ServerCredentialVault;
   quotaManager?: GeminiQuotaManager;
@@ -127,18 +165,24 @@ export function createAIApiRouter(deps?: {
   createDecisionsClient?: (apiKey: string) => DecisionsClientLike;
   createGeminiClient?: (apiKey: string) => GeminiClientLike;
   streamTimeouts?: Partial<StreamTimeoutsConfig>;
+  generateTimeoutMs?: number;
+  complexGenerateTimeoutMs?: number;
   enablePreStreamPing?: boolean;
   onStreamDiagnostic?: (event: AIStreamDiagnosticEvent) => void;
+  onGenerateDiagnostic?: (event: AIGenerateDiagnosticEvent) => void;
 }) {
   const router = express.Router();
   const vault = deps?.vault ?? new ServerCredentialVault();
   const quotaManager = deps?.quotaManager ?? new GeminiQuotaManager();
   const customLimiter = deps?.customLimiter ?? new CustomProviderLimiter();
   const logStreamDiagnostic = deps?.onStreamDiagnostic ?? defaultStreamDiagnosticLogger;
+  const logGenerateDiagnostic = deps?.onGenerateDiagnostic ?? defaultGenerateDiagnosticLogger;
   const pipeline = new ServerAIProviderPipeline(quotaManager, customLimiter, {
     createDecisionsClient: deps?.createDecisionsClient,
     createGeminiClient: deps?.createGeminiClient,
     streamTimeouts: deps?.streamTimeouts,
+    generateTimeoutMs: deps?.generateTimeoutMs,
+    complexGenerateTimeoutMs: deps?.complexGenerateTimeoutMs,
     enablePreStreamPing: deps?.enablePreStreamPing,
   });
 
@@ -421,22 +465,44 @@ export function createAIApiRouter(deps?: {
 
   // Unified non-streaming generation (text, structured JSON, multimodal vision)
   router.post('/generate', async (req: Request, res: Response) => {
-    const requestId = createStreamId('gen');
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const requestId = sanitizeShortToken(body.requestId, 64) ?? createStreamId('gen');
     const startedAtMs = Date.now();
     res.setHeader('X-Meridian-Request-Id', requestId);
     const { state } = vault.ensureSession(req, res);
-    const body = (req.body ?? {}) as Record<string, unknown>;
     const capabilityId = resolveCapabilityId(body.capabilityId);
+    const routedViaFallback = Boolean(body.routedViaFallback);
+    const attemptNumber =
+      typeof body.attemptNumber === 'number' &&
+      Number.isInteger(body.attemptNumber) &&
+      body.attemptNumber >= 1 &&
+      body.attemptNumber <= 10
+        ? body.attemptNumber
+        : 1;
+    const primaryModel = sanitizeShortToken(body.primaryModel, 120);
+    const fallbackReason = sanitizeShortToken(body.fallbackReason, 64);
 
     if (typeof body.prompt !== 'string' || !body.prompt.trim()) {
-      res.status(400).json({ code: 'INVALID_INPUT', message: 'Prompt is required.', retryable: false, requestId });
+      res.status(400).json({
+        code: 'INVALID_INPUT',
+        message: 'Prompt is required.',
+        retryable: false,
+        errorOrigin: 'meridian_server',
+        requestId,
+      });
       return;
     }
 
     let requestedModel: string | undefined;
     if (body.selectedModel !== undefined && body.selectedModel !== null && body.selectedModel !== '') {
       if (typeof body.selectedModel !== 'string' || body.selectedModel.trim().length > 200) {
-        res.status(400).json({ code: 'INVALID_INPUT', message: 'Invalid model identifier.', retryable: false, requestId });
+        res.status(400).json({
+          code: 'INVALID_INPUT',
+          message: 'Invalid model identifier.',
+          retryable: false,
+          errorOrigin: 'meridian_server',
+          requestId,
+        });
         return;
       }
       requestedModel = body.selectedModel.trim();
@@ -451,6 +517,22 @@ export function createAIApiRouter(deps?: {
       return;
     }
 
+    const clientAbortController = new AbortController();
+    const markClientDisconnected = () => {
+      if (!clientAbortController.signal.aborted) {
+        clientAbortController.abort();
+      }
+    };
+    const onReqAborted = () => markClientDisconnected();
+    const onResClose = () => {
+      // In Node 16+, req 'close' fires as soon as request body is read; res 'close' with !writableEnded means real client disconnect
+      if (!res.writableEnded) {
+        markClientDisconnected();
+      }
+    };
+    req.on('aborted', onReqAborted);
+    res.on('close', onResClose);
+
     const geminiKey = vault.resolveEffectiveGeminiKey(state);
     try {
       const response = await pipeline.generate({
@@ -462,41 +544,58 @@ export function createAIApiRouter(deps?: {
         jsonMode: Boolean(body.jsonMode),
         image,
         requestedModel,
-        routedViaFallback: Boolean(body.routedViaFallback),
+        routedViaFallback,
+        signal: clientAbortController.signal,
       });
-      console.info(
-        JSON.stringify({
-          scope: 'ai_generate',
-          requestId,
-          route: '/api/ai/generate',
-          provider: state.provider,
-          capabilityId,
-          model: response.model,
-          routedViaFallback: Boolean(body.routedViaFallback),
-          status: 200,
-          totalDurationMs: Date.now() - startedAtMs,
-        }),
-      );
-      res.status(200).json(response);
+      logGenerateDiagnostic({
+        scope: 'ai_generate',
+        requestId,
+        route: '/api/ai/generate',
+        provider: state.provider,
+        capabilityId,
+        primaryModel: primaryModel ?? response.model,
+        selectedModel: response.model,
+        ...(routedViaFallback ? { selectedFallbackModel: response.model } : {}),
+        attemptNumber,
+        routedViaFallback,
+        status: 200,
+        ...(fallbackReason ? { fallbackReason } : {}),
+        attemptDurationMs: Date.now() - startedAtMs,
+        completionStatus: 'succeeded',
+      });
+      if (!res.writableEnded) {
+        res.status(200).json(response);
+      }
     } catch (err) {
       const norm = normalizeProviderError(err, state.provider, [geminiKey, state.customApiKey]);
-      console.warn(
-        JSON.stringify({
-          scope: 'ai_generate',
-          requestId,
-          route: '/api/ai/generate',
-          provider: state.provider,
-          capabilityId,
-          model: requestedModel,
-          routedViaFallback: Boolean(body.routedViaFallback),
-          status: norm.status,
-          upstreamStatus: norm.upstreamStatus,
-          errorCode: norm.code,
-          errorOrigin: norm.errorOrigin,
-          totalDurationMs: Date.now() - startedAtMs,
-        }),
-      );
-      res.status(norm.status).json({ ...norm, requestId });
+      const completionStatus =
+        norm.code === 'CANCELLED' || clientAbortController.signal.aborted ? 'cancelled' : 'failed';
+      logGenerateDiagnostic({
+        scope: 'ai_generate',
+        requestId,
+        route: '/api/ai/generate',
+        provider: state.provider,
+        capabilityId,
+        primaryModel: primaryModel ?? requestedModel,
+        selectedModel: requestedModel,
+        ...(routedViaFallback && requestedModel ? { selectedFallbackModel: requestedModel } : {}),
+        attemptNumber,
+        routedViaFallback,
+        status: norm.status,
+        ...(norm.upstreamStatus !== undefined ? { upstreamStatus: norm.upstreamStatus } : {}),
+        errorCode: norm.code,
+        errorCategory: classifyAIErrorCategory(norm.code, norm.message),
+        errorOrigin: norm.errorOrigin,
+        ...(fallbackReason ? { fallbackReason } : {}),
+        attemptDurationMs: Date.now() - startedAtMs,
+        completionStatus,
+      });
+      if (!res.writableEnded && !clientAbortController.signal.aborted) {
+        res.status(norm.status).json({ ...norm, requestId });
+      }
+    } finally {
+      req.off('aborted', onReqAborted);
+      res.off('close', onResClose);
     }
   });
 
