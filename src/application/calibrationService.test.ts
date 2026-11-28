@@ -526,7 +526,7 @@ describe('Calibration Conversation, Adaptive Routing, Revision & Refresh Persist
     assert.equal(started.promptVersion, CALIBRATION_PROMPT_VERSION);
     assert.equal(started.messages.length, 1);
     assert.equal(started.messages[0].content.includes(CALIBRATION_META_PREFIX), false);
-    assert.equal(decisionCalls.length, 1);
+    assert.equal(decisionCalls.length, 0);
     assert.equal(streamCalls[0].capabilityId, 'onboarding_calibration_chat');
 
     // Verify no API key field exists in persisted session state
@@ -885,5 +885,92 @@ describe('Daily Affirmation from AI Coach', () => {
     });
     assert.equal(fallback.source, 'local');
     assert.match(fallback.groundedIn, /Publish First Technical Essay/);
+  });
+
+  it('calibration skips Decision 1 on onboarding_calibration_chat, skips /api/ai/generate for unconfigured daily affirmation, and recovers cleanly from upstream 503 without duplicating user messages', async () => {
+    const repo = new InMemoryMeridianRepository();
+    let decisionCalls = 0;
+    let streamAttempts = 0;
+    let generateCalls = 0;
+
+    const provider: AIProvider = {
+      async getConfig() {
+        return {
+          provider: 'gemini',
+          gemini: { hasUserKey: false, hasServerDefaultKey: false, configured: false },
+          custom: { baseUrl: '', hasApiKey: false, selectedModel: '', discoveredModels: [], configured: false },
+        };
+      },
+      async saveConfig() {
+        throw new Error('not used');
+      },
+      async clearUserKey() {
+        throw new Error('not used');
+      },
+      async fetchCustomModels() {
+        return { supported: false, models: [], message: '' };
+      },
+      async testConnection() {
+        return { provider: 'gemini', configured: true, connected: true, status: 'connected', message: 'ok' };
+      },
+      async getQuotaStatus() {
+        return { provider: 'gemini', pacificDateKey: '2026-11-27', nextResetPacificIso: '', models: {} };
+      },
+      async classifyCoachTurn() {
+        decisionCalls += 1;
+        throw new Error('Decision 1 should not be called during Personal Calibration');
+      },
+      async generate() {
+        generateCalls += 1;
+        throw new AIError('UNCONFIGURED', 'Not configured', false);
+      },
+      async streamChat(req) {
+        streamAttempts += 1;
+        if (streamAttempts <= 3) {
+          throw new AIError('SERVICE_UNAVAILABLE', 'Gemini 503 overloaded', true);
+        }
+        const reply =
+          streamAttempts === 4
+            ? 'Welcome! What is one focus area you want to prioritize?\n[[CALIBRATION_META:{"topic":"goals","completed":[],"readyForReview":false}]]'
+            : 'Got it—what daily habit would support that goal?\n[[CALIBRATION_META:{"topic":"habits","completed":["personal_context"],"readyForReview":false}]]';
+        req.onDelta(reply);
+        return { text: reply, model: req.selectedModel ?? 'gemini-3.5-flash-lite', provider: 'gemini' };
+      },
+    };
+
+    const aiService = new AIService(provider, new LocalAIRoutingService());
+    const calService = new CalibrationService(repo, aiService);
+
+    // 1. Unconfigured daily affirmation must NOT fire /api/ai/generate (0 calls)
+    const snap = await repo.loadAll();
+    const localAff = await calService.getOrGenerateDailyAffirmation({
+      snapshot: snap,
+      todayKey: '2026-11-27',
+    });
+    assert.equal(localAff.source, 'local');
+    assert.equal(generateCalls, 0, 'Unconfigured provider must not fire /api/ai/generate');
+
+    // 2. Opening question fails with upstream 503 -> no fabricated question, 0 Decision 1 calls
+    const initial = createInitialCalibrationSession('Maya', 'direct');
+    await assert.rejects(
+      () => calService.startConversation({ session: initial }),
+      (err: unknown) => err instanceof AIError && err.code === 'SERVICE_UNAVAILABLE',
+    );
+    assert.equal(decisionCalls, 0, 'Calibration opening must skip Decision 1');
+
+    // 3. Retry opening question succeeds cleanly
+    const opened = await calService.retryPendingCoachReply({ session: initial });
+    assert.equal(opened.messages.length, 1);
+    assert.equal(opened.messages[0].role, 'assistant');
+    assert.equal(decisionCalls, 0);
+
+    // 4. User reply persists immediately and succeeds without Decision 1
+    const afterReply = await calService.sendUserReply({
+      session: opened,
+      userText: 'Build consistent morning deep work.',
+    });
+    assert.equal(afterReply.messages.filter((m) => m.role === 'user').length, 1);
+    assert.equal(afterReply.messages.length, 3);
+    assert.equal(decisionCalls, 0, 'Calibration replies must skip Decision 1');
   });
 });

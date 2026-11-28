@@ -889,6 +889,20 @@ export class CalibrationService implements CalibrationServicePort {
       if (cached) return cached;
     }
 
+    // Avoid firing doomed /api/ai/generate requests when no AI provider is configured yet
+    try {
+      const cfg = await this.aiService.getConfig();
+      const isConfigured =
+        cfg.provider === 'gemini' ? cfg.gemini.configured : cfg.custom.configured;
+      if (!isConfigured) {
+        const localFallback = pickLocalGroundedAffirmation(params.snapshot, todayKey);
+        await this.repository.saveDailyAffirmation(localFallback);
+        return localFallback;
+      }
+    } catch {
+      // If config lookup fails or is unmocked in unit tests, proceed to generateStructured and let its fallback handle errors
+    }
+
     const activeGoals = params.snapshot.goals
       .filter((g) => g.status === 'active')
       .slice(0, 3)

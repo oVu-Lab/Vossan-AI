@@ -660,7 +660,11 @@ export class AIService {
       }
     }
 
-    // Step 1-4: Build compact classification input & execute/deduplicate Decision 1
+    // Step 1-4: Build compact classification input & execute/deduplicate Decision 1.
+    // Personal Calibration (`onboarding_calibration_chat`) manages its own deterministic topic
+    // state machine and passes no `coachContext` to filter, so skipping Decision 1 avoids
+    // unnecessary latency and prevents misrouting into scarce complex-only Flash quota.
+    const skipDecision1 = capabilityId === 'onboarding_calibration_chat' && !params.coachContext;
     const latestTurn = params.messages[params.messages.length - 1];
     const classificationInput: AICoachClassificationRequest = params.coachContext
       ? buildDecisionClassificationInput({
@@ -694,10 +698,12 @@ export class AIService {
           hasAttachment: Boolean(params.hasAttachment),
         };
 
-    const { result: classification, fallbackReason } = await this.classifyCoachTurnWithCache(
-      classificationInput,
-      params.signal,
-    );
+    const { result: classification, fallbackReason } = skipDecision1
+      ? {
+          result: null,
+          fallbackReason: 'Decision 1 skipped for guided calibration turn.',
+        }
+      : await this.classifyCoachTurnWithCache(classificationInput, params.signal);
 
     if (params.signal?.aborted) {
       throw new AIError('CANCELLED', 'Request was cancelled.', false);

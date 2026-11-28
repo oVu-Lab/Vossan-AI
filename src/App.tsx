@@ -159,7 +159,7 @@ const AutostartHandler: React.FC = () => {
 };
 
 const RootRouter: React.FC = () => {
-  const { loading, error, refreshData } = useApp();
+  const { data, loading, error, refreshData } = useApp();
 
   if (loading) {
     return (
@@ -182,6 +182,15 @@ const RootRouter: React.FC = () => {
     );
   }
 
+  const isFreshFirstLaunch = Boolean(
+    data &&
+      !data.profile.onboardingCompleted &&
+      !data.calibrationSession?.pausedAt &&
+      data.habits.length === 0 &&
+      data.goals.length === 0 &&
+      data.tasks.length === 0,
+  );
+
   return (
     <BrowserRouter>
       <AutostartHandler />
@@ -193,7 +202,10 @@ const RootRouter: React.FC = () => {
 
           {/* Main Application Shell */}
           <Route element={<AppShell />}>
-            <Route path="/" element={<DashboardPage />} />
+            <Route
+              path="/"
+              element={isFreshFirstLaunch ? <Navigate to="/welcome" replace /> : <DashboardPage />}
+            />
             <Route path="/ai-setup" element={<AISetupPage />} />
             <Route path="/coach" element={<AICoachPage />} />
             <Route path="/planner" element={<DailyPlannerPage />} />

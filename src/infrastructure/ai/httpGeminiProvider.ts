@@ -66,7 +66,7 @@ export class HttpGeminiProvider implements AIProvider {
 
   constructor(options: HttpGeminiProviderOptions = {}) {
     this.baseUrl = (options.baseUrl ?? '').replace(/\/+$/, '');
-    this.streamTimeoutMs = options.streamTimeoutMs ?? APP_CONFIG.ai.requestTimeoutMs * 2;
+    this.streamTimeoutMs = options.streamTimeoutMs ?? 70_000;
     this.fetchImpl = options.fetchImpl ?? ((...args) => fetch(...args));
   }
 
@@ -86,7 +86,7 @@ export class HttpGeminiProvider implements AIProvider {
   }
 
   async saveConfig(input: AISaveConfigInput): Promise<AIConfigSnapshot> {
-    const res = await fetch('/api/ai/config', {
+    const res = await this.fetchImpl(this.url('/api/ai/config'), {
       method: 'POST',
       credentials: 'same-origin',
       headers: JSON_HEADERS,
@@ -99,7 +99,7 @@ export class HttpGeminiProvider implements AIProvider {
   }
 
   async clearUserKey(provider: AIProviderType): Promise<AIConfigSnapshot> {
-    const res = await fetch('/api/ai/config/key', {
+    const res = await this.fetchImpl(this.url('/api/ai/config/key'), {
       method: 'DELETE',
       credentials: 'same-origin',
       headers: JSON_HEADERS,
@@ -112,7 +112,7 @@ export class HttpGeminiProvider implements AIProvider {
   }
 
   async fetchCustomModels(input?: { baseUrl?: string; apiKey?: string }): Promise<CustomModelDiscoveryResult> {
-    const res = await fetch('/api/ai/custom/models', {
+    const res = await this.fetchImpl(this.url('/api/ai/custom/models'), {
       method: 'POST',
       credentials: 'same-origin',
       headers: JSON_HEADERS,
@@ -131,7 +131,7 @@ export class HttpGeminiProvider implements AIProvider {
     customApiKey?: string;
     customModel?: string;
   }): Promise<AIHealthStatus> {
-    const res = await fetch('/api/ai/test', {
+    const res = await this.fetchImpl(this.url('/api/ai/test'), {
       method: 'POST',
       credentials: 'same-origin',
       headers: JSON_HEADERS,
@@ -156,7 +156,7 @@ export class HttpGeminiProvider implements AIProvider {
   }
 
   async getQuotaStatus(): Promise<AIQuotaStatus> {
-    const res = await fetch('/api/ai/quota', {
+    const res = await this.fetchImpl(this.url('/api/ai/quota'), {
       method: 'GET',
       credentials: 'same-origin',
     });
@@ -173,7 +173,7 @@ export class HttpGeminiProvider implements AIProvider {
     request.signal?.addEventListener('abort', onExternalAbort);
 
     try {
-      const res = await fetch('/api/ai/decision', {
+      const res = await this.fetchImpl(this.url('/api/ai/decision'), {
         method: 'POST',
         credentials: 'same-origin',
         headers: JSON_HEADERS,
@@ -193,7 +193,7 @@ export class HttpGeminiProvider implements AIProvider {
       return (await res.json()) as AICoachClassificationResult;
     } catch (err) {
       if (err instanceof AIError) throw err;
-      if (err instanceof DOMException && err.name === 'AbortError') {
+      if (isAbortError(err)) {
         if (request.signal?.aborted) {
           throw new AIError('CANCELLED', 'Classification cancelled.', false);
         }
@@ -218,7 +218,7 @@ export class HttpGeminiProvider implements AIProvider {
     request.signal?.addEventListener('abort', onExternalAbort);
 
     try {
-      const res = await fetch('/api/ai/generate', {
+      const res = await this.fetchImpl(this.url('/api/ai/generate'), {
         method: 'POST',
         credentials: 'same-origin',
         headers: JSON_HEADERS,
@@ -249,7 +249,7 @@ export class HttpGeminiProvider implements AIProvider {
       };
     } catch (err) {
       if (err instanceof AIError) throw err;
-      if (err instanceof DOMException && err.name === 'AbortError') {
+      if (isAbortError(err)) {
         if (request.signal?.aborted) {
           throw new AIError('CANCELLED', 'Generation stopped by user.', false);
         }

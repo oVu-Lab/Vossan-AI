@@ -77,12 +77,27 @@ function isDailyQuotaErrorText(raw: string): boolean {
   return /per\s*day|daily|GenerateRequestsPerDay|RPD/i.test(raw);
 }
 
+export type AIErrorOrigin =
+  | 'meridian_server'
+  | 'gemini_upstream'
+  | 'custom_upstream'
+  | 'client';
+
 export interface NormalizedHttpError {
   status: number;
   code: AIErrorCode;
   message: string;
   retryable: boolean;
   retryAfterMs?: number;
+  errorOrigin: AIErrorOrigin;
+  upstreamStatus?: number;
+}
+
+function extractUpstreamHttpStatus(raw: string): number | undefined {
+  const match = raw.match(/\b(400|401|403|404|408|429|500|502|503|504)\b/);
+  if (!match) return undefined;
+  const parsed = Number.parseInt(match[1], 10);
+  return Number.isFinite(parsed) ? parsed : undefined;
 }
 
 export function normalizeProviderError(
@@ -90,10 +105,12 @@ export function normalizeProviderError(
   provider: 'gemini' | 'custom',
   activeSecrets: Array<string | undefined | null> = [],
 ): NormalizedHttpError {
+  const upstreamOrigin: AIErrorOrigin = provider === 'gemini' ? 'gemini_upstream' : 'custom_upstream';
+
   if (err instanceof AIError) {
     const statusMap: Record<AIErrorCode, number> = {
       OFFLINE: 503,
-      UNCONFIGURED: 503,
+      UNCONFIGURED: 412,
       AUTH_ERROR: 401,
       RATE_LIMITED: 429,
       QUOTA_EXHAUSTED: 429,
@@ -107,24 +124,37 @@ export function normalizeProviderError(
       INVALID_INPUT: 400,
       AI_ERROR: 500,
     };
+    const isServerLocal =
+      err.code === 'UNCONFIGURED' ||
+      err.code === 'INVALID_INPUT' ||
+      err.code === 'INVALID_ENDPOINT' ||
+      err.code === 'CAPABILITY_UNSUPPORTED' ||
+      err.code === 'OFFLINE';
+    const errorOrigin: AIErrorOrigin =
+      err.code === 'CANCELLED' ? 'client' : isServerLocal ? 'meridian_server' : upstreamOrigin;
     return {
       status: statusMap[err.code] ?? 500,
       code: err.code,
       message: redactSecrets(err.message, activeSecrets),
       retryable: err.retryable,
       retryAfterMs: err.retryAfterMs,
+      errorOrigin,
     };
   }
 
   const raw = redactSecrets(err instanceof Error ? err.message : String(err), activeSecrets);
   const providerLabel = provider === 'gemini' ? 'Gemini' : 'custom AI provider';
+  const upstreamStatus = extractUpstreamHttpStatus(raw);
 
   if (/API_KEY_INVALID|PERMISSION_DENIED|invalid_api_key|Incorrect API key|Unauthorized|401|403/i.test(raw)) {
+    const status = upstreamStatus === 403 || /PERMISSION_DENIED/i.test(raw) ? 403 : 401;
     return {
-      status: 401,
+      status,
       code: 'AUTH_ERROR',
       message: `Authentication failed for ${providerLabel}. Please verify your API key in AI Setup.`,
       retryable: false,
+      errorOrigin: upstreamOrigin,
+      upstreamStatus: upstreamStatus ?? status,
     };
   }
   if (/RESOURCE_EXHAUSTED|429|rate.?limit|quota/i.test(raw)) {
@@ -136,6 +166,8 @@ export function normalizeProviderError(
         ? `${providerLabel} daily quota has been reached. Please try again after the daily reset.`
         : `${providerLabel} rate limit reached. Please wait a moment before trying again.`,
       retryable: !daily,
+      errorOrigin: upstreamOrigin,
+      upstreamStatus: upstreamStatus ?? 429,
     };
   }
   if (/NOT_FOUND|model_not_found|does not exist|404/i.test(raw)) {
@@ -144,6 +176,8 @@ export function normalizeProviderError(
       code: 'MODEL_UNAVAILABLE',
       message: `The requested ${providerLabel} model is unavailable or not supported by this key.`,
       retryable: false,
+      errorOrigin: upstreamOrigin,
+      upstreamStatus: upstreamStatus ?? 404,
     };
   }
   if (/timeout|timed out|ETIMEDOUT|AbortError/i.test(raw)) {
@@ -152,6 +186,8 @@ export function normalizeProviderError(
       code: 'TIMEOUT',
       message: `${providerLabel} took too long to respond. Please try again.`,
       retryable: true,
+      errorOrigin: upstreamOrigin,
+      upstreamStatus: upstreamStatus ?? 504,
     };
   }
   if (/503|UNAVAILABLE|overloaded/i.test(raw)) {
@@ -160,6 +196,8 @@ export function normalizeProviderError(
       code: 'SERVICE_UNAVAILABLE',
       message: `${providerLabel} is temporarily busy or unreachable. Please try again shortly.`,
       retryable: true,
+      errorOrigin: upstreamOrigin,
+      upstreamStatus: upstreamStatus ?? 503,
     };
   }
   if (/fetch failed|ENOTFOUND|ECONNREFUSED|ECONNRESET|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|UND_ERR_|socket hang up|network/i.test(raw)) {
@@ -168,14 +206,18 @@ export function normalizeProviderError(
       code: 'SERVICE_UNAVAILABLE',
       message: `Unable to reach ${providerLabel} over the network. Check network connectivity and try again.`,
       retryable: true,
+      errorOrigin: upstreamOrigin,
+      upstreamStatus,
     };
   }
 
   return {
-    status: 500,
+    status: upstreamStatus && upstreamStatus >= 400 ? upstreamStatus : 500,
     code: 'AI_ERROR',
     message: `Unable to complete the ${providerLabel} request right now. Please try again.`,
     retryable: true,
+    errorOrigin: upstreamOrigin,
+    upstreamStatus,
   };
 }
 
@@ -692,12 +734,14 @@ export interface ServerAIProviderPipelineOptions {
   createDecisionsClient?: (apiKey: string) => DecisionsClientLike;
   createGeminiClient?: (apiKey: string) => GeminiClientLike;
   streamTimeouts?: Partial<StreamTimeoutsConfig>;
+  enablePreStreamPing?: boolean;
 }
 
 export class ServerAIProviderPipeline {
   private readonly createDecisionsClientFn: (apiKey: string) => DecisionsClientLike;
   private readonly createGeminiClientFn: (apiKey: string) => GeminiClientLike;
   private readonly streamTimeouts: Required<StreamTimeoutsConfig>;
+  private readonly enablePreStreamPing: boolean;
 
   constructor(
     public readonly geminiQuota: GeminiQuotaManager,
@@ -707,6 +751,8 @@ export class ServerAIProviderPipeline {
     this.createDecisionsClientFn = options.createDecisionsClient ?? createGeminiDecisionsClient;
     this.createGeminiClientFn = options.createGeminiClient ?? createGeminiClient;
     this.streamTimeouts = resolveStreamTimeouts(options.streamTimeouts);
+    this.enablePreStreamPing =
+      options.enablePreStreamPing ?? process.env.MERIDIAN_GEMINI_STREAM_PRE_PING === 'true';
   }
 
   /* ------------------------------------------------------------------------ */
@@ -1531,108 +1577,111 @@ export class ServerAIProviderPipeline {
     }
 
     const ai = this.createGeminiClientFn(params.apiKey);
-
-    // Lightweight pre-stream Gemini ping to verify API key authentication and network
-    // connectivity before opening the main stream, allowing clean error differentiation.
-    const pingModelId = this.geminiQuota.getTestConnectionModelId() ?? lease.modelId;
-    const pingModelConfig = this.geminiQuota.getModelConfig(pingModelId) ?? lease.modelConfig;
     const { pingTimeoutMs, firstEventTimeoutMs, totalTimeoutMs } = this.streamTimeouts;
-    const pingController = new AbortController();
-    let pingAbortReason: 'client' | 'ping_timeout' | null = null;
-    const triggerPingAbort = (reason: 'client' | 'ping_timeout') => {
-      if (!pingAbortReason) pingAbortReason = reason;
-      if (!pingController.signal.aborted) pingController.abort();
-    };
-    const onPingExternalAbort = () => triggerPingAbort('client');
-    params.signal?.addEventListener('abort', onPingExternalAbort, { once: true });
-    const pingTimer = setTimeout(() => triggerPingAbort('ping_timeout'), pingTimeoutMs);
-    const racePingWithAbort = createAbortRace(pingController.signal);
-    const pingStartedAt = Date.now();
 
-    params.callbacks?.onUpstreamPingStart?.({
-      provider: 'gemini',
-      pingModel: pingModelId,
-      targetModel: lease.modelId,
-    });
-
-    try {
-      const pingConfig: Record<string, unknown> = {
-        abortSignal: pingController.signal,
+    // Optional pre-stream Gemini ping (disabled by default to avoid duplicate untracked
+    // upstream requests per stream turn and prevent ping-model contention from blocking
+    // healthy target models). Enable via `enablePreStreamPing` or MERIDIAN_GEMINI_STREAM_PRE_PING=true.
+    if (this.enablePreStreamPing) {
+      const pingModelId = this.geminiQuota.getTestConnectionModelId() ?? lease.modelId;
+      const pingModelConfig = this.geminiQuota.getModelConfig(pingModelId) ?? lease.modelConfig;
+      const pingController = new AbortController();
+      let pingAbortReason: 'client' | 'ping_timeout' | null = null;
+      const triggerPingAbort = (reason: 'client' | 'ping_timeout') => {
+        if (!pingAbortReason) pingAbortReason = reason;
+        if (!pingController.signal.aborted) pingController.abort();
       };
-      if (pingModelConfig.supportsMinimalThinking) {
-        pingConfig.thinkingConfig = { thinkingLevel: ThinkingLevel.MINIMAL };
-      } else if (pingModelConfig.supportsThinkingLevel) {
-        pingConfig.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
-      }
+      const onPingExternalAbort = () => triggerPingAbort('client');
+      params.signal?.addEventListener('abort', onPingExternalAbort, { once: true });
+      const pingTimer = setTimeout(() => triggerPingAbort('ping_timeout'), pingTimeoutMs);
+      const racePingWithAbort = createAbortRace(pingController.signal);
+      const pingStartedAt = Date.now();
 
-      await racePingWithAbort(
-        ai.models.generateContent({
-          model: pingModelId,
-          contents: 'Respond with the single word: ok',
-          config: pingConfig,
-        }),
-      );
-
-      if (pingAbortReason === 'client' || params.isAborted() || params.signal?.aborted) {
-        throw new AIError('CANCELLED', 'Stream cancelled by client.', false);
-      }
-
-      params.callbacks?.onUpstreamPingSuccess?.({
+      params.callbacks?.onUpstreamPingStart?.({
         provider: 'gemini',
         pingModel: pingModelId,
         targetModel: lease.modelId,
-        pingLatencyMs: Date.now() - pingStartedAt,
       });
-    } catch (pingErr) {
-      lease.releaseOnAbortedDispatch();
-      const pingLatencyMs = Date.now() - pingStartedAt;
 
-      if (pingAbortReason === 'client' || params.isAborted() || params.signal?.aborted) {
-        params.callbacks?.onUpstreamPingFailure?.({
-          provider: 'gemini',
-          pingModel: pingModelId,
-          targetModel: lease.modelId,
-          pingLatencyMs,
-          errorCode: 'CANCELLED',
-          errorCategory: 'cancelled',
-          status: 499,
-        });
-        throw new AIError('CANCELLED', 'Stream cancelled by client.', false);
-      }
+      try {
+        const pingConfig: Record<string, unknown> = {
+          abortSignal: pingController.signal,
+        };
+        if (pingModelConfig.supportsMinimalThinking) {
+          pingConfig.thinkingConfig = { thinkingLevel: ThinkingLevel.MINIMAL };
+        } else if (pingModelConfig.supportsThinkingLevel) {
+          pingConfig.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
+        }
 
-      if (pingAbortReason === 'ping_timeout') {
-        params.callbacks?.onUpstreamPingFailure?.({
-          provider: 'gemini',
-          pingModel: pingModelId,
-          targetModel: lease.modelId,
-          pingLatencyMs,
-          errorCode: 'TIMEOUT',
-          errorCategory: 'timeout',
-          status: 504,
-        });
-        throw new AIError(
-          'TIMEOUT',
-          `Gemini connection ping timed out after ${Math.max(1, Math.round(pingTimeoutMs / 1000))}s before starting stream. Check network connectivity and try again.`,
-          true,
+        await racePingWithAbort(
+          ai.models.generateContent({
+            model: pingModelId,
+            contents: 'Respond with the single word: ok',
+            config: pingConfig,
+          }),
         );
-      }
 
-      const rawPingErr = pingErr instanceof Error ? pingErr.message : String(pingErr);
-      const normPing = normalizeProviderError(pingErr, 'gemini', [params.apiKey]);
-      const category = classifyUpstreamErrorCategory(normPing.code, rawPingErr);
-      params.callbacks?.onUpstreamPingFailure?.({
-        provider: 'gemini',
-        pingModel: pingModelId,
-        targetModel: lease.modelId,
-        pingLatencyMs,
-        errorCode: normPing.code,
-        errorCategory: category,
-        status: normPing.status,
-      });
-      throw new AIError(normPing.code, normPing.message, normPing.retryable, normPing.retryAfterMs);
-    } finally {
-      clearTimeout(pingTimer);
-      params.signal?.removeEventListener('abort', onPingExternalAbort);
+        if (pingAbortReason === 'client' || params.isAborted() || params.signal?.aborted) {
+          throw new AIError('CANCELLED', 'Stream cancelled by client.', false);
+        }
+
+        params.callbacks?.onUpstreamPingSuccess?.({
+          provider: 'gemini',
+          pingModel: pingModelId,
+          targetModel: lease.modelId,
+          pingLatencyMs: Date.now() - pingStartedAt,
+        });
+      } catch (pingErr) {
+        lease.releaseOnAbortedDispatch();
+        const pingLatencyMs = Date.now() - pingStartedAt;
+
+        if (pingAbortReason === 'client' || params.isAborted() || params.signal?.aborted) {
+          params.callbacks?.onUpstreamPingFailure?.({
+            provider: 'gemini',
+            pingModel: pingModelId,
+            targetModel: lease.modelId,
+            pingLatencyMs,
+            errorCode: 'CANCELLED',
+            errorCategory: 'cancelled',
+            status: 499,
+          });
+          throw new AIError('CANCELLED', 'Stream cancelled by client.', false);
+        }
+
+        if (pingAbortReason === 'ping_timeout') {
+          params.callbacks?.onUpstreamPingFailure?.({
+            provider: 'gemini',
+            pingModel: pingModelId,
+            targetModel: lease.modelId,
+            pingLatencyMs,
+            errorCode: 'TIMEOUT',
+            errorCategory: 'timeout',
+            status: 504,
+          });
+          throw new AIError(
+            'TIMEOUT',
+            `Gemini connection ping timed out after ${Math.max(1, Math.round(pingTimeoutMs / 1000))}s before starting stream. Check network connectivity and try again.`,
+            true,
+          );
+        }
+
+        const rawPingErr = pingErr instanceof Error ? pingErr.message : String(pingErr);
+        const normPing = normalizeProviderError(pingErr, 'gemini', [params.apiKey]);
+        const category = classifyUpstreamErrorCategory(normPing.code, rawPingErr);
+        params.callbacks?.onUpstreamPingFailure?.({
+          provider: 'gemini',
+          pingModel: pingModelId,
+          targetModel: lease.modelId,
+          pingLatencyMs,
+          errorCode: normPing.code,
+          errorCategory: category,
+          status: normPing.status,
+        });
+        throw new AIError(normPing.code, normPing.message, normPing.retryable, normPing.retryAfterMs);
+      } finally {
+        clearTimeout(pingTimer);
+        params.signal?.removeEventListener('abort', onPingExternalAbort);
+      }
     }
 
     const streamController = new AbortController();
@@ -1680,6 +1729,17 @@ export class ServerAIProviderPipeline {
       if (params.systemInstruction.trim()) {
         streamConfig.systemInstruction = params.systemInstruction.trim();
       }
+      // Configure explicit, model-safe thinking level for interactive streaming so
+      // Gemini 3.x Flash models do not stall in default medium/high thinking before
+      // emitting the first visible text token.
+      const isLatencySensitiveDialogue =
+        params.capabilityId === 'onboarding_calibration_chat' ||
+        params.capabilityId === 'social_roleplay_turn';
+      if (isLatencySensitiveDialogue && lease.modelConfig.supportsMinimalThinking) {
+        streamConfig.thinkingConfig = { thinkingLevel: ThinkingLevel.MINIMAL };
+      } else if (lease.modelConfig.supportsThinkingLevel) {
+        streamConfig.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
+      }
 
       params.callbacks?.onUpstreamStart?.({
         provider: 'gemini',
@@ -1711,16 +1771,6 @@ export class ServerAIProviderPipeline {
         if (step.done) break;
 
         const chunk = step.value;
-        if (!firstEventSeen) {
-          firstEventSeen = true;
-          clearTimeout(firstEventTimer);
-          params.callbacks?.onUpstreamFirstEvent?.({
-            provider: 'gemini',
-            model: lease.modelId,
-            elapsedMs: Date.now() - start,
-          });
-        }
-
         if (params.isAborted() || streamController.signal.aborted) {
           if (!abortReason && params.isAborted()) {
             abortReason = 'client';
@@ -1730,6 +1780,17 @@ export class ServerAIProviderPipeline {
 
         const delta = chunk?.text ?? '';
         if (delta) {
+          // Only clear first-event timeout once visible text actually arrives
+          // (ignore empty/thought-only chunks so the client cannot hang on Thinking...).
+          if (!firstEventSeen) {
+            firstEventSeen = true;
+            clearTimeout(firstEventTimer);
+            params.callbacks?.onUpstreamFirstEvent?.({
+              provider: 'gemini',
+              model: lease.modelId,
+              elapsedMs: Date.now() - start,
+            });
+          }
           chunkCount += 1;
           fullText += delta;
           params.onDelta(delta);
@@ -1757,6 +1818,13 @@ export class ServerAIProviderPipeline {
         throw new AIError(
           'TIMEOUT',
           `Gemini (${lease.modelConfig.displayName}) stream exceeded the ${Math.max(1, Math.round(totalTimeoutMs / 1000))}s limit. Please try again.`,
+          true,
+        );
+      }
+      if (!fullText.trim()) {
+        throw new AIError(
+          'INVALID_RESPONSE',
+          `Gemini (${lease.modelConfig.displayName}) closed the stream without generating text. Please try again.`,
           true,
         );
       }

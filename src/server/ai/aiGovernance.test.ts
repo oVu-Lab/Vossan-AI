@@ -947,21 +947,23 @@ test('Express POST /api/ai/chat/stream forwards multi-chunk SSE events cleanly a
     assert.ok(doneFrame, 'Must emit done SSE event');
     assert.equal(doneFrame?.model, GEMINI_MODEL_POOL[0].id);
 
-    // Verify full structured diagnostic lifecycle and ZERO secret/content leakage
+    // Verify full structured diagnostic lifecycle, correlation IDs, zero redundant ping, and ZERO secret/content leakage
     const stages = diagnostics.map((d) => d.stage);
     assert.ok(stages.includes('route_entry'));
     assert.ok(stages.includes('sse_headers_sent'));
-    assert.ok(stages.includes('upstream_ping_started'));
-    assert.ok(stages.includes('upstream_ping_succeeded'));
+    assert.equal(stages.includes('upstream_ping_started'), false, 'Default stream must not fire a redundant pre-stream ping');
     assert.ok(stages.includes('upstream_request_started'));
     assert.ok(stages.includes('upstream_first_event'));
     assert.ok(stages.includes('sse_event_forwarded'));
     assert.ok(stages.includes('upstream_stream_completed'));
     assert.ok(stages.includes('client_stream_closed'));
-    assert.ok(
-      stages.indexOf('upstream_ping_succeeded') < stages.indexOf('upstream_request_started'),
-      'Pre-stream ping must complete before opening the main stream',
-    );
+    assert.ok(okRes.headers.get('x-meridian-request-id'));
+    const closedEvent = diagnostics.find((d) => d.stage === 'client_stream_closed');
+    assert.equal(closedEvent?.route, '/api/ai/chat/stream');
+    assert.equal(closedEvent?.completionStatus, 'completed');
+    assert.ok(typeof closedEvent?.timeToFirstUpstreamEventMs === 'number');
+    assert.ok(typeof closedEvent?.timeToFirstSseEventMs === 'number');
+    assert.ok((closedEvent?.eventsForwarded ?? 0) >= 3);
     const serializedLogs = JSON.stringify(diagnostics);
     assert.equal(serializedLogs.includes(fakeApiKey), false, 'Diagnostics must never log API keys');
     assert.equal(serializedLogs.includes(cookie), false, 'Diagnostics must never log session cookies');
@@ -1189,6 +1191,7 @@ test('POST /api/ai/chat/stream executes pre-stream Gemini connection ping and di
   app.use(express.json());
   const { router } = createAIApiRouter({
     quotaManager,
+    enablePreStreamPing: true,
     streamTimeouts: {
       pingTimeoutMs: 100,
       firstEventTimeoutMs: 250,
@@ -1338,6 +1341,158 @@ test('POST /api/ai/chat/stream executes pre-stream Gemini connection ping and di
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
+});
+
+test('ServerAIProviderPipeline separates UNCONFIGURED (412) from upstream 503/429/401/403/404, sets model-safe thinkingConfig on streams, ignores empty thought chunks for first-event timeout, and rejects empty streams', async () => {
+  const { normalizeProviderError } = await import('./providerPipeline');
+
+  // 1. UNCONFIGURED is meridian_server 412 (never masquerading as upstream 503)
+  const uncfg = normalizeProviderError(new AIError('UNCONFIGURED', 'No key', false), 'gemini');
+  assert.equal(uncfg.status, 412);
+  assert.equal(uncfg.errorOrigin, 'meridian_server');
+
+  // 2. Upstream errors preserve exact status & gemini_upstream origin
+  const up503 = normalizeProviderError(new Error('503 UNAVAILABLE overloaded'), 'gemini');
+  assert.equal(up503.status, 503);
+  assert.equal(up503.upstreamStatus, 503);
+  assert.equal(up503.errorOrigin, 'gemini_upstream');
+
+  const up429 = normalizeProviderError(new Error('429 RESOURCE_EXHAUSTED rate limit'), 'gemini');
+  assert.equal(up429.status, 429);
+  assert.equal(up429.upstreamStatus, 429);
+  assert.equal(up429.errorOrigin, 'gemini_upstream');
+
+  const up403 = normalizeProviderError(new Error('403 PERMISSION_DENIED'), 'gemini');
+  assert.equal(up403.status, 403);
+  assert.equal(up403.code, 'AUTH_ERROR');
+  assert.equal(up403.upstreamStatus, 403);
+
+  const up404 = normalizeProviderError(new Error('404 NOT_FOUND model does not exist'), 'gemini');
+  assert.equal(up404.status, 404);
+  assert.equal(up404.code, 'MODEL_UNAVAILABLE');
+  assert.equal(up404.upstreamStatus, 404);
+
+  // 3. Direct stream tests (no port binding required): thinkingConfig, zero duplicate generateContent calls, empty-thought-chunk timeout, empty stream error
+  const capturedConfigs: Array<{ model: unknown; config: Record<string, unknown> }> = [];
+  let generateContentCalls = 0;
+  let streamBehavior: 'ok' | 'empty_chunks_then_hang' | 'empty_done' = 'ok';
+
+  const qm = new GeminiQuotaManager({ env: {} });
+  const pipeline = new ServerAIProviderPipeline(qm, new CustomProviderLimiter(), {
+    streamTimeouts: { firstEventTimeoutMs: 80, totalTimeoutMs: 300 },
+    createGeminiClient: () => ({
+      models: {
+        async generateContent() {
+          generateContentCalls += 1;
+          return { text: 'ok' };
+        },
+        async generateContentStream(params) {
+          capturedConfigs.push({
+            model: params.model,
+            config: (params.config ?? {}) as Record<string, unknown>,
+          });
+          if (streamBehavior === 'empty_chunks_then_hang') {
+            return {
+              async *[Symbol.asyncIterator]() {
+                yield { text: '' };
+                yield { text: undefined };
+                await new Promise<void>(() => {});
+              },
+            };
+          }
+          if (streamBehavior === 'empty_done') {
+            return {
+              async *[Symbol.asyncIterator]() {
+                yield { text: '' };
+              },
+            };
+          }
+          return {
+            async *[Symbol.asyncIterator]() {
+              yield { text: 'Welcome! What is one focus area?' };
+            },
+          };
+        },
+      },
+    }),
+  });
+
+  const session = {
+    provider: 'gemini' as const,
+    customBaseUrl: '',
+    customModel: '',
+    discoveredModels: [],
+    updatedAt: Date.now(),
+  };
+
+  // Flash model (gemini-3.8-flash) gets LOW thinkingLevel on calibration chat, 0 duplicate ping calls
+  await pipeline.streamChat({
+    session,
+    geminiApiKey: 'AIzaSyTestKey1234567890',
+    capabilityId: 'onboarding_calibration_chat',
+    systemInstruction: 'Calibration prompt',
+    messages: [{ role: 'user', content: 'Hi' }],
+    requestedModel: 'gemini-3.8-flash',
+    isAborted: () => false,
+    onDelta: () => {},
+  });
+  assert.equal(generateContentCalls, 0, 'Default stream must not call generateContent for pre-stream ping');
+  assert.equal(
+    (capturedConfigs[0]?.config.thinkingConfig as { thinkingLevel?: string } | undefined)?.thinkingLevel,
+    'LOW',
+  );
+
+  // Flash Lite model (gemini-3.5-flash-lite) gets MINIMAL thinkingLevel on calibration chat
+  await pipeline.streamChat({
+    session,
+    geminiApiKey: 'AIzaSyTestKey1234567890',
+    capabilityId: 'onboarding_calibration_chat',
+    systemInstruction: 'Calibration prompt',
+    messages: [{ role: 'user', content: 'Hi' }],
+    requestedModel: 'gemini-3.5-flash-lite',
+    isAborted: () => false,
+    onDelta: () => {},
+  });
+  assert.equal(
+    (capturedConfigs[1]?.config.thinkingConfig as { thinkingLevel?: string } | undefined)?.thinkingLevel,
+    'MINIMAL',
+  );
+
+  // Empty/thought-only chunks followed by stall must still trigger first-event TIMEOUT (never hang until total timeout)
+  streamBehavior = 'empty_chunks_then_hang';
+  const t0 = Date.now();
+  await assert.rejects(
+    () =>
+      pipeline.streamChat({
+        session,
+        geminiApiKey: 'AIzaSyTestKey1234567890',
+        capabilityId: 'onboarding_calibration_chat',
+        systemInstruction: 'Calibration prompt',
+        messages: [{ role: 'user', content: 'Hi' }],
+        requestedModel: 'gemini-3.6-flash',
+        isAborted: () => false,
+        onDelta: () => {},
+      }),
+    (err: unknown) => err instanceof AIError && err.code === 'TIMEOUT',
+  );
+  assert.ok(Date.now() - t0 < 250, 'Empty thought chunks must not disable firstEventTimeoutMs');
+
+  // Upstream stream closing with 0 visible text throws INVALID_RESPONSE (never silent empty done)
+  streamBehavior = 'empty_done';
+  await assert.rejects(
+    () =>
+      pipeline.streamChat({
+        session,
+        geminiApiKey: 'AIzaSyTestKey1234567890',
+        capabilityId: 'onboarding_calibration_chat',
+        systemInstruction: 'Calibration prompt',
+        messages: [{ role: 'user', content: 'Hi' }],
+        requestedModel: 'gemini-3.1-flash-lite',
+        isAborted: () => false,
+        onDelta: () => {},
+      }),
+    (err: unknown) => err instanceof AIError && err.code === 'INVALID_RESPONSE',
+  );
 });
 
 

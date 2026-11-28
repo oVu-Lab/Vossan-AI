@@ -22,6 +22,7 @@ import {
   normalizeProviderError,
   ServerAIProviderPipeline,
   validateImageAttachment,
+  type AIErrorOrigin,
   type DecisionsClientLike,
   type GeminiClientLike,
   type StreamErrorCategory,
@@ -50,7 +51,10 @@ export type AIStreamDiagnosticStage =
   | 'stream_timeout';
 
 export interface AIStreamDiagnosticEvent {
+  requestId: string;
   streamId: string;
+  route: string;
+  calibrationTurnId?: string;
   stage: AIStreamDiagnosticStage;
   timestamp: string;
   elapsedMs: number;
@@ -58,16 +62,24 @@ export interface AIStreamDiagnosticEvent {
   capabilityId: AICapabilityId;
   phase?: 'ping' | 'stream';
   model?: string;
+  routedViaFallback?: boolean;
   pingModel?: string;
   pingLatencyMs?: number;
+  timeToFirstUpstreamEventMs?: number;
+  timeToFirstSseEventMs?: number;
+  eventsForwarded?: number;
+  totalDurationMs?: number;
   eventType?: 'delta' | 'done' | 'error';
   eventIndex?: number;
   chunkChars?: number;
   totalChars?: number;
   reason?: string;
+  completionStatus?: 'completed' | 'error' | 'timeout' | 'cancelled';
   errorCode?: string;
+  errorOrigin?: AIErrorOrigin;
   errorCategory?: StreamErrorCategory;
   status?: number;
+  upstreamStatus?: number;
 }
 
 function defaultStreamDiagnosticLogger(event: AIStreamDiagnosticEvent): void {
@@ -84,9 +96,9 @@ function defaultStreamDiagnosticLogger(event: AIStreamDiagnosticEvent): void {
 }
 
 let streamCounter = 0;
-function createStreamId(): string {
+function createStreamId(prefix = 'stream'): string {
   streamCounter += 1;
-  return `stream-${Date.now().toString(36)}-${streamCounter}`;
+  return `${prefix}-${Date.now().toString(36)}-${streamCounter}`;
 }
 
 function resolveCapabilityId(raw: unknown): AICapabilityId {
@@ -101,6 +113,12 @@ function parseProvider(raw: unknown): AIProviderType | null {
   return null;
 }
 
+function sanitizeTurnId(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim().slice(0, 64);
+  return /^[a-zA-Z0-9_-]+$/.test(trimmed) ? trimmed : undefined;
+}
+
 export function createAIApiRouter(deps?: {
   vault?: ServerCredentialVault;
   quotaManager?: GeminiQuotaManager;
@@ -108,6 +126,7 @@ export function createAIApiRouter(deps?: {
   createDecisionsClient?: (apiKey: string) => DecisionsClientLike;
   createGeminiClient?: (apiKey: string) => GeminiClientLike;
   streamTimeouts?: Partial<StreamTimeoutsConfig>;
+  enablePreStreamPing?: boolean;
   onStreamDiagnostic?: (event: AIStreamDiagnosticEvent) => void;
 }) {
   const router = express.Router();
@@ -119,6 +138,7 @@ export function createAIApiRouter(deps?: {
     createDecisionsClient: deps?.createDecisionsClient,
     createGeminiClient: deps?.createGeminiClient,
     streamTimeouts: deps?.streamTimeouts,
+    enablePreStreamPing: deps?.enablePreStreamPing,
   });
 
   // Never cache AI responses or config endpoints
@@ -389,19 +409,22 @@ export function createAIApiRouter(deps?: {
 
   // Unified non-streaming generation (text, structured JSON, multimodal vision)
   router.post('/generate', async (req: Request, res: Response) => {
+    const requestId = createStreamId('gen');
+    const startedAtMs = Date.now();
+    res.setHeader('X-Meridian-Request-Id', requestId);
     const { state } = vault.ensureSession(req, res);
     const body = (req.body ?? {}) as Record<string, unknown>;
     const capabilityId = resolveCapabilityId(body.capabilityId);
 
     if (typeof body.prompt !== 'string' || !body.prompt.trim()) {
-      res.status(400).json({ code: 'INVALID_INPUT', message: 'Prompt is required.', retryable: false });
+      res.status(400).json({ code: 'INVALID_INPUT', message: 'Prompt is required.', retryable: false, requestId });
       return;
     }
 
     let requestedModel: string | undefined;
     if (body.selectedModel !== undefined && body.selectedModel !== null && body.selectedModel !== '') {
       if (typeof body.selectedModel !== 'string' || body.selectedModel.trim().length > 200) {
-        res.status(400).json({ code: 'INVALID_INPUT', message: 'Invalid model identifier.', retryable: false });
+        res.status(400).json({ code: 'INVALID_INPUT', message: 'Invalid model identifier.', retryable: false, requestId });
         return;
       }
       requestedModel = body.selectedModel.trim();
@@ -412,7 +435,7 @@ export function createAIApiRouter(deps?: {
       image = validateImageAttachment(body.image);
     } catch (err) {
       const norm = normalizeProviderError(err, state.provider);
-      res.status(norm.status).json(norm);
+      res.status(norm.status).json({ ...norm, requestId });
       return;
     }
 
@@ -429,32 +452,73 @@ export function createAIApiRouter(deps?: {
         requestedModel,
         routedViaFallback: Boolean(body.routedViaFallback),
       });
+      console.info(
+        JSON.stringify({
+          scope: 'ai_generate',
+          requestId,
+          route: '/api/ai/generate',
+          provider: state.provider,
+          capabilityId,
+          model: response.model,
+          routedViaFallback: Boolean(body.routedViaFallback),
+          status: 200,
+          totalDurationMs: Date.now() - startedAtMs,
+        }),
+      );
       res.status(200).json(response);
     } catch (err) {
       const norm = normalizeProviderError(err, state.provider, [geminiKey, state.customApiKey]);
-      res.status(norm.status).json(norm);
+      console.warn(
+        JSON.stringify({
+          scope: 'ai_generate',
+          requestId,
+          route: '/api/ai/generate',
+          provider: state.provider,
+          capabilityId,
+          model: requestedModel,
+          routedViaFallback: Boolean(body.routedViaFallback),
+          status: norm.status,
+          upstreamStatus: norm.upstreamStatus,
+          errorCode: norm.code,
+          errorOrigin: norm.errorOrigin,
+          totalDurationMs: Date.now() - startedAtMs,
+        }),
+      );
+      res.status(norm.status).json({ ...norm, requestId });
     }
   });
 
   // Unified streaming SSE endpoint (AI Coach, Calibration & Social Practice)
   router.post('/chat/stream', async (req: Request, res: Response) => {
-    const streamId = createStreamId();
+    const streamId = createStreamId('stream');
     const startedAtMs = Date.now();
+    res.setHeader('X-Meridian-Request-Id', streamId);
     const { state } = vault.ensureSession(req, res);
     const body = (req.body ?? {}) as Record<string, unknown>;
     const capabilityId = resolveCapabilityId(body.capabilityId);
+    const calibrationTurnId = sanitizeTurnId(req.header('x-meridian-turn-id') ?? body.turnId);
+    const routedViaFallback = Boolean(body.routedViaFallback);
 
     const emitDiagnostic = (
       stage: AIStreamDiagnosticStage,
-      extra?: Partial<Omit<AIStreamDiagnosticEvent, 'streamId' | 'stage' | 'timestamp' | 'elapsedMs' | 'provider' | 'capabilityId'>>,
+      extra?: Partial<
+        Omit<
+          AIStreamDiagnosticEvent,
+          'requestId' | 'streamId' | 'route' | 'stage' | 'timestamp' | 'elapsedMs' | 'provider' | 'capabilityId'
+        >
+      >,
     ) => {
       logStreamDiagnostic({
+        requestId: streamId,
         streamId,
+        route: '/api/ai/chat/stream',
+        ...(calibrationTurnId ? { calibrationTurnId } : {}),
         stage,
         timestamp: new Date().toISOString(),
         elapsedMs: Date.now() - startedAtMs,
         provider: state.provider,
         capabilityId,
+        routedViaFallback,
         ...extra,
       });
     };
@@ -511,18 +575,32 @@ export function createAIApiRouter(deps?: {
     let terminationReason = 'completed';
     let forwardedEventIndex = 0;
     let activeModel = requestedModel;
-    let activePhase: 'ping' | 'stream' = state.provider === 'gemini' ? 'ping' : 'stream';
+    let activePhase: 'ping' | 'stream' =
+      deps?.enablePreStreamPing || process.env.MERIDIAN_GEMINI_STREAM_PRE_PING === 'true' ? 'ping' : 'stream';
+    let timeToFirstUpstreamEventMs: number | undefined;
+    let timeToFirstSseEventMs: number | undefined;
+    let completionStatus: 'completed' | 'error' | 'timeout' | 'cancelled' = 'completed';
 
     const markClientDisconnected = (reason: string) => {
       if (clientDisconnected) return;
       clientDisconnected = true;
       terminationReason = reason;
+      completionStatus = 'cancelled';
       if (!clientAbortController.signal.aborted) {
         clientAbortController.abort();
       }
       if (!closeLogged) {
         closeLogged = true;
-        emitDiagnostic('client_stream_closed', { model: activeModel, phase: activePhase, reason });
+        emitDiagnostic('client_stream_closed', {
+          model: activeModel,
+          phase: activePhase,
+          reason,
+          completionStatus,
+          eventsForwarded: forwardedEventIndex,
+          timeToFirstUpstreamEventMs,
+          timeToFirstSseEventMs,
+          totalDurationMs: Date.now() - startedAtMs,
+        });
       }
     };
 
@@ -535,7 +613,16 @@ export function createAIApiRouter(deps?: {
         markClientDisconnected('client_disconnected');
       } else if (!closeLogged) {
         closeLogged = true;
-        emitDiagnostic('client_stream_closed', { model: activeModel, phase: activePhase, reason: terminationReason });
+        emitDiagnostic('client_stream_closed', {
+          model: activeModel,
+          phase: activePhase,
+          reason: terminationReason,
+          completionStatus,
+          eventsForwarded: forwardedEventIndex,
+          timeToFirstUpstreamEventMs,
+          timeToFirstSseEventMs,
+          totalDurationMs: Date.now() - startedAtMs,
+        });
       }
     };
 
@@ -545,7 +632,14 @@ export function createAIApiRouter(deps?: {
     const safeWriteSse = (
       payload: Record<string, unknown>,
       eventType: 'delta' | 'done' | 'error',
-      extra?: { model?: string; chunkChars?: number; errorCode?: string; errorCategory?: StreamErrorCategory },
+      extra?: {
+        model?: string;
+        chunkChars?: number;
+        errorCode?: string;
+        errorOrigin?: AIErrorOrigin;
+        errorCategory?: StreamErrorCategory;
+        upstreamStatus?: number;
+      },
     ): boolean => {
       if (clientDisconnected || res.writableEnded || res.destroyed) {
         return false;
@@ -553,14 +647,21 @@ export function createAIApiRouter(deps?: {
       res.write(`data: ${JSON.stringify(payload)}\n\n`);
       (res as Response & { flush?: () => void }).flush?.();
       forwardedEventIndex += 1;
+      if (timeToFirstSseEventMs === undefined) {
+        timeToFirstSseEventMs = Date.now() - startedAtMs;
+      }
       emitDiagnostic('sse_event_forwarded', {
         eventType,
         eventIndex: forwardedEventIndex,
+        eventsForwarded: forwardedEventIndex,
+        timeToFirstSseEventMs,
         phase: activePhase,
         model: extra?.model ?? activeModel,
         chunkChars: extra?.chunkChars,
         errorCode: extra?.errorCode,
+        errorOrigin: extra?.errorOrigin,
         errorCategory: extra?.errorCategory,
+        upstreamStatus: extra?.upstreamStatus,
       });
       return true;
     };
@@ -614,13 +715,23 @@ export function createAIApiRouter(deps?: {
             activeModel = model;
             emitDiagnostic('upstream_request_started', { phase: 'stream', model });
           },
-          onUpstreamFirstEvent: ({ model }) => {
+          onUpstreamFirstEvent: ({ model, elapsedMs }) => {
             activeModel = model;
-            emitDiagnostic('upstream_first_event', { phase: 'stream', model });
+            timeToFirstUpstreamEventMs = elapsedMs;
+            emitDiagnostic('upstream_first_event', {
+              phase: 'stream',
+              model,
+              timeToFirstUpstreamEventMs: elapsedMs,
+            });
           },
           onUpstreamComplete: ({ model, totalChars }) => {
             activeModel = model;
-            emitDiagnostic('upstream_stream_completed', { phase: 'stream', model, totalChars });
+            emitDiagnostic('upstream_stream_completed', {
+              phase: 'stream',
+              model,
+              totalChars,
+              totalDurationMs: Date.now() - startedAtMs,
+            });
           },
         },
         onDelta: (delta) => {
@@ -630,6 +741,7 @@ export function createAIApiRouter(deps?: {
 
       activeModel = result.model;
       terminationReason = 'completed';
+      completionStatus = 'completed';
       safeWriteSse(
         {
           type: 'done',
@@ -649,30 +761,43 @@ export function createAIApiRouter(deps?: {
       );
       if (norm.code === 'TIMEOUT') {
         terminationReason = activePhase === 'ping' ? 'ping_timeout' : 'timeout';
+        completionStatus = 'timeout';
         emitDiagnostic('stream_timeout', {
           phase: activePhase,
           model: activeModel,
           errorCode: norm.code,
+          errorOrigin: norm.errorOrigin,
           errorCategory,
           status: norm.status,
+          upstreamStatus: norm.upstreamStatus,
+          completionStatus,
+          totalDurationMs: Date.now() - startedAtMs,
         });
       } else if (norm.code === 'CANCELLED' && clientDisconnected) {
         terminationReason = 'client_disconnected';
+        completionStatus = 'cancelled';
       } else {
         terminationReason = `${activePhase}_error:${norm.code}`;
+        completionStatus = 'error';
         emitDiagnostic('stream_error', {
           phase: activePhase,
           model: activeModel,
           errorCode: norm.code,
+          errorOrigin: norm.errorOrigin,
           errorCategory,
           status: norm.status,
+          upstreamStatus: norm.upstreamStatus,
+          completionStatus,
+          totalDurationMs: Date.now() - startedAtMs,
         });
       }
 
       if (!clientDisconnected && !res.writableEnded && !res.destroyed) {
-        safeWriteSse({ type: 'error', ...norm }, 'error', {
+        safeWriteSse({ type: 'error', requestId: streamId, ...norm }, 'error', {
           errorCode: norm.code,
+          errorOrigin: norm.errorOrigin,
           errorCategory,
+          upstreamStatus: norm.upstreamStatus,
         });
       }
     } finally {
@@ -683,7 +808,16 @@ export function createAIApiRouter(deps?: {
       }
       if (!closeLogged) {
         closeLogged = true;
-        emitDiagnostic('client_stream_closed', { model: activeModel, reason: terminationReason });
+        emitDiagnostic('client_stream_closed', {
+          model: activeModel,
+          phase: activePhase,
+          reason: terminationReason,
+          completionStatus,
+          eventsForwarded: forwardedEventIndex,
+          timeToFirstUpstreamEventMs,
+          timeToFirstSseEventMs,
+          totalDurationMs: Date.now() - startedAtMs,
+        });
       }
     }
   });
