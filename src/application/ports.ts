@@ -1,4 +1,5 @@
-import type { AIService } from './aiService';
+import type { AIService, CoachTurnPhase } from './aiService';
+export type { CoachTurnPhase } from './aiService';
 import type { TargetedCoachingContextPlan } from './contextBuilders';
 import type { AdProviderAdapter } from '../domain/adContracts';
 import type { AIChatTurn, AICoachRoutingSummary } from '../domain/aiContracts';
@@ -333,6 +334,7 @@ export interface CoachActionServicePort {
     historyTurns: AIChatTurn[];
     todayKey?: string;
     contextBudget?: PersonalContextBudgetConfig;
+    onPhaseChange?: (phase: CoachTurnPhase) => void;
     signal?: AbortSignal;
   }): Promise<CoachStructuredReplyResult>;
   executeConfirmedAction(

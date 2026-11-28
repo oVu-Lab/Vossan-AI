@@ -776,6 +776,8 @@ export class LocalAIRoutingService {
     classification: AICoachClassificationResult | null;
     fallbackReason?: string;
     estimatedInputTokens: number;
+    requiredCapabilities?: RequiredModelCapabilities;
+    preferStrongestVerifiedOverride?: boolean;
     excludeModelIds?: ReadonlySet<string>;
     signal?: AbortSignal;
   }): Promise<{
@@ -803,9 +805,9 @@ export class LocalAIRoutingService {
     const lease = await this.acquireGeminiRoute({
       capabilityId,
       complexityOverride: evaluation.complexity,
-      preferStrongestVerified: evaluation.preferStrongestVerified,
+      preferStrongestVerified: params.preferStrongestVerifiedOverride ?? evaluation.preferStrongestVerified,
       estimatedInputTokens: params.estimatedInputTokens,
-      requiredCapabilities: { streaming: true },
+      requiredCapabilities: params.requiredCapabilities ?? { streaming: true },
       excludeModelIds: params.excludeModelIds,
       signal: params.signal,
       decisionMetadata,

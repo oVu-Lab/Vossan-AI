@@ -16,19 +16,19 @@ Conservative operating safety caps default to **80%** of supplied reference limi
 
 | Model | Model ID | Generation | Class | Status | Supplied (RPM / TPM / RPD) | Default Operating Cap (80%) | Allowed Task Classes |
 |---|---|---:|---|---|---:|---:|---|
-| Gemini 3.8 Flash | `gemini-3.8-flash` | 3.8 | Flash | Verified & Enabled | 5 / 250,000 / 20 | 4 / 200,000 / 16 | Complex, Standard, Light |
+| Gemini 3.8 Flash | `gemini-3.8-flash` | 3.8 | Flash | Verified & Enabled *(auto-failover on 503/timeout)* | 5 / 250,000 / 20 | 4 / 200,000 / 16 | Complex, Standard, Light |
 | Gemini 3.6 Flash | `gemini-3.6-flash` | 3.6 | Flash | Verified & Enabled | 5 / 250,000 / 20 | 4 / 200,000 / 16 | Complex, Standard, Light |
-| Gemini 2.5 Flash | `gemini-2.5-flash` | 2.5 | Flash | Verified & Enabled | 5 / 250,000 / 20 | 4 / 200,000 / 16 | Complex, Standard, Light |
 | Gemini 3.5 Flash Lite | `gemini-3.5-flash-lite` | 3.5 | Flash Lite | Verified & Enabled | 15 / 250,000 / 500 | 12 / 200,000 / 400 | Light, Standard |
 | Gemini 3.1 Flash Lite | `gemini-3.1-flash-lite` | 3.1 | Flash Lite | Verified & Enabled | 15 / 250,000 / 500 | 12 / 200,000 / 400 | Light, Standard |
-| Gemini 2.5 Flash Lite | `gemini-2.5-flash-lite` | 2.5 | Flash Lite | Verified & Enabled | 10 / 250,000 / 20 | 8 / 200,000 / 16 | Light only |
+| Gemini 2.5 Flash | `gemini-2.5-flash` | 2.5 | Flash | **Disabled by default** *(live API returned 404; env-toggleable)* | 5 / 250,000 / 20 | 4 / 200,000 / 16 | Complex, Standard, Light |
+| Gemini 2.5 Flash Lite | `gemini-2.5-flash-lite` | 2.5 | Flash Lite | **Disabled by default** *(live API returned 404; env-toggleable)* | 10 / 250,000 / 20 | 8 / 200,000 / 16 | Light only |
 | Gemini 3 Flash (Preview) | `gemini-3-flash-preview` | 3.0 | Flash | **Disabled by default** (preview) | 5 / 250,000 / 20 | 4 / 200,000 / 16 | Complex, Standard, Light |
 
 ## Local-First Routing Architecture (`src/domain/aiRouting.ts`, `src/application/localRoutingService.ts`, `src/infrastructure/ai/dexieRoutingStore.ts`)
 - **Primary Routing Runs Locally on the User's Device**:
   - `LocalAIRoutingService` selects models using weighted multi-generation distribution based on task complexity (`light`, `standard`, `complex`), required capabilities (vision, structured JSON, streaming), remaining RPM/TPM/RPD headroom, recent model health/latency, and anti-concentration recency damping.
-  - **Light tasks** (`short_summary`, `basic_classification`, `habit_feedback`, `social_roleplay_turn`): prefer the Flash Lite pool across generations (`3.5` / `3.1` / `2.5`) to preserve scarce Flash RPD.
-  - **Standard tasks** (`daily_plan_generator`, `goal_breakdown`, `workout_recommendation`, `food_photo_analysis`, `outfit_feedback`, `personal_coach_chat`, `social_session_feedback`): distribute smoothly across Flash generations (`3.8`, `3.6`, `2.5`) and capable 3.x Flash Lite (`3.5`, `3.1`).
+  - **Light tasks** (`short_summary`, `basic_classification`, `habit_feedback`, `social_roleplay_turn`): prefer the Flash Lite pool across active generations (`3.5` / `3.1`) to preserve scarce Flash RPD.
+  - **Standard tasks** (`daily_plan_generator`, `goal_breakdown`, `workout_recommendation`, `food_photo_analysis`, `outfit_feedback`, `personal_coach_chat`, `social_session_feedback`): distribute smoothly across active Flash (`3.8`, `3.6`) and capable 3.x Flash Lite (`3.5`, `3.1`) models.
   - **Complex tasks** (`weekly_progress_review` or explicit `complexityOverride: 'complex'`): strictly use Flash-class models across generations and **never downgrade to Flash Lite**.
 - **Persistent IndexedDB State & Multi-Tab Coordination**:
   - Schema v3 of `MeridianDatabase` adds `aiModelStates`, `aiRoutingHistory` (bounded to 200 entries), and `aiLocalConfig` (strictly non-secret metadata).
@@ -37,21 +37,22 @@ Conservative operating safety caps default to **80%** of supplied reference limi
 - **Model Health, Fallback & Recovery**:
   - Tracks per-model success count, auth errors, 404 errors, 429 errors, 5xx errors, rolling failure rate, and moving-average latency.
   - Never permanently disables a model after a single transient error; temporary disable triggers after 3 consecutive 5xx failures or a 404 response with controlled exponential recovery windows.
-  - On pre-response failure (429 / 404 / 5xx), `AIService` reconciles local cooldown/health state and falls back cleanly to the next eligible model (never downgrading Complex tasks to Lite).
+  - On pre-response failure (429 / 404 / 5xx / 504 timeout), `AIService` reconciles local cooldown/health state and falls back cleanly to the next eligible model (never downgrading Complex tasks to Lite).
 
 ## AI Coach Dual-Model Routing (`gemini-decision-1` + Generative Pool)
 For free-form AI Coach conversations (`personal_coach_chat`), Meridian uses a local-first dual-model architecture while keeping all other capabilities on standard local complexity routing:
 1. **Remote Fast Classification (`gemini-decision-1`, Gemini Decisions API `v1beta`)**:
    - The client builds a compact, non-PII classification payload (current message, recent compact turn summaries, and privacy-filtered boolean context overview) via `buildDecisionClassificationInput` and calls `POST /api/ai/decision`.
    - The server calls `ai.decisions.create` using `apiVersion: 'v1beta'` and bare `model: 'gemini-decision-1'` with a single batched request combining `choice` (`intent`, `response_style`, `capability_tier`), `score` (`complexity`), and `noul` (`needs_history`, `needs_goals_habits`, `needs_records`, `needs_retrieval`) questions (`totalOutputTokens: 0`).
-   - Independent Decision 1 quota limits (default 80% caps: `24 RPM / 200,000 TPM / 400 RPD`, `2500ms` timeout) are tracked separately from Flash / Flash Lite counters, with identical-request TTL caching and in-flight deduplication in `AIService`.
-2. **Local-First Evaluation & Generative Streaming**:
-   - `evaluateDecision1Classification` (`src/domain/aiRouting.ts`) evaluates Decision 1 probabilities and confidence thresholds locally on-device. Low confidence, timeouts, malformed payloads, or Decision 1 quota exhaustion trigger conservative local fallback without blocking the conversation.
-   - `buildTargetedCoachingContext` and `LocalAIRoutingService.acquireGeminiCoachRoute` slice conversation history, include only needed Meridian modules, and dynamically select a verified generative model from `GEMINI_MODEL_POOL` (never hardcoding model IDs in UI/feature code and never downgrading complex reasoning to Flash Lite).
+   - Independent Decision 1 quota limits (default 80% caps: `24 RPM / 200,000 TPM / 400 RPD`, `4000ms` timeout) are tracked separately from Flash / Flash Lite counters, with identical-request TTL caching and in-flight deduplication in `AIService`.
+2. **Local-First Evaluation & Generative Structured Turn**:
+   - `evaluateDecision1Classification` (`src/domain/aiRouting.ts`) evaluates Decision 1 probabilities and confidence thresholds locally on-device. Low confidence, timeouts, malformed payloads, or Decision 1 quota exhaustion trigger conservative local fallback without blocking the conversation and without pretending Decision 1 succeeded.
+   - `PersonalContextEngine` and `LocalAIRoutingService.acquireGeminiCoachRoute` slice conversation history, include only needed privacy-permitted Meridian modules, and dynamically select a verified generative model from `GEMINI_MODEL_POOL` (never hardcoding model IDs in UI/feature code and never downgrading complex reasoning to Flash Lite).
 
 ## Minimal Server-Side Final Safety Boundary (`src/server/ai/quotaManager.ts`, `src/server/ai/providerPipeline.ts`, `server.ts`)
 - Protects API credentials strictly in server RAM (`ServerCredentialVault`).
-- Validates request payloads and enforces the centralized Gemini model allowlist (rejects unauthorized, deprecated, or disabled models like `gemini-3-flash-preview` with HTTP `404 MODEL_UNAVAILABLE`).
+- Validates request payloads and enforces the centralized Gemini model allowlist (rejects unauthorized, deprecated, or disabled models with HTTP `404 MODEL_UNAVAILABLE`).
+- Guards live upstream generation (`20s` timeout) and connection tests (`15s` timeout) on the server, normalizing timeouts cleanly to HTTP `504 TIMEOUT` so the client router can fail over to a healthy sibling model.
 - Enforces independent per-model server-side final safety RPM/TPM/RPD limits and forwards requests directly to the client's locally selected model **without silently overriding it** during normal operation.
 - Returns normalized responses, `usage` metadata (`promptTokens`, `completionTokens`, `totalTokens`), and `retryAfterMs` so the client reconciles local counters accurately.
 

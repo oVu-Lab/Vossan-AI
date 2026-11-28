@@ -141,7 +141,7 @@ export class HttpGeminiProvider implements AIProvider {
 
   async classifyCoachTurn(request: AICoachClassificationRequest): Promise<AICoachClassificationResult> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), GEMINI_DECISION_MODEL_CONFIG.timeoutMs + 250);
+    const timer = setTimeout(() => controller.abort(), GEMINI_DECISION_MODEL_CONFIG.timeoutMs + 500);
     const onExternalAbort = () => controller.abort();
     request.signal?.addEventListener('abort', onExternalAbort);
 

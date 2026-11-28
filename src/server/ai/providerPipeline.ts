@@ -146,7 +146,15 @@ export function normalizeProviderError(
       retryable: false,
     };
   }
-  if (/503|UNAVAILABLE|overloaded|timeout|ETIMEDOUT|AbortError/i.test(raw)) {
+  if (/timeout|timed out|ETIMEDOUT|AbortError/i.test(raw)) {
+    return {
+      status: 504,
+      code: 'TIMEOUT',
+      message: `${providerLabel} took too long to respond. Please try again.`,
+      retryable: true,
+    };
+  }
+  if (/503|UNAVAILABLE|overloaded/i.test(raw)) {
     return {
       status: 503,
       code: 'SERVICE_UNAVAILABLE',
@@ -701,15 +709,27 @@ export class ServerAIProviderPipeline {
 
     const { lease } = acquired;
     const start = Date.now();
+    const timeoutMs = AI_GOVERNANCE_CONFIG.geminiTimeouts.testConnectionTimeoutMs;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const ai = createGeminiClient(apiKey);
-      const response = await ai.models.generateContent({
-        model: lease.modelId,
-        contents: 'Respond with the single word: ready',
-        config: lease.modelConfig.supportsThinkingLevel
-          ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } }
-          : undefined,
-      });
+      const thinkingConfig = lease.modelConfig.supportsMinimalThinking
+        ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } }
+        : lease.modelConfig.supportsThinkingLevel
+          ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+          : undefined;
+      const response = await Promise.race([
+        ai.models.generateContent({
+          model: lease.modelId,
+          contents: 'Respond with the single word: ready',
+          config: thinkingConfig,
+        }),
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(() => {
+            reject(new AIError('TIMEOUT', `Gemini connection test timed out after ${timeoutMs}ms.`, true));
+          }, timeoutMs);
+        }),
+      ]);
       const latencyMs = Date.now() - start;
       lease.reconcile(
         {
@@ -746,6 +766,8 @@ export class ServerAIProviderPipeline {
         model: lease.modelId,
         message: norm.message,
       };
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }
 
@@ -1008,6 +1030,8 @@ export class ServerAIProviderPipeline {
 
     const { lease } = acquired;
     const start = Date.now();
+    const timeoutMs = AI_GOVERNANCE_CONFIG.geminiTimeouts.generateTimeoutMs;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const ai = createGeminiClient(params.apiKey);
       const contents = params.image
@@ -1027,11 +1051,24 @@ export class ServerAIProviderPipeline {
         config.responseMimeType = 'application/json';
       }
 
-      const response = await ai.models.generateContent({
-        model: lease.modelId,
-        contents: contents as Parameters<typeof ai.models.generateContent>[0]['contents'],
-        config,
-      });
+      const response = await Promise.race([
+        ai.models.generateContent({
+          model: lease.modelId,
+          contents: contents as Parameters<typeof ai.models.generateContent>[0]['contents'],
+          config,
+        }),
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(() => {
+            reject(
+              new AIError(
+                'TIMEOUT',
+                `Gemini (${lease.modelConfig.displayName}) timed out after ${Math.round(timeoutMs / 1000)}s.`,
+                true,
+              ),
+            );
+          }, timeoutMs);
+        }),
+      ]);
 
       const usage: AIUsageMetadata | undefined = response.usageMetadata
         ? {
@@ -1074,6 +1111,8 @@ export class ServerAIProviderPipeline {
       }
       this.geminiQuota.recordUpstreamError(lease.modelId, norm.code);
       throw new AIError(norm.code, norm.message, norm.retryable, norm.retryAfterMs);
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }
 

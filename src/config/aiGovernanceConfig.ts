@@ -48,6 +48,7 @@ export interface GeminiModelPoolEntry {
   readonly verificationNote: string;
   readonly routingWeight: number;
   readonly supportsThinkingLevel: boolean;
+  readonly supportsMinimalThinking: boolean;
   readonly supportsVision: boolean;
   readonly supportsAudio: boolean;
   readonly supportsStructuredJson: boolean;
@@ -63,13 +64,13 @@ export const DEFAULT_SAFETY_MARGIN_RATIO = 0.8;
 /**
  * Multi-generation Gemini Model Pool.
  *
- * Verified against official Google AI (`ai.google.dev`) model documentation:
- * - `gemini-3.8-flash` (verified)
- * - `gemini-3.6-flash` (verified)
- * - `gemini-2.5-flash` (verified)
- * - `gemini-3.5-flash-lite` (verified)
- * - `gemini-3.1-flash-lite` (verified)
- * - `gemini-2.5-flash-lite` (verified)
+ * Verified against official Google AI (`ai.google.dev`) docs and live Gemini API probes:
+ * - `gemini-3.8-flash` (verified live model ID; Flash tier)
+ * - `gemini-3.6-flash` (verified live & responding; Flash tier)
+ * - `gemini-3.5-flash-lite` (verified live & responding; Flash Lite tier)
+ * - `gemini-3.1-flash-lite` (verified live & responding; Flash Lite tier)
+ * - `gemini-2.5-flash` (disabled by default: returned HTTP 404 MODEL_UNAVAILABLE on live probe; toggleable via env)
+ * - `gemini-2.5-flash-lite` (disabled by default: returned HTTP 404 MODEL_UNAVAILABLE on live probe; toggleable via env)
  * - `gemini-3-flash-preview` (preview ID; disabled by default until verified for the active project)
  */
 export const GEMINI_MODEL_POOL: readonly GeminiModelPoolEntry[] = [
@@ -88,6 +89,7 @@ export const GEMINI_MODEL_POOL: readonly GeminiModelPoolEntry[] = [
     verificationNote: 'Verified official Gemini 3.8 Flash API model ID.',
     routingWeight: 100,
     supportsThinkingLevel: true,
+    supportsMinimalThinking: false,
     supportsVision: true,
     supportsAudio: true,
     supportsStructuredJson: true,
@@ -108,6 +110,7 @@ export const GEMINI_MODEL_POOL: readonly GeminiModelPoolEntry[] = [
     verificationNote: 'Verified official Gemini 3.6 Flash API model ID.',
     routingWeight: 95,
     supportsThinkingLevel: true,
+    supportsMinimalThinking: false,
     supportsVision: true,
     supportsAudio: true,
     supportsStructuredJson: true,
@@ -129,6 +132,7 @@ export const GEMINI_MODEL_POOL: readonly GeminiModelPoolEntry[] = [
       'Preview model ID (gemini-3-flash-preview). Disabled by default until enabled via config or confirmed on the user project.',
     routingWeight: 85,
     supportsThinkingLevel: true,
+    supportsMinimalThinking: false,
     supportsVision: true,
     supportsAudio: true,
     supportsStructuredJson: true,
@@ -143,12 +147,14 @@ export const GEMINI_MODEL_POOL: readonly GeminiModelPoolEntry[] = [
     suppliedLimits: { rpm: 5, tpm: 250_000, rpd: 20 },
     defaultOperatingCaps: { rpm: 4, tpm: 200_000, rpd: 16 },
     safetyMarginRatio: DEFAULT_SAFETY_MARGIN_RATIO,
-    enabled: true,
-    verified: true,
-    availabilityStatus: 'verified',
-    verificationNote: 'Verified official Gemini 2.5 Flash API model ID.',
+    enabled: false,
+    verified: false,
+    availabilityStatus: 'disabled',
+    verificationNote:
+      'Disabled by default: returned HTTP 404 MODEL_UNAVAILABLE on live Gemini API verification. Enable via MERIDIAN_GEMINI_ENABLE_MODELS if supported on your project.',
     routingWeight: 85,
     supportsThinkingLevel: false,
+    supportsMinimalThinking: false,
     supportsVision: true,
     supportsAudio: true,
     supportsStructuredJson: true,
@@ -166,9 +172,10 @@ export const GEMINI_MODEL_POOL: readonly GeminiModelPoolEntry[] = [
     enabled: true,
     verified: true,
     availabilityStatus: 'verified',
-    verificationNote: 'Verified official Gemini 3.5 Flash Lite API model ID.',
+    verificationNote: 'Verified live official Gemini 3.5 Flash Lite API model ID.',
     routingWeight: 100,
     supportsThinkingLevel: true,
+    supportsMinimalThinking: true,
     supportsVision: true,
     supportsAudio: true,
     supportsStructuredJson: true,
@@ -186,9 +193,10 @@ export const GEMINI_MODEL_POOL: readonly GeminiModelPoolEntry[] = [
     enabled: true,
     verified: true,
     availabilityStatus: 'verified',
-    verificationNote: 'Verified official Gemini 3.1 Flash Lite API model ID.',
+    verificationNote: 'Verified live official Gemini 3.1 Flash Lite API model ID.',
     routingWeight: 95,
     supportsThinkingLevel: true,
+    supportsMinimalThinking: true,
     supportsVision: true,
     supportsAudio: true,
     supportsStructuredJson: true,
@@ -203,12 +211,14 @@ export const GEMINI_MODEL_POOL: readonly GeminiModelPoolEntry[] = [
     suppliedLimits: { rpm: 10, tpm: 250_000, rpd: 20 },
     defaultOperatingCaps: { rpm: 8, tpm: 200_000, rpd: 16 },
     safetyMarginRatio: DEFAULT_SAFETY_MARGIN_RATIO,
-    enabled: true,
-    verified: true,
-    availabilityStatus: 'verified',
-    verificationNote: 'Verified official Gemini 2.5 Flash Lite API model ID (lightweight tasks only).',
+    enabled: false,
+    verified: false,
+    availabilityStatus: 'disabled',
+    verificationNote:
+      'Disabled by default: returned HTTP 404 MODEL_UNAVAILABLE on live Gemini API verification. Enable via MERIDIAN_GEMINI_ENABLE_MODELS if supported on your project.',
     routingWeight: 65,
     supportsThinkingLevel: false,
+    supportsMinimalThinking: false,
     supportsVision: true,
     supportsAudio: true,
     supportsStructuredJson: true,
@@ -249,6 +259,11 @@ export const AI_GOVERNANCE_CONFIG = {
     maxFallbackAttempts: 2,
   },
 
+  geminiTimeouts: {
+    generateTimeoutMs: 20_000,
+    testConnectionTimeoutMs: 15_000,
+  },
+
   customProvider: {
     maxConcurrentRequestsPerHost: 4,
     defaultCooldownMsOn429: 15_000,
@@ -281,6 +296,7 @@ export interface ResolvedGeminiModelRuntimeConfig {
   verified: boolean;
   routingWeight: number;
   supportsThinkingLevel: boolean;
+  supportsMinimalThinking: boolean;
   supportsVision: boolean;
   supportsAudio: boolean;
   supportsStructuredJson: boolean;
@@ -354,6 +370,7 @@ export function resolveGeminiModelPoolRuntime(
       verified: entry.verified || forceEnable.has(entry.id),
       routingWeight: entry.routingWeight,
       supportsThinkingLevel: entry.supportsThinkingLevel,
+      supportsMinimalThinking: entry.supportsMinimalThinking,
       supportsVision: entry.supportsVision,
       supportsAudio: entry.supportsAudio,
       supportsStructuredJson: entry.supportsStructuredJson,
@@ -392,7 +409,7 @@ export const GEMINI_DECISION_MODEL_CONFIG = {
   safetyMarginRatio: DEFAULT_SAFETY_MARGIN_RATIO,
   enabled: true,
   /** Short classification timeout so AI Coach never blocks waiting on routing */
-  timeoutMs: 2_500,
+  timeoutMs: 4_000,
   /** Safe reusable metadata cache TTL for identical message + context fingerprint */
   cacheTtlMs: 120_000,
   confidenceThresholds: {

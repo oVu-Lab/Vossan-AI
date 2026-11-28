@@ -15,7 +15,8 @@ import {
   Square,
   Trash2,
 } from 'lucide-react';
-import { AIError } from '../../domain/aiContracts';
+import { AIError, type AICoachRoutingSummary } from '../../domain/aiContracts';
+import type { CoachTurnPhase } from '../../application/ports';
 import { toDateKey } from '../../domain/dates';
 import {
   hasValidDisclosureConsent,
@@ -58,6 +59,75 @@ const CATEGORY_LABELS: Record<string, string> = {
   coach_history: 'Prior Threads',
 };
 
+const PHASE_STEPS: ReadonlyArray<{
+  id: CoachTurnPhase;
+  shortLabel: string;
+  headline: string;
+  detail: string;
+  progress: number;
+}> = [
+  {
+    id: 'selecting_context',
+    shortLabel: 'Context',
+    headline: 'Selecting Local Context',
+    detail: 'Reading relevant calibration, goals, habits, and plans within your privacy & token budget...',
+    progress: 22,
+  },
+  {
+    id: 'classifying',
+    shortLabel: 'Decision 1',
+    headline: 'Classifying Request',
+    detail: 'Evaluating intent, complexity, and context scope via Decision 1 (or local fallback)...',
+    progress: 45,
+  },
+  {
+    id: 'generating',
+    shortLabel: 'Generate',
+    headline: 'Generating Response',
+    detail: 'Generating grounded coaching advice and structured action proposals...',
+    progress: 74,
+  },
+  {
+    id: 'validating',
+    shortLabel: 'Validate',
+    headline: 'Validating Proposals',
+    detail: 'Checking strict JSON schema, workspace record IDs, and safety rules before preview...',
+    progress: 94,
+  },
+  {
+    id: 'correcting',
+    shortLabel: 'Correct',
+    headline: 'Correcting Format',
+    detail: 'Running single format-correction retry to guarantee strict schema compliance...',
+    progress: 86,
+  },
+];
+
+function getPhaseMeta(phase: CoachTurnPhase | null) {
+  return PHASE_STEPS.find((s) => s.id === phase) ?? PHASE_STEPS[0];
+}
+
+function formatRoutingBadge(routing: AICoachRoutingSummary | null, model: string | null): string {
+  if (!routing) {
+    return model ? `Routed: ${model}` : 'Automatic routing';
+  }
+  const activeModel = routing.selectedGenerativeModel || model || 'auto';
+  if (routing.decisionUsed) {
+    const suffix = routing.fallbackUsed
+      ? 'Decision 1 · Conservative'
+      : routing.decisionCached
+        ? 'Decision 1 · Cached'
+        : typeof routing.decisionLatencyMs === 'number'
+          ? `Decision 1 (${routing.decisionLatencyMs}ms)`
+          : 'Decision 1';
+    return `${activeModel} · ${suffix}`;
+  }
+  if (routing.fallbackUsed) {
+    return `${activeModel} · Local fallback`;
+  }
+  return `Routed: ${activeModel}`;
+}
+
 export const AICoachPage: React.FC = () => {
   const {
     data,
@@ -77,11 +147,13 @@ export const AICoachPage: React.FC = () => {
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
   const [input, setInput] = useState(navState?.initialPrompt ?? '');
   const [isResponding, setIsResponding] = useState(false);
+  const [turnPhase, setTurnPhase] = useState<CoachTurnPhase | null>(null);
   const [lastError, setLastError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
   const [lastRoutedModel, setLastRoutedModel] = useState<string | null>(null);
+  const [lastRouting, setLastRouting] = useState<AICoachRoutingSummary | null>(null);
   const [contextLensOpen, setContextLensOpen] = useState(false);
   const [executingProposalIds, setExecutingProposalIds] = useState<Record<string, boolean>>({});
   const [batchExecutingMsgId, setBatchExecutingMsgId] = useState<string | null>(null);
@@ -205,6 +277,7 @@ export const AICoachPage: React.FC = () => {
     const controller = new AbortController();
     abortRef.current = controller;
     setIsResponding(true);
+    setTurnPhase('selecting_context');
 
     try {
       const assistantMessageId = `msg-${Date.now()}-a`;
@@ -213,12 +286,14 @@ export const AICoachPage: React.FC = () => {
         messageId: assistantMessageId,
         userMessage: cleanPrompt,
         historyTurns,
+        onPhaseChange: (phase) => setTurnPhase(phase),
         signal: controller.signal,
       });
 
       if (result.model) {
         setLastRoutedModel(result.model);
       }
+      setLastRouting(result.coachRouting);
 
       if (result.responseText.trim()) {
         await saveMessage({
@@ -237,12 +312,17 @@ export const AICoachPage: React.FC = () => {
       }
     } catch (err) {
       if (err instanceof AIError && err.code === 'CANCELLED') {
-        pushToast({ title: 'Coach response cancelled', tone: 'info' });
+        pushToast({ title: 'Coach response cancelled', description: 'No workspace actions were executed.', tone: 'info' });
       } else {
-        setLastError(err instanceof Error ? err.message : 'Unable to reach AI Coach.');
+        const baseMsg = err instanceof Error ? err.message : 'Unable to reach AI Coach.';
+        const suffix = /no changes were made|no workspace actions/i.test(baseMsg)
+          ? ''
+          : ' No workspace actions were executed — your conversation is preserved and you can retry safely.';
+        setLastError(`${baseMsg}${suffix}`);
       }
     } finally {
       setIsResponding(false);
+      setTurnPhase(null);
       abortRef.current = null;
     }
   };
@@ -371,6 +451,12 @@ export const AICoachPage: React.FC = () => {
           tone: 'error',
         });
       }
+    } catch (err) {
+      pushToast({
+        title: `${proposal.label} failed`,
+        description: err instanceof Error ? err.message : 'Unexpected storage error while applying action.',
+        tone: 'error',
+      });
     } finally {
       setExecutingProposalIds((prev) => {
         const next = { ...prev };
@@ -446,6 +532,12 @@ export const AICoachPage: React.FC = () => {
           tone: 'error',
         });
       }
+    } catch (err) {
+      pushToast({
+        title: 'Batch execution interrupted',
+        description: err instanceof Error ? err.message : 'Review each action card below for exact status.',
+        tone: 'error',
+      });
     } finally {
       setBatchExecutingMsgId(null);
     }
@@ -590,12 +682,10 @@ export const AICoachPage: React.FC = () => {
                 </button>
               )}
             </div>
-            <span className="font-mono text-[11px] text-[var(--ink-muted)]">
+            <span className="font-mono text-[11px] text-[var(--ink-muted)]" data-testid="coach-routing-status">
               {isResponding
-                ? 'Analyzing personal context...'
-                : lastRoutedModel
-                  ? `Routed: ${lastRoutedModel}`
-                  : 'Automatic routing'}
+                ? `${getPhaseMeta(turnPhase).headline}...`
+                : formatRoutingBadge(lastRouting, lastRoutedModel)}
             </span>
           </div>
 
@@ -609,8 +699,8 @@ export const AICoachPage: React.FC = () => {
                 transition={MOTION_TRANSITIONS.standard}
                 className="overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)]/45"
               >
-                <div className="px-5 py-3 grid sm:grid-cols-12 gap-3 items-center">
-                  <div className="sm:col-span-7 space-y-1">
+                <div className="px-5 py-3 grid sm:grid-cols-12 gap-3 items-start">
+                  <div className="sm:col-span-7 space-y-1.5">
                     <p className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--ink-muted)]">
                       Selected Local Context
                       {activeContextSummary.calibrationReused
@@ -628,6 +718,26 @@ export const AICoachPage: React.FC = () => {
                         {activeContextSummary.summarizedCategories
                           .map((c) => CATEGORY_LABELS[c] ?? c)
                           .join(', ')}
+                      </p>
+                    )}
+                    {activeContextSummary.omittedCategories.length > 0 && (
+                      <p className="text-[11px] text-[var(--ink-muted)]">
+                        Omitted / Privacy-scoped:{' '}
+                        {activeContextSummary.omittedCategories
+                          .map((c) => CATEGORY_LABELS[c] ?? c)
+                          .join(', ')}
+                      </p>
+                    )}
+                    {lastRouting && (
+                      <p className="font-mono text-[10px] text-[var(--ink-muted)] pt-0.5">
+                        Route:{' '}
+                        <span className="text-[var(--ink-secondary)]">
+                          {lastRouting.decisionUsed
+                            ? `Decision 1 (${lastRouting.intent?.replace(/_/g, ' ') ?? 'classified'}, ${lastRouting.classifiedComplexity ?? lastRouting.selectedComplexity})`
+                            : lastRouting.fallbackReason ?? 'Local fallback'}
+                        </span>
+                        {' → '}
+                        <span className="text-[var(--ink-primary)]">{lastRouting.selectedGenerativeModel}</span>
                       </p>
                     )}
                   </div>
@@ -757,32 +867,67 @@ export const AICoachPage: React.FC = () => {
                   </article>
                 ))}
 
-                {isResponding && (
-                  <motion.article
-                    initial={reducedMotion ? false : { opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={MOTION_TRANSITIONS.standard}
-                    className="flex flex-col items-start"
-                  >
-                    <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--accent-primary)] mb-1 flex items-center gap-1.5">
-                      <Sparkles className="w-3 h-3" />
-                      Meridian Coach · Synthesizing
-                    </span>
-                    <div className="max-w-[88%] chamfer-sm px-4 py-3.5 bg-[var(--surface-canvas)] border border-[var(--accent-primary)]/50 border-l-2 border-l-[var(--accent-primary)] space-y-2.5">
-                      <p className="font-mono text-xs text-[var(--ink-secondary)]">
-                        Selecting relevant local context &amp; validating structured response...
-                      </p>
-                      <div className="w-48">
-                        <SegmentedGauge
-                          percent={64}
-                          segments={12}
-                          height={6}
-                          label="Synthesizing coach reply"
-                        />
+                {isResponding && (() => {
+                  const activePhase = getPhaseMeta(turnPhase);
+                  const visibleStages = PHASE_STEPS.slice(0, 4);
+                  const activeIndex =
+                    turnPhase === 'correcting'
+                      ? 3
+                      : Math.max(
+                          0,
+                          visibleStages.findIndex((s) => s.id === (turnPhase ?? 'selecting_context')),
+                        );
+                  return (
+                    <motion.article
+                      initial={reducedMotion ? false : { opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={MOTION_TRANSITIONS.standard}
+                      className="flex flex-col items-start"
+                      data-testid="coach-phase-indicator"
+                    >
+                      <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--accent-primary)] mb-1 flex items-center gap-1.5">
+                        <Sparkles className="w-3 h-3" />
+                        Meridian Coach · {activePhase.headline}
+                      </span>
+                      <div className="w-full max-w-[88%] chamfer-sm px-4 py-3.5 bg-[var(--surface-canvas)] border border-[var(--accent-primary)]/50 border-l-2 border-l-[var(--accent-primary)] space-y-3">
+                        <div className="grid grid-cols-4 gap-1.5">
+                          {visibleStages.map((stage, idx) => {
+                            const isDone = idx < activeIndex;
+                            const isCurrent = idx === activeIndex;
+                            const isCorrecting = isCurrent && turnPhase === 'correcting';
+                            return (
+                              <div
+                                key={stage.id}
+                                className={`chamfer-xs px-2 py-1 border font-mono text-[10px] uppercase tracking-[0.08em] text-center transition-colors ${
+                                  isCorrecting
+                                    ? 'border-[var(--highlight-primary)] bg-[var(--highlight-primary)]/15 text-[var(--highlight-primary)]'
+                                    : isCurrent
+                                      ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
+                                      : isDone
+                                        ? 'border-[var(--state-success)]/45 bg-[var(--state-success)]/10 text-[var(--state-success)]'
+                                        : 'border-[var(--border-subtle)] text-[var(--ink-muted)]'
+                                }`}
+                              >
+                                {isCorrecting ? 'Correct' : stage.shortLabel}
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <p className="font-mono text-xs text-[var(--ink-secondary)]">
+                          {activePhase.detail}
+                        </p>
+                        <div className="w-56">
+                          <SegmentedGauge
+                            percent={activePhase.progress}
+                            segments={12}
+                            height={6}
+                            label={activePhase.headline}
+                          />
+                        </div>
                       </div>
-                    </div>
-                  </motion.article>
-                )}
+                    </motion.article>
+                  );
+                })()}
               </>
             )}
 

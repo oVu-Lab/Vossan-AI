@@ -35,7 +35,7 @@ import {
   normalizeHabitSchedule,
   resolveGoalTargetDate,
 } from '../domain/workspaceBuilders';
-import type { AIService } from './aiService';
+import type { AIService, CoachTurnPhase } from './aiService';
 import { buildDecisionClassificationInput } from './contextBuilders';
 import type { PersonalContextEngine } from './personalContextEngine';
 import type {
@@ -132,6 +132,7 @@ export class CoachActionService {
     historyTurns: AIChatTurn[];
     todayKey?: string;
     contextBudget?: PersonalContextBudgetConfig;
+    onPhaseChange?: (phase: CoachTurnPhase) => void;
     signal?: AbortSignal;
   }): Promise<CoachStructuredReplyResult> {
     const cleanMessage = params.userMessage.trim();
@@ -139,6 +140,7 @@ export class CoachActionService {
       throw new AIError('INVALID_INPUT', 'Please enter a message for the AI Coach.', false);
     }
 
+    params.onPhaseChange?.('selecting_context');
     const todayKey = params.todayKey ?? toDateKey();
     const snapshot = await this.repository.loadAll();
 
@@ -170,6 +172,7 @@ export class CoachActionService {
       capabilityId: 'personal_coach_chat',
       classificationInput,
       messages: turnsWithLatest,
+      onPhaseChange: params.onPhaseChange,
       signal: params.signal,
       buildSystemAndPrompt: (decisionContextPlan) => {
         const selection = this.contextEngine.selectContextFromSnapshot(snapshot, {
@@ -205,6 +208,7 @@ export class CoachActionService {
         budget: params.contextBudget,
       });
 
+    params.onPhaseChange?.('validating');
     let envelope: CoachActionEnvelope | null = null;
     let retriedCorrection = false;
     let finalModel = firstResponse.model;
@@ -215,6 +219,7 @@ export class CoachActionService {
     } else {
       // Controlled single correction retry (exact same invariant as CalibrationService)
       retriedCorrection = true;
+      params.onPhaseChange?.('correcting');
       const correctionPrompt = [
         lastPrompt,
         '',
@@ -226,12 +231,14 @@ export class CoachActionService {
 
       const secondResponse = await this.aiService.generateRawJson({
         capabilityId: 'personal_coach_chat',
+        complexityOverride: firstResponse.coachRouting.selectedComplexity,
         systemInstruction: lastSystemInstruction,
         prompt: correctionPrompt,
         signal: params.signal,
       });
       finalModel = secondResponse.model || finalModel;
 
+      params.onPhaseChange?.('validating');
       const secondCheck = parseCoachActionEnvelopeStrict(secondResponse.text);
       if (secondCheck.ok && secondCheck.data) {
         envelope = secondCheck.data;

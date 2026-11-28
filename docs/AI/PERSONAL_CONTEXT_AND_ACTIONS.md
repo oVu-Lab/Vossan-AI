@@ -62,3 +62,14 @@ Normal conversational replies return `"actions": []`. Raw JSON is never shown to
 3. `CoachActionProposalsPanel` renders human-readable change cards with explicit **Confirm & Apply** / **Reject** controls.
 4. Destructive actions (`delete_goal`, `archive_habit`) require an explicit secondary confirmation (`destructiveConfirmed: true`).
 5. On confirmation, `executeConfirmedAction` re-validates via Zod, enforces in-flight and persistent IndexedDB idempotency (`preferences.executedCoachActionIds`), re-checks live references, executes via `MeridianRepository`, and reports actual outcomes — isolating partial batch failures and never claiming success before storage commits.
+6. During each Coach turn, `CoachActionService.runCoachTurn` emits explicit pipeline phases (`selecting_context` → `classifying` → `generating` → `validating` → optional single `correcting`) so `AICoachPage` surfaces live progress, honest routing provenance (`Decision 1` vs `Local fallback`), and privacy-omitted categories in **Context Lens**.
+
+---
+
+## 4. Automated & Controlled Real-API Verification
+
+- **Default mocked test suite (`npm test`)**: Runs `personalContextAndActions.test.ts`, `coachSafetyMatrix.test.ts` (all 16 safety/failure matrix scenarios + all 15 registered operations), `localRoutingService.test.ts`, `aiService.test.ts`, and `aiGovernance.test.ts` with zero external API calls.
+- **Opt-in controlled real Gemini E2E (`npm run test:real-ai`)**: Strictly guarded behind `MERIDIAN_RUN_REAL_AI_TESTS=1` (`scripts/real-gemini-e2e.test.ts`), capped at a strict request budget, using isolated fictional workspace fixtures (`Maya Lin`) and never logging API keys or private user data:
+  - Against a running local Meridian dev server: `MERIDIAN_RUN_REAL_AI_TESTS=1 MERIDIAN_REAL_AI_BASE_URL=http://127.0.0.1:3000 npm run test:real-ai`
+  - Or with a server env key directly: `MERIDIAN_RUN_REAL_AI_TESTS=1 GEMINI_API_KEY=... npm run test:real-ai`
+

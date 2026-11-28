@@ -130,6 +130,13 @@ export interface CoachStreamResponse extends AIResponse {
   coachRouting: AICoachRoutingSummary;
 }
 
+export type CoachTurnPhase =
+  | 'selecting_context'
+  | 'classifying'
+  | 'generating'
+  | 'validating'
+  | 'correcting';
+
 export interface GenerateCoachStructuredTurnParams {
   capabilityId?: AICapabilityId;
   classificationInput: AICoachClassificationRequest;
@@ -142,6 +149,7 @@ export interface GenerateCoachStructuredTurnParams {
     includeAdditionalRetrieval: boolean;
   }) => { systemInstruction: string; prompt: string };
   preferStrongestVerified?: boolean;
+  onPhaseChange?: (phase: CoachTurnPhase) => void;
   signal?: AbortSignal;
 }
 
@@ -372,6 +380,9 @@ export class AIService {
         });
       } catch (routeErr) {
         if (lastError && attempt > 0) {
+          if (routeErr instanceof AIError && routeErr.code === 'MODEL_UNAVAILABLE') {
+            throw lastError;
+          }
           throw routeErr instanceof AIError ? routeErr : lastError;
         }
         throw routeErr;
@@ -490,16 +501,24 @@ export class AIService {
     let lastError: AIError | null = null;
 
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-      const lease = await this.localRouter.acquireGeminiRoute({
-        capabilityId: params.capabilityId,
-        complexityOverride: params.complexityOverride,
-        estimatedInputTokens,
-        requiredCapabilities: {
-          streaming: true,
-        },
-        excludeModelIds: triedModels,
-        signal: params.signal,
-      });
+      let lease;
+      try {
+        lease = await this.localRouter.acquireGeminiRoute({
+          capabilityId: params.capabilityId,
+          complexityOverride: params.complexityOverride,
+          estimatedInputTokens,
+          requiredCapabilities: {
+            streaming: true,
+          },
+          excludeModelIds: triedModels,
+          signal: params.signal,
+        });
+      } catch (routeErr) {
+        if (lastError && attempt > 0 && routeErr instanceof AIError && routeErr.code === 'MODEL_UNAVAILABLE') {
+          throw lastError;
+        }
+        throw routeErr;
+      }
 
       triedModels.add(lease.modelId);
       const start = Date.now();
@@ -714,14 +733,23 @@ export class AIService {
     let lastError: AIError | null = null;
 
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-      const { lease, decisionMetadata } = await this.localRouter.acquireGeminiCoachRoute({
-        capabilityId,
-        classification,
-        fallbackReason,
-        estimatedInputTokens,
-        excludeModelIds: triedModels,
-        signal: params.signal,
-      });
+      let acquired;
+      try {
+        acquired = await this.localRouter.acquireGeminiCoachRoute({
+          capabilityId,
+          classification,
+          fallbackReason,
+          estimatedInputTokens,
+          excludeModelIds: triedModels,
+          signal: params.signal,
+        });
+      } catch (routeErr) {
+        if (lastError && attempt > 0 && routeErr instanceof AIError && routeErr.code === 'MODEL_UNAVAILABLE') {
+          throw lastError;
+        }
+        throw routeErr;
+      }
+      const { lease, decisionMetadata } = acquired;
 
       triedModels.add(lease.modelId);
       const start = this.nowProvider();
@@ -830,6 +858,7 @@ export class AIService {
       const { systemInstruction, prompt } = params.buildSystemAndPrompt(defaultContextPlan);
       const estimatedInputTokens = estimateInputTokens({ systemInstruction, prompt });
       const start = this.nowProvider();
+      params.onPhaseChange?.('generating');
       try {
         const response = await this.provider.generate({
           capabilityId,
@@ -880,6 +909,7 @@ export class AIService {
       }
     }
 
+    params.onPhaseChange?.('classifying');
     const { result: classification, fallbackReason } = await this.classifyCoachTurnWithCache(
       params.classificationInput,
       params.signal,
@@ -895,6 +925,7 @@ export class AIService {
       decisionConfig.confidenceThresholds,
     );
 
+    params.onPhaseChange?.('selecting_context');
     const { systemInstruction, prompt } = params.buildSystemAndPrompt(evaluation.contextPlan);
     const estimatedInputTokens = estimateInputTokens({ systemInstruction, prompt });
 
@@ -902,15 +933,27 @@ export class AIService {
     const triedModels = new Set<string>();
     let lastError: AIError | null = null;
 
+    params.onPhaseChange?.('generating');
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-      const { lease, decisionMetadata } = await this.localRouter.acquireGeminiCoachRoute({
-        capabilityId,
-        classification,
-        fallbackReason,
-        estimatedInputTokens,
-        excludeModelIds: triedModels,
-        signal: params.signal,
-      });
+      let acquired;
+      try {
+        acquired = await this.localRouter.acquireGeminiCoachRoute({
+          capabilityId,
+          classification,
+          fallbackReason,
+          estimatedInputTokens,
+          requiredCapabilities: { structuredJson: true },
+          preferStrongestVerifiedOverride: params.preferStrongestVerified,
+          excludeModelIds: triedModels,
+          signal: params.signal,
+        });
+      } catch (routeErr) {
+        if (lastError && attempt > 0 && routeErr instanceof AIError && routeErr.code === 'MODEL_UNAVAILABLE') {
+          throw lastError;
+        }
+        throw routeErr;
+      }
+      const { lease, decisionMetadata } = acquired;
 
       triedModels.add(lease.modelId);
       const start = this.nowProvider();

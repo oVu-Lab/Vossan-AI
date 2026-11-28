@@ -18,7 +18,7 @@ import {
  * Uses strictly simulated quotas & clocks — consumes ZERO real Gemini API quota.
  */
 
-test('model pool exposes all 7 configured models with unverified preview disabled by default and toggleable via config', () => {
+test('model pool exposes all 7 configured models with unverified/404 models disabled by default and toggleable via config', () => {
   const defaultPool = resolveGeminiModelPoolRuntime({});
   assert.equal(defaultPool.length, 7);
   assert.equal(GEMINI_MODEL_POOL.length, 7);
@@ -28,10 +28,13 @@ test('model pool exposes all 7 configured models with unverified preview disable
   assert.equal(previewDefault.enabled, false);
   assert.equal(previewDefault.verified, false);
 
+  const retired25Flash = defaultPool.find((m) => m.id === 'gemini-2.5-flash');
+  const retired25Lite = defaultPool.find((m) => m.id === 'gemini-2.5-flash-lite');
+  assert.equal(retired25Flash?.enabled, false);
+  assert.equal(retired25Lite?.enabled, false);
+
   const enabledDefaultIds = defaultPool.filter((m) => m.enabled).map((m) => m.id);
   assert.deepEqual(enabledDefaultIds.sort(), [
-    'gemini-2.5-flash',
-    'gemini-2.5-flash-lite',
     'gemini-3.1-flash-lite',
     'gemini-3.5-flash-lite',
     'gemini-3.6-flash',
@@ -45,12 +48,13 @@ test('model pool exposes all 7 configured models with unverified preview disable
     assert.ok(m.rpdCap < m.rpdLimit, `${m.id} rpdCap (${m.rpdCap}) must be < rpdLimit (${m.rpdLimit})`);
   }
 
-  // Config-only toggle enables preview model without changing feature code
+  // Config-only toggle enables preview or legacy model without changing feature code
   const previewEnabledPool = resolveGeminiModelPoolRuntime({
-    MERIDIAN_GEMINI_ENABLE_MODELS: 'gemini-3-flash-preview',
+    MERIDIAN_GEMINI_ENABLE_MODELS: 'gemini-3-flash-preview,gemini-2.5-flash',
   });
   const previewEnabled = previewEnabledPool.find((m) => m.id === 'gemini-3-flash-preview');
   assert.equal(previewEnabled?.enabled, true);
+  assert.equal(previewEnabledPool.find((m) => m.id === 'gemini-2.5-flash')?.enabled, true);
 });
 
 test('independent per-model quota counters prevent one saturated model from blocking sibling generations', async () => {
@@ -62,9 +66,9 @@ test('independent per-model quota counters prevent one saturated model from bloc
     sleep: async () => {},
   });
 
-  // Complex tasks only use Flash models (3.8, 3.6, 2.5 -> 4 RPM cap each = 12 total RPM across 3 generations)
+  // Complex tasks only use enabled Flash models (3.8, 3.6 -> 4 RPM cap each = 8 total RPM across 2 active generations)
   const chosen: string[] = [];
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 8; i++) {
     const lease = await router.acquireGeminiRoute({
       capabilityId: 'weekly_progress_review',
       estimatedInputTokens: 500,
@@ -79,11 +83,11 @@ test('independent per-model quota counters prevent one saturated model from bloc
 
   assert.equal(counts['gemini-3.8-flash'], 4);
   assert.equal(counts['gemini-3.6-flash'], 4);
-  assert.equal(counts['gemini-2.5-flash'], 4);
+  assert.equal(counts['gemini-2.5-flash'], undefined, 'Disabled 2.5 Flash model must never be selected by default');
   assert.equal(counts['gemini-3-flash-preview'], undefined, 'Disabled preview model must never be selected');
   assert.equal(counts['gemini-3.5-flash-lite'], undefined, 'Complex task must never downgrade to Lite');
 
-  // 13th complex call within same 60s window MUST fail (never downgrading to Lite even though Lite has 100% quota!)
+  // 9th complex call within same 60s window MUST fail (never downgrading to Lite even though Lite has 100% quota!)
   await assert.rejects(
     () =>
       router.acquireGeminiRoute({
@@ -278,8 +282,8 @@ test('multi-tab atomic coordination prevents duplicate quota reservations across
     sleep: async () => {},
   });
 
-  // Fire 20 simultaneous Complex requests across Tab A and Tab B (total Flash RPM across 3 models = 12)
-  const promises = Array.from({ length: 20 }, (_, i) =>
+  // Fire 14 simultaneous Complex requests across Tab A and Tab B (total enabled Flash RPM across 2 models = 8)
+  const promises = Array.from({ length: 14 }, (_, i) =>
     (i % 2 === 0 ? tabA : tabB)
       .acquireGeminiRoute({
         capabilityId: 'weekly_progress_review',
@@ -293,13 +297,13 @@ test('multi-tab atomic coordination prevents duplicate quota reservations across
   const allowed = results.filter((r) => r.ok);
   const rejected = results.filter((r) => !r.ok);
 
-  assert.equal(allowed.length, 12, 'Total concurrent Flash reservations across 3 models must be strictly capped at 12');
-  assert.equal(rejected.length, 8);
+  assert.equal(allowed.length, 8, 'Total concurrent Flash reservations across 2 enabled Flash models must be strictly capped at 8');
+  assert.equal(rejected.length, 6);
 
   const snap = await tabA.getLocalQuotaStatus();
   assert.equal(snap.models['gemini-3.8-flash'].rpmUsed, 4);
   assert.equal(snap.models['gemini-3.6-flash'].rpmUsed, 4);
-  assert.equal(snap.models['gemini-2.5-flash'].rpmUsed, 4);
+  assert.equal(snap.models['gemini-2.5-flash'].rpmUsed, 0);
 });
 
 test('brief local queueing waits once when short cooldown will expire within maxQueueWaitMs', async () => {
@@ -315,8 +319,8 @@ test('brief local queueing waits once when short cooldown will expire within max
     },
   });
 
-  // Put all 3 enabled Flash models into a short 2-second cooldown
-  for (const modelId of ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-2.5-flash']) {
+  // Put both enabled Flash models into a short 2-second cooldown
+  for (const modelId of ['gemini-3.8-flash', 'gemini-3.6-flash']) {
     const lease = await router.acquireGeminiRoute({
       capabilityId: 'weekly_progress_review',
       estimatedInputTokens: 200,
@@ -342,20 +346,19 @@ test('local RPD resets cleanly at Pacific Time midnight (America/Los_Angeles) ac
   let now = Date.UTC(2026, 6, 16, 6, 55, 0);
   assert.equal(getPacificDateKey(now), '2026-07-15');
 
-  // Override RPD caps to 2 per Flash model so test runs fast without 48 iterations
+  // Override RPD caps to 2 per enabled Flash model so test runs fast
   const router = new LocalAIRoutingService({
     env: {
       MERIDIAN_GEMINI_3_8_FLASH_RPD_CAP: '2',
       MERIDIAN_GEMINI_3_6_FLASH_RPD_CAP: '2',
-      MERIDIAN_GEMINI_2_5_FLASH_RPD_CAP: '2',
     },
     now: () => now,
     rng: () => 0.01,
     sleep: async () => {},
   });
 
-  // Exhaust all 3 Flash models' daily RPD (2 * 3 = 6 calls)
-  for (let i = 0; i < 6; i++) {
+  // Exhaust both enabled Flash models' daily RPD (2 * 2 = 4 calls)
+  for (let i = 0; i < 4; i++) {
     const l = await router.acquireGeminiRoute({
       capabilityId: 'weekly_progress_review',
       estimatedInputTokens: 200,
@@ -363,7 +366,7 @@ test('local RPD resets cleanly at Pacific Time midnight (America/Los_Angeles) ac
     assert.ok(!l.modelId.includes('lite'));
   }
 
-  // 7th call before Pacific midnight is blocked with QUOTA_EXHAUSTED
+  // 5th call before Pacific midnight is blocked with QUOTA_EXHAUSTED
   await assert.rejects(
     () =>
       router.acquireGeminiRoute({
