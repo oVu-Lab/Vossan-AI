@@ -13,7 +13,7 @@ import { z } from 'zod';
 export const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 export const TIME_HHMM_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-function isValidCalendarDate(dateStr: string): boolean {
+export function isValidCalendarDate(dateStr: string): boolean {
   if (!DATE_KEY_REGEX.test(dateStr)) return false;
   const [y, m, d] = dateStr.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d));
@@ -24,12 +24,12 @@ function isValidCalendarDate(dateStr: string): boolean {
   );
 }
 
-const ValidDateStringSchema = z
+export const ValidDateStringSchema = z
   .string()
   .regex(DATE_KEY_REGEX, 'Date must use YYYY-MM-DD format')
   .refine(isValidCalendarDate, 'Date must be a valid calendar date');
 
-const SafeShortText = (max: number) =>
+export const SafeShortText = (max: number) =>
   z
     .string()
     .trim()
@@ -163,11 +163,20 @@ export interface StrictJsonValidationResult<T> {
 }
 
 /**
- * Strictly validates that an AI final calibration response contains ONLY raw JSON
- * (no markdown fences, no commentary before or after the JSON object) and conforms
- * strictly to `CalibrationResultSchema`.
+ * Shared strict JSON parser & Zod validator reused across AI Personal Calibration
+ * and AI Coach Structured Action Execution.
+ *
+ * Enforces:
+ * - Non-empty output
+ * - Zero markdown code fences (```)
+ * - Single JSON object with zero surrounding prose
+ * - Valid JSON syntax
+ * - Strict Zod schema validation with concise issue summaries
  */
-export function parseCalibrationJsonStrict(rawText: string): StrictJsonValidationResult<CalibrationResult> {
+export function parseStrictJsonWithSchema<T>(
+  rawText: string,
+  schema: z.ZodType<T>,
+): StrictJsonValidationResult<T> {
   const trimmed = rawText.trim();
   if (!trimmed) {
     return { ok: false, errorSummary: 'Response was empty; expected a single JSON object.' };
@@ -197,7 +206,7 @@ export function parseCalibrationJsonStrict(rawText: string): StrictJsonValidatio
     };
   }
 
-  const checked = CalibrationResultSchema.safeParse(parsed);
+  const checked = schema.safeParse(parsed);
   if (!checked.success) {
     const issues = checked.error.issues
       .slice(0, 8)
@@ -210,4 +219,13 @@ export function parseCalibrationJsonStrict(rawText: string): StrictJsonValidatio
   }
 
   return { ok: true, data: checked.data };
+}
+
+/**
+ * Strictly validates that an AI final calibration response contains ONLY raw JSON
+ * (no markdown fences, no commentary before or after the JSON object) and conforms
+ * strictly to `CalibrationResultSchema`.
+ */
+export function parseCalibrationJsonStrict(rawText: string): StrictJsonValidationResult<CalibrationResult> {
+  return parseStrictJsonWithSchema(rawText, CalibrationResultSchema);
 }

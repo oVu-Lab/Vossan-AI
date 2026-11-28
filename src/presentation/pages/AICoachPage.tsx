@@ -1,12 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Edit3,
+  Layers,
   MessageSquarePlus,
   RefreshCw,
   Send,
+  Sparkles,
   Square,
   Trash2,
 } from 'lucide-react';
@@ -17,33 +22,69 @@ import {
   recordDisclosureConsent,
   type ProviderIdentityInput,
 } from '../../domain/permissions';
-import type { AIConversation, AIMessage } from '../../domain/types';
+import type {
+  AIConversation,
+  AIMessage,
+  CoachActionProposalRecord,
+  CoachContextSummary,
+} from '../../domain/types';
 import { useApp } from '../context/AppContext';
+import { CoachActionProposalsPanel } from '../components/CoachActionProposalsPanel';
 import { ThirdPartyAIDisclosureDialog } from '../components/JustInTimeConsent';
 import { Button, EmptyState, ErrorState, MarkdownView, PageHeader } from '../design-system/primitives';
-import { ChamferPanel } from '../design-system/hud';
+import { ChamferPanel, SegmentedGauge } from '../design-system/hud';
+import { MOTION_TRANSITIONS, useReducedMotionSafe } from '../design-system/motion';
+import { playInterfaceSound } from '../design-system/sound';
 
 const STARTER_PROMPTS = [
   'Review my recorded habits and tasks today — what is my single best next step?',
-  'Help me plan a sustainable week without overloading my afternoons.',
-  'Give me 3 focused reflection questions based on my current goals.',
-  'Suggest a gentle routine to wind down after work and protect my focus tomorrow.',
+  'Add a daily 20-minute reading habit in the evening and a plan item to set up my book tonight.',
+  'Create a 30-day goal for deep focus mastery with two realistic milestones.',
+  'Help me adjust my focus timer settings to 40-minute sessions with 10-minute breaks.',
 ];
 
+const CATEGORY_LABELS: Record<string, string> = {
+  profile_preferences: 'Profile',
+  calibration: 'Calibration',
+  goals: 'Goals',
+  habits: 'Habits',
+  plans: 'Plans',
+  focus: 'Focus',
+  workouts: 'Workouts',
+  nutrition: 'Nutrition',
+  reflections: 'Reflections',
+  challenges_achievements: 'Challenges',
+  analytics: 'Analytics',
+  coach_history: 'Prior Threads',
+};
+
 export const AICoachPage: React.FC = () => {
-  const { data, services, saveConversation, deleteConversation, saveMessage, saveTask, updatePreferences, pushToast } = useApp();
+  const {
+    data,
+    services,
+    saveConversation,
+    deleteConversation,
+    saveMessage,
+    saveTask,
+    updatePreferences,
+    refreshData,
+    pushToast,
+  } = useApp();
   const location = useLocation();
   const navState = location.state as { initialPrompt?: string } | null;
+  const reducedMotion = useReducedMotionSafe();
 
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
   const [input, setInput] = useState(navState?.initialPrompt ?? '');
-  const [streamingText, setStreamingText] = useState('');
-  const [isStreaming, setIsStreaming] = useState(false);
+  const [isResponding, setIsResponding] = useState(false);
   const [lastError, setLastError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
   const [lastRoutedModel, setLastRoutedModel] = useState<string | null>(null);
+  const [contextLensOpen, setContextLensOpen] = useState(false);
+  const [executingProposalIds, setExecutingProposalIds] = useState<Record<string, boolean>>({});
+  const [batchExecutingMsgId, setBatchExecutingMsgId] = useState<string | null>(null);
   const [disclosureOpen, setDisclosureOpen] = useState(false);
   const [activeProvider, setActiveProvider] = useState<ProviderIdentityInput>({ provider: 'gemini' });
   const [pendingTurn, setPendingTurn] = useState<{
@@ -66,9 +107,26 @@ export const AICoachPage: React.FC = () => {
     return data.messages.filter((m) => m.conversationId === activeConvId);
   }, [data, activeConvId]);
 
+  // Show the actual Context Engine selection from the most recent assistant message,
+  // or compute a live local preview for the current draft input.
+  const activeContextSummary: CoachContextSummary | null = useMemo(() => {
+    const latestWithContext = [...activeMessages]
+      .reverse()
+      .find((m) => m.role === 'assistant' && m.contextSummary);
+    if (latestWithContext?.contextSummary) {
+      return latestWithContext.contextSummary;
+    }
+    if (!data) return null;
+    const preview = services.personalContextEngine.selectContextFromSnapshot(data, {
+      userMessage: input.trim() || 'Daily check-in overview',
+      conversationId: activeConvId ?? undefined,
+    });
+    return preview.summary;
+  }, [activeMessages, data, services, input, activeConvId]);
+
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [activeMessages.length, streamingText]);
+  }, [activeMessages.length, isResponding]);
 
   if (!data) return null;
 
@@ -104,7 +162,7 @@ export const AICoachPage: React.FC = () => {
 
   const executeCoachTurn = async (promptText: string, existingConvId?: string, skipUserPersist = false) => {
     const cleanPrompt = promptText.trim();
-    if (!cleanPrompt || isStreaming) return;
+    if (!cleanPrompt || isResponding) return;
 
     setLastError(null);
     let convId = existingConvId ?? activeConvId;
@@ -146,74 +204,52 @@ export const AICoachPage: React.FC = () => {
 
     const controller = new AbortController();
     abortRef.current = controller;
-    setIsStreaming(true);
-    setStreamingText('');
+    setIsResponding(true);
 
-    let accumulated = '';
     try {
-      const response = await services.aiService.streamCoachConversation({
-        coachingTone: data.preferences.coachingTone,
-        coachContext: {
-          profile: data.profile,
-          privacy: data.preferences.aiPrivacy,
-          habits: data.habits,
-          habitLogs: data.habitLogs,
-          goals: data.goals,
-          milestones: data.milestones,
-          tasks: data.tasks,
-          reflections: data.reflections,
-          workouts: data.workoutSessions,
-          meals: data.meals,
-        },
-        messages: historyTurns,
+      const assistantMessageId = `msg-${Date.now()}-a`;
+      const result = await services.coachActionService.runCoachTurn({
+        conversationId: convId,
+        messageId: assistantMessageId,
+        userMessage: cleanPrompt,
+        historyTurns,
         signal: controller.signal,
-        onDelta: (chunk) => {
-          accumulated += chunk;
-          setStreamingText(accumulated);
-        },
       });
 
-      if (response.model) {
-        setLastRoutedModel(response.model);
+      if (result.model) {
+        setLastRoutedModel(result.model);
       }
-      const finalText = response.text || accumulated;
-      if (finalText.trim()) {
+
+      if (result.responseText.trim()) {
         await saveMessage({
-          id: `msg-${Date.now()}-a`,
+          id: assistantMessageId,
           conversationId: convId,
           role: 'assistant',
-          content: finalText.trim(),
-          followUpPrompts: [
-            'Turn that into a 25-minute task for today',
-            'What obstacle should I watch out for?',
-          ],
+          content: result.responseText.trim(),
+          followUpPrompts: result.followUpPrompts,
+          actionProposals: result.proposals.length > 0 ? result.proposals : undefined,
+          contextSummary: result.contextSelection.summary,
           createdAt: new Date().toISOString(),
         });
+        if (result.proposals.length > 0) {
+          playInterfaceSound('confirm');
+        }
       }
     } catch (err) {
       if (err instanceof AIError && err.code === 'CANCELLED') {
-        if (accumulated.trim()) {
-          await saveMessage({
-            id: `msg-${Date.now()}-a`,
-            conversationId: convId,
-            role: 'assistant',
-            content: `${accumulated.trim()}\n\n*(Stopped)*`,
-            createdAt: new Date().toISOString(),
-          });
-        }
+        pushToast({ title: 'Coach response cancelled', tone: 'info' });
       } else {
         setLastError(err instanceof Error ? err.message : 'Unable to reach AI Coach.');
       }
     } finally {
-      setIsStreaming(false);
-      setStreamingText('');
+      setIsResponding(false);
       abortRef.current = null;
     }
   };
 
   const runCoachTurn = async (promptText: string, existingConvId?: string, skipUserPersist = false) => {
     const cleanPrompt = promptText.trim();
-    if (!cleanPrompt || isStreaming) return;
+    if (!cleanPrompt || isResponding) return;
 
     let identity: ProviderIdentityInput = { provider: 'gemini' };
     try {
@@ -287,12 +323,160 @@ export const AICoachPage: React.FC = () => {
     pushToast({ title: 'Added action to Today’s Planner', description: title, tone: 'success' });
   };
 
+  const handleConfirmProposal = async (
+    msg: AIMessage,
+    proposal: CoachActionProposalRecord,
+    destructiveConfirmed: boolean,
+  ) => {
+    setExecutingProposalIds((prev) => ({ ...prev, [proposal.id]: true }));
+    try {
+      const { result } = await services.coachActionService.executeConfirmedAction({
+        proposal,
+        userConfirmed: true,
+        destructiveConfirmed,
+      });
+
+      const updatedProposals = (msg.actionProposals ?? []).map((p) =>
+        p.id === proposal.id
+          ? {
+              ...p,
+              status: result.status,
+              resultMessage: result.message,
+              affectedRecordIds: result.affectedRecordIds,
+              decidedAt: result.executedAt ?? new Date().toISOString(),
+            }
+          : p,
+      );
+
+      await saveMessage({ ...msg, actionProposals: updatedProposals });
+      await refreshData();
+
+      if (result.status === 'executed') {
+        playInterfaceSound('complete');
+        pushToast({
+          title: `${proposal.label} applied`,
+          description: result.message,
+          tone: 'success',
+        });
+      } else if (result.status === 'skipped_duplicate') {
+        pushToast({
+          title: 'Action already applied',
+          description: result.message,
+          tone: 'info',
+        });
+      } else {
+        pushToast({
+          title: `${proposal.label} could not be applied`,
+          description: result.message,
+          tone: 'error',
+        });
+      }
+    } finally {
+      setExecutingProposalIds((prev) => {
+        const next = { ...prev };
+        delete next[proposal.id];
+        return next;
+      });
+    }
+  };
+
+  const handleRejectProposal = async (msg: AIMessage, proposal: CoachActionProposalRecord) => {
+    const rejected = services.coachActionService.rejectProposal(proposal);
+    const updatedProposals = (msg.actionProposals ?? []).map((p) =>
+      p.id === proposal.id ? rejected : p,
+    );
+    await saveMessage({ ...msg, actionProposals: updatedProposals });
+    playInterfaceSound('toggle');
+    pushToast({
+      title: 'Proposal rejected',
+      description: 'No workspace records were changed.',
+      tone: 'info',
+    });
+  };
+
+  const handleConfirmAllSafe = async (msg: AIMessage) => {
+    const safePending = (msg.actionProposals ?? []).filter(
+      (p) => p.status === 'pending' && p.riskLevel === 'standard',
+    );
+    if (safePending.length === 0) return;
+
+    setBatchExecutingMsgId(msg.id);
+    try {
+      const batch = await services.coachActionService.executeConfirmedBatch(
+        safePending.map((proposal) => ({
+          proposal,
+          userConfirmed: true,
+          destructiveConfirmed: false,
+        })),
+      );
+
+      const byId = new Map(batch.results.map((r) => [r.proposalId, r]));
+      const updatedProposals = (msg.actionProposals ?? []).map((p) => {
+        const res = byId.get(p.id);
+        if (!res) return p;
+        return {
+          ...p,
+          status: res.status,
+          resultMessage: res.message,
+          affectedRecordIds: res.affectedRecordIds,
+          decidedAt: res.executedAt ?? new Date().toISOString(),
+        };
+      });
+
+      await saveMessage({ ...msg, actionProposals: updatedProposals });
+      await refreshData();
+
+      if (batch.succeededCount > 0 && batch.failedCount === 0) {
+        playInterfaceSound('complete');
+        pushToast({
+          title: `Applied ${batch.succeededCount} workspace changes`,
+          description: 'All confirmed updates are saved in your local database.',
+          tone: 'success',
+        });
+      } else if (batch.succeededCount > 0 && batch.failedCount > 0) {
+        pushToast({
+          title: `Applied ${batch.succeededCount}, ${batch.failedCount} failed`,
+          description: 'Review each action card below for exact results.',
+          tone: 'error',
+        });
+      } else {
+        pushToast({
+          title: 'No actions were applied',
+          description: 'Review the action details below.',
+          tone: 'error',
+        });
+      }
+    } finally {
+      setBatchExecutingMsgId(null);
+    }
+  };
+
+  const handleRejectAll = async (msg: AIMessage) => {
+    const updatedProposals = (msg.actionProposals ?? []).map((p) =>
+      p.status === 'pending' ? services.coachActionService.rejectProposal(p) : p,
+    );
+    await saveMessage({ ...msg, actionProposals: updatedProposals });
+    playInterfaceSound('toggle');
+    pushToast({
+      title: 'All pending proposals rejected',
+      description: 'Your local workspace remains unchanged.',
+      tone: 'info',
+    });
+  };
+
+  const contextTokenPct = activeContextSummary
+    ? Math.min(
+        100,
+        Math.round((activeContextSummary.estimatedTokens / Math.max(1, activeContextSummary.tokenBudget)) * 100),
+      )
+    : 0;
+
   return (
     <div className="space-y-6">
       <PageHeader
-        kicker="Context-Aware Intelligence"
+        kicker="Personal Context Engine · Structured Actions"
         title="AI Personal Coach"
-        subtitle="Direct, practical coaching grounded in your recorded habits, goals, and reflections. Conversations stay saved locally on your device."
+        subtitle="Coaching grounded in your calibration and local Meridian records. Workspace changes are proposed clearly and only saved when you confirm."
         actions={
           <Button onClick={startNewConversation}>
             <MessageSquarePlus className="w-4 h-4" />
@@ -303,7 +487,7 @@ export const AICoachPage: React.FC = () => {
 
       <div className="grid lg:grid-cols-12 gap-5 min-h-[600px]">
         {/* Conversation Thread Rail */}
-        <ChamferPanel as="aside" chamfer="md" className="lg:col-span-3 p-4 flex flex-col max-h-[660px]">
+        <ChamferPanel as="aside" chamfer="md" className="lg:col-span-3 p-4 flex flex-col max-h-[700px]">
           <div className="flex items-center justify-between pb-3 mb-3 border-b border-[var(--border-subtle)]">
             <p className="font-mono text-[11px] tracking-[0.12em] uppercase text-[var(--ink-muted)]">
               Threads ({data.conversations.length})
@@ -387,26 +571,91 @@ export const AICoachPage: React.FC = () => {
         </ChamferPanel>
 
         {/* Main Communication Workspace */}
-        <ChamferPanel chamfer="md" brackets accentTop className="lg:col-span-9 flex flex-col max-h-[660px]">
-          <div className="px-5 py-3 border-b border-[var(--border-subtle)] flex items-center justify-between gap-3">
-            <span className="font-mono text-[11px] tracking-[0.12em] uppercase text-[var(--ink-secondary)]">
-              Meridian Coach Channel
-            </span>
+        <ChamferPanel chamfer="md" brackets accentTop className="lg:col-span-9 flex flex-col max-h-[700px]">
+          <div className="px-5 py-3 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="font-mono text-[11px] tracking-[0.12em] uppercase text-[var(--ink-secondary)]">
+                Meridian Coach Channel
+              </span>
+              {activeContextSummary && (
+                <button
+                  type="button"
+                  onClick={() => setContextLensOpen((o) => !o)}
+                  aria-expanded={contextLensOpen}
+                  className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.1em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer"
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  Context Lens ({activeContextSummary.selectedCategories.length})
+                  {contextLensOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                </button>
+              )}
+            </div>
             <span className="font-mono text-[11px] text-[var(--ink-muted)]">
-              {isStreaming
-                ? 'Receiving response...'
+              {isResponding
+                ? 'Analyzing personal context...'
                 : lastRoutedModel
                   ? `Routed: ${lastRoutedModel}`
                   : 'Automatic routing'}
             </span>
           </div>
 
+          {/* Collapsible Personal Context Lens */}
+          <AnimatePresence initial={false}>
+            {contextLensOpen && activeContextSummary && (
+              <motion.div
+                initial={reducedMotion ? false : { opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={reducedMotion ? undefined : { opacity: 0, height: 0 }}
+                transition={MOTION_TRANSITIONS.standard}
+                className="overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)]/45"
+              >
+                <div className="px-5 py-3 grid sm:grid-cols-12 gap-3 items-center">
+                  <div className="sm:col-span-7 space-y-1">
+                    <p className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--ink-muted)]">
+                      Selected Local Context
+                      {activeContextSummary.calibrationReused
+                        ? ` · Calibration v${activeContextSummary.calibrationPromptVersion ?? '1.0'} Reused`
+                        : ''}
+                    </p>
+                    <p className="text-xs text-[var(--ink-primary)] leading-relaxed">
+                      {activeContextSummary.selectedCategories
+                        .map((c) => CATEGORY_LABELS[c] ?? c)
+                        .join(' · ')}
+                    </p>
+                    {activeContextSummary.summarizedCategories.length > 0 && (
+                      <p className="text-[11px] text-[var(--ink-muted)]">
+                        Summarized to fit budget:{' '}
+                        {activeContextSummary.summarizedCategories
+                          .map((c) => CATEGORY_LABELS[c] ?? c)
+                          .join(', ')}
+                      </p>
+                    )}
+                  </div>
+                  <div className="sm:col-span-5 space-y-1.5">
+                    <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)] tabular-nums">
+                      <span>Context Budget</span>
+                      <span className="text-[var(--ink-primary)]">
+                        ~{activeContextSummary.estimatedTokens} / {activeContextSummary.tokenBudget} tok
+                      </span>
+                    </div>
+                    <SegmentedGauge
+                      percent={contextTokenPct}
+                      segments={16}
+                      height={7}
+                      label="Personal context token budget usage"
+                    />
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
           <div className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-5">
-            {activeMessages.length === 0 && !isStreaming ? (
+            {activeMessages.length === 0 && !isResponding ? (
               <div className="py-6 space-y-6">
                 <EmptyState
                   title="What would you like clarity on today?"
-                  description="Your coach receives only compact summaries relevant to your request and never modifies your local data without your approval."
+                  description="Ask a normal coaching question or request changes to your goals, habits, planner, or focus settings. Proposed workspace updates always require your confirmation."
                 />
                 <div className="grid sm:grid-cols-2 gap-3">
                   {STARTER_PROMPTS.map((prompt) => (
@@ -445,6 +694,20 @@ export const AICoachPage: React.FC = () => {
                       )}
                     </div>
 
+                    {msg.role === 'assistant' && msg.actionProposals && msg.actionProposals.length > 0 && (
+                      <CoachActionProposalsPanel
+                        proposals={msg.actionProposals}
+                        executingIds={executingProposalIds}
+                        batchExecuting={batchExecutingMsgId === msg.id}
+                        onConfirm={(proposal, destructiveConfirmed) =>
+                          handleConfirmProposal(msg, proposal, destructiveConfirmed)
+                        }
+                        onReject={(proposal) => handleRejectProposal(msg, proposal)}
+                        onConfirmAllSafe={() => handleConfirmAllSafe(msg)}
+                        onRejectAll={() => handleRejectAll(msg)}
+                      />
+                    )}
+
                     {msg.role === 'assistant' && (
                       <div className="flex flex-wrap items-center gap-2 mt-2">
                         <button
@@ -458,19 +721,21 @@ export const AICoachPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={handleRegenerate}
-                          disabled={isStreaming}
+                          disabled={isResponding}
                           className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer px-1.5 py-1"
                         >
                           <RefreshCw className="w-3.5 h-3.5" />
                           Regenerate
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => handleAddActionAsTask(msg.content.split('\n')[0] || 'Coaching follow-up')}
-                          className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer px-1.5 py-1"
-                        >
-                          Save first point as Task
-                        </button>
+                        {(!msg.actionProposals || msg.actionProposals.length === 0) && (
+                          <button
+                            type="button"
+                            onClick={() => handleAddActionAsTask(msg.content.split('\n')[0] || 'Coaching follow-up')}
+                            className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer px-1.5 py-1"
+                          >
+                            Save first point as Task
+                          </button>
+                        )}
                       </div>
                     )}
 
@@ -480,7 +745,7 @@ export const AICoachPage: React.FC = () => {
                           <button
                             key={fp}
                             type="button"
-                            disabled={isStreaming}
+                            disabled={isResponding}
                             onClick={() => runCoachTurn(fp)}
                             className="text-xs px-3 py-1.5 chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)] hud-interactive hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
                           >
@@ -492,19 +757,31 @@ export const AICoachPage: React.FC = () => {
                   </article>
                 ))}
 
-                {isStreaming && (
-                  <article className="flex flex-col items-start">
-                    <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--accent-primary)] mb-1">
-                      Meridian Coach · Streaming
+                {isResponding && (
+                  <motion.article
+                    initial={reducedMotion ? false : { opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={MOTION_TRANSITIONS.standard}
+                    className="flex flex-col items-start"
+                  >
+                    <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--accent-primary)] mb-1 flex items-center gap-1.5">
+                      <Sparkles className="w-3 h-3" />
+                      Meridian Coach · Synthesizing
                     </span>
-                    <div className="max-w-[88%] chamfer-sm px-4 py-3 bg-[var(--surface-canvas)] border border-[var(--accent-primary)]/50 border-l-2 border-l-[var(--accent-primary)]">
-                      {streamingText ? (
-                        <MarkdownView content={streamingText} />
-                      ) : (
-                        <p className="font-mono text-xs text-[var(--ink-muted)]">Synthesizing your recorded context...</p>
-                      )}
+                    <div className="max-w-[88%] chamfer-sm px-4 py-3.5 bg-[var(--surface-canvas)] border border-[var(--accent-primary)]/50 border-l-2 border-l-[var(--accent-primary)] space-y-2.5">
+                      <p className="font-mono text-xs text-[var(--ink-secondary)]">
+                        Selecting relevant local context &amp; validating structured response...
+                      </p>
+                      <div className="w-48">
+                        <SegmentedGauge
+                          percent={64}
+                          segments={12}
+                          height={6}
+                          label="Synthesizing coach reply"
+                        />
+                      </div>
                     </div>
-                  </article>
+                  </motion.article>
                 )}
               </>
             )}
@@ -533,11 +810,11 @@ export const AICoachPage: React.FC = () => {
                   runCoachTurn(input);
                 }
               }}
-              placeholder="Ask for a daily check-in, habit feedback, or a calm plan..."
+              placeholder="Ask for coaching clarity or propose changes to goals, habits, plans, or focus..."
               aria-label="Message AI Personal Coach"
               className="flex-1 resize-none chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--accent-primary)]"
             />
-            {isStreaming ? (
+            {isResponding ? (
               <Button variant="danger" onClick={stopGeneration} aria-label="Stop generation">
                 <Square className="w-4 h-4" />
                 Stop

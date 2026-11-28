@@ -472,12 +472,12 @@ export const AI_CAPABILITY_REGISTRY: Record<AICapabilityId, AICapabilityDefiniti
   personal_coach_chat: {
     id: 'personal_coach_chat',
     displayName: 'Personal AI Coach',
-    description: 'Context-aware daily coaching, habit reviews, reflection prompts, and practical next actions.',
-    requiredContext: ['profile', 'activeGoals', 'activeHabits', 'todayTasks', 'recentReflections'],
-    outputFormat: 'markdown-stream',
+    description: 'Context-aware daily coaching with Calibration reuse and user-confirmed structured workspace action proposals.',
+    requiredContext: ['personalContextEngine', 'calibrationSession', 'activeGoals', 'activeHabits', 'plans', 'analytics'],
+    outputFormat: 'structured-json',
     requiresVision: false,
     mutatesDataDirectly: false,
-    promptVersion: '1.1.0',
+    promptVersion: '2.0.0',
   },
   onboarding_calibration_chat: {
     id: 'onboarding_calibration_chat',

@@ -16,7 +16,13 @@ import {
   parseCalibrationJsonStrict,
   type CalibrationResult,
 } from '../domain/calibrationSchemas';
-import { addDays, toDateKey } from '../domain/dates';
+import { toDateKey } from '../domain/dates';
+import {
+  buildGoalRecord,
+  buildHabitRecord,
+  buildMilestoneRecord,
+  buildTaskRecord,
+} from '../domain/workspaceBuilders';
 import type {
   CalibrationMessage,
   CalibrationSessionState,
@@ -46,9 +52,6 @@ import type {
  *   strict Zod validation + deterministic domain mapping + atomic repository transaction.
  * - Calibration progress persisted in IndexedDB NEVER contains API keys or credentials.
  */
-
-const HABIT_COLORS = ['#0F766E', '#0284C7', '#B45309', '#059669', '#4F46E5'] as const;
-const HABIT_ICONS = ['sparkles', 'book-open', 'footprints', 'sunset', 'target'] as const;
 
 function createUniqueInitId(nowMs: number): string {
   const rand = Math.random().toString(36).slice(2, 8);
@@ -211,75 +214,53 @@ export function mapCalibrationResultToWorkspaceBundle(params: {
     const goalId = `goal-${initId}-${idx + 1}`;
     goalIdByTempId.set(g.tempId, goalId);
 
-    const defaultOffset = g.horizon === 'short' ? 21 : g.horizon === 'medium' ? 60 : 120;
-    const targetDate = g.targetDate && g.targetDate >= todayKey ? g.targetDate : addDays(todayKey, defaultOffset);
-
-    goals.push({
-      id: goalId,
-      title: g.title,
-      description: g.description,
-      category: g.category,
-      horizon: g.horizon,
-      targetDate,
-      status: 'active',
-      priority: g.priority,
-      linkedHabitIds: [],
-      notes: 'Initialized during AI Personal Calibration.',
-      reflections: [],
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    });
+    goals.push(
+      buildGoalRecord({
+        id: goalId,
+        title: g.title,
+        description: g.description,
+        category: g.category,
+        horizon: g.horizon,
+        priority: g.priority,
+        targetDate: g.targetDate,
+        notes: 'Initialized during AI Personal Calibration.',
+        todayKey,
+        nowIso,
+      }),
+    );
 
     g.milestones.forEach((m, mIdx) => {
-      milestones.push({
-        id: `ms-${initId}-${idx + 1}-${mIdx + 1}`,
-        goalId,
-        title: m.title,
-        completed: false,
-        dueDate: m.dueDate ?? undefined,
-        order: mIdx,
-      });
+      milestones.push(
+        buildMilestoneRecord({
+          id: `ms-${initId}-${idx + 1}-${mIdx + 1}`,
+          goalId,
+          title: m.title,
+          dueDate: m.dueDate,
+          order: mIdx,
+          completed: false,
+        }),
+      );
     });
   });
 
-  const habits: Habit[] = validated.habits.map((h, idx) => {
-    const selectedWeekdays =
-      h.frequencyType === 'daily'
-        ? [0, 1, 2, 3, 4, 5, 6]
-        : h.frequencyType === 'weekdays'
-          ? [1, 2, 3, 4, 5]
-          : h.selectedWeekdays.length > 0
-            ? Array.from(new Set(h.selectedWeekdays)).sort((a, b) => a - b)
-            : [1, 2, 3, 4, 5];
-
-    const weeklyTarget =
-      h.frequencyType === 'daily'
-        ? 7
-        : h.frequencyType === 'weekdays'
-          ? 5
-          : Math.min(7, Math.max(1, h.weeklyTarget));
-
-    return {
+  const habits: Habit[] = validated.habits.map((h, idx) =>
+    buildHabitRecord({
       id: `hab-${initId}-${idx + 1}`,
-      name: h.title,
+      title: h.title,
       description: h.description,
       category: h.category,
-      icon: HABIT_ICONS[idx % HABIT_ICONS.length],
-      color: HABIT_COLORS[idx % HABIT_COLORS.length],
       frequencyType: h.frequencyType,
-      selectedWeekdays,
-      weeklyTarget,
+      selectedWeekdays: h.selectedWeekdays,
+      weeklyTarget: h.weeklyTarget,
       targetValue: h.targetValue,
       unit: h.unit,
-      startDate: todayKey,
-      reminderTime: h.preferredTime ?? undefined,
+      preferredTime: h.preferredTime,
       notes: 'Initialized during AI Personal Calibration.',
-      archived: false,
-      paused: false,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    };
-  });
+      styleIndex: idx,
+      todayKey,
+      nowIso,
+    }),
+  );
 
   const blockOrderCounts: Record<'morning' | 'afternoon' | 'evening', number> = {
     morning: 0,
@@ -291,7 +272,7 @@ export function mapCalibrationResultToWorkspaceBundle(params: {
     const order = blockOrderCounts[p.block];
     blockOrderCounts[p.block] += 1;
     const mappedGoalId = p.relatedGoalTempId ? goalIdByTempId.get(p.relatedGoalTempId) : undefined;
-    return {
+    return buildTaskRecord({
       id: `task-${initId}-${idx + 1}`,
       title: p.title,
       notes: p.description,
@@ -301,12 +282,10 @@ export function mapCalibrationResultToWorkspaceBundle(params: {
       category: p.category,
       estimatedMinutes: p.estimatedMinutes,
       recurrence: p.recurrence,
-      completed: false,
       goalId: mappedGoalId,
       order,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    };
+      nowIso,
+    });
   });
 
   const focusSettingsPatch = validated.focusSettings

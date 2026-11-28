@@ -1,6 +1,8 @@
 import { AIService } from '../application/aiService';
 import { CalibrationService } from '../application/calibrationService';
+import { CoachActionService } from '../application/coachActionService';
 import { LocalAIRoutingService } from '../application/localRoutingService';
+import { PersonalContextEngine } from '../application/personalContextEngine';
 import type { AppServices } from '../application/ports';
 import { DexieLocalRoutingStore } from '../infrastructure/ai/dexieRoutingStore';
 import { HttpGeminiProvider } from '../infrastructure/ai/httpGeminiProvider';
@@ -19,11 +21,23 @@ export function getAppContainer(): AppServices {
     const localRouter = new LocalAIRoutingService({ store: routingStore });
     const aiService = new AIService(aiProvider, localRouter);
     const calibrationService = new CalibrationService(repository, aiService);
+    const personalContextEngine = new PersonalContextEngine(repository);
+    const coachActionService = new CoachActionService(repository, aiService, personalContextEngine);
     const platform = new WebPlatformCapabilityService();
     const social = new LocalSocialAdapter();
     const sync = new LocalOnlySyncEngine();
     const ads = new DisabledAdProvider();
-    singleton = { repository, aiService, calibrationService, platform, social, sync, ads };
+    singleton = {
+      repository,
+      aiService,
+      calibrationService,
+      personalContextEngine,
+      coachActionService,
+      platform,
+      social,
+      sync,
+      ads,
+    };
   }
   return singleton;
 }

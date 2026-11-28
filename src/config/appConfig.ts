@@ -23,6 +23,13 @@ export const APP_CONFIG = {
     requestTimeoutMs: 45_000,
     maxRetries: 1,
     maxContextChars: 6_000,
+    contextEngine: {
+      defaultMaxContextTokens: 1_800,
+      minContextTokens: 350,
+      maxContextTokens: 4_000,
+      maxCoachHistoryTurns: 10,
+      maxPriorConversations: 3,
+    },
   },
   ads: {
     enabled: false, // ADS_ENABLED = false by default — zero requests, zero SDKs

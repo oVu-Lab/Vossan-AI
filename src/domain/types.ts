@@ -75,6 +75,7 @@ export interface UserPreferences {
   hiddenWidgets: DashboardWidgetId[];
   enabledModules?: MeridianModuleId[];
   appliedCalibrationInitIds?: string[];
+  executedCoachActionIds?: string[];
   developerAdPreview: boolean;
   usingSampleData: boolean;
   updatedAt: string;
@@ -304,6 +305,41 @@ export interface AIConversation {
   updatedAt: string;
 }
 
+export type CoachActionProposalStatus =
+  | 'pending'
+  | 'executed'
+  | 'rejected'
+  | 'skipped_duplicate'
+  | 'failed'
+  | 'invalid';
+
+export interface CoachActionProposalRecord {
+  id: string;
+  idempotencyKey: string;
+  type: string;
+  domain: 'goals' | 'habits' | 'plans' | 'focus' | 'profile';
+  label: string;
+  summary: string;
+  riskLevel: 'standard' | 'destructive';
+  requiresConfirmation: boolean;
+  payload: Record<string, unknown>;
+  status: CoachActionProposalStatus;
+  validationError?: string;
+  resultMessage?: string;
+  affectedRecordIds?: string[];
+  decidedAt?: string;
+}
+
+export interface CoachContextSummary {
+  selectedCategories: string[];
+  omittedCategories: string[];
+  summarizedCategories: string[];
+  estimatedTokens: number;
+  tokenBudget: number;
+  calibrationReused: boolean;
+  calibrationPromptVersion?: string;
+}
+
 export interface AIMessage {
   id: string;
   conversationId: string;
@@ -315,6 +351,8 @@ export interface AIMessage {
     detail: string;
     applied?: boolean;
   }>;
+  actionProposals?: CoachActionProposalRecord[];
+  contextSummary?: CoachContextSummary;
   followUpPrompts?: string[];
   createdAt: string;
 }

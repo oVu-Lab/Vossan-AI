@@ -130,6 +130,25 @@ export interface CoachStreamResponse extends AIResponse {
   coachRouting: AICoachRoutingSummary;
 }
 
+export interface GenerateCoachStructuredTurnParams {
+  capabilityId?: AICapabilityId;
+  classificationInput: AICoachClassificationRequest;
+  messages: AIChatTurn[];
+  buildSystemAndPrompt: (contextPlan: {
+    includeHistory: boolean;
+    maxHistoryTurns: number;
+    includeGoalsAndHabits: boolean;
+    includeMeridianRecords: boolean;
+    includeAdditionalRetrieval: boolean;
+  }) => { systemInstruction: string; prompt: string };
+  preferStrongestVerified?: boolean;
+  signal?: AbortSignal;
+}
+
+export interface CoachStructuredTurnResponse extends AIResponse {
+  coachRouting: AICoachRoutingSummary;
+}
+
 export class AIService {
   private readonly localRouter: LocalAIRoutingService;
   private readonly nowProvider: () => number;
@@ -776,6 +795,191 @@ export class AIService {
     }
 
     throw lastError ?? new AIError('AI_ERROR', 'Unable to start AI Coach stream.', true);
+  }
+
+  /**
+   * Structured JSON AI Coach Turn Pipeline (Reuses Decision 1 + Local Generative Pool + jsonMode).
+   *
+   * Mirrors `streamCoachConversation` for Decision 1 classification and model routing,
+   * and mirrors Calibration's `generateRawJson` for strict JSON-mode generation so
+   * `CoachActionService` can perform strict Zod validation and controlled correction retries.
+   */
+  async generateCoachStructuredTurn(
+    params: GenerateCoachStructuredTurnParams,
+  ): Promise<CoachStructuredTurnResponse> {
+    this.assertOnline();
+    if (params.signal?.aborted) {
+      throw new AIError('CANCELLED', 'Request was cancelled.', false);
+    }
+    if (params.messages.length === 0) {
+      throw new AIError('INVALID_INPUT', 'At least one message is required for AI Coach.', false);
+    }
+
+    const capabilityId = params.capabilityId ?? 'personal_coach_chat';
+    const active = await this.resolveActiveProviderLocally();
+
+    const defaultContextPlan = {
+      includeHistory: true,
+      maxHistoryTurns: 12,
+      includeGoalsAndHabits: true,
+      includeMeridianRecords: true,
+      includeAdditionalRetrieval: false,
+    };
+
+    if (active.provider === 'custom') {
+      const { systemInstruction, prompt } = params.buildSystemAndPrompt(defaultContextPlan);
+      const estimatedInputTokens = estimateInputTokens({ systemInstruction, prompt });
+      const start = this.nowProvider();
+      try {
+        const response = await this.provider.generate({
+          capabilityId,
+          systemInstruction,
+          prompt,
+          jsonMode: true,
+          signal: params.signal,
+          selectedModel: active.customSelectedModel || undefined,
+          estimatedInputTokens,
+        });
+        await this.localRouter.recordCustomProviderOutcome({
+          capabilityId,
+          selectedModel: response.model || active.customSelectedModel,
+          outcome: 'success',
+          estimatedInputTokens,
+          latencyMs: this.nowProvider() - start,
+          usage: response.usage,
+        });
+        return {
+          ...response,
+          coachRouting: {
+            decisionUsed: false,
+            fallbackUsed: false,
+            selectedGenerativeModel: response.model || active.customSelectedModel || 'custom',
+            selectedComplexity: 'standard',
+            contextIncluded: {
+              historyTurnsCount: params.messages.length,
+              goalsAndHabits: true,
+              meridianRecords: true,
+              additionalRetrieval: false,
+            },
+          },
+        };
+      } catch (err) {
+        const aiErr =
+          err instanceof AIError
+            ? err
+            : new AIError('AI_ERROR', err instanceof Error ? err.message : 'Custom provider request failed.', true);
+        await this.localRouter.recordCustomProviderOutcome({
+          capabilityId,
+          selectedModel: active.customSelectedModel,
+          outcome: 'error',
+          estimatedInputTokens,
+          latencyMs: this.nowProvider() - start,
+          errorCode: aiErr.code,
+        });
+        throw aiErr;
+      }
+    }
+
+    const { result: classification, fallbackReason } = await this.classifyCoachTurnWithCache(
+      params.classificationInput,
+      params.signal,
+    );
+
+    if (params.signal?.aborted) {
+      throw new AIError('CANCELLED', 'Request was cancelled.', false);
+    }
+
+    const decisionConfig = this.localRouter.getDecisionConfig();
+    const evaluation = evaluateDecision1Classification(
+      classification,
+      decisionConfig.confidenceThresholds,
+    );
+
+    const { systemInstruction, prompt } = params.buildSystemAndPrompt(evaluation.contextPlan);
+    const estimatedInputTokens = estimateInputTokens({ systemInstruction, prompt });
+
+    const maxAttempts = 1 + AI_GOVERNANCE_CONFIG.queuePolicy.maxFallbackAttempts;
+    const triedModels = new Set<string>();
+    let lastError: AIError | null = null;
+
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      const { lease, decisionMetadata } = await this.localRouter.acquireGeminiCoachRoute({
+        capabilityId,
+        classification,
+        fallbackReason,
+        estimatedInputTokens,
+        excludeModelIds: triedModels,
+        signal: params.signal,
+      });
+
+      triedModels.add(lease.modelId);
+      const start = this.nowProvider();
+
+      try {
+        const response = await this.provider.generate({
+          capabilityId,
+          systemInstruction,
+          prompt,
+          jsonMode: true,
+          signal: params.signal,
+          selectedModel: lease.modelId,
+          routedViaFallback: lease.routedViaFallback,
+          estimatedInputTokens,
+        });
+
+        await this.localRouter.reconcileSuccess(lease, {
+          capabilityId,
+          usage: response.usage,
+          latencyMs: this.nowProvider() - start,
+          decisionMetadata,
+        });
+
+        return {
+          ...response,
+          routedViaFallback: Boolean(response.routedViaFallback || lease.routedViaFallback),
+          coachRouting: {
+            decisionUsed: Boolean(classification),
+            decisionModelId: classification?.modelId,
+            decisionLatencyMs: classification?.latencyMs,
+            decisionCached: classification?.cached,
+            fallbackUsed: !classification || evaluation.lowConfidenceFallback,
+            fallbackReason: decisionMetadata.fallbackReason,
+            intent: classification?.intent.category,
+            classifiedComplexity: classification?.complexity.level,
+            responseRequirement: classification?.responseRequirement.style,
+            modelCapabilityTier: classification?.modelCapability.tier,
+            decisionConfidence: classification ? evaluation.overallConfidence : undefined,
+            selectedGenerativeModel: response.model || lease.modelId,
+            selectedComplexity: lease.complexity,
+            contextIncluded: {
+              historyTurnsCount: Math.min(params.messages.length, evaluation.contextPlan.maxHistoryTurns),
+              goalsAndHabits: evaluation.contextPlan.includeGoalsAndHabits,
+              meridianRecords: evaluation.contextPlan.includeMeridianRecords,
+              additionalRetrieval: evaluation.contextPlan.includeAdditionalRetrieval,
+            },
+          },
+        };
+      } catch (err) {
+        const aiErr =
+          err instanceof AIError
+            ? err
+            : new AIError('AI_ERROR', err instanceof Error ? err.message : 'AI Coach request failed.', true);
+
+        await this.localRouter.reconcileFailure(lease, {
+          capabilityId,
+          error: aiErr,
+          latencyMs: this.nowProvider() - start,
+          decisionMetadata,
+        });
+        lastError = aiErr;
+
+        if (NON_FALLBACKABLE_ERROR_CODES.has(aiErr.code) || attempt + 1 >= maxAttempts) {
+          throw aiErr;
+        }
+      }
+    }
+
+    throw lastError ?? new AIError('AI_ERROR', 'Unable to complete AI Coach turn.', true);
   }
 
   private async classifyCoachTurnWithCache(

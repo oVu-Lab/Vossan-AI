@@ -1,5 +1,7 @@
 import type { AIService } from './aiService';
+import type { TargetedCoachingContextPlan } from './contextBuilders';
 import type { AdProviderAdapter } from '../domain/adContracts';
+import type { AIChatTurn, AICoachRoutingSummary } from '../domain/aiContracts';
 import type { CalibrationResult } from '../domain/calibrationSchemas';
 import type { PlatformCapabilityService } from '../domain/platformContracts';
 import type { SocialService, SyncEngine } from '../domain/socialContracts';
@@ -10,6 +12,8 @@ import type {
   CalendarEvent,
   CalibrationSessionState,
   Challenge,
+  CoachActionProposalRecord,
+  CoachContextSummary,
   CoachingTone,
   DailyAffirmation,
   DistractionEntry,
@@ -213,10 +217,141 @@ export interface CalibrationServicePort {
   }): Promise<DailyAffirmation>;
 }
 
+export type PersonalContextCategory =
+  | 'profile_preferences'
+  | 'calibration'
+  | 'goals'
+  | 'habits'
+  | 'plans'
+  | 'focus'
+  | 'workouts'
+  | 'nutrition'
+  | 'reflections'
+  | 'challenges_achievements'
+  | 'analytics'
+  | 'coach_history';
+
+export interface PersonalContextBudgetConfig {
+  maxContextTokens?: number;
+  maxContextChars?: number;
+  maxPriorConversations?: number;
+}
+
+export interface PersonalContextRequest {
+  userMessage: string;
+  conversationId?: string;
+  recentTurns?: AIChatTurn[];
+  decisionContextPlan?: TargetedCoachingContextPlan;
+  todayKey?: string;
+  budget?: PersonalContextBudgetConfig;
+  /** Optional pre-loaded snapshot (defaults to reading fresh from IndexedDB via repository.loadAll()) */
+  snapshot?: AppDataSnapshot;
+}
+
+export interface CalibrationContextReference {
+  available: boolean;
+  promptVersion?: string;
+  schemaVersion?: string;
+  confirmedFactCount: number;
+  acceptedRecommendationsCount: number;
+  skippedTopics: string[];
+}
+
+export interface PersonalContextSelectionResult {
+  contextBlock: string;
+  selectedCategories: PersonalContextCategory[];
+  omittedCategories: PersonalContextCategory[];
+  summarizedCategories: PersonalContextCategory[];
+  estimatedTokens: number;
+  tokenBudget: number;
+  calibrationReference: CalibrationContextReference;
+  recordCounts: Partial<Record<PersonalContextCategory, number>>;
+  summary: CoachContextSummary;
+}
+
+export interface CoachStructuredReplyResult {
+  responseText: string;
+  followUpPrompts: string[];
+  proposals: CoachActionProposalRecord[];
+  contextSelection: PersonalContextSelectionResult;
+  model: string;
+  coachRouting: AICoachRoutingSummary;
+  retriedCorrection: boolean;
+}
+
+export interface ActionExecutionRequest {
+  proposal: CoachActionProposalRecord;
+  /** Must be explicitly true — AI proposals are NEVER executed without user confirmation */
+  userConfirmed: boolean;
+  /** Must be explicitly true for destructive actions (delete_goal, archive_habit) */
+  destructiveConfirmed?: boolean;
+  /** Expected local workspace owner (defaults to 'primary') */
+  ownerId?: string;
+}
+
+export interface SingleActionExecutionResult {
+  proposalId: string;
+  idempotencyKey: string;
+  type: string;
+  status: 'executed' | 'rejected' | 'skipped_duplicate' | 'failed';
+  message: string;
+  affectedRecordIds: string[];
+  errorCode?:
+    | 'CONFIRMATION_REQUIRED'
+    | 'DESTRUCTIVE_CONFIRMATION_REQUIRED'
+    | 'UNSUPPORTED_ACTION'
+    | 'VALIDATION_ERROR'
+    | 'RECORD_NOT_FOUND'
+    | 'OWNERSHIP_MISMATCH'
+    | 'DUPLICATE_RECORD'
+    | 'ALREADY_EXECUTED'
+    | 'EXECUTION_FAILED';
+  executedAt?: string;
+}
+
+export interface BatchActionExecutionResult {
+  results: SingleActionExecutionResult[];
+  succeededCount: number;
+  failedCount: number;
+  skippedCount: number;
+  snapshot: AppDataSnapshot;
+}
+
+export interface PersonalContextEnginePort {
+  buildContext(request: PersonalContextRequest): Promise<PersonalContextSelectionResult>;
+  selectContextFromSnapshot(
+    snapshot: AppDataSnapshot,
+    request: Omit<PersonalContextRequest, 'snapshot'>,
+  ): PersonalContextSelectionResult;
+}
+
+export interface CoachActionServicePort {
+  runCoachTurn(params: {
+    conversationId: string;
+    messageId: string;
+    userMessage: string;
+    historyTurns: AIChatTurn[];
+    todayKey?: string;
+    contextBudget?: PersonalContextBudgetConfig;
+    signal?: AbortSignal;
+  }): Promise<CoachStructuredReplyResult>;
+  executeConfirmedAction(
+    request: ActionExecutionRequest,
+    todayKey?: string,
+  ): Promise<{ result: SingleActionExecutionResult; snapshot: AppDataSnapshot }>;
+  executeConfirmedBatch(
+    requests: ActionExecutionRequest[],
+    todayKey?: string,
+  ): Promise<BatchActionExecutionResult>;
+  rejectProposal(proposal: CoachActionProposalRecord): CoachActionProposalRecord;
+}
+
 export interface AppServices {
   repository: MeridianRepository;
   aiService: AIService;
   calibrationService: CalibrationServicePort;
+  personalContextEngine: PersonalContextEnginePort;
+  coachActionService: CoachActionServicePort;
   platform: PlatformCapabilityService;
   social: SocialService;
   sync: SyncEngine;
