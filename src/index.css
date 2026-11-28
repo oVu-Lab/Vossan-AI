@@ -464,6 +464,55 @@
   }
 }
 
+@keyframes sigil-sheen-sweep {
+  0%, 100% {
+    transform: translate(-36px, -36px) rotate(-28deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.72;
+  }
+  34% {
+    transform: translate(38px, 38px) rotate(-28deg);
+    opacity: 0;
+  }
+  35%, 99% {
+    transform: translate(38px, 38px) rotate(-28deg);
+    opacity: 0;
+  }
+}
+
+@keyframes sigil-glow-pulse {
+  0%, 100% {
+    opacity: 0.62;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.14);
+  }
+}
+
+@keyframes sigil-luster {
+  0%, 100% {
+    opacity: 0.14;
+  }
+  50% {
+    opacity: 0.52;
+  }
+}
+
+@keyframes sigil-float {
+  0%, 100% {
+    transform: translateY(0px);
+    opacity: 0.9;
+  }
+  50% {
+    transform: translateY(-1.8px);
+    opacity: 1;
+  }
+}
+
 .sigil-spin-cw {
   animation: sigil-spin-cw linear infinite;
   will-change: transform;
@@ -484,8 +533,28 @@
   will-change: transform, opacity;
 }
 
+.sigil-glow-pulse {
+  animation: sigil-glow-pulse ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.sigil-luster {
+  animation: sigil-luster ease-in-out infinite;
+  will-change: opacity;
+}
+
+.sigil-float {
+  animation: sigil-float ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
 .sigil-ripple {
   animation: sigil-ripple-expand cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.sigil-sheen {
+  animation: sigil-sheen-sweep 5.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
   will-change: transform, opacity;
 }
 
@@ -505,18 +574,21 @@
 }
 
 /* ==========================================================================
-   Meridian Profile Level Crest Tokens (Adaptive High-Contrast Light & Dark)
+   Meridian Profile Level Insignia Tokens (Sculpted Metallic & Crystalline)
    ========================================================================== */
 .sigil-tier-1 {
   --sigil-primary: #0284C7;
   --sigil-bright: #0369A1;
   --sigil-specular: #FFFFFF;
-  --sigil-plate-top: #E0F2FE;
-  --sigil-plate-bottom: #BAE6FD;
-  --sigil-chamber: #0C4A6E;
-  --sigil-facet-light: #38BDF8;
-  --sigil-facet-dark: #0284C7;
-  --sigil-track: rgba(2, 132, 199, 0.24);
+  --sigil-metal-hi: #F0F9FF;
+  --sigil-metal-mid: #7DD3FC;
+  --sigil-metal-lo: #0284C7;
+  --sigil-chamber-hi: #0C4A6E;
+  --sigil-chamber-lo: #06253A;
+  --sigil-facet-light: #E0F2FE;
+  --sigil-facet-mid: #38BDF8;
+  --sigil-facet-dark: #0369A1;
+  --sigil-track: rgba(2, 132, 199, 0.22);
   --sigil-pip: #0284C7;
   --sigil-aura: #0EA5E9;
 }
@@ -524,10 +596,13 @@
   --sigil-primary: #38BDF8;
   --sigil-bright: #BAE6FD;
   --sigil-specular: #F0F9FF;
-  --sigil-plate-top: #0C4A6E;
-  --sigil-plate-bottom: #082F49;
-  --sigil-chamber: #041A2B;
-  --sigil-facet-light: #7DD3FC;
+  --sigil-metal-hi: #7DD3FC;
+  --sigil-metal-mid: #0C4A6E;
+  --sigil-metal-lo: #06253A;
+  --sigil-chamber-hi: #0A304A;
+  --sigil-chamber-lo: #031320;
+  --sigil-facet-light: #E0F2FE;
+  --sigil-facet-mid: #38BDF8;
   --sigil-facet-dark: #0284C7;
   --sigil-track: rgba(56, 189, 248, 0.22);
   --sigil-pip: #38BDF8;
@@ -538,12 +613,15 @@
   --sigil-primary: #0D9488;
   --sigil-bright: #0F766E;
   --sigil-specular: #FFFFFF;
-  --sigil-plate-top: #CCFBF1;
-  --sigil-plate-bottom: #99F6E4;
-  --sigil-chamber: #115E59;
-  --sigil-facet-light: #2DD4BF;
-  --sigil-facet-dark: #0D9488;
-  --sigil-track: rgba(13, 148, 136, 0.24);
+  --sigil-metal-hi: #F0FDFA;
+  --sigil-metal-mid: #5EEAD4;
+  --sigil-metal-lo: #0D9488;
+  --sigil-chamber-hi: #115E59;
+  --sigil-chamber-lo: #042F2E;
+  --sigil-facet-light: #CCFBF1;
+  --sigil-facet-mid: #2DD4BF;
+  --sigil-facet-dark: #0F766E;
+  --sigil-track: rgba(13, 148, 136, 0.22);
   --sigil-pip: #0D9488;
   --sigil-aura: #14B8A6;
 }
@@ -551,10 +629,13 @@
   --sigil-primary: #2DD4BF;
   --sigil-bright: #99F6E4;
   --sigil-specular: #F0FDFA;
-  --sigil-plate-top: #115E59;
-  --sigil-plate-bottom: #042F2E;
-  --sigil-chamber: #021D1C;
-  --sigil-facet-light: #5EEAD4;
+  --sigil-metal-hi: #5EEAD4;
+  --sigil-metal-mid: #115E59;
+  --sigil-metal-lo: #042F2E;
+  --sigil-chamber-hi: #0A3B38;
+  --sigil-chamber-lo: #021817;
+  --sigil-facet-light: #CCFBF1;
+  --sigil-facet-mid: #2DD4BF;
   --sigil-facet-dark: #0D9488;
   --sigil-track: rgba(45, 212, 191, 0.24);
   --sigil-pip: #2DD4BF;
@@ -565,12 +646,15 @@
   --sigil-primary: #4F46E5;
   --sigil-bright: #3730A3;
   --sigil-specular: #FFFFFF;
-  --sigil-plate-top: #E0E7FF;
-  --sigil-plate-bottom: #C7D2FE;
-  --sigil-chamber: #312E81;
-  --sigil-facet-light: #818CF8;
-  --sigil-facet-dark: #4F46E5;
-  --sigil-track: rgba(79, 70, 229, 0.24);
+  --sigil-metal-hi: #EEF2FF;
+  --sigil-metal-mid: #A5B4FC;
+  --sigil-metal-lo: #4338CA;
+  --sigil-chamber-hi: #312E81;
+  --sigil-chamber-lo: #161442;
+  --sigil-facet-light: #E0E7FF;
+  --sigil-facet-mid: #818CF8;
+  --sigil-facet-dark: #3730A3;
+  --sigil-track: rgba(79, 70, 229, 0.22);
   --sigil-pip: #4F46E5;
   --sigil-aura: #6366F1;
 }
@@ -578,10 +662,13 @@
   --sigil-primary: #818CF8;
   --sigil-bright: #C7D2FE;
   --sigil-specular: #EEF2FF;
-  --sigil-plate-top: #312E81;
-  --sigil-plate-bottom: #1E1B4B;
-  --sigil-chamber: #121033;
-  --sigil-facet-light: #A5B4FC;
+  --sigil-metal-hi: #A5B4FC;
+  --sigil-metal-mid: #312E81;
+  --sigil-metal-lo: #171544;
+  --sigil-chamber-hi: #221E5E;
+  --sigil-chamber-lo: #0D0B29;
+  --sigil-facet-light: #E0E7FF;
+  --sigil-facet-mid: #818CF8;
   --sigil-facet-dark: #4F46E5;
   --sigil-track: rgba(129, 140, 248, 0.25);
   --sigil-pip: #818CF8;
@@ -592,12 +679,15 @@
   --sigil-primary: #A21CAF;
   --sigil-bright: #86198F;
   --sigil-specular: #FFFFFF;
-  --sigil-plate-top: #FAE8FF;
-  --sigil-plate-bottom: #F5D0FE;
-  --sigil-chamber: #701A75;
-  --sigil-facet-light: #E879F9;
-  --sigil-facet-dark: #C026D3;
-  --sigil-track: rgba(162, 28, 175, 0.24);
+  --sigil-metal-hi: #FDF4FF;
+  --sigil-metal-mid: #F0ABFC;
+  --sigil-metal-lo: #A21CAF;
+  --sigil-chamber-hi: #701A75;
+  --sigil-chamber-lo: #36053A;
+  --sigil-facet-light: #FAE8FF;
+  --sigil-facet-mid: #E879F9;
+  --sigil-facet-dark: #A21CAF;
+  --sigil-track: rgba(162, 28, 175, 0.22);
   --sigil-pip: #A21CAF;
   --sigil-aura: #D946EF;
 }
@@ -605,10 +695,13 @@
   --sigil-primary: #E879F9;
   --sigil-bright: #F5D0FE;
   --sigil-specular: #FDF4FF;
-  --sigil-plate-top: #701A75;
-  --sigil-plate-bottom: #4A044E;
-  --sigil-chamber: #2A032D;
-  --sigil-facet-light: #F0ABFC;
+  --sigil-metal-hi: #F0ABFC;
+  --sigil-metal-mid: #701A75;
+  --sigil-metal-lo: #3B0740;
+  --sigil-chamber-hi: #4A0D50;
+  --sigil-chamber-lo: #1E0322;
+  --sigil-facet-light: #FAE8FF;
+  --sigil-facet-mid: #E879F9;
   --sigil-facet-dark: #C026D3;
   --sigil-track: rgba(232, 121, 249, 0.26);
   --sigil-pip: #E879F9;
@@ -619,23 +712,29 @@
   --sigil-primary: #C2410C;
   --sigil-bright: #9A3412;
   --sigil-specular: #FFFBEB;
-  --sigil-plate-top: #FFEDD5;
-  --sigil-plate-bottom: #FDBA74;
-  --sigil-chamber: #7C2D12;
-  --sigil-facet-light: #FB923C;
-  --sigil-facet-dark: #EA580C;
-  --sigil-track: rgba(194, 65, 12, 0.25);
+  --sigil-metal-hi: #FEF3C7;
+  --sigil-metal-mid: #FDBA74;
+  --sigil-metal-lo: #C2410C;
+  --sigil-chamber-hi: #7C2D12;
+  --sigil-chamber-lo: #360F04;
+  --sigil-facet-light: #FEF3C7;
+  --sigil-facet-mid: #FB923C;
+  --sigil-facet-dark: #C2410C;
+  --sigil-track: rgba(194, 65, 12, 0.24);
   --sigil-pip: #EA580C;
   --sigil-aura: #F97316;
 }
 .dark .sigil-tier-5 {
   --sigil-primary: #FB923C;
   --sigil-bright: #FDE68A;
-  --sigil-specular: #FFF7ED;
-  --sigil-plate-top: #7C2D12;
-  --sigil-plate-bottom: #431407;
-  --sigil-chamber: #260A03;
-  --sigil-facet-light: #FDBA74;
+  --sigil-specular: #FFFBEB;
+  --sigil-metal-hi: #FDE68A;
+  --sigil-metal-mid: #9A3412;
+  --sigil-metal-lo: #431407;
+  --sigil-chamber-hi: #571B09;
+  --sigil-chamber-lo: #1F0702;
+  --sigil-facet-light: #FEF3C7;
+  --sigil-facet-mid: #FB923C;
   --sigil-facet-dark: #EA580C;
   --sigil-track: rgba(251, 146, 60, 0.28);
   --sigil-pip: #FB923C;
@@ -661,14 +760,19 @@
   .sigil-spin-ccw,
   .sigil-pulse,
   .sigil-breathe,
+  .sigil-glow-pulse,
+  .sigil-luster,
+  .sigil-float,
   .sigil-ripple,
+  .sigil-sheen,
   .sigil-ascension-ring,
   .sigil-ascension-flash {
     animation: none !important;
     transition: none !important;
   }
   .hud-scanner-line,
-  .hud-photon-packet {
+  .hud-photon-packet,
+  .sigil-sheen {
     opacity: 0 !important;
   }
 }

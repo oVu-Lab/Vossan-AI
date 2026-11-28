@@ -1,20 +1,17 @@
 /**
- * Meridian Precision Crest System — Pure Geometry, Tier Theme & Motion Specification
+ * Meridian Celestial Insignia System — Geometry, Tier Palette & Dynamic Motion Specification
  *
- * A unified architectural progression system of 5 distinct emblem silhouettes:
- * - Tier 1 (Wayfinder / Steady Hand): Vertical Kite — Meridian Needle
- * - Tier 2 (Builder / Navigator): Broad-Shouldered Pentagon Shield — Twin-Bevel Chevron
- * - Tier 3 (Craftsperson / Architect): Precision Hexagon — Astrolabe Star
- * - Tier 4 (Steward / Pathfinder): Spear-Finial Octagon — Eight-Point Meridian Compass
- * - Tier 5 (Mentor / Meridian): Crowned Zenith Star-Crest — Radiant Solar Sovereign
- *
- * Authored in a 100x100 SVG coordinate space centered at (50, 50) with verified
- * non-self-intersecting crest silhouettes, 100% distinct tier palettes, and
- * adaptive light/dark theme contrast.
+ * Unites 5 distinct sculpted metallic/crystalline silhouettes with an escalating
+ * multi-layer orbital & energy motion language:
+ * - T1 (Wayfinder / Steady Hand): Compass Spire — 1 slow orbital ring (24s CW) + needle core pulse
+ * - T2 (Builder / Navigator): Winged Chevron Crest — 1 ring (18s CW) + 1 satellite (6s CW) + crystal breathe
+ * - T3 (Craftsperson / Architect): Astrolabe Hexagon — 2 counter-rotating rings (16s CW / 12s CCW) + 2 satellites + 7s ping ripple + slow star drift
+ * - T4 (Steward / Pathfinder): Cardinal Finial Octagon — 2 counter-rotating rings (10s CW / 16s CCW) + 3 satellites + 6s radar beam sweep + hover bearing lock
+ * - T5 (Mentor / Meridian): Crowned Zenith Sunburst — 3 nested rings (9s / 14s / 22s) + 3 satellites + blazing outer comet + 4.8s shockwave ripple + sheen sweep
  */
 
 export type SigilTier = 1 | 2 | 3 | 4 | 5;
-export type SigilSize = 96 | 64 | 32;
+export type SigilSize = 144 | 96 | 64 | 32;
 
 export const SIGIL_TIERS: readonly SigilTier[] = [1, 2, 3, 4, 5] as const;
 
@@ -32,31 +29,46 @@ export interface Segment2D {
 }
 
 export interface TierTheme {
-  /** Family descriptor */
   family: string;
-  /** Primary luminous stroke & progress accent (dark mode) */
   primary: string;
-  /** High-contrast accessible primary for light mode surfaces */
   primaryLight: string;
-  /** Specular core / bright highlight */
   bright: string;
-  /** Deep anchor / inner chamber tint */
   deep: string;
-  /** Track & subdued ring color */
   track: string;
-  /** Core radial aura color (hex, opacity controlled separately) */
   aura: string;
-  /** Lit tier pip color */
   pip: string;
-  /** Subtle badge plate background */
   surfaceTint: string;
-  /** Aura peak opacity (scales gently T1 -> T5) */
   auraOpacity: number;
 }
 
+export interface TierOrbitRing {
+  id: string;
+  radius: number;
+  dashed: boolean;
+  dashArray?: string;
+  strokeWidth: number;
+  periodSeconds: number;
+  direction: 'cw' | 'ccw';
+}
+
+export interface TierSatellite {
+  id: string;
+  orbitRadius: number;
+  bodyRadius: number;
+  periodSeconds: number;
+  direction: 'cw' | 'ccw';
+  startAngleDeg: number;
+  isComet?: boolean;
+  trailArcDeg?: number;
+}
+
 export interface TierMotionSpec {
-  coreBehavior: 'pulse' | 'breathe' | 'spin' | 'compass-lock' | 'radiate';
+  coreBehavior: 'glow-pulse' | 'luster' | 'beacon' | 'compass-lock' | 'zenith-float';
   corePeriodSeconds: number;
+  ripplePeriodSeconds: number | null;
+  rippleKind: 'none' | 'ping' | 'shockwave';
+  beamSweepPeriodSeconds: number | null;
+  hasSheenSweep: boolean;
   hoverLock: boolean;
   summary: string;
 }
@@ -64,14 +76,13 @@ export interface TierMotionSpec {
 export interface TierSpec {
   tier: SigilTier;
   code: string;
-  /** Meridian-native rank titles mapped to this tier (subTier 0 / subTier 1) */
   meridianRanks: readonly [string, string];
-  /** Level range label */
   levelRange: string;
-  /** Distinct silhouette & emblem name */
   totemName: string;
-  /** Silhouette geometry family label */
-  silhouetteKind: 'kite' | 'shield' | 'hexagon' | 'octagon-finial' | 'zenith-crown';
+  silhouetteKind: 'spire' | 'chevron-crest' | 'astrolabe-hex' | 'cardinal-octagon' | 'zenith-crown';
+  progressArcRadius: number;
+  rings: readonly TierOrbitRing[];
+  satellites: readonly TierSatellite[];
   motion: TierMotionSpec;
   theme: TierTheme;
 }
@@ -81,20 +92,13 @@ export const SIGIL_VIEWBOX = 100;
 export const ASCENSION_BURST_DURATION_MS = 1200;
 export const PREVIEW_MORPH_DURATION_MS = 320;
 
-/**
- * Stroke weight scales cleanly across 96px hero, 64px profile, and 32px mini
- * so crisp metallic bevels stay legible at small sidebar sizes.
- */
 export function getSigilStrokeScale(size: SigilSize): number {
-  if (size === 32) return 1.45;
-  if (size === 64) return 1.12;
+  if (size === 32) return 1.38;
+  if (size === 64) return 1.1;
+  if (size === 144) return 0.92;
   return 1.0;
 }
 
-/**
- * Maps Meridian's existing level progression (Levels 1..20+) onto the 5 Profile Level tiers
- * in order, using sub-tiers (0 | 1) for subtle crest rank detail without inventing a 6th tier.
- */
 export function mapLevelToSigilTier(level: number): { tier: SigilTier; subTier: 0 | 1 } {
   const safe = Math.max(1, Math.floor(level));
   if (safe <= 2) return { tier: 1, subTier: 0 };
@@ -115,13 +119,30 @@ export const ORBITAL_SIGIL_SPECS: Record<SigilTier, TierSpec> = {
     code: 'T1',
     meridianRanks: ['Wayfinder', 'Steady Hand'],
     levelRange: 'LV 1–4',
-    totemName: 'Meridian Needle',
-    silhouetteKind: 'kite',
+    totemName: 'Meridian Spire',
+    silhouetteKind: 'spire',
+    progressArcRadius: 44.5,
+    rings: [
+      {
+        id: 't1-ring-outer',
+        radius: 40.5,
+        dashed: true,
+        dashArray: '16 6 4 6',
+        strokeWidth: 1.05,
+        periodSeconds: 24,
+        direction: 'cw',
+      },
+    ],
+    satellites: [],
     motion: {
-      coreBehavior: 'pulse',
+      coreBehavior: 'glow-pulse',
       corePeriodSeconds: 2.8,
+      ripplePeriodSeconds: null,
+      rippleKind: 'none',
+      beamSweepPeriodSeconds: null,
+      hasSheenSweep: false,
       hoverLock: false,
-      summary: 'Vertical kite crest · Subtle core pulse',
+      summary: 'Orbit 24s CW · Upright needle prism glow 2.8s',
     },
     theme: {
       family: 'Glacier Mist',
@@ -133,7 +154,7 @@ export const ORBITAL_SIGIL_SPECS: Record<SigilTier, TierSpec> = {
       aura: '#38BDF8',
       pip: '#38BDF8',
       surfaceTint: 'rgba(56, 189, 248, 0.10)',
-      auraOpacity: 0.14,
+      auraOpacity: 0.18,
     },
   },
   2: {
@@ -141,13 +162,38 @@ export const ORBITAL_SIGIL_SPECS: Record<SigilTier, TierSpec> = {
     code: 'T2',
     meridianRanks: ['Builder', 'Navigator'],
     levelRange: 'LV 5–8',
-    totemName: 'Chevron Shield',
-    silhouetteKind: 'shield',
+    totemName: 'Chevron Crest',
+    silhouetteKind: 'chevron-crest',
+    progressArcRadius: 45.0,
+    rings: [
+      {
+        id: 't2-ring-outer',
+        radius: 41.5,
+        dashed: false,
+        strokeWidth: 1.1,
+        periodSeconds: 18,
+        direction: 'cw',
+      },
+    ],
+    satellites: [
+      {
+        id: 't2-sat-1',
+        orbitRadius: 41.5,
+        bodyRadius: 2.4,
+        periodSeconds: 6,
+        direction: 'cw',
+        startAngleDeg: -50,
+      },
+    ],
     motion: {
-      coreBehavior: 'breathe',
-      corePeriodSeconds: 3.6,
+      coreBehavior: 'luster',
+      corePeriodSeconds: 3.4,
+      ripplePeriodSeconds: null,
+      rippleKind: 'none',
+      beamSweepPeriodSeconds: null,
+      hasSheenSweep: true,
       hoverLock: false,
-      summary: 'Architectural shield · Twin chevron ascent',
+      summary: 'Ring 18s CW · 1 Satellite 6s · Crystal luster + sheen',
     },
     theme: {
       family: 'Seafoam Lagoon',
@@ -159,7 +205,7 @@ export const ORBITAL_SIGIL_SPECS: Record<SigilTier, TierSpec> = {
       aura: '#2DD4BF',
       pip: '#14B8A6',
       surfaceTint: 'rgba(45, 212, 191, 0.10)',
-      auraOpacity: 0.18,
+      auraOpacity: 0.22,
     },
   },
   3: {
@@ -167,13 +213,55 @@ export const ORBITAL_SIGIL_SPECS: Record<SigilTier, TierSpec> = {
     code: 'T3',
     meridianRanks: ['Craftsperson', 'Architect'],
     levelRange: 'LV 9–12',
-    totemName: 'Astrolabe Hexagon',
-    silhouetteKind: 'hexagon',
+    totemName: 'Astrolabe Hex',
+    silhouetteKind: 'astrolabe-hex',
+    progressArcRadius: 46.0,
+    rings: [
+      {
+        id: 't3-ring-inner',
+        radius: 38.5,
+        dashed: false,
+        strokeWidth: 1.05,
+        periodSeconds: 16,
+        direction: 'cw',
+      },
+      {
+        id: 't3-ring-outer',
+        radius: 43.2,
+        dashed: true,
+        dashArray: '5 4',
+        strokeWidth: 1.1,
+        periodSeconds: 12,
+        direction: 'ccw',
+      },
+    ],
+    satellites: [
+      {
+        id: 't3-sat-inner',
+        orbitRadius: 38.5,
+        bodyRadius: 2.0,
+        periodSeconds: 4.5,
+        direction: 'cw',
+        startAngleDeg: -30,
+      },
+      {
+        id: 't3-sat-outer',
+        orbitRadius: 43.2,
+        bodyRadius: 2.2,
+        periodSeconds: 7.5,
+        direction: 'ccw',
+        startAngleDeg: 135,
+      },
+    ],
     motion: {
-      coreBehavior: 'spin',
-      corePeriodSeconds: 22,
+      coreBehavior: 'beacon',
+      corePeriodSeconds: 3.0,
+      ripplePeriodSeconds: 7,
+      rippleKind: 'ping',
+      beamSweepPeriodSeconds: null,
+      hasSheenSweep: true,
       hoverLock: false,
-      summary: 'Chamfered hexagon · 4-point astrolabe star',
+      summary: 'Counter-rings 16s/12s · 2 Satellites · Ping 7s · Beacon core',
     },
     theme: {
       family: 'Indigo Ion',
@@ -185,7 +273,7 @@ export const ORBITAL_SIGIL_SPECS: Record<SigilTier, TierSpec> = {
       aura: '#818CF8',
       pip: '#6366F1',
       surfaceTint: 'rgba(129, 140, 248, 0.11)',
-      auraOpacity: 0.22,
+      auraOpacity: 0.26,
     },
   },
   4: {
@@ -193,13 +281,63 @@ export const ORBITAL_SIGIL_SPECS: Record<SigilTier, TierSpec> = {
     code: 'T4',
     meridianRanks: ['Steward', 'Pathfinder'],
     levelRange: 'LV 13–16',
-    totemName: 'Cardinal Octagon',
-    silhouetteKind: 'octagon-finial',
+    totemName: 'Cardinal Compass',
+    silhouetteKind: 'cardinal-octagon',
+    progressArcRadius: 46.5,
+    rings: [
+      {
+        id: 't4-ring-inner',
+        radius: 38.5,
+        dashed: false,
+        strokeWidth: 1.1,
+        periodSeconds: 10,
+        direction: 'cw',
+      },
+      {
+        id: 't4-ring-outer',
+        radius: 43.8,
+        dashed: true,
+        dashArray: '8 3 2 3',
+        strokeWidth: 1.15,
+        periodSeconds: 16,
+        direction: 'ccw',
+      },
+    ],
+    satellites: [
+      {
+        id: 't4-sat-1',
+        orbitRadius: 38.5,
+        bodyRadius: 1.9,
+        periodSeconds: 6,
+        direction: 'cw',
+        startAngleDeg: -90,
+      },
+      {
+        id: 't4-sat-2',
+        orbitRadius: 38.5,
+        bodyRadius: 1.9,
+        periodSeconds: 6,
+        direction: 'cw',
+        startAngleDeg: 90,
+      },
+      {
+        id: 't4-sat-3',
+        orbitRadius: 43.8,
+        bodyRadius: 2.1,
+        periodSeconds: 11,
+        direction: 'ccw',
+        startAngleDeg: 35,
+      },
+    ],
     motion: {
       coreBehavior: 'compass-lock',
-      corePeriodSeconds: 20,
+      corePeriodSeconds: 3.2,
+      ripplePeriodSeconds: null,
+      rippleKind: 'none',
+      beamSweepPeriodSeconds: 6,
+      hasSheenSweep: true,
       hoverLock: true,
-      summary: 'Finial octagon · 8-point compass · Hover lock',
+      summary: 'Rings 10s/16s · 3 Satellites · Beam 6s · Hover Lock',
     },
     theme: {
       family: 'Orchid Pulse',
@@ -211,7 +349,7 @@ export const ORBITAL_SIGIL_SPECS: Record<SigilTier, TierSpec> = {
       aura: '#E879F9',
       pip: '#D946EF',
       surfaceTint: 'rgba(232, 121, 249, 0.11)',
-      auraOpacity: 0.26,
+      auraOpacity: 0.30,
     },
   },
   5: {
@@ -219,13 +357,81 @@ export const ORBITAL_SIGIL_SPECS: Record<SigilTier, TierSpec> = {
     code: 'T5',
     meridianRanks: ['Mentor', 'Meridian'],
     levelRange: 'LV 17+',
-    totemName: 'Zenith Crown',
+    totemName: 'Zenith Sovereign',
     silhouetteKind: 'zenith-crown',
+    progressArcRadius: 47.0,
+    rings: [
+      {
+        id: 't5-ring-inner',
+        radius: 36.8,
+        dashed: false,
+        strokeWidth: 1.05,
+        periodSeconds: 9,
+        direction: 'cw',
+      },
+      {
+        id: 't5-ring-mid',
+        radius: 41.2,
+        dashed: true,
+        dashArray: '5 3',
+        strokeWidth: 1.1,
+        periodSeconds: 14,
+        direction: 'ccw',
+      },
+      {
+        id: 't5-ring-outer',
+        radius: 45.2,
+        dashed: false,
+        strokeWidth: 1.05,
+        periodSeconds: 22,
+        direction: 'cw',
+      },
+    ],
+    satellites: [
+      {
+        id: 't5-sat-inner-a',
+        orbitRadius: 36.8,
+        bodyRadius: 1.7,
+        periodSeconds: 5,
+        direction: 'cw',
+        startAngleDeg: -45,
+      },
+      {
+        id: 't5-sat-inner-b',
+        orbitRadius: 36.8,
+        bodyRadius: 1.7,
+        periodSeconds: 5,
+        direction: 'cw',
+        startAngleDeg: 135,
+      },
+      {
+        id: 't5-sat-mid',
+        orbitRadius: 41.2,
+        bodyRadius: 1.8,
+        periodSeconds: 10,
+        direction: 'ccw',
+        startAngleDeg: 25,
+      },
+      {
+        id: 't5-comet-outer',
+        orbitRadius: 45.2,
+        bodyRadius: 2.1,
+        periodSeconds: 7.5,
+        direction: 'cw',
+        startAngleDeg: -110,
+        isComet: true,
+        trailArcDeg: 58,
+      },
+    ],
     motion: {
-      coreBehavior: 'radiate',
-      corePeriodSeconds: 18,
+      coreBehavior: 'zenith-float',
+      corePeriodSeconds: 3.2,
+      ripplePeriodSeconds: 4.8,
+      rippleKind: 'shockwave',
+      beamSweepPeriodSeconds: null,
+      hasSheenSweep: true,
       hoverLock: false,
-      summary: 'Crowned zenith crest · Sovereign sunburst',
+      summary: '3 Rings · 3 Satellites + Solar Comet · Shockwave 4.8s · Zenith Levitation',
     },
     theme: {
       family: 'Solar Ember',
@@ -237,136 +443,130 @@ export const ORBITAL_SIGIL_SPECS: Record<SigilTier, TierSpec> = {
       aura: '#FB923C',
       pip: '#F97316',
       surfaceTint: 'rgba(251, 146, 60, 0.12)',
-      auraOpacity: 0.30,
+      auraOpacity: 0.36,
     },
   },
 };
 
 /* -------------------------------------------------------------------------- */
-/* Authored Silhouette & Emblem Polygon Generators                            */
+/* Sculpted Metallic/Crystalline Silhouette & Facet Geometry                  */
 /* -------------------------------------------------------------------------- */
 
 /**
- * Returns the distinct outer crest silhouette polygon for each of the 5 tiers.
- * Every polygon is strictly simple (zero self-intersections) and stays inside [3..97].
+ * Distinct sculpted outer silhouette for each tier, proportioned cleanly inside
+ * the orbiting energy rings so silhouettes AND orbital rings coexist harmoniously.
  */
 export function buildCrestOuterPolygon(tier: SigilTier): Point2D[] {
   if (tier === 1) {
-    // Tall slender Meridian Kite
+    // Sleek Winged Compass Spire (tall vertical kite with crisp shoulder bevels)
     return [
-      { x: 50, y: 6 },
-      { x: 80, y: 42 },
-      { x: 50, y: 94 },
-      { x: 20, y: 42 },
+      { x: 50, y: 12 },
+      { x: 64, y: 34 },
+      { x: 74, y: 45 },
+      { x: 63, y: 58 },
+      { x: 50, y: 88 },
+      { x: 37, y: 58 },
+      { x: 26, y: 45 },
+      { x: 36, y: 34 },
     ];
   }
   if (tier === 2) {
-    // Broad-shouldered Architectural Shield Pentagon
+    // Winged Chevron Crest (broad architectural crown shoulders tapering to sharp keel)
     return [
-      { x: 50, y: 8 },
-      { x: 84, y: 18 },
-      { x: 84, y: 56 },
-      { x: 50, y: 92 },
-      { x: 16, y: 56 },
-      { x: 16, y: 18 },
+      { x: 50, y: 14 },
+      { x: 78, y: 24 },
+      { x: 82, y: 46 },
+      { x: 73, y: 65 },
+      { x: 50, y: 86 },
+      { x: 27, y: 65 },
+      { x: 18, y: 46 },
+      { x: 22, y: 24 },
     ];
   }
   if (tier === 3) {
-    // Precision Chamfered Hexagon
+    // Precision Notched Astrolabe Hexagon
     return [
-      { x: 50, y: 6 },
-      { x: 88, y: 28 },
-      { x: 88, y: 72 },
-      { x: 50, y: 94 },
-      { x: 12, y: 72 },
-      { x: 12, y: 28 },
+      { x: 50, y: 14 },
+      { x: 81, y: 32 },
+      { x: 81, y: 68 },
+      { x: 50, y: 86 },
+      { x: 19, y: 68 },
+      { x: 19, y: 32 },
     ];
   }
   if (tier === 4) {
-    // Octagonal Crest with 4 Protruding Cardinal Spear Finials (N, E, S, W)
+    // Cardinal Spear-Octagon (4 prominent N/E/S/W spear tips breaking through octagonal chassis)
     return [
-      { x: 50, y: 4 },
-      { x: 60, y: 18 },
-      { x: 80, y: 20 },
-      { x: 82, y: 40 },
-      { x: 96, y: 50 },
-      { x: 82, y: 60 },
-      { x: 80, y: 80 },
-      { x: 60, y: 82 },
-      { x: 50, y: 96 },
-      { x: 40, y: 82 },
-      { x: 20, y: 80 },
-      { x: 18, y: 60 },
-      { x: 4, y: 50 },
-      { x: 18, y: 40 },
-      { x: 20, y: 20 },
-      { x: 40, y: 18 },
+      { x: 50, y: 11 },
+      { x: 58, y: 24 },
+      { x: 74, y: 26 },
+      { x: 76, y: 42 },
+      { x: 89, y: 50 },
+      { x: 76, y: 58 },
+      { x: 74, y: 74 },
+      { x: 58, y: 76 },
+      { x: 50, y: 89 },
+      { x: 42, y: 76 },
+      { x: 26, y: 74 },
+      { x: 24, y: 58 },
+      { x: 11, y: 50 },
+      { x: 24, y: 42 },
+      { x: 26, y: 26 },
+      { x: 42, y: 24 },
     ];
   }
-  // Tier 5: Crowned Zenith Sovereign Star-Crest (tall zenith spire, winged crown shoulders, radial facets)
+  // Tier 5: Crowned Sovereign Medallion (architectural 3-peak crown + swept shoulders + tapered sovereign keel)
   return [
-    { x: 50, y: 3 },
-    { x: 59, y: 16 },
-    { x: 78, y: 10 },
-    { x: 77, y: 28 },
-    { x: 95, y: 38 },
-    { x: 84, y: 54 },
-    { x: 92, y: 72 },
-    { x: 72, y: 78 },
-    { x: 64, y: 91 },
-    { x: 50, y: 96 },
-    { x: 36, y: 91 },
-    { x: 28, y: 78 },
-    { x: 8, y: 72 },
-    { x: 16, y: 54 },
-    { x: 5, y: 38 },
-    { x: 23, y: 28 },
-    { x: 22, y: 10 },
-    { x: 41, y: 16 },
+    { x: 50, y: 10 },
+    { x: 60, y: 21 },
+    { x: 75, y: 17 },
+    { x: 84, y: 36 },
+    { x: 82, y: 60 },
+    { x: 66, y: 78 },
+    { x: 50, y: 89 },
+    { x: 34, y: 78 },
+    { x: 18, y: 60 },
+    { x: 16, y: 36 },
+    { x: 25, y: 17 },
+    { x: 40, y: 21 },
   ];
 }
 
-/**
- * Returns the inner recessed chamber polygon inset from the outer crest silhouette.
- */
 export function buildCrestInnerPolygon(tier: SigilTier): Point2D[] {
   const outer = buildCrestOuterPolygon(tier);
-  const scale = tier === 1 ? 0.72 : tier === 2 ? 0.78 : tier === 3 ? 0.78 : tier === 4 ? 0.72 : 0.70;
+  const scale = tier === 1 ? 0.72 : tier === 2 ? 0.77 : tier === 3 ? 0.78 : tier === 4 ? 0.72 : 0.74;
   return outer.map((p) => ({
     x: Number((SIGIL_CENTER + (p.x - SIGIL_CENTER) * scale).toFixed(2)),
     y: Number((SIGIL_CENTER + (p.y - SIGIL_CENTER) * scale).toFixed(2)),
   }));
 }
 
-/**
- * Returns the primary central emblem polygon for each tier.
- */
 export function buildTotemPolygonPoints(tier: SigilTier): Point2D[] {
   const c = SIGIL_CENTER;
   if (tier === 1) {
-    // Sharp Meridian Compass Needle
+    // Razor-sharp Meridian Needle
     return [
-      { x: c, y: 22 },
-      { x: 59, y: 45 },
-      { x: c, y: 76 },
-      { x: 41, y: 45 },
+      { x: c, y: 24 },
+      { x: 57.5, y: 46 },
+      { x: c, y: 74 },
+      { x: 42.5, y: 46 },
     ];
   }
   if (tier === 2) {
-    // Faceted Builder Keystone Diamond
+    // 4-Facet Emerald Keystone Crystal
     return [
-      { x: c, y: 30 },
-      { x: 63, y: 48 },
-      { x: c, y: 66 },
-      { x: 37, y: 48 },
+      { x: c, y: 33 },
+      { x: 62, y: 50 },
+      { x: c, y: 67 },
+      { x: 38, y: 50 },
     ];
   }
   if (tier === 3) {
-    // Bold 4-Point Astrolabe Star
+    // 4-Point Precision Astrolabe Cross
     const pts: Point2D[] = [];
     for (let i = 0; i < 8; i++) {
       const angle = (i / 8) * Math.PI * 2 - Math.PI / 2;
-      const r = i % 2 === 0 ? 25 : 8.5;
+      const r = i % 2 === 0 ? 22 : 7.2;
       pts.push({
         x: Number((c + Math.cos(angle) * r).toFixed(2)),
         y: Number((c + Math.sin(angle) * r).toFixed(2)),
@@ -379,9 +579,9 @@ export function buildTotemPolygonPoints(tier: SigilTier): Point2D[] {
     const pts: Point2D[] = [];
     for (let i = 0; i < 16; i++) {
       const angle = (i / 16) * Math.PI * 2 - Math.PI / 2;
-      let r = 7.5;
-      if (i % 4 === 0) r = 25;
-      else if (i % 2 === 0) r = 16;
+      let r = 6.5;
+      if (i % 4 === 0) r = 22.5;
+      else if (i % 2 === 0) r = 14.5;
       pts.push({
         x: Number((c + Math.cos(angle) * r).toFixed(2)),
         y: Number((c + Math.sin(angle) * r).toFixed(2)),
@@ -389,19 +589,37 @@ export function buildTotemPolygonPoints(tier: SigilTier): Point2D[] {
     }
     return pts;
   }
-  // Tier 5: 12-Ray Sovereign Sunburst
-  const pts: Point2D[] = [];
-  for (let i = 0; i < 24; i++) {
-    const angle = (i / 24) * Math.PI * 2 - Math.PI / 2;
-    let r = 10.5;
-    if (i % 4 === 0) r = 26;
-    else if (i % 2 === 0) r = 18.5;
-    pts.push({
-      x: Number((c + Math.cos(angle) * r).toFixed(2)),
-      y: Number((c + Math.sin(angle) * r).toFixed(2)),
-    });
-  }
-  return pts;
+  // Tier 5: Sculpted Sovereign Meridian Obelisk (architectural evolution of T1's Spire)
+  return [
+    { x: c, y: 26 },
+    { x: 57, y: 46 },
+    { x: 54.5, y: 67 },
+    { x: c, y: 76 },
+    { x: 45.5, y: 67 },
+    { x: 43, y: 46 },
+  ];
+}
+
+export function describeSvgArc(
+  cx: number,
+  cy: number,
+  r: number,
+  startDeg: number,
+  endDeg: number,
+): string {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const start = {
+    x: cx + r * Math.cos(toRad(startDeg)),
+    y: cy + r * Math.sin(toRad(startDeg)),
+  };
+  const end = {
+    x: cx + r * Math.cos(toRad(endDeg)),
+    y: cy + r * Math.sin(toRad(endDeg)),
+  };
+  const delta = Math.abs(endDeg - startDeg);
+  const largeArc = delta > 180 ? 1 : 0;
+  const sweep = endDeg >= startDeg ? 1 : 0;
+  return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} ${sweep} ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
 }
 
 export function polygonToSegments(prefix: string, pts: Point2D[]): Segment2D[] {
@@ -410,13 +628,7 @@ export function polygonToSegments(prefix: string, pts: Point2D[]): Segment2D[] {
   for (let i = 0; i < pts.length; i++) {
     const a = pts[i];
     const b = pts[(i + 1) % pts.length];
-    segs.push({
-      id: `${prefix}-edge-${i}`,
-      x1: a.x,
-      y1: a.y,
-      x2: b.x,
-      y2: b.y,
-    });
+    segs.push({ id: `${prefix}-edge-${i}`, x1: a.x, y1: a.y, x2: b.x, y2: b.y });
   }
   return segs;
 }
@@ -424,21 +636,6 @@ export function polygonToSegments(prefix: string, pts: Point2D[]): Segment2D[] {
 export function pointsToSvgString(points: Point2D[]): string {
   return points.map((p) => `${p.x},${p.y}`).join(' ');
 }
-
-export function computePolygonPerimeter(points: Point2D[]): number {
-  if (points.length < 2) return 0;
-  let total = 0;
-  for (let i = 0; i < points.length; i++) {
-    const a = points[i];
-    const b = points[(i + 1) % points.length];
-    total += Math.hypot(b.x - a.x, b.y - a.y);
-  }
-  return Number(total.toFixed(2));
-}
-
-/* -------------------------------------------------------------------------- */
-/* Mathematical Geometry Proof Engine (Zero Self-Intersections & Viewport Fit)*/
-/* -------------------------------------------------------------------------- */
 
 function cross2D(ax: number, ay: number, bx: number, by: number): number {
   return ax * by - ay * bx;
@@ -457,7 +654,6 @@ export function segmentsProperlyIntersect(a: Segment2D, b: Segment2D): boolean {
   ) {
     return false;
   }
-
   const rX = a.x2 - a.x1;
   const rY = a.y2 - a.y1;
   const sX = b.x2 - b.x1;
@@ -465,7 +661,6 @@ export function segmentsProperlyIntersect(a: Segment2D, b: Segment2D): boolean {
   const denom = cross2D(rX, rY, sX, sY);
   const qpX = b.x1 - a.x1;
   const qpY = b.y1 - a.y1;
-
   if (Math.abs(denom) < 1e-9) {
     if (Math.abs(cross2D(qpX, qpY, rX, rY)) > 1e-6) return false;
     const rLenSq = rX * rX + rY * rY;
@@ -474,7 +669,6 @@ export function segmentsProperlyIntersect(a: Segment2D, b: Segment2D): boolean {
     const t1 = ((b.x2 - a.x1) * rX + (b.y2 - a.y1) * rY) / rLenSq;
     return Math.max(t0, t1) > 1e-6 && Math.min(t0, t1) < 1 - 1e-6;
   }
-
   const t = cross2D(qpX, qpY, sX, sY) / denom;
   const u = cross2D(qpX, qpY, rX, rY) / denom;
   return t >= 0 && t <= 1 && u >= 0 && u <= 1;
@@ -505,13 +699,18 @@ export function verifyTierGeometry(tier: SigilTier): {
   checkSimple(`t${tier}-inner`, inner);
   checkSimple(`t${tier}-totem`, totem);
 
+  const spec = ORBITAL_SIGIL_SPECS[tier];
   let minMargin = SIGIL_VIEWBOX;
   for (const p of [...outer, ...inner, ...totem]) {
     const m = Math.min(p.x, p.y, SIGIL_VIEWBOX - p.x, SIGIL_VIEWBOX - p.y);
     if (m < minMargin) minMargin = m;
-    if (m < 2) {
-      violations.push(`Vertex (${p.x}, ${p.y}) too close to viewBox edge (margin=${m})`);
-    }
+  }
+  for (const r of spec.rings) {
+    const m = SIGIL_VIEWBOX / 2 - r.radius;
+    if (m < minMargin) minMargin = m;
+  }
+  if (minMargin < 2) {
+    violations.push(`Geometry too close to viewBox edge (margin=${minMargin})`);
   }
 
   return {
