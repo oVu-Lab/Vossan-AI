@@ -32,11 +32,19 @@ export const XP_RULES = {
   challengeCompleteDefault: 75,
 } as const;
 
+export const STREAK_MILESTONES: ReadonlyArray<{ days: number; xpReward: number; label: string }> = [
+  { days: 7, xpReward: 30, label: '7-Day Rhythm Streak' },
+  { days: 14, xpReward: 60, label: '14-Day Rhythm Streak' },
+  { days: 30, xpReward: 100, label: '30-Day Rhythm Streak' },
+  { days: 60, xpReward: 150, label: '60-Day Rhythm Streak' },
+  { days: 100, xpReward: 250, label: '100-Day Rhythm Streak' },
+];
+
 export type XPActionType = keyof typeof XP_RULES;
 
 export function getXpForAction(action: XPActionType, customAmount?: number): number {
-  if (typeof customAmount === 'number' && customAmount > 0) {
-    return Math.min(500, Math.round(customAmount));
+  if (typeof customAmount === 'number' && Number.isFinite(customAmount) && customAmount > 0) {
+    return Math.max(1, Math.min(500, Math.round(customAmount)));
   }
   return XP_RULES[action];
 }

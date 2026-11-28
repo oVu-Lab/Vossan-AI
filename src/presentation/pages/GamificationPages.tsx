@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Award, CheckCircle2, Flame, Lock, Plus, Trash2, Trophy } from 'lucide-react';
+import { Award, CheckCircle2, Clock, Flame, History, Lock, Plus, RotateCcw, Trash2, Trophy } from 'lucide-react';
 import { toDateKey } from '../../domain/dates';
 import {
   ACHIEVEMENT_CATALOG,
@@ -8,7 +8,8 @@ import {
   validateChallengeSafety,
 } from '../../domain/gamification';
 import { ChallengeCreateSchema } from '../../domain/schemas';
-import type { AccentPalette, ChallengeScope } from '../../domain/types';
+import type { AccentPalette, ChallengeScope, RewardStatus } from '../../domain/types';
+import { XP_SOURCE_CATALOG } from '../../domain/xpLedger';
 import { useApp } from '../context/AppContext';
 import {
   AdSlot,
@@ -23,7 +24,7 @@ import {
   Select,
   TextArea,
 } from '../design-system/primitives';
-import { ChamferPanel, HexBadge, SegmentedGauge } from '../design-system/hud';
+import { ChamferPanel, DualXpGauge, HexBadge, SegmentedGauge } from '../design-system/hud';
 import { OrbitalSignalSigil, SigilPreviewControl } from '../design-system/OrbitalSignalSigil';
 import {
   mapLevelToSigilTier,
@@ -138,7 +139,9 @@ export const ChallengesPage: React.FC = () => {
                   <div className="flex items-start justify-between gap-2">
                     <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
                       {ch.scope} · {ch.category} ·{' '}
-                      <span className="text-[var(--highlight-primary)] font-semibold">+{ch.xpReward} XP</span>
+                      <span className="text-[var(--highlight-primary)] font-semibold">
+                        +{ch.xpReward} {ch.completed ? 'XP' : 'pending XP'}
+                      </span>
                     </p>
                     {ch.isCustom && (
                       <button
@@ -236,10 +239,21 @@ const PALETTE_META: Array<{ id: AccentPalette; name: string; swatch: string; unl
 ];
 
 export const AchievementsPage: React.FC = () => {
-  const { data, levelInfo, ascensionTriggerId, setAccent, updateProfile, pushToast } = useApp();
+  const {
+    data,
+    levelInfo,
+    xpSummary,
+    closeActiveDay,
+    ascensionTriggerId,
+    setAccent,
+    updateProfile,
+    pushToast,
+  } = useApp();
   const location = useLocation();
   const [catFilter, setCatFilter] = useState('all');
+  const [ledgerFilter, setLedgerFilter] = useState<'all' | RewardStatus>('all');
   const [previewTier, setPreviewTier] = useState<SigilTier | null>(null);
+  const [closingDay, setClosingDay] = useState(false);
 
   // Ephemeral preview strictly resets to LIVE on route navigation
   useEffect(() => {
@@ -254,9 +268,16 @@ export const AchievementsPage: React.FC = () => {
   const activeSpec = ORBITAL_SIGIL_SPECS[activeTier];
 
   const unlockedMap = new Map(data.userAchievements.map((u) => [u.id, u.unlockedAt]));
+  // Palettes unlock strictly on permanent committed level & permanently unlocked achievements
   const unlockedPalettes = getUnlockedPalettes(data.userAchievements, levelInfo.level);
 
   const filtered = ACHIEVEMENT_CATALOG.filter((a) => catFilter === 'all' || a.category === catFilter);
+
+  const visibleLedger = (data.xpLedger ?? [])
+    .filter((r) => r.xpAmount > 0 && (ledgerFilter === 'all' || r.status === ledgerFilter))
+    .slice(0, 40);
+
+  const daySessions = (data.daySessions ?? []).slice(0, 10);
 
   const equipBadge = async (badgeId: string) => {
     playInterfaceSound('confirm');
@@ -264,16 +285,32 @@ export const AchievementsPage: React.FC = () => {
     pushToast({ title: 'Profile badge equipped', tone: 'success' });
   };
 
+  const handleCloseActiveDay = async () => {
+    if (closingDay || xpSummary.activeDayClosed) return;
+    setClosingDay(true);
+    try {
+      await closeActiveDay(xpSummary.activeDayId);
+    } finally {
+      setClosingDay(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       <PageHeader
-        kicker="Progression Vault"
+        kicker="Experience & Progression Vault"
         title="Achievements & Levels"
-        subtitle="Earn XP from real completed actions. All core functionality is free; milestones unlock cosmetic signal palettes and profile badges."
+        subtitle="Actions earn reversible pending XP during your active day and commit permanently when the day closes."
       />
 
-      {/* Operator Level Progression Deck with 96px Hero Profile Level Crest */}
-      <ChamferPanel chamfer="lg" brackets accentTop className={`sigil-tier-${activeTier} p-4 sm:p-5 space-y-4`}>
+      {/* Experience Command Deck: Dual XP Balances, Permanent & Provisional Level, and Day Settlement */}
+      <ChamferPanel
+        chamfer="lg"
+        brackets
+        accentTop
+        className={`sigil-tier-${activeTier} p-4 sm:p-5 space-y-4`}
+        data-testid="experience-command-deck"
+      >
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <OrbitalSignalSigil
@@ -288,24 +325,33 @@ export const AchievementsPage: React.FC = () => {
               <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--sigil-primary)]">
                 {previewTier !== null
                   ? `Previewing ${activeSpec.code} · ${activeSpec.levelRange} · Ephemeral`
-                  : `Current Standing · ${activeSpec.code} · LV ${String(levelInfo.level).padStart(2, '0')}`}
+                  : `Permanent Standing · ${activeSpec.code} · LV ${String(levelInfo.level).padStart(2, '0')}`}
               </p>
               <h2 className="font-display text-xl sm:text-2xl font-bold text-[var(--ink-primary)] mt-0.5">
                 {previewTier !== null ? activeSpec.meridianRanks.join(' / ') : levelInfo.title}
               </h2>
               <p className="font-mono text-[11px] text-[var(--ink-secondary)] mt-0.5">
-                {activeSpec.totemName} · {activeSpec.theme.family} · {activeSpec.motion.summary}
+                {activeSpec.totemName} · {activeSpec.theme.family}
               </p>
+              {xpSummary.hasProvisionalLevelPreview && previewTier === null && (
+                <p
+                  data-testid="provisional-level-preview"
+                  className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--highlight-primary)] mt-1"
+                >
+                  Provisional preview: LV {xpSummary.provisionalLevel.level} ({xpSummary.provisionalLevel.title}) upon day close
+                </p>
+              )}
             </div>
           </div>
 
           <div className="text-left sm:text-right font-mono tabular-nums space-y-2">
             <div>
-              <p className="font-display text-xl sm:text-2xl font-bold text-[var(--sigil-primary)]">
-                {levelInfo.currentXp} <span className="text-xs font-mono text-[var(--ink-muted)]">XP</span>
+              <p className="font-display text-2xl sm:text-3xl font-bold text-[var(--sigil-primary)]" data-testid="vault-displayed-xp">
+                {xpSummary.displayedXp}{' '}
+                <span className="text-xs font-mono text-[var(--ink-muted)]">DISPLAYED XP</span>
               </p>
               <p className="text-xs text-[var(--ink-muted)] mt-0.5">
-                {levelInfo.xpIntoLevel} / {levelInfo.xpNeededInLevel} XP to Level {levelInfo.level + 1}
+                {levelInfo.xpIntoLevel} / {levelInfo.xpNeededInLevel} permanent XP toward Level {levelInfo.level + 1}
               </p>
             </div>
             <SigilPreviewControl
@@ -315,14 +361,231 @@ export const AchievementsPage: React.FC = () => {
             />
           </div>
         </div>
-        <SegmentedGauge
-          percent={levelInfo.progressPercent}
-          segments={24}
-          height={9}
-          color="var(--sigil-primary)"
-          label={`Level ${levelInfo.level} progression`}
-        />
+
+        {/* 4-Column Authoritative XP Telemetry Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="p-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+              Permanent XP
+            </p>
+            <p
+              className="font-display text-lg sm:text-xl font-bold tabular-nums text-[var(--ink-primary)] mt-0.5"
+              data-testid="vault-permanent-xp"
+            >
+              {xpSummary.committedXp}
+            </p>
+            <p className="font-mono text-[10px] text-[var(--ink-muted)] mt-0.5">
+              Committed · LV {levelInfo.level}
+            </p>
+          </div>
+          <div className="p-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+              Pending XP
+            </p>
+            <p
+              className="font-display text-lg sm:text-xl font-bold tabular-nums text-[var(--highlight-primary)] mt-0.5"
+              data-testid="vault-pending-xp"
+            >
+              +{xpSummary.pendingXp}
+            </p>
+            <p className="font-mono text-[10px] text-[var(--ink-muted)] mt-0.5">
+              {xpSummary.awaitingCommitmentCount}{' '}
+              {xpSummary.awaitingCommitmentCount === 1 ? 'reward' : 'rewards'} awaiting close
+            </p>
+          </div>
+          <div className="p-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+              Earned Today
+            </p>
+            <p className="font-display text-lg sm:text-xl font-bold tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)] mt-0.5">
+              +{xpSummary.earnedTodayTotalXp}
+            </p>
+            <p className="font-mono text-[10px] text-[var(--ink-muted)] mt-0.5">
+              {xpSummary.earnedTodayCommittedXp} permanent · {xpSummary.earnedTodayPendingXp} pending
+            </p>
+          </div>
+          <div className="p-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] flex flex-col justify-between gap-2">
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                Active Day ({xpSummary.activeDayId})
+              </p>
+              <p className="font-mono text-[11px] text-[var(--ink-secondary)] mt-0.5 truncate">
+                {xpSummary.timeZone}
+              </p>
+            </div>
+            {xpSummary.activeDayClosed ? (
+              <span
+                data-testid="vault-day-settled-status"
+                className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--signal-emerald)]"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                Day Settled
+              </span>
+            ) : (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={closingDay}
+                onClick={handleCloseActiveDay}
+                data-testid="vault-close-day-btn"
+                className="w-full"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                {closingDay ? 'Settling...' : 'Close Day & Commit XP'}
+              </Button>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <DualXpGauge
+            committedPercent={levelInfo.progressPercent}
+            pendingPercent={xpSummary.pendingBarPercent}
+            segments={24}
+            height={10}
+            committedColor="var(--sigil-primary)"
+            pendingColor="var(--highlight-primary)"
+            label={`Level ${levelInfo.level} progression: ${xpSummary.committedXp} permanent XP and ${xpSummary.pendingXp} pending XP`}
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[var(--ink-muted)]">
+            <div className="flex items-center gap-4">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2 bg-[var(--sigil-primary)]" aria-hidden="true" />
+                Permanent XP
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2 border border-dashed border-[var(--highlight-primary)] bg-[var(--highlight-primary)]/75" aria-hidden="true" />
+                Pending XP (reversible until day close)
+              </span>
+            </div>
+            <span>Displayed = Permanent + Pending</span>
+          </div>
+        </div>
       </ChamferPanel>
+
+      {/* Experience Ledger & Day Settlement History */}
+      <div className="grid lg:grid-cols-12 gap-4 items-start">
+        <ChamferPanel chamfer="md" className="lg:col-span-8 p-4 sm:p-5 space-y-4" data-testid="experience-ledger-panel">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <SectionHeader
+              title="Experience Ledger"
+              subtitle="Auditable record of pending, committed, and reversed XP rewards"
+            />
+            <SegmentedTabs<'all' | RewardStatus>
+              ariaLabel="Filter XP ledger"
+              active={ledgerFilter}
+              onChange={setLedgerFilter}
+              items={[
+                { id: 'all', label: 'All' },
+                { id: 'pending', label: `Pending (${xpSummary.awaitingCommitmentCount})` },
+                { id: 'committed', label: 'Committed' },
+                { id: 'reversed', label: 'Reversed' },
+              ]}
+            />
+          </div>
+
+          {visibleLedger.length === 0 ? (
+            <div className="p-6 text-center border border-[var(--border-subtle)] chamfer-xs bg-[var(--surface-canvas)]">
+              <p className="text-sm text-[var(--ink-secondary)]">
+                No {ledgerFilter === 'all' ? '' : `${ledgerFilter} `}experience records yet.
+              </p>
+              <p className="text-xs text-[var(--ink-muted)] mt-1">
+                Complete a task, habit, focus block, or reflection to record pending XP.
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-[var(--border-subtle)] border border-[var(--border-subtle)] chamfer-xs bg-[var(--surface-canvas)] max-h-[340px] overflow-y-auto">
+              {visibleLedger.map((entry) => {
+                const meta = XP_SOURCE_CATALOG[entry.sourceType];
+                const statusColor =
+                  entry.status === 'committed'
+                    ? 'text-[var(--signal-emerald)]'
+                    : entry.status === 'pending'
+                      ? 'text-[var(--highlight-primary)]'
+                      : 'text-[var(--ink-muted)]';
+                return (
+                  <div
+                    key={entry.id}
+                    className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium text-[var(--ink-primary)] truncate">{entry.label}</p>
+                      <p className="font-mono text-[10px] text-[var(--ink-muted)] mt-0.5">
+                        {meta?.displayName ?? entry.sourceType} · Day {entry.sessionDayId}
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0 font-mono tabular-nums">
+                      <p
+                        className={`font-semibold ${
+                          entry.status === 'reversed'
+                            ? 'line-through text-[var(--ink-muted)]'
+                            : entry.status === 'pending'
+                              ? 'text-[var(--highlight-primary)]'
+                              : 'text-[var(--ink-primary)]'
+                        }`}
+                      >
+                        +{entry.xpAmount} XP
+                      </p>
+                      <p className={`text-[10px] uppercase tracking-[0.08em] inline-flex items-center gap-1 ${statusColor}`}>
+                        {entry.status === 'committed' && <CheckCircle2 className="w-3 h-3" />}
+                        {entry.status === 'pending' && <Clock className="w-3 h-3" />}
+                        {entry.status === 'reversed' && <RotateCcw className="w-3 h-3" />}
+                        {entry.status}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </ChamferPanel>
+
+        <ChamferPanel chamfer="md" className="lg:col-span-4 p-4 sm:p-5 space-y-3" data-testid="day-settlement-history">
+          <SectionHeader
+            title="Day Settlements"
+            subtitle="Permanent day-close snapshots"
+          />
+          {daySessions.length === 0 ? (
+            <div className="p-4 border border-[var(--border-subtle)] chamfer-xs bg-[var(--surface-canvas)] text-xs text-[var(--ink-secondary)] leading-relaxed">
+              <History className="w-4 h-4 text-[var(--accent-primary)] mb-1.5" />
+              Days settle automatically after local midnight (or on demand) to lock in valid pending XP and evaluate achievements.
+            </div>
+          ) : (
+            <ul className="space-y-2">
+              {daySessions.map((session) => (
+                <li
+                  key={session.dayId}
+                  className="p-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-xs font-mono tabular-nums space-y-1"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-[var(--ink-primary)]">{session.dayId}</span>
+                    <span
+                      className={`text-[10px] uppercase tracking-[0.08em] ${
+                        session.status === 'closed'
+                          ? 'text-[var(--signal-emerald)]'
+                          : 'text-[var(--highlight-primary)]'
+                      }`}
+                    >
+                      {session.status}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-[var(--ink-secondary)]">
+                    <span>{session.committedRewardCount} committed</span>
+                    <span className="font-semibold text-[var(--ink-primary)]">
+                      +{session.committedXpTotal} XP
+                    </span>
+                  </div>
+                  {session.levelAfter > session.levelBefore && (
+                    <p className="text-[10px] text-[var(--highlight-primary)]">
+                      Elevated LV {session.levelBefore} → LV {session.levelAfter}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </ChamferPanel>
+      </div>
 
       {/* Profile Level Insignia Showcase (144px Close-Up + All Sizes + 5-Tier Side-by-Side Comparison) */}
       <ChamferPanel

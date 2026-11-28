@@ -6,6 +6,7 @@ import {
   Check,
   Database,
   Download,
+  Globe,
   Info,
   Layers,
   Lock,
@@ -32,7 +33,7 @@ import {
   validateAndPreviewImport,
   type ImportPreviewSummary,
 } from '../../application/dataPortability';
-import { toDateKey } from '../../domain/dates';
+import { COMMON_TIMEZONES, getDefaultTimezone, toDateKey } from '../../domain/dates';
 import { useApp } from '../context/AppContext';
 import { PermissionExplainerDialog, queryNativePermissionState } from '../components/JustInTimeConsent';
 import {
@@ -43,10 +44,11 @@ import {
   PageHeader,
   SectionHeader,
   SegmentedTabs,
+  Select,
   SkeletonBlock,
   TextArea,
 } from '../design-system/primitives';
-import { ChamferPanel, SegmentedGauge } from '../design-system/hud';
+import { ChamferPanel, DualXpGauge } from '../design-system/hud';
 import { OrbitalSignalSigil, SigilPreviewControl } from '../design-system/OrbitalSignalSigil';
 import { mapLevelToSigilTier, ORBITAL_SIGIL_SPECS, type SigilTier } from '../design-system/orbitalSigilSpec';
 import { playInterfaceSound, useSoundSettings } from '../design-system/sound';
@@ -73,7 +75,7 @@ const PALETTE_SWATCHES: Array<{ id: AccentPalette; label: string; color: string;
 /* Screen 26: User Profile                                                    */
 /* -------------------------------------------------------------------------- */
 export const ProfilePage: React.FC = () => {
-  const { data, levelInfo, ascensionTriggerId, services, updateProfile, pushToast } = useApp();
+  const { data, levelInfo, xpSummary, ascensionTriggerId, services, updateProfile, pushToast } = useApp();
   const location = useLocation();
   const [displayName, setDisplayName] = useState(data?.profile.displayName ?? '');
   const [bio, setBio] = useState(data?.profile.bio ?? '');
@@ -168,21 +170,27 @@ export const ProfilePage: React.FC = () => {
 
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-mono uppercase tracking-[0.12em] text-[var(--ink-muted)]">Progression</span>
+              <span className="font-mono uppercase tracking-[0.12em] text-[var(--ink-muted)]">Experience</span>
               <span className="font-mono tabular-nums text-[var(--ink-primary)]">
-                {levelInfo.currentXp} / {levelInfo.xpForNextLevel} XP
+                {xpSummary.displayedXp} XP
+                {xpSummary.pendingXp > 0 && (
+                  <span className="text-[var(--highlight-primary)] ml-1">(+{xpSummary.pendingXp} pending)</span>
+                )}
               </span>
             </div>
-            <SegmentedGauge
-              percent={levelInfo.progressPercent}
+            <DualXpGauge
+              committedPercent={levelInfo.progressPercent}
+              pendingPercent={xpSummary.pendingBarPercent}
               segments={16}
               height={7}
-              color="var(--sigil-primary)"
-              label={`Profile XP progression: ${levelInfo.progressPercent}%`}
+              committedColor="var(--sigil-primary)"
+              pendingColor="var(--highlight-primary)"
+              label={`Profile XP progression: ${xpSummary.committedXp} permanent, ${xpSummary.pendingXp} pending`}
             />
             <p className="text-xs text-[var(--ink-muted)] tabular-nums pt-0.5">
-              {data.profile.streakShields} streak {data.profile.streakShields === 1 ? 'shield' : 'shields'} available ·{' '}
-              {unlockedAchievements.length}/{ACHIEVEMENT_CATALOG.length} achievements earned
+              {xpSummary.committedXp} permanent XP · {data.profile.streakShields} streak{' '}
+              {data.profile.streakShields === 1 ? 'shield' : 'shields'} · {unlockedAchievements.length}/
+              {ACHIEVEMENT_CATALOG.length} achievements
             </p>
           </div>
 
@@ -301,7 +309,7 @@ export const ProfilePage: React.FC = () => {
 /* Screen 27: Settings                                                        */
 /* -------------------------------------------------------------------------- */
 export const SettingsPage: React.FC = () => {
-  const { data, levelInfo, services, setTheme, setAccent, updatePreferences, pushToast } = useApp();
+  const { data, levelInfo, xpSummary, services, setTheme, setAccent, updatePreferences, pushToast } = useApp();
   const { soundEnabled, toggleSound } = useSoundSettings();
   const [notifStatus, setNotifStatus] = useState<string>(() =>
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
@@ -312,6 +320,15 @@ export const SettingsPage: React.FC = () => {
 
   const unlockedPalettes = getUnlockedPalettes(data.userAchievements, levelInfo.level);
   const notif = data.preferences.notifications;
+  const detectedTz = getDefaultTimezone();
+  const currentTz = data.preferences.timeZone || detectedTz;
+  const knownTzMap = new Map<string, string>(COMMON_TIMEZONES.map((tz) => [tz.id, tz.label]));
+  const timezoneOptions = Array.from(
+    new Set<string>([detectedTz, currentTz, ...COMMON_TIMEZONES.map((tz) => tz.id)]),
+  ).map((tz) => ({
+    value: tz,
+    label: tz === detectedTz ? `${knownTzMap.get(tz) ?? tz} (Device local)` : (knownTzMap.get(tz) ?? tz),
+  }));
 
   const executeNotificationRequest = async () => {
     if (typeof Notification === 'undefined') {
@@ -481,6 +498,40 @@ export const SettingsPage: React.FC = () => {
                 </button>
               );
             })}
+          </div>
+        </div>
+      </ChamferPanel>
+
+      {/* Session Day & Timezone (XP Settlement Boundary) */}
+      <ChamferPanel chamfer="lg" className="p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <Globe className="w-5 h-5 text-[var(--accent-primary)] shrink-0 mt-0.5" />
+            <div>
+              <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
+                Session Day &amp; Local Timezone
+              </h2>
+              <p className="text-xs text-[var(--ink-secondary)] mt-0.5 max-w-xl">
+                Controls your daily midnight boundary, daylight-saving transitions, and when pending XP settles into permanent XP. Active day:{' '}
+                <span className="font-mono text-[var(--ink-primary)]">{xpSummary.activeDayId}</span>.
+              </p>
+            </div>
+          </div>
+          <div className="sm:w-64 shrink-0">
+            <Select
+              label="Timezone"
+              value={currentTz}
+              onChange={async (e) => {
+                const nextTz = e.target.value;
+                await updatePreferences({ timeZone: nextTz });
+                pushToast({
+                  title: 'Session timezone updated',
+                  description: `Day boundaries now follow ${nextTz}.`,
+                  tone: 'success',
+                });
+              }}
+              options={timezoneOptions}
+            />
           </div>
         </div>
       </ChamferPanel>
@@ -697,6 +748,7 @@ export const DataManagementPage: React.FC = () => {
     { label: 'Focus', count: data.focusSessions.length },
     { label: 'Reflections', count: data.reflections.length },
     { label: 'AI Threads', count: data.conversations.length },
+    { label: 'XP Ledger', count: data.xpLedger?.length ?? 0 },
   ];
 
   return (
@@ -713,7 +765,7 @@ export const DataManagementPage: React.FC = () => {
           title="On-Device IndexedDB Inventory"
           subtitle={`Schema v${APP_CONFIG.dbVersion} · Stored locally in your browser`}
         />
-        <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2.5">
           {inventory.map((item) => (
             <div
               key={item.label}

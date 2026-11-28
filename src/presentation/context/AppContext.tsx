@@ -1,6 +1,19 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import type { AppDataSnapshot, AppServices, CalibrationApplyResult } from '../../application/ports';
+import type {
+  AppDataSnapshot,
+  AppServices,
+  CalibrationApplyResult,
+  DayCloseResult,
+  XPMutationResult,
+} from '../../application/ports';
 import type { CalibrationResult } from '../../domain/calibrationSchemas';
+import {
+  getDateKeyInTimezone,
+  getDefaultTimezone,
+  getMsUntilNextLocalMidnight,
+  resolveTimezone,
+} from '../../domain/dates';
+import type { LevelInfo } from '../../domain/gamification';
 import type {
   AccentPalette,
   AIConversation,
@@ -17,7 +30,6 @@ import type {
   Goal,
   GoalMilestone,
   Habit,
-  HabitLog,
   MealEntry,
   OutfitEntry,
   ProgressSnapshot,
@@ -31,14 +43,7 @@ import type {
   WorkoutSession,
   WorkoutTemplate,
 } from '../../domain/types';
-import {
-  calculateLevelInfo,
-  evaluateNewAchievements,
-  getXpForAction,
-  type LevelInfo,
-  type XPActionType,
-} from '../../domain/gamification';
-import { toDateKey } from '../../domain/dates';
+import { computeXPProgressionSummary, type XPProgressionSummary } from '../../domain/xpLedger';
 import { playInterfaceSound } from '../design-system/sound';
 
 export interface ToastItem {
@@ -53,7 +58,10 @@ export interface AppContextValue {
   data: AppDataSnapshot | null;
   loading: boolean;
   error: string | null;
+  /** Authoritative permanent level computed strictly from committed XP */
   levelInfo: LevelInfo;
+  /** Complete dual-balance Experience progression summary (committed, pending, displayed, provisional preview) */
+  xpSummary: XPProgressionSummary;
   ascensionTriggerId: number;
   toasts: ToastItem[];
   levelUpBanner: { level: number; title: string } | null;
@@ -61,8 +69,9 @@ export interface AppContextValue {
   pushToast: (toast: Omit<ToastItem, 'id'>) => void;
   dismissToast: (id: string) => void;
   refreshData: () => Promise<void>;
+  closeActiveDay: (targetDayId?: string) => Promise<DayCloseResult>;
 
-  // Core state-mutating actions wired to IndexedDB + XP/Achievement engine
+  // Core state-mutating actions wired to IndexedDB + centralized XP Ledger service
   updateProfile: (patch: Partial<UserProfile>) => Promise<void>;
   updatePreferences: (patch: Partial<UserPreferences>) => Promise<void>;
   setTheme: (theme: ThemeMode) => Promise<void>;
@@ -148,6 +157,9 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [levelUpBanner, setLevelUpBanner] = useState<{ level: number; title: string } | null>(null);
   const [ascensionTriggerId, setAscensionTriggerId] = useState(0);
+  const [activeDayClockKey, setActiveDayClockKey] = useState(() =>
+    getDateKeyInTimezone(new Date(), getDefaultTimezone()),
+  );
 
   const pushToast = useCallback((toast: Omit<ToastItem, 'id'>) => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -166,15 +178,115 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
     setData(snap);
   }, [services]);
 
+  const presentXpMutationFeedback = useCallback(
+    (res: XPMutationResult, options?: { silent?: boolean; closedNotice?: boolean }) => {
+      setData(res.snapshot);
+      if (options?.silent) return;
+
+      if (res.outcome === 'pending_created' || res.outcome === 'pending_reactivated') {
+        playInterfaceSound('xp');
+        pushToast({
+          title: `+${res.xpDelta} pending XP`,
+          description: 'Commits permanently when the day closes.',
+          tone: 'success',
+        });
+      } else if (res.outcome === 'pending_reversed' && res.xpDelta < 0) {
+        playInterfaceSound('toggle');
+        pushToast({
+          title: `${res.xpDelta} pending XP reversed`,
+          description: 'Provisional XP updated before day close.',
+          tone: 'info',
+        });
+      } else if (res.outcome === 'closed_day_no_xp' && options?.closedNotice) {
+        pushToast({
+          title: 'Saved without additional XP',
+          description: 'This day is already settled.',
+          tone: 'info',
+        });
+      }
+    },
+    [pushToast],
+  );
+
+  const presentDayCloseFeedback = useCallback(
+    (res: DayCloseResult, options?: { quietIfEmpty?: boolean }) => {
+      setData(res.snapshot);
+      if (res.alreadyClosed) {
+        if (!options?.quietIfEmpty) {
+          pushToast({
+            title: `Day ${res.dayId} already settled`,
+            description: 'Permanent XP is already committed.',
+            tone: 'info',
+          });
+        }
+        return;
+      }
+
+      for (const ach of res.achievementsUnlocked) {
+        pushToast({
+          title: `Achievement Unlocked: ${ach.title}`,
+          description: `+${ach.xpReward} permanent XP · ${ach.description}`,
+          tone: 'celebration',
+        });
+      }
+      for (const ms of res.streakMilestonesUnlocked) {
+        pushToast({
+          title: `Streak Milestone: ${ms.label}`,
+          description: `+${ms.xpReward} permanent XP committed.`,
+          tone: 'celebration',
+        });
+      }
+
+      if (res.leveledUp) {
+        playInterfaceSound('levelUp');
+        setAscensionTriggerId((n) => n + 1);
+        setLevelUpBanner({ level: res.newPermanentLevel.level, title: res.newPermanentLevel.title });
+      } else if (res.committedXp > 0) {
+        playInterfaceSound('complete');
+        pushToast({
+          title: `Day settled · +${res.committedXp} permanent XP`,
+          description: `${res.committedCount} ${res.committedCount === 1 ? 'reward' : 'rewards'} committed for ${res.dayId}.`,
+          tone: 'success',
+        });
+      } else if (!options?.quietIfEmpty) {
+        pushToast({
+          title: `Day ${res.dayId} closed`,
+          description: 'No pending XP awaiting commitment.',
+          tone: 'info',
+        });
+      }
+    },
+    [pushToast],
+  );
+
+  // Startup initialization + automatic reconciliation of missed / interrupted day closures
   useEffect(() => {
     let active = true;
     (async () => {
       try {
         setLoading(true);
-        const snap = await services.repository.initialize();
-        if (active) {
-          setData(snap);
-          setError(null);
+        await services.repository.initialize();
+        const reconciled = await services.xpService.reconcileSessions();
+        if (!active) return;
+
+        setData(reconciled.snapshot);
+        setActiveDayClockKey(reconciled.activeDayId);
+        setError(null);
+
+        const totalSettledXp = reconciled.closedDays.reduce((sum, d) => sum + d.committedXp, 0);
+        if (reconciled.leveledUp && reconciled.newPermanentLevel) {
+          playInterfaceSound('levelUp');
+          setAscensionTriggerId((n) => n + 1);
+          setLevelUpBanner({
+            level: reconciled.newPermanentLevel.level,
+            title: reconciled.newPermanentLevel.title,
+          });
+        } else if (totalSettledXp > 0) {
+          pushToast({
+            title: `Previous day settled · +${totalSettledXp} permanent XP`,
+            description: `${reconciled.closedDays.length} ${reconciled.closedDays.length === 1 ? 'day' : 'days'} committed cleanly.`,
+            tone: 'success',
+          });
         }
       } catch (err) {
         if (active) {
@@ -187,7 +299,65 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
     return () => {
       active = false;
     };
-  }, [services]);
+  }, [services, pushToast]);
+
+  // Timezone-aware midnight boundary & tab-visibility rollover reconciliation
+  const configuredTimeZone = resolveTimezone(data?.preferences.timeZone ?? getDefaultTimezone());
+
+  useEffect(() => {
+    if (!data) return;
+    let cancelled = false;
+
+    const checkAndReconcileBoundary = async () => {
+      const nowDayKey = getDateKeyInTimezone(new Date(), configuredTimeZone);
+      if (nowDayKey !== activeDayClockKey) {
+        setActiveDayClockKey(nowDayKey);
+        const reconciled = await services.xpService.reconcileSessions();
+        if (cancelled) return;
+        setData(reconciled.snapshot);
+        const totalSettledXp = reconciled.closedDays.reduce((sum, d) => sum + d.committedXp, 0);
+        if (reconciled.leveledUp && reconciled.newPermanentLevel) {
+          playInterfaceSound('levelUp');
+          setAscensionTriggerId((n) => n + 1);
+          setLevelUpBanner({
+            level: reconciled.newPermanentLevel.level,
+            title: reconciled.newPermanentLevel.title,
+          });
+        } else if (totalSettledXp > 0) {
+          pushToast({
+            title: `Midnight settlement · +${totalSettledXp} permanent XP`,
+            description: 'Pending XP from the previous day is now committed.',
+            tone: 'success',
+          });
+        }
+      }
+    };
+
+    const msUntilMidnight = getMsUntilNextLocalMidnight(new Date(), configuredTimeZone);
+    const delayMs = Math.min(Math.max(1000, msUntilMidnight + 1200), 21_600_000);
+    const timer = window.setTimeout(() => {
+      void checkAndReconcileBoundary();
+    }, delayMs);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void checkAndReconcileBoundary();
+      }
+    };
+    const handleFocus = () => {
+      void checkAndReconcileBoundary();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('focus', handleFocus);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [data, configuredTimeZone, activeDayClockKey, services, pushToast]);
 
   // Apply theme & accent tokens to documentElement
   useEffect(() => {
@@ -213,73 +383,23 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
     return undefined;
   }, [data?.preferences.theme, data?.preferences.accent]);
 
-  // Centralized XP + achievement reward pipeline
-  const awardProgression = useCallback(
-    async (action: XPActionType, customXp?: number, silent = false) => {
-      const snap = await services.repository.loadAll();
-      const prevLevel = calculateLevelInfo(snap.profile.xp).level;
-      let earned = getXpForAction(action, customXp);
-
-      const newlyUnlocked = evaluateNewAchievements({
-        habitLogs: snap.habitLogs,
-        tasks: snap.tasks,
-        focusSessions: snap.focusSessions,
-        reflections: snap.reflections,
-        goals: snap.goals,
-        workouts: snap.workoutSessions,
-        socialSessions: snap.socialSessions,
-        breathingSessions: snap.breathingSessions,
-        challenges: snap.challenges,
-        existing: snap.userAchievements,
-      });
-
-      if (newlyUnlocked.length > 0) {
-        const now = new Date().toISOString();
-        await services.repository.unlockAchievements(
-          newlyUnlocked.map((a) => ({ id: a.id, unlockedAt: now })),
-        );
-        for (const ach of newlyUnlocked) {
-          earned += ach.xpReward;
-          pushToast({
-            title: `Achievement Unlocked: ${ach.title}`,
-            description: `+${ach.xpReward} XP · ${ach.description}`,
-            tone: 'celebration',
-          });
-        }
-      }
-
-      const nextXp = snap.profile.xp + earned;
-      const updatedProfile: UserProfile = {
-        ...snap.profile,
-        xp: nextXp,
-        updatedAt: new Date().toISOString(),
-      };
-      await services.repository.saveProfile(updatedProfile);
-
-      const nextLevel = calculateLevelInfo(nextXp);
-      if (nextLevel.level > prevLevel) {
-        playInterfaceSound('levelUp');
-        setAscensionTriggerId((n) => n + 1);
-        setLevelUpBanner({ level: nextLevel.level, title: nextLevel.title });
-      } else if (newlyUnlocked.length > 0) {
-        playInterfaceSound('complete');
-      } else if (!silent && earned > 0) {
-        playInterfaceSound('xp');
-        pushToast({ title: `+${earned} XP earned`, tone: 'success' });
-      }
-
-      const fresh = await services.repository.loadAll();
-      setData(fresh);
+  const closeActiveDay = useCallback(
+    async (targetDayId?: string) => {
+      const res = await services.xpService.closeDaySession(targetDayId);
+      presentDayCloseFeedback(res);
+      return res;
     },
-    [services, pushToast],
+    [services, presentDayCloseFeedback],
   );
 
   const updateProfile = useCallback(
     async (patch: Partial<UserProfile>) => {
       const snap = await services.repository.loadAll();
+      // Guard: permanent XP cannot be directly mutated via updateProfile
+      const { xp: _ignoredXp, ...safePatch } = patch;
       await services.repository.saveProfile({
         ...snap.profile,
-        ...patch,
+        ...safePatch,
         updatedAt: new Date().toISOString(),
       });
       await refreshData();
@@ -290,12 +410,19 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
   const updatePreferences = useCallback(
     async (patch: Partial<UserPreferences>) => {
       const snap = await services.repository.loadAll();
-      await services.repository.savePreferences({
+      const nextPrefs: UserPreferences = {
         ...snap.preferences,
         ...patch,
         updatedAt: new Date().toISOString(),
-      });
-      await refreshData();
+      };
+      await services.repository.savePreferences(nextPrefs);
+      if (patch.timeZone && patch.timeZone !== snap.preferences.timeZone) {
+        const reconciled = await services.xpService.reconcileSessions();
+        setActiveDayClockKey(reconciled.activeDayId);
+        setData(reconciled.snapshot);
+      } else {
+        await refreshData();
+      }
     },
     [services, refreshData],
   );
@@ -313,38 +440,18 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
 
   const deleteHabit = useCallback(
     async (habitId: string) => {
-      await services.repository.deleteHabit(habitId);
-      await refreshData();
+      const res = await services.xpService.deleteHabit(habitId);
+      presentXpMutationFeedback(res);
     },
-    [services, refreshData],
+    [services, presentXpMutationFeedback],
   );
 
   const logHabitProgress = useCallback(
     async (habit: Habit, dateKey: string, value: number, note?: string) => {
-      const snap = await services.repository.loadAll();
-      const existing = snap.habitLogs.find((l) => l.habitId === habit.id && l.date === dateKey);
-      const wasCompleted = Boolean(existing?.completed);
-      const nowCompleted = value >= habit.targetValue;
-
-      const log: HabitLog = {
-        id: existing?.id ?? `hlog-${habit.id}-${dateKey}`,
-        habitId: habit.id,
-        date: dateKey,
-        value: Math.max(0, value),
-        completed: nowCompleted,
-        shieldUsed: existing?.shieldUsed,
-        note: note ?? existing?.note,
-        updatedAt: new Date().toISOString(),
-      };
-      await services.repository.upsertHabitLog(log);
-
-      if (!wasCompleted && nowCompleted) {
-        await awardProgression('habitComplete');
-      } else {
-        await refreshData();
-      }
+      const res = await services.xpService.logHabitProgress(habit.id, dateKey, value, note);
+      presentXpMutationFeedback(res);
     },
-    [services, awardProgression, refreshData],
+    [services, presentXpMutationFeedback],
   );
 
   const useStreakShield = useCallback(
@@ -379,24 +486,18 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
 
   const saveGoal = useCallback(
     async (goal: Goal) => {
-      const snap = await services.repository.loadAll();
-      const prev = snap.goals.find((g) => g.id === goal.id);
-      await services.repository.upsertGoal(goal);
-      if (prev?.status !== 'completed' && goal.status === 'completed') {
-        await awardProgression('goalComplete');
-      } else {
-        await refreshData();
-      }
+      const res = await services.xpService.saveGoal(goal);
+      presentXpMutationFeedback(res);
     },
-    [services, awardProgression, refreshData],
+    [services, presentXpMutationFeedback],
   );
 
   const deleteGoal = useCallback(
     async (goalId: string) => {
-      await services.repository.deleteGoal(goalId);
-      await refreshData();
+      const res = await services.xpService.deleteGoal(goalId);
+      presentXpMutationFeedback(res);
     },
-    [services, refreshData],
+    [services, presentXpMutationFeedback],
   );
 
   const saveMilestone = useCallback(
@@ -409,31 +510,26 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
 
   const toggleMilestone = useCallback(
     async (milestone: GoalMilestone) => {
-      const next = { ...milestone, completed: !milestone.completed };
-      await services.repository.upsertMilestone(next);
-      if (next.completed) {
-        await awardProgression('goalMilestoneComplete');
-      } else {
-        await refreshData();
-      }
+      const res = await services.xpService.toggleMilestone(milestone.id, !milestone.completed);
+      presentXpMutationFeedback(res);
     },
-    [services, awardProgression, refreshData],
+    [services, presentXpMutationFeedback],
   );
 
   const deleteMilestone = useCallback(
     async (milestoneId: string) => {
-      await services.repository.deleteMilestone(milestoneId);
-      await refreshData();
+      const res = await services.xpService.deleteMilestone(milestoneId);
+      presentXpMutationFeedback(res);
     },
-    [services, refreshData],
+    [services, presentXpMutationFeedback],
   );
 
   const saveTask = useCallback(
     async (task: Task) => {
-      await services.repository.upsertTask(task);
-      await refreshData();
+      const res = await services.xpService.saveTask(task);
+      presentXpMutationFeedback(res, { silent: true });
     },
-    [services, refreshData],
+    [services, presentXpMutationFeedback],
   );
 
   const bulkSaveTasks = useCallback(
@@ -446,28 +542,18 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
 
   const toggleTask = useCallback(
     async (task: Task) => {
-      const nowCompleted = !task.completed;
-      await services.repository.upsertTask({
-        ...task,
-        completed: nowCompleted,
-        completedAt: nowCompleted ? new Date().toISOString() : undefined,
-        updatedAt: new Date().toISOString(),
-      });
-      if (nowCompleted) {
-        await awardProgression('taskComplete');
-      } else {
-        await refreshData();
-      }
+      const res = await services.xpService.toggleTask(task.id);
+      presentXpMutationFeedback(res, { closedNotice: true });
     },
-    [services, awardProgression, refreshData],
+    [services, presentXpMutationFeedback],
   );
 
   const deleteTask = useCallback(
     async (taskId: string) => {
-      await services.repository.deleteTask(taskId);
-      await refreshData();
+      const res = await services.xpService.deleteTask(taskId);
+      presentXpMutationFeedback(res);
     },
-    [services, refreshData],
+    [services, presentXpMutationFeedback],
   );
 
   const saveCalendarEvent = useCallback(
@@ -512,47 +598,52 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
 
   const logWorkoutSession = useCallback(
     async (session: WorkoutSession) => {
-      await services.repository.upsertWorkoutSession(session);
-      await awardProgression('workoutComplete');
+      const res = await services.xpService.logWorkoutSession(session);
+      presentXpMutationFeedback(res);
     },
-    [services, awardProgression],
+    [services, presentXpMutationFeedback],
   );
 
   const deleteWorkoutSession = useCallback(
     async (id: string) => {
-      await services.repository.deleteWorkoutSession(id);
-      await refreshData();
+      const res = await services.xpService.deleteWorkoutSession(id);
+      presentXpMutationFeedback(res);
     },
-    [services, refreshData],
+    [services, presentXpMutationFeedback],
   );
 
   const saveMeal = useCallback(
     async (meal: MealEntry) => {
-      await services.repository.upsertMeal(meal);
-      await awardProgression('mealLogged', undefined, true);
-      pushToast({ title: 'Meal saved to journal', tone: 'success' });
+      const res = await services.xpService.saveMeal(meal);
+      setData(res.snapshot);
+      if (res.outcome === 'pending_created' || res.outcome === 'pending_reactivated') {
+        playInterfaceSound('xp');
+        pushToast({
+          title: `Meal saved · +${res.xpDelta} pending XP`,
+          description: 'Commits permanently when the day closes.',
+          tone: 'success',
+        });
+      } else {
+        pushToast({ title: 'Meal saved to journal', tone: 'success' });
+      }
     },
-    [services, awardProgression, pushToast],
+    [services, pushToast],
   );
 
   const deleteMeal = useCallback(
     async (id: string) => {
-      await services.repository.deleteMeal(id);
-      await refreshData();
+      const res = await services.xpService.deleteMeal(id);
+      presentXpMutationFeedback(res);
     },
-    [services, refreshData],
+    [services, presentXpMutationFeedback],
   );
 
   const logFocusSession = useCallback(
     async (session: FocusSession) => {
-      await services.repository.upsertFocusSession(session);
-      if (session.completed && session.mode !== 'break') {
-        await awardProgression('focusSessionComplete');
-      } else {
-        await refreshData();
-      }
+      const res = await services.xpService.logFocusSession(session);
+      presentXpMutationFeedback(res);
     },
-    [services, awardProgression, refreshData],
+    [services, presentXpMutationFeedback],
   );
 
   const logDistraction = useCallback(
@@ -573,18 +664,27 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
 
   const saveReflection = useCallback(
     async (reflection: Reflection) => {
-      await services.repository.upsertReflection(reflection);
-      await awardProgression('reflectionWritten');
+      const res = await services.xpService.saveReflection(reflection);
+      if (res.outcome === 'already_pending' || res.outcome === 'already_committed') {
+        setData(res.snapshot);
+        pushToast({
+          title: 'Reflection saved',
+          description: 'Daily reflection XP is already recorded for this day.',
+          tone: 'success',
+        });
+      } else {
+        presentXpMutationFeedback(res, { closedNotice: true });
+      }
     },
-    [services, awardProgression],
+    [services, presentXpMutationFeedback, pushToast],
   );
 
   const deleteReflection = useCallback(
     async (id: string) => {
-      await services.repository.deleteReflection(id);
-      await refreshData();
+      const res = await services.xpService.deleteReflection(id);
+      presentXpMutationFeedback(res);
     },
-    [services, refreshData],
+    [services, presentXpMutationFeedback],
   );
 
   const saveConversation = useCallback(
@@ -619,22 +719,22 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
 
   const saveSocialSession = useCallback(
     async (session: SocialSession, isCompletion = false) => {
-      await services.repository.upsertSocialSession(session);
+      const res = await services.xpService.saveSocialSession(session, isCompletion);
       if (isCompletion) {
-        await awardProgression('socialPracticeComplete');
+        presentXpMutationFeedback(res);
       } else {
-        await refreshData();
+        setData(res.snapshot);
       }
     },
-    [services, awardProgression, refreshData],
+    [services, presentXpMutationFeedback],
   );
 
   const deleteSocialSession = useCallback(
     async (id: string) => {
-      await services.repository.deleteSocialSession(id);
-      await refreshData();
+      const res = await services.xpService.deleteSocialSession(id);
+      presentXpMutationFeedback(res);
     },
-    [services, refreshData],
+    [services, presentXpMutationFeedback],
   );
 
   const saveWellnessEntry = useCallback(
@@ -673,10 +773,10 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
 
   const logBreathingSession = useCallback(
     async (session: BreathingSession) => {
-      await services.repository.upsertBreathingSession(session);
-      await awardProgression('breathingSessionComplete');
+      const res = await services.xpService.logBreathingSession(session);
+      presentXpMutationFeedback(res);
     },
-    [services, awardProgression],
+    [services, presentXpMutationFeedback],
   );
 
   const saveChallenge = useCallback(
@@ -689,31 +789,29 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
 
   const incrementChallenge = useCallback(
     async (challenge: Challenge) => {
-      if (challenge.completed) return;
-      const nextCount = Math.min(challenge.targetCount, challenge.currentCount + 1);
-      const isNowDone = nextCount >= challenge.targetCount;
-      await services.repository.upsertChallenge({
-        ...challenge,
-        currentCount: nextCount,
-        completed: isNowDone,
-        completedAt: isNowDone ? toDateKey() : undefined,
-      });
-      if (isNowDone) {
-        await awardProgression('challengeCompleteDefault', challenge.xpReward);
+      const res = await services.xpService.incrementChallenge(challenge.id);
+      if (res.outcome === 'pending_created' || res.outcome === 'pending_reactivated') {
+        presentXpMutationFeedback(res);
       } else {
-        await refreshData();
-        pushToast({ title: `Progress logged (${nextCount}/${challenge.targetCount})`, tone: 'info' });
+        setData(res.snapshot);
+        const updated = res.snapshot.challenges.find((c) => c.id === challenge.id);
+        if (updated && !updated.completed) {
+          pushToast({
+            title: `Progress logged (${updated.currentCount}/${updated.targetCount})`,
+            tone: 'info',
+          });
+        }
       }
     },
-    [services, awardProgression, refreshData, pushToast],
+    [services, presentXpMutationFeedback, pushToast],
   );
 
   const deleteChallenge = useCallback(
     async (id: string) => {
-      await services.repository.deleteChallenge(id);
-      await refreshData();
+      const res = await services.xpService.deleteChallenge(id);
+      presentXpMutationFeedback(res);
     },
-    [services, refreshData],
+    [services, presentXpMutationFeedback],
   );
 
   const saveProgressSnapshot = useCallback(
@@ -761,25 +859,45 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
   const loadSampleData = useCallback(async () => {
     const snap = await services.repository.seedStarterSampleData();
     setData(snap);
-    pushToast({ title: 'Starter sample data loaded', description: 'You can clear or edit any item anytime.', tone: 'info' });
+    pushToast({
+      title: 'Starter sample data loaded',
+      description: 'You can clear or edit any item anytime.',
+      tone: 'info',
+    });
   }, [services, pushToast]);
 
   const importSnapshot = useCallback(
     async (partial: Partial<AppDataSnapshot>) => {
-      const snap = await services.repository.replaceAllData(partial);
-      setData(snap);
+      await services.repository.replaceAllData(partial);
+      const reconciled = await services.xpService.reconcileSessions();
+      setActiveDayClockKey(reconciled.activeDayId);
+      setData(reconciled.snapshot);
       pushToast({ title: 'Backup imported successfully', tone: 'success' });
     },
     [services, pushToast],
   );
 
   const resetAllData = useCallback(async () => {
-    const snap = await services.repository.resetAllData();
-    setData(snap);
+    await services.repository.resetAllData();
+    const reconciled = await services.xpService.reconcileSessions();
+    setActiveDayClockKey(reconciled.activeDayId);
+    setData(reconciled.snapshot);
     pushToast({ title: 'All local data cleared', tone: 'info' });
   }, [services, pushToast]);
 
-  const levelInfo = useMemo(() => calculateLevelInfo(data?.profile.xp ?? 0), [data?.profile.xp]);
+  const xpSummary = useMemo(
+    () =>
+      computeXPProgressionSummary({
+        ledger: data?.xpLedger,
+        daySessions: data?.daySessions,
+        activeDayId: activeDayClockKey,
+        timeZone: configuredTimeZone,
+        fallbackProfileXp: data?.profile.xp ?? 0,
+      }),
+    [data?.xpLedger, data?.daySessions, data?.profile.xp, activeDayClockKey, configuredTimeZone],
+  );
+
+  const levelInfo = xpSummary.permanentLevel;
 
   const value: AppContextValue = {
     services,
@@ -787,6 +905,7 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
     loading,
     error,
     levelInfo,
+    xpSummary,
     ascensionTriggerId,
     toasts,
     levelUpBanner,
@@ -794,6 +913,7 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
     pushToast,
     dismissToast,
     refreshData,
+    closeActiveDay,
     updateProfile,
     updatePreferences,
     setTheme,

@@ -210,7 +210,7 @@ export const WorkoutsDashboardPage: React.FC = () => {
           <TextArea label="Session notes" rows={2} value={actNotes} onChange={(e) => setActNotes(e.target.value)} />
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setActivityModal(false)}>Cancel</Button>
-            <Button type="submit">Save Activity (+30 XP)</Button>
+            <Button type="submit">Save Activity (+30 pending XP)</Button>
           </div>
         </form>
       </Dialog>
@@ -517,7 +517,7 @@ export const WorkoutSessionPage: React.FC = () => {
               <span className="font-display tabular-nums text-lg font-bold px-3.5 py-1.5 chamfer-sm bg-[var(--surface-elevated)] border border-[var(--border-strong)]">
                 {mm}:{ss}
               </span>
-              <Button onClick={handleFinish}>Save & Finish (+30 XP)</Button>
+              <Button onClick={handleFinish}>Save & Finish (+30 pending XP)</Button>
             </div>
           }
         />

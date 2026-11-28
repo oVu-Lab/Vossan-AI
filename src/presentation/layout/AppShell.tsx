@@ -40,7 +40,7 @@ import { APP_CONFIG } from '../../config/appConfig';
 import { useApp } from '../context/AppContext';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePlatformHooks';
 import { Button, Dialog } from '../design-system/primitives';
-import { AmbientCommandBackdrop, SegmentedGauge } from '../design-system/hud';
+import { AmbientCommandBackdrop, DualXpGauge } from '../design-system/hud';
 import { OrbitalSignalSigil } from '../design-system/OrbitalSignalSigil';
 import { mapLevelToSigilTier, ORBITAL_SIGIL_SPECS } from '../design-system/orbitalSigilSpec';
 import {
@@ -129,7 +129,7 @@ export const MeridianMark: React.FC<{ className?: string }> = ({ className = 'w-
 );
 
 export const AppShell: React.FC = () => {
-  const { data, levelInfo, ascensionTriggerId, toasts, dismissToast, levelUpBanner, dismissLevelUp, setTheme } = useApp();
+  const { data, levelInfo, xpSummary, ascensionTriggerId, toasts, dismissToast, levelUpBanner, dismissLevelUp, setTheme } = useApp();
   const liveSigil = mapLevelToSigilTier(levelInfo.level);
   const bannerSigil = levelUpBanner ? mapLevelToSigilTier(levelUpBanner.level) : null;
   const isOnline = useOnlineStatus();
@@ -231,6 +231,7 @@ export const AppShell: React.FC = () => {
         <div className="p-3 border-t border-[var(--border-subtle)] space-y-2.5">
           <Link
             to="/achievements"
+            data-testid="sidebar-xp-card"
             className="block hud-surface chamfer-sm p-2.5 hud-interactive transition-colors"
           >
             <div className="flex items-center justify-between gap-2 mb-2">
@@ -248,16 +249,25 @@ export const AppShell: React.FC = () => {
                     {levelInfo.title}
                   </p>
                   <p className="font-mono text-[10px] tabular-nums text-[var(--ink-muted)]">
-                    T{liveSigil.tier} · LV {levelInfo.level} · {levelInfo.currentXp} XP
+                    LV {levelInfo.level} · {xpSummary.displayedXp} XP
                   </p>
+                  {xpSummary.pendingXp > 0 && (
+                    <p className="font-mono text-[10px] tabular-nums text-[var(--highlight-primary)] truncate">
+                      +{xpSummary.pendingXp} pending
+                      {xpSummary.hasProvisionalLevelPreview
+                        ? ` · LV ${xpSummary.provisionalLevel.level} preview`
+                        : ''}
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
-            <SegmentedGauge
-              percent={levelInfo.progressPercent}
+            <DualXpGauge
+              committedPercent={levelInfo.progressPercent}
+              pendingPercent={xpSummary.pendingBarPercent}
               segments={14}
               height={5}
-              label={`Level ${levelInfo.level} progress`}
+              label={`Level ${levelInfo.level} progress: ${xpSummary.committedXp} permanent XP, ${xpSummary.pendingXp} pending XP`}
             />
           </Link>
 

@@ -6,7 +6,7 @@ export const APP_CONFIG = {
   tagline: 'Calm, structured personal development.',
   version: '1.0.0',
   dbName: 'MeridianLocalDB',
-  dbVersion: 4,
+  dbVersion: 5,
   ai: {
     defaultModel: 'auto',
     availableModels: GEMINI_MODEL_POOL.filter((m) => m.enabled).map((m) => ({

@@ -439,7 +439,7 @@ export const GoalDetailPage: React.FC = () => {
               {goal.status !== 'completed' ? (
                 <Button onClick={() => handleStatusChange('completed')}>
                   <Flag className="w-4 h-4" />
-                  Mark Completed (+120 XP)
+                  Mark Completed (+120 pending XP)
                 </Button>
               ) : (
                 <Button variant="secondary" onClick={() => handleStatusChange('active')}>

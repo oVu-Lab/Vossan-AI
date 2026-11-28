@@ -33,6 +33,7 @@ import { useApp } from '../context/AppContext';
 import { AdSlot, Button, Dialog, EmptyState, ProgressRing, SectionHeader } from '../design-system/primitives';
 import {
   ChamferPanel,
+  DualXpGauge,
   HexBadge,
   HexReactorDial,
   SegmentedGauge,
@@ -62,6 +63,7 @@ export const DashboardPage: React.FC = () => {
     data,
     services,
     levelInfo,
+    xpSummary,
     ascensionTriggerId,
     logHabitProgress,
     toggleTask,
@@ -74,7 +76,7 @@ export const DashboardPage: React.FC = () => {
   const liveSigil = mapLevelToSigilTier(levelInfo.level);
   const sigilTheme = ORBITAL_SIGIL_SPECS[liveSigil.tier].theme;
 
-  const today = toDateKey();
+  const today = xpSummary.activeDayId || toDateKey();
   const greeting = getGreetingForHour();
 
   const guidance = useMemo(() => {
@@ -219,14 +221,23 @@ export const DashboardPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
-          <div className="hidden sm:block text-right">
+          <Link
+            to="/achievements"
+            data-testid="dashboard-xp-header"
+            className="hidden sm:block text-right hover:opacity-90 transition-opacity"
+          >
             <p className="font-mono text-xs font-semibold tabular-nums text-[var(--ink-primary)]">
-              {levelInfo.currentXp} XP
+              {xpSummary.displayedXp} XP
+              {xpSummary.pendingXp > 0 && (
+                <span className="text-[var(--highlight-primary)] ml-1.5">
+                  (+{xpSummary.pendingXp} pending)
+                </span>
+              )}
             </p>
             <p className="font-mono text-[10px] tabular-nums text-[var(--ink-muted)]">
-              {xpToNextRank} XP to LV {levelInfo.level + 1}
+              {xpSummary.committedXp} permanent · {xpToNextRank} XP to LV {levelInfo.level + 1}
             </p>
-          </div>
+          </Link>
           <Button size="sm" variant="ghost" onClick={() => setCustomizeOpen(true)}>
             <ArrowUpDown className="w-3.5 h-3.5" />
             Customize
@@ -950,17 +961,46 @@ export const DashboardPage: React.FC = () => {
               return (
                 <ChamferPanel key={widgetId} chamfer="md" className="lg:col-span-4 p-4 sm:p-5 space-y-3">
                   <SectionHeader
-                    title="Progression"
-                    subtitle="Milestones & shields"
+                    title="Experience & Standing"
+                    subtitle={
+                      xpSummary.hasProvisionalLevelPreview
+                        ? `LV ${levelInfo.level} permanent · LV ${xpSummary.provisionalLevel.level} preview`
+                        : `LV ${levelInfo.level} · ${levelInfo.title}`
+                    }
                     action={
                       <Link
                         to="/achievements"
                         className="text-xs font-mono uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
                       >
-                        Vault
+                        Ledger
                       </Link>
                     }
                   />
+                  <div className="space-y-2 p-2.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]">
+                    <div className="grid grid-cols-3 gap-2 text-xs font-mono tabular-nums">
+                      <div>
+                        <p className="text-[10px] uppercase text-[var(--ink-muted)]">Permanent</p>
+                        <p className="font-bold text-[var(--ink-primary)]">{xpSummary.committedXp}</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] uppercase text-[var(--ink-muted)]">Pending</p>
+                        <p className="font-bold text-[var(--highlight-primary)]">+{xpSummary.pendingXp}</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] uppercase text-[var(--ink-muted)]">Today</p>
+                        <p className="font-bold text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                          +{xpSummary.earnedTodayTotalXp}
+                        </p>
+                      </div>
+                    </div>
+                    <DualXpGauge
+                      committedPercent={levelInfo.progressPercent}
+                      pendingPercent={xpSummary.pendingBarPercent}
+                      segments={16}
+                      height={6}
+                      label={`Experience progress: ${xpSummary.committedXp} permanent, ${xpSummary.pendingXp} pending`}
+                    />
+                  </div>
                   <div className="flex items-center justify-between text-xs p-2.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]">
                     <span className="flex items-center gap-2 text-[var(--ink-secondary)]">
                       <Shield className="w-3.5 h-3.5 text-[var(--highlight-primary)]" />
@@ -972,7 +1012,7 @@ export const DashboardPage: React.FC = () => {
                   </div>
                   {unlockedDefs.length === 0 ? (
                     <p className="text-xs text-[var(--ink-muted)] leading-relaxed">
-                      Complete your first habit, focus block, or reflection to unlock achievements.
+                      Achievements unlock permanently when your day settles with completed actions.
                     </p>
                   ) : (
                     <ul className="space-y-2">

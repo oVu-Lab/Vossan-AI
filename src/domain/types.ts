@@ -76,6 +76,7 @@ export interface UserPreferences {
   enabledModules?: MeridianModuleId[];
   appliedCalibrationInitIds?: string[];
   executedCoachActionIds?: string[];
+  timeZone?: string;
   developerAdPreview: boolean;
   usingSampleData: boolean;
   updatedAt: string;
@@ -513,6 +514,9 @@ export interface MeridianExportPayload {
     challenges: Challenge[];
     userAchievements: UserAchievement[];
     progressSnapshots: ProgressSnapshot[];
+    xpLedger?: XPRewardRecord[];
+    daySessions?: DaySessionRecord[];
+    xpMeta?: XPSystemMeta | null;
   };
 }
 
@@ -569,4 +573,73 @@ export interface DailyAffirmation {
   generatedAt: string;
   model?: string;
   source: 'ai' | 'local';
+}
+
+/* -------------------------------------------------------------------------- */
+/* Central Experience (XP) Ledger & Day Session Lifecycle                     */
+/* -------------------------------------------------------------------------- */
+
+export type RewardSourceType =
+  | 'planner_task'
+  | 'habit_completion'
+  | 'goal_milestone'
+  | 'goal_completion'
+  | 'challenge_completion'
+  | 'focus_session'
+  | 'workout_session'
+  | 'daily_reflection'
+  | 'social_practice'
+  | 'breathing_session'
+  | 'meal_logged'
+  | 'streak_milestone'
+  | 'achievement_unlock'
+  | 'legacy_migration'
+  | 'sample_seed';
+
+export type RewardStatus = 'pending' | 'committed' | 'reversed';
+
+export interface XPRewardRecord {
+  id: string;
+  idempotencyKey: string;
+  sourceType: RewardSourceType;
+  sourceEntityId: string;
+  sessionDayId: string; // YYYY-MM-DD in user's configured local timezone
+  xpAmount: number;
+  status: RewardStatus;
+  label: string;
+  reversible: boolean;
+  createdAt: string;
+  updatedAt: string;
+  committedAt?: string;
+  reversedAt?: string;
+  closingRunId?: string;
+}
+
+export type DaySessionCloseStatus = 'open' | 'closing' | 'closed';
+
+export interface DaySessionRecord {
+  dayId: string; // YYYY-MM-DD primary key
+  timeZone: string;
+  status: DaySessionCloseStatus;
+  closingRunId?: string;
+  startedClosingAt?: string;
+  closedAt?: string;
+  committedRewardCount: number;
+  committedXpTotal: number;
+  invalidatedRewardCount: number;
+  achievementsUnlocked: string[];
+  levelBefore: number;
+  levelAfter: number;
+  updatedAt: string;
+}
+
+export interface XPSystemMeta {
+  id: 'primary';
+  schemaVersion: number;
+  migratedLegacyXp: number;
+  migratedAt?: string;
+  lastActiveDayId: string;
+  lastTimeZone: string;
+  lastCelebratedLevel: number;
+  updatedAt: string;
 }

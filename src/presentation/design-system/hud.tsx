@@ -176,6 +176,90 @@ export const SegmentedGauge: React.FC<{
 };
 
 /* -------------------------------------------------------------------------- */
+/* Dual-Balance Experience Gauge (Permanent Committed + Provisional Pending)  */
+/* -------------------------------------------------------------------------- */
+export const DualXpGauge: React.FC<{
+  committedPercent: number;
+  pendingPercent: number;
+  segments?: number;
+  height?: number;
+  committedColor?: string;
+  pendingColor?: string;
+  label?: string;
+  className?: string;
+}> = ({
+  committedPercent,
+  pendingPercent,
+  segments = 20,
+  height = 9,
+  committedColor = 'var(--accent-primary)',
+  pendingColor = 'var(--highlight-primary)',
+  label,
+  className = '',
+}) => {
+  const safeCommitted = Math.max(0, Math.min(100, committedPercent));
+  const safePending = Math.max(0, Math.min(100 - safeCommitted, pendingPercent));
+  const committedCount = calculateFilledSegments(safeCommitted, segments);
+  const totalCount = Math.min(
+    segments,
+    safePending > 0
+      ? Math.max(committedCount + 1, calculateFilledSegments(safeCommitted + safePending, segments))
+      : committedCount,
+  );
+
+  return (
+    <div
+      role="progressbar"
+      aria-valuenow={Math.round(safeCommitted + safePending)}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-label={
+        label ??
+        `Experience progress: ${Math.round(safeCommitted)}% permanent, ${Math.round(safePending)}% pending`
+      }
+      className={`flex items-center gap-[3px] w-full ${className}`}
+      style={{ height }}
+    >
+      {Array.from({ length: segments }).map((_, idx) => {
+        const isCommitted = idx < committedCount;
+        const isPending = !isCommitted && idx < totalCount;
+        const isLeadingCommitted = isCommitted && idx === committedCount - 1 && totalCount === committedCount;
+        const isLeadingPending = isPending && idx === totalCount - 1;
+
+        return (
+          <span
+            key={idx}
+            className="flex-1 h-full transition-all duration-200"
+            style={{
+              transform: 'skewX(-18deg)',
+              backgroundColor: isCommitted
+                ? committedColor
+                : isPending
+                  ? pendingColor
+                  : 'var(--surface-subtle)',
+              backgroundImage: isPending
+                ? 'repeating-linear-gradient(135deg, rgba(255,255,255,0.28) 0px, rgba(255,255,255,0.28) 2px, transparent 2px, transparent 5px)'
+                : undefined,
+              border: isCommitted
+                ? `1px solid ${committedColor}`
+                : isPending
+                  ? `1px dashed ${pendingColor}`
+                  : '1px solid var(--border-subtle)',
+              opacity: isCommitted ? (isLeadingCommitted ? 1 : 0.88) : isPending ? 0.92 : 0.7,
+              boxShadow: isLeadingCommitted
+                ? `0 0 8px ${committedColor}`
+                : isLeadingPending
+                  ? `0 0 8px ${pendingColor}`
+                  : undefined,
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
 /* Tactical Telemetry Metric Tile                                             */
 /* -------------------------------------------------------------------------- */
 export const TelemetryMetric: React.FC<{

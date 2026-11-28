@@ -47,6 +47,7 @@ import type {
   PersonalContextBudgetConfig,
   PersonalContextSelectionResult,
   SingleActionExecutionResult,
+  XPServicePort,
 } from './ports';
 
 export type {
@@ -106,15 +107,17 @@ function buildDeterministicIdempotencyKey(
 
 export class CoachActionService {
   private readonly nowProvider: () => number;
+  private readonly xpService?: XPServicePort;
   private readonly inFlightKeys = new Set<string>();
 
   constructor(
     private readonly repository: MeridianRepository,
     private readonly aiService: AIService,
     private readonly contextEngine: PersonalContextEngine,
-    options?: { now?: () => number },
+    options?: { now?: () => number; xpService?: XPServicePort },
   ) {
     this.nowProvider = options?.now ?? (() => Date.now());
+    this.xpService = options?.xpService;
   }
 
   /**
@@ -834,7 +837,11 @@ export class CoachActionService {
           ...(action.payload.notes !== undefined ? { notes: action.payload.notes } : {}),
           updatedAt: nowIso,
         };
-        await this.repository.upsertGoal(updated);
+        if (this.xpService) {
+          await this.xpService.saveGoal(updated, new Date(nowMs));
+        } else {
+          await this.repository.upsertGoal(updated);
+        }
         return {
           message: `Updated goal "${updated.title}".`,
           affectedRecordIds: [updated.id],
@@ -843,8 +850,11 @@ export class CoachActionService {
 
       case 'delete_goal': {
         const existing = snapshot.goals.find((g) => g.id === action.payload.goalId)!;
-        // Existing repository.deleteGoal runs a Dexie transaction removing the goal & its milestones
-        await this.repository.deleteGoal(existing.id);
+        if (this.xpService) {
+          await this.xpService.deleteGoal(existing.id, new Date(nowMs));
+        } else {
+          await this.repository.deleteGoal(existing.id);
+        }
         return {
           message: `Deleted goal "${existing.title}" and its milestones.`,
           affectedRecordIds: [existing.id],
@@ -879,6 +889,9 @@ export class CoachActionService {
           ...(action.payload.dueDate !== undefined ? { dueDate: action.payload.dueDate ?? undefined } : {}),
         };
         await this.repository.upsertMilestone(updated);
+        if (this.xpService && action.payload.completed !== undefined) {
+          await this.xpService.toggleMilestone(updated.id, action.payload.completed, new Date(nowMs));
+        }
         return {
           message: `Updated milestone "${updated.title}".`,
           affectedRecordIds: [updated.id],
@@ -1037,16 +1050,20 @@ export class CoachActionService {
       case 'complete_plan_item': {
         const existing = snapshot.tasks.find((t) => t.id === action.payload.planId)!;
         const completed = action.payload.completed ?? true;
-        const updated: Task = {
-          ...existing,
-          completed,
-          completedAt: completed ? nowIso : undefined,
-          updatedAt: nowIso,
-        };
-        await this.repository.upsertTask(updated);
+        if (this.xpService) {
+          await this.xpService.toggleTask(existing.id, completed, new Date(nowMs));
+        } else {
+          const updated: Task = {
+            ...existing,
+            completed,
+            completedAt: completed ? nowIso : undefined,
+            updatedAt: nowIso,
+          };
+          await this.repository.upsertTask(updated);
+        }
         return {
-          message: `Marked "${updated.title}" as ${completed ? 'completed' : 'incomplete'}.`,
-          affectedRecordIds: [updated.id],
+          message: `Marked "${existing.title}" as ${completed ? 'completed' : 'incomplete'}.`,
+          affectedRecordIds: [existing.id],
         };
       }
 

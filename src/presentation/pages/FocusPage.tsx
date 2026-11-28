@@ -98,6 +98,9 @@ export const FocusPage: React.FC = () => {
   const [distractionSource, setDistractionSource] = useState('');
   const [distractionNote, setDistractionNote] = useState('');
 
+  const activeSessionIdRef = useRef<string | null>(null);
+  const completionDispatchedRef = useRef(false);
+
   const totalSeconds = useMemo(() => {
     if (mode === 'short') return preferredFocusMin * 60;
     if (mode === 'deep') return Math.max(50, preferredFocusMin * 2) * 60;
@@ -108,35 +111,48 @@ export const FocusPage: React.FC = () => {
   useEffect(() => {
     if (!running) {
       setSecondsLeft(totalSeconds);
+    } else if (!activeSessionIdRef.current) {
+      activeSessionIdRef.current = `fs-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      completionDispatchedRef.current = false;
     }
   }, [totalSeconds, running]);
 
   useEffect(() => {
     if (!running) return;
     const id = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setRunning(false);
-          playInterfaceSound('focusComplete');
-          const completedSession: FocusSession = {
-            id: `fs-${Date.now()}`,
-            date: toDateKey(),
-            startedAt: new Date().toISOString(),
-            durationMinutes: Math.round(totalSeconds / 60),
-            mode,
-            intention: intention.trim() || 'Focused work block',
-            completed: true,
-            distractionsCount: sessionDistractions,
-          };
-          logFocusSession(completedSession);
-          setSessionDistractions(0);
-          return 0;
-        }
-        return prev - 1;
-      });
+      setSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => clearInterval(id);
-  }, [running, totalSeconds, mode, intention, sessionDistractions, logFocusSession]);
+  }, [running]);
+
+  useEffect(() => {
+    if (!running || secondsLeft > 0 || completionDispatchedRef.current) return;
+    completionDispatchedRef.current = true;
+    setRunning(false);
+    playInterfaceSound('focusComplete');
+    const completedSession: FocusSession = {
+      id: activeSessionIdRef.current ?? `fs-${Date.now()}`,
+      date: toDateKey(new Date(), data?.preferences.timeZone),
+      startedAt: new Date().toISOString(),
+      durationMinutes: Math.round(totalSeconds / 60),
+      mode,
+      intention: intention.trim() || 'Focused work block',
+      completed: true,
+      distractionsCount: sessionDistractions,
+    };
+    activeSessionIdRef.current = null;
+    void logFocusSession(completedSession);
+    setSessionDistractions(0);
+  }, [
+    running,
+    secondsLeft,
+    totalSeconds,
+    mode,
+    intention,
+    sessionDistractions,
+    logFocusSession,
+    data?.preferences.timeZone,
+  ]);
 
   if (!data) return null;
 

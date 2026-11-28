@@ -6,7 +6,10 @@ import type { AIChatTurn, AICoachRoutingSummary } from '../domain/aiContracts';
 import type { CalibrationResult } from '../domain/calibrationSchemas';
 import type { PlatformCapabilityService } from '../domain/platformContracts';
 import type { SocialService, SyncEngine } from '../domain/socialContracts';
+import type { LevelInfo } from '../domain/gamification';
+import type { StreakMilestoneAward, XPProgressionSummary } from '../domain/xpLedger';
 import type {
+  AchievementDefinition,
   AIConversation,
   AIMessage,
   BreathingSession,
@@ -17,6 +20,7 @@ import type {
   CoachContextSummary,
   CoachingTone,
   DailyAffirmation,
+  DaySessionRecord,
   DistractionEntry,
   Exercise,
   FocusSession,
@@ -38,6 +42,8 @@ import type {
   WellnessEntry,
   WorkoutSession,
   WorkoutTemplate,
+  XPRewardRecord,
+  XPSystemMeta,
 } from '../domain/types';
 
 export interface AppDataSnapshot {
@@ -68,6 +74,9 @@ export interface AppDataSnapshot {
   progressSnapshots: ProgressSnapshot[];
   calibrationSession?: CalibrationSessionState | null;
   dailyAffirmation?: DailyAffirmation | null;
+  xpLedger?: XPRewardRecord[];
+  daySessions?: DaySessionRecord[];
+  xpMeta?: XPSystemMeta | null;
 }
 
 export interface CalibrationWorkspaceBundle {
@@ -353,8 +362,181 @@ export interface CoachActionServicePort {
   rejectProposal(proposal: CoachActionProposalRecord): CoachActionProposalRecord;
 }
 
+export interface AtomicXpTx {
+  getProfile(): Promise<UserProfile>;
+  putProfile(profile: UserProfile): Promise<void>;
+  getPreferences(): Promise<UserPreferences>;
+  putPreferences(prefs: UserPreferences): Promise<void>;
+
+  getRewardByKey(idempotencyKey: string): Promise<XPRewardRecord | undefined>;
+  getAllRewards(): Promise<XPRewardRecord[]>;
+  putReward(record: XPRewardRecord): Promise<void>;
+  bulkPutRewards(records: XPRewardRecord[]): Promise<void>;
+
+  getDaySession(dayId: string): Promise<DaySessionRecord | undefined>;
+  getAllDaySessions(): Promise<DaySessionRecord[]>;
+  putDaySession(session: DaySessionRecord): Promise<void>;
+
+  getXpMeta(): Promise<XPSystemMeta | undefined>;
+  putXpMeta(meta: XPSystemMeta): Promise<void>;
+
+  getUserAchievements(): Promise<UserAchievement[]>;
+  unlockAchievements(items: UserAchievement[]): Promise<void>;
+
+  getTask(id: string): Promise<Task | undefined>;
+  getAllTasks(): Promise<Task[]>;
+  putTask(task: Task): Promise<void>;
+  deleteTask(id: string): Promise<void>;
+
+  getHabit(id: string): Promise<Habit | undefined>;
+  getAllHabits(): Promise<Habit[]>;
+  deleteHabit(id: string): Promise<void>;
+  getAllHabitLogs(): Promise<HabitLog[]>;
+  putHabitLog(log: HabitLog): Promise<void>;
+  deleteHabitLog(id: string): Promise<void>;
+  deleteHabitLogsByHabit(habitId: string): Promise<void>;
+
+  getGoal(id: string): Promise<Goal | undefined>;
+  getAllGoals(): Promise<Goal[]>;
+  putGoal(goal: Goal): Promise<void>;
+  deleteGoal(id: string): Promise<void>;
+
+  getMilestone(id: string): Promise<GoalMilestone | undefined>;
+  getAllMilestones(): Promise<GoalMilestone[]>;
+  putMilestone(milestone: GoalMilestone): Promise<void>;
+  deleteMilestone(id: string): Promise<void>;
+  deleteMilestonesByGoal(goalId: string): Promise<void>;
+
+  getChallenge(id: string): Promise<Challenge | undefined>;
+  getAllChallenges(): Promise<Challenge[]>;
+  putChallenge(challenge: Challenge): Promise<void>;
+  deleteChallenge(id: string): Promise<void>;
+
+  getFocusSession(id: string): Promise<FocusSession | undefined>;
+  getAllFocusSessions(): Promise<FocusSession[]>;
+  putFocusSession(session: FocusSession): Promise<void>;
+
+  getWorkoutSession(id: string): Promise<WorkoutSession | undefined>;
+  getAllWorkoutSessions(): Promise<WorkoutSession[]>;
+  putWorkoutSession(session: WorkoutSession): Promise<void>;
+  deleteWorkoutSession(id: string): Promise<void>;
+
+  getMeal(id: string): Promise<MealEntry | undefined>;
+  getAllMeals(): Promise<MealEntry[]>;
+  putMeal(meal: MealEntry): Promise<void>;
+  deleteMeal(id: string): Promise<void>;
+
+  getReflection(id: string): Promise<Reflection | undefined>;
+  getAllReflections(): Promise<Reflection[]>;
+  putReflection(reflection: Reflection): Promise<void>;
+  deleteReflection(id: string): Promise<void>;
+
+  getSocialSession(id: string): Promise<SocialSession | undefined>;
+  getAllSocialSessions(): Promise<SocialSession[]>;
+  putSocialSession(session: SocialSession): Promise<void>;
+  deleteSocialSession(id: string): Promise<void>;
+
+  getBreathingSession(id: string): Promise<BreathingSession | undefined>;
+  getAllBreathingSessions(): Promise<BreathingSession[]>;
+  putBreathingSession(session: BreathingSession): Promise<void>;
+}
+
+export interface XPLedgerRepositoryPort {
+  runAtomicXpMutation<T>(fn: (tx: AtomicXpTx) => Promise<T>): Promise<T>;
+  loadAll(): Promise<AppDataSnapshot>;
+}
+
+export type XPMutationOutcome =
+  | 'pending_created'
+  | 'pending_reactivated'
+  | 'pending_reversed'
+  | 'already_pending'
+  | 'already_committed'
+  | 'closed_day_no_xp'
+  | 'no_xp_change';
+
+export interface XPMutationResult {
+  outcome: XPMutationOutcome;
+  xpDelta: number;
+  reward: XPRewardRecord | null;
+  summary: XPProgressionSummary;
+  snapshot: AppDataSnapshot;
+}
+
+export interface DayCloseResult {
+  dayId: string;
+  alreadyClosed: boolean;
+  recoveredFromCrash: boolean;
+  committedCount: number;
+  committedXp: number;
+  invalidatedCount: number;
+  achievementsUnlocked: AchievementDefinition[];
+  streakMilestonesUnlocked: StreakMilestoneAward[];
+  levelBefore: number;
+  levelAfter: number;
+  leveledUp: boolean;
+  newPermanentLevel: LevelInfo;
+  summary: XPProgressionSummary;
+  snapshot: AppDataSnapshot;
+}
+
+export interface ReconcileSessionsResult {
+  closedDays: DayCloseResult[];
+  recoveredInterruptedDays: string[];
+  migratedLegacy: boolean;
+  activeDayId: string;
+  timeZone: string;
+  leveledUp: boolean;
+  newPermanentLevel: LevelInfo | null;
+  summary: XPProgressionSummary;
+  snapshot: AppDataSnapshot;
+}
+
+export interface XPServicePort {
+  reconcileSessions(now?: Date): Promise<ReconcileSessionsResult>;
+  closeDaySession(targetDayId?: string, now?: Date): Promise<DayCloseResult>;
+
+  toggleTask(taskId: string, explicitCompleted?: boolean, now?: Date): Promise<XPMutationResult>;
+  saveTask(task: Task, now?: Date): Promise<XPMutationResult>;
+  deleteTask(taskId: string, now?: Date): Promise<XPMutationResult>;
+
+  logHabitProgress(
+    habitId: string,
+    dateKey: string,
+    value: number,
+    note?: string,
+    now?: Date,
+  ): Promise<XPMutationResult>;
+  deleteHabit(habitId: string, now?: Date): Promise<XPMutationResult>;
+
+  saveGoal(goal: Goal, now?: Date): Promise<XPMutationResult>;
+  deleteGoal(goalId: string, now?: Date): Promise<XPMutationResult>;
+
+  toggleMilestone(milestoneId: string, explicitCompleted?: boolean, now?: Date): Promise<XPMutationResult>;
+  deleteMilestone(milestoneId: string, now?: Date): Promise<XPMutationResult>;
+
+  incrementChallenge(challengeId: string, now?: Date): Promise<XPMutationResult>;
+  deleteChallenge(challengeId: string, now?: Date): Promise<XPMutationResult>;
+
+  logFocusSession(session: FocusSession, now?: Date): Promise<XPMutationResult>;
+  logWorkoutSession(session: WorkoutSession, now?: Date): Promise<XPMutationResult>;
+  deleteWorkoutSession(sessionId: string, now?: Date): Promise<XPMutationResult>;
+
+  saveMeal(meal: MealEntry, now?: Date): Promise<XPMutationResult>;
+  deleteMeal(mealId: string, now?: Date): Promise<XPMutationResult>;
+
+  saveReflection(reflection: Reflection, now?: Date): Promise<XPMutationResult>;
+  deleteReflection(reflectionId: string, now?: Date): Promise<XPMutationResult>;
+
+  saveSocialSession(session: SocialSession, completedWithFeedback?: boolean, now?: Date): Promise<XPMutationResult>;
+  deleteSocialSession(sessionId: string, now?: Date): Promise<XPMutationResult>;
+
+  logBreathingSession(session: BreathingSession, now?: Date): Promise<XPMutationResult>;
+}
+
 export interface AppServices {
   repository: MeridianRepository;
+  xpService: XPServicePort;
   aiService: AIService;
   calibrationService: CalibrationServicePort;
   personalContextEngine: PersonalContextEnginePort;

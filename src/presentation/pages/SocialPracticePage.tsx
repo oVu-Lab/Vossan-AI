@@ -344,7 +344,11 @@ export const SocialPracticePage: React.FC = () => {
                     className="shrink-0"
                   >
                     <Sparkles className="w-4 h-4" />
-                    {feedbackLoading ? 'Reviewing...' : 'End & Get Feedback'}
+                    {feedbackLoading
+                      ? 'Reviewing...'
+                      : activeSession.feedback
+                        ? 'Refresh Feedback'
+                        : 'End & Get Feedback'}
                   </Button>
                 </div>
 

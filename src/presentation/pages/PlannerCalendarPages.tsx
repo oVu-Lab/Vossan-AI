@@ -6,7 +6,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Circle,
+  Clock,
   GripVertical,
+  Lock,
   Plus,
   Sparkles,
   Trash2,
@@ -37,7 +39,7 @@ import {
   Select,
   TextArea,
 } from '../design-system/primitives';
-import { ChamferPanel, SegmentedGauge } from '../design-system/hud';
+import { ChamferPanel, DualXpGauge, SegmentedGauge } from '../design-system/hud';
 
 const BLOCKS: Array<{ id: DayBlock; label: string; hint: string; accent: string }> = [
   { id: 'morning', label: 'Morning Plan', hint: 'Highest-clarity deep work and anchor habits', accent: 'var(--accent-primary)' },
@@ -55,8 +57,20 @@ const PRIORITY_STRIPE: Record<PriorityLevel, string> = {
 /* Screen 6: Daily Planner Page                                               */
 /* -------------------------------------------------------------------------- */
 export const DailyPlannerPage: React.FC = () => {
-  const { data, services, saveTask, bulkSaveTasks, toggleTask, deleteTask, saveReflection, pushToast } = useApp();
-  const [selectedDate, setSelectedDate] = useState(toDateKey());
+  const {
+    data,
+    services,
+    xpSummary,
+    closeActiveDay,
+    saveTask,
+    bulkSaveTasks,
+    toggleTask,
+    deleteTask,
+    saveReflection,
+    pushToast,
+  } = useApp();
+  const [selectedDate, setSelectedDate] = useState(() => xpSummary.activeDayId || toDateKey());
+  const [closingDay, setClosingDay] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
@@ -95,7 +109,7 @@ export const DailyPlannerPage: React.FC = () => {
 
   if (!data) return null;
 
-  const todayKey = toDateKey();
+  const todayKey = xpSummary.activeDayId || toDateKey();
   const overdueTasks = data.tasks
     .filter((t) => !t.completed && t.date < todayKey)
     .sort((a, b) => a.date.localeCompare(b.date));
@@ -103,6 +117,16 @@ export const DailyPlannerPage: React.FC = () => {
   const completedCount = dayTasks.filter((t) => t.completed).length;
   const pct = dayTasks.length === 0 ? 0 : Math.round((completedCount / dayTasks.length) * 100);
   const totalMinutes = dayTasks.reduce((s, t) => s + t.estimatedMinutes, 0);
+
+  const handleCloseDay = async () => {
+    if (closingDay || xpSummary.activeDayClosed) return;
+    setClosingDay(true);
+    try {
+      await closeActiveDay(todayKey);
+    } finally {
+      setClosingDay(false);
+    }
+  };
 
   const handleMoveOverdueToToday = async (task: Task) => {
     await saveTask({
@@ -285,7 +309,7 @@ export const DailyPlannerPage: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={() => setSelectedDate(toDateKey())}
+                onClick={() => setSelectedDate(todayKey)}
                 className="px-3 text-xs font-mono uppercase tracking-[0.08em] text-[var(--ink-primary)] cursor-pointer min-h-[38px]"
               >
                 Today
@@ -311,8 +335,8 @@ export const DailyPlannerPage: React.FC = () => {
         }
       />
 
-      {/* Mission Execution Summary Strip */}
-      <ChamferPanel chamfer="md" accentTop className="p-4 space-y-3">
+      {/* Mission Execution & Experience Ledger Strip */}
+      <ChamferPanel chamfer="md" accentTop className="p-4 space-y-3.5" data-testid="planner-summary-panel">
         <div className="grid sm:grid-cols-3 gap-3">
           <div className="flex items-center gap-3.5">
             <ProgressRing percent={pct} size={50} strokeWidth={4.5} />
@@ -338,6 +362,75 @@ export const DailyPlannerPage: React.FC = () => {
           </div>
         </div>
         <SegmentedGauge percent={pct} segments={18} height={6} label={`Daily planner completion ${pct}%`} />
+
+        {/* Dual-Balance XP Status & Day Settlement Bar */}
+        <div
+          className="pt-3 border-t border-[var(--border-subtle)] flex flex-col md:flex-row md:items-center justify-between gap-3"
+          data-testid="planner-xp-strip"
+        >
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-xs tabular-nums">
+            <div>
+              <span className="text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)] block">Displayed XP</span>
+              <span className="font-bold text-[var(--ink-primary)]" data-testid="planner-displayed-xp">
+                {xpSummary.displayedXp} XP
+              </span>
+            </div>
+            <div>
+              <span className="text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)] block">Permanent XP</span>
+              <span className="font-bold text-[var(--accent-strong)] dark:text-[var(--accent-primary)]" data-testid="planner-permanent-xp">
+                {xpSummary.committedXp} XP
+              </span>
+            </div>
+            <div>
+              <span className="text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)] block">Pending XP</span>
+              <span className="font-bold text-[var(--highlight-primary)]" data-testid="planner-pending-xp">
+                +{xpSummary.pendingXp} XP
+              </span>
+            </div>
+            <div className="min-w-[120px] flex-1 max-w-[180px]">
+              <span className="text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)] block mb-1">
+                LV {xpSummary.permanentLevel.level}
+                {xpSummary.hasProvisionalLevelPreview ? ` → LV ${xpSummary.provisionalLevel.level} preview` : ''}
+              </span>
+              <DualXpGauge
+                committedPercent={xpSummary.permanentLevel.progressPercent}
+                pendingPercent={xpSummary.pendingBarPercent}
+                segments={12}
+                height={5}
+                label="Experience balance"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            {xpSummary.activeDayClosed ? (
+              <span
+                data-testid="planner-day-settled-status"
+                className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--signal-emerald)]"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                Day Settled ({todayKey})
+              </span>
+            ) : (
+              <>
+                <span className="hidden sm:inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+                  <Clock className="w-3.5 h-3.5" />
+                  {xpSummary.awaitingCommitmentCount} pending · commits at midnight
+                </span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={closingDay}
+                  onClick={handleCloseDay}
+                  data-testid="planner-close-day-btn"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  {closingDay ? 'Settling...' : 'Close Day & Commit XP'}
+                </Button>
+              </>
+            )}
+          </div>
+        </div>
       </ChamferPanel>
 
       {/* Overdue Tasks Recovery Tray */}
@@ -529,7 +622,7 @@ export const DailyPlannerPage: React.FC = () => {
               />
             </div>
             <Button type="submit" disabled={!reflContent.trim()}>
-              Save Reflection (+15 XP)
+              {dayReflections.length > 0 ? 'Save Additional Reflection' : 'Save Reflection (+15 pending XP)'}
             </Button>
           </form>
 

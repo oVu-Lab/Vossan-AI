@@ -569,6 +569,9 @@ export const BreathingPage: React.FC = () => {
   const [phaseSecLeft, setPhaseSecLeft] = useState(4);
   const [reflection, setReflection] = useState('');
 
+  const activeBreathIdRef = useRef<string | null>(null);
+  const breathLoggedRef = useRef(false);
+
   const cfg = BREATH_PATTERNS[pattern];
   const currentPhase = cfg.phases[phaseIdx % cfg.phases.length];
   const targetSec = durationMin * 60;
@@ -578,29 +581,16 @@ export const BreathingPage: React.FC = () => {
       setPhaseIdx(0);
       setPhaseSecLeft(cfg.phases[0].seconds);
       setElapsedSec(0);
+    } else if (!activeBreathIdRef.current) {
+      activeBreathIdRef.current = `br-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      breathLoggedRef.current = false;
     }
   }, [pattern, cfg, running]);
 
   useEffect(() => {
     if (!running) return;
     const id = setInterval(() => {
-      setElapsedSec((prev) => {
-        const next = prev + 1;
-        if (next >= targetSec) {
-          setRunning(false);
-          logBreathingSession({
-            id: `br-${Date.now()}`,
-            date: toDateKey(),
-            pattern,
-            durationSeconds: targetSec,
-            reflection: reflection.trim(),
-            createdAt: new Date().toISOString(),
-          });
-          setReflection('');
-          return 0;
-        }
-        return next;
-      });
+      setElapsedSec((prev) => Math.min(targetSec, prev + 1));
 
       setPhaseSecLeft((sec) => {
         if (sec <= 1) {
@@ -618,7 +608,25 @@ export const BreathingPage: React.FC = () => {
       });
     }, 1000);
     return () => clearInterval(id);
-  }, [running, targetSec, pattern, cfg, phaseIdx, chimeOn, logBreathingSession, reflection]);
+  }, [running, targetSec, cfg, phaseIdx, chimeOn]);
+
+  useEffect(() => {
+    if (!running || elapsedSec < targetSec || breathLoggedRef.current) return;
+    breathLoggedRef.current = true;
+    setRunning(false);
+    const sessionId = activeBreathIdRef.current ?? `br-${Date.now()}`;
+    activeBreathIdRef.current = null;
+    void logBreathingSession({
+      id: sessionId,
+      date: toDateKey(new Date(), data?.preferences.timeZone),
+      pattern,
+      durationSeconds: targetSec,
+      reflection: reflection.trim(),
+      createdAt: new Date().toISOString(),
+    });
+    setReflection('');
+    setElapsedSec(0);
+  }, [running, elapsedSec, targetSec, pattern, reflection, logBreathingSession, data?.preferences.timeZone]);
 
   if (!data) return null;
 

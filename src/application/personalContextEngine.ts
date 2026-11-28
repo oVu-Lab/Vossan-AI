@@ -4,9 +4,9 @@ import { estimateInputTokens } from '../domain/aiRouting';
 import { CALIBRATION_PROMPT_VERSION } from '../domain/calibrationPrompt';
 import { CalibrationResultSchema, type CalibrationResult } from '../domain/calibrationSchemas';
 import { addDays, toDateKey } from '../domain/dates';
-import { calculateLevelInfo } from '../domain/gamification';
 import { calculateGoalProgress } from '../domain/goals';
 import { calculateHabitStats } from '../domain/habits';
+import { computeXPProgressionSummary } from '../domain/xpLedger';
 import type { AIChatTurn } from '../domain/aiContracts';
 import type { CoachContextSummary, PriorityLevel } from '../domain/types';
 import type {
@@ -437,7 +437,14 @@ export class PersonalContextEngine {
     today: string,
     calDraft: CalibrationResult | null,
   ): CandidateSection {
-    const levelInfo = calculateLevelInfo(snapshot.profile.xp);
+    const xpSummary = computeXPProgressionSummary({
+      ledger: snapshot.xpLedger,
+      daySessions: snapshot.daySessions,
+      activeDayId: today,
+      timeZone: snapshot.preferences.timeZone,
+      fallbackProfileXp: snapshot.profile.xp,
+    });
+    const levelInfo = xpSummary.permanentLevel;
     const enabledModules = snapshot.preferences.enabledModules ?? [];
     const privacy = snapshot.preferences.aiPrivacy;
     const unknownAreas: string[] = [];
@@ -459,7 +466,7 @@ export class PersonalContextEngine {
       ...(calDraft?.profile.availableTimePerDayMinutes
         ? [`- [CONFIRMED] Available Daily Time: ${calDraft.profile.availableTimePerDayMinutes} min/day`]
         : []),
-      `- [INFERRED] Progression Level: Lv.${levelInfo.level} (${levelInfo.title}, ${snapshot.profile.xp} XP, ${snapshot.profile.streakShields} streak shields)`,
+      `- [INFERRED] Progression Level: Lv.${levelInfo.level} (${levelInfo.title}, ${xpSummary.committedXp} permanent XP, ${xpSummary.pendingXp} pending XP, ${snapshot.profile.streakShields} streak shields)`,
       ...(unknownAreas.length > 0 ? [`- [UNKNOWN] ${unknownAreas.join('; ')}`] : []),
     ];
 

@@ -1,10 +1,19 @@
 import type {
   AppDataSnapshot,
+  AtomicXpTx,
   CalibrationApplyResult,
   CalibrationWorkspaceBundle,
   MeridianRepository,
+  XPLedgerRepositoryPort,
 } from '../../application/ports';
-import { toDateKey } from '../../domain/dates';
+import { getDateKeyInTimezone, getDefaultTimezone, resolveTimezone, toDateKey } from '../../domain/dates';
+import { calculateLevelInfo } from '../../domain/gamification';
+import {
+  buildLegacyMigrationRecords,
+  buildRewardId,
+  buildRewardIdempotencyKey,
+  computeCommittedXp,
+} from '../../domain/xpLedger';
 import type {
   AIConversation,
   AIMessage,
@@ -33,6 +42,8 @@ import type {
   WellnessEntry,
   WorkoutSession,
   WorkoutTemplate,
+  XPRewardRecord,
+  XPSystemMeta,
 } from '../../domain/types';
 import {
   buildSampleStarterData,
@@ -45,7 +56,7 @@ import {
   meridianDb,
 } from './meridianDb';
 
-export class DexieMeridianRepository implements MeridianRepository {
+export class DexieMeridianRepository implements MeridianRepository, XPLedgerRepositoryPort {
   async initialize(): Promise<AppDataSnapshot> {
     await meridianDb.open();
 
@@ -58,6 +69,7 @@ export class DexieMeridianRepository implements MeridianRepository {
         meridianDb.workoutTemplates,
         meridianDb.focusSettings,
         meridianDb.challenges,
+        meridianDb.xpMeta,
       ],
       async () => {
         const existingProfile = await meridianDb.profile.get('primary');
@@ -67,6 +79,12 @@ export class DexieMeridianRepository implements MeridianRepository {
         const existingPrefs = await meridianDb.preferences.get('primary');
         if (!existingPrefs) {
           await meridianDb.preferences.put(createDefaultPreferences());
+        } else if (!existingPrefs.timeZone) {
+          await meridianDb.preferences.put({
+            ...existingPrefs,
+            timeZone: getDefaultTimezone(),
+            updatedAt: new Date().toISOString(),
+          });
         }
         const exCount = await meridianDb.exercises.count();
         if (exCount === 0) {
@@ -88,6 +106,175 @@ export class DexieMeridianRepository implements MeridianRepository {
     );
 
     return this.loadAll();
+  }
+
+  async runAtomicXpMutation<T>(fn: (tx: AtomicXpTx) => Promise<T>): Promise<T> {
+    return meridianDb.transaction(
+      'rw',
+      [
+        meridianDb.profile,
+        meridianDb.preferences,
+        meridianDb.xpLedger,
+        meridianDb.daySessions,
+        meridianDb.xpMeta,
+        meridianDb.userAchievements,
+        meridianDb.tasks,
+        meridianDb.habits,
+        meridianDb.habitLogs,
+        meridianDb.goals,
+        meridianDb.milestones,
+        meridianDb.challenges,
+        meridianDb.focusSessions,
+        meridianDb.workoutSessions,
+        meridianDb.meals,
+        meridianDb.reflections,
+        meridianDb.socialSessions,
+        meridianDb.breathingSessions,
+      ],
+      async () => {
+        const tx: AtomicXpTx = {
+          getProfile: async () => (await meridianDb.profile.get('primary')) ?? createDefaultProfile(),
+          putProfile: async (profile) => {
+            await meridianDb.profile.put(profile);
+          },
+          getPreferences: async () => (await meridianDb.preferences.get('primary')) ?? createDefaultPreferences(),
+          putPreferences: async (prefs) => {
+            await meridianDb.preferences.put(prefs);
+          },
+
+          getRewardByKey: async (idempotencyKey) =>
+            meridianDb.xpLedger.where('idempotencyKey').equals(idempotencyKey).first(),
+          getAllRewards: async () => meridianDb.xpLedger.toArray(),
+          putReward: async (record) => {
+            await meridianDb.xpLedger.put(record);
+          },
+          bulkPutRewards: async (records) => {
+            if (records.length > 0) await meridianDb.xpLedger.bulkPut(records);
+          },
+
+          getDaySession: async (dayId) => meridianDb.daySessions.get(dayId),
+          getAllDaySessions: async () => meridianDb.daySessions.toArray(),
+          putDaySession: async (session) => {
+            await meridianDb.daySessions.put(session);
+          },
+
+          getXpMeta: async () => meridianDb.xpMeta.get('primary'),
+          putXpMeta: async (meta) => {
+            await meridianDb.xpMeta.put(meta);
+          },
+
+          getUserAchievements: async () => meridianDb.userAchievements.toArray(),
+          unlockAchievements: async (items) => {
+            if (items.length > 0) await meridianDb.userAchievements.bulkPut(items);
+          },
+
+          getTask: async (id) => meridianDb.tasks.get(id),
+          getAllTasks: async () => meridianDb.tasks.toArray(),
+          putTask: async (task) => {
+            await meridianDb.tasks.put(task);
+          },
+          deleteTask: async (id) => {
+            await meridianDb.tasks.delete(id);
+          },
+
+          getHabit: async (id) => meridianDb.habits.get(id),
+          getAllHabits: async () => meridianDb.habits.toArray(),
+          deleteHabit: async (id) => {
+            await meridianDb.habits.delete(id);
+          },
+          getAllHabitLogs: async () => meridianDb.habitLogs.toArray(),
+          putHabitLog: async (log) => {
+            await meridianDb.habitLogs.put(log);
+          },
+          deleteHabitLog: async (id) => {
+            await meridianDb.habitLogs.delete(id);
+          },
+          deleteHabitLogsByHabit: async (habitId) => {
+            await meridianDb.habitLogs.where('habitId').equals(habitId).delete();
+          },
+
+          getGoal: async (id) => meridianDb.goals.get(id),
+          getAllGoals: async () => meridianDb.goals.toArray(),
+          putGoal: async (goal) => {
+            await meridianDb.goals.put(goal);
+          },
+          deleteGoal: async (id) => {
+            await meridianDb.goals.delete(id);
+          },
+
+          getMilestone: async (id) => meridianDb.milestones.get(id),
+          getAllMilestones: async () => meridianDb.milestones.toArray(),
+          putMilestone: async (milestone) => {
+            await meridianDb.milestones.put(milestone);
+          },
+          deleteMilestone: async (id) => {
+            await meridianDb.milestones.delete(id);
+          },
+          deleteMilestonesByGoal: async (goalId) => {
+            await meridianDb.milestones.where('goalId').equals(goalId).delete();
+          },
+
+          getChallenge: async (id) => meridianDb.challenges.get(id),
+          getAllChallenges: async () => meridianDb.challenges.toArray(),
+          putChallenge: async (challenge) => {
+            await meridianDb.challenges.put(challenge);
+          },
+          deleteChallenge: async (id) => {
+            await meridianDb.challenges.delete(id);
+          },
+
+          getFocusSession: async (id) => meridianDb.focusSessions.get(id),
+          getAllFocusSessions: async () => meridianDb.focusSessions.toArray(),
+          putFocusSession: async (session) => {
+            await meridianDb.focusSessions.put(session);
+          },
+
+          getWorkoutSession: async (id) => meridianDb.workoutSessions.get(id),
+          getAllWorkoutSessions: async () => meridianDb.workoutSessions.toArray(),
+          putWorkoutSession: async (session) => {
+            await meridianDb.workoutSessions.put(session);
+          },
+          deleteWorkoutSession: async (id) => {
+            await meridianDb.workoutSessions.delete(id);
+          },
+
+          getMeal: async (id) => meridianDb.meals.get(id),
+          getAllMeals: async () => meridianDb.meals.toArray(),
+          putMeal: async (meal) => {
+            await meridianDb.meals.put(meal);
+          },
+          deleteMeal: async (id) => {
+            await meridianDb.meals.delete(id);
+          },
+
+          getReflection: async (id) => meridianDb.reflections.get(id),
+          getAllReflections: async () => meridianDb.reflections.toArray(),
+          putReflection: async (reflection) => {
+            await meridianDb.reflections.put(reflection);
+          },
+          deleteReflection: async (id) => {
+            await meridianDb.reflections.delete(id);
+          },
+
+          getSocialSession: async (id) => meridianDb.socialSessions.get(id),
+          getAllSocialSessions: async () => meridianDb.socialSessions.toArray(),
+          putSocialSession: async (session) => {
+            await meridianDb.socialSessions.put(session);
+          },
+          deleteSocialSession: async (id) => {
+            await meridianDb.socialSessions.delete(id);
+          },
+
+          getBreathingSession: async (id) => meridianDb.breathingSessions.get(id),
+          getAllBreathingSessions: async () => meridianDb.breathingSessions.toArray(),
+          putBreathingSession: async (session) => {
+            await meridianDb.breathingSessions.put(session);
+          },
+        };
+
+        return fn(tx);
+      },
+    );
   }
 
   async loadAll(): Promise<AppDataSnapshot> {
@@ -120,6 +307,9 @@ export class DexieMeridianRepository implements MeridianRepository {
       progressSnapshots,
       calibrationSession,
       dailyAffirmation,
+      xpLedger,
+      daySessions,
+      xpMeta,
     ] = await Promise.all([
       meridianDb.profile.get('primary'),
       meridianDb.preferences.get('primary'),
@@ -148,6 +338,9 @@ export class DexieMeridianRepository implements MeridianRepository {
       meridianDb.progressSnapshots.toArray(),
       meridianDb.calibrationSessions.get('primary'),
       meridianDb.dailyAffirmations.get(todayKey),
+      meridianDb.xpLedger.toArray(),
+      meridianDb.daySessions.toArray(),
+      meridianDb.xpMeta.get('primary'),
     ]);
 
     return {
@@ -178,6 +371,9 @@ export class DexieMeridianRepository implements MeridianRepository {
       progressSnapshots: progressSnapshots.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
       calibrationSession: calibrationSession ?? null,
       dailyAffirmation: dailyAffirmation ?? null,
+      xpLedger: xpLedger.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+      daySessions: daySessions.sort((a, b) => b.dayId.localeCompare(a.dayId)),
+      xpMeta: xpMeta ?? null,
     };
   }
 
@@ -437,7 +633,12 @@ export class DexieMeridianRepository implements MeridianRepository {
   }
 
   async seedStarterSampleData(): Promise<AppDataSnapshot> {
-    const sample = buildSampleStarterData();
+    const prefsSnapshot = await meridianDb.preferences.get('primary');
+    const tz = resolveTimezone(prefsSnapshot?.timeZone ?? getDefaultTimezone());
+    const nowIso = new Date().toISOString();
+    const todayKey = getDateKeyInTimezone(new Date(nowIso), tz);
+    const sample = buildSampleStarterData(todayKey);
+
     await meridianDb.transaction(
       'rw',
       [
@@ -454,6 +655,8 @@ export class DexieMeridianRepository implements MeridianRepository {
         meridianDb.challenges,
         meridianDb.preferences,
         meridianDb.profile,
+        meridianDb.xpLedger,
+        meridianDb.xpMeta,
       ],
       async () => {
         await meridianDb.habits.bulkPut(sample.habits);
@@ -469,10 +672,81 @@ export class DexieMeridianRepository implements MeridianRepository {
         await meridianDb.challenges.bulkPut(sample.challenges);
 
         const prefs = (await meridianDb.preferences.get('primary')) ?? createDefaultPreferences();
-        await meridianDb.preferences.put({ ...prefs, usingSampleData: true, updatedAt: new Date().toISOString() });
+        await meridianDb.preferences.put({ ...prefs, usingSampleData: true, updatedAt: nowIso });
+
+        // Record starter sample XP cleanly via the centralized ledger (idempotent, never direct profile.xp)
+        const existingLedger = await meridianDb.xpLedger.toArray();
+        const existingMeta = await meridianDb.xpMeta.get('primary');
+        const seedKey = buildRewardIdempotencyKey('sample_seed', 'starter');
+        const newLedgerRecords: XPRewardRecord[] = [];
+        if (!existingLedger.some((r) => r.idempotencyKey === seedKey)) {
+          newLedgerRecords.push({
+            id: buildRewardId(seedKey),
+            idempotencyKey: seedKey,
+            sourceType: 'sample_seed',
+            sourceEntityId: 'starter',
+            sessionDayId: todayKey,
+            xpAmount: 240,
+            status: 'committed',
+            label: 'Starter sample workspace balance',
+            reversible: false,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+            committedAt: nowIso,
+          });
+        }
+
+        // Add 0-XP committed markers for pre-completed sample records so toggling them cannot double-award XP
+        const reconciliation = buildLegacyMigrationRecords({
+          profileXp: 0,
+          entities: {
+            habits: sample.habits,
+            habitLogs: sample.habitLogs,
+            tasks: sample.tasks,
+            goals: sample.goals,
+            milestones: sample.milestones,
+            challenges: sample.challenges,
+            focusSessions: sample.focusSessions,
+            workoutSessions: sample.workoutSessions,
+            reflections: sample.reflections,
+            socialSessions: [],
+            breathingSessions: [],
+            meals: sample.meals,
+          },
+          userAchievements: [],
+          existingLedger: [...existingLedger, ...newLedgerRecords],
+          existingMeta: existingMeta ?? null,
+          timeZone: tz,
+          nowIso,
+        });
+
+        const toWrite = [...newLedgerRecords, ...reconciliation.newRecords];
+        if (toWrite.length > 0) {
+          await meridianDb.xpLedger.bulkPut(toWrite);
+        }
+
+        const finalLedger = [...existingLedger, ...toWrite];
+        const authoritativeCommittedXp = computeCommittedXp(finalLedger);
+        const currentLevel = calculateLevelInfo(authoritativeCommittedXp).level;
 
         const prof = (await meridianDb.profile.get('primary')) ?? createDefaultProfile();
-        await meridianDb.profile.put({ ...prof, xp: Math.max(prof.xp, 240), updatedAt: new Date().toISOString() });
+        await meridianDb.profile.put({
+          ...prof,
+          xp: authoritativeCommittedXp,
+          updatedAt: nowIso,
+        });
+
+        const updatedMeta: XPSystemMeta = {
+          id: 'primary',
+          schemaVersion: 5,
+          migratedLegacyXp: existingMeta?.migratedLegacyXp ?? 0,
+          migratedAt: existingMeta?.migratedAt ?? nowIso,
+          lastActiveDayId: todayKey,
+          lastTimeZone: tz,
+          lastCelebratedLevel: Math.max(existingMeta?.lastCelebratedLevel ?? currentLevel, currentLevel),
+          updatedAt: nowIso,
+        };
+        await meridianDb.xpMeta.put(updatedMeta);
       },
     );
     return this.loadAll();
@@ -483,8 +757,13 @@ export class DexieMeridianRepository implements MeridianRepository {
       for (const table of meridianDb.tables) {
         await table.clear();
       }
-      await meridianDb.profile.put(snapshot.profile ?? createDefaultProfile());
-      await meridianDb.preferences.put(snapshot.preferences ?? createDefaultPreferences());
+      const importedProfile = snapshot.profile ?? createDefaultProfile();
+      const importedPrefs = snapshot.preferences
+        ? { ...createDefaultPreferences(), ...snapshot.preferences, timeZone: snapshot.preferences.timeZone || getDefaultTimezone() }
+        : createDefaultPreferences();
+
+      await meridianDb.profile.put(importedProfile);
+      await meridianDb.preferences.put(importedPrefs);
       await meridianDb.focusSettings.put(snapshot.focusSettings ?? createDefaultFocusSettings());
       if (snapshot.habits?.length) await meridianDb.habits.bulkPut(snapshot.habits);
       if (snapshot.habitLogs?.length) await meridianDb.habitLogs.bulkPut(snapshot.habitLogs);
@@ -511,6 +790,59 @@ export class DexieMeridianRepository implements MeridianRepository {
       else await meridianDb.challenges.bulkPut(createDefaultChallenges());
       if (snapshot.userAchievements?.length) await meridianDb.userAchievements.bulkPut(snapshot.userAchievements);
       if (snapshot.progressSnapshots?.length) await meridianDb.progressSnapshots.bulkPut(snapshot.progressSnapshots);
+
+      if (snapshot.xpLedger && snapshot.xpLedger.length > 0) {
+        await meridianDb.xpLedger.bulkPut(snapshot.xpLedger);
+        if (snapshot.daySessions?.length) await meridianDb.daySessions.bulkPut(snapshot.daySessions);
+        const committedXp = computeCommittedXp(snapshot.xpLedger);
+        const level = calculateLevelInfo(committedXp).level;
+        const nowIso = new Date().toISOString();
+        const tz = resolveTimezone(importedPrefs.timeZone ?? getDefaultTimezone());
+        await meridianDb.profile.put({ ...importedProfile, xp: committedXp, updatedAt: nowIso });
+        await meridianDb.xpMeta.put(
+          snapshot.xpMeta ?? {
+            id: 'primary',
+            schemaVersion: 5,
+            migratedLegacyXp: 0,
+            migratedAt: nowIso,
+            lastActiveDayId: getDateKeyInTimezone(new Date(nowIso), tz),
+            lastTimeZone: tz,
+            lastCelebratedLevel: level,
+            updatedAt: nowIso,
+          },
+        );
+      } else {
+        // Reconcile pre-v5 backup seamlessly into v5 ledger
+        const migration = buildLegacyMigrationRecords({
+          profileXp: importedProfile.xp,
+          entities: {
+            habits: snapshot.habits ?? [],
+            habitLogs: snapshot.habitLogs ?? [],
+            tasks: snapshot.tasks ?? [],
+            goals: snapshot.goals ?? [],
+            milestones: snapshot.milestones ?? [],
+            challenges: snapshot.challenges ?? [],
+            focusSessions: snapshot.focusSessions ?? [],
+            workoutSessions: snapshot.workoutSessions ?? [],
+            reflections: snapshot.reflections ?? [],
+            socialSessions: snapshot.socialSessions ?? [],
+            breathingSessions: snapshot.breathingSessions ?? [],
+            meals: snapshot.meals ?? [],
+          },
+          userAchievements: snapshot.userAchievements ?? [],
+          timeZone: importedPrefs.timeZone,
+        });
+        if (migration.newRecords.length > 0) {
+          await meridianDb.xpLedger.bulkPut(migration.newRecords);
+        }
+        if (snapshot.daySessions?.length) await meridianDb.daySessions.bulkPut(snapshot.daySessions);
+        await meridianDb.xpMeta.put(migration.meta);
+        await meridianDb.profile.put({
+          ...importedProfile,
+          xp: migration.authoritativeCommittedXp,
+          updatedAt: new Date().toISOString(),
+        });
+      }
     });
     return this.loadAll();
   }

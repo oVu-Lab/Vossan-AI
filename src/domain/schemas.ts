@@ -172,5 +172,8 @@ export const ExportPayloadSchema = z.object({
     challenges: z.array(z.any()).default([]),
     userAchievements: z.array(z.any()).default([]),
     progressSnapshots: z.array(z.any()).default([]),
+    xpLedger: z.array(z.any()).optional(),
+    daySessions: z.array(z.any()).optional(),
+    xpMeta: z.any().nullable().optional(),
   }),
 });

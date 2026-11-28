@@ -12,6 +12,7 @@ import type {
   CalibrationSessionState,
   Challenge,
   DailyAffirmation,
+  DaySessionRecord,
   DistractionEntry,
   Exercise,
   FocusSession,
@@ -32,9 +33,12 @@ import type {
   WellnessEntry,
   WorkoutSession,
   WorkoutTemplate,
+  XPRewardRecord,
+  XPSystemMeta,
 } from '../../domain/types';
 import { APP_CONFIG } from '../../config/appConfig';
-import { addDays, toDateKey } from '../../domain/dates';
+import { addDays, getDefaultTimezone, toDateKey } from '../../domain/dates';
+import { buildLegacyMigrationRecords } from '../../domain/xpLedger';
 
 export class MeridianDatabase extends Dexie {
   profile!: Table<UserProfile, string>;
@@ -69,6 +73,10 @@ export class MeridianDatabase extends Dexie {
   // Local-first AI Personal Calibration & Daily Coach Affirmation tables (NEVER store API keys)
   calibrationSessions!: Table<CalibrationSessionState, string>;
   dailyAffirmations!: Table<DailyAffirmation, string>;
+  // Centralized Experience (XP) Ledger, Day Sessions, and Progression Metadata (Schema v5)
+  xpLedger!: Table<XPRewardRecord, string>;
+  daySessions!: Table<DaySessionRecord, string>;
+  xpMeta!: Table<XPSystemMeta, string>;
 
   constructor() {
     super(APP_CONFIG.dbName);
@@ -135,6 +143,95 @@ export class MeridianDatabase extends Dexie {
       calibrationSessions: 'id',
       dailyAffirmations: 'date',
     });
+
+    // Schema v5: Centralized XP Reward Ledger, Day Session Closure State, and Timezone-aware XP Metadata
+    this.version(5)
+      .stores({
+        xpLedger: 'id, &idempotencyKey, sourceType, sourceEntityId, sessionDayId, status, createdAt, committedAt',
+        daySessions: 'dayId, status, closedAt',
+        xpMeta: 'id',
+      })
+      .upgrade(async (tx) => {
+        const defaultTz = getDefaultTimezone();
+        const prefs = (await tx.table('preferences').get('primary')) as UserPreferences | undefined;
+        const resolvedTz = prefs?.timeZone || defaultTz;
+        if (prefs && !prefs.timeZone) {
+          await tx.table('preferences').put({
+            ...prefs,
+            timeZone: resolvedTz,
+            updatedAt: new Date().toISOString(),
+          });
+        }
+
+        const profile = (await tx.table('profile').get('primary')) as UserProfile | undefined;
+        const [
+          habits,
+          habitLogs,
+          tasks,
+          goals,
+          milestones,
+          challenges,
+          focusSessions,
+          workoutSessions,
+          reflections,
+          socialSessions,
+          breathingSessions,
+          meals,
+          userAchievements,
+          existingLedger,
+          existingMeta,
+        ] = await Promise.all([
+          tx.table('habits').toArray() as Promise<Habit[]>,
+          tx.table('habitLogs').toArray() as Promise<HabitLog[]>,
+          tx.table('tasks').toArray() as Promise<Task[]>,
+          tx.table('goals').toArray() as Promise<Goal[]>,
+          tx.table('milestones').toArray() as Promise<GoalMilestone[]>,
+          tx.table('challenges').toArray() as Promise<Challenge[]>,
+          tx.table('focusSessions').toArray() as Promise<FocusSession[]>,
+          tx.table('workoutSessions').toArray() as Promise<WorkoutSession[]>,
+          tx.table('reflections').toArray() as Promise<Reflection[]>,
+          tx.table('socialSessions').toArray() as Promise<SocialSession[]>,
+          tx.table('breathingSessions').toArray() as Promise<BreathingSession[]>,
+          tx.table('meals').toArray() as Promise<MealEntry[]>,
+          tx.table('userAchievements').toArray() as Promise<UserAchievement[]>,
+          tx.table('xpLedger').toArray() as Promise<XPRewardRecord[]>,
+          tx.table('xpMeta').get('primary') as Promise<XPSystemMeta | undefined>,
+        ]);
+
+        const migration = buildLegacyMigrationRecords({
+          profileXp: profile?.xp ?? 0,
+          entities: {
+            habits,
+            habitLogs,
+            tasks,
+            goals,
+            milestones,
+            challenges,
+            focusSessions,
+            workoutSessions,
+            reflections,
+            socialSessions,
+            breathingSessions,
+            meals,
+          },
+          userAchievements,
+          existingLedger,
+          existingMeta: existingMeta ?? null,
+          timeZone: resolvedTz,
+        });
+
+        if (migration.newRecords.length > 0) {
+          await tx.table('xpLedger').bulkPut(migration.newRecords);
+        }
+        await tx.table('xpMeta').put(migration.meta);
+        if (profile && profile.xp !== migration.authoritativeCommittedXp) {
+          await tx.table('profile').put({
+            ...profile,
+            xp: migration.authoritativeCommittedXp,
+            updatedAt: new Date().toISOString(),
+          });
+        }
+      });
   }
 }
 
@@ -274,6 +371,7 @@ export function createDefaultPreferences(): UserPreferences {
     id: 'primary',
     theme: 'dark',
     accent: 'pine',
+    timeZone: getDefaultTimezone(),
     selectedModel: APP_CONFIG.ai.defaultModel,
     coachingTone: 'direct',
     aiPrivacy: {

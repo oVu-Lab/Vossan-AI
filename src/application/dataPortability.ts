@@ -71,6 +71,9 @@ export function buildExportPayload(snapshot: AppDataSnapshot): MeridianExportPay
       challenges: snapshot.challenges,
       userAchievements: snapshot.userAchievements,
       progressSnapshots: snapshot.progressSnapshots,
+      xpLedger: snapshot.xpLedger ?? [],
+      daySessions: snapshot.daySessions ?? [],
+      xpMeta: snapshot.xpMeta ?? null,
     },
   };
   return sanitizeRecord(raw);
@@ -148,6 +151,21 @@ function mergeById<T extends { id: string }>(existing: T[], incoming: T[], prefe
   return Array.from(map.values());
 }
 
+function mergeByDayId<T extends { dayId: string }>(
+  existing: T[],
+  incoming: T[],
+  preferIncoming: boolean,
+): T[] {
+  const map = new Map<string, T>();
+  for (const item of existing) map.set(item.dayId, item);
+  for (const item of incoming) {
+    if (preferIncoming || !map.has(item.dayId)) {
+      map.set(item.dayId, item);
+    }
+  }
+  return Array.from(map.values());
+}
+
 export function resolveImportSnapshot(
   existing: AppDataSnapshot,
   payload: MeridianExportPayload,
@@ -163,6 +181,17 @@ export function resolveImportSnapshot(
   }
 
   const preferIncoming = strategy === 'merge_prefer_imported';
+  const mergedLedger = mergeById(
+    existing.xpLedger ?? [],
+    payload.data.xpLedger ?? [],
+    preferIncoming,
+  );
+  const mergedDaySessions = mergeByDayId(
+    existing.daySessions ?? [],
+    payload.data.daySessions ?? [],
+    preferIncoming,
+  );
+
   return {
     profile: preferIncoming && payload.data.profile ? payload.data.profile : existing.profile,
     preferences: preferIncoming && payload.data.preferences ? payload.data.preferences : existing.preferences,
@@ -189,5 +218,8 @@ export function resolveImportSnapshot(
     challenges: mergeById(existing.challenges, payload.data.challenges, preferIncoming),
     userAchievements: mergeById(existing.userAchievements, payload.data.userAchievements, preferIncoming),
     progressSnapshots: mergeById(existing.progressSnapshots, payload.data.progressSnapshots, preferIncoming),
+    xpLedger: mergedLedger,
+    daySessions: mergedDaySessions,
+    xpMeta: preferIncoming && payload.data.xpMeta ? payload.data.xpMeta : existing.xpMeta ?? null,
   };
 }
