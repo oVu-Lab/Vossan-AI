@@ -1,0 +1,766 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import express from 'express';
+import {
+  GEMINI_MODEL_POOL,
+  resolveGeminiModelPoolRuntime,
+} from '../../config/aiGovernanceConfig';
+import {
+  classifyTaskComplexity,
+  estimateInputTokens,
+  selectGeminiModelWeighted,
+} from '../../domain/aiRouting';
+import {
+  buildProviderIdentityKey,
+  getThirdPartyDisclosureCopy,
+  hasValidDisclosureConsent,
+  recordDisclosureConsent,
+} from '../../domain/permissions';
+import {
+  CustomProviderLimiter,
+  GeminiQuotaManager,
+  computeBackoffWithJitter,
+  getNextPacificMidnightMs,
+  getPacificDateKey,
+} from './quotaManager';
+import {
+  assertSafeCustomBaseUrl,
+  buildCustomProviderEndpoint,
+  validateCustomBaseUrlSyntax,
+} from './urlValidator';
+import {
+  ServerCredentialVault,
+  redactSecrets,
+} from './credentialVault';
+import { createAIApiRouter } from '../../../server';
+
+/* -------------------------------------------------------------------------- */
+/* 1. Multi-Generation Task Classification & Domain Routing Tests             */
+/* -------------------------------------------------------------------------- */
+
+test('task complexity classification separates Light, Standard, and Complex capabilities cleanly', () => {
+  assert.equal(classifyTaskComplexity('short_summary').complexity, 'light');
+  assert.equal(classifyTaskComplexity('habit_feedback').complexity, 'light');
+  assert.equal(classifyTaskComplexity('social_roleplay_turn').complexity, 'light');
+
+  assert.equal(classifyTaskComplexity('daily_plan_generator').complexity, 'standard');
+  assert.equal(classifyTaskComplexity('goal_breakdown').complexity, 'standard');
+  assert.equal(classifyTaskComplexity('workout_recommendation').complexity, 'standard');
+  assert.equal(classifyTaskComplexity('food_photo_analysis').complexity, 'standard');
+  assert.equal(classifyTaskComplexity('personal_coach_chat').complexity, 'standard');
+
+  const complex = classifyTaskComplexity('weekly_progress_review');
+  assert.equal(complex.complexity, 'complex');
+  assert.equal(complex.allowLiteFallback, false);
+});
+
+test('selectGeminiModelWeighted never downgrades Complex tasks to Flash Lite even when Lite has full capacity', () => {
+  const now = Date.UTC(2026, 6, 15, 18, 0, 0);
+  const pool = resolveGeminiModelPoolRuntime({});
+
+  // Exhaust all Flash models
+  const states: Record<string, ReturnType<typeof Object>> = {};
+  for (const m of pool) {
+    if (m.modelClass === 'flash') {
+      states[m.id] = {
+        modelId: m.id,
+        requestTimestamps: [],
+        tokenReservations: [],
+        pacificDateKey: getPacificDateKey(now),
+        dailyRequests: m.rpdCap,
+        dailyEstimatedInputTokens: 0,
+        dailyActualInputTokens: 0,
+        dailyOutputTokens: 0,
+        cooldownUntilMs: 0,
+        dailyExhaustedDateKey: getPacificDateKey(now),
+        rejectedRequests: 0,
+        health: {
+          successCount: 0,
+          authErrors: 0,
+          notFoundErrors: 0,
+          rateLimitErrors: 0,
+          serverErrors: 0,
+          consecutiveFailures: 0,
+          disabledUntilMs: 0,
+          lastLatencyMs: 0,
+          avgLatencyMs: 0,
+          lastUsedAtMs: 0,
+          recentOutcomes: [],
+        },
+        updatedAtMs: now,
+      };
+    }
+  }
+
+  const complexDecision = selectGeminiModelWeighted({
+    capabilityId: 'weekly_progress_review',
+    estimatedInputTokens: 500,
+    pool,
+    states: states as never,
+    nowMs: now,
+  });
+  assert.equal(complexDecision.allowed, false);
+  assert.equal(complexDecision.downgradeRefused, true);
+  assert.equal(complexDecision.code, 'QUOTA_EXHAUSTED');
+
+  // Standard task can still use capable 3.x Flash Lite models while Flash is exhausted
+  const standardDecision = selectGeminiModelWeighted({
+    capabilityId: 'daily_plan_generator',
+    estimatedInputTokens: 500,
+    pool,
+    states: states as never,
+    nowMs: now,
+  });
+  assert.equal(standardDecision.allowed, true);
+  assert.ok(
+    standardDecision.selectedModelId === 'gemini-3.5-flash-lite' ||
+      standardDecision.selectedModelId === 'gemini-3.1-flash-lite',
+  );
+  assert.equal(standardDecision.routedViaFallback, true);
+});
+
+test('estimateInputTokens conservatively scales with text length and images', () => {
+  const small = estimateInputTokens({ prompt: 'Hello' });
+  const large = estimateInputTokens({
+    systemInstruction: 'x'.repeat(4000),
+    prompt: 'y'.repeat(4000),
+    image: {
+      mimeType: 'image/jpeg',
+      base64Data: 'A'.repeat(160_000),
+    },
+  });
+  assert.ok(small >= 48);
+  assert.ok(large > small + 2000);
+});
+
+/* -------------------------------------------------------------------------- */
+/* 2. Server Final Safety Boundary & Per-Model Quota Enforcement Tests        */
+/* -------------------------------------------------------------------------- */
+
+test('server GeminiQuotaManager enforces model allowlist, rejects disabled preview & unknown models, and never overrides valid client choice', () => {
+  const now = Date.UTC(2026, 6, 15, 18, 0, 0);
+  const qm = new GeminiQuotaManager({ env: {}, now: () => now });
+
+  // Rejects unknown / deprecated model IDs
+  const deprecated = qm.validateAndReserveModel({
+    modelId: 'gemini-1.5-flash',
+    estimatedInputTokens: 200,
+  });
+  assert.equal(deprecated.ok, false);
+  assert.equal(deprecated.code, 'MODEL_UNAVAILABLE');
+
+  // Rejects unverified preview model disabled by default
+  const preview = qm.validateAndReserveModel({
+    modelId: 'gemini-3-flash-preview',
+    estimatedInputTokens: 200,
+  });
+  assert.equal(preview.ok, false);
+  assert.equal(preview.code, 'MODEL_UNAVAILABLE');
+
+  // Accepts a valid client-selected model and preserves exact model ID (zero silent override)
+  const valid = qm.validateAndReserveModel({
+    modelId: 'gemini-3.6-flash',
+    estimatedInputTokens: 500,
+  });
+  assert.equal(valid.ok, true);
+  assert.equal(valid.lease?.modelId, 'gemini-3.6-flash');
+
+  // Preview model becomes allowlisted cleanly via env override
+  const qmPreview = new GeminiQuotaManager({
+    env: { MERIDIAN_GEMINI_ENABLE_MODELS: 'gemini-3-flash-preview' },
+    now: () => now,
+  });
+  const allowedPreview = qmPreview.validateAndReserveModel({
+    modelId: 'gemini-3-flash-preview',
+    estimatedInputTokens: 200,
+  });
+  assert.equal(allowedPreview.ok, true);
+  assert.equal(allowedPreview.lease?.modelId, 'gemini-3-flash-preview');
+});
+
+test('server GeminiQuotaManager enforces independent per-model RPM, TPM reconciliation, and Pacific Time RPD reset', () => {
+  let now = Date.UTC(2026, 6, 16, 6, 55, 0); // 2026-07-15 23:55:00 PDT
+  assert.equal(getPacificDateKey(now), '2026-07-15');
+
+  const summerBeforeMidnight = Date.UTC(2026, 6, 16, 6, 59, 30);
+  const untilReset = getNextPacificMidnightMs(summerBeforeMidnight) - summerBeforeMidnight;
+  assert.ok(untilReset >= 20_000 && untilReset <= 40_000);
+
+  // Winter PST (UTC-8) verification
+  const winterTs = Date.UTC(2026, 11, 11, 7, 59, 30);
+  assert.equal(getPacificDateKey(winterTs), '2026-12-10');
+  assert.equal(getPacificDateKey(winterTs + 40_000), '2026-12-11');
+
+  const qm = new GeminiQuotaManager({
+    env: { MERIDIAN_GEMINI_3_8_FLASH_RPD_CAP: '5' },
+    now: () => now,
+  });
+
+  // Exhaust 3.8 Flash RPM (cap 4) -> 5th fails for 3.8 Flash, while 3.6 Flash stays 100% available
+  for (let i = 0; i < 4; i++) {
+    const r = qm.validateAndReserveModel({ modelId: 'gemini-3.8-flash', estimatedInputTokens: 1_000 });
+    assert.equal(r.ok, true);
+  }
+  const fifth38 = qm.validateAndReserveModel({ modelId: 'gemini-3.8-flash', estimatedInputTokens: 1_000 });
+  assert.equal(fifth38.ok, false);
+  assert.equal(fifth38.code, 'RATE_LIMITED');
+
+  const sibling36 = qm.validateAndReserveModel({ modelId: 'gemini-3.6-flash', estimatedInputTokens: 1_000 });
+  assert.equal(sibling36.ok, true);
+
+  // TPM pre-dispatch reservation & reconciliation on 3.5 Flash Lite
+  const tpm1 = qm.validateAndReserveModel({ modelId: 'gemini-3.5-flash-lite', estimatedInputTokens: 160_000 });
+  assert.equal(tpm1.ok, true);
+  const tpmBlocked = qm.validateAndReserveModel({ modelId: 'gemini-3.5-flash-lite', estimatedInputTokens: 60_000 });
+  assert.equal(tpmBlocked.ok, false);
+  assert.equal(tpmBlocked.code, 'RATE_LIMITED');
+
+  tpm1.lease?.reconcile({ promptTokens: 15_000, completionTokens: 400 }, 350);
+  const tpmAfterReconcile = qm.validateAndReserveModel({ modelId: 'gemini-3.5-flash-lite', estimatedInputTokens: 60_000 });
+  assert.equal(tpmAfterReconcile.ok, true);
+
+  // Advance 61s -> 3.8 Flash gets its 5th (last RPD) call, then hits RPD cap
+  now += 61_000;
+  assert.equal(qm.validateAndReserveModel({ modelId: 'gemini-3.8-flash', estimatedInputTokens: 500 }).ok, true);
+  const rpdBlocked = qm.validateAndReserveModel({ modelId: 'gemini-3.8-flash', estimatedInputTokens: 500 });
+  assert.equal(rpdBlocked.ok, false);
+  assert.equal(rpdBlocked.code, 'QUOTA_EXHAUSTED');
+
+  // Cross midnight Pacific Time -> RPD resets cleanly!
+  now += 5 * 60_000;
+  assert.equal(getPacificDateKey(now), '2026-07-16');
+  const afterMidnight = qm.validateAndReserveModel({ modelId: 'gemini-3.8-flash', estimatedInputTokens: 500 });
+  assert.equal(afterMidnight.ok, true);
+});
+
+test('server GeminiQuotaManager tracks per-model 429 cooldowns, backoff jitter, and full multi-model snapshot', () => {
+  let now = Date.UTC(2026, 6, 15, 21, 0, 0);
+  const qm = new GeminiQuotaManager({ env: {}, now: () => now });
+
+  const b0 = computeBackoffWithJitter(0, undefined, () => 0.5);
+  const b1 = computeBackoffWithJitter(1, undefined, () => 0.5);
+  assert.ok(b1 > b0);
+  const headerBackoff = computeBackoffWithJitter(0, 8_000, () => 0.5);
+  assert.ok(headerBackoff >= 8_000 && headerBackoff <= 9_000);
+
+  const rl = qm.recordUpstreamRateLimit('gemini-3.5-flash-lite', { retryAfterMs: 10_000 });
+  assert.equal(rl.cooldownMs, 10_000);
+
+  now += 5_000;
+  assert.equal(
+    qm.validateAndReserveModel({ modelId: 'gemini-3.5-flash-lite', estimatedInputTokens: 100 }).ok,
+    false,
+  );
+  // Sibling 3.1 Flash Lite is completely unaffected
+  assert.equal(
+    qm.validateAndReserveModel({ modelId: 'gemini-3.1-flash-lite', estimatedInputTokens: 100 }).ok,
+    true,
+  );
+
+  // Full snapshot exposes all 7 models in pool
+  const snap = qm.getQuotaSnapshot('gemini');
+  assert.equal(Object.keys(snap.models).length, GEMINI_MODEL_POOL.length);
+  assert.equal(snap.models['gemini-3-flash-preview'].enabled, false);
+  assert.equal(snap.models['gemini-3.5-flash-lite'].cooldownActive, true);
+  assert.equal(snap.models['gemini-3.1-flash-lite'].rpmUsed, 1);
+});
+
+test('CustomProviderLimiter is independent from Gemini multi-model quota caps', () => {
+  const now = Date.UTC(2026, 6, 15, 22, 0, 0);
+  const customLimiter = new CustomProviderLimiter({ maxConcurrent: 2, now: () => now });
+  const geminiQuota = new GeminiQuotaManager({ env: {}, now: () => now });
+
+  const slot1 = customLimiter.tryAcquire('api.example-llm.com');
+  const slot2 = customLimiter.tryAcquire('api.example-llm.com');
+  const slot3 = customLimiter.tryAcquire('api.example-llm.com');
+  assert.equal(slot1.ok, true);
+  assert.equal(slot2.ok, true);
+  assert.equal(slot3.ok, false);
+
+  slot1.release?.();
+  const slot4 = customLimiter.tryAcquire('api.example-llm.com');
+  assert.equal(slot4.ok, true);
+  slot2.release?.();
+  slot4.release?.();
+
+  const status = geminiQuota.getQuotaSnapshot('custom');
+  for (const metrics of Object.values(status.models)) {
+    assert.equal(metrics.rpmUsed, 0);
+    assert.equal(metrics.rpdUsed, 0);
+  }
+});
+
+/* -------------------------------------------------------------------------- */
+/* 3. URL Safety, Credential Vault & Express API Route Security Tests         */
+/* -------------------------------------------------------------------------- */
+
+test('validateCustomBaseUrlSyntax and assertSafeCustomBaseUrl reject unsafe, non-HTTPS, and internal endpoints', async () => {
+  const unsafeUrls = [
+    'http://api.provider.example/v1',
+    'https://localhost:8080/v1',
+    'https://127.0.0.1/v1',
+    'https://10.0.0.5/v1',
+    'https://172.16.0.1/v1',
+    'https://192.168.1.10/v1',
+    'https://169.254.169.254/latest/meta-data',
+    'https://[::1]/v1',
+    'https://[::ffff:127.0.0.1]/v1',
+    'https://user:pass@api.example.com/v1',
+    'https://service.internal/v1',
+    'javascript:alert(1)',
+    'not-a-url',
+  ];
+
+  for (const bad of unsafeUrls) {
+    const res = validateCustomBaseUrlSyntax(bad);
+    assert.equal(res.valid, false, `Expected "${bad}" to be rejected`);
+  }
+
+  const good = validateCustomBaseUrlSyntax('https://openrouter.ai/api/v1/');
+  assert.equal(good.valid, true);
+  assert.equal(good.normalizedBaseUrl, 'https://openrouter.ai/api/v1');
+  assert.equal(
+    buildCustomProviderEndpoint(good.normalizedBaseUrl!, '/models'),
+    'https://openrouter.ai/api/v1/models',
+  );
+
+  await assert.rejects(
+    () =>
+      assertSafeCustomBaseUrl('https://rebind.example.com/v1', async () => [
+        { address: '10.1.2.3', family: 4 },
+      ]),
+    /private or internal/i,
+  );
+
+  const dnsAllowed = await assertSafeCustomBaseUrl('https://public-llm.example.com/v1', async () => [
+    { address: '93.184.216.34', family: 4 },
+  ]);
+  assert.equal(dnsAllowed.normalizedBaseUrl, 'https://public-llm.example.com/v1');
+  assert.equal(dnsAllowed.hostname, 'public-llm.example.com');
+});
+
+test('ServerCredentialVault never exposes plaintext keys and redactSecrets strips credentials', () => {
+  const vault = new ServerCredentialVault();
+  const fakeGeminiKey = 'AIzaSyTestSecretKey1234567890abcdef';
+  const fakeCustomKey = 'sk-proj-superSecretToken987654321';
+
+  const state = vault.updateSession('a'.repeat(64), {
+    provider: 'custom',
+    geminiApiKey: fakeGeminiKey,
+    customApiKey: fakeCustomKey,
+    customBaseUrl: 'https://api.example.com/v1',
+    customModel: 'llama-3.3',
+  });
+
+  const snap = vault.toSafeSnapshot(state, {});
+  const serialized = JSON.stringify(snap);
+  assert.equal(snap.gemini.hasUserKey, true);
+  assert.equal(snap.custom.hasApiKey, true);
+  assert.ok(!serialized.includes('AIza'));
+  assert.ok(!serialized.includes('sk-proj'));
+
+  const rawError = `Upstream auth failed for Bearer ${fakeCustomKey} and key=${fakeGeminiKey}`;
+  const scrubbed = redactSecrets(rawError, [fakeGeminiKey, fakeCustomKey]);
+  assert.ok(!scrubbed.includes(fakeGeminiKey));
+  assert.ok(!scrubbed.includes(fakeCustomKey));
+  assert.ok(scrubbed.includes('[REDACTED'));
+});
+
+test('Express /api/ai routes enforce CSRF, HttpOnly cookies, secret isolation, and server-side model allowlist rejection', async () => {
+  const app = express();
+  app.use(express.json());
+  const { router } = createAIApiRouter();
+  app.use('/api/ai', router);
+
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const addr = server.address();
+  assert.ok(addr && typeof addr !== 'string');
+  const base = `http://127.0.0.1:${addr.port}`;
+
+  try {
+    // 1. CSRF rejection
+    const csrfRes = await fetch(`${base}/api/ai/config`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider: 'gemini', geminiApiKey: 'AIzaSyFakeKey1234567890' }),
+    });
+    assert.equal(csrfRes.status, 403);
+
+    // 2. Saving key sets HttpOnly cookie & never echoes key
+    const secretKey = 'AIzaSyVeryPrivateUserKey1234567890';
+    const saveRes = await fetch(`${base}/api/ai/config`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Meridian-AI-Request': '1',
+      },
+      body: JSON.stringify({ provider: 'gemini', geminiApiKey: secretKey }),
+    });
+    assert.equal(saveRes.status, 200);
+    const setCookie = saveRes.headers.get('set-cookie') ?? '';
+    assert.match(setCookie, /meridian_ai_sid=/);
+    assert.match(setCookie, /HttpOnly/i);
+    assert.equal(saveRes.headers.get('cache-control'), 'no-store');
+
+    const saveText = await saveRes.text();
+    assert.ok(!saveText.includes(secretKey));
+    const cookieHeader = setCookie.split(';')[0];
+
+    // 3. Unauthorized/disabled model ID sent to /api/ai/generate is rejected cleanly with 404 MODEL_UNAVAILABLE
+    const badModelRes = await fetch(`${base}/api/ai/generate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Meridian-AI-Request': '1',
+        Cookie: cookieHeader,
+      },
+      body: JSON.stringify({
+        capabilityId: 'short_summary',
+        prompt: 'hello',
+        selectedModel: 'gemini-3-flash-preview',
+      }),
+    });
+    assert.equal(badModelRes.status, 404);
+    const badModelJson = await badModelRes.json();
+    assert.equal(badModelJson.code, 'MODEL_UNAVAILABLE');
+
+    // 4. /api/ai/quota exposes all 7 configured models
+    const quotaRes = await fetch(`${base}/api/ai/quota`, {
+      headers: { Cookie: cookieHeader },
+    });
+    assert.equal(quotaRes.status, 200);
+    const quotaJson = await quotaRes.json();
+    assert.equal(Object.keys(quotaJson.models).length, GEMINI_MODEL_POOL.length);
+    assert.equal(quotaJson.models['gemini-3-flash-preview'].enabled, false);
+
+    // 5. Invalid custom provider URL rejected with 400 INVALID_ENDPOINT
+    const badUrlRes = await fetch(`${base}/api/ai/config`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Meridian-AI-Request': '1',
+        Cookie: cookieHeader,
+      },
+      body: JSON.stringify({
+        provider: 'custom',
+        customBaseUrl: 'http://127.0.0.1:11434/v1',
+      }),
+    });
+    assert.equal(badUrlRes.status, 400);
+    const badJson = await badUrlRes.json();
+    assert.equal(badJson.code, 'INVALID_ENDPOINT');
+
+    // 6. Clearing key succeeds
+    const clearRes = await fetch(`${base}/api/ai/config/key?provider=gemini`, {
+      method: 'DELETE',
+      headers: {
+        'X-Meridian-AI-Request': '1',
+        Cookie: cookieHeader,
+      },
+    });
+    assert.equal(clearRes.status, 200);
+    const clearJson = await clearRes.json();
+    assert.equal(clearJson.gemini.hasUserKey, false);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+/* -------------------------------------------------------------------------- */
+/* 4. Just-In-Time Permissions & Provider-Scoped Disclosure Tests             */
+/* -------------------------------------------------------------------------- */
+
+test('third-party AI disclosure consent is remembered per provider and purpose, and re-prompts on provider switch', () => {
+  const gemini = { provider: 'gemini' as const };
+  const customA = { provider: 'custom' as const, customBaseUrl: 'https://openrouter.ai/api/v1' };
+  const customB = { provider: 'custom' as const, customBaseUrl: 'https://api.together.xyz/v1' };
+
+  assert.equal(buildProviderIdentityKey(gemini), 'gemini:google');
+  assert.equal(buildProviderIdentityKey(customA), 'custom:openrouter.ai');
+  assert.equal(buildProviderIdentityKey(customB), 'custom:api.together.xyz');
+
+  assert.equal(hasValidDisclosureConsent(undefined, gemini, 'image_analysis'), false);
+  const afterGemini = recordDisclosureConsent(undefined, gemini, 'image_analysis', '2026-11-27T12:00:00Z');
+  assert.equal(hasValidDisclosureConsent(afterGemini, gemini, 'image_analysis'), true);
+  assert.equal(hasValidDisclosureConsent(afterGemini, gemini, 'audio_analysis'), false);
+  assert.equal(hasValidDisclosureConsent(afterGemini, customA, 'image_analysis'), false);
+
+  const afterCustomA = recordDisclosureConsent(afterGemini, customA, 'image_analysis', '2026-11-27T12:05:00Z');
+  assert.equal(hasValidDisclosureConsent(afterCustomA, customA, 'image_analysis'), true);
+  assert.equal(hasValidDisclosureConsent(afterCustomA, customB, 'image_analysis'), false);
+
+  const geminiCopy = getThirdPartyDisclosureCopy(gemini, 'image_analysis');
+  assert.match(geminiCopy.body, /Google Gemini/);
+  const customCopy = getThirdPartyDisclosureCopy(customA, 'image_analysis');
+  assert.match(customCopy.body, /openrouter\.ai/);
+
+  // coach_conversation disclosure covers message content, context, uploads, and remote Google AI processing
+  assert.equal(hasValidDisclosureConsent(afterGemini, gemini, 'coach_conversation'), false);
+  const coachCopy = getThirdPartyDisclosureCopy(gemini, 'coach_conversation');
+  assert.match(coachCopy.body, /message content/i);
+  assert.match(coachCopy.body, /goals, habits, or records/i);
+  assert.match(coachCopy.body, /Google's AI services/i);
+  const afterCoach = recordDisclosureConsent(afterGemini, gemini, 'coach_conversation', '2026-11-27T12:10:00Z');
+  assert.equal(hasValidDisclosureConsent(afterCoach, gemini, 'coach_conversation'), true);
+  assert.equal(hasValidDisclosureConsent(afterCoach, customA, 'coach_conversation'), false);
+});
+
+/* -------------------------------------------------------------------------- */
+/* 5. Official Gemini Decisions API (v1beta, gemini-decision-1) Tests         */
+/* -------------------------------------------------------------------------- */
+
+import {
+  GEMINI_DECISION_API_VERSION,
+  GEMINI_DECISION_MODEL_ID,
+} from '../../config/aiGovernanceConfig';
+import {
+  COACH_DECISION_QUESTIONS,
+  ServerAIProviderPipeline,
+  validateAndNormalizeDecisionResponse,
+  type DecisionsClientLike,
+} from './providerPipeline';
+
+function createValidMockDecisionsRawResult(overrides: Record<string, unknown> = {}) {
+  return {
+    answers: {
+      intent: {
+        type: 'choice',
+        choice: 'goal_planning',
+        confidence: 0.91,
+        probabilities: { goal_planning: 0.91, habit_assistance: 0.06, other: 0.03 },
+      },
+      complexity: {
+        type: 'score',
+        score: 1.65,
+        confidence: 0.87,
+        legend: { '0': 'Simple', '1': 'Standard', '2': 'Complex' },
+        probabilities: { '0': 0.03, '1': 0.29, '2': 0.68 },
+      },
+      response_style: {
+        type: 'choice',
+        choice: 'multi_step_plan',
+        confidence: 0.88,
+        probabilities: { multi_step_plan: 0.88, structured_explanation: 0.12 },
+      },
+      capability_tier: {
+        type: 'choice',
+        choice: 'strong_reasoning',
+        confidence: 0.86,
+        probabilities: { strong_reasoning: 0.86, flash_preferred: 0.12, lite_sufficient: 0.02 },
+      },
+      needs_history: { type: 'noul', noul: 0.82, confidence: 0.82 },
+      needs_goals_habits: { type: 'noul', noul: 0.95, confidence: 0.95 },
+      needs_records: { type: 'noul', noul: 0.71, confidence: 0.71 },
+      needs_retrieval: { type: 'noul', noul: 0.24, confidence: 0.76 },
+    },
+    usageMetadata: { promptTokenCount: 184 },
+    ...overrides,
+  };
+}
+
+test('ServerAIProviderPipeline sends a single batched Decisions API request (choice, score, noul) using gemini-decision-1 and validates responses strictly', async () => {
+  const capturedPayloads: Array<Record<string, unknown>> = [];
+  const mockDecisionsClient: DecisionsClientLike = {
+    decisions: {
+      async create(payload) {
+        capturedPayloads.push(payload);
+        return createValidMockDecisionsRawResult();
+      },
+    },
+  };
+
+  const qm = new GeminiQuotaManager({ env: {} });
+  const pipeline = new ServerAIProviderPipeline(qm, new CustomProviderLimiter(), {
+    createDecisionsClient: () => mockDecisionsClient,
+  });
+
+  const startNs = process.hrtime.bigint();
+  const res = await pipeline.classifyCoachMessage({
+    session: {
+      provider: 'gemini',
+      customBaseUrl: '',
+      customModel: '',
+      discoveredModels: [],
+      updatedAt: Date.now(),
+    },
+    geminiApiKey: 'AIzaSyFakeUnitTestKey123456',
+    request: {
+      currentMessage: 'Help me restructure my goals into a 3-week milestone plan.',
+      compactHistory: [{ role: 'user', summary: 'Want to focus better' }],
+      contextOverview: {
+        hasGoals: true,
+        hasHabits: true,
+        hasTasks: true,
+        hasReflections: false,
+        hasWorkouts: false,
+        hasNutrition: false,
+        focusAreas: ['Deep Focus'],
+      },
+    },
+  });
+  const elapsedMs = Number(process.hrtime.bigint() - startNs) / 1_000_000;
+
+  assert.equal(GEMINI_DECISION_API_VERSION, 'v1beta');
+  assert.equal(capturedPayloads.length, 1, 'Must combine all classification dimensions into ONE Decisions API request');
+  assert.equal(capturedPayloads[0].model, GEMINI_DECISION_MODEL_ID);
+  assert.deepEqual(
+    Object.keys(capturedPayloads[0].questions as Record<string, unknown>).sort(),
+    Object.keys(COACH_DECISION_QUESTIONS).sort(),
+  );
+
+  assert.equal(res.modelId, 'gemini-decision-1');
+  assert.equal(res.intent.category, 'goal_planning');
+  assert.equal(res.complexity.level, 'complex');
+  assert.equal(res.responseRequirement.style, 'multi_step_plan');
+  assert.equal(res.modelCapability.tier, 'strong_reasoning');
+  assert.equal(res.contextRequirements.needsGoalsAndHabits.value, true);
+  assert.equal(res.contextRequirements.needsAdditionalRetrieval.value, false);
+  assert.equal(res.usage.actualInputTokens, 184);
+  assert.equal(res.usage.totalOutputTokens, 0);
+  assert.ok(elapsedMs >= 0 && elapsedMs < 200);
+
+  // Verify independent Decision 1 quota updated WITHOUT touching generative models
+  const snap = qm.getQuotaSnapshot('gemini');
+  assert.equal(snap.decisionModel?.rpdUsed, 1);
+  assert.equal(snap.decisionModel?.dailyActualInputTokens, 184);
+  for (const m of Object.values(snap.models)) {
+    assert.equal(m.rpdUsed, 0);
+  }
+
+  // Strict validation rejects malformed probability sums, missing answers, and out-of-range scores
+  assert.throws(
+    () => validateAndNormalizeDecisionResponse({}, 100, 10),
+    (err: unknown) => err instanceof Error && 'code' in err && (err as { code: string }).code === 'INVALID_RESPONSE',
+  );
+  assert.throws(
+    () =>
+      validateAndNormalizeDecisionResponse(
+        createValidMockDecisionsRawResult({
+          answers: {
+            ...createValidMockDecisionsRawResult().answers,
+            intent: {
+              type: 'choice',
+              choice: 'goal_planning',
+              confidence: 0.9,
+              probabilities: { goal_planning: 0.4, other: 0.1 }, // sums to 0.5, invalid
+            },
+          },
+        }),
+        100,
+        10,
+      ),
+    (err: unknown) => err instanceof Error && 'code' in err && (err as { code: string }).code === 'INVALID_RESPONSE',
+  );
+});
+
+test('Express POST /api/ai/decision enforces CSRF, validates payloads, handles Decision 1 timeouts (504) & malformed outputs (502), and returns mocked Decisions API results cleanly', async () => {
+  let behavior: 'valid' | 'timeout' | 'malformed' = 'valid';
+
+  const app = express();
+  app.use(express.json());
+  const { router } = createAIApiRouter({
+    quotaManager: new GeminiQuotaManager({
+      env: { MERIDIAN_DECISION_TIMEOUT_MS: '40' },
+    }),
+    createDecisionsClient: () => ({
+      decisions: {
+        async create() {
+          if (behavior === 'timeout') {
+            await new Promise((r) => setTimeout(r, 120));
+            return createValidMockDecisionsRawResult();
+          }
+          if (behavior === 'malformed') {
+            return { prompt_feedback: { blocked: true } }; // omitted answers
+          }
+          return createValidMockDecisionsRawResult();
+        },
+      },
+    }),
+  });
+  app.use('/api/ai', router);
+
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const addr = server.address();
+  assert.ok(addr && typeof addr !== 'string');
+  const base = `http://127.0.0.1:${addr.port}`;
+
+  try {
+    // Save session key
+    const cfgRes = await fetch(`${base}/api/ai/config`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1' },
+      body: JSON.stringify({ provider: 'gemini', geminiApiKey: 'AIzaSyDecisionRouteTest123456' }),
+    });
+    const cookie = (cfgRes.headers.get('set-cookie') ?? '').split(';')[0];
+
+    // 1. Valid Decision 1 request
+    const t0 = performance.now();
+    const okRes = await fetch(`${base}/api/ai/decision`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1', Cookie: cookie },
+      body: JSON.stringify({
+        currentMessage: 'Plan my weekly milestones',
+        compactHistory: [],
+        contextOverview: {
+          hasGoals: true,
+          hasHabits: true,
+          hasTasks: false,
+          hasReflections: false,
+          hasWorkouts: false,
+          hasNutrition: false,
+          focusAreas: ['Deep Focus'],
+        },
+      }),
+    });
+    const routeRoundtripMs = performance.now() - t0;
+    assert.equal(okRes.status, 200);
+    const okJson = await okRes.json();
+    assert.equal(okJson.modelId, 'gemini-decision-1');
+    assert.equal(okJson.intent.category, 'goal_planning');
+    assert.ok(routeRoundtripMs >= 0);
+
+    // 2. Malformed upstream Decisions API response -> 502 INVALID_RESPONSE (never fabricated!)
+    behavior = 'malformed';
+    const malRes = await fetch(`${base}/api/ai/decision`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1', Cookie: cookie },
+      body: JSON.stringify({ currentMessage: 'Test malformed' }),
+    });
+    assert.equal(malRes.status, 502);
+    const malJson = await malRes.json();
+    assert.equal(malJson.code, 'INVALID_RESPONSE');
+
+    // 3. Timeout -> 504 TIMEOUT
+    behavior = 'timeout';
+    const toRes = await fetch(`${base}/api/ai/decision`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1', Cookie: cookie },
+      body: JSON.stringify({ currentMessage: 'Test timeout' }),
+    });
+    assert.equal(toRes.status, 504);
+    const toJson = await toRes.json();
+    assert.equal(toJson.code, 'TIMEOUT');
+
+    // 4. Empty message -> 400 INVALID_INPUT
+    const badInputRes = await fetch(`${base}/api/ai/decision`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1', Cookie: cookie },
+      body: JSON.stringify({ currentMessage: '   ' }),
+    });
+    assert.equal(badInputRes.status, 400);
+
+    // 5. /api/ai/quota includes independent decisionModel telemetry while keeping models strictly generative
+    const quotaRes = await fetch(`${base}/api/ai/quota`, { headers: { Cookie: cookie } });
+    assert.equal(quotaRes.status, 200);
+    const quotaJson = await quotaRes.json();
+    assert.equal(Object.keys(quotaJson.models).length, GEMINI_MODEL_POOL.length);
+    assert.equal(quotaJson.decisionModel.modelId, 'gemini-decision-1');
+    assert.ok(quotaJson.decisionModel.rpdUsed >= 1);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+

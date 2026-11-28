@@ -1,0 +1,598 @@
+import React, { useEffect, useId, useRef } from 'react';
+import { AlertTriangle, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import type { AdPlacementId, AdProviderAdapter } from '../../domain/adContracts';
+import { CornerBrackets } from './hud';
+import { DIALOG_VARIANTS, MOTION_TRANSITIONS, useReducedMotionSafe } from './motion';
+import { playInterfaceSound } from './sound';
+
+/* -------------------------------------------------------------------------- */
+/* Button                                                                     */
+/* -------------------------------------------------------------------------- */
+export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+export const Button: React.FC<ButtonProps> = ({
+  variant = 'primary',
+  size = 'md',
+  className = '',
+  type = 'button',
+  onClick,
+  children,
+  ...rest
+}) => {
+  const base =
+    'inline-flex items-center justify-center gap-2 font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.985] select-none';
+  const variants: Record<NonNullable<ButtonProps['variant']>, string> = {
+    primary:
+      'chamfer-sm bg-[var(--accent-primary)] text-[var(--accent-ink)] font-semibold border border-[var(--accent-primary)] hover:bg-[var(--accent-hover)] shadow-[var(--shadow-subtle)]',
+    secondary:
+      'chamfer-xs bg-[var(--surface-elevated)] text-[var(--ink-primary)] border border-[var(--border-strong)] hud-interactive',
+    ghost:
+      'chamfer-xs bg-transparent text-[var(--ink-secondary)] border border-transparent hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] hover:border-[var(--border-subtle)]',
+    danger:
+      'chamfer-sm bg-[var(--state-danger)] text-white font-semibold border border-[var(--state-danger)] hover:opacity-90',
+  };
+  const sizes: Record<NonNullable<ButtonProps['size']>, string> = {
+    sm: 'text-xs px-3 py-1.5 min-h-[34px] tracking-[0.02em]',
+    md: 'text-sm px-4 py-2 min-h-[40px] tracking-[0.01em]',
+    lg: 'text-sm px-5 py-2.5 min-h-[44px] tracking-[0.02em]',
+  };
+
+  const handleClick: React.MouseEventHandler<HTMLButtonElement> = (e) => {
+    if (variant === 'primary') {
+      playInterfaceSound('confirm');
+    }
+    onClick?.(e);
+  };
+
+  return (
+    <button
+      type={type}
+      onClick={handleClick}
+      className={`${base} ${variants[variant]} ${sizes[size]} ${className}`}
+      {...rest}
+    >
+      {children}
+    </button>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* Inputs & Select                                                            */
+/* -------------------------------------------------------------------------- */
+export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
+  label?: string;
+  error?: string;
+  hint?: string;
+}
+
+export const Input: React.FC<InputProps> = ({ label, error, hint, id, className = '', ...rest }) => {
+  const autoId = useId();
+  const inputId = id || (label ? `field-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${autoId}` : undefined);
+  return (
+    <div className="flex flex-col gap-1.5">
+      {label && (
+        <label htmlFor={inputId} className="text-xs font-mono tracking-[0.08em] uppercase text-[var(--ink-secondary)]">
+          {label}
+        </label>
+      )}
+      <input
+        id={inputId}
+        className={`w-full chamfer-xs border bg-[var(--surface-elevated)] px-3.5 py-2 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors min-h-[42px] focus:outline-none ${
+          error
+            ? 'border-[var(--state-danger)]'
+            : 'border-[var(--border-strong)] focus:border-[var(--accent-primary)] focus:bg-[var(--surface-hover)]'
+        } ${className}`}
+        {...rest}
+      />
+      {error && (
+        <p role="alert" className="text-xs text-[var(--state-danger)]">
+          {error}
+        </p>
+      )}
+      {hint && !error && <p className="text-xs text-[var(--ink-muted)]">{hint}</p>}
+    </div>
+  );
+};
+
+export interface TextAreaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
+  label?: string;
+  error?: string;
+}
+
+export const TextArea: React.FC<TextAreaProps> = ({ label, error, id, className = '', ...rest }) => {
+  const autoId = useId();
+  const inputId = id || (label ? `textarea-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${autoId}` : undefined);
+  return (
+    <div className="flex flex-col gap-1.5">
+      {label && (
+        <label htmlFor={inputId} className="text-xs font-mono tracking-[0.08em] uppercase text-[var(--ink-secondary)]">
+          {label}
+        </label>
+      )}
+      <textarea
+        id={inputId}
+        className={`w-full chamfer-xs border bg-[var(--surface-elevated)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors focus:outline-none ${
+          error
+            ? 'border-[var(--state-danger)]'
+            : 'border-[var(--border-strong)] focus:border-[var(--accent-primary)] focus:bg-[var(--surface-hover)]'
+        } ${className}`}
+        {...rest}
+      />
+      {error && (
+        <p role="alert" className="text-xs text-[var(--state-danger)]">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+};
+
+export interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
+  label?: string;
+  options: Array<{ value: string; label: string }>;
+}
+
+export const Select: React.FC<SelectProps> = ({ label, options, id, className = '', ...rest }) => {
+  const autoId = useId();
+  const selectId = id || (label ? `select-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${autoId}` : undefined);
+  return (
+    <div className="flex flex-col gap-1.5">
+      {label && (
+        <label htmlFor={selectId} className="text-xs font-mono tracking-[0.08em] uppercase text-[var(--ink-secondary)]">
+          {label}
+        </label>
+      )}
+      <select
+        id={selectId}
+        className={`w-full chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 py-2 text-sm text-[var(--ink-primary)] min-h-[42px] focus:outline-none focus:border-[var(--accent-primary)] ${className}`}
+        {...rest}
+      >
+        {options.map((opt) => (
+          <option key={opt.value} value={opt.value}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* Accessible Chamfered Dialog                                                */
+/* -------------------------------------------------------------------------- */
+export interface DialogProps {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  description?: string;
+  children: React.ReactNode;
+  maxWidthClass?: string;
+}
+
+export const Dialog: React.FC<DialogProps> = ({
+  open,
+  onClose,
+  title,
+  description,
+  children,
+  maxWidthClass = 'max-w-lg',
+}) => {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
+  const reducedMotion = useReducedMotionSafe();
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    closeRef.current?.focus();
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          key="meridian-dialog-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={reducedMotion ? { duration: 0 } : MOTION_TRANSITIONS.fast}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-[4px] p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onClose();
+          }}
+        >
+          <motion.div
+            variants={reducedMotion ? undefined : DIALOG_VARIANTS}
+            initial={reducedMotion ? undefined : 'hidden'}
+            animate={reducedMotion ? undefined : 'visible'}
+            exit={reducedMotion ? undefined : 'exit'}
+            className={`relative w-full ${maxWidthClass} max-h-[90vh] overflow-y-auto overscroll-contain hud-surface chamfer-md p-6 shadow-[var(--shadow-elevated)]`}
+          >
+            <CornerBrackets />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-0 left-0 right-4 h-[1.5px]"
+              style={{
+                background: 'linear-gradient(90deg, var(--accent-primary) 0%, transparent 72%)',
+                opacity: 0.78,
+              }}
+            />
+            <div className="flex items-start justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">
+              <div className="min-w-0">
+                <h2 id={titleId} className="font-display text-lg sm:text-xl font-semibold tracking-tight text-[var(--ink-primary)]">
+                  {title}
+                </h2>
+                {description && <p className="mt-1 text-sm text-[var(--ink-secondary)]">{description}</p>}
+              </div>
+              <button
+                ref={closeRef}
+                type="button"
+                onClick={onClose}
+                aria-label="Close dialog"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center chamfer-xs border border-transparent text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="pt-5">{children}</div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* Segmented Tabs                                                             */
+/* -------------------------------------------------------------------------- */
+export interface TabItem<T extends string> {
+  id: T;
+  label: string;
+}
+
+export function SegmentedTabs<T extends string>({
+  items,
+  active,
+  onChange,
+  ariaLabel = 'View selector',
+}: {
+  items: TabItem<T>[];
+  active: T;
+  onChange: (id: T) => void;
+  ariaLabel?: string;
+}) {
+  const groupId = useId();
+  const reducedMotion = useReducedMotionSafe();
+
+  return (
+    <div
+      role="tablist"
+      aria-label={ariaLabel}
+      className="inline-flex items-center gap-1 chamfer-sm bg-[var(--surface-subtle)] p-1 border border-[var(--border-subtle)] max-w-full overflow-x-auto"
+    >
+      {items.map((item) => {
+        const isSelected = item.id === active;
+        return (
+          <button
+            key={item.id}
+            role="tab"
+            type="button"
+            aria-selected={isSelected}
+            onClick={() => {
+              if (!isSelected) playInterfaceSound('toggle');
+              onChange(item.id);
+            }}
+            className={`relative px-3 py-1.5 text-xs font-mono tracking-[0.06em] uppercase chamfer-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[34px] ${
+              isSelected
+                ? 'text-[var(--ink-primary)] font-semibold'
+                : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+            }`}
+          >
+            {isSelected && (
+              <motion.span
+                layoutId={`seg-tab-${groupId}`}
+                transition={reducedMotion ? { duration: 0 } : MOTION_TRANSITIONS.fast}
+                className="absolute inset-0 chamfer-xs bg-[var(--surface-elevated)] border border-[var(--accent-primary)]/50 shadow-[var(--shadow-subtle)]"
+                aria-hidden="true"
+              />
+            )}
+            <span className="relative z-10">{item.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Page & Section Headers                                                     */
+/* -------------------------------------------------------------------------- */
+export const PageHeader: React.FC<{
+  title: string;
+  subtitle?: string;
+  kicker?: string;
+  actions?: React.ReactNode;
+}> = ({ title, subtitle, kicker, actions }) => {
+  const reducedMotion = useReducedMotionSafe();
+  const words = title.split(/\s+/).filter(Boolean);
+
+  return (
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between pb-5 border-b border-[var(--border-subtle)]">
+      <div className="min-w-0">
+        {kicker && (
+          <div className="flex items-center gap-2 mb-1.5">
+            <span
+              aria-hidden="true"
+              className="w-1.5 h-3.5 bg-[var(--accent-primary)] shrink-0"
+              style={{ clipPath: 'polygon(0 0, 100% 18%, 100% 82%, 0 100%)' }}
+            />
+            <p className="text-[11px] font-mono tracking-[0.14em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+              {kicker}
+            </p>
+          </div>
+        )}
+        <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--ink-primary)]">
+          {reducedMotion ? (
+            title
+          ) : (
+            words.map((word, index) => (
+              <motion.span
+                key={`${title}-${index}`}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: 0.22,
+                  delay: index * 0.075,
+                  ease: [0.16, 1, 0.3, 1],
+                }}
+                className="inline-block mr-[0.28em] last:mr-0"
+              >
+                {word}
+              </motion.span>
+            ))
+          )}
+        </h1>
+        {subtitle && <p className="mt-1.5 text-sm text-[var(--ink-secondary)] max-w-2xl">{subtitle}</p>}
+      </div>
+      {actions && <div className="flex items-center gap-2.5 flex-wrap shrink-0">{actions}</div>}
+    </div>
+  );
+};
+
+export const SectionHeader: React.FC<{
+  title: string;
+  subtitle?: string;
+  action?: React.ReactNode;
+}> = ({ title, subtitle, action }) => (
+  <div className="flex items-baseline justify-between gap-4 mb-4">
+    <div className="min-w-0">
+      <div className="flex items-center gap-2">
+        <span
+          aria-hidden="true"
+          className="w-2 h-2 bg-[var(--accent-primary)] shrink-0 rotate-45"
+        />
+        <h2 className="font-display text-base sm:text-lg font-semibold tracking-tight text-[var(--ink-primary)]">
+          {title}
+        </h2>
+      </div>
+      {subtitle && <p className="text-xs text-[var(--ink-muted)] mt-1">{subtitle}</p>}
+    </div>
+    {action && <div className="shrink-0">{action}</div>}
+  </div>
+);
+
+/* -------------------------------------------------------------------------- */
+/* Precision Calibrated SVG Progress Ring                                     */
+/* -------------------------------------------------------------------------- */
+export const ProgressRing: React.FC<{
+  percent: number;
+  size?: number;
+  strokeWidth?: number;
+  label?: string;
+  color?: string;
+}> = ({ percent, size = 64, strokeWidth = 5, label, color = 'var(--accent-primary)' }) => {
+  const clamped = Math.max(0, Math.min(100, percent));
+  const r = (size - strokeWidth - 4) / 2;
+  const circumference = 2 * Math.PI * r;
+  const offset = circumference - (clamped / 100) * circumference;
+
+  return (
+    <div className="relative inline-flex items-center justify-center shrink-0" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r + 2}
+          fill="none"
+          stroke="var(--border-subtle)"
+          strokeWidth="1"
+          strokeDasharray="3 4"
+        />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke="var(--surface-subtle)"
+          strokeWidth={strokeWidth}
+        />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth={strokeWidth}
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          className="transition-all duration-500 ease-out"
+        />
+      </svg>
+      <span className="absolute text-xs font-mono font-semibold tabular-nums text-[var(--ink-primary)]">
+        {label ?? `${Math.round(clamped)}%`}
+      </span>
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* Empty, Error, Loading Skeleton States                                      */
+/* -------------------------------------------------------------------------- */
+export const EmptyState: React.FC<{
+  icon?: React.ReactNode;
+  title: string;
+  description: string;
+  action?: React.ReactNode;
+}> = ({ icon, title, description, action }) => (
+  <div className="relative flex flex-col items-center justify-center text-center py-12 px-6 hud-surface chamfer-md border-dashed">
+    <CornerBrackets size={8} />
+    {icon && <div className="mb-3 text-[var(--accent-primary)]">{icon}</div>}
+    <h3 className="font-display text-base font-semibold text-[var(--ink-primary)]">{title}</h3>
+    <p className="mt-1.5 text-sm text-[var(--ink-secondary)] max-w-md">{description}</p>
+    {action && <div className="mt-5">{action}</div>}
+  </div>
+);
+
+export const ErrorState: React.FC<{
+  title?: string;
+  message: string;
+  onRetry?: () => void;
+}> = ({ title = 'Something went wrong', message, onRetry }) => (
+  <div
+    role="alert"
+    className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 chamfer-sm border border-[var(--state-danger)] bg-[var(--state-danger-soft)]"
+  >
+    <div className="flex items-start gap-3">
+      <AlertTriangle className="w-5 h-5 text-[var(--state-danger)] shrink-0 mt-0.5" />
+      <div>
+        <p className="text-sm font-semibold text-[var(--ink-primary)]">{title}</p>
+        <p className="text-xs text-[var(--ink-secondary)] mt-0.5">{message}</p>
+      </div>
+    </div>
+    {onRetry && (
+      <Button variant="secondary" size="sm" onClick={onRetry}>
+        Try again
+      </Button>
+    )}
+  </div>
+);
+
+export const SkeletonBlock: React.FC<{ className?: string }> = ({ className = 'h-20 w-full' }) => (
+  <div className={`animate-pulse chamfer-sm bg-[var(--surface-subtle)] border border-[var(--border-subtle)] ${className}`} />
+);
+
+/* -------------------------------------------------------------------------- */
+/* Safe Markdown Renderer (Zero dangerouslySetInnerHTML)                      */
+/* -------------------------------------------------------------------------- */
+function renderInlineFormatting(text: string): React.ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return (
+        <strong key={idx} className="font-semibold text-[var(--ink-primary)]">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('`') && part.endsWith('`')) {
+      return (
+        <code key={idx} className="font-mono text-xs px-1.5 py-0.5 border border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+export const MarkdownView: React.FC<{ content: string; className?: string }> = ({ content, className = '' }) => {
+  const lines = content.split('\n');
+  const blocks: React.ReactNode[] = [];
+  let listItems: string[] = [];
+
+  const flushList = (keyPrefix: number) => {
+    if (listItems.length > 0) {
+      blocks.push(
+        <ul key={`ul-${keyPrefix}`} className="list-disc pl-5 space-y-1.5 my-2">
+          {listItems.map((item, idx) => (
+            <li key={idx} className="text-sm leading-relaxed text-[var(--ink-primary)]">
+              {renderInlineFormatting(item)}
+            </li>
+          ))}
+        </ul>,
+      );
+      listItems = [];
+    }
+  };
+
+  lines.forEach((rawLine, idx) => {
+    const line = rawLine.trim();
+    if (!line) {
+      flushList(idx);
+      return;
+    }
+    if (line.startsWith('### ')) {
+      flushList(idx);
+      blocks.push(
+        <h4 key={`h4-${idx}`} className="font-display text-sm font-semibold text-[var(--ink-primary)] mt-3 mb-1">
+          {renderInlineFormatting(line.slice(4))}
+        </h4>,
+      );
+    } else if (line.startsWith('## ')) {
+      flushList(idx);
+      blocks.push(
+        <h3 key={`h3-${idx}`} className="font-display text-base font-semibold text-[var(--ink-primary)] mt-4 mb-1.5">
+          {renderInlineFormatting(line.slice(3))}
+        </h3>,
+      );
+    } else if (/^[-*•]\s+/.test(line) || /^\d+\.\s+/.test(line)) {
+      listItems.push(line.replace(/^([-*•]|\d+\.)\s+/, ''));
+    } else {
+      flushList(idx);
+      blocks.push(
+        <p key={`p-${idx}`} className="text-sm leading-relaxed text-[var(--ink-primary)] my-1.5">
+          {renderInlineFormatting(line)}
+        </p>,
+      );
+    }
+  });
+  flushList(lines.length + 1);
+
+  return <div className={className}>{blocks}</div>;
+};
+
+/* -------------------------------------------------------------------------- */
+/* Future-Ready Isolated Ad Slot (ADS_ENABLED = false by default)             */
+/* -------------------------------------------------------------------------- */
+export const AdSlot: React.FC<{
+  placementId: AdPlacementId;
+  adapter: AdProviderAdapter;
+  developerPreview: boolean;
+}> = ({ placementId, adapter, developerPreview }) => {
+  if (!adapter.enabled && !developerPreview) {
+    return null;
+  }
+
+  const meta = adapter.getPlacement(placementId);
+  return (
+    <aside
+      aria-label={meta.label}
+      style={{ minHeight: meta.reservedHeightPx }}
+      className="mt-6 flex items-center justify-between px-4 py-3 chamfer-sm border border-dashed border-[var(--border-strong)] bg-[var(--surface-subtle)]/50 text-xs text-[var(--ink-muted)]"
+    >
+      <span>Reserved for future placement · {meta.label}</span>
+      <span className="font-mono tabular-nums">ADS_ENABLED=false</span>
+    </aside>
+  );
+};

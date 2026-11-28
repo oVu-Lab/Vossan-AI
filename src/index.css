@@ -1,0 +1,537 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ==========================================================================
+   Meridian Visual System — Holographic Command Deck × Personal OS
+   Obsidian Abyss & Architectural Blueprint Dual-Theme Tokens
+   Chamfered Geometry · Calibrated Signal Accents · Instrument Precision
+   ========================================================================== */
+:root {
+  /* Fonts (2+1 Rule: Orbitron Display, Plus Jakarta Sans UI/Prose, JetBrains Mono Telemetry) */
+  --font-display: 'Orbitron', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Light Mode — Architectural Blueprint Instrument Deck */
+  --surface-canvas: #EEF3F8;
+  --surface-elevated: #F8FAFC;
+  --surface-panel: rgba(255, 255, 255, 0.92);
+  --surface-subtle: #E2E9F2;
+  --surface-hover: #D6E1EE;
+  --surface-grid: rgba(15, 23, 42, 0.055);
+
+  /* Typography Ink */
+  --ink-primary: #09111E;
+  --ink-secondary: #334155;
+  --ink-muted: #52637A;
+
+  /* Precision Hairline Borders */
+  --border-subtle: rgba(15, 23, 42, 0.12);
+  --border-strong: rgba(15, 23, 42, 0.24);
+  --border-glow: rgba(2, 132, 199, 0.35);
+
+  /* Primary Signal Accent (Default: Meridian Glacier Cyan — 'pine' slot preserved for data compatibility) */
+  --accent-primary: #0284C7;
+  --accent-hover: #0369A1;
+  --accent-strong: #075985;
+  --accent-soft: rgba(2, 132, 199, 0.11);
+  --accent-ink: #FFFFFF;
+  --accent-glow: rgba(2, 132, 199, 0.18);
+
+  /* Meridian Domain Accents (Original Calibrated Set) */
+  --highlight-primary: #B45309;
+  --highlight-soft: rgba(180, 83, 9, 0.12);
+  --signal-emerald: #059669;
+  --signal-emerald-soft: rgba(5, 150, 105, 0.12);
+  --signal-indigo: #4F46E5;
+  --signal-indigo-soft: rgba(79, 70, 229, 0.12);
+  --signal-cobalt: #4F46E5;
+  --signal-coral: #DC2626;
+  --signal-teal: #0D9488;
+  --signal-teal-soft: rgba(13, 148, 136, 0.12);
+
+  /* Semantic Data States (Always paired with text/icon) */
+  --state-success: #059669;
+  --state-success-soft: rgba(5, 150, 105, 0.12);
+  --state-warning: #B45309;
+  --state-warning-soft: rgba(180, 83, 9, 0.12);
+  --state-danger: #DC2626;
+  --state-danger-soft: rgba(220, 38, 38, 0.12);
+
+  /* Image Outline Spec (1px neutral oklch) */
+  --image-outline: oklch(0 0 0 / 0.1);
+
+  /* Sharp / Chamfered Technical Geometry (Zero rounded corners on structural chrome) */
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --chamfer-xs: 5px;
+  --chamfer-sm: 8px;
+  --chamfer-md: 12px;
+  --chamfer-lg: 18px;
+
+  /* Elevation */
+  --shadow-subtle: 0 2px 8px rgba(9, 17, 30, 0.05);
+  --shadow-elevated: 0 14px 32px -8px rgba(9, 17, 30, 0.12);
+  --shadow-signal: 0 0 18px rgba(2, 132, 199, 0.14);
+
+  /* Z-index Scale */
+  --z-base: 1;
+  --z-sticky: 20;
+  --z-drawer: 40;
+  --z-modal: 50;
+  --z-toast: 60;
+
+  /* Mechanical Instrument Motion Tokens */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-fast: 120ms;
+  --duration-base: 210ms;
+  --duration-panel: 280ms;
+}
+
+.dark {
+  /* Obsidian Abyss Holographic Command Deck */
+  --surface-canvas: #020408;
+  --surface-elevated: #080E18;
+  --surface-panel: rgba(9, 16, 28, 0.86);
+  --surface-subtle: #0E1726;
+  --surface-hover: #152238;
+  --surface-grid: rgba(56, 189, 248, 0.055);
+
+  /* Typography Ink (High Contrast + Optical Compensation) */
+  --ink-primary: #ECF4FF;
+  --ink-secondary: #A9BDD6;
+  --ink-muted: #7088A6;
+
+  /* Precision Hairline Borders */
+  --border-subtle: rgba(148, 197, 255, 0.13);
+  --border-strong: rgba(148, 197, 255, 0.28);
+  --border-glow: rgba(34, 211, 238, 0.45);
+
+  /* Primary Signal Accent: Electric Glacier Cyan */
+  --accent-primary: #22D3EE;
+  --accent-hover: #38BDF8;
+  --accent-strong: #67E8F9;
+  --accent-soft: rgba(34, 211, 238, 0.12);
+  --accent-ink: #02131D;
+  --accent-glow: rgba(34, 211, 238, 0.28);
+
+  /* Meridian Calibrated Domain Accents */
+  --highlight-primary: #F0B429;
+  --highlight-soft: rgba(240, 180, 41, 0.14);
+  --signal-emerald: #10B981;
+  --signal-emerald-soft: rgba(16, 185, 129, 0.14);
+  --signal-indigo: #818CF8;
+  --signal-indigo-soft: rgba(129, 140, 248, 0.14);
+  --signal-cobalt: #818CF8;
+  --signal-coral: #F87171;
+  --signal-teal: #2DD4BF;
+  --signal-teal-soft: rgba(45, 212, 191, 0.14);
+
+  /* Semantic Data States */
+  --state-success: #34D399;
+  --state-success-soft: rgba(52, 211, 153, 0.13);
+  --state-warning: #FBBF24;
+  --state-warning-soft: rgba(251, 191, 36, 0.14);
+  --state-danger: #F87171;
+  --state-danger-soft: rgba(248, 113, 113, 0.14);
+
+  /* Image Outline Spec (1px neutral oklch) */
+  --image-outline: oklch(1 0 0 / 0.1);
+
+  --shadow-subtle: 0 2px 10px rgba(0, 0, 0, 0.45);
+  --shadow-elevated: 0 20px 44px -12px rgba(0, 0, 0, 0.72);
+  --shadow-signal: 0 0 24px rgba(34, 211, 238, 0.18);
+}
+
+/* Unlockable Cosmetic Signal Palettes (Rewards System — IDs preserved for DB compatibility) */
+[data-accent="cobalt"] {
+  --accent-primary: #3B5BDB;
+  --accent-hover: #364FC7;
+  --accent-strong: #2B3FA8;
+  --accent-soft: rgba(59, 91, 219, 0.11);
+  --accent-ink: #FFFFFF;
+  --accent-glow: rgba(59, 91, 219, 0.22);
+  --border-glow: rgba(59, 91, 219, 0.42);
+}
+.dark[data-accent="cobalt"] {
+  --accent-primary: #60A5FA;
+  --accent-hover: #3B82F6;
+  --accent-strong: #93C5FD;
+  --accent-soft: rgba(96, 165, 250, 0.14);
+  --accent-ink: #041328;
+  --accent-glow: rgba(96, 165, 250, 0.28);
+  --border-glow: rgba(96, 165, 250, 0.48);
+}
+
+[data-accent="sage"] {
+  --accent-primary: #059669;
+  --accent-hover: #047857;
+  --accent-strong: #065F46;
+  --accent-soft: rgba(5, 150, 105, 0.11);
+  --accent-ink: #FFFFFF;
+  --accent-glow: rgba(5, 150, 105, 0.2);
+  --border-glow: rgba(5, 150, 105, 0.4);
+}
+.dark[data-accent="sage"] {
+  --accent-primary: #34D399;
+  --accent-hover: #10B981;
+  --accent-strong: #6EE7B7;
+  --accent-soft: rgba(52, 211, 153, 0.14);
+  --accent-ink: #022017;
+  --accent-glow: rgba(52, 211, 153, 0.28);
+  --border-glow: rgba(52, 211, 153, 0.48);
+}
+
+[data-accent="slate"] {
+  --accent-primary: #0F766E;
+  --accent-hover: #115E59;
+  --accent-strong: #134E4A;
+  --accent-soft: rgba(15, 118, 110, 0.12);
+  --accent-ink: #FFFFFF;
+  --accent-glow: rgba(15, 118, 110, 0.2);
+  --border-glow: rgba(15, 118, 110, 0.4);
+}
+.dark[data-accent="slate"] {
+  --accent-primary: #E2E8F0;
+  --accent-hover: #CBD5E1;
+  --accent-strong: #F8FAFC;
+  --accent-soft: rgba(226, 232, 240, 0.13);
+  --accent-ink: #060B14;
+  --accent-glow: rgba(226, 232, 240, 0.22);
+  --border-glow: rgba(226, 232, 240, 0.42);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--surface-canvas);
+    color: var(--ink-primary);
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .dark body {
+    letter-spacing: 0.01em;
+  }
+
+  h1, h2, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Accessible visible focus rings */
+  :focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+  }
+}
+
+/* ==========================================================================
+   Chamfered Instrument Geometry Utilities
+   ========================================================================== */
+.chamfer-xs {
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--chamfer-xs)) 0,
+    100% var(--chamfer-xs),
+    100% 100%,
+    var(--chamfer-xs) 100%,
+    0 calc(100% - var(--chamfer-xs))
+  );
+}
+
+.chamfer-sm {
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--chamfer-sm)) 0,
+    100% var(--chamfer-sm),
+    100% 100%,
+    var(--chamfer-sm) 100%,
+    0 calc(100% - var(--chamfer-sm))
+  );
+}
+
+.chamfer-md {
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--chamfer-md)) 0,
+    100% var(--chamfer-md),
+    100% 100%,
+    var(--chamfer-md) 100%,
+    0 calc(100% - var(--chamfer-md))
+  );
+}
+
+.chamfer-lg {
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--chamfer-lg)) 0,
+    100% var(--chamfer-lg),
+    100% 100%,
+    var(--chamfer-lg) 100%,
+    0 calc(100% - var(--chamfer-lg))
+  );
+}
+
+/* Frosted obsidian instrument panel */
+.hud-surface {
+  background-color: var(--surface-panel);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-subtle);
+  position: relative;
+}
+
+.dark .hud-surface {
+  backdrop-filter: blur(8px);
+  background-image: linear-gradient(180deg, rgba(34, 211, 238, 0.03) 0%, rgba(8, 14, 24, 0) 42%);
+}
+
+/* Precision hairline architectural blueprint grid */
+.hud-blueprint-grid {
+  background-image:
+    linear-gradient(to right, var(--surface-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--surface-grid) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Image 1px inset neutral outline per spec */
+.image-frame-inset {
+  outline: 1px solid var(--image-outline);
+  outline-offset: -1px;
+}
+
+/* Optical hover-only affordances (prevents sticky hover latch on touch) */
+@media (hover: hover) {
+  .hud-interactive:hover {
+    border-color: var(--border-strong);
+    background-color: var(--surface-hover);
+  }
+  .hud-interactive-accent:hover {
+    border-color: var(--border-glow);
+    box-shadow: var(--shadow-signal);
+  }
+}
+
+/* Subtle Optical Scanner Sweep (compositor transform only) */
+@keyframes meridian-scanner-sweep {
+  0% {
+    transform: translateY(-10vh);
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.45;
+  }
+  88% {
+    opacity: 0.35;
+  }
+  100% {
+    transform: translateY(105vh);
+    opacity: 0;
+  }
+}
+
+.hud-scanner-line {
+  animation: meridian-scanner-sweep 6.5s linear infinite;
+  will-change: transform, opacity;
+}
+
+/* Subtle Optical Bus Photon Packet */
+@keyframes meridian-photon-travel {
+  0% {
+    transform: translateX(-15%);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.9;
+  }
+  88% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateX(115%);
+    opacity: 0;
+  }
+}
+
+.hud-photon-packet {
+  animation: meridian-photon-travel 5.2s var(--ease-out) infinite;
+  will-change: transform, opacity;
+}
+
+/* Slow Hex Reticle Rotation */
+@keyframes meridian-reticle-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.hud-reticle-spin {
+  animation: meridian-reticle-spin 36s linear infinite;
+  transform-origin: center;
+}
+
+/* Orbital Signal Sigil Motion Primitives (transform & opacity ONLY) */
+@keyframes sigil-spin-cw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes sigil-spin-ccw {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes sigil-core-pulse {
+  0%, 100% {
+    transform: scale(0.92);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+}
+
+@keyframes sigil-core-breathe {
+  0%, 100% {
+    transform: scale(0.95);
+    opacity: 0.84;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+@keyframes sigil-ripple-expand {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.72;
+  }
+  55% {
+    transform: scale(2.25);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.25);
+    opacity: 0;
+  }
+}
+
+@keyframes sigil-ascension-ring {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(3.3);
+    opacity: 0;
+  }
+}
+
+@keyframes sigil-ascension-flash {
+  0% {
+    transform: scale(0.5);
+    opacity: 0.9;
+  }
+  35% {
+    transform: scale(1.6);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+.sigil-spin-cw {
+  animation: sigil-spin-cw linear infinite;
+  will-change: transform;
+}
+
+.sigil-spin-ccw {
+  animation: sigil-spin-ccw linear infinite;
+  will-change: transform;
+}
+
+.sigil-pulse {
+  animation: sigil-core-pulse ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.sigil-breathe {
+  animation: sigil-core-breathe ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.sigil-ripple {
+  animation: sigil-ripple-expand cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.sigil-ascension-ring {
+  animation: sigil-ascension-ring 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.sigil-ascension-flash {
+  animation: sigil-ascension-flash 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+/* Safe area helper for installed PWAs */
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* Contain scroll in overlays */
+.overscroll-contain {
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .hud-scanner-line,
+  .hud-photon-packet,
+  .hud-reticle-spin,
+  .sigil-spin-cw,
+  .sigil-spin-ccw,
+  .sigil-pulse,
+  .sigil-breathe,
+  .sigil-ripple,
+  .sigil-ascension-ring,
+  .sigil-ascension-flash {
+    animation: none !important;
+    transition: none !important;
+  }
+  .hud-scanner-line,
+  .hud-photon-packet {
+    opacity: 0 !important;
+  }
+}

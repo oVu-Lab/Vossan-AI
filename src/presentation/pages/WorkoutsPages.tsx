@@ -1,0 +1,589 @@
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  Activity,
+  ArrowLeft,
+  Check,
+  Copy,
+  Dumbbell,
+  Play,
+  Plus,
+  Timer,
+  Trash2,
+} from 'lucide-react';
+import { toDateKey } from '../../domain/dates';
+import type { WorkoutExerciseLog, WorkoutSession, WorkoutTemplate } from '../../domain/types';
+import { useApp } from '../context/AppContext';
+import {
+  Button,
+  Dialog,
+  EmptyState,
+  Input,
+  PageHeader,
+  SectionHeader,
+  Select,
+  TextArea,
+} from '../design-system/primitives';
+import { ChamferPanel, SegmentedGauge, TelemetryMetric } from '../design-system/hud';
+import { playInterfaceSound } from '../design-system/sound';
+
+/* -------------------------------------------------------------------------- */
+/* Screen 12: Workout & Activity Dashboard                                    */
+/* -------------------------------------------------------------------------- */
+export const WorkoutsDashboardPage: React.FC = () => {
+  const { data, logWorkoutSession, deleteWorkoutSession, pushToast } = useApp();
+  const navigate = useNavigate();
+  const [activityModal, setActivityModal] = useState(false);
+
+  const [actTitle, setActTitle] = useState('');
+  const [actType, setActType] = useState<WorkoutSession['activityType']>('walking');
+  const [actMinutes, setActMinutes] = useState('25');
+  const [actEffort, setActEffort] = useState<WorkoutSession['perceivedEffort']>('moderate');
+  const [actNotes, setActNotes] = useState('');
+
+  if (!data) return null;
+
+  const sessions = [...data.workoutSessions].sort((a, b) => b.date.localeCompare(a.date));
+  const totalMinutes = sessions.reduce((s, w) => s + w.durationMinutes, 0);
+  const last7Count = sessions.filter((s) => s.date >= toDateKey(new Date(Date.now() - 7 * 86400_000))).length;
+
+  const handleLogActivity = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!actTitle.trim()) return;
+    await logWorkoutSession({
+      id: `ws-${Date.now()}`,
+      title: actTitle.trim(),
+      activityType: actType,
+      date: toDateKey(),
+      durationMinutes: Math.max(1, Number(actMinutes) || 20),
+      exercises: [],
+      notes: actNotes.trim(),
+      perceivedEffort: actEffort,
+      createdAt: new Date().toISOString(),
+    });
+    setActivityModal(false);
+    setActTitle('');
+    setActNotes('');
+    pushToast({ title: 'Movement session recorded', tone: 'success' });
+  };
+
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        kicker="Sustainable Movement"
+        title="Workouts & Activity"
+        subtitle="Track strength routines, walks, mobility, and recovery days. Rest is treated as an essential part of consistent training."
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => navigate('/workouts/library')}>
+              Exercise & Template Library
+            </Button>
+            <Button variant="secondary" onClick={() => setActivityModal(true)}>
+              <Activity className="w-4 h-4" />
+              Log Movement
+            </Button>
+            <Button onClick={() => navigate('/workouts/session')}>
+              <Play className="w-4 h-4" />
+              Start Session
+            </Button>
+          </>
+        }
+      />
+
+      <section className="grid sm:grid-cols-3 gap-4">
+        <TelemetryMetric
+          label="Sessions This Week"
+          value={last7Count}
+          detail="Steady effort with planned rest"
+          accentColor="var(--accent-primary)"
+          icon={<Activity className="w-4 h-4" />}
+        />
+        <TelemetryMetric
+          label="Total Movement"
+          value={`${totalMinutes}m`}
+          detail={`Across ${sessions.length} recorded sessions`}
+          accentColor="var(--signal-emerald)"
+          icon={<Dumbbell className="w-4 h-4" />}
+        />
+        <TelemetryMetric
+          label="Saved Templates"
+          value={data.workoutTemplates.length}
+          detail="Ready for guided set timers"
+          accentColor="var(--highlight-primary)"
+          icon={<Timer className="w-4 h-4" />}
+        />
+      </section>
+
+      {/* Quick Start Templates */}
+      <section className="space-y-4">
+        <SectionHeader title="Quick-Start Routines" subtitle="Launch a guided set & rest timer from any template" />
+        <div className="grid md:grid-cols-2 gap-4">
+          {data.workoutTemplates.map((tpl) => (
+            <ChamferPanel
+              key={tpl.id}
+              chamfer="md"
+              interactive
+              className="p-5 flex items-center justify-between gap-4"
+            >
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+                  {tpl.category} · {tpl.estimatedMinutes} min · {tpl.exercises.length} exercises
+                </p>
+                <h3 className="font-display text-base font-semibold text-[var(--ink-primary)] mt-1">{tpl.name}</h3>
+                <p className="text-xs text-[var(--ink-secondary)] mt-1">{tpl.description}</p>
+              </div>
+              <Button size="sm" onClick={() => navigate(`/workouts/session/${tpl.id}`)}>
+                <Play className="w-3.5 h-3.5" />
+                Start
+              </Button>
+            </ChamferPanel>
+          ))}
+        </div>
+      </section>
+
+      {/* Session History */}
+      <ChamferPanel chamfer="md" className="p-6">
+        <SectionHeader title="Recent Activity History" subtitle="Every recorded workout, walk, or recovery session" />
+        {sessions.length === 0 ? (
+          <EmptyState
+            icon={<Dumbbell className="w-8 h-8" />}
+            title="No movement logged yet"
+            description="Start a gentle mobility routine, strength session, or log a neighborhood walk."
+            action={<Button onClick={() => setActivityModal(true)}>Log First Activity</Button>}
+          />
+        ) : (
+          <ul className="divide-y divide-[var(--border-subtle)]">
+            {sessions.map((s) => (
+              <li key={s.id} className="py-3.5 flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-sm font-semibold text-[var(--ink-primary)]">{s.title}</p>
+                  <p className="text-xs text-[var(--ink-muted)] font-mono tabular-nums mt-0.5">
+                    {s.date} · {s.activityType} · {s.durationMinutes} min · {s.perceivedEffort} effort
+                  </p>
+                  {s.notes && <p className="text-xs text-[var(--ink-secondary)] mt-1">{s.notes}</p>}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => deleteWorkoutSession(s.id)}
+                  aria-label={`Delete session ${s.title}`}
+                  className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </ChamferPanel>
+
+      <Dialog open={activityModal} onClose={() => setActivityModal(false)} title="Log Activity or Movement">
+        <form onSubmit={handleLogActivity} className="space-y-4">
+          <Input label="Activity title" placeholder="e.g., Morning walk in the park" value={actTitle} onChange={(e) => setActTitle(e.target.value)} required />
+          <div className="grid sm:grid-cols-3 gap-3">
+            <Select
+              label="Type"
+              value={actType}
+              onChange={(e) => setActType(e.target.value as WorkoutSession['activityType'])}
+              options={[
+                { value: 'walking', label: 'Walking' },
+                { value: 'running', label: 'Running' },
+                { value: 'cycling', label: 'Cycling' },
+                { value: 'stretching', label: 'Stretching' },
+                { value: 'sports', label: 'Sports' },
+                { value: 'movement', label: 'General Movement' },
+                { value: 'workout', label: 'Workout' },
+                { value: 'other', label: 'Other' },
+              ]}
+            />
+            <Input label="Minutes" type="number" min={1} max={300} value={actMinutes} onChange={(e) => setActMinutes(e.target.value)} />
+            <Select
+              label="Effort"
+              value={actEffort}
+              onChange={(e) => setActEffort(e.target.value as WorkoutSession['perceivedEffort'])}
+              options={[
+                { value: 'light', label: 'Light / Recovery' },
+                { value: 'moderate', label: 'Moderate' },
+                { value: 'challenging', label: 'Challenging' },
+              ]}
+            />
+          </div>
+          <TextArea label="Session notes" rows={2} value={actNotes} onChange={(e) => setActNotes(e.target.value)} />
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setActivityModal(false)}>Cancel</Button>
+            <Button type="submit">Save Activity (+30 XP)</Button>
+          </div>
+        </form>
+      </Dialog>
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* Screen 13: Workout Library (Templates & Exercises)                         */
+/* -------------------------------------------------------------------------- */
+export const WorkoutLibraryPage: React.FC = () => {
+  const { data, saveWorkoutTemplate, deleteWorkoutTemplate, pushToast } = useApp();
+  const navigate = useNavigate();
+  const [exFilter, setExFilter] = useState('all');
+  const [tplModal, setTplModal] = useState(false);
+
+  const [tplName, setTplName] = useState('');
+  const [tplDesc, setTplDesc] = useState('');
+  const [tplCat, setTplCat] = useState('Strength');
+  const [selectedExIds, setSelectedExIds] = useState<string[]>(['ex-bodyweight-squat', 'ex-pushup']);
+
+  if (!data) return null;
+
+  const filteredExercises = data.exercises.filter((e) => exFilter === 'all' || e.category === exFilter);
+
+  const handleDuplicate = async (tpl: WorkoutTemplate) => {
+    const now = new Date().toISOString();
+    await saveWorkoutTemplate({
+      ...tpl,
+      id: `tpl-${Date.now()}`,
+      name: `${tpl.name} (Copy)`,
+      createdAt: now,
+      updatedAt: now,
+    });
+    pushToast({ title: 'Template duplicated', tone: 'success' });
+  };
+
+  const handleCreateTemplate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!tplName.trim() || selectedExIds.length === 0) return;
+    const now = new Date().toISOString();
+    const chosen = data.exercises.filter((ex) => selectedExIds.includes(ex.id));
+    await saveWorkoutTemplate({
+      id: `tpl-${Date.now()}`,
+      name: tplName.trim(),
+      description: tplDesc.trim() || 'Custom routine',
+      category: tplCat,
+      estimatedMinutes: chosen.length * 6,
+      exercises: chosen.map((ex) => ({
+        exerciseId: ex.id,
+        name: ex.name,
+        sets: ex.defaultSets,
+        reps: ex.defaultReps,
+        restSeconds: ex.defaultRestSeconds,
+      })),
+      createdAt: now,
+      updatedAt: now,
+    });
+    setTplModal(false);
+    setTplName('');
+    setTplDesc('');
+    pushToast({ title: 'Workout template created', tone: 'success' });
+  };
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <Link to="/workouts" className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--accent-primary)] mb-4">
+          <ArrowLeft className="w-3.5 h-3.5" />
+          Back to Workouts
+        </Link>
+        <PageHeader
+          kicker="Routines & Movements"
+          title="Workout Library"
+          subtitle="Build reusable routines and browse clear, joint-friendly exercise guides."
+          actions={
+            <Button onClick={() => setTplModal(true)}>
+              <Plus className="w-4 h-4" />
+              New Template
+            </Button>
+          }
+        />
+      </div>
+
+      <section className="space-y-4">
+        <SectionHeader title="Workout Templates" subtitle={`${data.workoutTemplates.length} templates`} />
+        <div className="grid md:grid-cols-2 gap-4">
+          {data.workoutTemplates.map((tpl) => (
+            <ChamferPanel key={tpl.id} chamfer="md" className="p-5 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="font-display text-base font-semibold text-[var(--ink-primary)]">{tpl.name}</h3>
+                  <p className="font-mono text-xs text-[var(--ink-muted)]">
+                    {tpl.category} · {tpl.estimatedMinutes} min
+                  </p>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => handleDuplicate(tpl)}
+                    aria-label={`Duplicate ${tpl.name}`}
+                    className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+                  >
+                    <Copy className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteWorkoutTemplate(tpl.id)}
+                    aria-label={`Delete ${tpl.name}`}
+                    className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+              <ul className="text-xs text-[var(--ink-secondary)] space-y-1">
+                {tpl.exercises.map((ex) => (
+                  <li key={ex.exerciseId} className="font-mono">
+                    • {ex.name} — {ex.sets}×{ex.reps} ({ex.restSeconds}s rest)
+                  </li>
+                ))}
+              </ul>
+              <Button size="sm" onClick={() => navigate(`/workouts/session/${tpl.id}`)}>
+                <Play className="w-3.5 h-3.5" />
+                Start Session
+              </Button>
+            </ChamferPanel>
+          ))}
+        </div>
+      </section>
+
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SectionHeader title="Exercise Library" subtitle={`${filteredExercises.length} movements`} />
+          <div className="flex flex-wrap gap-1.5">
+            {['all', 'bodyweight', 'strength', 'mobility', 'balance', 'cardio'].map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setExFilter(cat)}
+                className={`px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] chamfer-xs cursor-pointer ${
+                  exFilter === cat
+                    ? 'bg-[var(--accent-primary)] text-[var(--accent-ink)] font-semibold'
+                    : 'bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[var(--ink-secondary)]'
+                }`}
+              >
+                {cat === 'all' ? 'All' : cat}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filteredExercises.map((ex) => (
+            <ChamferPanel key={ex.id} chamfer="sm" className="p-5 space-y-2">
+              <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+                {ex.category} · {ex.muscleGroup}
+              </p>
+              <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)]">{ex.name}</h3>
+              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{ex.instructions}</p>
+              <p className="text-xs font-mono text-[var(--ink-muted)] pt-1">
+                Default: {ex.defaultSets} sets × {ex.defaultReps} · {ex.defaultRestSeconds}s rest
+              </p>
+            </ChamferPanel>
+          ))}
+        </div>
+      </section>
+
+      <Dialog open={tplModal} onClose={() => setTplModal(false)} title="Create Workout Template" maxWidthClass="max-w-lg">
+        <form onSubmit={handleCreateTemplate} className="space-y-4">
+          <Input label="Template name" value={tplName} onChange={(e) => setTplName(e.target.value)} required />
+          <Input label="Description" value={tplDesc} onChange={(e) => setTplDesc(e.target.value)} />
+          <Input label="Category" value={tplCat} onChange={(e) => setTplCat(e.target.value)} />
+          <div>
+            <p className="font-mono text-xs uppercase tracking-[0.08em] text-[var(--ink-secondary)] mb-2">Select Exercises</p>
+            <div className="max-h-48 overflow-y-auto space-y-1.5 p-2 chamfer-xs border border-[var(--border-subtle)]">
+              {data.exercises.map((ex) => {
+                const checked = selectedExIds.includes(ex.id);
+                return (
+                  <label key={ex.id} className="flex items-center gap-2.5 text-sm p-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() =>
+                        setSelectedExIds((prev) =>
+                          prev.includes(ex.id) ? prev.filter((id) => id !== ex.id) : [...prev, ex.id],
+                        )
+                      }
+                      className="h-4 w-4 accent-[var(--accent-primary)]"
+                    />
+                    <span>{ex.name}</span>
+                    <span className="ml-auto text-xs font-mono text-[var(--ink-muted)]">{ex.category}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setTplModal(false)}>Cancel</Button>
+            <Button type="submit">Save Template</Button>
+          </div>
+        </form>
+      </Dialog>
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* Screen 14: Active Workout Session Runner with Rest Timer                   */
+/* -------------------------------------------------------------------------- */
+export const WorkoutSessionPage: React.FC = () => {
+  const { templateId } = useParams<{ templateId?: string }>();
+  const navigate = useNavigate();
+  const { data, logWorkoutSession, pushToast } = useApp();
+
+  const template = data?.workoutTemplates.find((t) => t.id === templateId) ?? data?.workoutTemplates[0];
+  const [title, setTitle] = useState(template?.name ?? 'Open Strength & Mobility Session');
+  const [notes, setNotes] = useState('');
+  const [effort, setEffort] = useState<WorkoutSession['perceivedEffort']>('moderate');
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [restSecondsLeft, setRestSecondsLeft] = useState(0);
+  const [restTotalSeconds, setRestTotalSeconds] = useState(60);
+
+  const [exerciseLogs, setExerciseLogs] = useState<WorkoutExerciseLog[]>(() =>
+    (template?.exercises ?? []).map((ex) => ({
+      exerciseId: ex.exerciseId,
+      name: ex.name,
+      sets: Array.from({ length: ex.sets }, (_, i) => ({
+        setNumber: i + 1,
+        reps: ex.reps,
+        completed: false,
+      })),
+    })),
+  );
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setElapsedSeconds((s) => s + 1);
+      setRestSecondsLeft((r) => (r > 0 ? r - 1 : 0));
+    }, 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  if (!data) return null;
+
+  const toggleSet = (exIdx: number, setIdx: number) => {
+    setExerciseLogs((prev) =>
+      prev.map((ex, ei) => {
+        if (ei !== exIdx) return ex;
+        return {
+          ...ex,
+          sets: ex.sets.map((s, si) => {
+            if (si !== setIdx) return s;
+            const nextDone = !s.completed;
+            if (nextDone) {
+              playInterfaceSound('complete');
+              const restCfg = template?.exercises[ei]?.restSeconds ?? 60;
+              if (restCfg > 0) {
+                setRestTotalSeconds(restCfg);
+                setRestSecondsLeft(restCfg);
+              }
+            }
+            return { ...s, completed: nextDone };
+          }),
+        };
+      }),
+    );
+  };
+
+  const handleFinish = async () => {
+    const minutes = Math.max(1, Math.round(elapsedSeconds / 60));
+    await logWorkoutSession({
+      id: `ws-${Date.now()}`,
+      templateId: template?.id,
+      title: title.trim() || 'Workout Session',
+      activityType: 'workout',
+      date: toDateKey(),
+      durationMinutes: minutes,
+      exercises: exerciseLogs,
+      notes: notes.trim(),
+      perceivedEffort: effort,
+      createdAt: new Date().toISOString(),
+    });
+    pushToast({ title: 'Workout session saved', description: `${minutes} minutes recorded.`, tone: 'success' });
+    navigate('/workouts');
+  };
+
+  const mm = String(Math.floor(elapsedSeconds / 60)).padStart(2, '0');
+  const ss = String(elapsedSeconds % 60).padStart(2, '0');
+  const restPct = restTotalSeconds > 0 ? Math.round((restSecondsLeft / restTotalSeconds) * 100) : 0;
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <Link to="/workouts" className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--accent-primary)] mb-4">
+          <ArrowLeft className="w-3.5 h-3.5" />
+          Exit Session
+        </Link>
+        <PageHeader
+          kicker="Active Session"
+          title={title}
+          subtitle="Check off sets as you go. A gentle rest countdown begins automatically after each set."
+          actions={
+            <div className="flex items-center gap-3">
+              <span className="font-display tabular-nums text-lg font-bold px-3.5 py-1.5 chamfer-sm bg-[var(--surface-elevated)] border border-[var(--border-strong)]">
+                {mm}:{ss}
+              </span>
+              <Button onClick={handleFinish}>Save & Finish (+30 XP)</Button>
+            </div>
+          }
+        />
+      </div>
+
+      {restSecondsLeft > 0 && (
+        <ChamferPanel chamfer="md" accentTop className="p-4 space-y-3 border-[var(--accent-primary)]">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5 text-sm font-medium text-[var(--ink-primary)]">
+              <Timer className="w-4 h-4 text-[var(--accent-primary)]" />
+              <span>Rest & breathe between sets</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="font-display tabular-nums text-lg font-bold text-[var(--accent-primary)]">{restSecondsLeft}s</span>
+              <Button size="sm" variant="secondary" onClick={() => setRestSecondsLeft(0)}>
+                Skip Rest
+              </Button>
+            </div>
+          </div>
+          <SegmentedGauge percent={restPct} segments={18} height={7} label="Rest countdown" />
+        </ChamferPanel>
+      )}
+
+      <div className="space-y-4">
+        {exerciseLogs.map((ex, ei) => (
+          <ChamferPanel key={ex.exerciseId} chamfer="md" className="p-5 space-y-3">
+            <h2 className="font-display text-base font-semibold text-[var(--ink-primary)]">{ex.name}</h2>
+            <div className="grid sm:grid-cols-3 gap-2.5">
+              {ex.sets.map((s, si) => (
+                <button
+                  key={s.setNumber}
+                  type="button"
+                  onClick={() => toggleSet(ei, si)}
+                  className={`flex items-center justify-between px-4 py-3 chamfer-xs border text-sm transition-colors cursor-pointer min-h-[44px] ${
+                    s.completed
+                      ? 'bg-[var(--signal-emerald)] text-[#020810] font-semibold border-[var(--signal-emerald)]'
+                      : 'bg-[var(--surface-canvas)] text-[var(--ink-primary)] border-[var(--border-strong)] hud-interactive'
+                  }`}
+                >
+                  <span className="font-mono tabular-nums">
+                    Set {s.setNumber} · {s.reps} reps
+                  </span>
+                  <Check className={`w-4 h-4 ${s.completed ? 'opacity-100' : 'opacity-25'}`} />
+                </button>
+              ))}
+            </div>
+          </ChamferPanel>
+        ))}
+      </div>
+
+      <ChamferPanel chamfer="md" className="p-6 grid sm:grid-cols-2 gap-4">
+        <Input label="Session title" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <Select
+          label="Perceived effort"
+          value={effort}
+          onChange={(e) => setEffort(e.target.value as WorkoutSession['perceivedEffort'])}
+          options={[
+            { value: 'light', label: 'Light / Recovery' },
+            { value: 'moderate', label: 'Moderate' },
+            { value: 'challenging', label: 'Challenging' },
+          ]}
+        />
+        <div className="sm:col-span-2">
+          <TextArea label="Session notes" rows={2} placeholder="How did joints and energy feel?" value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </div>
+      </ChamferPanel>
+    </div>
+  );
+};

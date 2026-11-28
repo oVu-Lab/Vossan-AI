@@ -1,0 +1,398 @@
+import React, { useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowLeft, Camera, Plus, Trash2, Upload, Utensils } from 'lucide-react';
+import { APP_CONFIG } from '../../config/appConfig';
+import { PROMPT_TEMPLATES } from '../../domain/aiContracts';
+import { toDateKey } from '../../domain/dates';
+import {
+  hasValidDisclosureConsent,
+  recordDisclosureConsent,
+  type ProviderIdentityInput,
+} from '../../domain/permissions';
+import { AIFoodRecognitionSchema } from '../../domain/schemas';
+import type { MealCategory } from '../../domain/types';
+import { useApp } from '../context/AppContext';
+import { ThirdPartyAIDisclosureDialog } from '../components/JustInTimeConsent';
+import {
+  Button,
+  Dialog,
+  EmptyState,
+  ErrorState,
+  Input,
+  PageHeader,
+  SectionHeader,
+  Select,
+  TextArea,
+} from '../design-system/primitives';
+import { ChamferPanel, TelemetryMetric } from '../design-system/hud';
+
+/* -------------------------------------------------------------------------- */
+/* Screen 15: Nutrition & Food Journal                                        */
+/* -------------------------------------------------------------------------- */
+export const NutritionJournalPage: React.FC = () => {
+  const { data, saveMeal, deleteMeal } = useApp();
+  const navigate = useNavigate();
+  const [modalOpen, setModalOpen] = useState(false);
+
+  const [name, setName] = useState('');
+  const [category, setCategory] = useState<MealCategory>('lunch');
+  const [time, setTime] = useState('12:30');
+  const [description, setDescription] = useState('');
+  const [ingredientsText, setIngredientsText] = useState('');
+  const [notes, setNotes] = useState('');
+
+  const summary = useMemo(() => {
+    if (!data) return null;
+    const allIngredients = new Set<string>();
+    for (const m of data.meals) {
+      for (const ing of m.ingredients) allIngredients.add(ing.toLowerCase());
+    }
+    const uniqueDays = new Set(data.meals.map((m) => m.date)).size;
+    return { varietyCount: allIngredients.size, uniqueDays };
+  }, [data]);
+
+  if (!data || !summary) return null;
+
+  const meals = [...data.meals].sort((a, b) => `${b.date}${b.time}`.localeCompare(`${a.date}${a.time}`));
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    await saveMeal({
+      id: `meal-${Date.now()}`,
+      date: toDateKey(),
+      time,
+      category,
+      name: name.trim(),
+      description: description.trim(),
+      ingredients: ingredientsText
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+      nutritionSummary: 'Recorded manually for balanced food awareness.',
+      notes: notes.trim(),
+      createdAt: new Date().toISOString(),
+    });
+    setModalOpen(false);
+    setName('');
+    setDescription('');
+    setIngredientsText('');
+    setNotes('');
+  };
+
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        kicker="Balanced Nourishment"
+        title="Nutrition Journal"
+        subtitle="Build calm awareness around meal consistency, food variety, and how meals support steady energy — without restrictive targets or calorie pressure."
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => navigate('/nutrition/scanner')}>
+              <Camera className="w-4 h-4" />
+              AI Food Scanner
+            </Button>
+            <Button onClick={() => setModalOpen(true)}>
+              <Plus className="w-4 h-4" />
+              Log Meal
+            </Button>
+          </>
+        }
+      />
+
+      <section className="grid sm:grid-cols-3 gap-4">
+        <TelemetryMetric label="Meals Logged" value={meals.length} accentColor="var(--accent-primary)" />
+        <TelemetryMetric
+          label="Distinct Ingredients"
+          value={summary.varietyCount}
+          detail="Educational variety observation"
+          accentColor="var(--signal-emerald)"
+        />
+        <TelemetryMetric label="Days Recorded" value={summary.uniqueDays} accentColor="var(--signal-teal)" />
+      </section>
+
+      <ChamferPanel chamfer="md" className="p-6">
+        <SectionHeader title="Meal History" subtitle="Your recorded meals and personal energy notes" />
+        {meals.length === 0 ? (
+          <EmptyState
+            icon={<Utensils className="w-8 h-8" />}
+            title="No meals recorded yet"
+            description="Record a meal manually or try the AI Food Scanner to identify approximate ingredients from a photo."
+            action={<Button onClick={() => setModalOpen(true)}>Record First Meal</Button>}
+          />
+        ) : (
+          <ul className="divide-y divide-[var(--border-subtle)]">
+            {meals.map((m) => (
+              <li key={m.id} className="py-4 flex items-start justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-baseline gap-2">
+                    <p className="text-sm font-semibold text-[var(--ink-primary)]">{m.name}</p>
+                    <span className="text-xs font-mono text-[var(--ink-muted)]">
+                      {m.date} · {m.time} · {m.category}
+                      {m.aiAnalyzed ? ` · AI Estimate (${m.uncertaintyLevel ?? 'medium'} uncertainty)` : ''}
+                    </span>
+                  </div>
+                  {m.description && <p className="text-xs text-[var(--ink-secondary)]">{m.description}</p>}
+                  {m.ingredients.length > 0 && (
+                    <p className="text-xs text-[var(--ink-muted)]">Ingredients: {m.ingredients.join(', ')}</p>
+                  )}
+                  {m.nutritionSummary && (
+                    <p className="text-xs text-[var(--ink-secondary)]">{m.nutritionSummary}</p>
+                  )}
+                  {m.notes && <p className="text-xs italic text-[var(--ink-muted)]">Note: {m.notes}</p>}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => deleteMeal(m.id)}
+                  aria-label={`Delete meal ${m.name}`}
+                  className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </ChamferPanel>
+
+      <Dialog open={modalOpen} onClose={() => setModalOpen(false)} title="Record Meal">
+        <form onSubmit={handleSave} className="space-y-4">
+          <Input label="Meal name" placeholder="e.g., Roasted salmon bowl with quinoa" value={name} onChange={(e) => setName(e.target.value)} required />
+          <div className="grid sm:grid-cols-2 gap-3">
+            <Select
+              label="Category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value as MealCategory)}
+              options={[
+                { value: 'breakfast', label: 'Breakfast' },
+                { value: 'lunch', label: 'Lunch' },
+                { value: 'dinner', label: 'Dinner' },
+                { value: 'snack', label: 'Snack' },
+              ]}
+            />
+            <Input label="Approximate time" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+          </div>
+          <Input label="Ingredients (comma separated)" placeholder="quinoa, greens, salmon, olive oil" value={ingredientsText} onChange={(e) => setIngredientsText(e.target.value)} />
+          <TextArea label="Description" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
+          <TextArea label="How did you feel afterward?" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setModalOpen(false)}>Cancel</Button>
+            <Button type="submit">Save Meal</Button>
+          </div>
+        </form>
+      </Dialog>
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* Screen 16: AI Food Photo Scanner                                           */
+/* -------------------------------------------------------------------------- */
+export const FoodScannerPage: React.FC = () => {
+  const { data, services, saveMeal, updatePreferences } = useApp();
+  const navigate = useNavigate();
+
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [imagePayload, setImagePayload] = useState<{ mimeType: 'image/jpeg' | 'image/png' | 'image/webp'; base64Data: string } | null>(null);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [disclosureOpen, setDisclosureOpen] = useState(false);
+  const [activeProvider, setActiveProvider] = useState<ProviderIdentityInput>({ provider: 'gemini' });
+
+  const [mealName, setMealName] = useState('');
+  const [ingredientsText, setIngredientsText] = useState('');
+  const [nutritionSummary, setNutritionSummary] = useState('');
+  const [uncertainty, setUncertainty] = useState<'low' | 'medium' | 'high'>('medium');
+  const [corrections, setCorrections] = useState<string[]>([]);
+  const [category, setCategory] = useState<MealCategory>('lunch');
+  const [notes, setNotes] = useState('');
+  const [hasResult, setHasResult] = useState(false);
+
+  if (!data) return null;
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setError(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!APP_CONFIG.uploads.allowedImageTypes.includes(file.type as 'image/jpeg' | 'image/png' | 'image/webp')) {
+      setError('Unsupported file format. Please select a JPEG, PNG, or WebP photograph.');
+      return;
+    }
+    if (file.size > APP_CONFIG.uploads.maxImageBytes) {
+      setError('Image exceeds the 5 MB size limit. Please choose a smaller photograph.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result);
+      const base64Data = dataUrl.split(',')[1] ?? '';
+      setPreviewUrl(dataUrl);
+      setImagePayload({
+        mimeType: file.type as 'image/jpeg' | 'image/png' | 'image/webp',
+        base64Data,
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const executeAnalyze = async () => {
+    if (!imagePayload) return;
+    setAnalyzing(true);
+    setError(null);
+    try {
+      const { data: res } = await services.aiService.generateStructured({
+        capabilityId: 'food_photo_analysis',
+        systemInstruction: PROMPT_TEMPLATES.foodPhotoSystem(),
+        prompt: 'Analyze this meal photo for general educational food awareness. Estimate likely foods, approximate ingredients, uncertainty level, and suggested manual checks.',
+        schema: AIFoodRecognitionSchema,
+        image: imagePayload,
+      });
+
+      setMealName(res.possibleFoodNames.join(', '));
+      setIngredientsText(res.approximateIngredients.join(', '));
+      setNutritionSummary(res.generalNutritionInfo);
+      setUncertainty(res.uncertaintyLevel);
+      setCorrections(res.suggestedCorrections);
+      setHasResult(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to analyze meal photo.');
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const handleAnalyze = async () => {
+    if (!imagePayload) return;
+    let identity: ProviderIdentityInput = { provider: 'gemini' };
+    try {
+      const cfg = await services.aiService.getConfig();
+      identity = { provider: cfg.provider, customBaseUrl: cfg.custom.baseUrl };
+    } catch {
+      // Fall back to default provider label for disclosure
+    }
+    setActiveProvider(identity);
+    if (!hasValidDisclosureConsent(data.preferences.aiDisclosures, identity, 'image_analysis')) {
+      setDisclosureOpen(true);
+      return;
+    }
+    await executeAnalyze();
+  };
+
+  const handleConfirmDisclosure = async () => {
+    setDisclosureOpen(false);
+    await updatePreferences({
+      aiDisclosures: recordDisclosureConsent(data.preferences.aiDisclosures, activeProvider, 'image_analysis'),
+    });
+    await executeAnalyze();
+  };
+
+  const handleSaveToJournal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mealName.trim()) return;
+    await saveMeal({
+      id: `meal-ai-${Date.now()}`,
+      date: toDateKey(),
+      time: new Date().toTimeString().slice(0, 5),
+      category,
+      name: mealName.trim(),
+      description: 'Analyzed from photograph and reviewed manually.',
+      ingredients: ingredientsText
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+      nutritionSummary: nutritionSummary.trim(),
+      uncertaintyLevel: uncertainty,
+      aiAnalyzed: true,
+      notes: notes.trim(),
+      createdAt: new Date().toISOString(),
+    });
+    navigate('/nutrition');
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <Link to="/nutrition" className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--accent-primary)] mb-4">
+          <ArrowLeft className="w-3.5 h-3.5" />
+          Back to Nutrition Journal
+        </Link>
+        <PageHeader
+          kicker="Visual Food Awareness"
+          title="AI Meal Photo Scanner"
+          subtitle="Upload a meal photo for approximate food identification and educational nutrition notes. Photographs cannot measure exact calories or portion weights — always review and edit before saving."
+        />
+      </div>
+
+      <div className="grid lg:grid-cols-2 gap-6">
+        <ChamferPanel chamfer="md" className="p-6 space-y-4">
+          <SectionHeader title="1. Choose Photograph" subtitle="JPEG, PNG, or WebP up to 5 MB · Photo is not stored in local DB" />
+          <label className="flex flex-col items-center justify-center p-8 chamfer-sm border border-dashed border-[var(--border-strong)] bg-[var(--surface-canvas)] hover:border-[var(--accent-primary)] transition-colors cursor-pointer text-center">
+            <Upload className="w-7 h-7 text-[var(--ink-muted)] mb-2" />
+            <span className="text-sm font-medium text-[var(--ink-primary)]">Select a meal photo</span>
+            <span className="text-xs text-[var(--ink-muted)] mt-1">Sent to your selected AI provider only when you press Analyze</span>
+            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFileChange} className="sr-only" />
+          </label>
+
+          {previewUrl && (
+            <div className="space-y-3">
+              <img
+                src={previewUrl}
+                alt="Selected meal preview"
+                className="w-full max-h-64 object-cover image-frame-inset"
+              />
+              <Button onClick={handleAnalyze} disabled={analyzing} className="w-full">
+                {analyzing ? 'Estimating Ingredients...' : 'Analyze Photograph'}
+              </Button>
+            </div>
+          )}
+
+          {error && <ErrorState message={error} onRetry={imagePayload ? handleAnalyze : undefined} />}
+        </ChamferPanel>
+
+        <ChamferPanel chamfer="md" className="p-6 space-y-4">
+          <SectionHeader
+            title="2. Review & Edit Estimate"
+            subtitle={hasResult ? `AI Uncertainty Level: ${uncertainty.toUpperCase()}` : 'Upload and analyze a photo, or enter details manually.'}
+          />
+          {corrections.length > 0 && (
+            <div className="p-3 chamfer-xs bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-xs text-[var(--ink-secondary)] space-y-1">
+              <p className="font-semibold text-[var(--ink-primary)]">Suggested Checks:</p>
+              {corrections.map((c, idx) => (
+                <p key={idx}>• {c}</p>
+              ))}
+            </div>
+          )}
+          <form onSubmit={handleSaveToJournal} className="space-y-4">
+            <Input label="Meal name" value={mealName} onChange={(e) => setMealName(e.target.value)} required />
+            <Select
+              label="Meal category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value as MealCategory)}
+              options={[
+                { value: 'breakfast', label: 'Breakfast' },
+                { value: 'lunch', label: 'Lunch' },
+                { value: 'dinner', label: 'Dinner' },
+                { value: 'snack', label: 'Snack' },
+              ]}
+            />
+            <Input label="Approximate ingredients" value={ingredientsText} onChange={(e) => setIngredientsText(e.target.value)} />
+            <TextArea label="General nutrition observation" rows={3} value={nutritionSummary} onChange={(e) => setNutritionSummary(e.target.value)} />
+            <TextArea label="Personal notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <Button type="submit" disabled={!mealName.trim()}>
+              Save Reviewed Meal to Journal
+            </Button>
+          </form>
+        </ChamferPanel>
+      </div>
+
+      <ThirdPartyAIDisclosureDialog
+        open={disclosureOpen}
+        provider={activeProvider}
+        purpose="image_analysis"
+        onCancel={() => setDisclosureOpen(false)}
+        onConfirm={handleConfirmDisclosure}
+      />
+    </div>
+  );
+};

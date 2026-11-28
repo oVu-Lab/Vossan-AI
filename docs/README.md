@@ -1,0 +1,21 @@
+# Meridian Documentation
+
+Meridian is a free-to-use, local-first, responsive multi-platform Progressive Web App (PWA) for personal development—combining daily planning, habit tracking, long-horizon goals, focus sessions, sustainable movement, mindful nutrition, communication rehearsal, guided breathing, and grounded Gemini AI coaching.
+
+## Documentation Map
+
+- [Product Specification](./PRODUCT_SPEC.md) — Product mission, principles, and screen catalog
+- [Feature Matrix](./FEATURE_MATRIX.md) — Status of all 30 screens and core capabilities
+- [Architecture Overview](./architecture/OVERVIEW.md) — Layered system structure and runtime boundaries
+- [Dependency Structure Matrix (DSM)](./architecture/DSM.md) — Verified lower-triangular module dependency matrix
+- [Dependency Rules](./architecture/DEPENDENCY_RULES.md) — Automated enforcement rules and commands
+- [Data Model](./architecture/DATA_MODEL.md) — Dexie IndexedDB schema (v1–v2) and export format
+- [ADR 0001: Local-First DSM Architecture](./architecture/ADR/0001-local-first-dsm-architecture.md)
+- [Design System](./design/DESIGN_SYSTEM.md) — Editorial Warmth color tokens, typography, and spacing
+- [Component Guide](./design/COMPONENT_GUIDE.md) — Reusable design system primitives and accessibility patterns
+- [Gemini AI Integration](./AI/GEMINI_INTEGRATION.md) — Server-side proxy routes, streaming, and error handling
+- [Prompt Registry](./AI/PROMPT_REGISTRY.md) — All 8 AI capabilities, schemas, and safety rules
+- [Security](./SECURITY.md) — Secret handling, input validation, and safe rendering
+- [Testing](./TESTING.md) — Unit tests, architecture checks, and verification workflow
+- [Deployment](./DEPLOYMENT.md) — Local development, production build, and PWA configuration
+- [Platform Limitations](./PLATFORM_LIMITATIONS.md) — Honest Web/PWA boundaries vs. native OS features

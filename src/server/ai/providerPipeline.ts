@@ -1,0 +1,1508 @@
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import {
+  AI_GOVERNANCE_CONFIG,
+  GEMINI_DECISION_API_VERSION,
+  GEMINI_DECISION_MODEL_ID,
+} from '../../config/aiGovernanceConfig';
+import {
+  AIError,
+  type AICapabilityId,
+  type AIChatTurn,
+  type AICoachClassificationRequest,
+  type AICoachClassificationResult,
+  type AIErrorCode,
+  type AIHealthStatus,
+  type AIImageAttachment,
+  type AIResponse,
+  type AIUsageMetadata,
+  type CoachComplexityLevel,
+  type CoachIntentCategory,
+  type CoachModelCapabilityTier,
+  type CoachResponseRequirement,
+  type CustomDiscoveredModel,
+  type CustomModelDiscoveryResult,
+} from '../../domain/aiContracts';
+import { estimateInputTokens } from '../../domain/aiRouting';
+import { redactSecrets, type ServerAISessionState } from './credentialVault';
+import {
+  CustomProviderLimiter,
+  GeminiQuotaManager,
+} from './quotaManager';
+import { assertSafeCustomBaseUrl, buildCustomProviderEndpoint } from './urlValidator';
+
+/**
+ * Minimal Server-Side AI Proxy & Final Safety Boundary (Server-Only).
+ *
+ * Local-First Architecture:
+ * - Normal model routing, weighted multi-generation load balancing, and fallback selection
+ *   happen locally in the client (`LocalAIRoutingService`).
+ * - This proxy is responsible strictly for:
+ *   1. Protecting API credentials (never returning secrets to the browser).
+ *   2. Validating request payloads and enforcing the enabled Gemini model allowlist.
+ *   3. Enforcing independent per-model server-side final safety limits (for shared keys,
+ *      multiple devices, or cleared browser storage).
+ *   4. Forwarding directly to the locally selected model without silently overriding it.
+ *   5. Returning normalized responses, exact `usage` metadata, and structured error codes
+ *      so the client updates local quota/health state cleanly.
+ */
+
+const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const MAX_BASE64_LENGTH = 7_500_000;
+
+function parseRetryAfterHeader(headerVal: string | null): number | undefined {
+  if (!headerVal) return undefined;
+  const trimmed = headerVal.trim();
+  const seconds = Number(trimmed);
+  if (Number.isFinite(seconds) && seconds > 0) {
+    return Math.round(seconds * 1000);
+  }
+  const dateMs = Date.parse(trimmed);
+  if (Number.isFinite(dateMs) && dateMs > Date.now()) {
+    return dateMs - Date.now();
+  }
+  return undefined;
+}
+
+function extractGeminiRetryDelayMs(err: unknown): number | undefined {
+  const raw = err instanceof Error ? err.message : String(err);
+  const match = raw.match(/retryDelay["']?\s*[:=]\s*["']?(\d+(?:\.\d+)?)s/i);
+  if (match && match[1]) {
+    const secs = Number.parseFloat(match[1]);
+    if (Number.isFinite(secs) && secs > 0) return Math.round(secs * 1000);
+  }
+  return undefined;
+}
+
+function isDailyQuotaErrorText(raw: string): boolean {
+  return /per\s*day|daily|GenerateRequestsPerDay|RPD/i.test(raw);
+}
+
+export interface NormalizedHttpError {
+  status: number;
+  code: AIErrorCode;
+  message: string;
+  retryable: boolean;
+  retryAfterMs?: number;
+}
+
+export function normalizeProviderError(
+  err: unknown,
+  provider: 'gemini' | 'custom',
+  activeSecrets: Array<string | undefined | null> = [],
+): NormalizedHttpError {
+  if (err instanceof AIError) {
+    const statusMap: Record<AIErrorCode, number> = {
+      OFFLINE: 503,
+      UNCONFIGURED: 503,
+      AUTH_ERROR: 401,
+      RATE_LIMITED: 429,
+      QUOTA_EXHAUSTED: 429,
+      MODEL_UNAVAILABLE: 404,
+      CAPABILITY_UNSUPPORTED: 400,
+      INVALID_ENDPOINT: 400,
+      SERVICE_UNAVAILABLE: 503,
+      TIMEOUT: 504,
+      CANCELLED: 499,
+      INVALID_RESPONSE: 502,
+      INVALID_INPUT: 400,
+      AI_ERROR: 500,
+    };
+    return {
+      status: statusMap[err.code] ?? 500,
+      code: err.code,
+      message: redactSecrets(err.message, activeSecrets),
+      retryable: err.retryable,
+      retryAfterMs: err.retryAfterMs,
+    };
+  }
+
+  const raw = redactSecrets(err instanceof Error ? err.message : String(err), activeSecrets);
+  const providerLabel = provider === 'gemini' ? 'Gemini' : 'custom AI provider';
+
+  if (/API_KEY_INVALID|PERMISSION_DENIED|invalid_api_key|Incorrect API key|Unauthorized|401|403/i.test(raw)) {
+    return {
+      status: 401,
+      code: 'AUTH_ERROR',
+      message: `Authentication failed for ${providerLabel}. Please verify your API key in AI Setup.`,
+      retryable: false,
+    };
+  }
+  if (/RESOURCE_EXHAUSTED|429|rate.?limit|quota/i.test(raw)) {
+    const daily = isDailyQuotaErrorText(raw);
+    return {
+      status: 429,
+      code: daily ? 'QUOTA_EXHAUSTED' : 'RATE_LIMITED',
+      message: daily
+        ? `${providerLabel} daily quota has been reached. Please try again after the daily reset.`
+        : `${providerLabel} rate limit reached. Please wait a moment before trying again.`,
+      retryable: !daily,
+    };
+  }
+  if (/NOT_FOUND|model_not_found|does not exist|404/i.test(raw)) {
+    return {
+      status: 404,
+      code: 'MODEL_UNAVAILABLE',
+      message: `The requested ${providerLabel} model is unavailable or not supported by this key.`,
+      retryable: false,
+    };
+  }
+  if (/503|UNAVAILABLE|overloaded|timeout|ETIMEDOUT|AbortError/i.test(raw)) {
+    return {
+      status: 503,
+      code: 'SERVICE_UNAVAILABLE',
+      message: `${providerLabel} is temporarily busy or unreachable. Please try again shortly.`,
+      retryable: true,
+    };
+  }
+
+  return {
+    status: 500,
+    code: 'AI_ERROR',
+    message: `Unable to complete the ${providerLabel} request right now. Please try again.`,
+    retryable: true,
+  };
+}
+
+function createGeminiClient(apiKey: string): GoogleGenAI {
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+}
+
+export interface DecisionsClientLike {
+  decisions: {
+    create: (params: Record<string, unknown>) => Promise<unknown>;
+  };
+}
+
+function createGeminiDecisionsClient(apiKey: string): DecisionsClientLike {
+  return new GoogleGenAI({
+    apiKey,
+    apiVersion: GEMINI_DECISION_API_VERSION,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  }) as unknown as DecisionsClientLike;
+}
+
+const VALID_INTENT_CATEGORIES: ReadonlySet<CoachIntentCategory> = new Set([
+  'general_conversation',
+  'personal_development',
+  'goal_planning',
+  'habit_assistance',
+  'emotional_support',
+  'productivity_assistance',
+  'fitness_nutrition',
+  'follow_up',
+  'detailed_analysis',
+  'other',
+]);
+
+const VALID_RESPONSE_REQUIREMENTS: ReadonlySet<CoachResponseRequirement> = new Set([
+  'short_direct',
+  'conversational',
+  'structured_explanation',
+  'detailed_reasoning',
+  'multi_step_plan',
+]);
+
+const VALID_CAPABILITY_TIERS: ReadonlySet<CoachModelCapabilityTier> = new Set([
+  'lite_sufficient',
+  'flash_preferred',
+  'strong_reasoning',
+]);
+
+export const COACH_DECISION_QUESTIONS = {
+  intent: {
+    type: 'choice',
+    instructions: 'Classify the primary user intent for this Meridian AI Coach message.',
+    criteria: {
+      general_conversation: 'General check-in, casual greeting, or open-ended conversation.',
+      personal_development: 'Personal growth advice, mindset, motivation, or self-reflection guidance.',
+      goal_planning: 'Setting, reviewing, prioritizing, or breaking down personal goals and milestones.',
+      habit_assistance: 'Building, maintaining, troubleshooting, or adjusting daily habits and streaks.',
+      emotional_support: 'Processing stress, frustration, overwhelm, fatigue, or seeking calm encouragement.',
+      productivity_assistance: 'Managing tasks, focus blocks, schedules, time blocking, or daily workload.',
+      fitness_nutrition: 'Questions about workouts, movement, recovery, sleep, or nutrition habits.',
+      follow_up: 'Short follow-up, clarification, or refinement referencing the immediately preceding coach turn.',
+      detailed_analysis: 'Request for deep pattern analysis, multi-factor comparison, or comprehensive strategic planning.',
+      other: 'Anything outside the above coaching categories.',
+    },
+  },
+  complexity: {
+    type: 'score',
+    instructions: 'Rate the reasoning and synthesis complexity required to answer this AI Coach message accurately.',
+    criteria: [
+      'Simple: brief greeting, single-fact clarification, or straightforward quick answer.',
+      'Standard: practical personalized coaching, habit or task guidance, or routine planning.',
+      'Complex: multi-step strategic planning, deep pattern synthesis across records, or nuanced reasoning.',
+    ],
+  },
+  response_style: {
+    type: 'choice',
+    instructions: 'What response format best serves the user message?',
+    criteria: {
+      short_direct: 'Brief, direct 1-3 sentence answer or immediate clarification.',
+      conversational: 'Natural, supportive back-and-forth coaching dialogue.',
+      structured_explanation: 'Organized explanation using clear sections or concise bullet points.',
+      detailed_reasoning: 'Deep analytical reasoning weighing tradeoffs, patterns, and root causes.',
+      multi_step_plan: 'Actionable, sequenced multi-step plan with concrete next actions.',
+    },
+  },
+  capability_tier: {
+    type: 'choice',
+    instructions: 'What minimum Gemini generative model capability tier is required for a high-quality response?',
+    criteria: {
+      lite_sufficient: 'A fast lightweight Flash Lite model is sufficient without sacrificing quality.',
+      flash_preferred: 'A balanced standard Flash model is preferred for nuanced coaching context.',
+      strong_reasoning: 'A stronger Flash reasoning model is required for multi-step analysis or complex tradeoffs.',
+    },
+  },
+  needs_history: {
+    type: 'noul',
+    instructions: 'Does answering this message require previous conversation history from this thread?',
+    criteria: {
+      true_description: 'The message references earlier turns, uses unresolved pronouns, or continues an active thread.',
+      false_description: 'The message is self-contained and understandable without prior chat turns.',
+    },
+  },
+  needs_goals_habits: {
+    type: 'noul',
+    instructions: 'Does answering this message benefit from the user active goals and habits?',
+    criteria: {
+      true_description: 'The user asks about goals, habits, streaks, routines, consistency, or personal priorities.',
+      false_description: 'Active goals and habits are irrelevant to this message.',
+    },
+  },
+  needs_records: {
+    type: 'noul',
+    instructions: 'Does answering this message require reviewing the user recorded tasks, reflections, workouts, or meals?',
+    criteria: {
+      true_description: 'The user asks about today tasks, reflections, energy levels, workouts, nutrition logs, or recent records.',
+      false_description: 'Detailed Meridian activity records are unnecessary for this message.',
+    },
+  },
+  needs_retrieval: {
+    type: 'noul',
+    instructions: 'Does this message require broader multi-week context or additional historical retrieval across records?',
+    criteria: {
+      true_description: 'The user asks for longitudinal trends, multi-week comparisons, or broad historical synthesis.',
+      false_description: 'Recent or current summary context is sufficient.',
+    },
+  },
+} as const;
+
+function isUnitNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
+}
+
+function validateProbabilityMap(raw: unknown, label: string): Record<string, number> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new AIError('INVALID_RESPONSE', `Malformed Decision 1 probabilities for ${label}.`, true);
+  }
+  const entries = Object.entries(raw as Record<string, unknown>);
+  if (entries.length === 0) {
+    throw new AIError('INVALID_RESPONSE', `Empty Decision 1 probabilities for ${label}.`, true);
+  }
+  const out: Record<string, number> = {};
+  let sum = 0;
+  for (const [k, v] of entries) {
+    if (!isUnitNumber(v)) {
+      throw new AIError('INVALID_RESPONSE', `Invalid Decision 1 probability value for ${label}.${k}.`, true);
+    }
+    out[k] = v;
+    sum += v;
+  }
+  if (sum < 0.95 || sum > 1.05) {
+    throw new AIError('INVALID_RESPONSE', `Decision 1 probabilities for ${label} do not sum to 1.`, true);
+  }
+  return out;
+}
+
+function validateChoiceAnswer<T extends string>(
+  answers: Record<string, unknown>,
+  key: string,
+  allowed: ReadonlySet<T>,
+): { choice: T; confidence: number; probabilities: Record<string, number> } {
+  const ans = answers[key] as Record<string, unknown> | undefined;
+  if (!ans || typeof ans !== 'object' || ans.type !== 'choice') {
+    throw new AIError('INVALID_RESPONSE', `Decision 1 missing valid choice answer for ${key}.`, true);
+  }
+  if (typeof ans.choice !== 'string' || !allowed.has(ans.choice as T)) {
+    throw new AIError('INVALID_RESPONSE', `Decision 1 returned unrecognized choice "${String(ans.choice)}" for ${key}.`, true);
+  }
+  if (!isUnitNumber(ans.confidence)) {
+    throw new AIError('INVALID_RESPONSE', `Decision 1 returned invalid confidence for ${key}.`, true);
+  }
+  const probabilities = validateProbabilityMap(ans.probabilities, key);
+  return {
+    choice: ans.choice as T,
+    confidence: ans.confidence,
+    probabilities,
+  };
+}
+
+function validateScoreAnswer(
+  answers: Record<string, unknown>,
+  key: string,
+  maxIndex: number,
+): { level: CoachComplexityLevel; score: number; confidence: number; probabilities: Record<string, number> } {
+  const ans = answers[key] as Record<string, unknown> | undefined;
+  if (!ans || typeof ans !== 'object' || ans.type !== 'score') {
+    throw new AIError('INVALID_RESPONSE', `Decision 1 missing valid score answer for ${key}.`, true);
+  }
+  if (typeof ans.score !== 'number' || !Number.isFinite(ans.score) || ans.score < 0 || ans.score > maxIndex) {
+    throw new AIError('INVALID_RESPONSE', `Decision 1 returned out-of-range score for ${key}.`, true);
+  }
+  if (!isUnitNumber(ans.confidence)) {
+    throw new AIError('INVALID_RESPONSE', `Decision 1 returned invalid confidence for ${key}.`, true);
+  }
+  const probabilities = validateProbabilityMap(ans.probabilities, key);
+  const topIndex = Object.entries(probabilities).sort(([, a], [, b]) => b - a)[0]?.[0];
+
+  let level: CoachComplexityLevel = 'standard';
+  if (ans.score < 0.65 || (topIndex === '0' && ans.score <= 0.75)) {
+    level = 'simple';
+  } else if (ans.score >= 1.45 || (topIndex === '2' && ans.score >= 1.25)) {
+    level = 'complex';
+  }
+
+  return {
+    level,
+    score: ans.score,
+    confidence: ans.confidence,
+    probabilities,
+  };
+}
+
+function validateNoulAnswer(
+  answers: Record<string, unknown>,
+  key: string,
+): { value: boolean; probability: number; confidence: number } {
+  const ans = answers[key] as Record<string, unknown> | undefined;
+  if (!ans || typeof ans !== 'object' || ans.type !== 'noul') {
+    throw new AIError('INVALID_RESPONSE', `Decision 1 missing valid noul answer for ${key}.`, true);
+  }
+  if (!isUnitNumber(ans.noul) || !isUnitNumber(ans.confidence)) {
+    throw new AIError('INVALID_RESPONSE', `Decision 1 returned invalid probability/confidence for ${key}.`, true);
+  }
+  return {
+    value: ans.noul >= 0.5,
+    probability: ans.noul,
+    confidence: ans.confidence,
+  };
+}
+
+export function validateAndNormalizeDecisionResponse(
+  rawResult: unknown,
+  estimatedInputTokens: number,
+  latencyMs: number,
+): AICoachClassificationResult {
+  if (!rawResult || typeof rawResult !== 'object') {
+    throw new AIError('INVALID_RESPONSE', 'Decision 1 returned an empty response.', true);
+  }
+
+  const record = rawResult as {
+    answers?: Record<string, unknown>;
+    prompt_feedback?: unknown;
+    usageMetadata?: { promptTokenCount?: number };
+    usage?: { total_input_tokens?: number };
+  };
+
+  if (!record.answers || typeof record.answers !== 'object' || Array.isArray(record.answers)) {
+    throw new AIError(
+      'INVALID_RESPONSE',
+      'Decision 1 did not return classification answers.',
+      true,
+    );
+  }
+
+  const answers = record.answers;
+  const intent = validateChoiceAnswer(answers, 'intent', VALID_INTENT_CATEGORIES);
+  const complexity = validateScoreAnswer(answers, 'complexity', 2);
+  const responseStyle = validateChoiceAnswer(answers, 'response_style', VALID_RESPONSE_REQUIREMENTS);
+  const capabilityTier = validateChoiceAnswer(answers, 'capability_tier', VALID_CAPABILITY_TIERS);
+  const needsHistory = validateNoulAnswer(answers, 'needs_history');
+  const needsGoalsAndHabits = validateNoulAnswer(answers, 'needs_goals_habits');
+  const needsMeridianRecords = validateNoulAnswer(answers, 'needs_records');
+  const needsAdditionalRetrieval = validateNoulAnswer(answers, 'needs_retrieval');
+
+  const actualInputTokensRaw =
+    record.usageMetadata?.promptTokenCount ?? record.usage?.total_input_tokens;
+  const actualInputTokens =
+    typeof actualInputTokensRaw === 'number' && Number.isFinite(actualInputTokensRaw) && actualInputTokensRaw >= 0
+      ? actualInputTokensRaw
+      : undefined;
+
+  return {
+    modelId: GEMINI_DECISION_MODEL_ID,
+    latencyMs: Math.max(0, Math.round(latencyMs)),
+    intent: {
+      category: intent.choice,
+      confidence: intent.confidence,
+      probabilities: intent.probabilities,
+    },
+    complexity: {
+      level: complexity.level,
+      score: complexity.score,
+      confidence: complexity.confidence,
+      probabilities: complexity.probabilities,
+    },
+    responseRequirement: {
+      style: responseStyle.choice,
+      confidence: responseStyle.confidence,
+      probabilities: responseStyle.probabilities,
+    },
+    modelCapability: {
+      tier: capabilityTier.choice,
+      confidence: capabilityTier.confidence,
+      probabilities: capabilityTier.probabilities,
+    },
+    contextRequirements: {
+      needsHistory,
+      needsGoalsAndHabits,
+      needsMeridianRecords,
+      needsAdditionalRetrieval,
+    },
+    usage: {
+      estimatedInputTokens,
+      actualInputTokens,
+      totalOutputTokens: 0,
+    },
+  };
+}
+
+function inferCustomModelCapabilities(raw: Record<string, unknown>, id: string): CustomDiscoveredModel {
+  const lowerId = id.toLowerCase();
+  const caps = (raw.capabilities ?? raw.architecture ?? {}) as Record<string, unknown>;
+  const modalities = Array.isArray(caps.input_modalities)
+    ? caps.input_modalities.map((m) => String(m).toLowerCase())
+    : [];
+
+  const explicitVision =
+    caps.vision === true ||
+    raw.vision === true ||
+    modalities.includes('image') ||
+    /(gpt-4o|gpt-4\.1|gpt-4-turbo|gpt-5|claude-3|claude-4|gemini|pixtral|llava|qwen.*vl|vision|omni)/i.test(lowerId);
+
+  const explicitAudio =
+    caps.audio === true ||
+    raw.audio === true ||
+    modalities.includes('audio') ||
+    /(audio|whisper|omni|gemini-3|gpt-4o-audio)/i.test(lowerId);
+
+  return {
+    id,
+    name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : id,
+    supportsVision: Boolean(explicitVision),
+    supportsAudio: Boolean(explicitAudio),
+    supportsStreaming: true,
+  };
+}
+
+export function validateImageAttachment(image: unknown): AIImageAttachment | undefined {
+  if (!image) return undefined;
+  if (typeof image !== 'object' || image === null) {
+    throw new AIError('INVALID_INPUT', 'Invalid image payload.', false);
+  }
+  const { mimeType, base64Data } = image as { mimeType?: string; base64Data?: string };
+  if (!mimeType || !ALLOWED_IMAGE_MIMES.has(mimeType)) {
+    throw new AIError('INVALID_INPUT', 'Unsupported image format. Please use JPEG, PNG, or WebP.', false);
+  }
+  if (typeof base64Data !== 'string' || base64Data.length === 0 || base64Data.length > MAX_BASE64_LENGTH) {
+    throw new AIError('INVALID_INPUT', 'Image exceeds the 5 MB limit. Please choose a smaller image.', false);
+  }
+  return { mimeType: mimeType as AIImageAttachment['mimeType'], base64Data };
+}
+
+export interface ServerAIProviderPipelineOptions {
+  createDecisionsClient?: (apiKey: string) => DecisionsClientLike;
+}
+
+export class ServerAIProviderPipeline {
+  private readonly createDecisionsClientFn: (apiKey: string) => DecisionsClientLike;
+
+  constructor(
+    public readonly geminiQuota: GeminiQuotaManager,
+    public readonly customLimiter: CustomProviderLimiter,
+    options: ServerAIProviderPipelineOptions = {},
+  ) {
+    this.createDecisionsClientFn = options.createDecisionsClient ?? createGeminiDecisionsClient;
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* Gemini Decision 1 Coach Turn Classification (Official Decisions API)     */
+  /* ------------------------------------------------------------------------ */
+
+  async classifyCoachMessage(params: {
+    session: ServerAISessionState;
+    geminiApiKey: string | null;
+    request: AICoachClassificationRequest;
+  }): Promise<AICoachClassificationResult> {
+    if (params.session.provider === 'custom') {
+      throw new AIError(
+        'CAPABILITY_UNSUPPORTED',
+        'Decision 1 classification applies only when Google Gemini is the active provider.',
+        false,
+      );
+    }
+
+    if (!params.geminiApiKey) {
+      throw new AIError(
+        'UNCONFIGURED',
+        'Google Gemini is not configured yet. Add your Gemini API key in AI Setup.',
+        false,
+      );
+    }
+
+    const compactPayload = {
+      currentMessage: params.request.currentMessage.trim().slice(0, 1_500),
+      compactHistory: (params.request.compactHistory ?? []).slice(-6).map((t) => ({
+        role: t.role,
+        summary: t.summary.slice(0, 200),
+      })),
+      contextOverview: params.request.contextOverview,
+      hasAttachment: Boolean(params.request.hasAttachment),
+    };
+
+    const serializedInput = JSON.stringify(compactPayload);
+    const estimatedTokens = estimateInputTokens({
+      systemInstruction: JSON.stringify(COACH_DECISION_QUESTIONS),
+      prompt: serializedInput,
+    });
+
+    const acquired = this.geminiQuota.validateAndReserveDecision(estimatedTokens);
+    if (!acquired.ok || !acquired.lease) {
+      throw new AIError(
+        acquired.code ?? 'RATE_LIMITED',
+        acquired.reason ?? 'Decision model quota limit reached.',
+        acquired.code === 'RATE_LIMITED',
+        acquired.retryAfterMs,
+      );
+    }
+
+    const { lease } = acquired;
+    const timeoutMs = lease.modelConfig.timeoutMs;
+    const start = Date.now();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    try {
+      const decisionsAi = this.createDecisionsClientFn(params.geminiApiKey);
+      const apiPromise = decisionsAi.decisions.create({
+        model: GEMINI_DECISION_MODEL_ID,
+        input: [
+          {
+            type: 'text',
+            text: `Classify this Meridian AI Coach turn.\n`,
+          },
+          {
+            type: 'text',
+            text: serializedInput,
+          },
+        ],
+        questions: COACH_DECISION_QUESTIONS,
+      });
+
+      const timeoutPromise = new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          reject(new AIError('TIMEOUT', `Decision 1 classification exceeded ${timeoutMs}ms timeout.`, true));
+        }, timeoutMs);
+      });
+
+      const rawResult = await Promise.race([apiPromise, timeoutPromise]);
+      const latencyMs = Date.now() - start;
+      const normalized = validateAndNormalizeDecisionResponse(rawResult, estimatedTokens, latencyMs);
+
+      lease.reconcile(normalized.usage.actualInputTokens, latencyMs);
+      return normalized;
+    } catch (err) {
+      if (err instanceof AIError) {
+        if (err.code === 'TIMEOUT' || err.code === 'INVALID_RESPONSE') {
+          this.geminiQuota.recordDecisionUpstreamError(err.code);
+        }
+        throw err;
+      }
+
+      const raw = err instanceof Error ? err.message : String(err);
+      const norm = normalizeProviderError(err, 'gemini', [params.geminiApiKey]);
+
+      if (norm.code === 'RATE_LIMITED' || norm.code === 'QUOTA_EXHAUSTED') {
+        const daily = isDailyQuotaErrorText(raw);
+        const { cooldownMs } = this.geminiQuota.recordDecisionUpstreamRateLimit({
+          retryAfterMs: extractGeminiRetryDelayMs(err),
+          isDailyExhausted: daily,
+        });
+        throw new AIError(
+          daily ? 'QUOTA_EXHAUSTED' : 'RATE_LIMITED',
+          norm.message,
+          !daily,
+          cooldownMs,
+        );
+      }
+
+      if (norm.code === 'MODEL_UNAVAILABLE') {
+        lease.releaseOnAbortedDispatch();
+      }
+      this.geminiQuota.recordDecisionUpstreamError(norm.code);
+      throw new AIError(norm.code, norm.message, norm.retryable, norm.retryAfterMs);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* Connection Tests & Custom Model Discovery                                */
+  /* ------------------------------------------------------------------------ */
+
+  async testGeminiConnection(apiKey: string | null): Promise<AIHealthStatus> {
+    if (!apiKey) {
+      return {
+        provider: 'gemini',
+        configured: false,
+        connected: false,
+        status: 'unconfigured',
+        message: 'Enter your Gemini API key or configure a server key to connect.',
+      };
+    }
+
+    const testModelId = this.geminiQuota.getTestConnectionModelId();
+    if (!testModelId) {
+      return {
+        provider: 'gemini',
+        configured: true,
+        connected: false,
+        status: 'model_unavailable',
+        message: 'No Gemini models are currently enabled in configuration.',
+      };
+    }
+
+    const estimatedTokens = estimateInputTokens({ prompt: 'Respond with the single word: ready' });
+    const acquired = this.geminiQuota.validateAndReserveModel({
+      modelId: testModelId,
+      estimatedInputTokens: estimatedTokens,
+    });
+
+    if (!acquired.ok || !acquired.lease) {
+      return {
+        provider: 'gemini',
+        configured: true,
+        connected: false,
+        status: acquired.code?.toLowerCase() ?? 'rate_limited',
+        message: acquired.reason ?? 'Gemini quota limit reached. Please try again shortly.',
+      };
+    }
+
+    const { lease } = acquired;
+    const start = Date.now();
+    try {
+      const ai = createGeminiClient(apiKey);
+      const response = await ai.models.generateContent({
+        model: lease.modelId,
+        contents: 'Respond with the single word: ready',
+        config: lease.modelConfig.supportsThinkingLevel
+          ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } }
+          : undefined,
+      });
+      const latencyMs = Date.now() - start;
+      lease.reconcile(
+        {
+          promptTokens: response.usageMetadata?.promptTokenCount,
+          completionTokens: response.usageMetadata?.candidatesTokenCount,
+        },
+        latencyMs,
+      );
+      return {
+        provider: 'gemini',
+        configured: true,
+        connected: Boolean(response.text),
+        status: 'connected',
+        model: lease.modelId,
+        latencyMs,
+        message: 'Connected to Google Gemini successfully.',
+      };
+    } catch (err) {
+      const raw = err instanceof Error ? err.message : String(err);
+      const norm = normalizeProviderError(err, 'gemini', [apiKey]);
+      if (norm.code === 'RATE_LIMITED' || norm.code === 'QUOTA_EXHAUSTED') {
+        this.geminiQuota.recordUpstreamRateLimit(lease.modelId, {
+          retryAfterMs: extractGeminiRetryDelayMs(err),
+          isDailyExhausted: isDailyQuotaErrorText(raw),
+        });
+      } else {
+        this.geminiQuota.recordUpstreamError(lease.modelId, norm.code);
+      }
+      return {
+        provider: 'gemini',
+        configured: true,
+        connected: false,
+        status: norm.code.toLowerCase(),
+        model: lease.modelId,
+        message: norm.message,
+      };
+    }
+  }
+
+  async discoverCustomModels(baseUrl: string, apiKey?: string): Promise<CustomModelDiscoveryResult> {
+    let safe: { normalizedBaseUrl: string; hostname: string };
+    try {
+      safe = await assertSafeCustomBaseUrl(baseUrl);
+    } catch (err) {
+      throw new AIError('INVALID_ENDPOINT', err instanceof Error ? err.message : 'Invalid Base URL.', false);
+    }
+
+    const endpoint = buildCustomProviderEndpoint(safe.normalizedBaseUrl, '/models');
+    const acq = this.customLimiter.tryAcquire(safe.hostname);
+    if (!acq.ok || !acq.release) {
+      throw new AIError('RATE_LIMITED', acq.reason ?? 'Custom provider busy.', true, acq.retryAfterMs);
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15_000);
+    try {
+      const headers: Record<string, string> = { Accept: 'application/json' };
+      if (apiKey?.trim()) {
+        headers.Authorization = `Bearer ${apiKey.trim()}`;
+      }
+      const res = await fetch(endpoint, {
+        method: 'GET',
+        headers,
+        redirect: 'error',
+        signal: controller.signal,
+      });
+
+      if (res.status === 401 || res.status === 403) {
+        throw new AIError('AUTH_ERROR', 'Authentication failed while fetching models. Check your API key.', false);
+      }
+      if (res.status === 429) {
+        const waitMs = this.customLimiter.recordRateLimit(
+          safe.hostname,
+          parseRetryAfterHeader(res.headers.get('retry-after')),
+        );
+        throw new AIError('RATE_LIMITED', 'Custom provider rate limit reached while fetching models.', true, waitMs);
+      }
+      if (res.status === 404 || res.status === 405 || res.status === 501) {
+        return {
+          supported: false,
+          models: [],
+          message: 'This provider does not expose a /models discovery endpoint. Enter a model ID manually below.',
+        };
+      }
+      if (!res.ok) {
+        throw new AIError(
+          'SERVICE_UNAVAILABLE',
+          `Model discovery failed with HTTP ${res.status}. Verify your Base URL or enter a model ID manually.`,
+          false,
+        );
+      }
+
+      const payload = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+      const list = Array.isArray(payload?.data)
+        ? payload.data
+        : Array.isArray(payload?.models)
+          ? payload.models
+          : Array.isArray(payload)
+            ? payload
+            : null;
+
+      if (!list) {
+        return {
+          supported: false,
+          models: [],
+          message: 'Unexpected response from model discovery endpoint. You can enter a model ID manually.',
+        };
+      }
+
+      const discovered: CustomDiscoveredModel[] = [];
+      const seen = new Set<string>();
+      for (const item of list) {
+        if (!item || typeof item !== 'object') continue;
+        const rec = item as Record<string, unknown>;
+        const rawId = typeof rec.id === 'string' ? rec.id.trim() : typeof rec.name === 'string' ? rec.name.trim() : '';
+        if (!rawId || seen.has(rawId)) continue;
+        seen.add(rawId);
+        discovered.push(inferCustomModelCapabilities(rec, rawId));
+      }
+
+      discovered.sort((a, b) => a.id.localeCompare(b.id));
+
+      return {
+        supported: true,
+        models: discovered,
+        message:
+          discovered.length > 0
+            ? `Discovered ${discovered.length} available model${discovered.length === 1 ? '' : 's'}.`
+            : 'No models were returned by the provider. You can enter a model ID manually.',
+      };
+    } catch (err) {
+      if (err instanceof AIError) throw err;
+      const msg = redactSecrets(err instanceof Error ? err.message : String(err), [apiKey]);
+      if (/redirect/i.test(msg)) {
+        throw new AIError('INVALID_ENDPOINT', 'Custom provider endpoint redirected unexpectedly and was blocked.', false);
+      }
+      throw new AIError('SERVICE_UNAVAILABLE', `Unable to reach custom provider endpoint: ${msg}`, true);
+    } finally {
+      clearTimeout(timer);
+      acq.release();
+    }
+  }
+
+  async testCustomConnection(baseUrl: string, apiKey: string | undefined, model: string): Promise<AIHealthStatus> {
+    if (!baseUrl.trim()) {
+      return {
+        provider: 'custom',
+        configured: false,
+        connected: false,
+        status: 'unconfigured',
+        message: 'Enter a valid HTTPS Base URL to test your custom provider.',
+      };
+    }
+    if (!model.trim()) {
+      return {
+        provider: 'custom',
+        configured: false,
+        connected: false,
+        status: 'unconfigured',
+        message: 'Fetch and select a model (or enter a model ID) before testing the connection.',
+      };
+    }
+
+    const start = Date.now();
+    try {
+      const response = await this.executeCustomGenerate({
+        baseUrl,
+        apiKey,
+        model: model.trim(),
+        systemInstruction: 'Respond concisely.',
+        prompt: 'Respond with the single word: ready',
+        jsonMode: false,
+        discoveredModels: [],
+      });
+      return {
+        provider: 'custom',
+        configured: true,
+        connected: Boolean(response.text),
+        status: 'connected',
+        model: response.model,
+        latencyMs: Date.now() - start,
+        message: `Connected to custom provider (${response.model}) successfully.`,
+      };
+    } catch (err) {
+      const norm = normalizeProviderError(err, 'custom', [apiKey]);
+      return {
+        provider: 'custom',
+        configured: true,
+        connected: false,
+        status: norm.code.toLowerCase(),
+        model,
+        message: norm.message,
+      };
+    }
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* Unified Generate (Text, Structured JSON, Multimodal Vision)              */
+  /* ------------------------------------------------------------------------ */
+
+  async generate(params: {
+    session: ServerAISessionState;
+    geminiApiKey: string | null;
+    capabilityId: AICapabilityId;
+    systemInstruction: string;
+    prompt: string;
+    jsonMode?: boolean;
+    image?: AIImageAttachment;
+    requestedModel?: string;
+    routedViaFallback?: boolean;
+  }): Promise<AIResponse> {
+    if (params.session.provider === 'custom') {
+      const targetModel = params.requestedModel?.trim() || params.session.customModel;
+      if (!params.session.customBaseUrl || !targetModel) {
+        throw new AIError(
+          'UNCONFIGURED',
+          'Custom AI provider is not fully configured. Open AI Setup to enter your Base URL and select a model.',
+          false,
+        );
+      }
+      return this.executeCustomGenerate({
+        baseUrl: params.session.customBaseUrl,
+        apiKey: params.session.customApiKey,
+        model: targetModel,
+        systemInstruction: params.systemInstruction,
+        prompt: params.prompt,
+        jsonMode: Boolean(params.jsonMode),
+        image: params.image,
+        discoveredModels: params.session.discoveredModels,
+      });
+    }
+
+    return this.executeGeminiGenerate({
+      apiKey: params.geminiApiKey,
+      capabilityId: params.capabilityId,
+      systemInstruction: params.systemInstruction,
+      prompt: params.prompt,
+      jsonMode: Boolean(params.jsonMode),
+      image: params.image,
+      requestedModel: params.requestedModel,
+      routedViaFallback: Boolean(params.routedViaFallback),
+    });
+  }
+
+  private async executeGeminiGenerate(params: {
+    apiKey: string | null;
+    capabilityId: AICapabilityId;
+    systemInstruction: string;
+    prompt: string;
+    jsonMode: boolean;
+    image?: AIImageAttachment;
+    requestedModel?: string;
+    routedViaFallback: boolean;
+  }): Promise<AIResponse> {
+    if (!params.apiKey) {
+      throw new AIError(
+        'UNCONFIGURED',
+        'Google Gemini is not configured yet. Add your Gemini API key in AI Setup.',
+        false,
+      );
+    }
+
+    const estimatedTokens = estimateInputTokens({
+      systemInstruction: params.systemInstruction,
+      prompt: params.prompt,
+      image: params.image,
+    });
+
+    const requiredCapabilities = {
+      vision: Boolean(params.image),
+      structuredJson: params.jsonMode,
+    };
+
+    // Normal local-first path: validate & reserve the EXACT model chosen locally (never override!)
+    const acquired = params.requestedModel?.trim()
+      ? this.geminiQuota.validateAndReserveModel({
+          modelId: params.requestedModel.trim(),
+          estimatedInputTokens: estimatedTokens,
+          requiredCapabilities,
+          routedViaFallback: params.routedViaFallback,
+        })
+      : this.geminiQuota.acquireForLegacyCaller({
+          capabilityId: params.capabilityId,
+          estimatedInputTokens: estimatedTokens,
+          requiredCapabilities,
+        });
+
+    if (!acquired.ok || !acquired.lease) {
+      throw new AIError(
+        acquired.code ?? 'RATE_LIMITED',
+        acquired.reason ?? 'Gemini quota limit reached. Please try again later.',
+        acquired.code === 'RATE_LIMITED',
+        acquired.retryAfterMs,
+      );
+    }
+
+    const { lease } = acquired;
+    const start = Date.now();
+    try {
+      const ai = createGeminiClient(params.apiKey);
+      const contents = params.image
+        ? {
+            parts: [
+              { inlineData: { mimeType: params.image.mimeType, data: params.image.base64Data } },
+              { text: params.prompt.trim() },
+            ],
+          }
+        : params.prompt.trim();
+
+      const config: Record<string, unknown> = {};
+      if (params.systemInstruction.trim()) {
+        config.systemInstruction = params.systemInstruction.trim();
+      }
+      if (params.jsonMode) {
+        config.responseMimeType = 'application/json';
+      }
+
+      const response = await ai.models.generateContent({
+        model: lease.modelId,
+        contents: contents as Parameters<typeof ai.models.generateContent>[0]['contents'],
+        config,
+      });
+
+      const usage: AIUsageMetadata | undefined = response.usageMetadata
+        ? {
+            promptTokens: response.usageMetadata.promptTokenCount ?? 0,
+            completionTokens: response.usageMetadata.candidatesTokenCount ?? 0,
+            totalTokens: response.usageMetadata.totalTokenCount ?? 0,
+          }
+        : undefined;
+
+      lease.reconcile(usage, Date.now() - start);
+
+      return {
+        text: response.text ?? '',
+        model: lease.modelId,
+        provider: 'gemini',
+        routedViaFallback: lease.routedViaFallback,
+        usage,
+      };
+    } catch (err) {
+      const raw = err instanceof Error ? err.message : String(err);
+      const norm = normalizeProviderError(err, 'gemini', [params.apiKey]);
+
+      if (norm.code === 'RATE_LIMITED' || norm.code === 'QUOTA_EXHAUSTED') {
+        const daily = isDailyQuotaErrorText(raw);
+        const retryMs = extractGeminiRetryDelayMs(err);
+        const { cooldownMs } = this.geminiQuota.recordUpstreamRateLimit(lease.modelId, {
+          retryAfterMs: retryMs,
+          isDailyExhausted: daily,
+        });
+        throw new AIError(
+          daily ? 'QUOTA_EXHAUSTED' : 'RATE_LIMITED',
+          norm.message,
+          !daily,
+          cooldownMs,
+        );
+      }
+
+      if (norm.code === 'MODEL_UNAVAILABLE') {
+        lease.releaseOnAbortedDispatch();
+      }
+      this.geminiQuota.recordUpstreamError(lease.modelId, norm.code);
+      throw new AIError(norm.code, norm.message, norm.retryable, norm.retryAfterMs);
+    }
+  }
+
+  private async executeCustomGenerate(params: {
+    baseUrl: string;
+    apiKey?: string;
+    model: string;
+    systemInstruction: string;
+    prompt: string;
+    jsonMode: boolean;
+    image?: AIImageAttachment;
+    discoveredModels: CustomDiscoveredModel[];
+  }): Promise<AIResponse> {
+    if (params.image) {
+      const matched = params.discoveredModels.find((m) => m.id === params.model);
+      const inferred = matched ?? inferCustomModelCapabilities({}, params.model);
+      if (!inferred.supportsVision) {
+        throw new AIError(
+          'CAPABILITY_UNSUPPORTED',
+          `The selected custom model (${params.model}) does not advertise image/vision support. Select a vision-capable model or switch to Google Gemini.`,
+          false,
+        );
+      }
+    }
+
+    let safe: { normalizedBaseUrl: string; hostname: string };
+    try {
+      safe = await assertSafeCustomBaseUrl(params.baseUrl);
+    } catch (err) {
+      throw new AIError('INVALID_ENDPOINT', err instanceof Error ? err.message : 'Invalid Base URL.', false);
+    }
+
+    const endpoint = buildCustomProviderEndpoint(safe.normalizedBaseUrl, '/chat/completions');
+    const acq = this.customLimiter.tryAcquire(safe.hostname);
+    if (!acq.ok || !acq.release) {
+      throw new AIError('RATE_LIMITED', acq.reason ?? 'Custom provider busy.', true, acq.retryAfterMs);
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), AI_GOVERNANCE_CONFIG.customProvider.requestTimeoutMs);
+
+    try {
+      const messages: Array<Record<string, unknown>> = [];
+      if (params.systemInstruction.trim()) {
+        messages.push({ role: 'system', content: params.systemInstruction.trim() });
+      }
+      if (params.image) {
+        messages.push({
+          role: 'user',
+          content: [
+            { type: 'text', text: params.prompt.trim() },
+            {
+              type: 'image_url',
+              image_url: { url: `data:${params.image.mimeType};base64,${params.image.base64Data}` },
+            },
+          ],
+        });
+      } else {
+        messages.push({ role: 'user', content: params.prompt.trim() });
+      }
+
+      const body: Record<string, unknown> = {
+        model: params.model,
+        messages,
+        stream: false,
+      };
+      if (params.jsonMode) {
+        body.response_format = { type: 'json_object' };
+      }
+
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      };
+      if (params.apiKey?.trim()) {
+        headers.Authorization = `Bearer ${params.apiKey.trim()}`;
+      }
+
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+        redirect: 'error',
+        signal: controller.signal,
+      });
+
+      if (res.status === 401 || res.status === 403) {
+        throw new AIError('AUTH_ERROR', 'Custom provider rejected the API key. Check your credentials in AI Setup.', false);
+      }
+      if (res.status === 429) {
+        const waitMs = this.customLimiter.recordRateLimit(
+          safe.hostname,
+          parseRetryAfterHeader(res.headers.get('retry-after')),
+        );
+        throw new AIError(
+          'RATE_LIMITED',
+          `Custom provider rate limit reached. Try again in ${Math.max(1, Math.ceil(waitMs / 1000))}s.`,
+          true,
+          waitMs,
+        );
+      }
+
+      const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!res.ok) {
+        const errMsg =
+          typeof (json.error as { message?: unknown } | undefined)?.message === 'string'
+            ? String((json.error as { message: string }).message)
+            : `HTTP ${res.status}`;
+        throw new Error(errMsg);
+      }
+
+      const choices = Array.isArray(json.choices) ? json.choices : [];
+      const first = (choices[0] ?? {}) as { message?: { content?: unknown } };
+      const text = typeof first.message?.content === 'string' ? first.message.content : '';
+      const rawUsage = json.usage as
+        | { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number }
+        | undefined;
+
+      return {
+        text,
+        model: typeof json.model === 'string' ? json.model : params.model,
+        provider: 'custom',
+        usage: rawUsage
+          ? {
+              promptTokens: rawUsage.prompt_tokens ?? 0,
+              completionTokens: rawUsage.completion_tokens ?? 0,
+              totalTokens: rawUsage.total_tokens ?? 0,
+            }
+          : undefined,
+      };
+    } catch (err) {
+      if (err instanceof AIError) throw err;
+      const norm = normalizeProviderError(err, 'custom', [params.apiKey]);
+      throw new AIError(norm.code, norm.message, norm.retryable, norm.retryAfterMs);
+    } finally {
+      clearTimeout(timer);
+      acq.release();
+    }
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* Unified Streaming Chat (SSE)                                             */
+  /* ------------------------------------------------------------------------ */
+
+  async streamChat(params: {
+    session: ServerAISessionState;
+    geminiApiKey: string | null;
+    capabilityId: AICapabilityId;
+    systemInstruction: string;
+    messages: AIChatTurn[];
+    isAborted: () => boolean;
+    onDelta: (text: string) => void;
+    requestedModel?: string;
+    routedViaFallback?: boolean;
+  }): Promise<AIResponse> {
+    if (params.session.provider === 'custom') {
+      const targetModel = params.requestedModel?.trim() || params.session.customModel;
+      if (!params.session.customBaseUrl || !targetModel) {
+        throw new AIError(
+          'UNCONFIGURED',
+          'Custom AI provider is not fully configured. Open AI Setup to enter your Base URL and select a model.',
+          false,
+        );
+      }
+      return this.executeCustomStream({
+        baseUrl: params.session.customBaseUrl,
+        apiKey: params.session.customApiKey,
+        model: targetModel,
+        systemInstruction: params.systemInstruction,
+        messages: params.messages,
+        isAborted: params.isAborted,
+        onDelta: params.onDelta,
+      });
+    }
+
+    return this.executeGeminiStream({
+      apiKey: params.geminiApiKey,
+      capabilityId: params.capabilityId,
+      systemInstruction: params.systemInstruction,
+      messages: params.messages,
+      isAborted: params.isAborted,
+      onDelta: params.onDelta,
+      requestedModel: params.requestedModel,
+      routedViaFallback: Boolean(params.routedViaFallback),
+    });
+  }
+
+  private async executeGeminiStream(params: {
+    apiKey: string | null;
+    capabilityId: AICapabilityId;
+    systemInstruction: string;
+    messages: AIChatTurn[];
+    isAborted: () => boolean;
+    onDelta: (text: string) => void;
+    requestedModel?: string;
+    routedViaFallback: boolean;
+  }): Promise<AIResponse> {
+    if (!params.apiKey) {
+      throw new AIError(
+        'UNCONFIGURED',
+        'Google Gemini is not configured yet. Add your Gemini API key in AI Setup.',
+        false,
+      );
+    }
+
+    const estimatedTokens = estimateInputTokens({
+      systemInstruction: params.systemInstruction,
+      messages: params.messages,
+    });
+
+    const requiredCapabilities = { streaming: true };
+
+    const acquired = params.requestedModel?.trim()
+      ? this.geminiQuota.validateAndReserveModel({
+          modelId: params.requestedModel.trim(),
+          estimatedInputTokens: estimatedTokens,
+          requiredCapabilities,
+          routedViaFallback: params.routedViaFallback,
+        })
+      : this.geminiQuota.acquireForLegacyCaller({
+          capabilityId: params.capabilityId,
+          estimatedInputTokens: estimatedTokens,
+          requiredCapabilities,
+        });
+
+    if (!acquired.ok || !acquired.lease) {
+      throw new AIError(
+        acquired.code ?? 'RATE_LIMITED',
+        acquired.reason ?? 'Gemini quota limit reached. Please try again shortly.',
+        acquired.code === 'RATE_LIMITED',
+        acquired.retryAfterMs,
+      );
+    }
+
+    const { lease } = acquired;
+    const formattedContents = params.messages.slice(-16).map((m) => ({
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: m.content.slice(0, 6000) }],
+    }));
+
+    const start = Date.now();
+    try {
+      const ai = createGeminiClient(params.apiKey);
+      const stream = await ai.models.generateContentStream({
+        model: lease.modelId,
+        contents: formattedContents,
+        config: params.systemInstruction.trim()
+          ? { systemInstruction: params.systemInstruction.trim() }
+          : undefined,
+      });
+
+      let fullText = '';
+      let usage: AIUsageMetadata | undefined;
+
+      for await (const chunk of stream) {
+        if (params.isAborted()) break;
+        const delta = chunk.text ?? '';
+        if (delta) {
+          fullText += delta;
+          params.onDelta(delta);
+        }
+        if (chunk.usageMetadata) {
+          usage = {
+            promptTokens: chunk.usageMetadata.promptTokenCount ?? 0,
+            completionTokens: chunk.usageMetadata.candidatesTokenCount ?? 0,
+            totalTokens: chunk.usageMetadata.totalTokenCount ?? 0,
+          };
+        }
+      }
+
+      lease.reconcile(usage, Date.now() - start);
+      return {
+        text: fullText,
+        model: lease.modelId,
+        provider: 'gemini',
+        routedViaFallback: lease.routedViaFallback,
+        usage,
+      };
+    } catch (err) {
+      const raw = err instanceof Error ? err.message : String(err);
+      const norm = normalizeProviderError(err, 'gemini', [params.apiKey]);
+      if (norm.code === 'RATE_LIMITED' || norm.code === 'QUOTA_EXHAUSTED') {
+        const daily = isDailyQuotaErrorText(raw);
+        const { cooldownMs } = this.geminiQuota.recordUpstreamRateLimit(lease.modelId, {
+          retryAfterMs: extractGeminiRetryDelayMs(err),
+          isDailyExhausted: daily,
+        });
+        throw new AIError(
+          daily ? 'QUOTA_EXHAUSTED' : 'RATE_LIMITED',
+          norm.message,
+          !daily,
+          cooldownMs,
+        );
+      }
+      if (norm.code === 'MODEL_UNAVAILABLE') {
+        lease.releaseOnAbortedDispatch();
+      }
+      this.geminiQuota.recordUpstreamError(lease.modelId, norm.code);
+      throw new AIError(norm.code, norm.message, norm.retryable, norm.retryAfterMs);
+    }
+  }
+
+  private async executeCustomStream(params: {
+    baseUrl: string;
+    apiKey?: string;
+    model: string;
+    systemInstruction: string;
+    messages: AIChatTurn[];
+    isAborted: () => boolean;
+    onDelta: (text: string) => void;
+  }): Promise<AIResponse> {
+    let safe: { normalizedBaseUrl: string; hostname: string };
+    try {
+      safe = await assertSafeCustomBaseUrl(params.baseUrl);
+    } catch (err) {
+      throw new AIError('INVALID_ENDPOINT', err instanceof Error ? err.message : 'Invalid Base URL.', false);
+    }
+
+    const endpoint = buildCustomProviderEndpoint(safe.normalizedBaseUrl, '/chat/completions');
+    const acq = this.customLimiter.tryAcquire(safe.hostname);
+    if (!acq.ok || !acq.release) {
+      throw new AIError('RATE_LIMITED', acq.reason ?? 'Custom provider busy.', true, acq.retryAfterMs);
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), AI_GOVERNANCE_CONFIG.customProvider.requestTimeoutMs * 2);
+
+    try {
+      const messages: Array<{ role: string; content: string }> = [];
+      if (params.systemInstruction.trim()) {
+        messages.push({ role: 'system', content: params.systemInstruction.trim() });
+      }
+      for (const m of params.messages.slice(-16)) {
+        messages.push({ role: m.role, content: m.content.slice(0, 6000) });
+      }
+
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream, application/json',
+      };
+      if (params.apiKey?.trim()) {
+        headers.Authorization = `Bearer ${params.apiKey.trim()}`;
+      }
+
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ model: params.model, messages, stream: true }),
+        redirect: 'error',
+        signal: controller.signal,
+      });
+
+      if (res.status === 401 || res.status === 403) {
+        throw new AIError('AUTH_ERROR', 'Custom provider rejected the API key. Check your credentials in AI Setup.', false);
+      }
+      if (res.status === 429) {
+        const waitMs = this.customLimiter.recordRateLimit(
+          safe.hostname,
+          parseRetryAfterHeader(res.headers.get('retry-after')),
+        );
+        throw new AIError(
+          'RATE_LIMITED',
+          `Custom provider rate limit reached. Try again in ${Math.max(1, Math.ceil(waitMs / 1000))}s.`,
+          true,
+          waitMs,
+        );
+      }
+
+      const contentType = res.headers.get('content-type') ?? '';
+      if (!res.ok) {
+        const errJson = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+        throw new Error(errJson.error?.message ?? `HTTP ${res.status}`);
+      }
+
+      if (contentType.includes('application/json') || !res.body) {
+        const json = (await res.json().catch(() => ({}))) as {
+          model?: string;
+          choices?: Array<{ message?: { content?: string } }>;
+        };
+        const text = json.choices?.[0]?.message?.content ?? '';
+        if (text) params.onDelta(text);
+        return { text, model: json.model ?? params.model, provider: 'custom' };
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let fullText = '';
+
+      while (true) {
+        if (params.isAborted()) {
+          controller.abort();
+          break;
+        }
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        const lines = buffer.split('\n');
+        buffer = lines.pop() ?? '';
+
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line.startsWith('data:')) continue;
+          const payload = line.slice(5).trim();
+          if (!payload || payload === '[DONE]') continue;
+          try {
+            const parsed = JSON.parse(payload) as {
+              choices?: Array<{ delta?: { content?: string } }>;
+            };
+            const delta = parsed.choices?.[0]?.delta?.content ?? '';
+            if (delta) {
+              fullText += delta;
+              params.onDelta(delta);
+            }
+          } catch {
+            // Skip malformed SSE heartbeat chunks cleanly
+          }
+        }
+      }
+
+      return { text: fullText, model: params.model, provider: 'custom' };
+    } catch (err) {
+      if (err instanceof AIError) throw err;
+      const norm = normalizeProviderError(err, 'custom', [params.apiKey]);
+      throw new AIError(norm.code, norm.message, norm.retryable, norm.retryAfterMs);
+    } finally {
+      clearTimeout(timer);
+      acq.release();
+    }
+  }
+}

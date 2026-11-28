@@ -1,0 +1,864 @@
+import type { z } from 'zod';
+import { AI_GOVERNANCE_CONFIG, type TaskComplexity } from '../config/aiGovernanceConfig';
+import {
+  AIError,
+  PROMPT_TEMPLATES,
+  type AICapabilityId,
+  type AIChatTurn,
+  type AICoachClassificationRequest,
+  type AICoachClassificationResult,
+  type AICoachRoutingSummary,
+  type AIConfigSnapshot,
+  type AIErrorCode,
+  type AIHealthStatus,
+  type AIImageAttachment,
+  type AIProvider,
+  type AIProviderType,
+  type AIQuotaStatus,
+  type AIResponse,
+  type AISaveConfigInput,
+  type CustomModelDiscoveryResult,
+  type LocalRoutingHistoryEntry,
+} from '../domain/aiContracts';
+import { estimateInputTokens, evaluateDecision1Classification } from '../domain/aiRouting';
+import type { CoachingTone } from '../domain/types';
+import {
+  buildDecisionClassificationInput,
+  buildTargetedCoachingContext,
+  type DailyCoachingContextInput,
+} from './contextBuilders';
+import { LocalAIRoutingService } from './localRoutingService';
+
+/**
+ * Centralized AI Service Layer (L1 Application).
+ *
+ * All Meridian AI features MUST go through this shared pipeline.
+ * Individual features pass `capabilityId`, never hardcoded Gemini model IDs.
+ *
+ * Local-First Routing Architecture:
+ * - Normal model selection, weighted multi-generation distribution, local RPM/TPM/RPD
+ *   tracking, health/cooldown state, and fallback chains run locally via `LocalAIRoutingService`
+ *   (persisted in IndexedDB on the user's device).
+ * - Server proxy routes (`/api/ai/*`) protect API credentials, validate allowlisted models,
+ *   enforce server-side final safety limits, and forward requests directly to the selected model.
+ */
+
+const NON_FALLBACKABLE_ERROR_CODES = new Set<AIErrorCode>([
+  'AUTH_ERROR',
+  'OFFLINE',
+  'CANCELLED',
+  'UNCONFIGURED',
+  'INVALID_INPUT',
+  'CAPABILITY_UNSUPPORTED',
+  'INVALID_ENDPOINT',
+]);
+
+function extractJsonBlock(raw: string): string {
+  const trimmed = raw.trim();
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenced && fenced[1]) {
+    return fenced[1].trim();
+  }
+  const firstBrace = trimmed.indexOf('{');
+  const lastBrace = trimmed.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    return trimmed.slice(firstBrace, lastBrace + 1);
+  }
+  return trimmed;
+}
+
+export function parseStructuredAIResponse<T>(rawText: string, schema: z.ZodType<T>): T {
+  const candidate = extractJsonBlock(rawText);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(candidate);
+  } catch {
+    throw new AIError(
+      'INVALID_RESPONSE',
+      'The AI returned an incomplete or malformed structured response. Please try again.',
+      true,
+    );
+  }
+  const result = schema.safeParse(parsed);
+  if (!result.success) {
+    throw new AIError(
+      'INVALID_RESPONSE',
+      'The AI response did not match the expected structure. Please retry.',
+      true,
+    );
+  }
+  return result.data;
+}
+
+const MAX_DECISION_CACHE_ENTRIES = 64;
+
+function buildDecisionCacheKey(request: AICoachClassificationRequest): string {
+  return JSON.stringify([
+    request.currentMessage.trim().toLowerCase(),
+    request.compactHistory.map((t) => `${t.role}:${t.summary.trim().toLowerCase()}`),
+    {
+      hasGoals: request.contextOverview.hasGoals,
+      hasHabits: request.contextOverview.hasHabits,
+      hasTasks: request.contextOverview.hasTasks,
+      hasReflections: request.contextOverview.hasReflections,
+      hasWorkouts: request.contextOverview.hasWorkouts,
+      hasNutrition: request.contextOverview.hasNutrition,
+      focusAreas: [...request.contextOverview.focusAreas].sort(),
+    },
+    Boolean(request.hasAttachment),
+  ]);
+}
+
+function sliceConversationPreservingLatest(messages: AIChatTurn[], maxTurns: number): AIChatTurn[] {
+  if (messages.length <= maxTurns) return messages;
+  const count = Math.max(1, maxTurns);
+  return messages.slice(-count);
+}
+
+export interface StreamCoachConversationParams {
+  coachingTone: CoachingTone;
+  coachContext?: DailyCoachingContextInput;
+  systemInstructionFallback?: string;
+  messages: AIChatTurn[];
+  hasAttachment?: boolean;
+  signal?: AbortSignal;
+  onDelta: (chunk: string) => void;
+}
+
+export interface CoachStreamResponse extends AIResponse {
+  coachRouting: AICoachRoutingSummary;
+}
+
+export class AIService {
+  private readonly localRouter: LocalAIRoutingService;
+  private readonly nowProvider: () => number;
+  private readonly decisionCache = new Map<
+    string,
+    { result: AICoachClassificationResult; expiresAtMs: number }
+  >();
+  private readonly inFlightDecisions = new Map<
+    string,
+    Promise<{ result: AICoachClassificationResult | null; fallbackReason?: string }>
+  >();
+  private providerHydrated = false;
+
+  constructor(
+    private readonly provider: AIProvider,
+    localRouter?: LocalAIRoutingService,
+    options?: { now?: () => number },
+  ) {
+    this.localRouter = localRouter ?? new LocalAIRoutingService();
+    this.nowProvider = options?.now ?? (() => Date.now());
+  }
+
+  private assertOnline(): void {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      throw new AIError(
+        'OFFLINE',
+        'You are currently offline. Local features work normally; AI requires an internet connection.',
+        false,
+      );
+    }
+  }
+
+  private async resolveActiveProviderLocally(): Promise<{
+    provider: AIProviderType;
+    customSelectedModel: string;
+  }> {
+    let localCfg = await this.localRouter.getLocalProviderConfig();
+    if (!localCfg && !this.providerHydrated) {
+      this.providerHydrated = true;
+      try {
+        const remote = await this.provider.getConfig();
+        localCfg = await this.localRouter.syncLocalProviderConfig(remote);
+      } catch {
+        // Default cleanly to Google Gemini when initial config fetch isn't reachable
+      }
+    }
+    return {
+      provider: localCfg?.provider ?? 'gemini',
+      customSelectedModel: localCfg?.customSelectedModel ?? '',
+    };
+  }
+
+  async getConfig(): Promise<AIConfigSnapshot> {
+    const snapshot = await this.provider.getConfig();
+    this.providerHydrated = true;
+    await this.localRouter.syncLocalProviderConfig(snapshot);
+    return snapshot;
+  }
+
+  async saveConfig(input: AISaveConfigInput): Promise<AIConfigSnapshot> {
+    this.assertOnline();
+    const snapshot = await this.provider.saveConfig(input);
+    this.providerHydrated = true;
+    await this.localRouter.syncLocalProviderConfig(snapshot);
+    return snapshot;
+  }
+
+  async clearUserKey(provider: AIProviderType): Promise<AIConfigSnapshot> {
+    this.assertOnline();
+    const snapshot = await this.provider.clearUserKey(provider);
+    this.providerHydrated = true;
+    await this.localRouter.syncLocalProviderConfig(snapshot);
+    return snapshot;
+  }
+
+  async fetchCustomModels(input?: { baseUrl?: string; apiKey?: string }): Promise<CustomModelDiscoveryResult> {
+    this.assertOnline();
+    const result = await this.provider.fetchCustomModels(input);
+    if (result.models.length > 0) {
+      await this.localRouter.updateLocalDiscoveredModels(result.models, input?.baseUrl);
+    }
+    return result;
+  }
+
+  async testConnection(input?: {
+    provider?: AIProviderType;
+    geminiApiKey?: string;
+    customBaseUrl?: string;
+    customApiKey?: string;
+    customModel?: string;
+  }): Promise<AIHealthStatus> {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return {
+        provider: input?.provider ?? 'gemini',
+        configured: true,
+        connected: false,
+        status: 'offline',
+        message: 'You are currently offline. Local features work normally; AI requires an internet connection.',
+      };
+    }
+    return this.provider.testConnection(input);
+  }
+
+  async getQuotaStatus(): Promise<AIQuotaStatus> {
+    return this.localRouter.getLocalQuotaStatus();
+  }
+
+  async getRoutingHistory(limit = 50): Promise<LocalRoutingHistoryEntry[]> {
+    return this.localRouter.getRoutingHistory(limit);
+  }
+
+  async generateStructured<T>(params: {
+    capabilityId: AICapabilityId;
+    complexityOverride?: TaskComplexity;
+    systemInstruction: string;
+    prompt: string;
+    schema: z.ZodType<T>;
+    image?: AIImageAttachment;
+    signal?: AbortSignal;
+  }): Promise<{ data: T; response: AIResponse }> {
+    this.assertOnline();
+    if (params.signal?.aborted) {
+      throw new AIError('CANCELLED', 'Request was cancelled.', false);
+    }
+
+    const estimatedInputTokens = estimateInputTokens({
+      systemInstruction: params.systemInstruction,
+      prompt: params.prompt,
+      image: params.image,
+    });
+
+    const active = await this.resolveActiveProviderLocally();
+
+    // Custom provider local-first routing path (never applies Gemini quotas)
+    if (active.provider === 'custom') {
+      const start = Date.now();
+      try {
+        const response = await this.provider.generate({
+          capabilityId: params.capabilityId,
+          systemInstruction: params.systemInstruction,
+          prompt: params.prompt,
+          jsonMode: true,
+          image: params.image,
+          signal: params.signal,
+          selectedModel: active.customSelectedModel || undefined,
+          estimatedInputTokens,
+        });
+        const data = parseStructuredAIResponse(response.text, params.schema);
+        await this.localRouter.recordCustomProviderOutcome({
+          capabilityId: params.capabilityId,
+          selectedModel: response.model || active.customSelectedModel,
+          outcome: 'success',
+          estimatedInputTokens,
+          latencyMs: Date.now() - start,
+          usage: response.usage,
+        });
+        return { data, response };
+      } catch (err) {
+        const aiErr =
+          err instanceof AIError
+            ? err
+            : new AIError('AI_ERROR', err instanceof Error ? err.message : 'Custom provider request failed.', true);
+        await this.localRouter.recordCustomProviderOutcome({
+          capabilityId: params.capabilityId,
+          selectedModel: active.customSelectedModel,
+          outcome: 'error',
+          estimatedInputTokens,
+          latencyMs: Date.now() - start,
+          errorCode: aiErr.code,
+        });
+        throw aiErr;
+      }
+    }
+
+    // Google Gemini local-first multi-generation weighted routing & controlled fallback path
+    const maxAttempts = 1 + AI_GOVERNANCE_CONFIG.queuePolicy.maxFallbackAttempts;
+    const triedModels = new Set<string>();
+    let lastError: AIError | null = null;
+
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      let lease;
+      try {
+        lease = await this.localRouter.acquireGeminiRoute({
+          capabilityId: params.capabilityId,
+          complexityOverride: params.complexityOverride,
+          estimatedInputTokens,
+          requiredCapabilities: {
+            vision: Boolean(params.image),
+            structuredJson: true,
+          },
+          excludeModelIds: triedModels,
+          signal: params.signal,
+        });
+      } catch (routeErr) {
+        // If we already tried a model and hit an error, and no fallback model remains, surface the clearer error
+        if (lastError && attempt > 0) {
+          throw routeErr instanceof AIError ? routeErr : lastError;
+        }
+        throw routeErr;
+      }
+
+      triedModels.add(lease.modelId);
+      const start = Date.now();
+
+      try {
+        const response = await this.provider.generate({
+          capabilityId: params.capabilityId,
+          systemInstruction: params.systemInstruction,
+          prompt: params.prompt,
+          jsonMode: true,
+          image: params.image,
+          signal: params.signal,
+          selectedModel: lease.modelId,
+          routedViaFallback: lease.routedViaFallback,
+          estimatedInputTokens,
+        });
+
+        const data = parseStructuredAIResponse(response.text, params.schema);
+        await this.localRouter.reconcileSuccess(lease, {
+          capabilityId: params.capabilityId,
+          usage: response.usage,
+          latencyMs: Date.now() - start,
+        });
+
+        return {
+          data,
+          response: {
+            ...response,
+            routedViaFallback: Boolean(response.routedViaFallback || lease.routedViaFallback),
+          },
+        };
+      } catch (err) {
+        const aiErr =
+          err instanceof AIError
+            ? err
+            : new AIError('AI_ERROR', err instanceof Error ? err.message : 'AI request failed.', true);
+
+        await this.localRouter.reconcileFailure(lease, {
+          capabilityId: params.capabilityId,
+          error: aiErr,
+          latencyMs: Date.now() - start,
+        });
+        lastError = aiErr;
+
+        if (NON_FALLBACKABLE_ERROR_CODES.has(aiErr.code) || attempt + 1 >= maxAttempts) {
+          throw aiErr;
+        }
+      }
+    }
+
+    throw lastError ?? new AIError('AI_ERROR', 'Unable to complete AI request.', true);
+  }
+
+  async streamConversation(params: {
+    capabilityId: AICapabilityId;
+    complexityOverride?: TaskComplexity;
+    systemInstruction: string;
+    messages: AIChatTurn[];
+    signal?: AbortSignal;
+    onDelta: (chunk: string) => void;
+  }): Promise<AIResponse> {
+    this.assertOnline();
+    if (params.signal?.aborted) {
+      throw new AIError('CANCELLED', 'Request was cancelled.', false);
+    }
+
+    const estimatedInputTokens = estimateInputTokens({
+      systemInstruction: params.systemInstruction,
+      messages: params.messages,
+    });
+
+    const active = await this.resolveActiveProviderLocally();
+
+    // Custom provider local-first streaming path
+    if (active.provider === 'custom') {
+      const start = Date.now();
+      try {
+        const response = await this.provider.streamChat({
+          capabilityId: params.capabilityId,
+          systemInstruction: params.systemInstruction,
+          messages: params.messages,
+          signal: params.signal,
+          onDelta: params.onDelta,
+          selectedModel: active.customSelectedModel || undefined,
+          estimatedInputTokens,
+        });
+        await this.localRouter.recordCustomProviderOutcome({
+          capabilityId: params.capabilityId,
+          selectedModel: response.model || active.customSelectedModel,
+          outcome: 'success',
+          estimatedInputTokens,
+          latencyMs: Date.now() - start,
+          usage: response.usage,
+        });
+        return response;
+      } catch (err) {
+        const aiErr =
+          err instanceof AIError
+            ? err
+            : new AIError('AI_ERROR', err instanceof Error ? err.message : 'Custom provider stream failed.', true);
+        await this.localRouter.recordCustomProviderOutcome({
+          capabilityId: params.capabilityId,
+          selectedModel: active.customSelectedModel,
+          outcome: 'error',
+          estimatedInputTokens,
+          latencyMs: Date.now() - start,
+          errorCode: aiErr.code,
+        });
+        throw aiErr;
+      }
+    }
+
+    // Google Gemini local-first multi-generation streaming & pre-delta fallback path
+    const maxAttempts = 1 + AI_GOVERNANCE_CONFIG.queuePolicy.maxFallbackAttempts;
+    const triedModels = new Set<string>();
+    let lastError: AIError | null = null;
+
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      const lease = await this.localRouter.acquireGeminiRoute({
+        capabilityId: params.capabilityId,
+        complexityOverride: params.complexityOverride,
+        estimatedInputTokens,
+        requiredCapabilities: {
+          streaming: true,
+        },
+        excludeModelIds: triedModels,
+        signal: params.signal,
+      });
+
+      triedModels.add(lease.modelId);
+      const start = Date.now();
+      let emittedAnyDelta = false;
+
+      try {
+        const response = await this.provider.streamChat({
+          capabilityId: params.capabilityId,
+          systemInstruction: params.systemInstruction,
+          messages: params.messages,
+          signal: params.signal,
+          selectedModel: lease.modelId,
+          routedViaFallback: lease.routedViaFallback,
+          estimatedInputTokens,
+          onDelta: (chunk) => {
+            if (chunk) emittedAnyDelta = true;
+            params.onDelta(chunk);
+          },
+        });
+
+        await this.localRouter.reconcileSuccess(lease, {
+          capabilityId: params.capabilityId,
+          usage: response.usage,
+          latencyMs: Date.now() - start,
+        });
+
+        return {
+          ...response,
+          routedViaFallback: Boolean(response.routedViaFallback || lease.routedViaFallback),
+        };
+      } catch (err) {
+        const aiErr =
+          err instanceof AIError
+            ? err
+            : new AIError('AI_ERROR', err instanceof Error ? err.message : 'Streaming connection failed.', true);
+
+        await this.localRouter.reconcileFailure(lease, {
+          capabilityId: params.capabilityId,
+          error: aiErr,
+          latencyMs: Date.now() - start,
+        });
+        lastError = aiErr;
+
+        // Never duplicate a partial response once deltas have already rendered to the user
+        if (emittedAnyDelta || NON_FALLBACKABLE_ERROR_CODES.has(aiErr.code) || attempt + 1 >= maxAttempts) {
+          throw aiErr;
+        }
+      }
+    }
+
+    throw lastError ?? new AIError('AI_ERROR', 'Unable to start AI stream.', true);
+  }
+
+  /**
+   * Dual-Model AI Coach Conversation Pipeline (Decision 1 + Dynamic Generative Pool).
+   *
+   * Workflow:
+   * 1. Receive user's message & collect only compact non-PII classification context.
+   * 2. Check TTL cache & in-flight deduplication; otherwise reserve independent Decision 1
+   *    quota locally and call Gemini Decision 1 via the server proxy.
+   * 3. Evaluate classification & confidence thresholds locally.
+   * 4. Build targeted context & conversation window (preserving original user message).
+   * 5. Select & reserve an eligible generative model from the dynamic verified pool.
+   * 6. Stream generative response with pre-delta fallback and reconcile local telemetry.
+   */
+  async streamCoachConversation(params: StreamCoachConversationParams): Promise<CoachStreamResponse> {
+    this.assertOnline();
+    if (params.signal?.aborted) {
+      throw new AIError('CANCELLED', 'Request was cancelled.', false);
+    }
+    if (params.messages.length === 0) {
+      throw new AIError('INVALID_INPUT', 'At least one message is required for AI Coach.', false);
+    }
+
+    const active = await this.resolveActiveProviderLocally();
+
+    // Custom provider path: skip Gemini Decision 1 and route locally to custom model
+    if (active.provider === 'custom') {
+      const fullContext = params.coachContext
+        ? buildTargetedCoachingContext(params.coachContext)
+        : '';
+      const systemInstruction = params.coachContext
+        ? PROMPT_TEMPLATES.personalCoachSystem(params.coachingTone, fullContext)
+        : params.systemInstructionFallback ?? '';
+      const estimatedInputTokens = estimateInputTokens({
+        systemInstruction,
+        messages: params.messages,
+      });
+
+      const start = this.nowProvider();
+      try {
+        const response = await this.provider.streamChat({
+          capabilityId: 'personal_coach_chat',
+          systemInstruction,
+          messages: params.messages,
+          signal: params.signal,
+          onDelta: params.onDelta,
+          selectedModel: active.customSelectedModel || undefined,
+          estimatedInputTokens,
+        });
+        await this.localRouter.recordCustomProviderOutcome({
+          capabilityId: 'personal_coach_chat',
+          selectedModel: response.model || active.customSelectedModel,
+          outcome: 'success',
+          estimatedInputTokens,
+          latencyMs: this.nowProvider() - start,
+          usage: response.usage,
+        });
+        return {
+          ...response,
+          coachRouting: {
+            decisionUsed: false,
+            fallbackUsed: false,
+            selectedGenerativeModel: response.model || active.customSelectedModel || 'custom',
+            selectedComplexity: 'standard',
+            contextIncluded: {
+              historyTurnsCount: params.messages.length,
+              goalsAndHabits: Boolean(params.coachContext?.privacy.includeGoals || params.coachContext?.privacy.includeHabits),
+              meridianRecords: Boolean(params.coachContext?.privacy.includeTasks || params.coachContext?.privacy.includeReflections),
+              additionalRetrieval: false,
+            },
+          },
+        };
+      } catch (err) {
+        const aiErr =
+          err instanceof AIError
+            ? err
+            : new AIError('AI_ERROR', err instanceof Error ? err.message : 'Custom provider stream failed.', true);
+        await this.localRouter.recordCustomProviderOutcome({
+          capabilityId: 'personal_coach_chat',
+          selectedModel: active.customSelectedModel,
+          outcome: 'error',
+          estimatedInputTokens,
+          latencyMs: this.nowProvider() - start,
+          errorCode: aiErr.code,
+        });
+        throw aiErr;
+      }
+    }
+
+    // Step 1-4: Build compact classification input & execute/deduplicate Decision 1
+    const latestTurn = params.messages[params.messages.length - 1];
+    const classificationInput: AICoachClassificationRequest = params.coachContext
+      ? buildDecisionClassificationInput({
+          currentMessage: latestTurn.content,
+          historyTurns: params.messages,
+          privacy: params.coachContext.privacy,
+          profile: params.coachContext.profile,
+          goals: params.coachContext.goals,
+          habits: params.coachContext.habits,
+          tasks: params.coachContext.tasks,
+          reflections: params.coachContext.reflections,
+          workouts: params.coachContext.workouts,
+          meals: params.coachContext.meals,
+          hasAttachment: params.hasAttachment,
+        })
+      : {
+          currentMessage: latestTurn.content.trim().slice(0, 1_200),
+          compactHistory: params.messages.slice(-5, -1).map((t) => ({
+            role: t.role,
+            summary: t.content.replace(/\s+/g, ' ').trim().slice(0, 160),
+          })),
+          contextOverview: {
+            hasGoals: false,
+            hasHabits: false,
+            hasTasks: false,
+            hasReflections: false,
+            hasWorkouts: false,
+            hasNutrition: false,
+            focusAreas: [],
+          },
+          hasAttachment: Boolean(params.hasAttachment),
+        };
+
+    const { result: classification, fallbackReason } = await this.classifyCoachTurnWithCache(
+      classificationInput,
+      params.signal,
+    );
+
+    if (params.signal?.aborted) {
+      throw new AIError('CANCELLED', 'Request was cancelled.', false);
+    }
+
+    // Step 5: Evaluate Decision 1 locally and prepare targeted context & conversation window
+    const decisionConfig = this.localRouter.getDecisionConfig();
+    const evaluation = evaluateDecision1Classification(
+      classification,
+      decisionConfig.confidenceThresholds,
+    );
+
+    const targetedContext = params.coachContext
+      ? buildTargetedCoachingContext(params.coachContext, evaluation.contextPlan)
+      : '';
+    const systemInstruction = params.coachContext
+      ? PROMPT_TEMPLATES.personalCoachSystem(params.coachingTone, targetedContext)
+      : params.systemInstructionFallback ?? '';
+
+    const targetedMessages = sliceConversationPreservingLatest(
+      params.messages,
+      evaluation.contextPlan.maxHistoryTurns,
+    );
+
+    const estimatedInputTokens = estimateInputTokens({
+      systemInstruction,
+      messages: targetedMessages,
+    });
+
+    // Step 6-9: Acquire generative model locally & stream with pre-delta fallback
+    const maxAttempts = 1 + AI_GOVERNANCE_CONFIG.queuePolicy.maxFallbackAttempts;
+    const triedModels = new Set<string>();
+    let lastError: AIError | null = null;
+
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      const { lease, decisionMetadata } = await this.localRouter.acquireGeminiCoachRoute({
+        classification,
+        fallbackReason,
+        estimatedInputTokens,
+        excludeModelIds: triedModels,
+        signal: params.signal,
+      });
+
+      triedModels.add(lease.modelId);
+      const start = this.nowProvider();
+      let emittedAnyDelta = false;
+
+      try {
+        const response = await this.provider.streamChat({
+          capabilityId: 'personal_coach_chat',
+          systemInstruction,
+          messages: targetedMessages,
+          signal: params.signal,
+          selectedModel: lease.modelId,
+          routedViaFallback: lease.routedViaFallback,
+          estimatedInputTokens,
+          onDelta: (chunk) => {
+            if (chunk) emittedAnyDelta = true;
+            params.onDelta(chunk);
+          },
+        });
+
+        await this.localRouter.reconcileSuccess(lease, {
+          capabilityId: 'personal_coach_chat',
+          usage: response.usage,
+          latencyMs: this.nowProvider() - start,
+          decisionMetadata,
+        });
+
+        return {
+          ...response,
+          routedViaFallback: Boolean(response.routedViaFallback || lease.routedViaFallback),
+          coachRouting: {
+            decisionUsed: Boolean(classification),
+            decisionModelId: classification?.modelId,
+            decisionLatencyMs: classification?.latencyMs,
+            decisionCached: classification?.cached,
+            fallbackUsed: !classification || evaluation.lowConfidenceFallback,
+            fallbackReason: decisionMetadata.fallbackReason,
+            intent: classification?.intent.category,
+            classifiedComplexity: classification?.complexity.level,
+            responseRequirement: classification?.responseRequirement.style,
+            modelCapabilityTier: classification?.modelCapability.tier,
+            decisionConfidence: classification ? evaluation.overallConfidence : undefined,
+            selectedGenerativeModel: response.model || lease.modelId,
+            selectedComplexity: lease.complexity,
+            contextIncluded: {
+              historyTurnsCount: targetedMessages.length,
+              goalsAndHabits: evaluation.contextPlan.includeGoalsAndHabits,
+              meridianRecords: evaluation.contextPlan.includeMeridianRecords,
+              additionalRetrieval: evaluation.contextPlan.includeAdditionalRetrieval,
+            },
+          },
+        };
+      } catch (err) {
+        const aiErr =
+          err instanceof AIError
+            ? err
+            : new AIError('AI_ERROR', err instanceof Error ? err.message : 'Streaming connection failed.', true);
+
+        await this.localRouter.reconcileFailure(lease, {
+          capabilityId: 'personal_coach_chat',
+          error: aiErr,
+          latencyMs: this.nowProvider() - start,
+          decisionMetadata,
+        });
+        lastError = aiErr;
+
+        if (emittedAnyDelta || NON_FALLBACKABLE_ERROR_CODES.has(aiErr.code) || attempt + 1 >= maxAttempts) {
+          throw aiErr;
+        }
+      }
+    }
+
+    throw lastError ?? new AIError('AI_ERROR', 'Unable to start AI Coach stream.', true);
+  }
+
+  private async classifyCoachTurnWithCache(
+    request: AICoachClassificationRequest,
+    signal?: AbortSignal,
+  ): Promise<{ result: AICoachClassificationResult | null; fallbackReason?: string }> {
+    if (!this.provider.classifyCoachTurn) {
+      return {
+        result: null,
+        fallbackReason: 'Decision 1 adapter not configured; using local fallback.',
+      };
+    }
+
+    const nowMs = this.nowProvider();
+    const cacheKey = buildDecisionCacheKey(request);
+
+    // Prune expired cache entries opportunistically and check hit
+    const cached = this.decisionCache.get(cacheKey);
+    if (cached) {
+      if (cached.expiresAtMs > nowMs) {
+        return {
+          result: {
+            ...cached.result,
+            cached: true,
+            latencyMs: 0,
+          },
+        };
+      }
+      this.decisionCache.delete(cacheKey);
+    }
+
+    // Deduplicate concurrent identical requests so duplicate Decision 1 calls never fire
+    const existingInFlight = this.inFlightDecisions.get(cacheKey);
+    if (existingInFlight) {
+      return existingInFlight;
+    }
+
+    const work = (async (): Promise<{ result: AICoachClassificationResult | null; fallbackReason?: string }> => {
+      const estimatedDecisionTokens = estimateInputTokens({
+        prompt: JSON.stringify(request),
+      });
+      const acquired = await this.localRouter.acquireDecisionRoute({
+        estimatedInputTokens: estimatedDecisionTokens,
+      });
+
+      if (!acquired.available || !acquired.lease) {
+        return {
+          result: null,
+          fallbackReason: acquired.reason ?? 'Decision 1 local quota unavailable; using local fallback.',
+        };
+      }
+
+      const { lease } = acquired;
+      const start = this.nowProvider();
+      try {
+        const result = await this.provider.classifyCoachTurn!({
+          ...request,
+          estimatedInputTokens: estimatedDecisionTokens,
+          signal,
+        });
+        const latencyMs = Math.max(0, this.nowProvider() - start);
+
+        await this.localRouter.reconcileDecisionSuccess(lease, {
+          actualInputTokens: result.usage.actualInputTokens,
+          latencyMs: result.latencyMs || latencyMs,
+        });
+
+        const ttlMs = this.localRouter.getDecisionConfig().cacheTtlMs;
+        if (ttlMs > 0) {
+          if (this.decisionCache.size >= MAX_DECISION_CACHE_ENTRIES) {
+            const oldestKey = this.decisionCache.keys().next().value;
+            if (oldestKey !== undefined) {
+              this.decisionCache.delete(oldestKey);
+            }
+          }
+          this.decisionCache.set(cacheKey, {
+            result: { ...result, cached: false },
+            expiresAtMs: this.nowProvider() + ttlMs,
+          });
+        }
+
+        return { result: { ...result, cached: false } };
+      } catch (err) {
+        const aiErr =
+          err instanceof AIError
+            ? err
+            : new AIError('AI_ERROR', err instanceof Error ? err.message : 'Decision 1 request failed.', true);
+
+        await this.localRouter.reconcileDecisionFailure(lease, {
+          error: aiErr,
+          latencyMs: Math.max(0, this.nowProvider() - start),
+        });
+
+        if (aiErr.code === 'CANCELLED' || aiErr.code === 'AUTH_ERROR' || aiErr.code === 'UNCONFIGURED') {
+          throw aiErr;
+        }
+
+        return {
+          result: null,
+          fallbackReason: `Decision 1 fallback (${aiErr.code}): ${aiErr.message}`,
+        };
+      }
+    })();
+
+    this.inFlightDecisions.set(cacheKey, work);
+    try {
+      return await work;
+    } finally {
+      this.inFlightDecisions.delete(cacheKey);
+    }
+  }
+}

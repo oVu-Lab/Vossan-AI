@@ -1,0 +1,539 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+  ShieldAlert,
+  Square,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
+import { getLastNDays, toDateKey } from '../../domain/dates';
+import type { FocusSession } from '../../domain/types';
+import { useApp } from '../context/AppContext';
+import { Button, Input, PageHeader, SectionHeader, SegmentedTabs } from '../design-system/primitives';
+import { ChamferPanel, SegmentedGauge } from '../design-system/hud';
+import { playInterfaceSound } from '../design-system/sound';
+
+function useFocusAmbience() {
+  const ctxRef = useRef<AudioContext | null>(null);
+  const gainRef = useRef<GainNode | null>(null);
+  const [soundOn, setSoundOn] = useState(false);
+
+  const stop = () => {
+    try {
+      ctxRef.current?.close();
+    } catch {
+      // ignore
+    }
+    ctxRef.current = null;
+    gainRef.current = null;
+    setSoundOn(false);
+  };
+
+  const toggle = () => {
+    if (soundOn) {
+      stop();
+      return;
+    }
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+
+    const ctx = new AudioCtx();
+    const bufferSize = ctx.sampleRate * 2;
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let lastOut = 0;
+    for (let i = 0; i < bufferSize; i += 1) {
+      const white = Math.random() * 2 - 1;
+      data[i] = (lastOut + 0.02 * white) / 1.02;
+      lastOut = data[i];
+      data[i] *= 0.25;
+    }
+
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 420;
+
+    const gain = ctx.createGain();
+    gain.gain.value = 0.18;
+
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    source.start();
+
+    ctxRef.current = ctx;
+    gainRef.current = gain;
+    setSoundOn(true);
+  };
+
+  useEffect(() => () => stop(), []);
+
+  return { soundOn, toggle };
+}
+
+export const FocusPage: React.FC = () => {
+  const { data, services, logFocusSession, logDistraction, saveFocusSettings, pushToast } = useApp();
+  const { soundOn, toggle: toggleSound } = useFocusAmbience();
+
+  const [mode, setMode] = useState<'short' | 'deep' | 'custom' | 'break'>('short');
+  const [customMinutes, setCustomMinutes] = useState(35);
+  const [intention, setIntention] = useState('');
+  const [secondsLeft, setSecondsLeft] = useState(25 * 60);
+  const [running, setRunning] = useState(false);
+  const [sessionDistractions, setSessionDistractions] = useState(0);
+
+  const [newSite, setNewSite] = useState('');
+  const [distractionSource, setDistractionSource] = useState('');
+  const [distractionNote, setDistractionNote] = useState('');
+
+  const totalSeconds = useMemo(() => {
+    if (mode === 'short') return 25 * 60;
+    if (mode === 'deep') return 50 * 60;
+    if (mode === 'break') return 5 * 60;
+    return Math.max(5, Math.min(180, customMinutes)) * 60;
+  }, [mode, customMinutes]);
+
+  useEffect(() => {
+    if (!running) {
+      setSecondsLeft(totalSeconds);
+    }
+  }, [totalSeconds, running]);
+
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(() => {
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          setRunning(false);
+          playInterfaceSound('focusComplete');
+          const completedSession: FocusSession = {
+            id: `fs-${Date.now()}`,
+            date: toDateKey(),
+            startedAt: new Date().toISOString(),
+            durationMinutes: Math.round(totalSeconds / 60),
+            mode,
+            intention: intention.trim() || 'Focused work block',
+            completed: true,
+            distractionsCount: sessionDistractions,
+          };
+          logFocusSession(completedSession);
+          setSessionDistractions(0);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [running, totalSeconds, mode, intention, sessionDistractions, logFocusSession]);
+
+  if (!data) return null;
+
+  const caps = services.platform.getCapabilities();
+  const focusAdapter = services.platform.getFocusAdapter();
+  const today = toDateKey();
+
+  const todayMinutes = data.focusSessions
+    .filter((f) => f.date === today && f.completed && f.mode !== 'break')
+    .reduce((sum, f) => sum + f.durationMinutes, 0);
+
+  const dailyPct = Math.min(100, Math.round((todayMinutes / Math.max(15, data.focusSettings.dailyGoalMinutes)) * 100));
+
+  const last7Days = getLastNDays(7, today).map((d) => ({
+    date: d,
+    minutes: data.focusSessions
+      .filter((f) => f.date === d && f.completed && f.mode !== 'break')
+      .reduce((sum, f) => sum + f.durationMinutes, 0),
+  }));
+
+  const progressRatio = totalSeconds === 0 ? 0 : 1 - secondsLeft / totalSeconds;
+  const r = 104;
+  const circumference = 2 * Math.PI * r;
+  const dashOffset = circumference * (1 - progressRatio);
+  const mm = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
+  const ss = String(secondsLeft % 60).padStart(2, '0');
+
+  const hexOuterPoints = (() => {
+    const pts: string[] = [];
+    for (let i = 0; i < 6; i += 1) {
+      const a = (Math.PI / 3) * i - Math.PI / 2;
+      pts.push(`${(140 + 132 * Math.cos(a)).toFixed(1)},${(140 + 132 * Math.sin(a)).toFixed(1)}`);
+    }
+    return pts.join(' ');
+  })();
+
+  const handleStart = () => {
+    playInterfaceSound('focusStart');
+    setRunning(true);
+  };
+
+  const handleStopAndSave = async () => {
+    setRunning(false);
+    const elapsedMin = Math.floor((totalSeconds - secondsLeft) / 60);
+    if (elapsedMin >= 1) {
+      playInterfaceSound('focusComplete');
+      await logFocusSession({
+        id: `fs-${Date.now()}`,
+        date: today,
+        startedAt: new Date().toISOString(),
+        durationMinutes: elapsedMin,
+        mode,
+        intention: intention.trim() || 'Partial focus block',
+        completed: elapsedMin >= Math.round(totalSeconds / 60) * 0.8,
+        distractionsCount: sessionDistractions,
+      });
+      pushToast({ title: `Saved ${elapsedMin} minutes of focus`, tone: 'success' });
+    }
+    setSecondsLeft(totalSeconds);
+    setSessionDistractions(0);
+  };
+
+  const handleAddSite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = newSite.trim().toLowerCase();
+    if (!cleaned) return;
+    if (data.focusSettings.distractingSites.includes(cleaned)) return;
+    await saveFocusSettings({
+      ...data.focusSettings,
+      distractingSites: [...data.focusSettings.distractingSites, cleaned],
+    });
+    setNewSite('');
+  };
+
+  const handleRemoveSite = async (site: string) => {
+    await saveFocusSettings({
+      ...data.focusSettings,
+      distractingSites: data.focusSettings.distractingSites.filter((s) => s !== site),
+    });
+  };
+
+  const handleLogDistraction = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!distractionSource.trim()) return;
+    await logDistraction({
+      id: `dist-${Date.now()}`,
+      date: today,
+      timestamp: new Date().toISOString(),
+      source: distractionSource.trim(),
+      note: distractionNote.trim(),
+    });
+    if (running) setSessionDistractions((c) => c + 1);
+    setDistractionSource('');
+    setDistractionNote('');
+    pushToast({ title: 'Distraction noted — return calmly to your intention', tone: 'info' });
+  };
+
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        kicker="Attention Chamber"
+        title="Focus & Distraction Management"
+        subtitle="Protect uninterrupted blocks with a precision chronometer, brown-noise ambience, and honest distraction tracking."
+        actions={
+          <Button variant="secondary" onClick={toggleSound} disabled={!caps.webAudioAvailable}>
+            {soundOn ? <Volume2 className="w-4 h-4 text-[var(--accent-primary)]" /> : <VolumeX className="w-4 h-4" />}
+            {soundOn ? 'Brown Noise On' : 'Ambient Sound'}
+          </Button>
+        }
+      />
+
+      {/* Main Chronometer Stage */}
+      <div className="grid lg:grid-cols-12 gap-6">
+        <ChamferPanel
+          chamfer="lg"
+          brackets
+          accentTop
+          accentColor={mode === 'break' ? 'var(--highlight-primary)' : 'var(--accent-primary)'}
+          className="lg:col-span-7 p-6 sm:p-8 flex flex-col items-center space-y-6"
+        >
+          <SegmentedTabs
+            active={mode}
+            onChange={(m) => {
+              if (!running) setMode(m);
+            }}
+            items={[
+              { id: 'short', label: 'Short (25m)' },
+              { id: 'deep', label: 'Deep (50m)' },
+              { id: 'custom', label: 'Custom' },
+              { id: 'break', label: 'Break (5m)' },
+            ]}
+          />
+
+          {mode === 'custom' && !running && (
+            <div className="flex items-center gap-3">
+              <label htmlFor="custom-focus-min" className="font-mono text-xs uppercase tracking-[0.08em] text-[var(--ink-secondary)]">
+                Duration (minutes):
+              </label>
+              <input
+                id="custom-focus-min"
+                type="number"
+                min={5}
+                max={180}
+                value={customMinutes}
+                onChange={(e) => setCustomMinutes(Number(e.target.value) || 25)}
+                className="w-20 chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2.5 py-1.5 text-sm font-mono tabular-nums text-center"
+              />
+            </div>
+          )}
+
+          {/* Hexagonal Bezel + Precision 60-Tick Chronometer Dial */}
+          <div className="relative flex items-center justify-center my-1" data-testid="focus-timer-dial">
+            <svg width="280" height="280" viewBox="0 0 280 280" aria-hidden="true">
+              <polygon
+                points={hexOuterPoints}
+                fill="none"
+                stroke={mode === 'break' ? 'var(--highlight-primary)' : 'var(--accent-primary)'}
+                strokeWidth="1.2"
+                strokeDasharray="6 6"
+                strokeOpacity={running ? '0.65' : '0.28'}
+                className={running ? 'hud-reticle-spin' : undefined}
+              />
+              {Array.from({ length: 60 }).map((_, i) => {
+                const angle = (i / 60) * 2 * Math.PI - Math.PI / 2;
+                const isMajor = i % 5 === 0;
+                const r1 = isMajor ? 114 : 118;
+                const r2 = 123;
+                return (
+                  <line
+                    key={i}
+                    x1={140 + r1 * Math.cos(angle)}
+                    y1={140 + r1 * Math.sin(angle)}
+                    x2={140 + r2 * Math.cos(angle)}
+                    y2={140 + r2 * Math.sin(angle)}
+                    stroke={isMajor ? 'var(--accent-primary)' : 'var(--border-strong)'}
+                    strokeOpacity={isMajor ? 0.6 : 0.5}
+                    strokeWidth={isMajor ? 1.8 : 1}
+                  />
+                );
+              })}
+              <circle cx="140" cy="140" r={r} fill="none" stroke="var(--surface-subtle)" strokeWidth="8" />
+              <circle
+                cx="140"
+                cy="140"
+                r={r}
+                fill="none"
+                stroke={mode === 'break' ? 'var(--highlight-primary)' : 'var(--accent-primary)'}
+                strokeWidth="8"
+                strokeDasharray={circumference}
+                strokeDashoffset={dashOffset}
+                transform="rotate(-90 140 140)"
+                className="transition-all duration-500 ease-linear"
+              />
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span className="font-display text-5xl font-bold tabular-nums tracking-tight text-[var(--ink-primary)]">
+                {mm}:{ss}
+              </span>
+              <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)] mt-1.5">
+                {running ? 'Active Session' : mode === 'break' ? 'Recovery Break' : 'Standby'}
+              </span>
+            </div>
+          </div>
+
+          <div className="w-full max-w-md">
+            <Input
+              aria-label="Focus intention"
+              placeholder="Single intention for this block (e.g., Draft section 2)"
+              value={intention}
+              onChange={(e) => setIntention(e.target.value)}
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            {!running ? (
+              <Button size="lg" onClick={handleStart}>
+                <Play className="w-4 h-4" />
+                {secondsLeft < totalSeconds ? 'Resume Focus' : 'Start Focus'}
+              </Button>
+            ) : (
+              <Button size="lg" variant="secondary" onClick={() => setRunning(false)}>
+                <Pause className="w-4 h-4" />
+                Pause
+              </Button>
+            )}
+            <Button
+              size="lg"
+              variant="ghost"
+              onClick={handleStopAndSave}
+              disabled={!running && secondsLeft === totalSeconds}
+            >
+              <Square className="w-4 h-4" />
+              Stop & Log
+            </Button>
+            <Button
+              size="lg"
+              variant="ghost"
+              aria-label="Reset timer"
+              onClick={() => {
+                setRunning(false);
+                setSecondsLeft(totalSeconds);
+              }}
+            >
+              <RotateCcw className="w-4 h-4" />
+            </Button>
+          </div>
+        </ChamferPanel>
+
+        {/* Right Panel: Daily Stats, Platform Capabilities & Distraction Management */}
+        <div className="lg:col-span-5 space-y-6">
+          <ChamferPanel chamfer="md" className="p-6 space-y-4">
+            <SectionHeader title="Today & 7-Day Trend" subtitle={`Daily target: ${data.focusSettings.dailyGoalMinutes} min`} />
+            <div className="flex items-baseline justify-between">
+              <span className="font-display text-3xl font-bold tabular-nums text-[var(--ink-primary)]">
+                {todayMinutes} <span className="font-mono text-xs font-normal text-[var(--ink-muted)]">MIN</span>
+              </span>
+              <span className="font-mono text-xs text-[var(--ink-muted)]">
+                {data.focusSessions.filter((f) => f.completed && f.mode !== 'break').length} sessions
+              </span>
+            </div>
+            <SegmentedGauge
+              percent={dailyPct}
+              segments={14}
+              height={7}
+              color="var(--signal-emerald)"
+              label="Daily focus goal"
+            />
+            <div className="grid grid-cols-7 gap-2 items-end h-20 pt-2">
+              {last7Days.map((d) => {
+                const pct = Math.min(100, Math.round((d.minutes / Math.max(30, data.focusSettings.dailyGoalMinutes)) * 100));
+                return (
+                  <div key={d.date} className="flex flex-col items-center gap-1 h-full justify-end">
+                    <div className="w-full h-14 bg-[var(--surface-subtle)] border border-[var(--border-subtle)] flex items-end overflow-hidden">
+                      <div
+                        className="w-full bg-[var(--accent-primary)]"
+                        style={{ height: `${Math.max(d.minutes > 0 ? 15 : 4, pct)}%` }}
+                        title={`${d.date}: ${d.minutes} min`}
+                      />
+                    </div>
+                    <span className="text-[10px] font-mono text-[var(--ink-muted)]">{d.date.slice(8)}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </ChamferPanel>
+
+          {/* Honest Platform Capability Panel */}
+          <ChamferPanel chamfer="md" className="p-6 space-y-3">
+            <div className="flex items-center gap-2 text-sm font-display font-semibold text-[var(--ink-primary)]">
+              <ShieldAlert className="w-4 h-4 text-[var(--accent-primary)]" />
+              <span>{focusAdapter.capabilityLabel}</span>
+            </div>
+            <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+              {focusAdapter.getGuidance(data.focusSettings.distractingSites)}
+            </p>
+            <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
+              <div className="p-2.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]">
+                <p className="font-mono text-[10px] uppercase text-[var(--ink-muted)]">Web Focus Tools</p>
+                <p className="font-semibold text-[var(--state-success)] mt-0.5">Available</p>
+              </div>
+              <div className="p-2.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]">
+                <p className="font-mono text-[10px] uppercase text-[var(--ink-muted)]">OS App Blocking</p>
+                <p className="font-medium text-[var(--ink-muted)] mt-0.5">
+                  {caps.nativeAppBlockingAvailable ? 'Available' : 'Native Adapter Only'}
+                </p>
+              </div>
+            </div>
+          </ChamferPanel>
+
+          {/* Distracting Sites Boundary List */}
+          <ChamferPanel chamfer="md" className="p-6 space-y-4">
+            <SectionHeader title="Distraction Boundaries" subtitle="Sites to consciously close before starting" />
+            <form onSubmit={handleAddSite} className="flex gap-2">
+              <div className="flex-1">
+                <Input
+                  aria-label="Add distracting website"
+                  placeholder="e.g., news-site.com"
+                  value={newSite}
+                  onChange={(e) => setNewSite(e.target.value)}
+                />
+              </div>
+              <Button type="submit" size="sm">
+                <Plus className="w-4 h-4" />
+                Add
+              </Button>
+            </form>
+            <ul className="divide-y divide-[var(--border-subtle)] text-sm">
+              {data.focusSettings.distractingSites.map((site) => (
+                <li key={site} className="py-2 flex items-center justify-between">
+                  <span className="font-mono text-xs text-[var(--ink-primary)]">{site}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveSite(site)}
+                    aria-label={`Remove ${site}`}
+                    className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </ChamferPanel>
+        </div>
+      </div>
+
+      {/* Distraction Event Logger & Session History */}
+      <div className="grid lg:grid-cols-2 gap-6">
+        <ChamferPanel chamfer="md" className="p-6 space-y-4">
+          <SectionHeader title="Log a Distraction Event" subtitle="Spot triggers calmly instead of fighting them blindly" />
+          <form onSubmit={handleLogDistraction} className="space-y-3">
+            <Input
+              label="What pulled your attention?"
+              placeholder="e.g., Phone notification, open chat tab"
+              value={distractionSource}
+              onChange={(e) => setDistractionSource(e.target.value)}
+            />
+            <Input
+              label="Optional adjustment"
+              placeholder="e.g., Put phone in another room next block"
+              value={distractionNote}
+              onChange={(e) => setDistractionNote(e.target.value)}
+            />
+            <Button type="submit" variant="secondary" disabled={!distractionSource.trim()}>
+              <AlertCircle className="w-4 h-4" />
+              Record Trigger
+            </Button>
+          </form>
+          {data.distractions.length > 0 && (
+            <ul className="pt-2 space-y-2 border-t border-[var(--border-subtle)] text-xs">
+              {data.distractions.slice(-5).reverse().map((d) => (
+                <li key={d.id} className="flex items-baseline justify-between gap-2">
+                  <span className="text-[var(--ink-primary)] font-medium">{d.source}</span>
+                  <span className="text-[var(--ink-muted)] font-mono">{d.date}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </ChamferPanel>
+
+        <ChamferPanel chamfer="md" className="p-6 space-y-4">
+          <SectionHeader title="Recent Focus History" subtitle={`${data.focusSessions.length} recorded sessions`} />
+          {data.focusSessions.length === 0 ? (
+            <p className="text-sm text-[var(--ink-muted)]">Complete your first session above to see history here.</p>
+          ) : (
+            <ul className="divide-y divide-[var(--border-subtle)] text-sm">
+              {[...data.focusSessions].reverse().slice(0, 8).map((s) => (
+                <li key={s.id} className="py-2.5 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-medium text-[var(--ink-primary)] truncate">{s.intention}</p>
+                    <p className="text-xs font-mono text-[var(--ink-muted)]">
+                      {s.date} · {s.mode} · {s.distractionsCount} distractions noted
+                    </p>
+                  </div>
+                  <span className="font-mono tabular-nums text-xs font-semibold shrink-0">{s.durationMinutes}m</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </ChamferPanel>
+      </div>
+    </div>
+  );
+};

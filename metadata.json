@@ -1,0 +1,10 @@
+{
+  "name": "Meridian",
+  "description": "A calm, local-first personal development platform combining AI personal coaching, habit tracking, daily planning, goals, workouts, focus, and personal analytics.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
