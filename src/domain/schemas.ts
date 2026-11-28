@@ -1,6 +1,20 @@
 import { z } from 'zod';
+import { validateGeminiApiKeyFormat } from './aiContracts';
 
 export const DateKeySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD date');
+
+export const GeminiApiKeySchema = z
+  .string()
+  .transform((value) => value.trim())
+  .superRefine((value, ctx) => {
+    const check = validateGeminiApiKeyFormat(value);
+    if (!check.valid) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: check.error,
+      });
+    }
+  });
 
 export const HabitCreateSchema = z.object({
   name: z.string().trim().min(1, 'Habit name is required').max(80),

@@ -6,6 +6,8 @@ import {
   GEMINI_MODEL_POOL,
   resolveGeminiModelPoolRuntime,
 } from '../../config/aiGovernanceConfig';
+import { validateGeminiApiKeyFormat } from '../../domain/aiContracts';
+import { GeminiApiKeySchema } from '../../domain/schemas';
 import {
   classifyTaskComplexity,
   estimateInputTokens,
@@ -340,14 +342,15 @@ test('validateCustomBaseUrlSyntax and assertSafeCustomBaseUrl reject unsafe, non
   assert.equal(dnsAllowed.hostname, 'public-llm.example.com');
 });
 
-test('ServerCredentialVault never exposes plaintext keys and redactSecrets strips credentials', () => {
+test('ServerCredentialVault never exposes plaintext keys and redactSecrets strips AIza, AQ, and custom credentials', () => {
   const vault = new ServerCredentialVault();
-  const fakeGeminiKey = 'AIzaSyTestSecretKey1234567890abcdef';
+  const fakeLegacyKey = 'AIzaSyTestSecretKey1234567890abcdef';
+  const fakeAqKey = 'AQ.Ab8RN6TestSecretKey9876543210xyz';
   const fakeCustomKey = 'sk-proj-superSecretToken987654321';
 
   const state = vault.updateSession('a'.repeat(64), {
     provider: 'custom',
-    geminiApiKey: fakeGeminiKey,
+    geminiApiKey: fakeAqKey,
     customApiKey: fakeCustomKey,
     customBaseUrl: 'https://api.example.com/v1',
     customModel: 'llama-3.3',
@@ -357,12 +360,14 @@ test('ServerCredentialVault never exposes plaintext keys and redactSecrets strip
   const serialized = JSON.stringify(snap);
   assert.equal(snap.gemini.hasUserKey, true);
   assert.equal(snap.custom.hasApiKey, true);
+  assert.ok(!serialized.includes('AQ.'));
   assert.ok(!serialized.includes('AIza'));
   assert.ok(!serialized.includes('sk-proj'));
 
-  const rawError = `Upstream auth failed for Bearer ${fakeCustomKey} and key=${fakeGeminiKey}`;
-  const scrubbed = redactSecrets(rawError, [fakeGeminiKey, fakeCustomKey]);
-  assert.ok(!scrubbed.includes(fakeGeminiKey));
+  const rawError = `Upstream auth failed for Bearer ${fakeCustomKey}, legacy=${fakeLegacyKey}, and new=${fakeAqKey}`;
+  const scrubbed = redactSecrets(rawError);
+  assert.ok(!scrubbed.includes(fakeLegacyKey));
+  assert.ok(!scrubbed.includes(fakeAqKey));
   assert.ok(!scrubbed.includes(fakeCustomKey));
   assert.ok(scrubbed.includes('[REDACTED'));
 });
@@ -1494,6 +1499,203 @@ test('ServerAIProviderPipeline separates UNCONFIGURED (412) from upstream 503/42
     (err: unknown) => err instanceof AIError && err.code === 'INVALID_RESPONSE',
   );
 });
+
+/* -------------------------------------------------------------------------- */
+/* Gemini API Key Format & Provider Verification Regression Tests (AQ + AIza) */
+/* -------------------------------------------------------------------------- */
+
+test('validateGeminiApiKeyFormat and GeminiApiKeySchema support AQ, AIza, and future formats while rejecting malformed input', () => {
+  const validKeys = [
+    'AQ.Ab8RN6ExampleKeyToken_1234567890-abcdef',
+    '  AQ.Ab8RN6TrimmedWhitespaceKey12345  ',
+    'AQ_FutureFormatVariantWithoutDot_9876543210',
+    'AIzaSyLegacyFormatKey1234567890abcdef',
+    'GGL-FuturePrefix-2027-ValidOpaqueToken_XYZ99',
+  ];
+
+  for (const candidate of validKeys) {
+    const res = validateGeminiApiKeyFormat(candidate);
+    assert.equal(res.valid, true, `Expected key format to be accepted: ${candidate}`);
+    if (res.valid) {
+      assert.equal(res.normalizedKey, candidate.trim());
+    }
+    const parsed = GeminiApiKeySchema.safeParse(candidate);
+    assert.equal(parsed.success, true, `Expected Zod schema to accept: ${candidate}`);
+  }
+
+  const invalidKeys = [
+    '',
+    '   ',
+    '\n\t  ',
+    'AQ.short',
+    'AQ.key with internal spaces 123456',
+    'AQ.key\nwith\nnewlines123456',
+    'AQ.nonAscii🔒Key123456789',
+    'https://aistudio.google.com/apikey',
+    'MY_GEMINI_API_KEY',
+    'YOUR_API_KEY',
+    `AQ.${'x'.repeat(550)}`,
+  ];
+
+  for (const candidate of invalidKeys) {
+    const res = validateGeminiApiKeyFormat(candidate);
+    assert.equal(res.valid, false, `Expected malformed key to be rejected: ${JSON.stringify(candidate)}`);
+    const parsed = GeminiApiKeySchema.safeParse(candidate);
+    assert.equal(parsed.success, false, `Expected Zod schema to reject: ${JSON.stringify(candidate)}`);
+  }
+});
+
+test('Express /api/ai/config and /api/ai/test accept AQ and AIza keys, reject malformed input, and require real provider verification before saving', async () => {
+  const receivedKeys: string[] = [];
+  let providerMode: 'reject_invalid_key' | 'empty_response' | 'network_failure' | 'succeed' = 'reject_invalid_key';
+
+  const app = express();
+  app.use(express.json());
+  const { router } = createAIApiRouter({
+    createGeminiClient: (apiKey) => {
+      receivedKeys.push(apiKey);
+      return {
+        models: {
+          async generateContent() {
+            if (providerMode === 'reject_invalid_key') {
+              throw new Error(
+                `400 INVALID_ARGUMENT: API key not valid. Please pass a valid API key. (API_KEY_INVALID) key=${apiKey}`,
+              );
+            }
+            if (providerMode === 'empty_response') {
+              return { text: '   ' };
+            }
+            if (providerMode === 'network_failure') {
+              throw new Error('fetch failed: ENOTFOUND generativelanguage.googleapis.com');
+            }
+            return {
+              text: 'ready',
+              usageMetadata: { promptTokenCount: 6, candidatesTokenCount: 2 },
+            };
+          },
+          async generateContentStream() {
+            throw new Error('not used in this test');
+          },
+        },
+      };
+    },
+  });
+  app.use('/api/ai', router);
+
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const addr = server.address();
+  assert.ok(addr && typeof addr !== 'string');
+  const base = `http://127.0.0.1:${addr.port}`;
+
+  try {
+    // 1. Empty / whitespace / malformed keys rejected with 400 INVALID_INPUT before contacting provider
+    for (const badKey of ['', '   ', 'AQ.has spaces inside', 'https://aistudio.google.com/apikey', 'short']) {
+      const cfgRes = await fetch(`${base}/api/ai/config`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1' },
+        body: JSON.stringify({ provider: 'gemini', geminiApiKey: badKey }),
+      });
+      assert.equal(cfgRes.status, 400, `/config should reject ${JSON.stringify(badKey)}`);
+      const cfgBody = (await cfgRes.json()) as { code?: string };
+      assert.equal(cfgBody.code, 'INVALID_INPUT');
+
+      const testRes = await fetch(`${base}/api/ai/test`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1' },
+        body: JSON.stringify({ provider: 'gemini', geminiApiKey: badKey }),
+      });
+      assert.equal(testRes.status, 400, `/test should reject ${JSON.stringify(badKey)}`);
+      const testBody = (await testRes.json()) as { code?: string };
+      assert.equal(testBody.code, 'INVALID_INPUT');
+    }
+    assert.equal(receivedKeys.length, 0, 'Malformed keys must never trigger provider requests');
+
+    // 2. Invalid AQ-prefixed key passes format check, hits provider verification, fails with connected=false, never leaks key, and is NOT stored
+    const aqInvalidKey = 'AQ.Ab8RN6InvalidKeyForVerificationTest12345';
+    providerMode = 'reject_invalid_key';
+    const invalidAqRes = await fetch(`${base}/api/ai/test`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1' },
+      body: JSON.stringify({ provider: 'gemini', geminiApiKey: aqInvalidKey }),
+    });
+    assert.equal(invalidAqRes.status, 200);
+    const cookieHeader = (invalidAqRes.headers.get('set-cookie') ?? '').split(';')[0];
+    const invalidAqBody = (await invalidAqRes.json()) as { connected: boolean; status: string; message: string };
+    assert.equal(invalidAqBody.connected, false);
+    assert.equal(invalidAqBody.status, 'auth_error');
+    assert.ok(!invalidAqBody.message.includes(aqInvalidKey), 'Error message must never echo the AQ key');
+    assert.ok(!invalidAqBody.message.includes('AIza'), 'Error message must not imply AIza-only requirement');
+    assert.equal(receivedKeys[0], aqInvalidKey);
+
+    // Verify invalid key was NOT saved into server session RAM
+    const configAfterInvalid = (await (
+      await fetch(`${base}/api/ai/config`, { headers: { Cookie: cookieHeader } })
+    ).json()) as { gemini: { hasUserKey: boolean } };
+    assert.equal(configAfterInvalid.gemini.hasUserKey, false, 'Failed key must not be persisted in session');
+
+    // 3. Empty response from provider must not report connected=true
+    providerMode = 'empty_response';
+    const emptyRes = await fetch(`${base}/api/ai/test`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1', Cookie: cookieHeader },
+      body: JSON.stringify({ provider: 'gemini', geminiApiKey: aqInvalidKey }),
+    });
+    const emptyBody = (await emptyRes.json()) as { connected: boolean; status: string };
+    assert.equal(emptyBody.connected, false);
+    assert.equal(emptyBody.status, 'invalid_response');
+
+    // 4. Network failure produces clear actionable error and keeps connected=false
+    providerMode = 'network_failure';
+    const netRes = await fetch(`${base}/api/ai/test`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1', Cookie: cookieHeader },
+      body: JSON.stringify({ provider: 'gemini', geminiApiKey: aqInvalidKey }),
+    });
+    const netBody = (await netRes.json()) as { connected: boolean; status: string; message: string };
+    assert.equal(netBody.connected, false);
+    assert.equal(netBody.status, 'service_unavailable');
+    assert.match(netBody.message, /network/i);
+
+    // 5. Verified AQ-prefixed key succeeds, stores in server RAM, and never echoes raw key
+    const aqValidKey = 'AQ.Ab8RN6VerifiedWorkingKey9876543210';
+    providerMode = 'succeed';
+    const okAqRes = await fetch(`${base}/api/ai/test`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1', Cookie: cookieHeader },
+      body: JSON.stringify({ provider: 'gemini', geminiApiKey: aqValidKey }),
+    });
+    assert.equal(okAqRes.status, 200);
+    const okAqText = await okAqRes.text();
+    assert.ok(!okAqText.includes(aqValidKey), 'Success response must never echo the AQ key');
+    const okAqBody = JSON.parse(okAqText) as { connected: boolean; status: string };
+    assert.equal(okAqBody.connected, true);
+    assert.equal(okAqBody.status, 'connected');
+    assert.equal(receivedKeys[receivedKeys.length - 1], aqValidKey);
+
+    const configAfterValid = (await (
+      await fetch(`${base}/api/ai/config`, { headers: { Cookie: cookieHeader } })
+    ).json()) as { gemini: { hasUserKey: boolean; configured: boolean } };
+    assert.equal(configAfterValid.gemini.hasUserKey, true);
+    assert.equal(configAfterValid.gemini.configured, true);
+
+    // 6. Legacy AIza-prefixed key remains fully supported
+    const legacyValidKey = 'AIzaSyVerifiedLegacyKey1234567890abcd';
+    const okLegacyRes = await fetch(`${base}/api/ai/test`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1', Cookie: cookieHeader },
+      body: JSON.stringify({ provider: 'gemini', geminiApiKey: legacyValidKey }),
+    });
+    assert.equal(okLegacyRes.status, 200);
+    const okLegacyBody = (await okLegacyRes.json()) as { connected: boolean; status: string };
+    assert.equal(okLegacyBody.connected, true);
+    assert.equal(okLegacyBody.status, 'connected');
+    assert.equal(receivedKeys[receivedKeys.length - 1], legacyValidKey);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
 
 
 

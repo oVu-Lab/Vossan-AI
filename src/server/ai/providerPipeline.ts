@@ -6,6 +6,7 @@ import {
 } from '../../config/aiGovernanceConfig';
 import {
   AIError,
+  validateGeminiApiKeyFormat,
   type AICapabilityId,
   type AIChatTurn,
   type AICoachClassificationRequest,
@@ -146,7 +147,11 @@ export function normalizeProviderError(
   const providerLabel = provider === 'gemini' ? 'Gemini' : 'custom AI provider';
   const upstreamStatus = extractUpstreamHttpStatus(raw);
 
-  if (/API_KEY_INVALID|PERMISSION_DENIED|invalid_api_key|Incorrect API key|Unauthorized|401|403/i.test(raw)) {
+  if (
+    /API_KEY_INVALID|API_KEY_EXPIRED|API key not valid|API key expired|API key not found|UNAUTHENTICATED|PERMISSION_DENIED|invalid_api_key|Incorrect API key|Unauthorized|401|403/i.test(
+      raw,
+    )
+  ) {
     const status = upstreamStatus === 403 || /PERMISSION_DENIED/i.test(raw) ? 403 : 401;
     return {
       status,
@@ -890,6 +895,18 @@ export class ServerAIProviderPipeline {
       };
     }
 
+    const formatCheck = validateGeminiApiKeyFormat(apiKey);
+    if (!formatCheck.valid) {
+      return {
+        provider: 'gemini',
+        configured: false,
+        connected: false,
+        status: 'invalid_input',
+        message: formatCheck.error,
+      };
+    }
+    const normalizedApiKey = formatCheck.normalizedKey;
+
     const testModelId = this.geminiQuota.getTestConnectionModelId();
     if (!testModelId) {
       return {
@@ -922,7 +939,7 @@ export class ServerAIProviderPipeline {
     const timeoutMs = AI_GOVERNANCE_CONFIG.geminiTimeouts.testConnectionTimeoutMs;
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const ai = this.createGeminiClientFn(apiKey);
+      const ai = this.createGeminiClientFn(normalizedApiKey);
       const thinkingConfig = lease.modelConfig.supportsMinimalThinking
         ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } }
         : lease.modelConfig.supportsThinkingLevel
@@ -948,18 +965,21 @@ export class ServerAIProviderPipeline {
         },
         latencyMs,
       );
+      const hasText = Boolean(response.text && response.text.trim().length > 0);
       return {
         provider: 'gemini',
         configured: true,
-        connected: Boolean(response.text),
-        status: 'connected',
+        connected: hasText,
+        status: hasText ? 'connected' : 'invalid_response',
         model: lease.modelId,
         latencyMs,
-        message: 'Connected to Google Gemini successfully.',
+        message: hasText
+          ? 'Connected to Google Gemini successfully.'
+          : 'Google Gemini returned an empty response. Please try testing again.',
       };
     } catch (err) {
       const raw = err instanceof Error ? err.message : String(err);
-      const norm = normalizeProviderError(err, 'gemini', [apiKey]);
+      const norm = normalizeProviderError(err, 'gemini', [normalizedApiKey]);
       if (norm.code === 'RATE_LIMITED' || norm.code === 'QUOTA_EXHAUSTED') {
         this.geminiQuota.recordUpstreamRateLimit(lease.modelId, {
           retryAfterMs: extractGeminiRetryDelayMs(err),

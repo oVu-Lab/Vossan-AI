@@ -1,6 +1,11 @@
 import crypto from 'node:crypto';
 import type { Request, Response } from 'express';
-import type { AIConfigSnapshot, AIProviderType, CustomDiscoveredModel } from '../../domain/aiContracts';
+import {
+  validateGeminiApiKeyFormat,
+  type AIConfigSnapshot,
+  type AIProviderType,
+  type CustomDiscoveredModel,
+} from '../../domain/aiContracts';
 
 /**
  * Server-Side Credential & Provider Session Vault (Server-Only).
@@ -67,7 +72,11 @@ export function getServerDefaultGeminiKey(env: NodeJS.ProcessEnv = process.env):
   if (!key || key === 'MY_GEMINI_API_KEY') {
     return null;
   }
-  return key;
+  const check = validateGeminiApiKeyFormat(key);
+  if (!check.valid) {
+    return null;
+  }
+  return check.normalizedKey;
 }
 
 /**
@@ -76,6 +85,7 @@ export function getServerDefaultGeminiKey(env: NodeJS.ProcessEnv = process.env):
  */
 export function redactSecrets(raw: string, extraSecrets: Array<string | undefined | null> = []): string {
   let out = raw
+    .replace(/\bAQ\.[0-9A-Za-z._~+/=-]{8,}/g, '[REDACTED_KEY]')
     .replace(/AIza[0-9A-Za-z_-]{16,}/g, '[REDACTED_KEY]')
     .replace(/\bsk-[0-9A-Za-z_-]{12,}/g, '[REDACTED_KEY]')
     .replace(/Bearer\s+[0-9A-Za-z._~+/=-]{8,}/gi, 'Bearer [REDACTED]')

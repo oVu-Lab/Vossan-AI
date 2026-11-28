@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url';
 import {
   AI_CAPABILITY_REGISTRY,
   AIError,
+  validateGeminiApiKeyFormat,
   type AICapabilityId,
   type AIProviderType,
 } from './src/domain/aiContracts';
@@ -178,15 +179,13 @@ export function createAIApiRouter(deps?: {
     const provider = parseProvider(body.provider) ?? state.provider;
     const patch: Partial<typeof state> = { provider };
 
-    if (typeof body.geminiApiKey === 'string') {
-      const trimmed = body.geminiApiKey.trim();
-      if (trimmed.length > 0) {
-        if (trimmed.length > 512) {
-          res.status(400).json({ code: 'INVALID_INPUT', message: 'API key is too long.', retryable: false });
-          return;
-        }
-        patch.geminiApiKey = trimmed;
+    if (body.geminiApiKey !== undefined) {
+      const validation = validateGeminiApiKeyFormat(body.geminiApiKey);
+      if (!validation.valid) {
+        res.status(400).json({ code: 'INVALID_INPUT', message: validation.error, retryable: false });
+        return;
       }
+      patch.geminiApiKey = validation.normalizedKey;
     }
 
     if (typeof body.customBaseUrl === 'string') {
@@ -309,12 +308,25 @@ export function createAIApiRouter(deps?: {
 
     // Gemini connection test (uses user input key if provided, else session key, else server env key)
     let effectiveKey = vault.resolveEffectiveGeminiKey(state);
-    if (typeof body.geminiApiKey === 'string' && body.geminiApiKey.trim()) {
-      effectiveKey = body.geminiApiKey.trim();
-      vault.updateSession(sid, { provider: 'gemini', geminiApiKey: effectiveKey });
+    let submittedKey: string | null = null;
+    if (body.geminiApiKey !== undefined) {
+      const validation = validateGeminiApiKeyFormat(body.geminiApiKey);
+      if (!validation.valid) {
+        res.status(400).json({ code: 'INVALID_INPUT', message: validation.error, retryable: false });
+        return;
+      }
+      submittedKey = validation.normalizedKey;
+      effectiveKey = submittedKey;
     }
 
     const result = await pipeline.testGeminiConnection(effectiveKey);
+    if (result.connected) {
+      if (submittedKey) {
+        vault.updateSession(sid, { provider: 'gemini', geminiApiKey: submittedKey });
+      } else if (state.provider !== 'gemini') {
+        vault.updateSession(sid, { provider: 'gemini' });
+      }
+    }
     res.status(200).json(result);
   });
 

@@ -20,11 +20,12 @@ import {
   Trash2,
 } from 'lucide-react';
 import { GOOGLE_AI_STUDIO_API_KEY_URL } from '../../config/aiGovernanceConfig';
-import type {
-  AIConfigSnapshot,
-  AIHealthStatus,
-  AIProviderType,
-  CustomDiscoveredModel,
+import {
+  validateGeminiApiKeyFormat,
+  type AIConfigSnapshot,
+  type AIHealthStatus,
+  type AIProviderType,
+  type CustomDiscoveredModel,
 } from '../../domain/aiContracts';
 import { useApp } from '../context/AppContext';
 import { Button, Input } from '../design-system/primitives';
@@ -131,9 +132,12 @@ const StepBadge: React.FC<StepBadgeProps> = ({ step, done, active }) => (
 
 function getActionableConnectionHint(message: string, provider: AIProviderType): string {
   const lower = message.toLowerCase();
+  if (lower.includes('spaces') || lower.includes('unsupported characters') || lower.includes('website url') || lower.includes('complete api key') || lower.includes('placeholder')) {
+    return 'Copy only the API key string from Google AI Studio and paste it cleanly into Step 2.';
+  }
   if (lower.includes('auth') || lower.includes('invalid') || lower.includes('401') || lower.includes('403') || lower.includes('api key')) {
     return provider === 'gemini'
-      ? 'Make sure you copied the full Gemini API key (starts with "AIza") without extra spaces, or create a new key in Google AI Studio.'
+      ? 'Make sure you copied the full Gemini API key from Google AI Studio without extra spaces, or create a new key and test again.'
       : 'Verify your API key and HTTPS endpoint URL, then re-test the connection.';
   }
   if (lower.includes('quota') || lower.includes('429') || lower.includes('rate')) {
@@ -180,7 +184,6 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
   const [discoveryMessage, setDiscoveryMessage] = useState<string | null>(null);
 
   const [loadingConfig, setLoadingConfig] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [fetchingModels, setFetchingModels] = useState(false);
   const [testing, setTesting] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<AIHealthStatus | null>(null);
@@ -230,29 +233,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
     }
   };
 
-  const handleSaveGeminiKey = async (): Promise<AIConfigSnapshot | null> => {
-    setFormError(null);
-    setSaving(true);
-    try {
-      const cleanedKey = geminiKeyInput.trim();
-      const updated = await services.aiService.saveConfig({
-        provider: 'gemini',
-        geminiApiKey: cleanedKey || undefined,
-      });
-      setConfig(updated);
-      if (cleanedKey) {
-        setGeminiKeyInput('');
-        setShowGeminiKey(false);
-      }
-      return updated;
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to save Gemini configuration.';
-      setFormError(msg);
-      return null;
-    } finally {
-      setSaving(false);
-    }
-  };
+
 
   const handleClearKey = async (target: AIProviderType) => {
     setFormError(null);
@@ -346,10 +327,19 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
   const handleTestConnection = async () => {
     setFormError(null);
 
+    let normalizedGeminiKey: string | undefined;
     if (provider === 'gemini') {
-      const cleaned = geminiKeyInput.trim();
-      if (!cleaned && !config?.gemini.hasUserKey && !config?.gemini.hasServerDefaultKey) {
+      if (geminiKeyInput.length > 0) {
+        const validation = validateGeminiApiKeyFormat(geminiKeyInput);
+        if (!validation.valid) {
+          setFormError(validation.error);
+          updateConnectionStatus(null);
+          return;
+        }
+        normalizedGeminiKey = validation.normalizedKey;
+      } else if (!config?.gemini.hasUserKey && !config?.gemini.hasServerDefaultKey) {
         setFormError('Paste your Gemini API key in Step 2 before testing the connection.');
+        updateConnectionStatus(null);
         return;
       }
     }
@@ -357,12 +347,19 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
     setTesting(true);
     try {
       if (provider === 'gemini') {
-        const saved = await handleSaveGeminiKey();
-        if (!saved) return;
-        const result = await services.aiService.testConnection({ provider: 'gemini' });
+        const result = await services.aiService.testConnection({
+          provider: 'gemini',
+          geminiApiKey: normalizedGeminiKey,
+        });
         updateConnectionStatus(result);
         if (result.connected) {
           playInterfaceSound('complete');
+          const refreshed = await services.aiService.getConfig();
+          setConfig(refreshed);
+          if (normalizedGeminiKey) {
+            setGeminiKeyInput('');
+            setShowGeminiKey(false);
+          }
         }
         pushToast({
           title: result.connected ? 'Google Gemini connected' : 'Connection test failed',
@@ -423,15 +420,17 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
   const geminiEnvReady = Boolean(config?.gemini.hasServerDefaultKey);
   const customKeyStored = Boolean(config?.custom.hasApiKey);
 
-  const hasTypedGeminiKey = geminiKeyInput.trim().length > 0;
-  const hasGeminiKeyReady = hasTypedGeminiKey || geminiKeyStored || geminiEnvReady;
+  const typedKeyValidation =
+    geminiKeyInput.length > 0 ? validateGeminiApiKeyFormat(geminiKeyInput) : null;
+  const geminiFormatError =
+    typedKeyValidation && !typedKeyValidation.valid ? typedKeyValidation.error : null;
+  const hasValidTypedGeminiKey = Boolean(typedKeyValidation?.valid);
+  const hasGeminiKeyReady = hasValidTypedGeminiKey || geminiKeyStored || geminiEnvReady;
   const isConnected = Boolean(connectionStatus?.connected);
 
   const step1Done = openedStudio || hasGeminiKeyReady || isConnected;
   const step2Done = hasGeminiKeyReady || isConnected;
   const step3Done = isConnected;
-
-  const hasWhitespaceWarning = /\s/.test(geminiKeyInput.trim());
 
   return (
     <div className="space-y-4">
@@ -565,7 +564,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                     <span className="font-mono text-[11px] text-[var(--ink-muted)]">
                       Server default ready (or paste yours)
                     </span>
-                  ) : hasTypedGeminiKey && !hasWhitespaceWarning ? (
+                  ) : hasValidTypedGeminiKey ? (
                     <span className="font-mono text-[11px] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
                       Ready to test
                     </span>
@@ -588,10 +587,11 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                       placeholder={
                         geminiKeyStored
                           ? 'Saved in server session (paste a new key to replace)'
-                          : 'Paste your Gemini API key (starts with AIza...)'
+                          : 'Paste your Gemini API key'
                       }
                       autoComplete="off"
                       spellCheck={false}
+                      aria-invalid={geminiFormatError ? true : undefined}
                       className="w-full chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-elevated)] pl-3.5 pr-10 py-2.5 text-sm font-mono text-[var(--ink-primary)] placeholder:font-sans placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--accent-primary)] min-h-[42px]"
                     />
                     <button
@@ -617,9 +617,9 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                   )}
                 </div>
 
-                {hasWhitespaceWarning ? (
-                  <p className="text-[11px] text-[var(--state-warning)]">
-                    Spaces detected inside the pasted text — make sure only the API key was copied.
+                {geminiFormatError ? (
+                  <p role="alert" data-testid="gemini-key-format-error" className="text-[11px] text-[var(--state-warning)]">
+                    {geminiFormatError}
                   </p>
                 ) : (
                   <p className="text-[11px] text-[var(--ink-muted)] flex items-center gap-1.5">
@@ -662,7 +662,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                 type="button"
                 variant={isConnected ? 'secondary' : 'primary'}
                 onClick={handleTestConnection}
-                disabled={testing || saving}
+                disabled={testing}
                 className="shrink-0"
               >
                 {testing ? (

@@ -52,6 +52,82 @@ export interface AISaveConfigInput {
   customModel?: string;
 }
 
+/**
+ * Minimal structural sanity bounds for Gemini API key input.
+ * Intentionally avoids enforcing a fixed length or legacy prefix (e.g. `AIza`),
+ * supporting current Google AI Studio `AQ.` keys, legacy `AIza` keys, and future
+ * valid Google API key formats. Real authenticity is always verified via the Gemini API.
+ */
+export const GEMINI_API_KEY_MIN_LENGTH = 10;
+export const GEMINI_API_KEY_MAX_LENGTH = 512;
+
+export type GeminiApiKeyValidationResult =
+  | { valid: true; normalizedKey: string }
+  | { valid: false; error: string };
+
+const GEMINI_KEY_PLACEHOLDER_PATTERN = /^(MY_GEMINI_API_KEY|YOUR[_-]?API[_-]?KEY|GEMINI_API_KEY|API_KEY|REPLACE_ME)$/i;
+
+export function validateGeminiApiKeyFormat(raw: unknown): GeminiApiKeyValidationResult {
+  if (typeof raw !== 'string') {
+    return {
+      valid: false,
+      error: 'Enter your Gemini API key from Google AI Studio.',
+    };
+  }
+
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    return {
+      valid: false,
+      error: 'Enter your Gemini API key from Google AI Studio.',
+    };
+  }
+
+  if (/\s/.test(trimmed) || /[\u0000-\u001F\u007F]/.test(trimmed)) {
+    return {
+      valid: false,
+      error: 'API key cannot contain spaces or line breaks. Copy only the key value.',
+    };
+  }
+
+  if (!/^[\x21-\x7E]+$/.test(trimmed)) {
+    return {
+      valid: false,
+      error: 'API key contains unsupported characters. Copy the key directly from Google AI Studio.',
+    };
+  }
+
+  if (/^https?:\/\//i.test(trimmed)) {
+    return {
+      valid: false,
+      error: 'Paste your Gemini API key, not a website URL.',
+    };
+  }
+
+  if (GEMINI_KEY_PLACEHOLDER_PATTERN.test(trimmed)) {
+    return {
+      valid: false,
+      error: 'Replace the placeholder text with your actual Gemini API key from Google AI Studio.',
+    };
+  }
+
+  if (trimmed.length < GEMINI_API_KEY_MIN_LENGTH) {
+    return {
+      valid: false,
+      error: 'That does not look like a complete API key. Copy the full key from Google AI Studio.',
+    };
+  }
+
+  if (trimmed.length > GEMINI_API_KEY_MAX_LENGTH) {
+    return {
+      valid: false,
+      error: 'API key is too long. Copy only the key value from Google AI Studio.',
+    };
+  }
+
+  return { valid: true, normalizedKey: trimmed };
+}
+
 export interface CustomModelDiscoveryResult {
   supported: boolean;
   models: CustomDiscoveredModel[];

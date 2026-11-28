@@ -623,17 +623,21 @@ describe('Real Gemini AI End-to-End Integration (Opt-In)', { skip: !RUN_REAL }, 
     assert.ok(health.model);
     console.log(`[Real AI E2E] Connection OK -> model=${health.model}, latencyMs=${health.latencyMs}`);
 
-    // Isolated separate session with bogus key must fail with connected=false and NEVER leak the key
+    // Isolated separate session with bogus AQ and AIza keys must fail with connected=false and NEVER leak the key
     const bogusProvider = new NodeProxyAIProvider(targetBaseUrl);
-    const fakeKey = 'AIzaSyInvalidKeyForMeridianE2ECheck00000';
-    const invalidHealth = await bogusProvider.testConnection({
-      provider: 'gemini',
-      geminiApiKey: fakeKey,
-    });
-    assert.equal(invalidHealth.connected, false);
-    assert.ok(!invalidHealth.message.includes(fakeKey), 'Error response must never echo the API key');
+    for (const fakeKey of [
+      'AQ.Ab8RN6InvalidKeyForMeridianE2ECheck00000',
+      'AIzaSyInvalidKeyForMeridianE2ECheck00000',
+    ]) {
+      const invalidHealth = await bogusProvider.testConnection({
+        provider: 'gemini',
+        geminiApiKey: fakeKey,
+      });
+      assert.equal(invalidHealth.connected, false);
+      assert.ok(!invalidHealth.message.includes(fakeKey), 'Error response must never echo the API key');
+      console.log(`[Real AI E2E] Invalid key rejected cleanly -> status=${invalidHealth.status}`);
+    }
     await bogusProvider.clearUserKey('gemini');
-    console.log(`[Real AI E2E] Invalid key rejected cleanly -> status=${invalidHealth.status}`);
   });
 
   it('2. verifies real Decision 1 classification and independent quota accounting on server and local router', async () => {
