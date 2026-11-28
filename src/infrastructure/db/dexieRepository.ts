@@ -1,10 +1,18 @@
-import type { AppDataSnapshot, MeridianRepository } from '../../application/ports';
+import type {
+  AppDataSnapshot,
+  CalibrationApplyResult,
+  CalibrationWorkspaceBundle,
+  MeridianRepository,
+} from '../../application/ports';
+import { toDateKey } from '../../domain/dates';
 import type {
   AIConversation,
   AIMessage,
   BreathingSession,
   CalendarEvent,
+  CalibrationSessionState,
   Challenge,
+  DailyAffirmation,
   DistractionEntry,
   Exercise,
   FocusSession,
@@ -83,6 +91,7 @@ export class DexieMeridianRepository implements MeridianRepository {
   }
 
   async loadAll(): Promise<AppDataSnapshot> {
+    const todayKey = toDateKey();
     const [
       profile,
       preferences,
@@ -109,6 +118,8 @@ export class DexieMeridianRepository implements MeridianRepository {
       challenges,
       userAchievements,
       progressSnapshots,
+      calibrationSession,
+      dailyAffirmation,
     ] = await Promise.all([
       meridianDb.profile.get('primary'),
       meridianDb.preferences.get('primary'),
@@ -135,6 +146,8 @@ export class DexieMeridianRepository implements MeridianRepository {
       meridianDb.challenges.toArray(),
       meridianDb.userAchievements.toArray(),
       meridianDb.progressSnapshots.toArray(),
+      meridianDb.calibrationSessions.get('primary'),
+      meridianDb.dailyAffirmations.get(todayKey),
     ]);
 
     return {
@@ -163,6 +176,8 @@ export class DexieMeridianRepository implements MeridianRepository {
       challenges,
       userAchievements,
       progressSnapshots: progressSnapshots.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+      calibrationSession: calibrationSession ?? null,
+      dailyAffirmation: dailyAffirmation ?? null,
     };
   }
 
@@ -305,6 +320,120 @@ export class DexieMeridianRepository implements MeridianRepository {
   }
   async upsertProgressSnapshot(snapshot: ProgressSnapshot): Promise<void> {
     await meridianDb.progressSnapshots.put(snapshot);
+  }
+
+  async getCalibrationSession(): Promise<CalibrationSessionState | null> {
+    return (await meridianDb.calibrationSessions.get('primary')) ?? null;
+  }
+
+  async saveCalibrationSession(session: CalibrationSessionState): Promise<void> {
+    await meridianDb.calibrationSessions.put(session);
+  }
+
+  async clearCalibrationSession(): Promise<void> {
+    await meridianDb.calibrationSessions.delete('primary');
+  }
+
+  async applyCalibrationWorkspace(bundle: CalibrationWorkspaceBundle): Promise<CalibrationApplyResult> {
+    let alreadyApplied = false;
+
+    await meridianDb.transaction(
+      'rw',
+      [
+        meridianDb.profile,
+        meridianDb.preferences,
+        meridianDb.focusSettings,
+        meridianDb.goals,
+        meridianDb.milestones,
+        meridianDb.habits,
+        meridianDb.tasks,
+        meridianDb.calibrationSessions,
+      ],
+      async () => {
+        const existingPrefs = (await meridianDb.preferences.get('primary')) ?? createDefaultPreferences();
+        const appliedIds = new Set(existingPrefs.appliedCalibrationInitIds ?? []);
+
+        if (appliedIds.has(bundle.initializationId)) {
+          alreadyApplied = true;
+          return;
+        }
+
+        const nowIso = new Date().toISOString();
+        const existingProfile = (await meridianDb.profile.get('primary')) ?? createDefaultProfile();
+        const existingFocus = (await meridianDb.focusSettings.get('primary')) ?? createDefaultFocusSettings();
+
+        // Insert only new calibration records without overwriting any existing user-created records
+        if (bundle.goals.length > 0) {
+          const existingGoalIds = new Set((await meridianDb.goals.toArray()).map((g) => g.id));
+          const newGoals = bundle.goals.filter((g) => !existingGoalIds.has(g.id));
+          if (newGoals.length > 0) await meridianDb.goals.bulkAdd(newGoals);
+        }
+
+        if (bundle.milestones.length > 0) {
+          const existingMsIds = new Set((await meridianDb.milestones.toArray()).map((m) => m.id));
+          const newMilestones = bundle.milestones.filter((m) => !existingMsIds.has(m.id));
+          if (newMilestones.length > 0) await meridianDb.milestones.bulkAdd(newMilestones);
+        }
+
+        if (bundle.habits.length > 0) {
+          const existingHabitIds = new Set((await meridianDb.habits.toArray()).map((h) => h.id));
+          const newHabits = bundle.habits.filter((h) => !existingHabitIds.has(h.id));
+          if (newHabits.length > 0) await meridianDb.habits.bulkAdd(newHabits);
+        }
+
+        if (bundle.tasks.length > 0) {
+          const existingTaskIds = new Set((await meridianDb.tasks.toArray()).map((t) => t.id));
+          const newTasks = bundle.tasks.filter((t) => !existingTaskIds.has(t.id));
+          if (newTasks.length > 0) await meridianDb.tasks.bulkAdd(newTasks);
+        }
+
+        if (bundle.focusSettingsPatch) {
+          await meridianDb.focusSettings.put({
+            ...existingFocus,
+            ...bundle.focusSettingsPatch,
+            id: 'primary',
+          });
+        }
+
+        appliedIds.add(bundle.initializationId);
+        await meridianDb.preferences.put({
+          ...existingPrefs,
+          coachingTone: bundle.preferencesPatch.coachingTone,
+          enabledModules: bundle.preferencesPatch.enabledModules,
+          appliedCalibrationInitIds: Array.from(appliedIds),
+          usingSampleData: false,
+          updatedAt: nowIso,
+        });
+
+        await meridianDb.profile.put({
+          ...existingProfile,
+          ...(bundle.profilePatch.displayName ? { displayName: bundle.profilePatch.displayName } : {}),
+          ...(bundle.profilePatch.bio ? { bio: bundle.profilePatch.bio } : {}),
+          ...(bundle.profilePatch.focusAreas && bundle.profilePatch.focusAreas.length > 0
+            ? { focusAreas: bundle.profilePatch.focusAreas }
+            : {}),
+          onboardingCompleted: true,
+          updatedAt: nowIso,
+        });
+
+        await meridianDb.calibrationSessions.put(bundle.completedSession);
+      },
+    );
+
+    const snapshot = await this.loadAll();
+    return {
+      applied: !alreadyApplied,
+      alreadyApplied,
+      snapshot,
+    };
+  }
+
+  async getDailyAffirmation(dateKey: string): Promise<DailyAffirmation | null> {
+    return (await meridianDb.dailyAffirmations.get(dateKey)) ?? null;
+  }
+
+  async saveDailyAffirmation(item: DailyAffirmation): Promise<void> {
+    await meridianDb.dailyAffirmations.put(item);
   }
 
   async seedStarterSampleData(): Promise<AppDataSnapshot> {

@@ -14,6 +14,7 @@ import {
   Plus,
   Repeat,
   Shield,
+  Sparkles,
   Target,
   Timer,
   Trophy,
@@ -25,6 +26,7 @@ import { ACHIEVEMENT_CATALOG } from '../../domain/gamification';
 import { calculateGoalProgress } from '../../domain/goals';
 import { calculateHabitStats, isHabitScheduledOnDate } from '../../domain/habits';
 import type { DashboardWidgetId } from '../../domain/types';
+import { DailyAffirmationCard } from '../components/DailyAffirmationCard';
 import { useApp } from '../context/AppContext';
 import { AdSlot, Button, Dialog, EmptyState, ProgressRing, SectionHeader } from '../design-system/primitives';
 import {
@@ -125,6 +127,11 @@ export const DashboardPage: React.FC = () => {
   if (!data || !metrics) return null;
 
   const isFreshEmpty = data.habits.length === 0 && data.tasks.length === 0 && data.goals.length === 0;
+  const hasPausedCalibration = Boolean(
+    data.calibrationSession &&
+      data.calibrationSession.stage !== 'complete' &&
+      (data.calibrationSession.messages.length > 0 || Boolean(data.calibrationSession.pausedAt)),
+  );
   const visibleWidgets = data.preferences.dashboardOrder.filter((id) => !data.preferences.hiddenWidgets.includes(id));
 
   const moveWidget = async (id: DashboardWidgetId, direction: -1 | 1) => {
@@ -384,8 +391,11 @@ export const DashboardPage: React.FC = () => {
         </div>
       </section>
 
-      {/* First-Run Onboarding Banner if Empty */}
-      {isFreshEmpty && (
+      {/* Daily Affirmation from AI Coach */}
+      <DailyAffirmationCard />
+
+      {/* Paused Calibration or Fresh Canvas Banner */}
+      {(hasPausedCalibration || isFreshEmpty) && (
         <ChamferPanel
           chamfer="md"
           brackets
@@ -394,18 +404,26 @@ export const DashboardPage: React.FC = () => {
         >
           <div>
             <h2 className="font-display text-lg font-semibold text-[var(--ink-primary)]">
-              Your workspace is a fresh canvas
+              {hasPausedCalibration
+                ? 'Resume your AI Personal Calibration'
+                : 'Personalize your Meridian workspace'}
             </h2>
             <p className="text-sm text-[var(--ink-secondary)] mt-1">
-              Create your first habit or task, or load our clearly labeled starter kit to explore Meridian&apos;s
-              analytics, consistency matrix, and AI coaching immediately.
+              {hasPausedCalibration
+                ? 'Your calibration conversation is saved locally. Pick up right where you paused to generate your tailored starter workspace.'
+                : 'Have a short guided conversation with your AI Coach to generate realistic goals, habits, and daily anchors tailored to your schedule.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <Button variant="secondary" onClick={loadSampleData}>
-              Load Starter Sample Data
+            <Button onClick={() => navigate('/onboarding')}>
+              <Sparkles className="w-4 h-4" />
+              {hasPausedCalibration ? 'Resume Calibration' : 'Start AI Calibration'}
             </Button>
-            <Button onClick={() => navigate('/onboarding')}>Guided Setup</Button>
+            {isFreshEmpty && !hasPausedCalibration && (
+              <Button variant="secondary" onClick={loadSampleData}>
+                Load Sample Data
+              </Button>
+            )}
           </div>
         </ChamferPanel>
       )}

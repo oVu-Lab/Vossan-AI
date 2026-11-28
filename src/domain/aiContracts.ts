@@ -441,6 +441,9 @@ export interface AIProvider {
 
 export type AICapabilityId =
   | 'personal_coach_chat'
+  | 'onboarding_calibration_chat'
+  | 'onboarding_calibration_synthesis'
+  | 'daily_affirmation'
   | 'daily_plan_generator'
   | 'goal_breakdown'
   | 'workout_recommendation'
@@ -475,6 +478,36 @@ export const AI_CAPABILITY_REGISTRY: Record<AICapabilityId, AICapabilityDefiniti
     requiresVision: false,
     mutatesDataDirectly: false,
     promptVersion: '1.1.0',
+  },
+  onboarding_calibration_chat: {
+    id: 'onboarding_calibration_chat',
+    displayName: 'Personal Calibration Coach',
+    description: 'Guided one-question-at-a-time onboarding conversation to understand goals, habits, schedule, and focus preferences.',
+    requiredContext: ['displayName', 'coachingTone', 'calibrationTranscript'],
+    outputFormat: 'markdown-stream',
+    requiresVision: false,
+    mutatesDataDirectly: false,
+    promptVersion: '1.0.0',
+  },
+  onboarding_calibration_synthesis: {
+    id: 'onboarding_calibration_synthesis',
+    displayName: 'Workspace Calibration Synthesizer',
+    description: 'Produces strict validated JSON to initialize a starter Meridian workspace from confirmed calibration answers.',
+    requiredContext: ['calibrationTranscript', 'displayName', 'coachingTone'],
+    outputFormat: 'structured-json',
+    requiresVision: false,
+    mutatesDataDirectly: false,
+    promptVersion: '1.0.0',
+  },
+  daily_affirmation: {
+    id: 'daily_affirmation',
+    displayName: 'Daily Coach Affirmation',
+    description: 'Crafts a grounded, concise daily affirmation anchored in the user’s real goals, habits, and focus areas.',
+    requiredContext: ['profile', 'activeGoals', 'activeHabits'],
+    outputFormat: 'structured-json',
+    requiresVision: false,
+    mutatesDataDirectly: false,
+    promptVersion: '1.0.0',
   },
   daily_plan_generator: {
     id: 'daily_plan_generator',

@@ -84,10 +84,13 @@ export const FocusPage: React.FC = () => {
   const { data, services, logFocusSession, logDistraction, saveFocusSettings, pushToast } = useApp();
   const { soundOn, toggle: toggleSound } = useFocusAmbience();
 
+  const preferredFocusMin = Math.max(10, Math.min(90, data?.focusSettings.preferredSessionMinutes ?? 25));
+  const preferredBreakMin = Math.max(3, Math.min(30, data?.focusSettings.breakMinutes ?? 5));
+
   const [mode, setMode] = useState<'short' | 'deep' | 'custom' | 'break'>('short');
   const [customMinutes, setCustomMinutes] = useState(35);
   const [intention, setIntention] = useState('');
-  const [secondsLeft, setSecondsLeft] = useState(25 * 60);
+  const [secondsLeft, setSecondsLeft] = useState(preferredFocusMin * 60);
   const [running, setRunning] = useState(false);
   const [sessionDistractions, setSessionDistractions] = useState(0);
 
@@ -96,11 +99,11 @@ export const FocusPage: React.FC = () => {
   const [distractionNote, setDistractionNote] = useState('');
 
   const totalSeconds = useMemo(() => {
-    if (mode === 'short') return 25 * 60;
-    if (mode === 'deep') return 50 * 60;
-    if (mode === 'break') return 5 * 60;
+    if (mode === 'short') return preferredFocusMin * 60;
+    if (mode === 'deep') return Math.max(50, preferredFocusMin * 2) * 60;
+    if (mode === 'break') return preferredBreakMin * 60;
     return Math.max(5, Math.min(180, customMinutes)) * 60;
-  }, [mode, customMinutes]);
+  }, [mode, customMinutes, preferredFocusMin, preferredBreakMin]);
 
   useEffect(() => {
     if (!running) {
@@ -260,10 +263,10 @@ export const FocusPage: React.FC = () => {
               if (!running) setMode(m);
             }}
             items={[
-              { id: 'short', label: 'Short (25m)' },
-              { id: 'deep', label: 'Deep (50m)' },
+              { id: 'short', label: `Focus (${preferredFocusMin}m)` },
+              { id: 'deep', label: `Deep (${Math.max(50, preferredFocusMin * 2)}m)` },
               { id: 'custom', label: 'Custom' },
-              { id: 'break', label: 'Break (5m)' },
+              { id: 'break', label: `Break (${preferredBreakMin}m)` },
             ]}
           />
 

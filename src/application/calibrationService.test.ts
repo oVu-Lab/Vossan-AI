@@ -1,0 +1,798 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { AIService } from './aiService';
+import {
+  CalibrationService,
+  createInitialCalibrationSession,
+} from './calibrationService';
+import { LocalAIRoutingService } from './localRoutingService';
+import type {
+  AppDataSnapshot,
+  CalibrationApplyResult,
+  CalibrationWorkspaceBundle,
+  MeridianRepository,
+} from './ports';
+import {
+  AIError,
+  type AICoachClassificationRequest,
+  type AICoachClassificationResult,
+  type AIConfigSnapshot,
+  type AIProvider,
+  type AIRequest,
+  type AIResponse,
+  type AIStreamRequest,
+} from '../domain/aiContracts';
+import {
+  CALIBRATION_META_PREFIX,
+  CALIBRATION_META_SUFFIX,
+  CALIBRATION_PROMPT_VERSION,
+  parseCalibrationAssistantReply,
+} from '../domain/calibrationPrompt';
+import {
+  parseCalibrationJsonStrict,
+  type CalibrationResult,
+} from '../domain/calibrationSchemas';
+import type {
+  CalibrationSessionState,
+  DailyAffirmation,
+  FocusSettings,
+  Goal,
+  GoalMilestone,
+  Habit,
+  Task,
+  UserPreferences,
+  UserProfile,
+} from '../domain/types';
+
+function createValidCalibrationPayload(): CalibrationResult {
+  return {
+    schemaVersion: '1.0',
+    calibrationComplete: true,
+    summary: 'Focused starter workspace tailored to morning deep work, reading, and steady walks.',
+    profile: {
+      displayName: 'Maya',
+      coachingTone: 'analytical',
+      primaryFocusAreas: ['Deep Work', 'Daily Reading', 'Movement'],
+      availableTimePerDayMinutes: 90,
+      bio: 'Building calm mornings and steady creative output.',
+    },
+    goals: [
+      {
+        tempId: 'goal_1',
+        title: 'Publish First Technical Essay',
+        description: 'Draft, edit, and publish one well-researched essay within 30 days.',
+        category: 'Creative Craft',
+        horizon: 'short',
+        priority: 'high',
+        targetDate: '2026-12-28',
+        milestones: [
+          { title: 'Outline core thesis and 3 examples', dueDate: '2026-12-05' },
+          { title: 'Complete first rough draft', dueDate: '2026-12-18' },
+        ],
+      },
+    ],
+    habits: [
+      {
+        title: 'Morning Writing Block',
+        description: 'Write 20 minutes before opening messaging apps.',
+        category: 'Creative Craft',
+        frequencyType: 'weekdays',
+        selectedWeekdays: [1, 2, 3, 4, 5],
+        weeklyTarget: 5,
+        targetValue: 20,
+        unit: 'minutes',
+        preferredTime: '08:00',
+      },
+      {
+        title: 'Afternoon Outdoor Walk',
+        description: 'Reset energy with a brisk screen-free walk.',
+        category: 'Movement',
+        frequencyType: 'weekly_target',
+        selectedWeekdays: [1, 3, 5],
+        weeklyTarget: 3,
+        targetValue: 20,
+        unit: 'minutes',
+        preferredTime: null,
+      },
+    ],
+    initialPlans: [
+      {
+        title: 'Outline essay thesis in morning focus window',
+        description: 'Keep tabs closed and draft bullet structure.',
+        block: 'morning',
+        priority: 'high',
+        category: 'Creative Craft',
+        estimatedMinutes: 35,
+        recurrence: 'none',
+        relatedGoalTempId: 'goal_1',
+      },
+      {
+        title: '15-minute evening desk reset',
+        description: 'Review tomorrow’s top 2 priorities.',
+        block: 'evening',
+        priority: 'low',
+        category: 'Planning',
+        estimatedMinutes: 15,
+        recurrence: 'weekdays',
+        relatedGoalTempId: null,
+      },
+    ],
+    focusSettings: {
+      preferredSessionMinutes: 35,
+      breakMinutes: 7,
+      dailyGoalMinutes: 70,
+      distractingSites: ['social-feed.example'],
+      focusRoutineSteps: ['Mute phone', 'Write one concrete outcome'],
+    },
+    enabledModules: ['focus', 'analytics', 'workouts'],
+    recommendations: ['Protect your first 35 minutes before checking messages.'],
+  };
+}
+
+class InMemoryMeridianRepository implements MeridianRepository {
+  public profile: UserProfile = {
+    id: 'primary',
+    displayName: 'Explorer',
+    bio: '',
+    focusAreas: [],
+    onboardingCompleted: false,
+    xp: 0,
+    streakShields: 2,
+    equippedBadgeId: null,
+    createdAt: '2026-11-27T00:00:00.000Z',
+    updatedAt: '2026-11-27T00:00:00.000Z',
+  };
+  public preferences: UserPreferences = {
+    id: 'primary',
+    theme: 'dark',
+    accent: 'pine',
+    selectedModel: 'auto',
+    coachingTone: 'direct',
+    aiPrivacy: {
+      includeGoals: true,
+      includeHabits: true,
+      includeTasks: true,
+      includeReflections: true,
+      includeWorkouts: true,
+      includeNutrition: false,
+    },
+    notifications: {
+      enabled: false,
+      habits: true,
+      tasks: true,
+      focus: true,
+      reflections: true,
+      weeklyReviews: true,
+      challenges: false,
+      quietHoursStart: '22:00',
+      quietHoursEnd: '07:30',
+    },
+    dashboardOrder: ['priorities', 'habits', 'goals', 'focus', 'coach', 'weekly', 'achievements'],
+    hiddenWidgets: [],
+    developerAdPreview: false,
+    usingSampleData: false,
+    updatedAt: '2026-11-27T00:00:00.000Z',
+  };
+  public focusSettings: FocusSettings = {
+    id: 'primary',
+    distractingSites: [],
+    dailyGoalMinutes: 90,
+    preferredSessionMinutes: 25,
+    breakMinutes: 5,
+    focusRoutineSteps: [],
+    usageBoundaryNote: '',
+  };
+  public goals: Goal[] = [];
+  public milestones: GoalMilestone[] = [];
+  public habits: Habit[] = [];
+  public tasks: Task[] = [];
+  public calibrationSession: CalibrationSessionState | null = null;
+  public dailyAffirmations = new Map<string, DailyAffirmation>();
+  public failNextApply = false;
+
+  async initialize(): Promise<AppDataSnapshot> {
+    return this.loadAll();
+  }
+
+  async loadAll(): Promise<AppDataSnapshot> {
+    const todayAffirmation = Array.from(this.dailyAffirmations.values())[0] ?? null;
+    return {
+      profile: structuredClone(this.profile),
+      preferences: structuredClone(this.preferences),
+      habits: structuredClone(this.habits),
+      habitLogs: [],
+      goals: structuredClone(this.goals),
+      milestones: structuredClone(this.milestones),
+      tasks: structuredClone(this.tasks),
+      calendarEvents: [],
+      exercises: [],
+      workoutTemplates: [],
+      workoutSessions: [],
+      meals: [],
+      focusSessions: [],
+      distractions: [],
+      focusSettings: structuredClone(this.focusSettings),
+      reflections: [],
+      conversations: [],
+      messages: [],
+      socialSessions: [],
+      wellnessEntries: [],
+      outfitEntries: [],
+      breathingSessions: [],
+      challenges: [],
+      userAchievements: [],
+      progressSnapshots: [],
+      calibrationSession: this.calibrationSession ? structuredClone(this.calibrationSession) : null,
+      dailyAffirmation: todayAffirmation ? structuredClone(todayAffirmation) : null,
+    };
+  }
+
+  async getCalibrationSession(): Promise<CalibrationSessionState | null> {
+    return this.calibrationSession ? structuredClone(this.calibrationSession) : null;
+  }
+
+  async saveCalibrationSession(session: CalibrationSessionState): Promise<void> {
+    this.calibrationSession = structuredClone(session);
+  }
+
+  async clearCalibrationSession(): Promise<void> {
+    this.calibrationSession = null;
+  }
+
+  async applyCalibrationWorkspace(bundle: CalibrationWorkspaceBundle): Promise<CalibrationApplyResult> {
+    if (this.failNextApply) {
+      this.failNextApply = false;
+      throw new Error('Simulated IndexedDB transaction failure');
+    }
+
+    const applied = new Set(this.preferences.appliedCalibrationInitIds ?? []);
+    if (applied.has(bundle.initializationId)) {
+      return { applied: false, alreadyApplied: true, snapshot: await this.loadAll() };
+    }
+
+    // Preserve all existing records; insert only new IDs
+    const existingGoalIds = new Set(this.goals.map((g) => g.id));
+    for (const g of bundle.goals) {
+      if (!existingGoalIds.has(g.id)) this.goals.push(structuredClone(g));
+    }
+    const existingMsIds = new Set(this.milestones.map((m) => m.id));
+    for (const m of bundle.milestones) {
+      if (!existingMsIds.has(m.id)) this.milestones.push(structuredClone(m));
+    }
+    const existingHabIds = new Set(this.habits.map((h) => h.id));
+    for (const h of bundle.habits) {
+      if (!existingHabIds.has(h.id)) this.habits.push(structuredClone(h));
+    }
+    const existingTaskIds = new Set(this.tasks.map((t) => t.id));
+    for (const t of bundle.tasks) {
+      if (!existingTaskIds.has(t.id)) this.tasks.push(structuredClone(t));
+    }
+
+    if (bundle.focusSettingsPatch) {
+      this.focusSettings = { ...this.focusSettings, ...bundle.focusSettingsPatch, id: 'primary' };
+    }
+
+    applied.add(bundle.initializationId);
+    this.preferences = {
+      ...this.preferences,
+      coachingTone: bundle.preferencesPatch.coachingTone,
+      enabledModules: bundle.preferencesPatch.enabledModules,
+      appliedCalibrationInitIds: Array.from(applied),
+      usingSampleData: false,
+    };
+
+    this.profile = {
+      ...this.profile,
+      ...(bundle.profilePatch.displayName ? { displayName: bundle.profilePatch.displayName } : {}),
+      ...(bundle.profilePatch.bio ? { bio: bundle.profilePatch.bio } : {}),
+      ...(bundle.profilePatch.focusAreas ? { focusAreas: bundle.profilePatch.focusAreas } : {}),
+      onboardingCompleted: true,
+    };
+
+    this.calibrationSession = structuredClone(bundle.completedSession);
+    return { applied: true, alreadyApplied: false, snapshot: await this.loadAll() };
+  }
+
+  async getDailyAffirmation(dateKey: string): Promise<DailyAffirmation | null> {
+    const found = this.dailyAffirmations.get(dateKey);
+    return found ? structuredClone(found) : null;
+  }
+
+  async saveDailyAffirmation(item: DailyAffirmation): Promise<void> {
+    this.dailyAffirmations.set(item.date, structuredClone(item));
+  }
+
+  // Unused repository methods stubbed cleanly for L1 tests
+  async saveProfile(p: UserProfile) { this.profile = structuredClone(p); }
+  async savePreferences(p: UserPreferences) { this.preferences = structuredClone(p); }
+  async upsertHabit(h: Habit) { this.habits.push(structuredClone(h)); }
+  async deleteHabit() {}
+  async upsertHabitLog() {}
+  async deleteHabitLog() {}
+  async upsertGoal(g: Goal) { this.goals.push(structuredClone(g)); }
+  async deleteGoal() {}
+  async upsertMilestone(m: GoalMilestone) { this.milestones.push(structuredClone(m)); }
+  async deleteMilestone() {}
+  async upsertTask(t: Task) { this.tasks.push(structuredClone(t)); }
+  async bulkUpsertTasks() {}
+  async deleteTask() {}
+  async upsertCalendarEvent() {}
+  async deleteCalendarEvent() {}
+  async upsertExercise() {}
+  async upsertWorkoutTemplate() {}
+  async deleteWorkoutTemplate() {}
+  async upsertWorkoutSession() {}
+  async deleteWorkoutSession() {}
+  async upsertMeal() {}
+  async deleteMeal() {}
+  async upsertFocusSession() {}
+  async upsertDistraction() {}
+  async saveFocusSettings(s: FocusSettings) { this.focusSettings = structuredClone(s); }
+  async upsertReflection() {}
+  async deleteReflection() {}
+  async upsertConversation() {}
+  async deleteConversation() {}
+  async upsertMessage() {}
+  async clearAllAIHistory() {}
+  async upsertSocialSession() {}
+  async deleteSocialSession() {}
+  async upsertWellnessEntry() {}
+  async deleteWellnessEntry() {}
+  async upsertOutfitEntry() {}
+  async deleteOutfitEntry() {}
+  async upsertBreathingSession() {}
+  async upsertChallenge() {}
+  async deleteChallenge() {}
+  async unlockAchievements() {}
+  async upsertProgressSnapshot() {}
+  async seedStarterSampleData() { return this.loadAll(); }
+  async replaceAllData() { return this.loadAll(); }
+  async resetAllData() { return this.loadAll(); }
+}
+
+function createMockAIProvider(options: {
+  providerType?: 'gemini' | 'custom';
+  streamReplies?: string[];
+  generateReplies?: Array<string | Error>;
+  enableDecision1?: boolean;
+}) {
+  const providerType = options.providerType ?? 'gemini';
+  const streamQueue = [...(options.streamReplies ?? [])];
+  const generateQueue = [...(options.generateReplies ?? [])];
+
+  const streamCalls: AIStreamRequest[] = [];
+  const generateCalls: AIRequest[] = [];
+  const decisionCalls: AICoachClassificationRequest[] = [];
+
+  const configSnapshot: AIConfigSnapshot = {
+    provider: providerType,
+    gemini: {
+      hasUserKey: providerType === 'gemini',
+      hasServerDefaultKey: false,
+      configured: providerType === 'gemini',
+    },
+    custom: {
+      baseUrl: providerType === 'custom' ? 'https://custom-llm.example/v1' : '',
+      hasApiKey: providerType === 'custom',
+      selectedModel: providerType === 'custom' ? 'mock-custom-model' : '',
+      discoveredModels: [],
+      configured: providerType === 'custom',
+    },
+  };
+
+  const provider: AIProvider = {
+    async getConfig() {
+      return configSnapshot;
+    },
+    async saveConfig() {
+      return configSnapshot;
+    },
+    async clearUserKey() {
+      return configSnapshot;
+    },
+    async fetchCustomModels() {
+      return { supported: true, models: [], message: 'OK' };
+    },
+    async testConnection() {
+      return {
+        provider: providerType,
+        configured: true,
+        connected: true,
+        status: 'connected',
+        model: providerType === 'custom' ? 'mock-custom-model' : 'mock-flash-model',
+        latencyMs: 42,
+        message: 'Verified',
+      };
+    },
+    async getQuotaStatus() {
+      return {
+        provider: providerType,
+        pacificDateKey: '2026-11-27',
+        nextResetPacificIso: '2026-11-28T08:00:00.000Z',
+        models: {},
+      };
+    },
+    ...(options.enableDecision1
+      ? {
+          async classifyCoachTurn(req: AICoachClassificationRequest): Promise<AICoachClassificationResult> {
+            decisionCalls.push(req);
+            return {
+              modelId: 'decision-1-mock',
+              latencyMs: 12,
+              intent: { category: 'personal_development', confidence: 0.9, probabilities: {} },
+              complexity: { level: 'standard', score: 0.6, confidence: 0.88, probabilities: {} },
+              responseRequirement: { style: 'conversational', confidence: 0.9, probabilities: {} },
+              modelCapability: { tier: 'flash_preferred', confidence: 0.86, probabilities: {} },
+              contextRequirements: {
+                needsHistory: { value: true, probability: 0.9, confidence: 0.9 },
+                needsGoalsAndHabits: { value: false, probability: 0.2, confidence: 0.85 },
+                needsMeridianRecords: { value: false, probability: 0.1, confidence: 0.9 },
+                needsAdditionalRetrieval: { value: false, probability: 0.1, confidence: 0.9 },
+              },
+              usage: { estimatedInputTokens: 120, actualInputTokens: 118, totalOutputTokens: 0 },
+            };
+          },
+        }
+      : {}),
+    async generate(req: AIRequest): Promise<AIResponse> {
+      generateCalls.push(req);
+      const next = generateQueue.shift();
+      if (next instanceof Error) throw next;
+      const text = next ?? JSON.stringify(createValidCalibrationPayload());
+      return {
+        text,
+        model: req.selectedModel ?? 'mock-model',
+        provider: providerType,
+        usage: { promptTokens: 200, completionTokens: 180, totalTokens: 380 },
+      };
+    },
+    async streamChat(req: AIStreamRequest): Promise<AIResponse> {
+      streamCalls.push(req);
+      const text =
+        streamQueue.shift() ??
+        `Got it. What is one habit you'd like to build?\n${CALIBRATION_META_PREFIX}{"topic":"habits","completed":["personal_context"],"readyForReview":false}${CALIBRATION_META_SUFFIX}`;
+      req.onDelta(text);
+      return {
+        text,
+        model: req.selectedModel ?? 'mock-model',
+        provider: providerType,
+        usage: { promptTokens: 150, completionTokens: 60, totalTokens: 210 },
+      };
+    },
+  };
+
+  return { provider, streamCalls, generateCalls, decisionCalls };
+}
+
+describe('Calibration Strict JSON Schema Validation', () => {
+  it('accepts a valid strict calibration JSON object with optional nulls and empty arrays', () => {
+    const payload = createValidCalibrationPayload();
+    payload.focusSettings = null;
+    payload.initialPlans = [];
+    const checked = parseCalibrationJsonStrict(JSON.stringify(payload));
+    assert.equal(checked.ok, true);
+    assert.equal(checked.data?.profile.displayName, 'Maya');
+    assert.equal(checked.data?.focusSettings, null);
+    assert.deepEqual(checked.data?.initialPlans, []);
+  });
+
+  it('rejects markdown-fenced JSON or prose outside the JSON object', () => {
+    const validStr = JSON.stringify(createValidCalibrationPayload());
+    const fenced = parseCalibrationJsonStrict(`\`\`\`json\n${validStr}\n\`\`\``);
+    assert.equal(fenced.ok, false);
+    assert.match(fenced.errorSummary ?? '', /markdown code fences/i);
+
+    const proseWrapped = parseCalibrationJsonStrict(`Here is your plan:\n${validStr}`);
+    assert.equal(proseWrapped.ok, false);
+    assert.match(proseWrapped.errorSummary ?? '', /outside the JSON object/i);
+  });
+
+  it('rejects invalid enums, invalid calendar dates, out-of-range numbers, excess records, and arbitrary keys', () => {
+    const badEnum = createValidCalibrationPayload();
+    (badEnum.profile as Record<string, unknown>).coachingTone = 'aggressive';
+    assert.equal(parseCalibrationJsonStrict(JSON.stringify(badEnum)).ok, false);
+
+    const badDate = createValidCalibrationPayload();
+    badDate.goals[0].targetDate = '2026-02-30';
+    assert.equal(parseCalibrationJsonStrict(JSON.stringify(badDate)).ok, false);
+
+    const badRange = createValidCalibrationPayload();
+    badRange.focusSettings!.preferredSessionMinutes = 500;
+    assert.equal(parseCalibrationJsonStrict(JSON.stringify(badRange)).ok, false);
+
+    const arbitraryKey = { ...createValidCalibrationPayload(), rawSqlDrop: 'DROP TABLE goals' };
+    assert.equal(parseCalibrationJsonStrict(JSON.stringify(arbitraryKey)).ok, false);
+  });
+});
+
+describe('Calibration Conversation, Adaptive Routing, Revision & Refresh Persistence', () => {
+  it('strips hidden metadata tags cleanly and asks one question at a time using Decision 1 + Gemini pool', async () => {
+    const repo = new InMemoryMeridianRepository();
+    const { provider, streamCalls, decisionCalls } = createMockAIProvider({
+      providerType: 'gemini',
+      enableDecision1: true,
+      streamReplies: [
+        `Hi Maya, I'm your Meridian AI Coach. What is the main priority you want to focus on over the next month?\n${CALIBRATION_META_PREFIX}{"topic":"personal_context","completed":[],"readyForReview":false}${CALIBRATION_META_SUFFIX}`,
+        `Writing a technical essay is a strong focus. What realistic short-term milestone would tell you it's on track?\n${CALIBRATION_META_PREFIX}{"topic":"goals","completed":["personal_context"],"readyForReview":false}${CALIBRATION_META_SUFFIX}`,
+      ],
+    });
+
+    const aiService = new AIService(provider, new LocalAIRoutingService());
+    const calService = new CalibrationService(repo, aiService);
+
+    const initial = createInitialCalibrationSession('Maya', 'analytical');
+    const started = await calService.startConversation({ session: initial });
+
+    assert.equal(started.promptVersion, CALIBRATION_PROMPT_VERSION);
+    assert.equal(started.messages.length, 1);
+    assert.equal(started.messages[0].content.includes(CALIBRATION_META_PREFIX), false);
+    assert.equal(decisionCalls.length, 1);
+    assert.equal(streamCalls[0].capabilityId, 'onboarding_calibration_chat');
+
+    // Verify no API key field exists in persisted session state
+    const persisted = await repo.getCalibrationSession();
+    assert.ok(persisted);
+    assert.equal(JSON.stringify(persisted).toLowerCase().includes('apikey'), false);
+
+    // Reply and verify confirmed facts are passed into the system prompt so coach never repeats
+    const afterReply = await calService.sendUserReply({
+      session: started,
+      userText: 'I want to finish and publish a technical essay in 30 days.',
+    });
+    assert.equal(afterReply.messages.length, 3);
+    assert.equal(afterReply.confirmedFacts.length, 1);
+    assert.match(streamCalls[1].systemInstruction, /technical essay/i);
+    assert.equal(afterReply.currentTopicId, 'goals');
+
+    // Simulate browser refresh by creating a brand-new CalibrationService instance over the same repo
+    const reloadedService = new CalibrationService(repo, aiService);
+    const resumed = await reloadedService.loadSession();
+    assert.ok(resumed);
+    assert.equal(resumed.messages.length, 3);
+    assert.equal(resumed.currentTopicId, 'goals');
+  });
+
+  it('supports skipping optional topics, revising earlier answers, and Custom Provider routing', async () => {
+    const repo = new InMemoryMeridianRepository();
+    const { provider, streamCalls } = createMockAIProvider({
+      providerType: 'custom',
+      streamReplies: [
+        `Welcome! What matters most right now?\n${CALIBRATION_META_PREFIX}{"topic":"health_fitness","completed":["personal_context"],"readyForReview":false}${CALIBRATION_META_SUFFIX}`,
+        `No problem skipping movement. How long are your best focus blocks?\n${CALIBRATION_META_PREFIX}{"topic":"focus_productivity","completed":["personal_context"],"readyForReview":false}${CALIBRATION_META_SUFFIX}`,
+        `Great, updated to 40-minute blocks. Ready to review?\n${CALIBRATION_META_PREFIX}{"topic":"optional_modules","completed":["personal_context","focus_productivity"],"readyForReview":true}${CALIBRATION_META_SUFFIX}`,
+      ],
+    });
+
+    const aiService = new AIService(provider, new LocalAIRoutingService());
+    const calService = new CalibrationService(repo, aiService);
+
+    const s1 = await calService.startConversation({
+      session: createInitialCalibrationSession('Alex', 'direct'),
+    });
+    const s2 = await calService.skipCurrentTopic({ session: s1 });
+    assert.ok(s2.skippedTopics.includes('health_fitness'));
+    assert.equal(streamCalls[1].selectedModel, 'mock-custom-model');
+
+    // Revise the skipped user turn with a real answer and verify state rewinds cleanly
+    const userMsg = s2.messages.find((m) => m.role === 'user')!;
+    const s3 = await calService.reviseFromUserMessage({
+      session: s2,
+      userMessageId: userMsg.id,
+      revisedText: 'Actually I enjoy 40-minute deep work blocks and evening walks.',
+    });
+    assert.equal(s3.skippedTopics.length, 0);
+    assert.equal(s3.messages.length, 3); // opener + revised answer + new coach turn
+    assert.equal(s3.readyForReview, true);
+  });
+
+  it('parses assistant replies with partial or missing metadata safely', () => {
+    const clean = parseCalibrationAssistantReply('One clear question?');
+    assert.equal(clean.visibleText, 'One clear question?');
+    assert.equal(clean.nextTopic, undefined);
+
+    const partial = parseCalibrationAssistantReply(
+      `One clear question?\n${CALIBRATION_META_PREFIX}{"topic":"goals"`,
+    );
+    assert.equal(partial.visibleText, 'One clear question?');
+  });
+});
+
+describe('Structured Synthesis Retry & Atomic Transactional Workspace Initialization', () => {
+  it('performs exactly one controlled correction retry when first JSON output is invalid', async () => {
+    const repo = new InMemoryMeridianRepository();
+    const validJson = JSON.stringify(createValidCalibrationPayload());
+    const { provider, generateCalls } = createMockAIProvider({
+      generateReplies: [
+        `\`\`\`json\n${validJson}\n\`\`\``, // Invalid: wrapped in markdown fences
+        validJson, // Valid on 1st correction retry
+      ],
+    });
+
+    const aiService = new AIService(provider, new LocalAIRoutingService());
+    const calService = new CalibrationService(repo, aiService);
+    const session = createInitialCalibrationSession('Maya', 'analytical');
+    session.messages = [
+      { id: 'm1', role: 'assistant', content: 'What is your top goal?', createdAt: '2026-11-27T01:00:00.000Z' },
+      { id: 'm2', role: 'user', content: 'Publish a technical essay.', createdAt: '2026-11-27T01:01:00.000Z' },
+    ];
+
+    const out = await calService.synthesizeCalibrationPlan({ session, todayKey: '2026-11-27' });
+    assert.equal(out.retriedCorrection, true);
+    assert.equal(generateCalls.length, 2);
+    assert.equal(generateCalls[0].capabilityId, 'onboarding_calibration_synthesis');
+    assert.equal(out.session.stage, 'review');
+    assert.ok(out.session.draftResultJson);
+  });
+
+  it('preserves conversation and never writes corrupted data if both JSON attempts fail', async () => {
+    const repo = new InMemoryMeridianRepository();
+    const { provider, generateCalls } = createMockAIProvider({
+      generateReplies: ['not json at all', '{"broken": true}'],
+    });
+
+    const aiService = new AIService(provider, new LocalAIRoutingService());
+    const calService = new CalibrationService(repo, aiService);
+    const session = createInitialCalibrationSession('Maya', 'direct');
+    session.stage = 'conversation';
+    session.messages = [
+      { id: 'm1', role: 'user', content: 'Build consistent reading.', createdAt: '2026-11-27T01:00:00.000Z' },
+    ];
+
+    await assert.rejects(
+      () => calService.synthesizeCalibrationPlan({ session, todayKey: '2026-11-27' }),
+      (err: unknown) => err instanceof AIError && err.code === 'INVALID_RESPONSE',
+    );
+
+    assert.equal(generateCalls.length, 2);
+    const saved = await repo.getCalibrationSession();
+    assert.equal(saved?.messages.length, 1);
+    assert.equal(repo.goals.length, 0);
+    assert.equal(repo.profile.onboardingCompleted, false);
+  });
+
+  it('atomically initializes workspace, prevents duplicates on repeat click, preserves existing user data, and recovers from tx failure', async () => {
+    const repo = new InMemoryMeridianRepository();
+    // Seed an existing user-created goal & habit that MUST be preserved untouched
+    repo.goals.push({
+      id: 'existing-user-goal',
+      title: 'Existing User Goal',
+      description: 'Created before calibration',
+      category: 'Personal',
+      horizon: 'long',
+      targetDate: '2027-06-01',
+      status: 'active',
+      priority: 'medium',
+      linkedHabitIds: [],
+      notes: '',
+      reflections: [],
+      createdAt: '2026-11-01T00:00:00.000Z',
+      updatedAt: '2026-11-01T00:00:00.000Z',
+    });
+
+    const { provider } = createMockAIProvider({});
+    const aiService = new AIService(provider, new LocalAIRoutingService());
+    const calService = new CalibrationService(repo, aiService);
+
+    const session = createInitialCalibrationSession('Maya', 'analytical');
+    const plan = createValidCalibrationPayload();
+
+    // 1. Simulate a transaction failure first: onboardingCompleted MUST stay false & draft preserved
+    repo.failNextApply = true;
+    await assert.rejects(() =>
+      calService.initializeWorkspaceFromCalibration({ session, plan, todayKey: '2026-11-27' }),
+    );
+    assert.equal(repo.profile.onboardingCompleted, false);
+    assert.equal(repo.goals.length, 1); // Only the pre-existing goal
+    assert.equal(repo.calibrationSession?.initializationStatus, 'failed');
+    assert.ok(repo.calibrationSession?.draftResultJson);
+
+    // 2. Retry succeeds cleanly and commits all calibrated entities
+    const firstCommit = await calService.initializeWorkspaceFromCalibration({
+      session,
+      plan,
+      todayKey: '2026-11-27',
+    });
+    assert.equal(firstCommit.applied, true);
+    assert.equal(firstCommit.alreadyApplied, false);
+    assert.equal(firstCommit.snapshot.profile.onboardingCompleted, true);
+    assert.equal(firstCommit.snapshot.profile.displayName, 'Maya');
+    assert.equal(firstCommit.snapshot.preferences.coachingTone, 'analytical');
+    assert.deepEqual(firstCommit.snapshot.preferences.enabledModules, ['focus', 'analytics', 'workouts']);
+    assert.equal(firstCommit.snapshot.goals.length, 2); // 1 existing + 1 calibrated
+    assert.equal(firstCommit.snapshot.milestones.length, 2);
+    assert.equal(firstCommit.snapshot.habits.length, 2);
+    assert.equal(firstCommit.snapshot.tasks.length, 2);
+    assert.equal(firstCommit.snapshot.tasks[0].goalId, firstCommit.snapshot.goals[1].id);
+    assert.equal(firstCommit.snapshot.focusSettings.preferredSessionMinutes, 35);
+    assert.equal(firstCommit.snapshot.focusSettings.breakMinutes, 7);
+    assert.equal(firstCommit.snapshot.focusSettings.dailyGoalMinutes, 70);
+
+    // 3. Double-click / repeat invocation with the same initializationId creates ZERO duplicates
+    const repeatCommit = await calService.initializeWorkspaceFromCalibration({
+      session,
+      plan,
+      todayKey: '2026-11-27',
+    });
+    assert.equal(repeatCommit.applied, false);
+    assert.equal(repeatCommit.alreadyApplied, true);
+    assert.equal(repeatCommit.snapshot.goals.length, 2);
+    assert.equal(repeatCommit.snapshot.habits.length, 2);
+    assert.equal(repeatCommit.snapshot.tasks.length, 2);
+  });
+});
+
+describe('Daily Affirmation from AI Coach', () => {
+  it('generates and caches an AI affirmation per local date, refreshes on demand, and falls back gracefully offline', async () => {
+    const repo = new InMemoryMeridianRepository();
+    repo.profile.displayName = 'Maya';
+    repo.goals.push({
+      id: 'g1',
+      title: 'Publish First Technical Essay',
+      description: 'Draft and ship',
+      category: 'Writing',
+      horizon: 'short',
+      targetDate: '2026-12-20',
+      status: 'active',
+      priority: 'high',
+      linkedHabitIds: [],
+      notes: '',
+      reflections: [],
+      createdAt: '2026-11-27T00:00:00.000Z',
+      updatedAt: '2026-11-27T00:00:00.000Z',
+    });
+
+    const { provider, generateCalls } = createMockAIProvider({
+      generateReplies: [
+        JSON.stringify({
+          affirmation: 'One honest paragraph today moves your essay further than a week of waiting for inspiration.',
+          focusCue: 'Write the opening three sentences first',
+          groundedIn: 'Goal: Publish First Technical Essay',
+        }),
+        JSON.stringify({
+          affirmation: 'Calm consistency beats frantic sprints—protect your morning block.',
+          focusCue: 'Start with a single 25-minute writing sprint',
+          groundedIn: 'Goal: Publish First Technical Essay',
+        }),
+        new AIError('OFFLINE', 'Offline', false),
+      ],
+    });
+
+    const aiService = new AIService(provider, new LocalAIRoutingService());
+    const calService = new CalibrationService(repo, aiService);
+    const snap = await repo.loadAll();
+
+    // First call hits AI and caches for 2026-11-27
+    const first = await calService.getOrGenerateDailyAffirmation({
+      snapshot: snap,
+      todayKey: '2026-11-27',
+    });
+    assert.equal(first.source, 'ai');
+    assert.equal(generateCalls.length, 1);
+    assert.equal(generateCalls[0].capabilityId, 'daily_affirmation');
+
+    // Second call for same date returns cache without another AI call
+    const cached = await calService.getOrGenerateDailyAffirmation({
+      snapshot: snap,
+      todayKey: '2026-11-27',
+    });
+    assert.equal(cached.affirmation, first.affirmation);
+    assert.equal(generateCalls.length, 1);
+
+    // Force refresh generates a new AI affirmation
+    const refreshed = await calService.getOrGenerateDailyAffirmation({
+      snapshot: snap,
+      todayKey: '2026-11-27',
+      forceRefresh: true,
+    });
+    assert.equal(generateCalls.length, 2);
+    assert.notEqual(refreshed.affirmation, first.affirmation);
+
+    // Offline / AI error falls back gracefully to grounded local affirmation
+    const fallback = await calService.getOrGenerateDailyAffirmation({
+      snapshot: snap,
+      todayKey: '2026-11-28',
+    });
+    assert.equal(fallback.source, 'local');
+    assert.match(fallback.groundedIn, /Publish First Technical Essay/);
+  });
+});

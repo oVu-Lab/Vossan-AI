@@ -45,6 +45,16 @@ export type DashboardWidgetId =
   | 'achievements'
   | 'weekly';
 
+export type MeridianModuleId =
+  | 'nutrition'
+  | 'social'
+  | 'wellness'
+  | 'style'
+  | 'workouts'
+  | 'breathing'
+  | 'focus'
+  | 'analytics';
+
 export interface UserPreferences {
   id: 'primary';
   theme: ThemeMode;
@@ -63,6 +73,8 @@ export interface UserPreferences {
   notifications: NotificationPreference;
   dashboardOrder: DashboardWidgetId[];
   hiddenWidgets: DashboardWidgetId[];
+  enabledModules?: MeridianModuleId[];
+  appliedCalibrationInitIds?: string[];
   developerAdPreview: boolean;
   usingSampleData: boolean;
   updatedAt: string;
@@ -269,6 +281,8 @@ export interface FocusSettings {
   id: 'primary';
   distractingSites: string[];
   dailyGoalMinutes: number;
+  preferredSessionMinutes?: number;
+  breakMinutes?: number;
   focusRoutineSteps: string[];
   usageBoundaryNote: string;
 }
@@ -462,4 +476,58 @@ export interface MeridianExportPayload {
     userAchievements: UserAchievement[];
     progressSnapshots: ProgressSnapshot[];
   };
+}
+
+export type CalibrationStage =
+  | 'intro'
+  | 'connect_ai'
+  | 'conversation'
+  | 'review'
+  | 'initializing'
+  | 'complete';
+
+export type CalibrationInitStatus = 'idle' | 'in_progress' | 'completed' | 'failed';
+
+export interface CalibrationMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  topicId?: string;
+  skippedTopic?: boolean;
+  createdAt: string;
+}
+
+/**
+ * Persistent local calibration session state (stored in IndexedDB).
+ * SECURITY INVARIANT: Must NEVER contain API keys or credentials.
+ */
+export interface CalibrationSessionState {
+  id: 'primary';
+  stage: CalibrationStage;
+  promptVersion: string;
+  displayName: string;
+  coachingTone: CoachingTone;
+  currentTopicId: string;
+  completedTopics: string[];
+  skippedTopics: string[];
+  confirmedFacts: string[];
+  messages: CalibrationMessage[];
+  readyForReview: boolean;
+  draftResultJson: string | null;
+  initializationId: string;
+  initializationStatus: CalibrationInitStatus;
+  lastError: string | null;
+  pausedAt: string | null;
+  completedAt: string | null;
+  updatedAt: string;
+}
+
+export interface DailyAffirmation {
+  date: string; // YYYY-MM-DD local date key
+  affirmation: string;
+  focusCue: string;
+  groundedIn: string;
+  generatedAt: string;
+  model?: string;
+  source: 'ai' | 'local';
 }

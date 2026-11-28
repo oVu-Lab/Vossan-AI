@@ -130,14 +130,28 @@ const AutostartHandler: React.FC = () => {
   const { data, updateProfile } = useApp();
 
   useEffect(() => {
+    if (!data) return;
     const params = new URLSearchParams(location.search);
-    if (params.get('autostart') === '1' && data) {
+    if (params.get('autostart') === '1') {
       if (!data.profile.onboardingCompleted) {
         updateProfile({ onboardingCompleted: true }).catch(() => {});
       }
       if (location.pathname === '/welcome' || location.pathname === '/onboarding') {
         navigate('/', { replace: true });
       }
+      return;
+    }
+
+    // Guide true first-launch users (no existing data, not yet calibrated/paused) to onboarding entry
+    const isFreshFirstLaunch =
+      !data.profile.onboardingCompleted &&
+      !data.calibrationSession?.pausedAt &&
+      data.habits.length === 0 &&
+      data.goals.length === 0 &&
+      data.tasks.length === 0;
+
+    if (isFreshFirstLaunch && location.pathname === '/') {
+      navigate('/welcome', { replace: true });
     }
   }, [location.pathname, location.search, data, updateProfile, navigate]);
 

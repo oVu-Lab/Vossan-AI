@@ -116,6 +116,7 @@ function sliceConversationPreservingLatest(messages: AIChatTurn[], maxTurns: num
 }
 
 export interface StreamCoachConversationParams {
+  capabilityId?: AICapabilityId;
   coachingTone: CoachingTone;
   coachContext?: DailyCoachingContextInput;
   systemInstructionFallback?: string;
@@ -243,12 +244,40 @@ export class AIService {
   async generateStructured<T>(params: {
     capabilityId: AICapabilityId;
     complexityOverride?: TaskComplexity;
+    preferStrongestVerified?: boolean;
     systemInstruction: string;
     prompt: string;
     schema: z.ZodType<T>;
     image?: AIImageAttachment;
     signal?: AbortSignal;
   }): Promise<{ data: T; response: AIResponse }> {
+    const response = await this.generateRawJson({
+      capabilityId: params.capabilityId,
+      complexityOverride: params.complexityOverride,
+      preferStrongestVerified: params.preferStrongestVerified,
+      systemInstruction: params.systemInstruction,
+      prompt: params.prompt,
+      image: params.image,
+      signal: params.signal,
+    });
+    const data = parseStructuredAIResponse(response.text, params.schema);
+    return { data, response };
+  }
+
+  /**
+   * Executes a JSON-mode routed generation through LocalAIRoutingService (or Custom Provider)
+   * and returns the raw response text so callers like Personal Calibration can perform
+   * strict no-fence Zod validation and controlled correction retries.
+   */
+  async generateRawJson(params: {
+    capabilityId: AICapabilityId;
+    complexityOverride?: TaskComplexity;
+    preferStrongestVerified?: boolean;
+    systemInstruction: string;
+    prompt: string;
+    image?: AIImageAttachment;
+    signal?: AbortSignal;
+  }): Promise<AIResponse> {
     this.assertOnline();
     if (params.signal?.aborted) {
       throw new AIError('CANCELLED', 'Request was cancelled.', false);
@@ -264,7 +293,7 @@ export class AIService {
 
     // Custom provider local-first routing path (never applies Gemini quotas)
     if (active.provider === 'custom') {
-      const start = Date.now();
+      const start = this.nowProvider();
       try {
         const response = await this.provider.generate({
           capabilityId: params.capabilityId,
@@ -276,16 +305,15 @@ export class AIService {
           selectedModel: active.customSelectedModel || undefined,
           estimatedInputTokens,
         });
-        const data = parseStructuredAIResponse(response.text, params.schema);
         await this.localRouter.recordCustomProviderOutcome({
           capabilityId: params.capabilityId,
           selectedModel: response.model || active.customSelectedModel,
           outcome: 'success',
           estimatedInputTokens,
-          latencyMs: Date.now() - start,
+          latencyMs: this.nowProvider() - start,
           usage: response.usage,
         });
-        return { data, response };
+        return response;
       } catch (err) {
         const aiErr =
           err instanceof AIError
@@ -296,7 +324,7 @@ export class AIService {
           selectedModel: active.customSelectedModel,
           outcome: 'error',
           estimatedInputTokens,
-          latencyMs: Date.now() - start,
+          latencyMs: this.nowProvider() - start,
           errorCode: aiErr.code,
         });
         throw aiErr;
@@ -314,6 +342,7 @@ export class AIService {
         lease = await this.localRouter.acquireGeminiRoute({
           capabilityId: params.capabilityId,
           complexityOverride: params.complexityOverride,
+          preferStrongestVerified: params.preferStrongestVerified,
           estimatedInputTokens,
           requiredCapabilities: {
             vision: Boolean(params.image),
@@ -323,7 +352,6 @@ export class AIService {
           signal: params.signal,
         });
       } catch (routeErr) {
-        // If we already tried a model and hit an error, and no fallback model remains, surface the clearer error
         if (lastError && attempt > 0) {
           throw routeErr instanceof AIError ? routeErr : lastError;
         }
@@ -331,7 +359,7 @@ export class AIService {
       }
 
       triedModels.add(lease.modelId);
-      const start = Date.now();
+      const start = this.nowProvider();
 
       try {
         const response = await this.provider.generate({
@@ -346,19 +374,15 @@ export class AIService {
           estimatedInputTokens,
         });
 
-        const data = parseStructuredAIResponse(response.text, params.schema);
         await this.localRouter.reconcileSuccess(lease, {
           capabilityId: params.capabilityId,
           usage: response.usage,
-          latencyMs: Date.now() - start,
+          latencyMs: this.nowProvider() - start,
         });
 
         return {
-          data,
-          response: {
-            ...response,
-            routedViaFallback: Boolean(response.routedViaFallback || lease.routedViaFallback),
-          },
+          ...response,
+          routedViaFallback: Boolean(response.routedViaFallback || lease.routedViaFallback),
         };
       } catch (err) {
         const aiErr =
@@ -369,7 +393,7 @@ export class AIService {
         await this.localRouter.reconcileFailure(lease, {
           capabilityId: params.capabilityId,
           error: aiErr,
-          latencyMs: Date.now() - start,
+          latencyMs: this.nowProvider() - start,
         });
         lastError = aiErr;
 
@@ -531,6 +555,7 @@ export class AIService {
       throw new AIError('INVALID_INPUT', 'At least one message is required for AI Coach.', false);
     }
 
+    const capabilityId = params.capabilityId ?? 'personal_coach_chat';
     const active = await this.resolveActiveProviderLocally();
 
     // Custom provider path: skip Gemini Decision 1 and route locally to custom model
@@ -549,7 +574,7 @@ export class AIService {
       const start = this.nowProvider();
       try {
         const response = await this.provider.streamChat({
-          capabilityId: 'personal_coach_chat',
+          capabilityId,
           systemInstruction,
           messages: params.messages,
           signal: params.signal,
@@ -558,7 +583,7 @@ export class AIService {
           estimatedInputTokens,
         });
         await this.localRouter.recordCustomProviderOutcome({
-          capabilityId: 'personal_coach_chat',
+          capabilityId,
           selectedModel: response.model || active.customSelectedModel,
           outcome: 'success',
           estimatedInputTokens,
@@ -586,7 +611,7 @@ export class AIService {
             ? err
             : new AIError('AI_ERROR', err instanceof Error ? err.message : 'Custom provider stream failed.', true);
         await this.localRouter.recordCustomProviderOutcome({
-          capabilityId: 'personal_coach_chat',
+          capabilityId,
           selectedModel: active.customSelectedModel,
           outcome: 'error',
           estimatedInputTokens,
@@ -671,6 +696,7 @@ export class AIService {
 
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       const { lease, decisionMetadata } = await this.localRouter.acquireGeminiCoachRoute({
+        capabilityId,
         classification,
         fallbackReason,
         estimatedInputTokens,
@@ -684,7 +710,7 @@ export class AIService {
 
       try {
         const response = await this.provider.streamChat({
-          capabilityId: 'personal_coach_chat',
+          capabilityId,
           systemInstruction,
           messages: targetedMessages,
           signal: params.signal,
@@ -698,7 +724,7 @@ export class AIService {
         });
 
         await this.localRouter.reconcileSuccess(lease, {
-          capabilityId: 'personal_coach_chat',
+          capabilityId,
           usage: response.usage,
           latencyMs: this.nowProvider() - start,
           decisionMetadata,
@@ -736,7 +762,7 @@ export class AIService {
             : new AIError('AI_ERROR', err instanceof Error ? err.message : 'Streaming connection failed.', true);
 
         await this.localRouter.reconcileFailure(lease, {
-          capabilityId: 'personal_coach_chat',
+          capabilityId,
           error: aiErr,
           latencyMs: this.nowProvider() - start,
           decisionMetadata,

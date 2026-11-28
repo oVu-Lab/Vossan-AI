@@ -9,7 +9,9 @@ import type {
   AIMessage,
   BreathingSession,
   CalendarEvent,
+  CalibrationSessionState,
   Challenge,
+  DailyAffirmation,
   DistractionEntry,
   Exercise,
   FocusSession,
@@ -64,6 +66,9 @@ export class MeridianDatabase extends Dexie {
   aiModelStates!: Table<LocalModelQuotaRecord, string>;
   aiRoutingHistory!: Table<LocalRoutingHistoryEntry, string>;
   aiLocalConfig!: Table<LocalCustomRoutingConfig, string>;
+  // Local-first AI Personal Calibration & Daily Coach Affirmation tables (NEVER store API keys)
+  calibrationSessions!: Table<CalibrationSessionState, string>;
+  dailyAffirmations!: Table<DailyAffirmation, string>;
 
   constructor() {
     super(APP_CONFIG.dbName);
@@ -123,6 +128,12 @@ export class MeridianDatabase extends Dexie {
       aiModelStates: 'modelId',
       aiRoutingHistory: 'id, timestampMs, modelId, capabilityId',
       aiLocalConfig: 'id',
+    });
+
+    // Schema v4: Non-destructive addition of Personal Calibration progress & Daily Coach Affirmations (zero API keys)
+    this.version(4).stores({
+      calibrationSessions: 'id',
+      dailyAffirmations: 'date',
     });
   }
 }
@@ -297,6 +308,8 @@ export function createDefaultFocusSettings(): FocusSettings {
     id: 'primary',
     distractingSites: ['social-feed.example', 'short-video.example', 'news-scroll.example'],
     dailyGoalMinutes: 90,
+    preferredSessionMinutes: 25,
+    breakMinutes: 5,
     focusRoutineSteps: [
       'Silence phone notifications and place out of arm reach',
       'Close unrelated browser tabs',

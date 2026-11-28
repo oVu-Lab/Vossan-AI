@@ -108,6 +108,18 @@ export const TASK_ROUTING_TABLE: Record<AICapabilityId, TaskRoutingPolicy> = {
     allowLiteFallback: true,
     rationale: 'Context-aware daily personal development coaching.',
   },
+  onboarding_calibration_chat: {
+    capabilityId: 'onboarding_calibration_chat',
+    complexity: 'standard',
+    allowLiteFallback: true,
+    rationale: 'Interactive one-question-at-a-time AI Personal Calibration interview.',
+  },
+  daily_affirmation: {
+    capabilityId: 'daily_affirmation',
+    complexity: 'light',
+    allowLiteFallback: true,
+    rationale: 'Concise daily affirmation grounded in user profile, habits, and goals.',
+  },
   social_session_feedback: {
     capabilityId: 'social_session_feedback',
     complexity: 'standard',
@@ -116,6 +128,12 @@ export const TASK_ROUTING_TABLE: Record<AICapabilityId, TaskRoutingPolicy> = {
   },
 
   // Complex tasks -> strictly Flash-class models; NEVER downgraded to Lite
+  onboarding_calibration_synthesis: {
+    capabilityId: 'onboarding_calibration_synthesis',
+    complexity: 'complex',
+    allowLiteFallback: false,
+    rationale: 'Strict structured JSON synthesis of initial Meridian workspace from calibration transcript.',
+  },
   weekly_progress_review: {
     capabilityId: 'weekly_progress_review',
     complexity: 'complex',

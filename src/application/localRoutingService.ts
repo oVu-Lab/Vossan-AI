@@ -772,6 +772,7 @@ export class LocalAIRoutingService {
   }
 
   async acquireGeminiCoachRoute(params: {
+    capabilityId?: AICapabilityId;
     classification: AICoachClassificationResult | null;
     fallbackReason?: string;
     estimatedInputTokens: number;
@@ -782,6 +783,7 @@ export class LocalAIRoutingService {
     evaluation: Decision1CoachRoutingEvaluation;
     decisionMetadata: NonNullable<LocalRoutingHistoryEntry['decisionMetadata']>;
   }> {
+    const capabilityId = params.capabilityId ?? 'personal_coach_chat';
     const evaluation = evaluateDecision1Classification(
       params.classification,
       this.decisionConfig.confidenceThresholds,
@@ -799,7 +801,7 @@ export class LocalAIRoutingService {
     };
 
     const lease = await this.acquireGeminiRoute({
-      capabilityId: 'personal_coach_chat',
+      capabilityId,
       complexityOverride: evaluation.complexity,
       preferStrongestVerified: evaluation.preferStrongestVerified,
       estimatedInputTokens: params.estimatedInputTokens,

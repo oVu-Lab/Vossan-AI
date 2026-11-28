@@ -1,12 +1,15 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import type { AppDataSnapshot, AppServices } from '../../application/ports';
+import type { AppDataSnapshot, AppServices, CalibrationApplyResult } from '../../application/ports';
+import type { CalibrationResult } from '../../domain/calibrationSchemas';
 import type {
   AccentPalette,
   AIConversation,
   AIMessage,
   BreathingSession,
   CalendarEvent,
+  CalibrationSessionState,
   Challenge,
+  DailyAffirmation,
   DistractionEntry,
   Exercise,
   FocusSession,
@@ -121,6 +124,12 @@ export interface AppContextValue {
   deleteChallenge: (id: string) => Promise<void>;
 
   saveProgressSnapshot: (snapshot: ProgressSnapshot) => Promise<void>;
+
+  applyCalibrationPlan: (
+    session: CalibrationSessionState,
+    plan: CalibrationResult,
+  ) => Promise<CalibrationApplyResult>;
+  refreshDailyAffirmation: (forceRefresh?: boolean) => Promise<DailyAffirmation | null>;
 
   loadSampleData: () => Promise<void>;
   importSnapshot: (partial: Partial<AppDataSnapshot>) => Promise<void>;
@@ -715,6 +724,40 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
     [services, refreshData],
   );
 
+  const applyCalibrationPlan = useCallback(
+    async (session: CalibrationSessionState, plan: CalibrationResult) => {
+      const result = await services.calibrationService.initializeWorkspaceFromCalibration({
+        session,
+        plan,
+      });
+      setData(result.snapshot);
+      if (result.applied) {
+        playInterfaceSound('complete');
+        pushToast({
+          title: 'Meridian Workspace Initialized',
+          description: 'Your calibrated goals, habits, and daily anchors are ready.',
+          tone: 'celebration',
+        });
+      }
+      return result;
+    },
+    [services, pushToast],
+  );
+
+  const refreshDailyAffirmation = useCallback(
+    async (forceRefresh = false) => {
+      const snap = await services.repository.loadAll();
+      const item = await services.calibrationService.getOrGenerateDailyAffirmation({
+        snapshot: snap,
+        forceRefresh,
+      });
+      const fresh = await services.repository.loadAll();
+      setData(fresh);
+      return item;
+    },
+    [services],
+  );
+
   const loadSampleData = useCallback(async () => {
     const snap = await services.repository.seedStarterSampleData();
     setData(snap);
@@ -797,6 +840,8 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
     incrementChallenge,
     deleteChallenge,
     saveProgressSnapshot,
+    applyCalibrationPlan,
+    refreshDailyAffirmation,
     loadSampleData,
     importSnapshot,
     resetAllData,

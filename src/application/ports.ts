@@ -1,5 +1,6 @@
 import type { AIService } from './aiService';
 import type { AdProviderAdapter } from '../domain/adContracts';
+import type { CalibrationResult } from '../domain/calibrationSchemas';
 import type { PlatformCapabilityService } from '../domain/platformContracts';
 import type { SocialService, SyncEngine } from '../domain/socialContracts';
 import type {
@@ -7,7 +8,10 @@ import type {
   AIMessage,
   BreathingSession,
   CalendarEvent,
+  CalibrationSessionState,
   Challenge,
+  CoachingTone,
+  DailyAffirmation,
   DistractionEntry,
   Exercise,
   FocusSession,
@@ -17,6 +21,7 @@ import type {
   Habit,
   HabitLog,
   MealEntry,
+  MeridianModuleId,
   OutfitEntry,
   ProgressSnapshot,
   Reflection,
@@ -56,6 +61,33 @@ export interface AppDataSnapshot {
   challenges: Challenge[];
   userAchievements: UserAchievement[];
   progressSnapshots: ProgressSnapshot[];
+  calibrationSession?: CalibrationSessionState | null;
+  dailyAffirmation?: DailyAffirmation | null;
+}
+
+export interface CalibrationWorkspaceBundle {
+  initializationId: string;
+  profilePatch: {
+    displayName?: string;
+    bio?: string;
+    focusAreas?: string[];
+  };
+  preferencesPatch: {
+    coachingTone: CoachingTone;
+    enabledModules: MeridianModuleId[];
+  };
+  focusSettingsPatch?: Partial<Omit<FocusSettings, 'id'>>;
+  goals: Goal[];
+  milestones: GoalMilestone[];
+  habits: Habit[];
+  tasks: Task[];
+  completedSession: CalibrationSessionState;
+}
+
+export interface CalibrationApplyResult {
+  applied: boolean;
+  alreadyApplied: boolean;
+  snapshot: AppDataSnapshot;
 }
 
 export interface MeridianRepository {
@@ -119,6 +151,14 @@ export interface MeridianRepository {
   unlockAchievements(items: UserAchievement[]): Promise<void>;
   upsertProgressSnapshot(snapshot: ProgressSnapshot): Promise<void>;
 
+  getCalibrationSession(): Promise<CalibrationSessionState | null>;
+  saveCalibrationSession(session: CalibrationSessionState): Promise<void>;
+  clearCalibrationSession(): Promise<void>;
+  applyCalibrationWorkspace(bundle: CalibrationWorkspaceBundle): Promise<CalibrationApplyResult>;
+
+  getDailyAffirmation(dateKey: string): Promise<DailyAffirmation | null>;
+  saveDailyAffirmation(item: DailyAffirmation): Promise<void>;
+
   seedStarterSampleData(): Promise<AppDataSnapshot>;
   replaceAllData(snapshot: Partial<AppDataSnapshot>): Promise<AppDataSnapshot>;
   resetAllData(): Promise<AppDataSnapshot>;
@@ -126,9 +166,57 @@ export interface MeridianRepository {
 
 export type { LocalRoutingStore } from '../domain/aiContracts';
 
+export interface CalibrationServicePort {
+  loadSession(): Promise<CalibrationSessionState | null>;
+  saveSession(session: CalibrationSessionState): Promise<CalibrationSessionState>;
+  resetSession(displayName?: string, coachingTone?: CoachingTone): Promise<CalibrationSessionState>;
+  pauseSession(session: CalibrationSessionState): Promise<CalibrationSessionState>;
+  startConversation(params: {
+    session: CalibrationSessionState;
+    signal?: AbortSignal;
+    onDelta?: (visibleTextSoFar: string) => void;
+  }): Promise<CalibrationSessionState>;
+  sendUserReply(params: {
+    session: CalibrationSessionState;
+    userText: string;
+    skippedTopic?: boolean;
+    signal?: AbortSignal;
+    onDelta?: (visibleTextSoFar: string) => void;
+  }): Promise<CalibrationSessionState>;
+  skipCurrentTopic(params: {
+    session: CalibrationSessionState;
+    signal?: AbortSignal;
+    onDelta?: (visibleTextSoFar: string) => void;
+  }): Promise<CalibrationSessionState>;
+  reviseFromUserMessage(params: {
+    session: CalibrationSessionState;
+    userMessageId: string;
+    revisedText: string;
+    signal?: AbortSignal;
+    onDelta?: (visibleTextSoFar: string) => void;
+  }): Promise<CalibrationSessionState>;
+  synthesizeCalibrationPlan(params: {
+    session: CalibrationSessionState;
+    todayKey?: string;
+    signal?: AbortSignal;
+  }): Promise<{ result: CalibrationResult; session: CalibrationSessionState; retriedCorrection: boolean }>;
+  initializeWorkspaceFromCalibration(params: {
+    session: CalibrationSessionState;
+    plan: CalibrationResult;
+    todayKey?: string;
+  }): Promise<CalibrationApplyResult>;
+  getOrGenerateDailyAffirmation(params: {
+    snapshot: AppDataSnapshot;
+    todayKey?: string;
+    forceRefresh?: boolean;
+    signal?: AbortSignal;
+  }): Promise<DailyAffirmation>;
+}
+
 export interface AppServices {
   repository: MeridianRepository;
   aiService: AIService;
+  calibrationService: CalibrationServicePort;
   platform: PlatformCapabilityService;
   social: SocialService;
   sync: SyncEngine;
