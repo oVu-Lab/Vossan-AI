@@ -741,6 +741,183 @@
   --sigil-aura: #FB923C;
 }
 
+/* ==========================================================================
+   Meridian Calibration AI Intelligence Core Animations (Compositor-Only)
+   ========================================================================== */
+@keyframes cal-core-activate {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cal-wave-bar {
+  0%, 100% {
+    transform: scaleY(0.24);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.cal-wave-bar {
+  animation: cal-wave-bar 1.15s ease-in-out infinite;
+  transform-origin: center;
+}
+
+@keyframes cal-core-spin-cw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes cal-core-spin-ccw {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes cal-core-halo-pulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.93);
+  }
+  50% {
+    opacity: 0.88;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes cal-core-prism-breathe {
+  0%, 100% {
+    opacity: 0.86;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
+@keyframes cal-core-node-pulse {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.22);
+  }
+}
+
+@keyframes cal-core-scan-y {
+  0% {
+    transform: translateY(-42px);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.72;
+  }
+  82% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translateY(42px);
+    opacity: 0;
+  }
+}
+
+@keyframes cal-core-activation-ring {
+  0% {
+    transform: scale(0.42);
+    opacity: 0.88;
+  }
+  100% {
+    transform: scale(2.15);
+    opacity: 0;
+  }
+}
+
+@keyframes cal-core-rail-sweep {
+  0% {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.95;
+  }
+  80% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateX(220%);
+    opacity: 0;
+  }
+}
+
+@keyframes cal-core-text-crossfade {
+  0% {
+    opacity: 0.42;
+    transform: translateY(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.cal-core-activate {
+  animation: cal-core-activate 220ms var(--ease-out) both;
+}
+
+.cal-core-spin-cw {
+  animation: cal-core-spin-cw 18s linear infinite;
+}
+
+.cal-core-spin-ccw {
+  animation: cal-core-spin-ccw 12s linear infinite;
+}
+
+.cal-core-halo-pulse {
+  animation: cal-core-halo-pulse 3.6s ease-in-out infinite;
+}
+
+.cal-core-prism-breathe {
+  animation: cal-core-prism-breathe 2.8s ease-in-out infinite;
+}
+
+.cal-core-node-pulse {
+  animation: cal-core-node-pulse 2.4s ease-in-out infinite;
+}
+
+.cal-core-scan-y {
+  animation: cal-core-scan-y 3.2s ease-in-out infinite;
+}
+
+.cal-core-activation-ring {
+  animation: cal-core-activation-ring 900ms var(--ease-out) forwards;
+}
+
+.cal-core-rail-sweep {
+  animation: cal-core-rail-sweep 2.1s var(--ease-out) infinite;
+}
+
+.cal-core-text-crossfade {
+  animation: cal-core-text-crossfade 200ms var(--ease-out) both;
+}
+
 /* Contain scroll in overlays */
 .overscroll-contain {
   overscroll-behavior: contain;
@@ -766,13 +943,27 @@
   .sigil-ripple,
   .sigil-sheen,
   .sigil-ascension-ring,
-  .sigil-ascension-flash {
+  .sigil-ascension-flash,
+  .cal-core-activate,
+  .cal-core-spin-cw,
+  .cal-core-spin-ccw,
+  .cal-core-halo-pulse,
+  .cal-core-prism-breathe,
+  .cal-core-node-pulse,
+  .cal-core-scan-y,
+  .cal-core-activation-ring,
+  .cal-core-rail-sweep,
+  .cal-core-text-crossfade,
+  .cal-wave-bar {
     animation: none !important;
     transition: none !important;
   }
   .hud-scanner-line,
   .hud-photon-packet,
-  .sigil-sheen {
+  .sigil-sheen,
+  .cal-core-scan-y,
+  .cal-core-rail-sweep,
+  .cal-core-activation-ring {
     opacity: 0 !important;
   }
 }

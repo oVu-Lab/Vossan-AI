@@ -11,13 +11,17 @@ import {
 import { createInitialCalibrationSession } from '../../application/calibrationService';
 import { APP_CONFIG } from '../../config/appConfig';
 import { AIError, type AIHealthStatus } from '../../domain/aiContracts';
+import { CALIBRATION_TOPICS, normalizeCalibrationTopicId } from '../../domain/calibrationPrompt';
 import { CalibrationResultSchema, type CalibrationResult } from '../../domain/calibrationSchemas';
 import type { CalibrationSessionState, CoachingTone } from '../../domain/types';
 import { AIProviderConnectPanel } from '../components/AIProviderConnectPanel';
 import {
   CalibrationConversationView,
   type CalibrationRetryAction,
+  type PendingCalibrationRevision,
+  type PendingCalibrationUserMessage,
 } from '../components/CalibrationConversationView';
+import type { CalibrationProcessingIntent } from '../components/calibrationProcessingState';
 import { CalibrationReviewView } from '../components/CalibrationReviewView';
 import { CalibrationWorkspaceAnimation } from '../components/CalibrationWorkspaceAnimation';
 import { useApp } from '../context/AppContext';
@@ -250,6 +254,10 @@ export const OnboardingPage: React.FC = () => {
   const [streamingText, setStreamingText] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
   const [isSynthesizing, setIsSynthesizing] = useState(false);
+  const [processingIntent, setProcessingIntent] = useState<CalibrationProcessingIntent | null>(null);
+  const [processingActivationKey, setProcessingActivationKey] = useState(0);
+  const [pendingUserMessage, setPendingUserMessage] = useState<PendingCalibrationUserMessage | null>(null);
+  const [pendingRevision, setPendingRevision] = useState<PendingCalibrationRevision | null>(null);
   const [conversationError, setConversationError] = useState<string | null>(null);
   const [requestCancelled, setRequestCancelled] = useState(false);
   const [retryAction, setRetryAction] = useState<CalibrationRetryAction>(null);
@@ -355,6 +363,10 @@ export const OnboardingPage: React.FC = () => {
 
       setIsStreaming(true);
       setStreamingText('');
+      setProcessingIntent('opening');
+      setProcessingActivationKey((k) => k + 1);
+      setPendingUserMessage(null);
+      setPendingRevision(null);
       setConversationError(null);
       setRequestCancelled(false);
       setRetryAction(null);
@@ -389,6 +401,7 @@ export const OnboardingPage: React.FC = () => {
           activeActionRef.current = null;
           setIsStreaming(false);
           setStreamingText('');
+          setProcessingIntent(null);
         }
       }
     },
@@ -463,6 +476,9 @@ export const OnboardingPage: React.FC = () => {
     setIsStreaming(false);
     setIsSynthesizing(false);
     setStreamingText('');
+    setProcessingIntent(null);
+    setPendingUserMessage(null);
+    setPendingRevision(null);
     setRequestCancelled(true);
     setRetryAction(cancelledAction);
     setConversationError(
@@ -476,6 +492,14 @@ export const OnboardingPage: React.FC = () => {
   const handleSendReply = async (text: string) => {
     const { requestId, controller } = startManagedController('reply');
 
+    setPendingUserMessage({
+      id: `pending-user-${requestId}`,
+      content: text.trim(),
+      topicId: session.currentTopicId,
+    });
+    setPendingRevision(null);
+    setProcessingIntent('reply');
+    setProcessingActivationKey((k) => k + 1);
     setIsStreaming(true);
     setStreamingText('');
     setConversationError(null);
@@ -513,13 +537,25 @@ export const OnboardingPage: React.FC = () => {
         activeActionRef.current = null;
         setIsStreaming(false);
         setStreamingText('');
+        setProcessingIntent(null);
+        setPendingUserMessage(null);
       }
     }
   };
 
   const handleSkipTopic = async () => {
     const { requestId, controller } = startManagedController('reply');
+    const canon = normalizeCalibrationTopicId(session.currentTopicId);
+    const topicLabel = CALIBRATION_TOPICS.find((t) => t.id === canon)?.label ?? 'this topic';
 
+    setPendingUserMessage({
+      id: `pending-skip-${requestId}`,
+      content: `Let's skip ${topicLabel} for now and move on.`,
+      topicId: session.currentTopicId,
+    });
+    setPendingRevision(null);
+    setProcessingIntent('skip');
+    setProcessingActivationKey((k) => k + 1);
     setIsStreaming(true);
     setStreamingText('');
     setConversationError(null);
@@ -556,6 +592,8 @@ export const OnboardingPage: React.FC = () => {
         activeActionRef.current = null;
         setIsStreaming(false);
         setStreamingText('');
+        setProcessingIntent(null);
+        setPendingUserMessage(null);
       }
     }
   };
@@ -563,6 +601,13 @@ export const OnboardingPage: React.FC = () => {
   const handleReviseAnswer = async (userMessageId: string, revisedText: string) => {
     const { requestId, controller } = startManagedController('reply');
 
+    setPendingUserMessage(null);
+    setPendingRevision({
+      rewindBeforeId: userMessageId,
+      revisedText: revisedText.trim(),
+    });
+    setProcessingIntent('revision');
+    setProcessingActivationKey((k) => k + 1);
     setIsStreaming(true);
     setStreamingText('');
     setConversationError(null);
@@ -601,6 +646,8 @@ export const OnboardingPage: React.FC = () => {
         activeActionRef.current = null;
         setIsStreaming(false);
         setStreamingText('');
+        setProcessingIntent(null);
+        setPendingRevision(null);
       }
     }
   };
@@ -615,6 +662,9 @@ export const OnboardingPage: React.FC = () => {
     setIsStreaming(false);
     setIsSynthesizing(false);
     setStreamingText('');
+    setProcessingIntent(null);
+    setPendingUserMessage(null);
+    setPendingRevision(null);
 
     const latestPersisted = await services.calibrationService.loadSession();
     const sessionToPause =
@@ -636,6 +686,10 @@ export const OnboardingPage: React.FC = () => {
     const { requestId, controller } = startManagedController('synthesis');
 
     setIsSynthesizing(true);
+    setProcessingIntent('synthesis');
+    setProcessingActivationKey((k) => k + 1);
+    setPendingUserMessage(null);
+    setPendingRevision(null);
     setConversationError(null);
     setRequestCancelled(false);
     setRetryAction(null);
@@ -665,6 +719,7 @@ export const OnboardingPage: React.FC = () => {
       if (activeRequestIdRef.current === requestId) {
         activeActionRef.current = null;
         setIsSynthesizing(false);
+        setProcessingIntent(null);
       }
     }
   };
@@ -684,6 +739,10 @@ export const OnboardingPage: React.FC = () => {
     const { requestId, controller } = startManagedController('reply');
     setIsStreaming(true);
     setStreamingText('');
+    setProcessingIntent('reply');
+    setProcessingActivationKey((k) => k + 1);
+    setPendingUserMessage(null);
+    setPendingRevision(null);
     setConversationError(null);
     setRequestCancelled(false);
     setRetryAction(null);
@@ -719,6 +778,7 @@ export const OnboardingPage: React.FC = () => {
         activeActionRef.current = null;
         setIsStreaming(false);
         setStreamingText('');
+        setProcessingIntent(null);
       }
     }
   };
@@ -930,6 +990,10 @@ export const OnboardingPage: React.FC = () => {
               streamingText={streamingText}
               isStreaming={isStreaming}
               isSynthesizing={isSynthesizing}
+              processingIntent={processingIntent}
+              processingActivationKey={processingActivationKey}
+              pendingUserMessage={pendingUserMessage}
+              pendingRevision={pendingRevision}
               error={conversationError}
               wasCancelled={requestCancelled}
               retryAction={retryAction}

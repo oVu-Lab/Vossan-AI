@@ -18,19 +18,40 @@ import {
   evaluateCalibrationSufficiency,
   normalizeCalibrationTopicId,
 } from '../../domain/calibrationPrompt';
-import type { CalibrationSessionState } from '../../domain/types';
+import type { CalibrationMessage, CalibrationSessionState } from '../../domain/types';
 import { Button } from '../design-system/primitives';
 import { SegmentedGauge } from '../design-system/hud';
 import { useReducedMotionSafe } from '../design-system/motion';
 import { playInterfaceSound } from '../design-system/sound';
+import { CalibrationProcessingCore } from './CalibrationProcessingCore';
+import {
+  resolveCalibrationProcessingStage,
+  shouldShowCalibrationProcessing,
+  type CalibrationProcessingIntent,
+} from './calibrationProcessingState';
 
 export type CalibrationRetryAction = 'opening' | 'reply' | 'synthesis' | null;
+
+export interface PendingCalibrationUserMessage {
+  id: string;
+  content: string;
+  topicId?: string;
+}
+
+export interface PendingCalibrationRevision {
+  rewindBeforeId: string;
+  revisedText: string;
+}
 
 export interface CalibrationConversationViewProps {
   session: CalibrationSessionState;
   streamingText: string;
   isStreaming: boolean;
   isSynthesizing: boolean;
+  processingIntent?: CalibrationProcessingIntent | null;
+  processingActivationKey?: number;
+  pendingUserMessage?: PendingCalibrationUserMessage | null;
+  pendingRevision?: PendingCalibrationRevision | null;
   error: string | null;
   wasCancelled?: boolean;
   retryAction?: CalibrationRetryAction;
@@ -49,24 +70,22 @@ export interface CalibrationConversationViewProps {
  */
 const CoachSignalWave: React.FC<{ active: boolean }> = ({ active }) => {
   const reduced = useReducedMotionSafe();
-  const heights = [6, 12, 18, 10, 16, 8];
+  const heights = [7, 13, 18, 11, 16, 9];
 
   return (
     <div className="flex items-center gap-[3px] h-5" aria-hidden="true">
       {heights.map((maxH, idx) => (
-        <motion.span
+        <span
           key={idx}
-          className="w-[2.5px] bg-[var(--accent-primary)]"
-          animate={
-            active && !reduced
-              ? { height: [4, maxH, 5, Math.max(6, maxH - 4), 4], opacity: [0.55, 1, 0.7, 1, 0.55] }
-              : { height: active ? Math.round(maxH * 0.75) : 4, opacity: active ? 0.85 : 0.4 }
-          }
-          transition={
-            active && !reduced
-              ? { duration: 1.1, repeat: Infinity, delay: idx * 0.11, ease: 'easeInOut' }
-              : { duration: 0.25 }
-          }
+          className={`w-[2.5px] bg-[var(--accent-primary)] transition-opacity duration-200 ${
+            active && !reduced ? 'cal-wave-bar' : ''
+          }`}
+          style={{
+            height: `${maxH}px`,
+            transform: active && !reduced ? undefined : `scaleY(${active ? 0.72 : 0.3})`,
+            opacity: active ? 0.88 : 0.4,
+            animationDelay: active && !reduced ? `${idx * 110}ms` : undefined,
+          }}
         />
       ))}
     </div>
@@ -78,6 +97,10 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
   streamingText,
   isStreaming,
   isSynthesizing,
+  processingIntent = null,
+  processingActivationKey = 0,
+  pendingUserMessage = null,
+  pendingRevision = null,
   error,
   wasCancelled = false,
   retryAction = null,
@@ -109,6 +132,59 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
   const coreTopics = CALIBRATION_TOPICS.filter((t) => CORE_CALIBRATION_TOPIC_IDS.includes(t.id));
   const optionalTopics = CALIBRATION_TOPICS.filter((t) => t.optional);
 
+  // Immediately surface newly submitted answers or revisions in the transcript while the real request runs
+  const displayedMessages: CalibrationMessage[] = React.useMemo(() => {
+    if (pendingRevision) {
+      const idx = session.messages.findIndex((m) => m.id === pendingRevision.rewindBeforeId);
+      const base = idx >= 0 ? session.messages.slice(0, idx) : session.messages;
+      return [
+        ...base,
+        {
+          id: `pending-revision-${pendingRevision.rewindBeforeId}`,
+          role: 'user',
+          content: pendingRevision.revisedText,
+          topicId: session.currentTopicId,
+          createdAt: session.updatedAt,
+        },
+      ];
+    }
+
+    if (pendingUserMessage) {
+      const last = session.messages[session.messages.length - 1];
+      const alreadyCommitted =
+        last?.role === 'user' && last.content.trim() === pendingUserMessage.content.trim();
+      if (!alreadyCommitted) {
+        return [
+          ...session.messages,
+          {
+            id: pendingUserMessage.id,
+            role: 'user',
+            content: pendingUserMessage.content,
+            topicId: pendingUserMessage.topicId ?? session.currentTopicId,
+            createdAt: session.updatedAt,
+          },
+        ];
+      }
+    }
+
+    return session.messages;
+  }, [session.messages, session.currentTopicId, session.updatedAt, pendingUserMessage, pendingRevision]);
+
+  const hasVisibleStreamingText = isStreaming && streamingText.trim().length > 0;
+  const showProcessingCore = shouldShowCalibrationProcessing({
+    isStreaming,
+    streamingText,
+    isSynthesizing,
+    hasError: Boolean(error),
+  });
+  const effectiveUserMessageCount = displayedMessages.filter((m) => m.role === 'user').length;
+  const processingStage = resolveCalibrationProcessingStage({
+    intent: processingIntent,
+    isSynthesizing,
+    userMessageCount: effectiveUserMessageCount,
+    totalMessageCount: displayedMessages.length,
+  });
+
   useEffect(() => {
     if (!isBusy) {
       setElapsedSeconds(0);
@@ -119,13 +195,13 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
       setElapsedSeconds(Math.floor((Date.now() - started) / 1000));
     }, 500);
     return () => window.clearInterval(interval);
-  }, [isBusy]);
+  }, [isBusy, processingActivationKey]);
 
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [session.messages.length, streamingText, isStreaming, error]);
+  }, [displayedMessages.length, streamingText, showProcessingCore, isSynthesizing, error]);
 
   useEffect(() => {
     if (!isBusy && !editingMsgId) {
@@ -278,7 +354,7 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
         className="space-y-3.5 max-h-[380px] sm:max-h-[420px] overflow-y-auto pr-1"
         aria-live="polite"
       >
-        {session.messages.length === 0 && !isStreaming && !error && (
+        {displayedMessages.length === 0 && !isBusy && !error && (
           <div className="p-5 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-center space-y-2">
             <p className="text-sm text-[var(--ink-secondary)]">
               Ready to begin your personal calibration with Meridian AI Coach.
@@ -291,7 +367,7 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
           </div>
         )}
 
-        {session.messages.map((msg) => {
+        {displayedMessages.map((msg) => {
           const isAssistant = msg.role === 'assistant';
           const isEditing = editingMsgId === msg.id;
 
@@ -365,19 +441,41 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
           );
         })}
 
-        {/* Live Streaming Coach Bubble */}
-        {isStreaming && (
+        {/* Animated AI Intelligence Processing Core (active before first streamed text or during synthesis) */}
+        {showProcessingCore && (
           <div className="flex justify-start">
+            <CalibrationProcessingCore
+              stage={processingStage}
+              currentTopicId={canonicalCurrentTopic}
+              coreSufficientCount={sufficiency.coreSufficientCount}
+              coreTotalCount={sufficiency.coreTotalCount}
+              needsFollowUp={sufficiency.needsFollowUpTopics.length > 0}
+              elapsedSeconds={elapsedSeconds}
+              onCancel={onCancelRequest}
+              activationKey={`${processingActivationKey}-${processingStage}`}
+              className={
+                processingStage === 'opening' || processingStage === 'synthesis'
+                  ? 'w-full'
+                  : 'w-full sm:max-w-[86%]'
+              }
+            />
+          </div>
+        )}
+
+        {/* Live Streaming Coach Bubble (replaces processing core immediately once text arrives) */}
+        {hasVisibleStreamingText && (
+          <div className="flex justify-start" data-testid="calibration-streaming-bubble">
             <div className="max-w-[90%] sm:max-w-[82%] p-4 chamfer-sm border border-[var(--accent-primary)]/50 bg-[var(--surface-canvas)] space-y-2">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 bg-[var(--accent-primary)] animate-pulse inline-block" aria-hidden="true" />
                   <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
                     Meridian AI Coach
                   </span>
+                  <span aria-hidden="true" className="text-[10px] text-[var(--ink-muted)]">
+                    ·
+                  </span>
                   <span className="font-mono text-[10px] tabular-nums text-[var(--ink-muted)]">
-                    {streamingText ? 'Streaming' : 'Thinking'}
-                    {elapsedSeconds > 0 ? ` · ${elapsedSeconds}s` : '...'}
+                    Responding{elapsedSeconds > 0 ? ` · ${elapsedSeconds}s` : ''}
                   </span>
                 </div>
                 <button
@@ -389,33 +487,13 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
                 </button>
               </div>
               <p className="text-sm leading-relaxed whitespace-pre-wrap text-[var(--ink-primary)]">
-                {streamingText || 'Preparing your next question...'}
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* Active Synthesis Status Card */}
-        {isSynthesizing && (
-          <div className="flex justify-start">
-            <div className="max-w-[90%] sm:max-w-[82%] p-4 chamfer-sm border border-[var(--accent-primary)]/50 bg-[var(--surface-canvas)] space-y-2">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 bg-[var(--accent-primary)] animate-pulse inline-block" aria-hidden="true" />
-                  <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                    Synthesizing Workspace Plan{elapsedSeconds > 0 ? ` · ${elapsedSeconds}s` : '...'}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={onCancelRequest}
-                  className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)] hover:text-[var(--state-danger)] transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-              </div>
-              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-                Drafting your tailored goals, habits, and daily focus blocks for review. You can cancel or pause at any time.
+                {streamingText}
+                {!reduced && (
+                  <span
+                    aria-hidden="true"
+                    className="inline-block w-[6px] h-[14px] ml-1 align-middle bg-[var(--accent-primary)]/80"
+                  />
+                )}
               </p>
             </div>
           </div>
