@@ -9,6 +9,8 @@ import type {
   AICapabilityId,
   AIChatTurn,
   AICoachClassificationResult,
+  AIErrorCategory,
+  AIErrorCode,
   AIImageAttachment,
   LocalModelHealthRecord,
   LocalModelQuotaRecord,
@@ -498,6 +500,7 @@ export function selectGeminiModelWeighted(params: {
   const candidates: EvaluatedModelCandidate[] = [];
 
   let anyCapableEnabledModel = false;
+  let anyCapableModelExcluded = false;
   let anyLiteAvailableForComplex = false;
 
   for (const model of pool) {
@@ -514,6 +517,12 @@ export function selectGeminiModelWeighted(params: {
     }
 
     if (excludeModelIds?.has(model.id)) {
+      if (
+        modelSatisfiesCapabilities(model, requiredCapabilities) &&
+        isModelEligibleForComplexity(model, policy.complexity)
+      ) {
+        anyCapableModelExcluded = true;
+      }
       candidates.push({
         model,
         eligible: false,
@@ -684,6 +693,14 @@ export function selectGeminiModelWeighted(params: {
       const verifiedEligible = weightedPool.filter((c) => c.model.verified);
       const rankedSource = verifiedEligible.length > 0 ? verifiedEligible : weightedPool;
       const ranked = [...rankedSource].sort((a, b) => {
+        const aFailures = states[a.model.id]?.health.consecutiveFailures ?? 0;
+        const bFailures = states[b.model.id]?.health.consecutiveFailures ?? 0;
+        if ((aFailures === 0) !== (bFailures === 0)) {
+          return aFailures === 0 ? -1 : 1;
+        }
+        if (aFailures !== bFailures) {
+          return aFailures - bFailures;
+        }
         if (b.model.generation !== a.model.generation) {
           return b.model.generation - a.model.generation;
         }
@@ -744,7 +761,9 @@ export function selectGeminiModelWeighted(params: {
       downgradeRefused: false,
       queueSuggested: false,
       code: 'MODEL_UNAVAILABLE',
-      reason: 'No enabled Gemini model in the pool supports this request.',
+      reason: anyCapableModelExcluded
+        ? 'All eligible compatible Gemini models have already been attempted for this request.'
+        : 'No enabled Gemini model in the pool supports this request.',
       candidates,
     };
   }
@@ -860,6 +879,61 @@ export function estimateInputTokens(input: {
   }
 
   return textTokens + imageTokens;
+}
+
+const FALLBACK_ELIGIBLE_ERROR_CODES: ReadonlySet<AIErrorCode> = new Set([
+  'TIMEOUT',
+  'SERVICE_UNAVAILABLE',
+  'RATE_LIMITED',
+  'QUOTA_EXHAUSTED',
+  'MODEL_UNAVAILABLE',
+  'AI_ERROR',
+]);
+
+/**
+ * Single source of truth for whether a failed model attempt should route to
+ * another compatible model in the pool.
+ *
+ * Non-fallbackable errors (auth failures, user cancellation, offline state,
+ * invalid requests, unsupported capabilities, invalid endpoints, and schema
+ * validation failures handled separately by bounded correction) terminate immediately.
+ */
+export function isFallbackEligibleError(code: AIErrorCode): boolean {
+  return FALLBACK_ELIGIBLE_ERROR_CODES.has(code);
+}
+
+/**
+ * Maps an AIErrorCode (and optional message) to a normalized, secret-free diagnostic category.
+ */
+export function classifyAIErrorCategory(code: AIErrorCode, message?: string): AIErrorCategory {
+  switch (code) {
+    case 'TIMEOUT':
+      return 'timeout';
+    case 'RATE_LIMITED':
+      return 'rate_limit';
+    case 'QUOTA_EXHAUSTED':
+      return 'quota_exhausted';
+    case 'AUTH_ERROR':
+      return 'auth';
+    case 'INVALID_INPUT':
+    case 'INVALID_ENDPOINT':
+    case 'UNCONFIGURED':
+      return 'invalid_request';
+    case 'CAPABILITY_UNSUPPORTED':
+      return 'capability_unsupported';
+    case 'MODEL_UNAVAILABLE':
+      return 'model_unavailable';
+    case 'INVALID_RESPONSE':
+      return 'invalid_response';
+    case 'CANCELLED':
+      return 'cancelled';
+    case 'OFFLINE':
+      return 'network';
+    case 'SERVICE_UNAVAILABLE':
+      return message && /network|fetch|connect|dns|socket/i.test(message) ? 'network' : 'server_error';
+    default:
+      return 'unknown';
+  }
 }
 
 /* -------------------------------------------------------------------------- */

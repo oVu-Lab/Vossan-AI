@@ -408,6 +408,9 @@ export class LocalAIRoutingService {
       capabilityId: AICapabilityId;
       usage?: AIUsageMetadata;
       latencyMs?: number;
+      requestId?: string;
+      attemptNumber?: number;
+      fallbackReason?: string;
       decisionMetadata?: LocalRoutingHistoryEntry['decisionMetadata'];
     },
   ): Promise<void> {
@@ -463,6 +466,9 @@ export class LocalAIRoutingService {
         estimatedInputTokens: lease.estimatedInputTokens,
         actualInputTokens: promptTokens,
         outputTokens: completionTokens,
+        ...(params.requestId ? { requestId: params.requestId } : {}),
+        ...(typeof params.attemptNumber === 'number' ? { attemptNumber: params.attemptNumber } : {}),
+        ...(params.fallbackReason ? { fallbackReason: params.fallbackReason } : {}),
         ...(params.decisionMetadata ? { decisionMetadata: params.decisionMetadata } : {}),
       });
     });
@@ -480,6 +486,9 @@ export class LocalAIRoutingService {
       capabilityId: AICapabilityId;
       error: AIError;
       latencyMs?: number;
+      requestId?: string;
+      attemptNumber?: number;
+      fallbackReason?: string;
       decisionMetadata?: LocalRoutingHistoryEntry['decisionMetadata'];
     },
   ): Promise<void> {
@@ -576,6 +585,11 @@ export class LocalAIRoutingService {
         latencyMs: Math.max(0, Math.round(params.latencyMs ?? nowMs - lease.startedAtMs)),
         estimatedInputTokens: lease.estimatedInputTokens,
         errorCode: code,
+        ...(params.error.errorOrigin ? { errorOrigin: params.error.errorOrigin } : {}),
+        ...(params.error.upstreamStatus !== undefined ? { upstreamStatus: params.error.upstreamStatus } : {}),
+        ...(params.requestId ? { requestId: params.requestId } : {}),
+        ...(typeof params.attemptNumber === 'number' ? { attemptNumber: params.attemptNumber } : {}),
+        ...(params.fallbackReason ? { fallbackReason: params.fallbackReason } : {}),
         ...(params.decisionMetadata ? { decisionMetadata: params.decisionMetadata } : {}),
       });
     });

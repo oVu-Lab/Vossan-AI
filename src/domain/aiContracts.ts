@@ -158,6 +158,14 @@ export interface AIRequest {
   routedViaFallback?: boolean;
   /** Conservative token estimate computed locally for server safety validation */
   estimatedInputTokens?: number;
+  /** Non-sensitive correlation ID shared across fallback attempts of a single request */
+  requestId?: string;
+  /** 1-indexed attempt number within the bounded fallback chain */
+  attemptNumber?: number;
+  /** First model chosen for this logical request (for fallback observability) */
+  primaryModel?: string;
+  /** Short secret-free classification of why fallback was triggered */
+  fallbackReason?: string;
 }
 
 export interface AIChatTurn {
@@ -422,6 +430,11 @@ export interface LocalRoutingHistoryEntry {
   actualInputTokens?: number;
   outputTokens?: number;
   errorCode?: AIErrorCode;
+  errorOrigin?: AIErrorOrigin;
+  upstreamStatus?: number;
+  requestId?: string;
+  attemptNumber?: number;
+  fallbackReason?: string;
   decisionMetadata?: {
     usedDecision1: boolean;
     fallbackUsed: boolean;
@@ -483,17 +496,75 @@ export type AIErrorCode =
   | 'INVALID_INPUT'
   | 'AI_ERROR';
 
+export type AIErrorOrigin =
+  | 'meridian_server'
+  | 'gemini_upstream'
+  | 'custom_upstream'
+  | 'client';
+
+export type AIErrorCategory =
+  | 'timeout'
+  | 'network'
+  | 'rate_limit'
+  | 'quota_exhausted'
+  | 'server_error'
+  | 'auth'
+  | 'invalid_request'
+  | 'capability_unsupported'
+  | 'model_unavailable'
+  | 'invalid_response'
+  | 'cancelled'
+  | 'unknown';
+
+export interface AIErrorDetails {
+  upstreamStatus?: number;
+  errorOrigin?: AIErrorOrigin;
+  requestId?: string;
+}
+
+/**
+ * Secret-free structured diagnostic record emitted for generation & fallback observability.
+ * Never includes API keys, prompts, or private user text.
+ */
+export interface AIGenerationFallbackDiagnostic {
+  requestId: string;
+  capabilityId: AICapabilityId;
+  primaryModel?: string;
+  selectedModel?: string;
+  selectedFallbackModel?: string;
+  attemptNumber: number;
+  errorCategory?: AIErrorCategory;
+  errorCode?: AIErrorCode;
+  errorOrigin?: AIErrorOrigin;
+  upstreamStatus?: number;
+  attemptDurationMs: number;
+  fallbackReason?: string;
+  completionStatus: 'succeeded' | 'retrying_fallback' | 'failed' | 'cancelled';
+}
+
 export class AIError extends Error {
   readonly code: AIErrorCode;
   readonly retryable: boolean;
   readonly retryAfterMs?: number;
+  readonly upstreamStatus?: number;
+  readonly errorOrigin?: AIErrorOrigin;
+  readonly requestId?: string;
 
-  constructor(code: AIErrorCode, message: string, retryable = false, retryAfterMs?: number) {
+  constructor(
+    code: AIErrorCode,
+    message: string,
+    retryable = false,
+    retryAfterMs?: number,
+    details?: AIErrorDetails,
+  ) {
     super(message);
     this.name = 'AIError';
     this.code = code;
     this.retryable = retryable;
     this.retryAfterMs = retryAfterMs;
+    this.upstreamStatus = details?.upstreamStatus;
+    this.errorOrigin = details?.errorOrigin;
+    this.requestId = details?.requestId;
   }
 }
 

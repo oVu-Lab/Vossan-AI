@@ -12,6 +12,7 @@ import {
   type AICoachClassificationRequest,
   type AICoachClassificationResult,
   type AIErrorCode,
+  type AIErrorOrigin,
   type AIHealthStatus,
   type AIImageAttachment,
   type AIResponse,
@@ -78,11 +79,7 @@ function isDailyQuotaErrorText(raw: string): boolean {
   return /per\s*day|daily|GenerateRequestsPerDay|RPD/i.test(raw);
 }
 
-export type AIErrorOrigin =
-  | 'meridian_server'
-  | 'gemini_upstream'
-  | 'custom_upstream'
-  | 'client';
+export type { AIErrorOrigin };
 
 export interface NormalizedHttpError {
   status: number;
@@ -132,7 +129,8 @@ export function normalizeProviderError(
       err.code === 'CAPABILITY_UNSUPPORTED' ||
       err.code === 'OFFLINE';
     const errorOrigin: AIErrorOrigin =
-      err.code === 'CANCELLED' ? 'client' : isServerLocal ? 'meridian_server' : upstreamOrigin;
+      err.errorOrigin ??
+      (err.code === 'CANCELLED' ? 'client' : isServerLocal ? 'meridian_server' : upstreamOrigin);
     return {
       status: statusMap[err.code] ?? 500,
       code: err.code,
@@ -140,10 +138,12 @@ export function normalizeProviderError(
       retryable: err.retryable,
       retryAfterMs: err.retryAfterMs,
       errorOrigin,
+      ...(err.upstreamStatus !== undefined ? { upstreamStatus: err.upstreamStatus } : {}),
     };
   }
 
   const raw = redactSecrets(err instanceof Error ? err.message : String(err), activeSecrets);
+  const errName = err instanceof Error ? err.name : '';
   const providerLabel = provider === 'gemini' ? 'Gemini' : 'custom AI provider';
   const upstreamStatus = extractUpstreamHttpStatus(raw);
 
@@ -185,7 +185,15 @@ export function normalizeProviderError(
       upstreamStatus: upstreamStatus ?? 404,
     };
   }
-  if (/timeout|timed out|ETIMEDOUT|AbortError/i.test(raw)) {
+  if (
+    errName === 'TimeoutError' ||
+    errName === 'AbortError' ||
+    upstreamStatus === 408 ||
+    upstreamStatus === 504 ||
+    /timeout|timed out|ETIMEDOUT|DEADLINE_EXCEEDED|GATEWAY_TIMEOUT|UND_ERR_HEADERS_TIMEOUT|UND_ERR_BODY_TIMEOUT|UND_ERR_CONNECT_TIMEOUT|AbortError/i.test(
+      raw,
+    )
+  ) {
     return {
       status: 504,
       code: 'TIMEOUT',
@@ -195,7 +203,12 @@ export function normalizeProviderError(
       upstreamStatus: upstreamStatus ?? 504,
     };
   }
-  if (/503|UNAVAILABLE|overloaded/i.test(raw)) {
+  if (
+    upstreamStatus === 500 ||
+    upstreamStatus === 502 ||
+    upstreamStatus === 503 ||
+    /500|502|503|UNAVAILABLE|overloaded|INTERNAL|BAD_GATEWAY/i.test(raw)
+  ) {
     return {
       status: 503,
       code: 'SERVICE_UNAVAILABLE',
@@ -203,6 +216,24 @@ export function normalizeProviderError(
       retryable: true,
       errorOrigin: upstreamOrigin,
       upstreamStatus: upstreamStatus ?? 503,
+    };
+  }
+  if (
+    upstreamStatus === 400 ||
+    /INVALID_ARGUMENT|FAILED_PRECONDITION/i.test(raw)
+  ) {
+    const capabilityUnsupported = /response_mime_type|json|schema|thinking|modality|unsupported|not supported/i.test(
+      raw,
+    );
+    return {
+      status: 400,
+      code: capabilityUnsupported ? 'CAPABILITY_UNSUPPORTED' : 'INVALID_INPUT',
+      message: capabilityUnsupported
+        ? `The requested ${providerLabel} model does not support the required output format or capability.`
+        : `The ${providerLabel} request was rejected as invalid. Please check your configuration and try again.`,
+      retryable: false,
+      errorOrigin: upstreamOrigin,
+      upstreamStatus: upstreamStatus ?? 400,
     };
   }
   if (/fetch failed|ENOTFOUND|ECONNREFUSED|ECONNRESET|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|UND_ERR_|socket hang up|network/i.test(raw)) {
@@ -739,6 +770,8 @@ export interface ServerAIProviderPipelineOptions {
   createDecisionsClient?: (apiKey: string) => DecisionsClientLike;
   createGeminiClient?: (apiKey: string) => GeminiClientLike;
   streamTimeouts?: Partial<StreamTimeoutsConfig>;
+  generateTimeoutMs?: number;
+  complexGenerateTimeoutMs?: number;
   enablePreStreamPing?: boolean;
 }
 
@@ -746,6 +779,8 @@ export class ServerAIProviderPipeline {
   private readonly createDecisionsClientFn: (apiKey: string) => DecisionsClientLike;
   private readonly createGeminiClientFn: (apiKey: string) => GeminiClientLike;
   private readonly streamTimeouts: Required<StreamTimeoutsConfig>;
+  private readonly generateTimeoutMs: number;
+  private readonly complexGenerateTimeoutMs: number;
   private readonly enablePreStreamPing: boolean;
 
   constructor(
@@ -756,6 +791,18 @@ export class ServerAIProviderPipeline {
     this.createDecisionsClientFn = options.createDecisionsClient ?? createGeminiDecisionsClient;
     this.createGeminiClientFn = options.createGeminiClient ?? createGeminiClient;
     this.streamTimeouts = resolveStreamTimeouts(options.streamTimeouts);
+    this.generateTimeoutMs =
+      typeof options.generateTimeoutMs === 'number' && options.generateTimeoutMs > 0
+        ? options.generateTimeoutMs
+        : parsePositiveIntEnv('MERIDIAN_GEMINI_GENERATE_TIMEOUT_MS') ??
+          AI_GOVERNANCE_CONFIG.geminiTimeouts.generateTimeoutMs;
+    this.complexGenerateTimeoutMs =
+      typeof options.complexGenerateTimeoutMs === 'number' && options.complexGenerateTimeoutMs > 0
+        ? options.complexGenerateTimeoutMs
+        : parsePositiveIntEnv('MERIDIAN_GEMINI_COMPLEX_GENERATE_TIMEOUT_MS') ??
+          (typeof options.generateTimeoutMs === 'number' && options.generateTimeoutMs > 0
+            ? options.generateTimeoutMs
+            : AI_GOVERNANCE_CONFIG.geminiTimeouts.complexGenerateTimeoutMs);
     this.enablePreStreamPing =
       options.enablePreStreamPing ?? process.env.MERIDIAN_GEMINI_STREAM_PRE_PING === 'true';
   }
@@ -1172,7 +1219,14 @@ export class ServerAIProviderPipeline {
     image?: AIImageAttachment;
     requestedModel?: string;
     routedViaFallback?: boolean;
+    signal?: AbortSignal;
   }): Promise<AIResponse> {
+    if (params.signal?.aborted) {
+      throw new AIError('CANCELLED', 'Generation cancelled by client.', false, undefined, {
+        errorOrigin: 'client',
+      });
+    }
+
     if (params.session.provider === 'custom') {
       const targetModel = params.requestedModel?.trim() || params.session.customModel;
       if (!params.session.customBaseUrl || !targetModel) {
@@ -1180,6 +1234,8 @@ export class ServerAIProviderPipeline {
           'UNCONFIGURED',
           'Custom AI provider is not fully configured. Open AI Setup to enter your Base URL and select a model.',
           false,
+          undefined,
+          { errorOrigin: 'meridian_server' },
         );
       }
       return this.executeCustomGenerate({
@@ -1191,6 +1247,7 @@ export class ServerAIProviderPipeline {
         jsonMode: Boolean(params.jsonMode),
         image: params.image,
         discoveredModels: params.session.discoveredModels,
+        signal: params.signal,
       });
     }
 
@@ -1203,6 +1260,7 @@ export class ServerAIProviderPipeline {
       image: params.image,
       requestedModel: params.requestedModel,
       routedViaFallback: Boolean(params.routedViaFallback),
+      signal: params.signal,
     });
   }
 
@@ -1215,12 +1273,21 @@ export class ServerAIProviderPipeline {
     image?: AIImageAttachment;
     requestedModel?: string;
     routedViaFallback: boolean;
+    signal?: AbortSignal;
   }): Promise<AIResponse> {
+    if (params.signal?.aborted) {
+      throw new AIError('CANCELLED', 'Generation cancelled by client.', false, undefined, {
+        errorOrigin: 'client',
+      });
+    }
+
     if (!params.apiKey) {
       throw new AIError(
         'UNCONFIGURED',
         'Google Gemini is not configured yet. Add your Gemini API key in AI Setup.',
         false,
+        undefined,
+        { errorOrigin: 'meridian_server' },
       );
     }
 
@@ -1255,13 +1322,38 @@ export class ServerAIProviderPipeline {
         acquired.reason ?? 'Gemini quota limit reached. Please try again later.',
         acquired.code === 'RATE_LIMITED',
         acquired.retryAfterMs,
+        { errorOrigin: 'meridian_server' },
       );
     }
 
     const { lease } = acquired;
     const start = Date.now();
-    const timeoutMs = AI_GOVERNANCE_CONFIG.geminiTimeouts.generateTimeoutMs;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    const isComplexGeneration =
+      params.capabilityId === 'onboarding_calibration_synthesis' ||
+      params.capabilityId === 'weekly_progress_review';
+    const timeoutMs = isComplexGeneration ? this.complexGenerateTimeoutMs : this.generateTimeoutMs;
+
+    const genController = new AbortController();
+    let abortReason: 'client' | 'timeout' | null = null;
+    const onExternalAbort = () => {
+      if (!abortReason) abortReason = 'client';
+      genController.abort();
+    };
+    if (params.signal?.aborted) {
+      lease.releaseOnAbortedDispatch();
+      throw new AIError('CANCELLED', 'Generation cancelled by client.', false, undefined, {
+        errorOrigin: 'client',
+      });
+    }
+    params.signal?.addEventListener('abort', onExternalAbort, { once: true });
+
+    const timer = setTimeout(() => {
+      if (!abortReason) abortReason = 'timeout';
+      genController.abort();
+    }, timeoutMs);
+
+    const raceWithAbort = createAbortRace(genController.signal);
+
     try {
       const ai = this.createGeminiClientFn(params.apiKey);
       const contents = params.image
@@ -1273,32 +1365,36 @@ export class ServerAIProviderPipeline {
           }
         : params.prompt.trim();
 
-      const config: Record<string, unknown> = {};
+      const config: Record<string, unknown> = {
+        abortSignal: genController.signal,
+      };
       if (params.systemInstruction.trim()) {
         config.systemInstruction = params.systemInstruction.trim();
       }
       if (params.jsonMode) {
         config.responseMimeType = 'application/json';
       }
+      if (lease.modelConfig.supportsThinkingLevel) {
+        // Keep Gemini 3.x structured JSON generation responsive instead of stalling in default high thinking
+        config.thinkingConfig = {
+          thinkingLevel: ThinkingLevel.LOW,
+        };
+      }
 
-      const response = await Promise.race([
+      const response = await raceWithAbort(
         ai.models.generateContent({
           model: lease.modelId,
           contents: contents as Parameters<typeof ai.models.generateContent>[0]['contents'],
           config,
         }),
-        new Promise<never>((_resolve, reject) => {
-          timer = setTimeout(() => {
-            reject(
-              new AIError(
-                'TIMEOUT',
-                `Gemini (${lease.modelConfig.displayName}) timed out after ${Math.round(timeoutMs / 1000)}s.`,
-                true,
-              ),
-            );
-          }, timeoutMs);
-        }),
-      ]);
+      );
+
+      if (abortReason === 'client' || params.signal?.aborted) {
+        lease.releaseOnAbortedDispatch();
+        throw new AIError('CANCELLED', 'Generation cancelled by client.', false, undefined, {
+          errorOrigin: 'client',
+        });
+      }
 
       const usage: AIUsageMetadata | undefined = response.usageMetadata
         ? {
@@ -1318,6 +1414,24 @@ export class ServerAIProviderPipeline {
         usage,
       };
     } catch (err) {
+      if (abortReason === 'client' || params.signal?.aborted) {
+        lease.releaseOnAbortedDispatch();
+        throw new AIError('CANCELLED', 'Generation cancelled by client.', false, undefined, {
+          errorOrigin: 'client',
+        });
+      }
+
+      if (abortReason === 'timeout') {
+        this.geminiQuota.recordUpstreamError(lease.modelId, 'TIMEOUT');
+        throw new AIError(
+          'TIMEOUT',
+          `Gemini (${lease.modelConfig.displayName}) timed out after ${Math.max(1, Math.round(timeoutMs / 1000))}s.`,
+          true,
+          undefined,
+          { errorOrigin: 'gemini_upstream', upstreamStatus: 504 },
+        );
+      }
+
       const raw = err instanceof Error ? err.message : String(err);
       const norm = normalizeProviderError(err, 'gemini', [params.apiKey]);
 
@@ -1333,16 +1447,26 @@ export class ServerAIProviderPipeline {
           norm.message,
           !daily,
           cooldownMs,
+          { errorOrigin: norm.errorOrigin, upstreamStatus: norm.upstreamStatus ?? 429 },
         );
       }
 
-      if (norm.code === 'MODEL_UNAVAILABLE') {
+      if (
+        norm.code === 'MODEL_UNAVAILABLE' ||
+        norm.code === 'AUTH_ERROR' ||
+        norm.code === 'INVALID_INPUT' ||
+        norm.code === 'CAPABILITY_UNSUPPORTED'
+      ) {
         lease.releaseOnAbortedDispatch();
       }
       this.geminiQuota.recordUpstreamError(lease.modelId, norm.code);
-      throw new AIError(norm.code, norm.message, norm.retryable, norm.retryAfterMs);
+      throw new AIError(norm.code, norm.message, norm.retryable, norm.retryAfterMs, {
+        errorOrigin: norm.errorOrigin,
+        upstreamStatus: norm.upstreamStatus,
+      });
     } finally {
-      if (timer) clearTimeout(timer);
+      clearTimeout(timer);
+      params.signal?.removeEventListener('abort', onExternalAbort);
     }
   }
 
@@ -1355,7 +1479,14 @@ export class ServerAIProviderPipeline {
     jsonMode: boolean;
     image?: AIImageAttachment;
     discoveredModels: CustomDiscoveredModel[];
+    signal?: AbortSignal;
   }): Promise<AIResponse> {
+    if (params.signal?.aborted) {
+      throw new AIError('CANCELLED', 'Generation cancelled by client.', false, undefined, {
+        errorOrigin: 'client',
+      });
+    }
+
     if (params.image) {
       const matched = params.discoveredModels.find((m) => m.id === params.model);
       const inferred = matched ?? inferCustomModelCapabilities({}, params.model);
@@ -1364,6 +1495,8 @@ export class ServerAIProviderPipeline {
           'CAPABILITY_UNSUPPORTED',
           `The selected custom model (${params.model}) does not advertise image/vision support. Select a vision-capable model or switch to Google Gemini.`,
           false,
+          undefined,
+          { errorOrigin: 'meridian_server' },
         );
       }
     }
@@ -1372,17 +1505,30 @@ export class ServerAIProviderPipeline {
     try {
       safe = await assertSafeCustomBaseUrl(params.baseUrl);
     } catch (err) {
-      throw new AIError('INVALID_ENDPOINT', err instanceof Error ? err.message : 'Invalid Base URL.', false);
+      throw new AIError('INVALID_ENDPOINT', err instanceof Error ? err.message : 'Invalid Base URL.', false, undefined, {
+        errorOrigin: 'meridian_server',
+      });
     }
 
     const endpoint = buildCustomProviderEndpoint(safe.normalizedBaseUrl, '/chat/completions');
     const acq = this.customLimiter.tryAcquire(safe.hostname);
     if (!acq.ok || !acq.release) {
-      throw new AIError('RATE_LIMITED', acq.reason ?? 'Custom provider busy.', true, acq.retryAfterMs);
+      throw new AIError('RATE_LIMITED', acq.reason ?? 'Custom provider busy.', true, acq.retryAfterMs, {
+        errorOrigin: 'meridian_server',
+      });
     }
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), AI_GOVERNANCE_CONFIG.customProvider.requestTimeoutMs);
+    let abortReason: 'client' | 'timeout' | null = null;
+    const onExternalAbort = () => {
+      if (!abortReason) abortReason = 'client';
+      controller.abort();
+    };
+    params.signal?.addEventListener('abort', onExternalAbort, { once: true });
+    const timer = setTimeout(() => {
+      if (!abortReason) abortReason = 'timeout';
+      controller.abort();
+    }, AI_GOVERNANCE_CONFIG.customProvider.requestTimeoutMs);
 
     try {
       const messages: Array<Record<string, unknown>> = [];
@@ -1430,7 +1576,13 @@ export class ServerAIProviderPipeline {
       });
 
       if (res.status === 401 || res.status === 403) {
-        throw new AIError('AUTH_ERROR', 'Custom provider rejected the API key. Check your credentials in AI Setup.', false);
+        throw new AIError(
+          'AUTH_ERROR',
+          'Custom provider rejected the API key. Check your credentials in AI Setup.',
+          false,
+          undefined,
+          { errorOrigin: 'custom_upstream', upstreamStatus: res.status },
+        );
       }
       if (res.status === 429) {
         const waitMs = this.customLimiter.recordRateLimit(
@@ -1442,6 +1594,7 @@ export class ServerAIProviderPipeline {
           `Custom provider rate limit reached. Try again in ${Math.max(1, Math.ceil(waitMs / 1000))}s.`,
           true,
           waitMs,
+          { errorOrigin: 'custom_upstream', upstreamStatus: 429 },
         );
       }
 
@@ -1451,7 +1604,7 @@ export class ServerAIProviderPipeline {
           typeof (json.error as { message?: unknown } | undefined)?.message === 'string'
             ? String((json.error as { message: string }).message)
             : `HTTP ${res.status}`;
-        throw new Error(errMsg);
+        throw new Error(`HTTP ${res.status}: ${errMsg}`);
       }
 
       const choices = Array.isArray(json.choices) ? json.choices : [];
@@ -1474,11 +1627,26 @@ export class ServerAIProviderPipeline {
           : undefined,
       };
     } catch (err) {
+      if (abortReason === 'client' || params.signal?.aborted) {
+        throw new AIError('CANCELLED', 'Generation cancelled by client.', false, undefined, {
+          errorOrigin: 'client',
+        });
+      }
+      if (abortReason === 'timeout') {
+        throw new AIError('TIMEOUT', 'Custom AI provider took too long to respond. Please try again.', true, undefined, {
+          errorOrigin: 'custom_upstream',
+          upstreamStatus: 504,
+        });
+      }
       if (err instanceof AIError) throw err;
       const norm = normalizeProviderError(err, 'custom', [params.apiKey]);
-      throw new AIError(norm.code, norm.message, norm.retryable, norm.retryAfterMs);
+      throw new AIError(norm.code, norm.message, norm.retryable, norm.retryAfterMs, {
+        errorOrigin: norm.errorOrigin,
+        upstreamStatus: norm.upstreamStatus,
+      });
     } finally {
       clearTimeout(timer);
+      params.signal?.removeEventListener('abort', onExternalAbort);
       acq.release();
     }
   }

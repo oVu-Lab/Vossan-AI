@@ -260,7 +260,8 @@ export const AI_GOVERNANCE_CONFIG = {
   },
 
   geminiTimeouts: {
-    generateTimeoutMs: 20_000,
+    generateTimeoutMs: 25_000,
+    complexGenerateTimeoutMs: 30_000,
     testConnectionTimeoutMs: 15_000,
     streamPingTimeoutMs: 10_000,
     streamFirstEventTimeoutMs: 25_000,

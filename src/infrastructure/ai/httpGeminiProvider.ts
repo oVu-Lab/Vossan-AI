@@ -4,6 +4,7 @@ import {
   type AICoachClassificationResult,
   type AIConfigSnapshot,
   type AIErrorCode,
+  type AIErrorOrigin,
   type AIHealthStatus,
   type AIProvider,
   type AIProviderType,
@@ -31,41 +32,96 @@ const JSON_HEADERS = {
   'X-Meridian-AI-Request': '1',
 } as const;
 
+function parseRetryAfterHeaderMs(headerVal: string | null): number | undefined {
+  if (!headerVal) return undefined;
+  const trimmed = headerVal.trim();
+  const seconds = Number(trimmed);
+  if (Number.isFinite(seconds) && seconds > 0) {
+    return Math.round(seconds * 1000);
+  }
+  const dateMs = Date.parse(trimmed);
+  if (Number.isFinite(dateMs) && dateMs > Date.now()) {
+    return dateMs - Date.now();
+  }
+  return undefined;
+}
+
+function inferCodeFromHttpStatus(status: number): { code: AIErrorCode; retryable: boolean } {
+  if (status === 401 || status === 403) return { code: 'AUTH_ERROR', retryable: false };
+  if (status === 404) return { code: 'MODEL_UNAVAILABLE', retryable: false };
+  if (status === 400) return { code: 'INVALID_INPUT', retryable: false };
+  if (status === 412) return { code: 'UNCONFIGURED', retryable: false };
+  if (status === 429) return { code: 'RATE_LIMITED', retryable: true };
+  if (status === 408 || status === 504) return { code: 'TIMEOUT', retryable: true };
+  if (status === 500 || status === 502 || status === 503) return { code: 'SERVICE_UNAVAILABLE', retryable: true };
+  if (status === 499) return { code: 'CANCELLED', retryable: false };
+  return { code: 'AI_ERROR', retryable: status >= 500 };
+}
+
 async function parseErrorResponse(res: Response, fallbackMessage: string): Promise<AIError> {
   const body = (await res.json().catch(() => ({}))) as {
     code?: AIErrorCode;
     message?: string;
     retryable?: boolean;
     retryAfterMs?: number;
+    upstreamStatus?: number;
+    errorOrigin?: AIErrorOrigin;
+    requestId?: string;
   };
+  const inferred = inferCodeFromHttpStatus(res.status);
+  const code = body.code ?? inferred.code;
+  const retryable = typeof body.retryable === 'boolean' ? body.retryable : inferred.retryable;
+  const retryAfterMs =
+    typeof body.retryAfterMs === 'number'
+      ? body.retryAfterMs
+      : parseRetryAfterHeaderMs(res.headers.get('retry-after'));
+  const upstreamStatus =
+    typeof body.upstreamStatus === 'number'
+      ? body.upstreamStatus
+      : res.status >= 400
+        ? res.status
+        : undefined;
+  const requestId =
+    typeof body.requestId === 'string'
+      ? body.requestId
+      : res.headers.get('x-meridian-request-id') ?? undefined;
+
   return new AIError(
-    body.code ?? 'AI_ERROR',
+    code,
     body.message || fallbackMessage,
-    Boolean(body.retryable),
-    typeof body.retryAfterMs === 'number' ? body.retryAfterMs : undefined,
+    retryable,
+    retryAfterMs,
+    {
+      upstreamStatus,
+      errorOrigin: body.errorOrigin ?? 'meridian_server',
+      requestId,
+    },
   );
 }
 
 export interface HttpGeminiProviderOptions {
   baseUrl?: string;
+  generateTimeoutMs?: number;
   streamTimeoutMs?: number;
   fetchImpl?: typeof fetch;
 }
 
 function isAbortError(err: unknown): boolean {
   return (
-    (err instanceof DOMException && err.name === 'AbortError') ||
-    (err instanceof Error && err.name === 'AbortError')
+    (err instanceof DOMException && (err.name === 'AbortError' || err.name === 'TimeoutError')) ||
+    (err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError'))
   );
 }
 
 export class HttpGeminiProvider implements AIProvider {
   private readonly baseUrl: string;
+  private readonly generateTimeoutMs: number;
   private readonly streamTimeoutMs: number;
   private readonly fetchImpl: typeof fetch;
 
   constructor(options: HttpGeminiProviderOptions = {}) {
     this.baseUrl = (options.baseUrl ?? '').replace(/\/+$/, '');
+    this.generateTimeoutMs = options.generateTimeoutMs ?? APP_CONFIG.ai.requestTimeoutMs;
     this.streamTimeoutMs = options.streamTimeoutMs ?? 70_000;
     this.fetchImpl = options.fetchImpl ?? ((...args) => fetch(...args));
   }
@@ -211,11 +267,22 @@ export class HttpGeminiProvider implements AIProvider {
   }
 
   async generate(request: AIRequest): Promise<AIResponse> {
+    if (request.signal?.aborted) {
+      throw new AIError('CANCELLED', 'Generation stopped by user.', false, undefined, {
+        errorOrigin: 'client',
+        requestId: request.requestId,
+      });
+    }
+
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), APP_CONFIG.ai.requestTimeoutMs);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, this.generateTimeoutMs);
 
     const onExternalAbort = () => controller.abort();
-    request.signal?.addEventListener('abort', onExternalAbort);
+    request.signal?.addEventListener('abort', onExternalAbort, { once: true });
 
     try {
       const res = await this.fetchImpl(this.url('/api/ai/generate'), {
@@ -232,6 +299,10 @@ export class HttpGeminiProvider implements AIProvider {
           selectedModel: request.selectedModel,
           routedViaFallback: Boolean(request.routedViaFallback),
           estimatedInputTokens: request.estimatedInputTokens,
+          requestId: request.requestId,
+          attemptNumber: request.attemptNumber,
+          primaryModel: request.primaryModel,
+          fallbackReason: request.fallbackReason,
         }),
       });
 
@@ -249,13 +320,28 @@ export class HttpGeminiProvider implements AIProvider {
       };
     } catch (err) {
       if (err instanceof AIError) throw err;
-      if (isAbortError(err)) {
-        if (request.signal?.aborted) {
-          throw new AIError('CANCELLED', 'Generation stopped by user.', false);
-        }
-        throw new AIError('TIMEOUT', 'The AI request timed out. Please try again.', true);
+      if (request.signal?.aborted) {
+        throw new AIError('CANCELLED', 'Generation stopped by user.', false, undefined, {
+          errorOrigin: 'client',
+          requestId: request.requestId,
+        });
       }
-      throw new AIError('AI_ERROR', err instanceof Error ? err.message : 'Network error calling AI service.', true);
+      if (timedOut || isAbortError(err)) {
+        throw new AIError(
+          'TIMEOUT',
+          'The AI request timed out before completing. Trying another available model if possible.',
+          true,
+          undefined,
+          { errorOrigin: 'client', upstreamStatus: 504, requestId: request.requestId },
+        );
+      }
+      throw new AIError(
+        'SERVICE_UNAVAILABLE',
+        err instanceof Error ? err.message : 'Network error calling AI service.',
+        true,
+        undefined,
+        { errorOrigin: 'client', requestId: request.requestId },
+      );
     } finally {
       clearTimeout(timer);
       request.signal?.removeEventListener('abort', onExternalAbort);

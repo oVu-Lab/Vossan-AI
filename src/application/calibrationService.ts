@@ -356,6 +356,10 @@ export function mapCalibrationResultToWorkspaceBundle(params: {
 
 export class CalibrationService implements CalibrationServicePort {
   private readonly nowProvider: () => number;
+  private readonly inFlightSynthesisByInitId = new Map<
+    string,
+    Promise<{ result: CalibrationResult; session: CalibrationSessionState; retriedCorrection: boolean }>
+  >();
 
   constructor(
     private readonly repository: MeridianRepository,
@@ -818,6 +822,34 @@ export class CalibrationService implements CalibrationServicePort {
     todayKey?: string;
     signal?: AbortSignal;
   }): Promise<{ result: CalibrationResult; session: CalibrationSessionState; retriedCorrection: boolean }> {
+    const initId = params.session.initializationId;
+    const existing = this.inFlightSynthesisByInitId.get(initId);
+    if (existing && !params.signal?.aborted) {
+      return existing;
+    }
+
+    const runPromise = this.runCalibrationPlanSynthesis(params);
+    this.inFlightSynthesisByInitId.set(initId, runPromise);
+    try {
+      return await runPromise;
+    } finally {
+      if (this.inFlightSynthesisByInitId.get(initId) === runPromise) {
+        this.inFlightSynthesisByInitId.delete(initId);
+      }
+    }
+  }
+
+  private async runCalibrationPlanSynthesis(params: {
+    session: CalibrationSessionState;
+    todayKey?: string;
+    signal?: AbortSignal;
+  }): Promise<{ result: CalibrationResult; session: CalibrationSessionState; retriedCorrection: boolean }> {
+    if (params.signal?.aborted) {
+      throw new AIError('CANCELLED', 'Plan generation cancelled.', false, undefined, {
+        errorOrigin: 'client',
+      });
+    }
+
     const todayKey = params.todayKey ?? toDateKey();
     const systemInstruction = buildCalibrationSynthesisPrompt({
       displayName: params.session.displayName || 'Explorer',
@@ -828,14 +860,26 @@ export class CalibrationService implements CalibrationServicePort {
 
     const transcriptPrompt = buildTranscriptForSynthesis(params.session);
 
-    const firstResponse = await this.aiService.generateRawJson({
-      capabilityId: 'onboarding_calibration_synthesis',
-      complexityOverride: 'complex',
-      preferStrongestVerified: true,
-      systemInstruction,
-      prompt: transcriptPrompt,
-      signal: params.signal,
-    });
+    let firstResponse;
+    try {
+      firstResponse = await this.aiService.generateRawJson({
+        capabilityId: 'onboarding_calibration_synthesis',
+        complexityOverride: 'complex',
+        preferStrongestVerified: true,
+        systemInstruction,
+        prompt: transcriptPrompt,
+        signal: params.signal,
+      });
+    } catch (err) {
+      if (!(err instanceof AIError && err.code === 'CANCELLED') && !params.signal?.aborted) {
+        const msg = err instanceof Error ? err.message : 'Unable to generate your workspace plan.';
+        await this.saveSession({
+          ...params.session,
+          lastError: msg,
+        });
+      }
+      throw err;
+    }
 
     const firstCheck = parseCalibrationJsonStrict(firstResponse.text);
     if (firstCheck.ok && firstCheck.data) {
@@ -848,6 +892,12 @@ export class CalibrationService implements CalibrationServicePort {
       return { result: firstCheck.data, session: updatedSession, retriedCorrection: false };
     }
 
+    if (params.signal?.aborted) {
+      throw new AIError('CANCELLED', 'Plan generation cancelled.', false, undefined, {
+        errorOrigin: 'client',
+      });
+    }
+
     // Controlled single correction request (max 1 retry)
     const correctionPrompt = [
       transcriptPrompt,
@@ -858,14 +908,26 @@ export class CalibrationService implements CalibrationServicePort {
       ),
     ].join('\n');
 
-    const secondResponse = await this.aiService.generateRawJson({
-      capabilityId: 'onboarding_calibration_synthesis',
-      complexityOverride: 'complex',
-      preferStrongestVerified: true,
-      systemInstruction,
-      prompt: correctionPrompt,
-      signal: params.signal,
-    });
+    let secondResponse;
+    try {
+      secondResponse = await this.aiService.generateRawJson({
+        capabilityId: 'onboarding_calibration_synthesis',
+        complexityOverride: 'complex',
+        preferStrongestVerified: true,
+        systemInstruction,
+        prompt: correctionPrompt,
+        signal: params.signal,
+      });
+    } catch (err) {
+      if (!(err instanceof AIError && err.code === 'CANCELLED') && !params.signal?.aborted) {
+        const msg = err instanceof Error ? err.message : 'Unable to validate your workspace plan.';
+        await this.saveSession({
+          ...params.session,
+          lastError: msg,
+        });
+      }
+      throw err;
+    }
 
     const secondCheck = parseCalibrationJsonStrict(secondResponse.text);
     if (secondCheck.ok && secondCheck.data) {

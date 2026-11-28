@@ -10,6 +10,7 @@ import {
   type AICoachRoutingSummary,
   type AIConfigSnapshot,
   type AIErrorCode,
+  type AIGenerationFallbackDiagnostic,
   type AIHealthStatus,
   type AIImageAttachment,
   type AIProvider,
@@ -20,7 +21,12 @@ import {
   type CustomModelDiscoveryResult,
   type LocalRoutingHistoryEntry,
 } from '../domain/aiContracts';
-import { estimateInputTokens, evaluateDecision1Classification } from '../domain/aiRouting';
+import {
+  classifyAIErrorCategory,
+  estimateInputTokens,
+  evaluateDecision1Classification,
+  isFallbackEligibleError,
+} from '../domain/aiRouting';
 import type { CoachingTone } from '../domain/types';
 import {
   buildDecisionClassificationInput,
@@ -43,15 +49,12 @@ import { LocalAIRoutingService } from './localRoutingService';
  *   enforce server-side final safety limits, and forward requests directly to the selected model.
  */
 
-const NON_FALLBACKABLE_ERROR_CODES = new Set<AIErrorCode>([
-  'AUTH_ERROR',
-  'OFFLINE',
-  'CANCELLED',
-  'UNCONFIGURED',
-  'INVALID_INPUT',
-  'CAPABILITY_UNSUPPORTED',
-  'INVALID_ENDPOINT',
-]);
+let generationRequestCounter = 0;
+
+function createGenerationRequestId(): string {
+  generationRequestCounter += 1;
+  return `genreq-${Date.now().toString(36)}-${generationRequestCounter}`;
+}
 
 function extractJsonBlock(raw: string): string {
   const trimmed = raw.trim();
@@ -160,6 +163,7 @@ export interface CoachStructuredTurnResponse extends AIResponse {
 export class AIService {
   private readonly localRouter: LocalAIRoutingService;
   private readonly nowProvider: () => number;
+  private readonly onGenerationDiagnostic?: (event: AIGenerationFallbackDiagnostic) => void;
   private readonly decisionCache = new Map<
     string,
     { result: AICoachClassificationResult; expiresAtMs: number }
@@ -173,10 +177,29 @@ export class AIService {
   constructor(
     private readonly provider: AIProvider,
     localRouter?: LocalAIRoutingService,
-    options?: { now?: () => number },
+    options?: {
+      now?: () => number;
+      onGenerationDiagnostic?: (event: AIGenerationFallbackDiagnostic) => void;
+    },
   ) {
     this.localRouter = localRouter ?? new LocalAIRoutingService();
     this.nowProvider = options?.now ?? (() => Date.now());
+    this.onGenerationDiagnostic = options?.onGenerationDiagnostic;
+  }
+
+  private emitGenerationDiagnostic(event: AIGenerationFallbackDiagnostic): void {
+    this.onGenerationDiagnostic?.(event);
+    if (
+      event.capabilityId === 'onboarding_calibration_synthesis' &&
+      (event.completionStatus !== 'succeeded' || event.attemptNumber > 1)
+    ) {
+      const payload = JSON.stringify({ scope: 'ai_plan_fallback', ...event });
+      if (event.completionStatus === 'succeeded') {
+        console.info(payload);
+      } else {
+        console.warn(payload);
+      }
+    }
   }
 
   private assertOnline(): void {
@@ -316,6 +339,7 @@ export class AIService {
       image: params.image,
     });
 
+    const requestId = createGenerationRequestId();
     const active = await this.resolveActiveProviderLocally();
 
     // Custom provider local-first routing path (never applies Gemini quotas)
@@ -331,28 +355,58 @@ export class AIService {
           signal: params.signal,
           selectedModel: active.customSelectedModel || undefined,
           estimatedInputTokens,
+          requestId,
+          attemptNumber: 1,
+          primaryModel: active.customSelectedModel || undefined,
         });
+        const durationMs = Math.max(0, this.nowProvider() - start);
         await this.localRouter.recordCustomProviderOutcome({
           capabilityId: params.capabilityId,
           selectedModel: response.model || active.customSelectedModel,
           outcome: 'success',
           estimatedInputTokens,
-          latencyMs: this.nowProvider() - start,
+          latencyMs: durationMs,
           usage: response.usage,
+        });
+        this.emitGenerationDiagnostic({
+          requestId,
+          capabilityId: params.capabilityId,
+          primaryModel: response.model || active.customSelectedModel || undefined,
+          selectedModel: response.model || active.customSelectedModel || undefined,
+          attemptNumber: 1,
+          attemptDurationMs: durationMs,
+          completionStatus: 'succeeded',
         });
         return response;
       } catch (err) {
+        const durationMs = Math.max(0, this.nowProvider() - start);
         const aiErr =
           err instanceof AIError
             ? err
-            : new AIError('AI_ERROR', err instanceof Error ? err.message : 'Custom provider request failed.', true);
+            : new AIError('AI_ERROR', err instanceof Error ? err.message : 'Custom provider request failed.', true, undefined, {
+                errorOrigin: 'custom_upstream',
+                requestId,
+              });
         await this.localRouter.recordCustomProviderOutcome({
           capabilityId: params.capabilityId,
           selectedModel: active.customSelectedModel,
           outcome: 'error',
           estimatedInputTokens,
-          latencyMs: this.nowProvider() - start,
+          latencyMs: durationMs,
           errorCode: aiErr.code,
+        });
+        this.emitGenerationDiagnostic({
+          requestId,
+          capabilityId: params.capabilityId,
+          primaryModel: active.customSelectedModel || undefined,
+          selectedModel: active.customSelectedModel || undefined,
+          attemptNumber: 1,
+          errorCategory: classifyAIErrorCategory(aiErr.code, aiErr.message),
+          errorCode: aiErr.code,
+          errorOrigin: aiErr.errorOrigin,
+          upstreamStatus: aiErr.upstreamStatus,
+          attemptDurationMs: durationMs,
+          completionStatus: aiErr.code === 'CANCELLED' ? 'cancelled' : 'failed',
         });
         throw aiErr;
       }
@@ -361,9 +415,32 @@ export class AIService {
     // Google Gemini local-first multi-generation weighted routing & controlled fallback path
     const maxAttempts = 1 + AI_GOVERNANCE_CONFIG.queuePolicy.maxFallbackAttempts;
     const triedModels = new Set<string>();
+    let primaryModel: string | undefined;
     let lastError: AIError | null = null;
+    let lastFallbackReason: string | undefined;
 
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      if (params.signal?.aborted) {
+        const cancelErr = new AIError('CANCELLED', 'Request was cancelled.', false, undefined, {
+          errorOrigin: 'client',
+          requestId,
+        });
+        this.emitGenerationDiagnostic({
+          requestId,
+          capabilityId: params.capabilityId,
+          primaryModel,
+          attemptNumber: attempt + 1,
+          errorCategory: 'cancelled',
+          errorCode: 'CANCELLED',
+          errorOrigin: 'client',
+          attemptDurationMs: 0,
+          fallbackReason: lastFallbackReason,
+          completionStatus: 'cancelled',
+        });
+        throw cancelErr;
+      }
+
+      const attemptNumber = attempt + 1;
       let lease;
       try {
         lease = await this.localRouter.acquireGeminiRoute({
@@ -379,16 +456,87 @@ export class AIService {
           signal: params.signal,
         });
       } catch (routeErr) {
-        if (lastError && attempt > 0) {
-          if (routeErr instanceof AIError && routeErr.code === 'MODEL_UNAVAILABLE') {
-            throw lastError;
-          }
-          throw routeErr instanceof AIError ? routeErr : lastError;
+        const normalizedRouteErr =
+          routeErr instanceof AIError
+            ? routeErr
+            : new AIError('AI_ERROR', routeErr instanceof Error ? routeErr.message : 'Unable to route AI request.', true);
+
+        if (normalizedRouteErr.code === 'CANCELLED' || params.signal?.aborted) {
+          const cancelErr = new AIError('CANCELLED', 'Request was cancelled.', false, undefined, {
+            errorOrigin: 'client',
+            requestId,
+          });
+          this.emitGenerationDiagnostic({
+            requestId,
+            capabilityId: params.capabilityId,
+            primaryModel,
+            attemptNumber,
+            errorCategory: 'cancelled',
+            errorCode: 'CANCELLED',
+            errorOrigin: 'client',
+            attemptDurationMs: 0,
+            fallbackReason: lastFallbackReason,
+            completionStatus: 'cancelled',
+          });
+          throw cancelErr;
         }
-        throw routeErr;
+
+        if (lastError && attempt > 0) {
+          const exhaustedMessage =
+            normalizedRouteErr.code === 'RATE_LIMITED' || normalizedRouteErr.code === 'QUOTA_EXHAUSTED'
+              ? `${lastError.message} No other compatible model has available quota right now (${normalizedRouteErr.message})`
+              : `${lastError.message} No other compatible fallback model was available to complete this request.`;
+          const finalErr = new AIError(
+            lastError.code,
+            exhaustedMessage,
+            lastError.retryable,
+            normalizedRouteErr.retryAfterMs ?? lastError.retryAfterMs,
+            {
+              upstreamStatus: lastError.upstreamStatus,
+              errorOrigin: lastError.errorOrigin,
+              requestId,
+            },
+          );
+          this.emitGenerationDiagnostic({
+            requestId,
+            capabilityId: params.capabilityId,
+            primaryModel,
+            attemptNumber,
+            errorCategory: classifyAIErrorCategory(finalErr.code, finalErr.message),
+            errorCode: finalErr.code,
+            errorOrigin: finalErr.errorOrigin,
+            upstreamStatus: finalErr.upstreamStatus,
+            attemptDurationMs: 0,
+            fallbackReason: lastFallbackReason,
+            completionStatus: 'failed',
+          });
+          throw finalErr;
+        }
+
+        this.emitGenerationDiagnostic({
+          requestId,
+          capabilityId: params.capabilityId,
+          primaryModel,
+          attemptNumber,
+          errorCategory: classifyAIErrorCategory(normalizedRouteErr.code, normalizedRouteErr.message),
+          errorCode: normalizedRouteErr.code,
+          errorOrigin: normalizedRouteErr.errorOrigin ?? 'client',
+          upstreamStatus: normalizedRouteErr.upstreamStatus,
+          attemptDurationMs: 0,
+          completionStatus: 'failed',
+        });
+        throw normalizedRouteErr;
       }
 
+      // Defensive invariant: never dispatch the same failed model twice in one fallback chain
+      if (triedModels.has(lease.modelId)) {
+        throw lastError ?? new AIError('MODEL_UNAVAILABLE', 'No distinct compatible fallback model was available.', true, undefined, { requestId });
+      }
+      if (!primaryModel) {
+        primaryModel = lease.modelId;
+      }
       triedModels.add(lease.modelId);
+      const isFallbackAttempt = attempt > 0 || lease.routedViaFallback;
       const start = this.nowProvider();
 
       try {
@@ -400,40 +548,105 @@ export class AIService {
           image: params.image,
           signal: params.signal,
           selectedModel: lease.modelId,
-          routedViaFallback: lease.routedViaFallback,
+          routedViaFallback: isFallbackAttempt,
           estimatedInputTokens,
+          requestId,
+          attemptNumber,
+          primaryModel,
+          fallbackReason: lastFallbackReason,
         });
 
+        const durationMs = Math.max(0, this.nowProvider() - start);
         await this.localRouter.reconcileSuccess(lease, {
           capabilityId: params.capabilityId,
           usage: response.usage,
-          latencyMs: this.nowProvider() - start,
+          latencyMs: durationMs,
+          requestId,
+          attemptNumber,
+          fallbackReason: lastFallbackReason,
+        });
+
+        this.emitGenerationDiagnostic({
+          requestId,
+          capabilityId: params.capabilityId,
+          primaryModel,
+          selectedModel: lease.modelId,
+          ...(isFallbackAttempt ? { selectedFallbackModel: lease.modelId } : {}),
+          attemptNumber,
+          attemptDurationMs: durationMs,
+          fallbackReason: lastFallbackReason,
+          completionStatus: 'succeeded',
         });
 
         return {
           ...response,
-          routedViaFallback: Boolean(response.routedViaFallback || lease.routedViaFallback),
+          routedViaFallback: Boolean(response.routedViaFallback || isFallbackAttempt),
         };
       } catch (err) {
+        const durationMs = Math.max(0, this.nowProvider() - start);
         const aiErr =
           err instanceof AIError
             ? err
-            : new AIError('AI_ERROR', err instanceof Error ? err.message : 'AI request failed.', true);
+            : new AIError('AI_ERROR', err instanceof Error ? err.message : 'AI request failed.', true, undefined, {
+                errorOrigin: 'client',
+                requestId,
+              });
 
         await this.localRouter.reconcileFailure(lease, {
           capabilityId: params.capabilityId,
           error: aiErr,
-          latencyMs: this.nowProvider() - start,
+          latencyMs: durationMs,
+          requestId,
+          attemptNumber,
+          fallbackReason: lastFallbackReason,
         });
         lastError = aiErr;
 
-        if (NON_FALLBACKABLE_ERROR_CODES.has(aiErr.code) || attempt + 1 >= maxAttempts) {
+        const errorCategory = classifyAIErrorCategory(aiErr.code, aiErr.message);
+        const userCancelled = aiErr.code === 'CANCELLED' || Boolean(params.signal?.aborted);
+        const canAttemptFallback =
+          !userCancelled &&
+          isFallbackEligibleError(aiErr.code) &&
+          attempt + 1 < maxAttempts;
+
+        this.emitGenerationDiagnostic({
+          requestId,
+          capabilityId: params.capabilityId,
+          primaryModel,
+          selectedModel: lease.modelId,
+          ...(isFallbackAttempt ? { selectedFallbackModel: lease.modelId } : {}),
+          attemptNumber,
+          errorCategory,
+          errorCode: aiErr.code,
+          errorOrigin: aiErr.errorOrigin,
+          upstreamStatus: aiErr.upstreamStatus,
+          attemptDurationMs: durationMs,
+          fallbackReason: lastFallbackReason,
+          completionStatus: userCancelled
+            ? 'cancelled'
+            : canAttemptFallback
+              ? 'retrying_fallback'
+              : 'failed',
+        });
+
+        if (userCancelled) {
+          throw aiErr.code === 'CANCELLED'
+            ? aiErr
+            : new AIError('CANCELLED', 'Request was cancelled.', false, undefined, {
+                errorOrigin: 'client',
+                requestId,
+              });
+        }
+
+        if (!canAttemptFallback) {
           throw aiErr;
         }
+
+        lastFallbackReason = `primary_${errorCategory}`;
       }
     }
 
-    throw lastError ?? new AIError('AI_ERROR', 'Unable to complete AI request.', true);
+    throw lastError ?? new AIError('AI_ERROR', 'Unable to complete AI request.', true, undefined, { requestId });
   }
 
   async streamConversation(params: {
@@ -563,8 +776,15 @@ export class AIService {
         lastError = aiErr;
 
         // Never duplicate a partial response once deltas have already rendered to the user
-        if (emittedAnyDelta || NON_FALLBACKABLE_ERROR_CODES.has(aiErr.code) || attempt + 1 >= maxAttempts) {
-          throw aiErr;
+        if (
+          emittedAnyDelta ||
+          params.signal?.aborted ||
+          !isFallbackEligibleError(aiErr.code) ||
+          attempt + 1 >= maxAttempts
+        ) {
+          throw params.signal?.aborted && aiErr.code !== 'CANCELLED'
+            ? new AIError('CANCELLED', 'Request was cancelled.', false, undefined, { errorOrigin: 'client' })
+            : aiErr;
         }
       }
     }
@@ -822,8 +1042,15 @@ export class AIService {
         });
         lastError = aiErr;
 
-        if (emittedAnyDelta || NON_FALLBACKABLE_ERROR_CODES.has(aiErr.code) || attempt + 1 >= maxAttempts) {
-          throw aiErr;
+        if (
+          emittedAnyDelta ||
+          params.signal?.aborted ||
+          !isFallbackEligibleError(aiErr.code) ||
+          attempt + 1 >= maxAttempts
+        ) {
+          throw params.signal?.aborted && aiErr.code !== 'CANCELLED'
+            ? new AIError('CANCELLED', 'Request was cancelled.', false, undefined, { errorOrigin: 'client' })
+            : aiErr;
         }
       }
     }
@@ -1022,8 +1249,14 @@ export class AIService {
         });
         lastError = aiErr;
 
-        if (NON_FALLBACKABLE_ERROR_CODES.has(aiErr.code) || attempt + 1 >= maxAttempts) {
-          throw aiErr;
+        if (
+          params.signal?.aborted ||
+          !isFallbackEligibleError(aiErr.code) ||
+          attempt + 1 >= maxAttempts
+        ) {
+          throw params.signal?.aborted && aiErr.code !== 'CANCELLED'
+            ? new AIError('CANCELLED', 'Request was cancelled.', false, undefined, { errorOrigin: 'client' })
+            : aiErr;
         }
       }
     }

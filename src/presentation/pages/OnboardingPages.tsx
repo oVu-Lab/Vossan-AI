@@ -683,6 +683,7 @@ export const OnboardingPage: React.FC = () => {
   };
 
   const handleGeneratePlan = async () => {
+    if (isSynthesizing) return;
     const { requestId, controller } = startManagedController('synthesis');
 
     setIsSynthesizing(true);
