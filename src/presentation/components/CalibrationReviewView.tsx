@@ -4,16 +4,19 @@ import {
   ArrowLeft,
   Calendar,
   CheckCircle2,
+  Clock,
+  Info,
   Repeat,
   Rocket,
   Sliders,
+  Sparkles,
   Target,
   Timer,
   Trash2,
   User,
 } from 'lucide-react';
 import type { CalibrationResult } from '../../domain/calibrationSchemas';
-import type { MeridianModuleId } from '../../domain/types';
+import type { DayBlock, MeridianModuleId } from '../../domain/types';
 import { Button } from '../design-system/primitives';
 import { playInterfaceSound } from '../design-system/sound';
 
@@ -38,8 +41,12 @@ export interface CalibrationReviewViewProps {
 }
 
 /**
- * Concise, editable Review Screen shown before Meridian writes any calibration records.
- * Allows editing titles/details, toggling optional modules, or removing proposed items.
+ * Editable, explainable Review Screen shown before Meridian writes any calibration records.
+ * Displays:
+ * - What will be created (Goals, Milestones, Habits, Routines/Plans, Focus, Modules)
+ * - Why each item was suggested (grounded rationale)
+ * - Editable targets, units, frequencies, durations, and blocks
+ * - Transparent AI assumptions and daily time-budget check
  */
 export const CalibrationReviewView: React.FC<CalibrationReviewViewProps> = ({
   plan,
@@ -77,10 +84,14 @@ export const CalibrationReviewView: React.FC<CalibrationReviewViewProps> = ({
     onChangePlan({ ...plan, habits: plan.habits.filter((_, i) => i !== idx) });
   };
 
-  const updateHabitTitle = (idx: number, title: string) => {
+  const updateHabitField = <K extends keyof CalibrationResult['habits'][number]>(
+    idx: number,
+    field: K,
+    value: CalibrationResult['habits'][number][K],
+  ) => {
     onChangePlan({
       ...plan,
-      habits: plan.habits.map((h, i) => (i === idx ? { ...h, title } : h)),
+      habits: plan.habits.map((h, i) => (i === idx ? { ...h, [field]: value } : h)),
     });
   };
 
@@ -89,10 +100,14 @@ export const CalibrationReviewView: React.FC<CalibrationReviewViewProps> = ({
     onChangePlan({ ...plan, initialPlans: plan.initialPlans.filter((_, i) => i !== idx) });
   };
 
-  const updatePlanItemTitle = (idx: number, title: string) => {
+  const updatePlanItemField = <K extends keyof CalibrationResult['initialPlans'][number]>(
+    idx: number,
+    field: K,
+    value: CalibrationResult['initialPlans'][number][K],
+  ) => {
     onChangePlan({
       ...plan,
-      initialPlans: plan.initialPlans.map((p, i) => (i === idx ? { ...p, title } : p)),
+      initialPlans: plan.initialPlans.map((p, i) => (i === idx ? { ...p, [field]: value } : p)),
     });
   };
 
@@ -116,11 +131,26 @@ export const CalibrationReviewView: React.FC<CalibrationReviewViewProps> = ({
     });
   };
 
+  // Compute transparent daily time commitment estimate from proposed plans + duration habits
+  const estimatedPlanMinutes = plan.initialPlans.reduce((sum, p) => sum + p.estimatedMinutes, 0);
+  const estimatedHabitMinutes = plan.habits.reduce((sum, h) => {
+    const unit = h.unit.trim().toLowerCase();
+    if (unit === 'minutes' || unit === 'minute' || unit === 'min' || unit === 'mins') {
+      return sum + h.targetValue;
+    }
+    if (unit === 'hours' || unit === 'hour' || unit === 'hr' || unit === 'hrs') {
+      return sum + h.targetValue * 60;
+    }
+    return sum;
+  }, 0);
+  const availableWeekday = plan.profile.availableTimePerDayMinutes;
+  const assumptions = plan.assumptions ?? [];
+
   return (
     <div className="space-y-6">
       <div className="space-y-1.5 pb-4 border-b border-[var(--border-subtle)]">
         <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-          Final Review · Confirm Before Creating
+          Final Review · Edit &amp; Confirm Before Creating
         </p>
         <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[var(--ink-primary)]">
           Your Tailored Meridian Workspace
@@ -143,22 +173,31 @@ export const CalibrationReviewView: React.FC<CalibrationReviewViewProps> = ({
         </div>
       )}
 
-      {/* Profile Summary */}
-      <section className="p-4 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] space-y-2.5">
+      {/* Profile & Time Budget Summary */}
+      <section className="p-4 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] space-y-3">
         <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.12em] text-[var(--ink-muted)]">
           <User className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-          <span>Profile &amp; Coaching Voice</span>
+          <span>Profile, Schedule &amp; Time Budget</span>
         </div>
-        <div className="grid sm:grid-cols-3 gap-3 text-sm">
+        <div className="grid sm:grid-cols-4 gap-3 text-sm">
           <div>
-            <p className="text-[11px] font-mono text-[var(--ink-muted)]">Name</p>
-            <p className="font-semibold text-[var(--ink-primary)] mt-0.5">
-              {plan.profile.displayName || 'Explorer'}
+            <p className="text-[11px] font-mono text-[var(--ink-muted)]">Name &amp; Voice</p>
+            <p className="font-semibold text-[var(--ink-primary)] mt-0.5 capitalize">
+              {plan.profile.displayName || 'Explorer'} · {plan.profile.coachingTone}
             </p>
           </div>
           <div>
-            <p className="text-[11px] font-mono text-[var(--ink-muted)]">Coach Tone</p>
-            <p className="font-semibold capitalize text-[var(--ink-primary)] mt-0.5">{plan.profile.coachingTone}</p>
+            <p className="text-[11px] font-mono text-[var(--ink-muted)]">Weekday Budget</p>
+            <p className="font-semibold font-mono tabular-nums text-[var(--ink-primary)] mt-0.5">
+              {availableWeekday ? `${availableWeekday} min/day` : 'Flexible'}
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] font-mono text-[var(--ink-muted)]">Proposed Load</p>
+            <p className="font-semibold font-mono tabular-nums text-[var(--ink-primary)] mt-0.5">
+              {Math.round(estimatedPlanMinutes)}m plans
+              {estimatedHabitMinutes > 0 ? ` · ${Math.round(estimatedHabitMinutes)}m habits` : ''}
+            </p>
           </div>
           <div>
             <p className="text-[11px] font-mono text-[var(--ink-muted)]">Focus Areas</p>
@@ -169,13 +208,29 @@ export const CalibrationReviewView: React.FC<CalibrationReviewViewProps> = ({
         </div>
       </section>
 
+      {/* Transparent AI Assumptions */}
+      {assumptions.length > 0 && (
+        <section className="p-4 chamfer-sm border border-[var(--highlight-primary)]/40 bg-[var(--highlight-primary)]/6 space-y-2">
+          <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.12em] text-[var(--highlight-primary)]">
+            <Info className="w-3.5 h-3.5" />
+            <span>AI Assumptions Made</span>
+          </div>
+          <ul className="space-y-1 text-xs text-[var(--ink-secondary)] leading-relaxed">
+            {assumptions.map((item, idx) => (
+              <li key={idx} className="flex items-start gap-2">
+                <span className="text-[var(--highlight-primary)] mt-0.5">•</span>
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {/* Proposed Goals & Milestones */}
       <section className="space-y-2.5">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-            <Target className="w-3.5 h-3.5 text-[var(--signal-cobalt)]" />
-            <span>Goals ({plan.goals.length})</span>
-          </div>
+        <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+          <Target className="w-3.5 h-3.5 text-[var(--signal-cobalt)]" />
+          <span>Goals ({plan.goals.length})</span>
         </div>
         {plan.goals.length === 0 ? (
           <p className="text-xs text-[var(--ink-muted)] p-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
@@ -206,6 +261,14 @@ export const CalibrationReviewView: React.FC<CalibrationReviewViewProps> = ({
                   </button>
                 </div>
                 <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{goal.description}</p>
+                {goal.rationale && (
+                  <p className="text-xs text-[var(--ink-secondary)] px-2.5 py-1.5 chamfer-xs bg-[var(--surface-elevated)] border-l-2 border-[var(--signal-cobalt)]">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--signal-cobalt)] mr-1.5">
+                      Why suggested:
+                    </span>
+                    {goal.rationale}
+                  </p>
+                )}
                 <p className="text-[11px] font-mono text-[var(--ink-muted)]">
                   {goal.category} · {goal.horizon}-term · {goal.priority} priority
                   {goal.targetDate ? ` · Target ${goal.targetDate}` : ''}
@@ -217,6 +280,11 @@ export const CalibrationReviewView: React.FC<CalibrationReviewViewProps> = ({
                         <span className="text-[var(--ink-secondary)] flex items-center gap-1.5 min-w-0">
                           <CheckCircle2 className="w-3 h-3 text-[var(--accent-primary)] shrink-0" />
                           <span className="truncate">{ms.title}</span>
+                          {ms.dueDate && (
+                            <span className="font-mono text-[10px] text-[var(--ink-muted)] shrink-0">
+                              ({ms.dueDate})
+                            </span>
+                          )}
                         </span>
                         <button
                           type="button"
@@ -236,7 +304,7 @@ export const CalibrationReviewView: React.FC<CalibrationReviewViewProps> = ({
         )}
       </section>
 
-      {/* Proposed Habits */}
+      {/* Proposed Habits (Editable Target, Unit & Frequency) */}
       <section className="space-y-2.5">
         <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.12em] text-[var(--ink-muted)]">
           <Repeat className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
@@ -251,14 +319,14 @@ export const CalibrationReviewView: React.FC<CalibrationReviewViewProps> = ({
             {plan.habits.map((habit, idx) => (
               <div
                 key={`hab-${idx}`}
-                className="p-3.5 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] space-y-1.5"
+                className="p-3.5 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] space-y-2.5"
               >
                 <div className="flex items-start gap-2">
                   <input
                     type="text"
                     aria-label={`Habit ${idx + 1} title`}
                     value={habit.title}
-                    onChange={(e) => updateHabitTitle(idx, e.target.value)}
+                    onChange={(e) => updateHabitField(idx, 'title', e.target.value)}
                     className="flex-1 bg-transparent border-b border-transparent focus:border-[var(--accent-primary)] focus:outline-none text-sm font-semibold text-[var(--ink-primary)] py-0.5"
                   />
                   <button
@@ -271,21 +339,76 @@ export const CalibrationReviewView: React.FC<CalibrationReviewViewProps> = ({
                   </button>
                 </div>
                 <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{habit.description}</p>
-                <p className="text-[11px] font-mono text-[var(--ink-muted)]">
-                  {habit.frequencyType.replace('_', ' ')} · {habit.targetValue} {habit.unit}
-                  {habit.preferredTime ? ` · ${habit.preferredTime}` : ''}
-                </p>
+                {habit.rationale && (
+                  <p className="text-[11px] text-[var(--ink-secondary)] px-2 py-1.5 chamfer-xs bg-[var(--surface-elevated)] border-l-2 border-[var(--accent-primary)]">
+                    <span className="font-mono text-[10px] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)] mr-1">
+                      Why:
+                    </span>
+                    {habit.rationale}
+                  </p>
+                )}
+
+                {/* Editable Target, Unit & Frequency */}
+                <div className="grid grid-cols-3 gap-1.5 pt-1 border-t border-[var(--border-subtle)]">
+                  <label className="space-y-0.5">
+                    <span className="block text-[10px] font-mono text-[var(--ink-muted)]">Target</span>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0.1"
+                      max="1000"
+                      aria-label={`Habit ${idx + 1} target`}
+                      value={habit.targetValue}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        if (Number.isFinite(val) && val > 0 && val <= 1000) {
+                          updateHabitField(idx, 'targetValue', val);
+                        }
+                      }}
+                      className="w-full chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2 py-1 text-xs font-mono tabular-nums text-[var(--ink-primary)]"
+                    />
+                  </label>
+                  <label className="space-y-0.5">
+                    <span className="block text-[10px] font-mono text-[var(--ink-muted)]">Unit</span>
+                    <input
+                      type="text"
+                      aria-label={`Habit ${idx + 1} unit`}
+                      value={habit.unit}
+                      onChange={(e) => updateHabitField(idx, 'unit', e.target.value)}
+                      className="w-full chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2 py-1 text-xs font-mono text-[var(--ink-primary)]"
+                    />
+                  </label>
+                  <label className="space-y-0.5">
+                    <span className="block text-[10px] font-mono text-[var(--ink-muted)]">Cadence</span>
+                    <select
+                      aria-label={`Habit ${idx + 1} frequency`}
+                      value={habit.frequencyType}
+                      onChange={(e) =>
+                        updateHabitField(
+                          idx,
+                          'frequencyType',
+                          e.target.value as CalibrationResult['habits'][number]['frequencyType'],
+                        )
+                      }
+                      className="w-full chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-1.5 py-1 text-xs text-[var(--ink-primary)]"
+                    >
+                      <option value="daily">Daily</option>
+                      <option value="weekdays">Weekdays</option>
+                      <option value="weekly_target">Weekly</option>
+                    </select>
+                  </label>
+                </div>
               </div>
             ))}
           </div>
         )}
       </section>
 
-      {/* Proposed Initial Daily Plan */}
+      {/* Proposed Initial Daily Plan / Routines */}
       <section className="space-y-2.5">
         <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.12em] text-[var(--ink-muted)]">
           <Calendar className="w-3.5 h-3.5 text-[var(--highlight-primary)]" />
-          <span>Initial Daily Plan ({plan.initialPlans.length})</span>
+          <span>Suggested Routines &amp; Initial Priorities ({plan.initialPlans.length})</span>
         </div>
         {plan.initialPlans.length === 0 ? (
           <p className="text-xs text-[var(--ink-muted)] p-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
@@ -296,34 +419,85 @@ export const CalibrationReviewView: React.FC<CalibrationReviewViewProps> = ({
             {plan.initialPlans.map((item, idx) => (
               <div
                 key={`plan-${idx}`}
-                className="p-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] flex items-center justify-between gap-3"
+                className="p-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] space-y-2"
               >
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <input
-                    type="text"
-                    aria-label={`Plan item ${idx + 1} title`}
-                    value={item.title}
-                    onChange={(e) => updatePlanItemTitle(idx, e.target.value)}
-                    className="w-full bg-transparent border-b border-transparent focus:border-[var(--accent-primary)] focus:outline-none text-sm font-medium text-[var(--ink-primary)]"
-                  />
-                  <p className="text-[11px] font-mono text-[var(--ink-muted)]">
-                    {item.block} · {item.estimatedMinutes}m · {item.priority} priority
-                    {item.recurrence !== 'none' ? ` · ${item.recurrence}` : ''}
-                  </p>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <input
+                      type="text"
+                      aria-label={`Plan item ${idx + 1} title`}
+                      value={item.title}
+                      onChange={(e) => updatePlanItemField(idx, 'title', e.target.value)}
+                      className="w-full bg-transparent border-b border-transparent focus:border-[var(--accent-primary)] focus:outline-none text-sm font-medium text-[var(--ink-primary)]"
+                    />
+                    {item.rationale && (
+                      <p className="text-[11px] text-[var(--ink-secondary)]">
+                        <span className="font-mono uppercase text-[var(--highlight-primary)] mr-1">Why:</span>
+                        {item.rationale}
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => removePlanItem(idx)}
+                    aria-label={`Remove plan ${item.title}`}
+                    className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => removePlanItem(idx)}
-                  aria-label={`Remove plan ${item.title}`}
-                  className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer shrink-0"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+
+                <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[var(--border-subtle)] text-xs">
+                  <select
+                    aria-label={`Plan item ${idx + 1} block`}
+                    value={item.block}
+                    onChange={(e) => updatePlanItemField(idx, 'block', e.target.value as DayBlock)}
+                    className="chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2 py-1 text-xs text-[var(--ink-primary)]"
+                  >
+                    <option value="morning">Morning</option>
+                    <option value="afternoon">Afternoon</option>
+                    <option value="evening">Evening</option>
+                  </select>
+                  <label className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--ink-muted)]">
+                    <Clock className="w-3 h-3" />
+                    <input
+                      type="number"
+                      min={5}
+                      max={240}
+                      aria-label={`Plan item ${idx + 1} minutes`}
+                      value={item.estimatedMinutes}
+                      onChange={(e) => {
+                        const val = Math.max(5, Math.min(240, Number(e.target.value) || 15));
+                        updatePlanItemField(idx, 'estimatedMinutes', val);
+                      }}
+                      className="w-14 chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-1.5 py-0.5 text-xs font-mono tabular-nums text-[var(--ink-primary)]"
+                    />
+                    min
+                  </label>
+                  <span className="font-mono text-[11px] text-[var(--ink-muted)]">
+                    · {item.priority} priority{item.recurrence !== 'none' ? ` · ${item.recurrence}` : ''}
+                  </span>
+                </div>
               </div>
             ))}
           </div>
         )}
       </section>
+
+      {/* Recommendations from AI Coach */}
+      {plan.recommendations.length > 0 && (
+        <section className="p-4 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] space-y-2">
+          <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+            <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+            <span>Starting Strategy Notes</span>
+          </div>
+          <ul className="space-y-1 text-xs text-[var(--ink-secondary)]">
+            {plan.recommendations.map((rec, idx) => (
+              <li key={idx}>• {rec}</li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* Focus Preferences & Selected Modules */}
       <div className="grid sm:grid-cols-2 gap-4">

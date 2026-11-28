@@ -3,10 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Archive,
   ArrowLeft,
-  Check,
   Edit3,
   Flame,
-  Minus,
   Pause,
   Play,
   Plus,
@@ -15,9 +13,17 @@ import {
   Trash2,
 } from 'lucide-react';
 import { addDays, formatShortDate, toDateKey } from '../../domain/dates';
+import {
+  formatHabitNumber,
+  formatHabitProgressLabel,
+  HABIT_UNIT_PRESETS,
+  supportsDecimalProgress,
+  validateAndParseHabitInput,
+} from '../../domain/habitProgress';
 import { buildHabitHeatmap, calculateHabitStats } from '../../domain/habits';
 import { HabitCreateSchema } from '../../domain/schemas';
 import type { Habit, HabitFrequencyType } from '../../domain/types';
+import { HabitProgressControl } from '../components/HabitProgressControl';
 import { useApp } from '../context/AppContext';
 import {
   Button,
@@ -123,6 +129,11 @@ export const HabitsPage: React.FC = () => {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    const numericTarget = Number(targetValue);
+    if (!Number.isFinite(numericTarget) || numericTarget <= 0) {
+      setFormError('Daily target must be a positive number (e.g., 1, 30, or 2.5).');
+      return;
+    }
     const parsed = HabitCreateSchema.safeParse({
       name,
       description,
@@ -133,7 +144,7 @@ export const HabitsPage: React.FC = () => {
       selectedWeekdays,
       weeklyTarget: Number(weeklyTarget) || 4,
       customIntervalDays: frequencyType === 'custom' ? Number(customIntervalDays) || 2 : undefined,
-      targetValue: Number(targetValue) || 1,
+      targetValue: Math.round(numericTarget * 100) / 100,
       unit,
       startDate,
       endDate: endDate || undefined,
@@ -217,10 +228,10 @@ export const HabitsPage: React.FC = () => {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
+        <div className="grid grid-cols-1 xl:grid-cols-2 items-start gap-3.5">
           {filteredHabits.map((habit) => {
             const stats = calculateHabitStats(habit, data.habitLogs, today);
-            const pct = Math.min(100, Math.round((stats.todayValue / Math.max(1, habit.targetValue)) * 100));
+            const pct = Math.min(100, Math.round((stats.todayValue / Math.max(0.01, habit.targetValue)) * 100));
             return (
               <ChamferPanel
                 as="article"
@@ -231,124 +242,96 @@ export const HabitsPage: React.FC = () => {
                 interactive
                 className="p-4 flex flex-col justify-between gap-3"
               >
-                <div className="flex items-start gap-4 min-w-0 flex-1">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      logHabitProgress(habit, today, stats.todayCompleted ? 0 : habit.targetValue)
-                    }
-                    aria-label={`${stats.todayCompleted ? 'Undo completion for' : 'Complete'} ${habit.name}`}
-                    className={`w-11 h-11 chamfer-xs flex items-center justify-center shrink-0 transition-all cursor-pointer active:scale-95 ${
-                      stats.todayCompleted
-                        ? 'text-[#020810]'
-                        : 'border border-[var(--border-strong)] bg-[var(--surface-canvas)] text-transparent hover:border-[var(--accent-primary)]'
-                    }`}
-                    style={stats.todayCompleted ? { backgroundColor: habit.color } : undefined}
-                  >
-                    <Check className="w-5 h-5" />
-                  </button>
+                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5 min-w-0">
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
+                    <ProgressRing percent={pct} size={44} strokeWidth={3.5} color={habit.color} />
 
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-baseline gap-2.5">
-                      <Link
-                        to={`/habits/${habit.id}`}
-                        className="font-display text-base font-semibold text-[var(--ink-primary)] hover:text-[var(--accent-primary)] transition-colors"
-                      >
-                        {habit.name}
-                      </Link>
-                      <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--ink-muted)]">
-                        {habit.category} · {habit.frequencyType.replace('_', ' ')}
-                        {habit.paused ? ' · Paused' : ''}
-                      </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-baseline gap-2">
+                        <Link
+                          to={`/habits/${habit.id}`}
+                          className="font-display text-base font-semibold text-[var(--ink-primary)] hover:text-[var(--accent-primary)] transition-colors"
+                        >
+                          {habit.name}
+                        </Link>
+                        <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--ink-muted)]">
+                          {habit.category} · {habit.frequencyType.replace('_', ' ')}
+                          {habit.paused ? ' · Paused' : ''}
+                        </span>
+                      </div>
+                      {habit.description && (
+                        <p className="text-xs text-[var(--ink-secondary)] mt-1">{habit.description}</p>
+                      )}
+                      <div className="mt-2 flex flex-wrap items-center gap-3.5 text-xs font-mono tabular-nums text-[var(--ink-secondary)]">
+                        <span>
+                          Streak: <strong className="text-[var(--ink-primary)]">{stats.currentStreak}</strong> {stats.streakUnit}
+                        </span>
+                        <span>
+                          Best: <strong className="text-[var(--ink-primary)]">{stats.bestStreak}</strong>
+                        </span>
+                        <span>
+                          30d: <strong className="text-[var(--ink-primary)]">{stats.completionRate30d}%</strong>
+                        </span>
+                        <span>
+                          7d: <strong className="text-[var(--ink-primary)]">{stats.completedLast7d}/{stats.scheduledLast7d}</strong>
+                        </span>
+                      </div>
                     </div>
-                    {habit.description && (
-                      <p className="text-xs text-[var(--ink-secondary)] mt-1">{habit.description}</p>
-                    )}
-                    <div className="mt-2.5 flex flex-wrap items-center gap-4 text-xs font-mono tabular-nums text-[var(--ink-secondary)]">
-                      <span>
-                        Streak: <strong className="text-[var(--ink-primary)]">{stats.currentStreak}</strong> {stats.streakUnit}
-                      </span>
-                      <span>
-                        Best: <strong className="text-[var(--ink-primary)]">{stats.bestStreak}</strong>
-                      </span>
-                      <span>
-                        30d Rate: <strong className="text-[var(--ink-primary)]">{stats.completionRate30d}%</strong>
-                      </span>
-                      <span>
-                        7d: <strong className="text-[var(--ink-primary)]">{stats.completedLast7d}/{stats.scheduledLast7d}</strong>
-                      </span>
-                    </div>
+                  </div>
+
+                  {/* Secondary Card Management Actions */}
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    <Link
+                      to={`/habits/${habit.id}`}
+                      className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline px-2 py-1.5"
+                    >
+                      History
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => openEdit(habit)}
+                      aria-label={`Edit ${habit.name}`}
+                      className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => saveHabit({ ...habit, paused: !habit.paused, updatedAt: new Date().toISOString() })}
+                      aria-label={habit.paused ? `Resume ${habit.name}` : `Pause ${habit.name}`}
+                      className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+                    >
+                      {habit.paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => saveHabit({ ...habit, archived: !habit.archived, updatedAt: new Date().toISOString() })}
+                      aria-label={habit.archived ? `Restore ${habit.name}` : `Archive ${habit.name}`}
+                      className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+                    >
+                      {habit.archived ? <RotateCcw className="w-3.5 h-3.5" /> : <Archive className="w-3.5 h-3.5" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteHabit(habit.id)}
+                      aria-label={`Delete ${habit.name}`}
+                      className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 </div>
 
-                {/* Partial Progress Stepper + Actions */}
-                <div className="flex flex-wrap items-center gap-3 shrink-0">
-                  {habit.targetValue > 1 && !habit.archived && (
-                    <div className="inline-flex items-center gap-1.5 chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2 py-1">
-                      <button
-                        type="button"
-                        aria-label={`Decrease progress for ${habit.name}`}
-                        onClick={() => logHabitProgress(habit, today, Math.max(0, stats.todayValue - 1))}
-                        className="p-1.5 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
-                      >
-                        <Minus className="w-3.5 h-3.5" />
-                      </button>
-                      <span className="text-xs font-mono tabular-nums px-1.5">
-                        {stats.todayValue}/{habit.targetValue} {habit.unit}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={`Increase progress for ${habit.name}`}
-                        onClick={() => logHabitProgress(habit, today, stats.todayValue + 1)}
-                        className="p-1.5 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  )}
-
-                  <ProgressRing percent={pct} size={44} strokeWidth={3.5} color={habit.color} />
-
-                  <Link
-                    to={`/habits/${habit.id}`}
-                    className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline px-2 py-1"
-                  >
-                    Matrix
-                  </Link>
-
-                  <button
-                    type="button"
-                    onClick={() => openEdit(habit)}
-                    aria-label={`Edit ${habit.name}`}
-                    className="p-2 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
-                  >
-                    <Edit3 className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => saveHabit({ ...habit, paused: !habit.paused, updatedAt: new Date().toISOString() })}
-                    aria-label={habit.paused ? `Resume ${habit.name}` : `Pause ${habit.name}`}
-                    className="p-2 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
-                  >
-                    {habit.paused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => saveHabit({ ...habit, archived: !habit.archived, updatedAt: new Date().toISOString() })}
-                    aria-label={habit.archived ? `Restore ${habit.name}` : `Archive ${habit.name}`}
-                    className="p-2 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
-                  >
-                    {habit.archived ? <RotateCcw className="w-4 h-4" /> : <Archive className="w-4 h-4" />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => deleteHabit(habit.id)}
-                    aria-label={`Delete ${habit.name}`}
-                    className="p-2 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
+                {/* Fast Quantitative / Duration / Binary Progress Control */}
+                {!habit.archived && (
+                  <HabitProgressControl
+                    habit={habit}
+                    currentValue={stats.todayValue}
+                    completed={stats.todayCompleted}
+                    onCommitValue={(nextVal) => logHabitProgress(habit, today, nextVal)}
+                    variant="full"
+                  />
+                )}
               </ChamferPanel>
             );
           })}
@@ -435,9 +418,52 @@ export const HabitsPage: React.FC = () => {
             />
           )}
 
+          <div className="space-y-2">
+            <p className="text-xs font-mono uppercase tracking-[0.08em] text-[var(--ink-secondary)]">
+              Tracking Unit Presets
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {HABIT_UNIT_PRESETS.map((preset) => {
+                const selected = unit.trim().toLowerCase() === preset.unit;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      setUnit(preset.unit);
+                      if (!editing) {
+                        setTargetValue(String(preset.defaultTarget));
+                      }
+                    }}
+                    className={`px-2.5 py-1 text-xs font-mono chamfer-xs border transition-colors cursor-pointer ${
+                      selected
+                        ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--ink-primary)] font-semibold'
+                        : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="grid sm:grid-cols-3 gap-3">
-            <Input label="Daily target" type="number" min={1} value={targetValue} onChange={(e) => setTargetValue(e.target.value)} />
-            <Input label="Unit" placeholder="pages / min / session" value={unit} onChange={(e) => setUnit(e.target.value)} />
+            <Input
+              label="Daily target"
+              type="number"
+              inputMode="decimal"
+              step="any"
+              min="0.1"
+              value={targetValue}
+              onChange={(e) => setTargetValue(e.target.value)}
+            />
+            <Input
+              label="Unit"
+              placeholder="minutes / pages / liters / session"
+              value={unit}
+              onChange={(e) => setUnit(e.target.value)}
+            />
             <Input label="Reminder (optional)" type="time" value={reminderTime} onChange={(e) => setReminderTime(e.target.value)} />
           </div>
 
@@ -485,6 +511,8 @@ export const HabitDetailPage: React.FC = () => {
   const { data, logHabitProgress, useStreakShield } = useApp();
   const [noteInput, setNoteInput] = useState('');
   const [selectedCellDate, setSelectedCellDate] = useState(toDateKey());
+  const [selectedDateAmount, setSelectedDateAmount] = useState('');
+  const [selectedDateError, setSelectedDateError] = useState<string | null>(null);
 
   if (!data) return null;
   const habit = data.habits.find((h) => h.id === id);
@@ -506,14 +534,36 @@ export const HabitDetailPage: React.FC = () => {
     .filter((l) => l.habitId === habit.id)
     .sort((a, b) => b.date.localeCompare(a.date));
 
+  const selectedLog = logs.find((l) => l.date === selectedCellDate);
+  const allowDecimals = supportsDecimalProgress(habit);
+
   const yesterday = addDays(today, -1);
   const yesterdayLog = logs.find((l) => l.date === yesterday);
   const canShieldYesterday = !yesterdayLog?.completed && !yesterdayLog?.shieldUsed && data.profile.streakShields > 0;
 
-  const handleSaveNote = async (e: React.FormEvent) => {
+  const handleSelectMatrixDate = (date: string) => {
+    setSelectedCellDate(date);
+    const existing = logs.find((l) => l.date === date);
+    setSelectedDateAmount(existing ? formatHabitNumber(existing.value) : '');
+    setNoteInput(existing?.note ?? '');
+    setSelectedDateError(null);
+  };
+
+  const handleSaveSelectedDate = async (e: React.FormEvent) => {
     e.preventDefault();
-    const existing = logs.find((l) => l.date === selectedCellDate);
-    await logHabitProgress(habit, selectedCellDate, existing?.value ?? habit.targetValue, noteInput.trim());
+    const raw = selectedDateAmount.trim();
+    let numericVal = selectedLog?.value ?? habit.targetValue;
+    if (raw !== '') {
+      const parsed = validateAndParseHabitInput(raw, habit);
+      if (!parsed.ok || parsed.value === undefined) {
+        setSelectedDateError(parsed.error ?? 'Enter a valid numeric amount.');
+        return;
+      }
+      numericVal = parsed.value;
+    }
+    setSelectedDateError(null);
+    await logHabitProgress(habit, selectedCellDate, numericVal, noteInput.trim() || undefined);
+    setSelectedDateAmount('');
     setNoteInput('');
   };
 
@@ -527,25 +577,31 @@ export const HabitDetailPage: React.FC = () => {
         <PageHeader
           kicker={`${habit.category} · ${habit.frequencyType.replace('_', ' ')}`}
           title={habit.name}
-          subtitle={habit.description || `Target: ${habit.targetValue} ${habit.unit}`}
+          subtitle={habit.description || `Target: ${formatHabitNumber(habit.targetValue)} ${habit.unit}`}
           actions={
-            <>
-              {canShieldYesterday && (
-                <Button variant="secondary" onClick={() => useStreakShield(habit.id, yesterday)}>
-                  <Shield className="w-4 h-4" />
-                  Shield Yesterday ({data.profile.streakShields} left)
-                </Button>
-              )}
-              <Button
-                onClick={() => logHabitProgress(habit, today, stats.todayCompleted ? 0 : habit.targetValue)}
-              >
-                <Check className="w-4 h-4" />
-                {stats.todayCompleted ? 'Undo Today' : 'Complete Today'}
+            canShieldYesterday ? (
+              <Button variant="secondary" onClick={() => useStreakShield(habit.id, yesterday)}>
+                <Shield className="w-4 h-4" />
+                Shield Yesterday ({data.profile.streakShields} left)
               </Button>
-            </>
+            ) : undefined
           }
         />
       </div>
+
+      {/* Fast Today Progress Input */}
+      <ChamferPanel chamfer="md" accentTop accentColor={habit.color} className="p-5 space-y-2">
+        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+          Log Today&apos;s Progress ({formatShortDate(today)})
+        </p>
+        <HabitProgressControl
+          habit={habit}
+          currentValue={stats.todayValue}
+          completed={stats.todayCompleted}
+          onCommitValue={(nextVal) => logHabitProgress(habit, today, nextVal)}
+          variant="full"
+        />
+      </ChamferPanel>
 
       {/* Key Metrics */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -560,7 +616,7 @@ export const HabitDetailPage: React.FC = () => {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <SectionHeader
             title="91-Day Consistency Matrix"
-            subtitle="Click any day to log progress or attach a note without rewriting unrelated history."
+            subtitle="Click any day to record an exact amount or attach a note without rewriting unrelated history."
           />
           <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase text-[var(--ink-muted)] mb-4">
             <span>Less</span>
@@ -595,8 +651,8 @@ export const HabitDetailPage: React.FC = () => {
               <button
                 key={cell.date}
                 type="button"
-                onClick={() => setSelectedCellDate(cell.date)}
-                title={`${cell.date}: ${cell.value}/${habit.targetValue} ${habit.unit}${cell.shieldUsed ? ' (Shielded)' : ''}`}
+                onClick={() => handleSelectMatrixDate(cell.date)}
+                title={`${cell.date}: ${formatHabitProgressLabel(cell.value, habit.targetValue, habit.unit)}${cell.shieldUsed ? ' (Shielded)' : ''}`}
                 aria-label={`${cell.date} ${cell.completed ? 'completed' : 'not completed'}`}
                 className={`h-6 w-full min-w-[16px] border transition-transform cursor-pointer ${
                   isSelected
@@ -614,16 +670,40 @@ export const HabitDetailPage: React.FC = () => {
           })}
         </div>
 
-        <form onSubmit={handleSaveNote} className="flex flex-col sm:flex-row gap-3 pt-3 border-t border-[var(--border-subtle)]">
-          <div className="flex-1">
-            <Input
-              aria-label="Note for selected date"
-              placeholder={`Log or add note for ${formatShortDate(selectedCellDate)}...`}
-              value={noteInput}
-              onChange={(e) => setNoteInput(e.target.value)}
-            />
+        <form onSubmit={handleSaveSelectedDate} className="space-y-2.5 pt-3 border-t border-[var(--border-subtle)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-mono uppercase tracking-[0.08em] text-[var(--ink-secondary)]">
+              Selected: <strong className="text-[var(--ink-primary)]">{formatShortDate(selectedCellDate)}</strong>
+              {selectedLog ? ` · Recorded: ${formatHabitProgressLabel(selectedLog.value, habit.targetValue, habit.unit)}` : ' · No entry yet'}
+            </span>
           </div>
-          <Button type="submit">Log {formatShortDate(selectedCellDate)}</Button>
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            <div className="sm:w-44">
+              <Input
+                type="number"
+                inputMode={allowDecimals ? 'decimal' : 'numeric'}
+                step={allowDecimals ? 'any' : '1'}
+                min="0"
+                aria-label={`Amount in ${habit.unit} for ${selectedCellDate}`}
+                placeholder={`Amount (${formatHabitNumber(habit.targetValue)} ${habit.unit})`}
+                value={selectedDateAmount}
+                onChange={(e) => {
+                  setSelectedDateAmount(e.target.value);
+                  setSelectedDateError(null);
+                }}
+              />
+            </div>
+            <div className="flex-1">
+              <Input
+                aria-label="Note for selected date"
+                placeholder={`Optional note for ${formatShortDate(selectedCellDate)}...`}
+                value={noteInput}
+                onChange={(e) => setNoteInput(e.target.value)}
+              />
+            </div>
+            <Button type="submit">Save {formatShortDate(selectedCellDate)}</Button>
+          </div>
+          {selectedDateError && <p className="text-xs text-[var(--state-danger)]">{selectedDateError}</p>}
         </form>
       </ChamferPanel>
 
@@ -644,7 +724,7 @@ export const HabitDetailPage: React.FC = () => {
                   {l.note && <p className="text-xs text-[var(--ink-secondary)] mt-0.5">{l.note}</p>}
                 </div>
                 <span className="font-mono tabular-nums text-xs text-[var(--ink-secondary)]">
-                  {l.value}/{habit.targetValue} {habit.unit}
+                  {formatHabitProgressLabel(l.value, habit.targetValue, habit.unit)}
                 </span>
               </li>
             ))}

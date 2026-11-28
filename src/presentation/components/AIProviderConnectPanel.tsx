@@ -1,15 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
+  ArrowRight,
+  Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Copy,
   ExternalLink,
   Eye,
   EyeOff,
+  KeyRound,
   MousePointerClick,
   Radio,
   RefreshCw,
+  ShieldCheck,
   Sliders,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
 import { GOOGLE_AI_STUDIO_API_KEY_URL } from '../../config/aiGovernanceConfig';
@@ -26,6 +33,7 @@ import { playInterfaceSound } from '../design-system/sound';
 export interface AIProviderConnectPanelProps {
   mode: 'onboarding' | 'settings';
   onConnectionStatusChange?: (status: AIHealthStatus | null) => void;
+  onContinue?: () => void;
 }
 
 const AIStudioCopyGuide: React.FC = () => {
@@ -35,7 +43,7 @@ const AIStudioCopyGuide: React.FC = () => {
         <div className="flex items-center gap-2">
           <MousePointerClick className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
           <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
-            What to Click in Google AI Studio
+            Where to Click in Google AI Studio
           </span>
         </div>
         <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
@@ -53,22 +61,17 @@ const AIStudioCopyGuide: React.FC = () => {
           draggable={false}
         />
 
-        {/* Subtle Tactical Dimming Mask on Right Non-Target Icons */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-y-0 right-0 w-[72%] bg-gradient-to-l from-black/45 via-black/25 to-transparent transition-opacity duration-200 group-hover:opacity-75"
         />
 
-        {/* Animated Target Reticle Locked Directly Onto the Copy Icon (14.75%, 51.8%) */}
+        {/* Animated Target Reticle Locked Onto the Copy Icon */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute left-[14.75%] top-[51.8%] -translate-x-1/2 -translate-y-1/2 h-[70%] aspect-square flex items-center justify-center"
         >
-          {/* Expanding Sonar Pulse */}
-          <span
-            className="absolute inset-0 rounded-full border-2 border-[var(--accent-primary)] sigil-ripple [animation-duration:2.4s]"
-          />
-          {/* Rotating Dashed Precision Ring */}
+          <span className="absolute inset-0 rounded-full border-2 border-[var(--accent-primary)] sigil-ripple [animation-duration:2.4s]" />
           <svg
             viewBox="0 0 100 100"
             className="absolute -inset-1.5 w-[calc(100%+12px)] h-[calc(100%+12px)] sigil-spin-cw [animation-duration:16s]"
@@ -84,11 +87,9 @@ const AIStudioCopyGuide: React.FC = () => {
               opacity="0.85"
             />
           </svg>
-          {/* Crisp Illuminated Lock Ring */}
           <span className="absolute inset-0 rounded-full border-2 border-[var(--accent-primary)] shadow-[0_0_18px_var(--accent-glow)]" />
         </div>
 
-        {/* Crisp Callout Connector Tag Inside Frame */}
         <div
           aria-hidden="true"
           className="pointer-events-none hidden sm:flex items-center gap-1.5 absolute left-[24%] top-1/2 -translate-y-1/2"
@@ -101,17 +102,52 @@ const AIStudioCopyGuide: React.FC = () => {
       </div>
 
       <p className="text-[11px] text-[var(--ink-muted)] leading-relaxed">
-        In your Google AI Studio API Keys list, click the{' '}
-        <span className="font-medium text-[var(--ink-primary)]">first icon on the left (Copy)</span> to copy your key,
-        then paste it below.
+        Click <span className="font-medium text-[var(--ink-primary)]">Create API key</span> if you do not have one yet,
+        then click the <span className="font-medium text-[var(--ink-primary)]">Copy icon on the left</span> and paste it in Step 2 below.
       </p>
     </div>
   );
 };
 
+interface StepBadgeProps {
+  step: number;
+  done: boolean;
+  active: boolean;
+}
+
+const StepBadge: React.FC<StepBadgeProps> = ({ step, done, active }) => (
+  <span
+    className={`w-7 h-7 chamfer-xs flex items-center justify-center font-mono text-xs font-bold shrink-0 transition-colors ${
+      done
+        ? 'bg-[var(--signal-emerald)] text-[#020810]'
+        : active
+          ? 'bg-[var(--accent-primary)] text-[var(--accent-ink)]'
+          : 'border border-[var(--border-strong)] bg-[var(--surface-elevated)] text-[var(--ink-muted)]'
+    }`}
+  >
+    {done ? <Check className="w-4 h-4" /> : step}
+  </span>
+);
+
+function getActionableConnectionHint(message: string, provider: AIProviderType): string {
+  const lower = message.toLowerCase();
+  if (lower.includes('auth') || lower.includes('invalid') || lower.includes('401') || lower.includes('403') || lower.includes('api key')) {
+    return provider === 'gemini'
+      ? 'Make sure you copied the full Gemini API key (starts with "AIza") without extra spaces, or create a new key in Google AI Studio.'
+      : 'Verify your API key and HTTPS endpoint URL, then re-test the connection.';
+  }
+  if (lower.includes('quota') || lower.includes('429') || lower.includes('rate')) {
+    return 'This key reached its current rate or daily quota limit. Wait a minute or switch to another key.';
+  }
+  if (lower.includes('network') || lower.includes('timeout') || lower.includes('fetch') || lower.includes('unavailable')) {
+    return 'Check your internet connection and retry in a few seconds.';
+  }
+  return 'Double-check your key in Step 2 and click Test Connection again.';
+}
+
 /**
- * Reusable AI Provider connection panel used in both Onboarding Stage B ("Connect Your AI")
- * and the Settings `/ai-setup` page.
+ * Step-by-step visual AI Provider connection panel used in both Onboarding Stage B
+ * ("API Key Setup") and Settings (`/ai-setup`).
  *
  * Security invariant:
  * - API keys live only in ephemeral React input state and are cleared immediately after saving
@@ -121,6 +157,7 @@ const AIStudioCopyGuide: React.FC = () => {
 export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
   mode,
   onConnectionStatusChange,
+  onContinue,
 }) => {
   const { services, pushToast } = useApp();
 
@@ -131,6 +168,8 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
   // Ephemeral input fields — never stored in IndexedDB or localStorage
   const [geminiKeyInput, setGeminiKeyInput] = useState('');
   const [showGeminiKey, setShowGeminiKey] = useState(false);
+  const [openedStudio, setOpenedStudio] = useState(false);
+  const [showCopyGuide, setShowCopyGuide] = useState(false);
 
   const [customBaseUrl, setCustomBaseUrl] = useState('');
   const [customKeyInput, setCustomKeyInput] = useState('');
@@ -195,12 +234,13 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
     setFormError(null);
     setSaving(true);
     try {
+      const cleanedKey = geminiKeyInput.trim();
       const updated = await services.aiService.saveConfig({
         provider: 'gemini',
-        geminiApiKey: geminiKeyInput.trim() || undefined,
+        geminiApiKey: cleanedKey || undefined,
       });
       setConfig(updated);
-      if (geminiKeyInput.trim()) {
+      if (cleanedKey) {
         setGeminiKeyInput('');
         setShowGeminiKey(false);
       }
@@ -305,6 +345,15 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
 
   const handleTestConnection = async () => {
     setFormError(null);
+
+    if (provider === 'gemini') {
+      const cleaned = geminiKeyInput.trim();
+      if (!cleaned && !config?.gemini.hasUserKey && !config?.gemini.hasServerDefaultKey) {
+        setFormError('Paste your Gemini API key in Step 2 before testing the connection.');
+        return;
+      }
+    }
+
     setTesting(true);
     try {
       if (provider === 'gemini') {
@@ -374,9 +423,19 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
   const geminiEnvReady = Boolean(config?.gemini.hasServerDefaultKey);
   const customKeyStored = Boolean(config?.custom.hasApiKey);
 
+  const hasTypedGeminiKey = geminiKeyInput.trim().length > 0;
+  const hasGeminiKeyReady = hasTypedGeminiKey || geminiKeyStored || geminiEnvReady;
+  const isConnected = Boolean(connectionStatus?.connected);
+
+  const step1Done = openedStudio || hasGeminiKeyReady || isConnected;
+  const step2Done = hasGeminiKeyReady || isConnected;
+  const step3Done = isConnected;
+
+  const hasWhitespaceWarning = /\s/.test(geminiKeyInput.trim());
+
   return (
-    <div className="space-y-5">
-      {/* Settings Mode: Side-by-side provider selector */}
+    <div className="space-y-4">
+      {/* Settings Mode: Provider Selector */}
       {mode === 'settings' && (
         <div role="radiogroup" aria-label="AI Provider" className="grid sm:grid-cols-2 gap-3">
           <button
@@ -392,12 +451,12 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
           >
             <div className="flex items-center justify-between gap-2">
               <span className="font-display text-sm font-semibold text-[var(--ink-primary)]">
-                Google Gemini (Default)
+                Google Gemini (Recommended)
               </span>
               {provider === 'gemini' && <CheckCircle2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />}
             </div>
-            <p className="text-xs text-[var(--ink-secondary)] mt-1.5 leading-relaxed">
-              Automatic model routing and built-in quota protection.
+            <p className="text-xs text-[var(--ink-secondary)] mt-1 leading-relaxed">
+              Free tier available via Google AI Studio with automatic model routing.
             </p>
           </button>
 
@@ -418,142 +477,284 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
               </span>
               {provider === 'custom' && <CheckCircle2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />}
             </div>
-            <p className="text-xs text-[var(--ink-secondary)] mt-1.5 leading-relaxed">
+            <p className="text-xs text-[var(--ink-secondary)] mt-1 leading-relaxed">
               Connect any OpenAI-compatible HTTPS endpoint with model discovery.
             </p>
           </button>
         </div>
       )}
 
-      {/* Provider Form */}
       {loadingConfig ? (
         <p className="text-xs font-mono text-[var(--ink-muted)] py-3">Loading provider configuration...</p>
       ) : provider === 'gemini' ? (
-        <div className="space-y-4">
-          {mode === 'onboarding' ? (
-            <div className="p-4 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                    Step 1 · Get Your Key
-                  </p>
+        <div className="space-y-3" data-testid="gemini-setup-stepper">
+          {/* STEP 1: GET GEMINI API KEY */}
+          <div
+            className={`p-4 chamfer-sm border transition-colors space-y-3 ${
+              step1Done
+                ? 'border-[var(--signal-emerald)]/40 bg-[var(--surface-canvas)]'
+                : 'border-[var(--accent-primary)]/50 bg-[var(--surface-canvas)]'
+            }`}
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-3 min-w-0">
+                <StepBadge step={1} done={step1Done} active={!step1Done} />
+                <div className="space-y-0.5 min-w-0">
+                  <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
+                    Get Gemini API Key
+                  </h2>
                   <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-                    Create or copy a free Gemini API key in Google AI Studio, then return here to paste and verify it.
+                    Open Google AI Studio in a new tab, create or copy your API key, then come right back here.
                   </p>
                 </div>
-                <a
-                  href={GOOGLE_AI_STUDIO_API_KEY_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 chamfer-xs border border-[var(--accent-primary)]/60 bg-[var(--accent-soft)] text-xs font-semibold text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors whitespace-nowrap shrink-0"
-                >
-                  Open Google AI Studio
-                  <ExternalLink className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                </a>
               </div>
 
-              <AIStudioCopyGuide />
-            </div>
-          ) : (
-            <div className="p-4 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] space-y-3">
-              <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-                Use your own Gemini API key. Your AI requests use the provider&apos;s available API quota.
-              </p>
-              <AIStudioCopyGuide />
-            </div>
-          )}
-
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <label htmlFor="gemini-api-key-input" className="text-xs font-medium text-[var(--ink-secondary)]">
-                Gemini API Key
-              </label>
-              {geminiKeyStored ? (
-                <span className="font-mono text-[11px] text-[var(--state-success)]">
-                  Personal key active on server
-                </span>
-              ) : geminiEnvReady ? (
-                <span className="font-mono text-[11px] text-[var(--ink-muted)]">
-                  Server key available (or paste your own)
-                </span>
-              ) : null}
-            </div>
-
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <input
-                  id="gemini-api-key-input"
-                  type={showGeminiKey ? 'text' : 'password'}
-                  value={geminiKeyInput}
-                  onChange={(e) => {
-                    setGeminiKeyInput(e.target.value);
-                    if (connectionStatus?.connected) {
-                      updateConnectionStatus(null);
-                    }
-                  }}
-                  placeholder={
-                    geminiKeyStored
-                      ? 'Saved in server session (enter a new key to replace)'
-                      : 'Paste your Gemini API key (AIza...)'
-                  }
-                  autoComplete="off"
-                  spellCheck={false}
-                  className="w-full chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] pl-3.5 pr-10 py-2.5 text-sm font-mono text-[var(--ink-primary)] placeholder:font-sans placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--accent-primary)] min-h-[42px]"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowGeminiKey((v) => !v)}
-                  aria-label={showGeminiKey ? 'Hide API key' : 'Show API key'}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
-                >
-                  {showGeminiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-              {geminiKeyStored && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleClearKey('gemini')}
-                  aria-label="Clear saved Gemini API key"
-                >
-                  <Trash2 className="w-4 h-4" />
-                  Clear
-                </Button>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            <Button
-              type="button"
-              variant={connectionStatus?.connected ? 'secondary' : 'primary'}
-              onClick={handleTestConnection}
-              disabled={testing || saving}
-            >
-              {testing ? (
-                <RefreshCw className="w-4 h-4 animate-spin" />
-              ) : (
-                <Radio className="w-4 h-4" />
-              )}
-              {testing ? 'Testing Connection...' : 'Test Connection'}
-            </Button>
-
-            {mode === 'settings' && (
               <a
                 href={GOOGLE_AI_STUDIO_API_KEY_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] text-sm font-medium text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors whitespace-nowrap"
+                onClick={() => {
+                  playInterfaceSound('toggle');
+                  setOpenedStudio(true);
+                }}
+                className="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 chamfer-xs bg-[var(--accent-primary)] text-[var(--accent-ink)] text-xs font-semibold hover:opacity-95 transition-opacity whitespace-nowrap shrink-0"
               >
-                Open Google AI Studio
-                <ExternalLink className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                <KeyRound className="w-3.5 h-3.5" />
+                Get Gemini API Key
+                <ExternalLink className="w-3.5 h-3.5" />
               </a>
+            </div>
+
+            {/* Progressive Disclosure for Visual Copy Guide */}
+            <div className="pl-10">
+              <button
+                type="button"
+                onClick={() => setShowCopyGuide((v) => !v)}
+                aria-expanded={showCopyGuide}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer"
+              >
+                {showCopyGuide ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                {showCopyGuide ? 'Hide visual copy guide' : 'Show where to copy your key in Google AI Studio'}
+              </button>
+              {showCopyGuide && <AIStudioCopyGuide />}
+            </div>
+          </div>
+
+          {/* STEP 2: PASTE API KEY */}
+          <div
+            className={`p-4 chamfer-sm border transition-colors space-y-3 ${
+              step2Done && isConnected
+                ? 'border-[var(--signal-emerald)]/40 bg-[var(--surface-canvas)]'
+                : step1Done && !step2Done
+                  ? 'border-[var(--accent-primary)]/50 bg-[var(--surface-canvas)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)]'
+            }`}
+          >
+            <div className="flex items-start gap-3">
+              <StepBadge step={2} done={step2Done} active={step1Done && !step2Done} />
+              <div className="flex-1 min-w-0 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label htmlFor="gemini-api-key-input" className="font-display text-sm font-semibold text-[var(--ink-primary)]">
+                    Paste API Key
+                  </label>
+                  {geminiKeyStored ? (
+                    <span className="font-mono text-[11px] text-[var(--state-success)]">
+                      Key active in server session
+                    </span>
+                  ) : geminiEnvReady ? (
+                    <span className="font-mono text-[11px] text-[var(--ink-muted)]">
+                      Server default ready (or paste yours)
+                    </span>
+                  ) : hasTypedGeminiKey && !hasWhitespaceWarning ? (
+                    <span className="font-mono text-[11px] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                      Ready to test
+                    </span>
+                  ) : null}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <input
+                      id="gemini-api-key-input"
+                      type={showGeminiKey ? 'text' : 'password'}
+                      value={geminiKeyInput}
+                      onChange={(e) => {
+                        setGeminiKeyInput(e.target.value);
+                        setFormError(null);
+                        if (connectionStatus) {
+                          updateConnectionStatus(null);
+                        }
+                      }}
+                      placeholder={
+                        geminiKeyStored
+                          ? 'Saved in server session (paste a new key to replace)'
+                          : 'Paste your Gemini API key (starts with AIza...)'
+                      }
+                      autoComplete="off"
+                      spellCheck={false}
+                      className="w-full chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-elevated)] pl-3.5 pr-10 py-2.5 text-sm font-mono text-[var(--ink-primary)] placeholder:font-sans placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--accent-primary)] min-h-[42px]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowGeminiKey((v) => !v)}
+                      aria-label={showGeminiKey ? 'Hide API key' : 'Show API key'}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+                    >
+                      {showGeminiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                  {geminiKeyStored && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleClearKey('gemini')}
+                      aria-label="Clear saved Gemini API key"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      Clear
+                    </Button>
+                  )}
+                </div>
+
+                {hasWhitespaceWarning ? (
+                  <p className="text-[11px] text-[var(--state-warning)]">
+                    Spaces detected inside the pasted text — make sure only the API key was copied.
+                  </p>
+                ) : (
+                  <p className="text-[11px] text-[var(--ink-muted)] flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+                    Kept in local server memory for this session only — never stored in browser storage.
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* STEP 3: TEST CONNECTION */}
+          <div
+            className={`p-4 chamfer-sm border transition-colors space-y-3 ${
+              isConnected
+                ? 'border-[var(--signal-emerald)]/50 bg-[var(--signal-emerald)]/6'
+                : step2Done
+                  ? 'border-[var(--accent-primary)]/50 bg-[var(--surface-canvas)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)]'
+            }`}
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-3 min-w-0">
+                <StepBadge step={3} done={step3Done} active={step2Done && !step3Done} />
+                <div className="space-y-0.5 min-w-0">
+                  <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
+                    Test Connection
+                  </h2>
+                  <p className="text-xs text-[var(--ink-secondary)]">
+                    {testing
+                      ? 'Checking your key with Google Gemini...'
+                      : isConnected
+                        ? `Verified and ready${connectionStatus?.latencyMs ? ` (${connectionStatus.latencyMs} ms)` : ''}.`
+                        : 'Verify your key works before starting calibration.'}
+                  </p>
+                </div>
+              </div>
+
+              <Button
+                type="button"
+                variant={isConnected ? 'secondary' : 'primary'}
+                onClick={handleTestConnection}
+                disabled={testing || saving}
+                className="shrink-0"
+              >
+                {testing ? (
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                ) : isConnected ? (
+                  <CheckCircle2 className="w-4 h-4 text-[var(--signal-emerald)]" />
+                ) : (
+                  <Radio className="w-4 h-4" />
+                )}
+                {testing ? 'Testing...' : isConnected ? 'Re-test Connection' : 'Test Connection'}
+              </Button>
+            </div>
+
+            {/* Inline Status Feedback */}
+            {(formError || connectionStatus) && (
+              <div
+                role="status"
+                aria-live="polite"
+                data-testid="ai-connection-status"
+                className={`ml-0 sm:ml-10 p-3 chamfer-xs border text-xs flex items-start gap-2.5 ${
+                  formError || (connectionStatus && !connectionStatus.connected)
+                    ? 'border-[var(--state-danger)]/50 bg-[var(--state-danger)]/8 text-[var(--ink-primary)]'
+                    : 'border-[var(--state-success)]/50 bg-[var(--state-success)]/10 text-[var(--ink-primary)]'
+                }`}
+              >
+                {formError || (connectionStatus && !connectionStatus.connected) ? (
+                  <AlertCircle className="w-4 h-4 text-[var(--state-danger)] shrink-0 mt-0.5" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 text-[var(--state-success)] shrink-0 mt-0.5" />
+                )}
+                <div className="space-y-1">
+                  <p className="font-semibold">
+                    {formError
+                      ? 'Connection Check Needed'
+                      : connectionStatus?.connected
+                        ? `Gemini Connected${connectionStatus.latencyMs ? ` · ${connectionStatus.latencyMs} ms` : ''}`
+                        : 'Connection Failed'}
+                  </p>
+                  <p className="text-[var(--ink-secondary)] leading-relaxed">
+                    {formError ?? connectionStatus?.message}
+                  </p>
+                  {(formError || (connectionStatus && !connectionStatus.connected)) && (
+                    <p className="text-[11px] text-[var(--ink-muted)] leading-relaxed">
+                      Tip: {getActionableConnectionHint(formError ?? connectionStatus?.message ?? '', provider)}
+                    </p>
+                  )}
+                </div>
+              </div>
             )}
           </div>
+
+          {/* STEP 4: CONTINUE TO PERSONAL CALIBRATION (Onboarding Mode Only) */}
+          {mode === 'onboarding' && onContinue && (
+            <div
+              className={`p-4 chamfer-sm border transition-colors ${
+                isConnected
+                  ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] opacity-85'
+              }`}
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-3 min-w-0">
+                  <StepBadge step={4} done={false} active={isConnected} />
+                  <div className="space-y-0.5 min-w-0">
+                    <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
+                      Continue to Personal Calibration
+                    </h2>
+                    <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                      {isConnected
+                        ? 'API setup is complete. Next, your AI Coach will learn your goals, schedule, and habits.'
+                        : 'Complete Step 3 to unlock your adaptive Personal Calibration interview.'}
+                    </p>
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  onClick={onContinue}
+                  disabled={!isConnected}
+                  className="shrink-0"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  Continue to Calibration
+                  <ArrowRight className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       ) : (
-        <div className="space-y-4">
+        /* Custom OpenAI-Compatible Provider Path */
+        <div className="space-y-4 p-4 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
           <Input
             id="custom-base-url-input"
             label="Base URL (HTTPS)"
@@ -593,7 +794,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                   }
                   autoComplete="off"
                   spellCheck={false}
-                  className="w-full chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] pl-3.5 pr-10 py-2.5 text-sm font-mono text-[var(--ink-primary)] placeholder:font-sans placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--accent-primary)] min-h-[42px]"
+                  className="w-full chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-elevated)] pl-3.5 pr-10 py-2.5 text-sm font-mono text-[var(--ink-primary)] placeholder:font-sans placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--accent-primary)] min-h-[42px]"
                 />
                 <button
                   type="button"
@@ -648,7 +849,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                 id="custom-model-select"
                 value={selectedCustomModel}
                 onChange={(e) => handleSelectCustomModel(e.target.value)}
-                className="w-full chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-primary)] min-h-[42px]"
+                className="w-full chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-primary)] min-h-[42px]"
               >
                 <option value="">Select a discovered model...</option>
                 {customModels.map((m) => (
@@ -670,58 +871,60 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                   }
                 }}
                 placeholder="Fetch models above or type a model ID (e.g., gpt-4o-mini)"
-                className="w-full chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3.5 py-2.5 text-sm font-mono text-[var(--ink-primary)] placeholder:font-sans placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--accent-primary)] min-h-[42px]"
+                className="w-full chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3.5 py-2.5 text-sm font-mono text-[var(--ink-primary)] placeholder:font-sans placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--accent-primary)] min-h-[42px]"
               />
             )}
           </div>
 
-          <div className="pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <Button
               type="button"
-              variant={connectionStatus?.connected ? 'secondary' : 'primary'}
+              variant={isConnected ? 'secondary' : 'primary'}
               onClick={handleTestConnection}
               disabled={testing || fetchingModels}
             >
-              {testing ? (
-                <RefreshCw className="w-4 h-4 animate-spin" />
-              ) : (
-                <Radio className="w-4 h-4" />
-              )}
+              {testing ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Radio className="w-4 h-4" />}
               {testing ? 'Testing Connection...' : 'Test Connection'}
             </Button>
-          </div>
-        </div>
-      )}
 
-      {/* Unified Connection Status Banner */}
-      {(formError || connectionStatus) && (
-        <div
-          role="status"
-          aria-live="polite"
-          data-testid="ai-connection-status"
-          className={`p-3.5 chamfer-xs border text-xs flex items-start gap-2.5 ${
-            formError || (connectionStatus && !connectionStatus.connected)
-              ? 'border-[var(--state-danger)]/50 bg-[var(--state-danger)]/8 text-[var(--ink-primary)]'
-              : 'border-[var(--state-success)]/50 bg-[var(--state-success)]/8 text-[var(--ink-primary)]'
-          }`}
-        >
-          {formError || (connectionStatus && !connectionStatus.connected) ? (
-            <AlertCircle className="w-4 h-4 text-[var(--state-danger)] shrink-0 mt-0.5" />
-          ) : (
-            <CheckCircle2 className="w-4 h-4 text-[var(--state-success)] shrink-0 mt-0.5" />
-          )}
-          <div className="space-y-0.5">
-            <p className="font-medium">
-              {formError
-                ? 'Configuration Error'
-                : connectionStatus?.connected
-                  ? `Connected${connectionStatus.latencyMs ? ` · ${connectionStatus.latencyMs} ms` : ''}`
-                  : 'Not Connected'}
-            </p>
-            <p className="text-[var(--ink-secondary)] leading-relaxed">
-              {formError ?? connectionStatus?.message}
-            </p>
+            {mode === 'onboarding' && onContinue && (
+              <Button type="button" onClick={onContinue} disabled={!isConnected}>
+                Continue to Calibration
+                <ArrowRight className="w-4 h-4" />
+              </Button>
+            )}
           </div>
+
+          {(formError || connectionStatus) && (
+            <div
+              role="status"
+              aria-live="polite"
+              data-testid="ai-connection-status"
+              className={`p-3 chamfer-xs border text-xs flex items-start gap-2.5 ${
+                formError || (connectionStatus && !connectionStatus.connected)
+                  ? 'border-[var(--state-danger)]/50 bg-[var(--state-danger)]/8 text-[var(--ink-primary)]'
+                  : 'border-[var(--state-success)]/50 bg-[var(--state-success)]/8 text-[var(--ink-primary)]'
+              }`}
+            >
+              {formError || (connectionStatus && !connectionStatus.connected) ? (
+                <AlertCircle className="w-4 h-4 text-[var(--state-danger)] shrink-0 mt-0.5" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4 text-[var(--state-success)] shrink-0 mt-0.5" />
+              )}
+              <div className="space-y-0.5">
+                <p className="font-semibold">
+                  {formError
+                    ? 'Configuration Error'
+                    : connectionStatus?.connected
+                      ? `Connected${connectionStatus.latencyMs ? ` · ${connectionStatus.latencyMs} ms` : ''}`
+                      : 'Not Connected'}
+                </p>
+                <p className="text-[var(--ink-secondary)] leading-relaxed">
+                  {formError ?? connectionStatus?.message}
+                </p>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -731,7 +934,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
           <p className="text-xs text-[var(--ink-muted)]">
             {showCustomPath
               ? 'Using an OpenAI-compatible custom endpoint.'
-              : 'Prefer an OpenAI-compatible provider instead of Gemini?'}
+              : 'Have an OpenAI-compatible endpoint instead of Gemini?'}
           </p>
           <button
             type="button"

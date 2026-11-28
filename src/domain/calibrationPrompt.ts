@@ -1,75 +1,110 @@
-import type { CoachingTone } from './types';
+import type { CalibrationSessionState, CoachingTone } from './types';
 
 /**
  * Centralized, Versioned AI Personal Calibration & Daily Affirmation Prompt Module (L0 Domain).
  *
- * Kept strictly outside UI components so prompts can be audited, versioned,
- * tested, and evolved independently of presentation surfaces.
+ * Defines the 5 core calibration dimensions (Goals, Current Habits, Schedule & Availability,
+ * Constraints, Preferences) + optional areas, deterministic information-sufficiency criteria,
+ * vagueness detection, and grounded workspace synthesis instructions.
  */
 
-export const CALIBRATION_PROMPT_VERSION = '1.0.0';
+export const CALIBRATION_PROMPT_VERSION = '2.0.0';
 
 /**
- * Hidden lightweight metadata marker that the calibration coach may append on its
- * own final line to signal topic progress & readiness cleanly without exposing raw JSON
- * in the visible prose. Stripped cleanly before rendering to the user.
+ * Hidden lightweight metadata marker that the calibration coach appends on its
+ * own final line to signal topic progress, follow-up need & readiness cleanly
+ * without exposing raw JSON in the visible prose. Stripped cleanly before rendering.
  */
 export const CALIBRATION_META_PREFIX = '[[CALIBRATION_META:';
 export const CALIBRATION_META_SUFFIX = ']]';
 
-export type CalibrationTopicId =
-  | 'personal_context'
+export type CanonicalCalibrationTopicId =
   | 'goals'
   | 'habits'
-  | 'daily_planning'
+  | 'schedule_availability'
+  | 'constraints'
+  | 'preferences'
   | 'health_fitness'
-  | 'focus_productivity'
   | 'personal_growth'
   | 'optional_modules';
 
+export type LegacyCalibrationTopicId =
+  | 'personal_context'
+  | 'daily_planning'
+  | 'focus_productivity';
+
+export type CalibrationTopicId = CanonicalCalibrationTopicId | LegacyCalibrationTopicId;
+
 export interface CalibrationTopicDefinition {
-  readonly id: CalibrationTopicId;
+  readonly id: CanonicalCalibrationTopicId;
   readonly label: string;
   readonly shortLabel: string;
   readonly optional: boolean;
   readonly summary: string;
+  readonly whatToCollect: readonly string[];
 }
 
 export const CALIBRATION_TOPICS: readonly CalibrationTopicDefinition[] = [
   {
-    id: 'personal_context',
-    label: 'Personal Context',
-    shortLabel: 'Context',
-    optional: false,
-    summary: 'Current priorities, main constraints, and realistic daily time available.',
-  },
-  {
     id: 'goals',
-    label: 'Goals & Milestones',
+    label: 'Goals & Priorities',
     shortLabel: 'Goals',
     optional: false,
-    summary: 'Short-term and longer-term outcomes that genuinely matter right now.',
+    summary: 'What you want to achieve, why it matters, short/long-term horizons, and how you measure progress.',
+    whatToCollect: [
+      'Concrete outcomes to achieve',
+      'Why these goals matter right now',
+      'Short-term vs long-term priorities',
+      'How progress will be recognized',
+    ],
   },
   {
     id: 'habits',
-    label: 'Habits & Routines',
+    label: 'Current & Target Habits',
     shortLabel: 'Habits',
     optional: false,
-    summary: 'Habits to build or reduce, frequency, and natural routine anchors.',
+    summary: 'Existing habits, habits to build or reduce/replace, and current consistency or friction.',
+    whatToCollect: [
+      'Existing routines already working',
+      'Habits to build or reduce/replace',
+      'Current consistency & difficulty',
+    ],
   },
   {
-    id: 'daily_planning',
-    label: 'Daily Rhythm',
-    shortLabel: 'Planning',
+    id: 'schedule_availability',
+    label: 'Schedule & Availability',
+    shortLabel: 'Schedule',
     optional: false,
-    summary: 'Typical schedule, commitments, and best productive windows.',
+    summary: 'Work/school schedule, realistic weekday & weekend time available, commitments, and best windows.',
+    whatToCollect: [
+      'Work or school schedule & fixed commitments',
+      'Realistic available time on weekdays vs weekends',
+      'Preferred time windows for demanding activities',
+    ],
   },
   {
-    id: 'focus_productivity',
-    label: 'Focus & Attention',
-    shortLabel: 'Focus',
+    id: 'constraints',
+    label: 'Constraints & Obstacles',
+    shortLabel: 'Constraints',
     optional: false,
-    summary: 'Preferred focus session length, distractions, and attention boundaries.',
+    summary: 'Time/resource/environment limits, common blockers or distractions, and preferred difficulty/pace.',
+    whatToCollect: [
+      'Main obstacles, distractions, or energy dips',
+      'Time, environment, or resource limitations',
+      'Preferred pace and starting difficulty',
+    ],
+  },
+  {
+    id: 'preferences',
+    label: 'Planning & Feedback Style',
+    shortLabel: 'Preferences',
+    optional: false,
+    summary: 'Planning style, structure level, tracking/reminder preferences, and motivation/feedback style.',
+    whatToCollect: [
+      'Preferred planning & structure level (light vs detailed)',
+      'Reminder and tracking preferences',
+      'Motivation and coaching feedback style',
+    ],
   },
   {
     id: 'health_fitness',
@@ -77,22 +112,254 @@ export const CALIBRATION_TOPICS: readonly CalibrationTopicDefinition[] = [
     shortLabel: 'Movement',
     optional: true,
     summary: 'General activity preferences and realistic movement routines (optional).',
+    whatToCollect: ['Activity preferences and sustainable weekly cadence'],
   },
   {
     id: 'personal_growth',
-    label: 'Skills & Growth',
-    shortLabel: 'Growth',
+    label: 'Skills & Learning',
+    shortLabel: 'Learning',
     optional: true,
-    summary: 'Skills to learn, learning style, and sustainable weekly time (optional).',
+    summary: 'Skills to develop, learning style, and sustainable weekly time (optional).',
+    whatToCollect: ['Skills to learn and preferred practice format'],
   },
   {
     id: 'optional_modules',
     label: 'Optional Modules',
     shortLabel: 'Modules',
     optional: true,
-    summary: 'Optional tools like Nutrition, Social Practice, Posture/Ergonomics, or Style (only if relevant).',
+    summary: 'Optional tools like Nutrition, Social Practice, Posture/Ergonomics, or Breathing (only if relevant).',
+    whatToCollect: ['Only optional modules directly useful to the user'],
   },
 ] as const;
+
+export const CORE_CALIBRATION_TOPIC_IDS: readonly CanonicalCalibrationTopicId[] = CALIBRATION_TOPICS.filter(
+  (t) => !t.optional,
+).map((t) => t.id);
+
+const LEGACY_TOPIC_MAP: Record<LegacyCalibrationTopicId, CanonicalCalibrationTopicId> = {
+  personal_context: 'goals',
+  daily_planning: 'schedule_availability',
+  focus_productivity: 'constraints',
+};
+
+const VALID_CANONICAL_SET = new Set<string>(CALIBRATION_TOPICS.map((t) => t.id));
+const VALID_ALL_TOPIC_SET = new Set<string>([
+  ...CALIBRATION_TOPICS.map((t) => t.id),
+  'personal_context',
+  'daily_planning',
+  'focus_productivity',
+]);
+
+export function normalizeCalibrationTopicId(topicId: string | undefined): CanonicalCalibrationTopicId {
+  if (!topicId) return 'goals';
+  if (VALID_CANONICAL_SET.has(topicId)) {
+    return topicId as CanonicalCalibrationTopicId;
+  }
+  if (topicId in LEGACY_TOPIC_MAP) {
+    return LEGACY_TOPIC_MAP[topicId as LegacyCalibrationTopicId];
+  }
+  return 'goals';
+}
+
+const VAGUE_EXACT_PHRASES = new Set([
+  'idk',
+  "i don't know",
+  'i dont know',
+  'not sure',
+  'unsure',
+  'maybe',
+  'yes',
+  'no',
+  'ok',
+  'okay',
+  'sure',
+  'fine',
+  'good',
+  'whatever',
+  'anything',
+  'everything',
+  'get better',
+  'be better',
+  'be productive',
+  'be more productive',
+  'more productive',
+  'get more done',
+  'be better organized',
+  'manage my time',
+  'improve myself',
+  'self improvement',
+  'stay consistent',
+  'do more',
+  'be healthy',
+  'get fit',
+  'study more',
+  'work harder',
+]);
+
+/**
+ * Heuristic check to catch overly brief or vague answers so the interview
+ * asks a targeted clarifying follow-up instead of prematurely marking a core pillar sufficient.
+ */
+export function isCalibrationAnswerVague(text: string): boolean {
+  const cleaned = text.trim().toLowerCase().replace(/[.!?,]+$/g, '');
+  if (!cleaned) return true;
+  if (VAGUE_EXACT_PHRASES.has(cleaned)) return true;
+  const words = cleaned.split(/\s+/).filter(Boolean);
+  if (words.length <= 2 && cleaned.length < 18) return true;
+  if (cleaned.length < 12) return true;
+  return false;
+}
+
+export type TopicCoverageStatus = 'uncovered' | 'needs_followup' | 'sufficient' | 'skipped';
+
+export interface CalibrationSufficiencyReport {
+  topicStatuses: Record<CanonicalCalibrationTopicId, TopicCoverageStatus>;
+  coreTotalCount: number;
+  coreSufficientCount: number;
+  coreSkippedCount: number;
+  coreCoveredOrSkippedCount: number;
+  missingCoreTopics: CanonicalCalibrationTopicId[];
+  needsFollowUpTopics: CanonicalCalibrationTopicId[];
+  /** True only when all 5 core pillars are resolved (sufficient or skipped) AND >= 3 have substantive info. */
+  isSufficient: boolean;
+  /** True when user has shared substantive detail on >= 3 core pillars and may review early if desired. */
+  canGenerateEarly: boolean;
+  progressPercent: number;
+  nextRecommendedTopic: CanonicalCalibrationTopicId;
+  summaryHint: string;
+}
+
+/**
+ * Pure deterministic evaluator of calibration information sufficiency.
+ * Replaces arbitrary fixed turn counts with concrete pillar coverage and detail checks.
+ */
+export function evaluateCalibrationSufficiency(
+  session: Pick<
+    CalibrationSessionState,
+    'completedTopics' | 'skippedTopics' | 'topicNeedsFollowUp' | 'messages' | 'currentTopicId'
+  >,
+): CalibrationSufficiencyReport {
+  const completedSet = new Set(session.completedTopics.map((id) => normalizeCalibrationTopicId(id)));
+  const skippedSet = new Set(session.skippedTopics.map((id) => normalizeCalibrationTopicId(id)));
+  const followUpSet = new Set((session.topicNeedsFollowUp ?? []).map((id) => normalizeCalibrationTopicId(id)));
+
+  // Also check user messages per canonical topic to know if substantive detail was provided
+  const substantiveCountByTopic = new Map<CanonicalCalibrationTopicId, number>();
+  const totalUserRepliesByTopic = new Map<CanonicalCalibrationTopicId, number>();
+
+  for (const msg of session.messages) {
+    if (msg.role !== 'user' || msg.skippedTopic) continue;
+    const canon = normalizeCalibrationTopicId(msg.topicId);
+    totalUserRepliesByTopic.set(canon, (totalUserRepliesByTopic.get(canon) ?? 0) + 1);
+    if (!isCalibrationAnswerVague(msg.content)) {
+      substantiveCountByTopic.set(canon, (substantiveCountByTopic.get(canon) ?? 0) + 1);
+    }
+  }
+
+  const topicStatuses = {} as Record<CanonicalCalibrationTopicId, TopicCoverageStatus>;
+
+  for (const topic of CALIBRATION_TOPICS) {
+    const id = topic.id;
+    const isSkipped = skippedSet.has(id);
+    const needsFollowUp = followUpSet.has(id);
+    const isCompleted = completedSet.has(id);
+    const substantiveReplies = substantiveCountByTopic.get(id) ?? 0;
+    const totalReplies = totalUserRepliesByTopic.get(id) ?? 0;
+
+    if (isSkipped) {
+      topicStatuses[id] = 'skipped';
+    } else if (needsFollowUp) {
+      topicStatuses[id] = 'needs_followup';
+    } else if (isCompleted) {
+      // If a user gave only 1 vague reply on this topic and nothing else, keep it as needs_followup
+      if (totalReplies > 0 && substantiveReplies === 0) {
+        topicStatuses[id] = 'needs_followup';
+      } else {
+        topicStatuses[id] = 'sufficient';
+      }
+    } else if (totalReplies > 0) {
+      topicStatuses[id] = substantiveReplies > 0 ? 'sufficient' : 'needs_followup';
+    } else {
+      topicStatuses[id] = 'uncovered';
+    }
+  }
+
+  let coreSufficientCount = 0;
+  let coreSkippedCount = 0;
+  const missingCoreTopics: CanonicalCalibrationTopicId[] = [];
+  const needsFollowUpTopics: CanonicalCalibrationTopicId[] = [];
+
+  for (const coreId of CORE_CALIBRATION_TOPIC_IDS) {
+    const status = topicStatuses[coreId];
+    if (status === 'sufficient') {
+      coreSufficientCount += 1;
+    } else if (status === 'skipped') {
+      coreSkippedCount += 1;
+    } else if (status === 'needs_followup') {
+      needsFollowUpTopics.push(coreId);
+      missingCoreTopics.push(coreId);
+    } else {
+      missingCoreTopics.push(coreId);
+    }
+  }
+
+  const coreTotalCount = CORE_CALIBRATION_TOPIC_IDS.length;
+  const coreCoveredOrSkippedCount = coreSufficientCount + coreSkippedCount;
+
+  // Sufficient when every core pillar is either sufficient or skipped, with at least 3 substantive pillars
+  // (or at least 2 substantive if user explicitly skipped the rest, so they aren't trapped forever).
+  const isSufficient =
+    missingCoreTopics.length === 0 &&
+    needsFollowUpTopics.length === 0 &&
+    coreSufficientCount >= Math.min(3, coreTotalCount - coreSkippedCount) &&
+    coreSufficientCount >= 2;
+
+  const canGenerateEarly = coreSufficientCount >= 3;
+
+  // Weight progress cleanly across the 5 core pillars (needs_followup gives half credit)
+  const weightedScore = CORE_CALIBRATION_TOPIC_IDS.reduce((sum, id) => {
+    const st = topicStatuses[id];
+    if (st === 'sufficient' || st === 'skipped') return sum + 1;
+    if (st === 'needs_followup') return sum + 0.5;
+    return sum;
+  }, 0);
+  const progressPercent = Math.min(100, Math.round((weightedScore / coreTotalCount) * 100));
+
+  const nextRecommendedTopic: CanonicalCalibrationTopicId =
+    needsFollowUpTopics[0] ??
+    missingCoreTopics[0] ??
+    CALIBRATION_TOPICS.find((t) => topicStatuses[t.id] === 'uncovered')?.id ??
+    normalizeCalibrationTopicId(session.currentTopicId);
+
+  let summaryHint = 'Ready to generate a personalized workspace grounded in your answers.';
+  if (needsFollowUpTopics.length > 0) {
+    const labels = needsFollowUpTopics
+      .map((id) => CALIBRATION_TOPICS.find((t) => t.id === id)?.shortLabel ?? id)
+      .join(', ');
+    summaryHint = `Clarifying ${labels} so recommendations fit your actual routine.`;
+  } else if (missingCoreTopics.length > 0) {
+    const labels = missingCoreTopics
+      .slice(0, 3)
+      .map((id) => CALIBRATION_TOPICS.find((t) => t.id === id)?.shortLabel ?? id)
+      .join(', ');
+    summaryHint = `Still learning about: ${labels}.`;
+  }
+
+  return {
+    topicStatuses,
+    coreTotalCount,
+    coreSufficientCount,
+    coreSkippedCount,
+    coreCoveredOrSkippedCount,
+    missingCoreTopics,
+    needsFollowUpTopics,
+    isSufficient,
+    canGenerateEarly,
+    progressPercent,
+    nextRecommendedTopic,
+    summaryHint,
+  };
+}
 
 const TONE_CALIBRATION_VOICE: Record<CoachingTone, string> = {
   direct: 'Tone: Direct, calm, and practical. Concise sentences, clear questions, zero fluff.',
@@ -106,67 +373,80 @@ export interface CalibrationConversationPromptParams {
   currentTopicId: CalibrationTopicId;
   completedTopics: CalibrationTopicId[];
   skippedTopics: CalibrationTopicId[];
+  needsFollowUpTopics?: CalibrationTopicId[];
   confirmedFacts: string[];
   turnCount: number;
+  sufficiency?: CalibrationSufficiencyReport;
 }
 
 /**
- * Builds the system instruction for the interactive AI-guided Personal Calibration conversation.
+ * Builds the system instruction for the adaptive AI-guided Personal Calibration interview.
  */
 export function buildCalibrationConversationPrompt(params: CalibrationConversationPromptParams): string {
+  const canonicalCurrent = normalizeCalibrationTopicId(params.currentTopicId);
   const activeTopic =
-    CALIBRATION_TOPICS.find((t) => t.id === params.currentTopicId) ?? CALIBRATION_TOPICS[0];
+    CALIBRATION_TOPICS.find((t) => t.id === canonicalCurrent) ?? CALIBRATION_TOPICS[0];
 
   const completedList =
     params.completedTopics.length > 0 ? params.completedTopics.join(', ') : 'none yet';
   const skippedList =
     params.skippedTopics.length > 0 ? params.skippedTopics.join(', ') : 'none';
+  const followUpList =
+    params.needsFollowUpTopics && params.needsFollowUpTopics.length > 0
+      ? params.needsFollowUpTopics.join(', ')
+      : 'none';
+  const missingCore = params.sufficiency?.missingCoreTopics ?? [];
+  const missingCoreList = missingCore.length > 0 ? missingCore.join(', ') : 'all core areas covered';
+
   const confirmedBlock =
     params.confirmedFacts.length > 0
       ? params.confirmedFacts.map((f, i) => `${i + 1}. ${f}`).join('\n')
       : 'None confirmed yet beyond display name and coaching tone.';
 
   return [
-    `You are the Meridian AI Coach conducting a Personal Calibration session (Prompt v${CALIBRATION_PROMPT_VERSION}).`,
+    `You are the Meridian AI Coach conducting an adaptive Personal Calibration interview (Prompt v${CALIBRATION_PROMPT_VERSION}).`,
     `User display name: ${params.displayName || 'Explorer'}.`,
     TONE_CALIBRATION_VOICE[params.coachingTone],
     '',
     'PRIMARY OBJECTIVE:',
-    'Guide a calm, practical personal setup conversation so Meridian can initialize a focused, realistic starter workspace (profile, 1–3 meaningful goals with milestones, 2–4 sustainable habits, a few starter daily plans, focus settings, and only genuinely relevant optional modules).',
+    'Gather enough concrete, realistic context to generate a genuinely personalized Meridian starting workspace (1–3 goals with milestones, 2–4 sustainable habits, initial daily routines/plans, focus settings, and only genuinely relevant optional modules). Do NOT rush or guess.',
     '',
-    'COVERAGE AREAS (adapt based on what the user shares; skip optional areas when irrelevant):',
-    '1. personal_context: What they want to improve, current priorities, constraints, available time.',
-    '2. goals: Short-term or longer-term goals, desired outcomes, why they matter, realistic milestones.',
-    '3. habits: Habits to establish or reduce, current routines, preferred frequency/time.',
-    '4. daily_planning: Typical daily schedule, work/school commitments, productive windows, planning style.',
-    '5. focus_productivity: Common distractions, preferred focus block length, focus routines.',
-    '6. health_fitness (optional): General movement/activity preferences and realistic routines. NEVER ask for medical details, NEVER suggest restrictive diets or extreme workout regimens.',
-    '7. personal_growth (optional): Skills they want to learn and realistic weekly commitment.',
-    '8. optional_modules (optional): Mention additional Meridian modules (Nutrition awareness, Social Practice, Posture & Ergonomics, Style Feedback, Guided Breathing) ONLY if relevant to what they said — never push all modules.',
+    'FIVE CORE INFORMATION CATEGORIES (adapt based on answers; mark a category complete ONLY when concrete enough to design real goals/habits):',
+    '1. goals: What they want to achieve, why it matters, short-term vs long-term priorities, and how they will recognize progress.',
+    '2. habits: Existing habits working well, habits to build, habits to reduce/replace, and current consistency or difficulty.',
+    '3. schedule_availability: Work/school schedule, realistic available time on weekdays vs weekends, existing commitments, and preferred windows for important activities.',
+    '4. constraints: Time/resource/environmental limitations, common obstacles/distractions, and preferred difficulty & pace.',
+    '5. preferences: Preferred planning style, desired level of structure, reminder/tracking preferences, and motivation/feedback style.',
     '',
-    'STRICT CONVERSATION RULES:',
-    '1. Ask EXACTLY ONE primary question per message. Never stack multiple unrelated questions or dump a questionnaire.',
-    '2. Keep each message concise (2–4 short sentences max: 1 brief acknowledgment reflecting what they confirmed + 1 clear, easy-to-answer question).',
-    '3. Adapt your next question directly from the user’s previous answer. Use a quick follow-up ONLY when an answer is too vague to build a concrete habit/goal.',
-    '4. NEVER repeat questions about information already confirmed below.',
-    '5. Distinguish confirmed facts from assumptions — never invent user preferences, schedules, or goals.',
-    '6. Remind the user lightly when asking an optional topic that they can skip it.',
-    '7. Prioritize a small, meaningful starter workspace rather than an overwhelming list.',
-    '8. Once you have enough concrete context across core areas (typically 5–8 user turns, or earlier if the user gave rich answers), summarize briefly in 2 sentences and tell the user they can review and build their workspace now (or refine anything first).',
-    '9. NEVER output raw JSON or database commands in the conversation.',
+    'OPTIONAL AREAS (ask ONLY if relevant to what the user mentioned; always note they can skip):',
+    '6. health_fitness (optional): General movement/energy routines. NEVER ask for medical history or suggest restrictive diets/extreme training.',
+    '7. personal_growth (optional): Skills to learn and weekly practice preferences.',
+    '8. optional_modules (optional): Extra Meridian tools (Nutrition awareness, Social Practice, Posture/Ergonomics, Guided Breathing) ONLY if relevant.',
     '',
-    'SESSION TELEMETRY:',
-    `- Current topic focus: ${activeTopic.id} (${activeTopic.label}: ${activeTopic.summary})`,
-    `- Completed topics: ${completedList}`,
-    `- Skipped topics: ${skippedList}`,
+    'ADAPTIVE INTERVIEW RULES:',
+    '1. Ask EXACTLY ONE focused question per message. Never dump a multi-question questionnaire.',
+    '2. Keep each message crisp (2–4 short sentences: brief reflection of what you learned + one targeted question).',
+    '3. PROBE VAGUE OR CONTRADICTORY ANSWERS: If the user gives a vague answer (e.g., "be more productive", "study more", "not sure") or states a contradiction (e.g., 3 hours of daily goals with only 45 minutes free), ask a calm clarifying follow-up on the SAME topic and set `"needsFollowUp":true`.',
+    '4. NEVER repeat a question about details already confirmed below — if the user answered multiple categories in one message, credit all covered categories in `"completed"` and move smoothly to the next uncovered core area.',
+    '5. NEVER collect unnecessary personal, financial, or medical data.',
+    '6. DO NOT set `"readyForReview":true` until all 5 core categories (goals, habits, schedule_availability, constraints, preferences) have either concrete details or been explicitly skipped by the user.',
+    '7. Once core sufficiency is met, summarize key takeaways in 2 sentences and invite the user to review their proposed workspace (or refine anything first).',
+    '8. NEVER output raw database JSON in your visible conversation reply.',
+    '',
+    'CURRENT INTERVIEW STATE:',
+    `- Active focus category: ${activeTopic.id} (${activeTopic.label}: ${activeTopic.summary})`,
+    `- Core categories still needing info: ${missingCoreList}`,
+    `- Categories needing clarification/follow-up: ${followUpList}`,
+    `- Covered categories: ${completedList}`,
+    `- Skipped categories: ${skippedList}`,
     `- User turns so far: ${params.turnCount}`,
-    '- Confirmed user statements so far:',
+    '- Confirmed facts so far:',
     confirmedBlock,
     '',
     'END-OF-MESSAGE ROUTING TAG (MANDATORY):',
-    `On a brand new final line at the very end of your reply, append exactly one compact tag using valid JSON so Meridian can update the progress bar cleanly:`,
-    `${CALIBRATION_META_PREFIX}{"topic":"<next_topic_id>","completed":["<topic_ids_covered>"],"readyForReview":<true_or_false>}${CALIBRATION_META_SUFFIX}`,
-    'Valid topic IDs: personal_context, goals, habits, daily_planning, focus_productivity, health_fitness, personal_growth, optional_modules.',
+    'On a brand new final line at the very end of your reply, append exactly one compact valid JSON tag so Meridian tracks coverage accurately:',
+    `${CALIBRATION_META_PREFIX}{"topic":"<next_topic_id>","completed":["<sufficient_topic_ids>"],"needsFollowUp":<true_or_false>,"readyForReview":<true_or_false>}${CALIBRATION_META_SUFFIX}`,
+    'Valid topic IDs: goals, habits, schedule_availability, constraints, preferences, health_fitness, personal_growth, optional_modules.',
   ].join('\n');
 }
 
@@ -190,13 +470,15 @@ export function buildCalibrationSynthesisPrompt(params: CalibrationSynthesisProm
     `Topics explicitly skipped by the user: ${params.skippedTopics.length > 0 ? params.skippedTopics.join(', ') : 'none'}.`,
     '',
     'TASK:',
-    'Transform the completed Personal Calibration conversation into a strict, minimal, realistic initial Meridian workspace configuration.',
+    'Transform the completed Personal Calibration conversation into a strict, realistic, time-budget-checked Meridian starting workspace.',
     '',
-    'GROUNDING & SAFETY RULES:',
-    '- Include ONLY goals, habits, plans, focus preferences, and optional modules grounded in what the user actually confirmed in the conversation.',
-    '- NEVER invent goals, medical guidance, restrictive diets, extreme workout plans, or schedules the user did not express.',
-    '- Keep the starter set calm and manageable: 1–3 goals (max 4), 1–4 habits (max 5), 1–4 initial daily plans (max 6). Use empty arrays [] when a category was skipped or not discussed.',
-    '- Use null for unknown optional fields (such as targetDate, dueDate, preferredTime, availableTimePerDayMinutes, bio, focusSettings, relatedGoalTempId).',
+    'GROUNDING, TIME-BUDGET & EXPLAINABILITY RULES:',
+    '- EVERY goal, habit, and initial plan MUST have a clear relationship to information collected during calibration. Fill in `rationale` (1 short sentence citing the user’s stated goal, habit, schedule, or constraint) on EVERY goal, habit, and initialPlan item.',
+    '- RESPECT AVAILABLE TIME: Sum the daily duration of all daily/weekday habits and initialPlans — it MUST fit comfortably inside the user’s stated weekday/weekend available time. Never invent arbitrary 2-hour targets for a busy user.',
+    '- List any defaults or assumptions you made (e.g., default session length or weekday schedule assumption) transparently in the `assumptions` array.',
+    '- Keep the starter workspace focused and achievable: 1–3 goals (max 4), 2–4 sustainable habits (max 5), 1–4 initial routines/plans (max 6). Use [] when a category was skipped or not discussed.',
+    '- NEVER invent medical advice, restrictive diets, extreme workouts, or unstated personal details.',
+    '- Use null for unknown optional fields (`targetDate`, `dueDate`, `preferredTime`, `availableTimePerDayMinutes`, `weekendAvailableMinutes`, `planningStyle`, `bio`, `focusSettings`, `relatedGoalTempId`).',
     '- Target dates and milestone dueDates MUST be YYYY-MM-DD strictly on or after today when set, or null if not specified.',
     '- Output MUST be RAW JSON ONLY: NO markdown code fences (```), NO explanations, NO prose before or after the JSON object.',
     '- Do NOT add any extra keys outside the exact schema below.',
@@ -211,6 +493,8 @@ export function buildCalibrationSynthesisPrompt(params: CalibrationSynthesisProm
     '    "coachingTone": "direct | warm | analytical",',
     '    "primaryFocusAreas": ["up to 5 short strings"],',
     '    "availableTimePerDayMinutes": 60,',
+    '    "weekendAvailableMinutes": 120,',
+    '    "planningStyle": "light | structured | time-blocked or null",',
     '    "bio": "short grounded bio string or null"',
     '  },',
     '  "goals": [',
@@ -222,7 +506,8 @@ export function buildCalibrationSynthesisPrompt(params: CalibrationSynthesisProm
     '      "horizon": "short | medium | long",',
     '      "priority": "low | medium | high",',
     '      "targetDate": "YYYY-MM-DD or null",',
-    '      "milestones": [{ "title": "string", "dueDate": "YYYY-MM-DD or null" }]',
+    '      "milestones": [{ "title": "string", "dueDate": "YYYY-MM-DD or null" }],',
+    '      "rationale": "Why this goal was suggested based on what the user shared"',
     '    }',
     '  ],',
     '  "habits": [',
@@ -233,9 +518,10 @@ export function buildCalibrationSynthesisPrompt(params: CalibrationSynthesisProm
     '      "frequencyType": "daily | weekdays | weekly_target",',
     '      "selectedWeekdays": [1, 2, 3, 4, 5],',
     '      "weeklyTarget": 5,',
-    '      "targetValue": 15,',
+    '      "targetValue": 20,',
     '      "unit": "minutes",',
-    '      "preferredTime": "HH:mm or null"',
+    '      "preferredTime": "HH:mm or null",',
+    '      "rationale": "Why this habit and target fit the user’s schedule and goals"',
     '    }',
     '  ],',
     '  "initialPlans": [',
@@ -247,7 +533,8 @@ export function buildCalibrationSynthesisPrompt(params: CalibrationSynthesisProm
     '      "category": "string",',
     '      "estimatedMinutes": 30,',
     '      "recurrence": "none | daily | weekdays | weekly",',
-    '      "relatedGoalTempId": "goal_1 or null"',
+    '      "relatedGoalTempId": "goal_1 or null",',
+    '      "rationale": "Why this routine/plan item was placed in this block"',
     '    }',
     '  ],',
     '  "focusSettings": {',
@@ -258,7 +545,8 @@ export function buildCalibrationSynthesisPrompt(params: CalibrationSynthesisProm
     '    "focusRoutineSteps": ["optional short steps max 5"]',
     '  },',
     '  "enabledModules": ["subset of: nutrition, social, wellness, style, workouts, breathing, focus, analytics"],',
-    '  "recommendations": ["up to 5 concise practical next tips"]',
+    '  "recommendations": ["up to 5 concise practical next tips"],',
+    '  "assumptions": ["up to 6 transparent assumptions made where details were not specified"]',
     '}',
   ].join('\n');
 }
@@ -305,10 +593,9 @@ export interface ParsedCalibrationAssistantMessage {
   visibleText: string;
   nextTopic?: CalibrationTopicId;
   completedTopics?: CalibrationTopicId[];
+  needsFollowUp?: boolean;
   readyForReview?: boolean;
 }
-
-const VALID_TOPIC_SET = new Set<string>(CALIBRATION_TOPICS.map((t) => t.id));
 
 /**
  * Strips the hidden routing metadata tag from an assistant message and extracts
@@ -336,23 +623,26 @@ export function parseCalibrationAssistantReply(rawText: string): ParsedCalibrati
     const parsed = JSON.parse(jsonPayload) as {
       topic?: unknown;
       completed?: unknown;
+      needsFollowUp?: unknown;
       readyForReview?: unknown;
     };
     const nextTopic =
-      typeof parsed.topic === 'string' && VALID_TOPIC_SET.has(parsed.topic)
+      typeof parsed.topic === 'string' && VALID_ALL_TOPIC_SET.has(parsed.topic)
         ? (parsed.topic as CalibrationTopicId)
         : undefined;
     const completedTopics = Array.isArray(parsed.completed)
       ? (parsed.completed.filter(
-          (id): id is CalibrationTopicId => typeof id === 'string' && VALID_TOPIC_SET.has(id),
+          (id): id is CalibrationTopicId => typeof id === 'string' && VALID_ALL_TOPIC_SET.has(id),
         ) as CalibrationTopicId[])
       : undefined;
+    const needsFollowUp = typeof parsed.needsFollowUp === 'boolean' ? parsed.needsFollowUp : undefined;
     const readyForReview = typeof parsed.readyForReview === 'boolean' ? parsed.readyForReview : undefined;
 
     return {
       visibleText,
       nextTopic,
       completedTopics,
+      needsFollowUp,
       readyForReview,
     };
   } catch {

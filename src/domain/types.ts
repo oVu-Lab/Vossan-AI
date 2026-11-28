@@ -548,6 +548,7 @@ export interface CalibrationSessionState {
   currentTopicId: string;
   completedTopics: string[];
   skippedTopics: string[];
+  topicNeedsFollowUp?: string[];
   confirmedFacts: string[];
   messages: CalibrationMessage[];
   readyForReview: boolean;

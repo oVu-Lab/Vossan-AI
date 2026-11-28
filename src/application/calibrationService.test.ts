@@ -26,6 +26,8 @@ import {
   CALIBRATION_META_PREFIX,
   CALIBRATION_META_SUFFIX,
   CALIBRATION_PROMPT_VERSION,
+  evaluateCalibrationSufficiency,
+  isCalibrationAnswerVague,
   parseCalibrationAssistantReply,
 } from '../domain/calibrationPrompt';
 import {
@@ -582,7 +584,106 @@ describe('Calibration Conversation, Adaptive Routing, Revision & Refresh Persist
     });
     assert.equal(s3.skippedTopics.length, 0);
     assert.equal(s3.messages.length, 3); // opener + revised answer + new coach turn
-    assert.equal(s3.readyForReview, true);
+    // Sufficiency gating prevents premature workspace generation after only 1 user answer even if model hints readyForReview=true
+    assert.equal(s3.readyForReview, false);
+  });
+
+  it('detects vague answers for clarifying follow-up and unlocks readyForReview only when all 5 core pillars are sufficient', async () => {
+    assert.equal(isCalibrationAnswerVague('be more productive'), true);
+    assert.equal(isCalibrationAnswerVague('idk'), true);
+    assert.equal(
+      isCalibrationAnswerVague('Finish my systems design study plan before finals in 6 weeks.'),
+      false,
+    );
+
+    const repo = new InMemoryMeridianRepository();
+    const { provider } = createMockAIProvider({
+      providerType: 'gemini',
+      streamReplies: [
+        `Hi! What concrete goal matters most over the next month?\n${CALIBRATION_META_PREFIX}{"topic":"goals","completed":[],"needsFollowUp":false,"readyForReview":false}${CALIBRATION_META_SUFFIX}`,
+        `When you say "be more productive", what specific outcome would tell you this month succeeded?\n${CALIBRATION_META_PREFIX}{"topic":"goals","completed":[],"needsFollowUp":true,"readyForReview":false}${CALIBRATION_META_SUFFIX}`,
+        `Great goal. What habits are you currently doing or wanting to build?\n${CALIBRATION_META_PREFIX}{"topic":"habits","completed":["goals"],"needsFollowUp":false,"readyForReview":false}${CALIBRATION_META_SUFFIX}`,
+        `Understood. What does your weekday and weekend schedule look like?\n${CALIBRATION_META_PREFIX}{"topic":"schedule_availability","completed":["goals","habits"],"needsFollowUp":false,"readyForReview":false}${CALIBRATION_META_SUFFIX}`,
+        `Got it. What obstacles or distractions get in your way most often?\n${CALIBRATION_META_PREFIX}{"topic":"constraints","completed":["goals","habits","schedule_availability"],"needsFollowUp":false,"readyForReview":false}${CALIBRATION_META_SUFFIX}`,
+        `Last core question: how much structure and reminder frequency do you prefer?\n${CALIBRATION_META_PREFIX}{"topic":"preferences","completed":["goals","habits","schedule_availability","constraints"],"needsFollowUp":false,"readyForReview":false}${CALIBRATION_META_SUFFIX}`,
+        `We have a clear picture across all 5 areas. Ready to review your workspace?\n${CALIBRATION_META_PREFIX}{"topic":"optional_modules","completed":["goals","habits","schedule_availability","constraints","preferences"],"needsFollowUp":false,"readyForReview":true}${CALIBRATION_META_SUFFIX}`,
+      ],
+    });
+
+    const aiService = new AIService(provider, new LocalAIRoutingService());
+    const calService = new CalibrationService(repo, aiService);
+
+    let session = await calService.startConversation({
+      session: createInitialCalibrationSession('Maya', 'analytical'),
+    });
+
+    // 1. Vague answer should stay on goals with needsFollowUp flagged
+    session = await calService.sendUserReply({ session, userText: 'be more productive' });
+    assert.equal(session.readyForReview, false);
+    assert.ok((session.topicNeedsFollowUp ?? []).includes('goals'));
+    assert.equal(evaluateCalibrationSufficiency(session).topicStatuses.goals, 'needs_followup');
+
+    // 2. Concrete answers across all 5 core pillars
+    session = await calService.sendUserReply({
+      session,
+      userText: 'Complete 3 mock technical interviews and ship my portfolio project by December 20.',
+    });
+    assert.equal(session.readyForReview, false);
+
+    session = await calService.sendUserReply({
+      session,
+      userText: 'I already walk daily, want to build 45 minutes of coding practice and reduce late-night scrolling.',
+    });
+    assert.equal(session.readyForReview, false);
+
+    session = await calService.sendUserReply({
+      session,
+      userText: 'I work 9 to 5 on weekdays, have 60 minutes free in mornings and 2 hours on weekends.',
+    });
+    assert.equal(session.readyForReview, false);
+
+    session = await calService.sendUserReply({
+      session,
+      userText: 'Biggest obstacle is afternoon fatigue and checking phone notifications; prefer a steady moderate pace.',
+    });
+    assert.equal(session.readyForReview, false);
+
+    session = await calService.sendUserReply({
+      session,
+      userText: 'Light daily structure with morning reminders and analytical, direct feedback.',
+    });
+
+    const sufficiency = evaluateCalibrationSufficiency(session);
+    assert.equal(sufficiency.isSufficient, true);
+    assert.equal(sufficiency.coreSufficientCount, 5);
+    assert.equal(session.readyForReview, true);
+  });
+
+  it('validates calibration rationale & assumptions fields and persists rationale into initialized workspace notes', async () => {
+    const payload = createValidCalibrationPayload();
+    payload.profile.weekendAvailableMinutes = 120;
+    payload.profile.planningStyle = 'structured';
+    payload.goals[0].rationale = 'Directly matches your goal to publish a technical essay in 30 days.';
+    payload.habits[0].rationale = 'Fits inside your 60-minute weekday morning availability.';
+    payload.initialPlans[0].rationale = 'Scheduled in your preferred morning deep-work window.';
+    payload.assumptions = ['Assumed Monday-Friday work schedule since weekends were kept flexible.'];
+
+    const checked = parseCalibrationJsonStrict(JSON.stringify(payload));
+    assert.equal(checked.ok, true);
+    assert.equal(checked.data?.assumptions?.length, 1);
+
+    const repo = new InMemoryMeridianRepository();
+    const { provider } = createMockAIProvider({});
+    const calService = new CalibrationService(repo, new AIService(provider, new LocalAIRoutingService()));
+    const commit = await calService.initializeWorkspaceFromCalibration({
+      session: createInitialCalibrationSession('Maya', 'analytical'),
+      plan: checked.data!,
+      todayKey: '2026-11-27',
+    });
+
+    assert.match(commit.snapshot.goals[0].notes, /publish a technical essay/i);
+    assert.match(commit.snapshot.habits[0].notes, /weekday morning availability/i);
+    assert.match(commit.snapshot.tasks[0].notes ?? '', /morning deep-work window/i);
   });
 
   it('parses assistant replies with partial or missing metadata safely', () => {

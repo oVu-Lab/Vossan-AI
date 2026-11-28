@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -93,10 +95,24 @@ export const DailyPlannerPage: React.FC = () => {
 
   if (!data) return null;
 
+  const todayKey = toDateKey();
+  const overdueTasks = data.tasks
+    .filter((t) => !t.completed && t.date < todayKey)
+    .sort((a, b) => a.date.localeCompare(b.date));
   const dayTasks = data.tasks.filter((t) => t.date === selectedDate).sort((a, b) => a.order - b.order);
   const completedCount = dayTasks.filter((t) => t.completed).length;
   const pct = dayTasks.length === 0 ? 0 : Math.round((completedCount / dayTasks.length) * 100);
   const totalMinutes = dayTasks.reduce((s, t) => s + t.estimatedMinutes, 0);
+
+  const handleMoveOverdueToToday = async (task: Task) => {
+    await saveTask({
+      ...task,
+      date: todayKey,
+      updatedAt: new Date().toISOString(),
+    });
+    setSelectedDate(todayKey);
+    pushToast({ title: `Moved "${task.title}" to today`, tone: 'info' });
+  };
 
   const openNewTask = (defaultBlock: DayBlock = 'morning') => {
     setEditingTask(null);
@@ -323,6 +339,57 @@ export const DailyPlannerPage: React.FC = () => {
         </div>
         <SegmentedGauge percent={pct} segments={18} height={6} label={`Daily planner completion ${pct}%`} />
       </ChamferPanel>
+
+      {/* Overdue Tasks Recovery Tray */}
+      {overdueTasks.length > 0 && (
+        <ChamferPanel
+          chamfer="md"
+          accentTop
+          accentColor="var(--signal-coral)"
+          className="p-4 space-y-2.5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-[var(--signal-coral)] shrink-0" />
+              <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
+                Overdue Tasks ({overdueTasks.length})
+              </h2>
+            </div>
+            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+              Complete or move to today
+            </span>
+          </div>
+          <ul className="space-y-1.5">
+            {overdueTasks.slice(0, 5).map((task) => (
+              <li
+                key={task.id}
+                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]"
+              >
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <button
+                    type="button"
+                    onClick={() => toggleTask(task)}
+                    aria-label={`Complete overdue task ${task.title}`}
+                    className="shrink-0 text-[var(--ink-muted)] hover:text-[var(--signal-emerald)] cursor-pointer"
+                  >
+                    <Circle className="w-4 h-4" />
+                  </button>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-[var(--ink-primary)] truncate">{task.title}</p>
+                    <p className="text-[11px] font-mono text-[var(--ink-muted)]">
+                      Due {formatShortDate(task.date)} · {task.priority} priority · {task.estimatedMinutes}m
+                    </p>
+                  </div>
+                </div>
+                <Button size="sm" variant="secondary" onClick={() => handleMoveOverdueToToday(task)}>
+                  Move to Today
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </ChamferPanel>
+      )}
 
       {/* Morning / Afternoon / Evening Columns */}
       <div className="grid lg:grid-cols-3 gap-4 items-start">

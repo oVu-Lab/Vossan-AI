@@ -233,7 +233,7 @@ export function buildHabitHeatmap(
   return getLastNDays(days, todayKey).map((date) => {
     const log = logMap.get(date);
     const scheduled = isHabitScheduledOnDate(habit, date);
-    const ratio = log ? Math.min(1, log.value / Math.max(1, habit.targetValue)) : 0;
+    const ratio = log ? Math.min(1, log.value / Math.max(0.01, habit.targetValue)) : 0;
     let intensity: 0 | 1 | 2 | 3 | 4 = 0;
     if (log?.completed) intensity = 4;
     else if (log?.shieldUsed) intensity = 2;

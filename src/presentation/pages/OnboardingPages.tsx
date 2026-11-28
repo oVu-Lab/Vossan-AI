@@ -762,7 +762,8 @@ export const OnboardingPage: React.FC = () => {
     }
   };
 
-  const isWideStage = session.stage === 'conversation' || session.stage === 'review';
+  const isWideStage =
+    session.stage === 'connect_ai' || session.stage === 'conversation' || session.stage === 'review';
 
   return (
     <div className="relative min-h-screen bg-[var(--surface-canvas)] text-[var(--ink-primary)] flex items-center justify-center p-4 sm:p-6 overflow-x-clip">
@@ -878,24 +879,31 @@ export const OnboardingPage: React.FC = () => {
           </div>
         )}
 
-        {/* STAGE B: CONNECT YOUR AI */}
+        {/* STAGE B: CONNECT YOUR AI (API KEY SETUP) */}
         {session.stage === 'connect_ai' && (
-          <div className="py-6 space-y-5">
-            <div className="space-y-1.5">
-              <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight">Connect Your AI</h1>
-              <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-                Connect your own Gemini API key to unlock your personal AI Coach and intelligent workspace setup.
+          <div className="py-5 space-y-4">
+            <div className="space-y-1">
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                API Key Setup · Required Once Before Calibration
+              </p>
+              <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight">
+                Connect Google Gemini
+              </h1>
+              <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
+                Meridian uses your Gemini API key through its local server proxy to power your Personal Calibration and AI Coach.
               </p>
             </div>
 
             <AIProviderConnectPanel
               mode="onboarding"
               onConnectionStatusChange={setConnectionStatus}
+              onContinue={handleContinueFromConnectAI}
             />
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[var(--border-subtle)]">
+            <div className="flex items-center justify-between gap-3 pt-2">
               <Button
                 variant="ghost"
+                size="sm"
                 onClick={async () => {
                   const back = await services.calibrationService.saveSession({
                     ...session,
@@ -905,23 +913,11 @@ export const OnboardingPage: React.FC = () => {
                 }}
               >
                 <ArrowLeft className="w-4 h-4" />
-                Back
+                Back to Introduction
               </Button>
-
-              <div className="flex items-center gap-3">
-                {!connectionStatus?.connected && (
-                  <span className="text-xs text-[var(--ink-muted)] hidden sm:inline">
-                    Test connection to unlock calibration
-                  </span>
-                )}
-                <Button
-                  onClick={handleContinueFromConnectAI}
-                  disabled={!connectionStatus?.connected}
-                >
-                  Continue to Calibration
-                  <ArrowRight className="w-4 h-4" />
-                </Button>
-              </div>
+              <span className="text-[11px] font-mono text-[var(--ink-muted)]">
+                {connectionStatus?.connected ? 'Ready for Step 4' : 'Steps 1 → 4'}
+              </span>
             </div>
           </div>
         )}

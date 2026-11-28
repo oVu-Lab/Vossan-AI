@@ -57,6 +57,8 @@ export const CalibrationProfileSchema = z
     coachingTone: z.enum(['direct', 'warm', 'analytical']),
     primaryFocusAreas: z.array(SafeShortText(60)).max(5),
     availableTimePerDayMinutes: z.number().int().min(15).max(720).nullable(),
+    weekendAvailableMinutes: z.number().int().min(15).max(720).nullable().optional(),
+    planningStyle: SafeShortText(80).nullable().optional(),
     bio: SafeShortText(240).nullable(),
   })
   .strict();
@@ -83,6 +85,7 @@ export const CalibrationGoalSchema = z
     priority: z.enum(['low', 'medium', 'high']),
     targetDate: ValidDateStringSchema.nullable(),
     milestones: z.array(CalibrationMilestoneSchema).max(5),
+    rationale: SafeShortText(240).optional(),
   })
   .strict();
 
@@ -97,6 +100,7 @@ export const CalibrationHabitSchema = z
     targetValue: z.number().positive().max(1000),
     unit: SafeShortText(40),
     preferredTime: z.string().regex(TIME_HHMM_REGEX, 'Preferred time must be HH:mm').nullable(),
+    rationale: SafeShortText(240).optional(),
   })
   .strict();
 
@@ -110,6 +114,7 @@ export const CalibrationPlanItemSchema = z
     estimatedMinutes: z.number().int().min(5).max(240),
     recurrence: z.enum(['none', 'daily', 'weekdays', 'weekly']),
     relatedGoalTempId: z.string().trim().min(1).max(40).nullable(),
+    rationale: SafeShortText(240).optional(),
   })
   .strict();
 
@@ -135,6 +140,7 @@ export const CalibrationResultSchema = z
     focusSettings: CalibrationFocusSettingsSchema.nullable(),
     enabledModules: z.array(MeridianOptionalModuleSchema).max(8),
     recommendations: z.array(SafeShortText(220)).max(5),
+    assumptions: z.array(SafeShortText(220)).max(6).optional(),
   })
   .strict();
 

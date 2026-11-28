@@ -7,6 +7,9 @@ import {
   CALIBRATION_META_PREFIX,
   CALIBRATION_PROMPT_VERSION,
   CALIBRATION_TOPICS,
+  evaluateCalibrationSufficiency,
+  isCalibrationAnswerVague,
+  normalizeCalibrationTopicId,
   parseCalibrationAssistantReply,
   type CalibrationTopicId,
 } from '../domain/calibrationPrompt';
@@ -78,6 +81,7 @@ export function createInitialCalibrationSession(
     currentTopicId: CALIBRATION_TOPICS[0].id,
     completedTopics: [],
     skippedTopics: [],
+    topicNeedsFollowUp: [],
     confirmedFacts: [],
     messages: [],
     readyForReview: false,
@@ -95,11 +99,16 @@ function getNextTopicId(
   currentTopicId: string,
   completed: readonly string[],
   skipped: readonly string[],
+  needsFollowUp: readonly string[] = [],
 ): CalibrationTopicId {
-  const doneSet = new Set([...completed, ...skipped]);
+  if (needsFollowUp.length > 0) {
+    return normalizeCalibrationTopicId(needsFollowUp[0]);
+  }
+  const doneSet = new Set([...completed, ...skipped].map((id) => normalizeCalibrationTopicId(id)));
   const nextUnvisited = CALIBRATION_TOPICS.find((t) => !doneSet.has(t.id));
   if (nextUnvisited) return nextUnvisited.id;
-  const currentIdx = CALIBRATION_TOPICS.findIndex((t) => t.id === currentTopicId);
+  const canonCurrent = normalizeCalibrationTopicId(currentTopicId);
+  const currentIdx = CALIBRATION_TOPICS.findIndex((t) => t.id === canonCurrent);
   if (currentIdx >= 0 && currentIdx + 1 < CALIBRATION_TOPICS.length) {
     return CALIBRATION_TOPICS[currentIdx + 1].id;
   }
@@ -123,7 +132,8 @@ function stripPartialMetaTag(raw: string): string {
 }
 
 function extractConfirmedFact(topicId: string, userText: string): string {
-  const topic = CALIBRATION_TOPICS.find((t) => t.id === topicId);
+  const canon = normalizeCalibrationTopicId(topicId);
+  const topic = CALIBRATION_TOPICS.find((t) => t.id === canon);
   const label = topic ? topic.shortLabel : 'Note';
   const cleaned = userText.replace(/\s+/g, ' ').trim().slice(0, 220);
   return `[${label}] ${cleaned}`;
@@ -223,7 +233,9 @@ export function mapCalibrationResultToWorkspaceBundle(params: {
         horizon: g.horizon,
         priority: g.priority,
         targetDate: g.targetDate,
-        notes: 'Initialized during AI Personal Calibration.',
+        notes: g.rationale
+          ? `Calibration rationale: ${g.rationale}`
+          : 'Initialized during AI Personal Calibration.',
         todayKey,
         nowIso,
       }),
@@ -255,7 +267,9 @@ export function mapCalibrationResultToWorkspaceBundle(params: {
       targetValue: h.targetValue,
       unit: h.unit,
       preferredTime: h.preferredTime,
-      notes: 'Initialized during AI Personal Calibration.',
+      notes: h.rationale
+        ? `Calibration rationale: ${h.rationale}`
+        : 'Initialized during AI Personal Calibration.',
       styleIndex: idx,
       todayKey,
       nowIso,
@@ -272,10 +286,11 @@ export function mapCalibrationResultToWorkspaceBundle(params: {
     const order = blockOrderCounts[p.block];
     blockOrderCounts[p.block] += 1;
     const mappedGoalId = p.relatedGoalTempId ? goalIdByTempId.get(p.relatedGoalTempId) : undefined;
+    const taskNotes = p.rationale ? `${p.description}\nWhy: ${p.rationale}` : p.description;
     return buildTaskRecord({
       id: `task-${initId}-${idx + 1}`,
       title: p.title,
-      notes: p.description,
+      notes: taskNotes,
       date: todayKey,
       block: p.block,
       priority: p.priority,
@@ -403,11 +418,13 @@ export class CalibrationService implements CalibrationServicePort {
     const systemInstruction = buildCalibrationConversationPrompt({
       displayName: baseSession.displayName || 'Explorer',
       coachingTone: baseSession.coachingTone,
-      currentTopicId: 'personal_context',
+      currentTopicId: 'goals',
       completedTopics: [],
       skippedTopics: baseSession.skippedTopics as CalibrationTopicId[],
+      needsFollowUpTopics: [],
       confirmedFacts: [],
       turnCount: 0,
+      sufficiency: evaluateCalibrationSufficiency(baseSession),
     });
 
     const openerMessages: AIChatTurn[] = [
@@ -440,17 +457,18 @@ export class CalibrationService implements CalibrationServicePort {
     }
 
     const nowMs = this.nowProvider();
+    const openingTopic = parsed.nextTopic ?? 'goals';
     const assistantMsg: CalibrationMessage = {
       id: createMessageId('cal-ai', nowMs),
       role: 'assistant',
       content: parsed.visibleText,
-      topicId: parsed.nextTopic ?? 'personal_context',
+      topicId: openingTopic,
       createdAt: new Date(nowMs).toISOString(),
     };
 
     const nextSession: CalibrationSessionState = {
       ...baseSession,
-      currentTopicId: parsed.nextTopic ?? 'personal_context',
+      currentTopicId: openingTopic,
       messages: [assistantMsg],
       lastError: null,
       updatedAt: new Date(nowMs).toISOString(),
@@ -468,14 +486,17 @@ export class CalibrationService implements CalibrationServicePort {
   }): Promise<CalibrationSessionState> {
     const messagesWithUser = params.session.messages;
     const userTurnsCount = messagesWithUser.filter((m) => m.role === 'user').length;
+    const preSufficiency = evaluateCalibrationSufficiency(params.session);
     const systemInstruction = buildCalibrationConversationPrompt({
       displayName: params.session.displayName || 'Explorer',
       coachingTone: params.session.coachingTone,
       currentTopicId: params.suggestedNextTopic,
       completedTopics: params.session.completedTopics as CalibrationTopicId[],
       skippedTopics: params.session.skippedTopics as CalibrationTopicId[],
+      needsFollowUpTopics: (params.session.topicNeedsFollowUp ?? []) as CalibrationTopicId[],
       confirmedFacts: params.session.confirmedFacts,
       turnCount: userTurnsCount,
+      sufficiency: preSufficiency,
     });
 
     const chatTurns: AIChatTurn[] = messagesWithUser.map((m) => ({
@@ -505,17 +526,40 @@ export class CalibrationService implements CalibrationServicePort {
       );
     }
 
-    const mergedCompleted = parsed.completedTopics
-      ? Array.from(new Set([...params.session.completedTopics, ...parsed.completedTopics]))
-      : [...params.session.completedTopics];
+    const aiCompletedNormalized = (parsed.completedTopics ?? []).map((id) =>
+      normalizeCalibrationTopicId(id),
+    );
+    let mergedCompleted = Array.from(
+      new Set([...params.session.completedTopics, ...aiCompletedNormalized]),
+    );
+    let mergedFollowUps = [...(params.session.topicNeedsFollowUp ?? [])];
 
     const resolvedTopic = parsed.nextTopic ?? params.suggestedNextTopic;
-    const coreCovered = ['personal_context', 'goals', 'habits'].every(
-      (id) => mergedCompleted.includes(id) || params.session.skippedTopics.includes(id),
-    );
-    const readyForReview = Boolean(
-      parsed.readyForReview || (coreCovered && userTurnsCount >= 5),
-    );
+    const resolvedCanon = normalizeCalibrationTopicId(resolvedTopic);
+
+    if (parsed.needsFollowUp === true) {
+      // Keep topic in needsFollowUp and do not mark it completed yet
+      mergedCompleted = mergedCompleted.filter((id) => normalizeCalibrationTopicId(id) !== resolvedCanon);
+      if (!mergedFollowUps.some((id) => normalizeCalibrationTopicId(id) === resolvedCanon)) {
+        mergedFollowUps.push(resolvedCanon);
+      }
+    } else if (parsed.needsFollowUp === false) {
+      // AI confirmed clarification is satisfied; clear follow-up flag for topics AI marked completed
+      const doneCanon = new Set(aiCompletedNormalized);
+      mergedFollowUps = mergedFollowUps.filter((id) => !doneCanon.has(normalizeCalibrationTopicId(id)));
+    }
+
+    const candidateSessionForEval: CalibrationSessionState = {
+      ...params.session,
+      currentTopicId: resolvedTopic,
+      completedTopics: mergedCompleted,
+      topicNeedsFollowUp: mergedFollowUps,
+      messages: messagesWithUser,
+    };
+
+    const postSufficiency = evaluateCalibrationSufficiency(candidateSessionForEval);
+    // Prevent premature readiness: require deterministic sufficiency criteria across core categories
+    const readyForReview = Boolean(postSufficiency.isSufficient);
 
     const replyMs = this.nowProvider();
     const assistantMsg: CalibrationMessage = {
@@ -530,6 +574,7 @@ export class CalibrationService implements CalibrationServicePort {
       ...params.session,
       currentTopicId: resolvedTopic,
       completedTopics: mergedCompleted,
+      topicNeedsFollowUp: mergedFollowUps,
       messages: [...messagesWithUser, assistantMsg],
       readyForReview,
       lastError: null,
@@ -558,7 +603,9 @@ export class CalibrationService implements CalibrationServicePort {
     }
 
     const nowMs = this.nowProvider();
-    const currentTopic = (params.session.currentTopicId || 'personal_context') as CalibrationTopicId;
+    const currentTopic = (params.session.currentTopicId || 'goals') as CalibrationTopicId;
+    const currentCanon = normalizeCalibrationTopicId(currentTopic);
+    const vagueReply = !params.skippedTopic && isCalibrationAnswerVague(trimmed);
 
     const userMsg: CalibrationMessage = {
       id: createMessageId('cal-user', nowMs),
@@ -573,15 +620,32 @@ export class CalibrationService implements CalibrationServicePort {
       ? Array.from(new Set([...params.session.skippedTopics, currentTopic]))
       : [...params.session.skippedTopics];
 
-    const nextCompleted = !params.skippedTopic
-      ? Array.from(new Set([...params.session.completedTopics, currentTopic]))
-      : [...params.session.completedTopics];
+    const existingFollowUps = [...(params.session.topicNeedsFollowUp ?? [])];
+    let nextFollowUps = existingFollowUps;
+    let nextCompleted = [...params.session.completedTopics];
+
+    if (params.skippedTopic) {
+      nextFollowUps = existingFollowUps.filter((id) => normalizeCalibrationTopicId(id) !== currentCanon);
+    } else if (vagueReply) {
+      // Do not mark vague answers as completed — keep topic open for clarifying follow-up
+      if (!existingFollowUps.some((id) => normalizeCalibrationTopicId(id) === currentCanon)) {
+        nextFollowUps = [...existingFollowUps, currentCanon];
+      }
+      nextCompleted = nextCompleted.filter((id) => normalizeCalibrationTopicId(id) !== currentCanon);
+    } else {
+      nextFollowUps = existingFollowUps.filter((id) => normalizeCalibrationTopicId(id) !== currentCanon);
+      if (!nextCompleted.some((id) => normalizeCalibrationTopicId(id) === currentCanon)) {
+        nextCompleted.push(currentCanon);
+      }
+    }
 
     const nextConfirmedFacts = !params.skippedTopic
       ? [...params.session.confirmedFacts, extractConfirmedFact(currentTopic, trimmed)]
       : [...params.session.confirmedFacts];
 
-    const suggestedNextTopic = getNextTopicId(currentTopic, nextCompleted, nextSkipped);
+    const suggestedNextTopic = vagueReply
+      ? currentCanon
+      : getNextTopicId(currentCanon, nextCompleted, nextSkipped, nextFollowUps);
     const messagesWithUser = [...params.session.messages, userMsg];
 
     // Persist user's answer immediately so even a mid-stream failure, cancellation, or reload never loses it
@@ -590,6 +654,7 @@ export class CalibrationService implements CalibrationServicePort {
       stage: 'conversation',
       completedTopics: nextCompleted,
       skippedTopics: nextSkipped,
+      topicNeedsFollowUp: nextFollowUps,
       confirmedFacts: nextConfirmedFacts,
       messages: messagesWithUser,
       lastError: null,
@@ -636,11 +701,12 @@ export class CalibrationService implements CalibrationServicePort {
       return effectiveSession;
     }
 
-    const lastTopic = (lastMessage.topicId || effectiveSession.currentTopicId || 'personal_context') as CalibrationTopicId;
+    const lastTopic = (lastMessage.topicId || effectiveSession.currentTopicId || 'goals') as CalibrationTopicId;
     const suggestedNextTopic = getNextTopicId(
       lastTopic,
       effectiveSession.completedTopics,
       effectiveSession.skippedTopics,
+      effectiveSession.topicNeedsFollowUp ?? [],
     );
 
     const cleanSession: CalibrationSessionState = {
@@ -659,14 +725,15 @@ export class CalibrationService implements CalibrationServicePort {
   }
 
   /**
-   * Skips an optional topic cleanly and asks the coach to move to the next area.
+   * Skips a topic cleanly and asks the coach to move to the next area.
    */
   async skipCurrentTopic(params: {
     session: CalibrationSessionState;
     signal?: AbortSignal;
     onDelta?: (visibleTextSoFar: string) => void;
   }): Promise<CalibrationSessionState> {
-    const topic = CALIBRATION_TOPICS.find((t) => t.id === params.session.currentTopicId);
+    const canon = normalizeCalibrationTopicId(params.session.currentTopicId);
+    const topic = CALIBRATION_TOPICS.find((t) => t.id === canon);
     const label = topic?.label ?? 'this topic';
     return this.sendUserReply({
       session: params.session,
@@ -696,20 +763,25 @@ export class CalibrationService implements CalibrationServicePort {
     }
 
     const keptMessages = params.session.messages.slice(0, idx);
-    const targetTopic = params.session.messages[idx].topicId ?? 'personal_context';
+    const targetTopic = params.session.messages[idx].topicId ?? 'goals';
 
-    // Recompute completed/skipped/facts strictly from the kept messages
+    // Recompute completed/skipped/follow-ups/facts strictly from the kept messages
     const recomputedCompleted: string[] = [];
     const recomputedSkipped: string[] = [];
+    const recomputedFollowUps: string[] = [];
     const recomputedFacts: string[] = [];
 
     for (const m of keptMessages) {
       if (m.role !== 'user') continue;
-      const tId = m.topicId ?? 'personal_context';
+      const tId = normalizeCalibrationTopicId(m.topicId);
       if (m.skippedTopic) {
         if (!recomputedSkipped.includes(tId)) recomputedSkipped.push(tId);
       } else {
-        if (!recomputedCompleted.includes(tId)) recomputedCompleted.push(tId);
+        if (isCalibrationAnswerVague(m.content)) {
+          if (!recomputedFollowUps.includes(tId)) recomputedFollowUps.push(tId);
+        } else {
+          if (!recomputedCompleted.includes(tId)) recomputedCompleted.push(tId);
+        }
         recomputedFacts.push(extractConfirmedFact(tId, m.content));
       }
     }
@@ -720,6 +792,7 @@ export class CalibrationService implements CalibrationServicePort {
       currentTopicId: targetTopic,
       completedTopics: recomputedCompleted,
       skippedTopics: recomputedSkipped,
+      topicNeedsFollowUp: recomputedFollowUps,
       confirmedFacts: recomputedFacts,
       messages: keptMessages,
       readyForReview: false,

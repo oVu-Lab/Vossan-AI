@@ -12,7 +12,12 @@ import {
   Square,
   X,
 } from 'lucide-react';
-import { CALIBRATION_TOPICS } from '../../domain/calibrationPrompt';
+import {
+  CALIBRATION_TOPICS,
+  CORE_CALIBRATION_TOPIC_IDS,
+  evaluateCalibrationSufficiency,
+  normalizeCalibrationTopicId,
+} from '../../domain/calibrationPrompt';
 import type { CalibrationSessionState } from '../../domain/types';
 import { Button } from '../design-system/primitives';
 import { SegmentedGauge } from '../design-system/hud';
@@ -93,14 +98,16 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
   const reduced = useReducedMotionSafe();
 
   const isBusy = isStreaming || isSynthesizing;
+  const canonicalCurrentTopic = normalizeCalibrationTopicId(session.currentTopicId);
   const currentTopicDef =
-    CALIBRATION_TOPICS.find((t) => t.id === session.currentTopicId) ?? CALIBRATION_TOPICS[0];
-  const coveredCount = new Set([...session.completedTopics, ...session.skippedTopics]).size;
-  const progressPct = Math.min(100, Math.round((coveredCount / CALIBRATION_TOPICS.length) * 100));
-  const userTurns = session.messages.filter((m) => m.role === 'user').length;
+    CALIBRATION_TOPICS.find((t) => t.id === canonicalCurrentTopic) ?? CALIBRATION_TOPICS[0];
+  const sufficiency = evaluateCalibrationSufficiency(session);
+  const progressPct = session.readyForReview ? 100 : sufficiency.progressPercent;
   const lastMessage = session.messages[session.messages.length - 1];
   const hasPendingCoachReply = lastMessage?.role === 'user';
-  const canGeneratePlan = userTurns >= 2 && !isBusy;
+  const canGenerateEarly = sufficiency.canGenerateEarly && !isBusy;
+  const coreTopics = CALIBRATION_TOPICS.filter((t) => CORE_CALIBRATION_TOPIC_IDS.includes(t.id));
+  const optionalTopics = CALIBRATION_TOPICS.filter((t) => t.optional);
 
   useEffect(() => {
     if (!isBusy) {
@@ -199,35 +206,66 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
           </div>
         </div>
 
-        {/* Topic Segment Strip */}
+        {/* Core 5-Pillar Sufficiency Strip + Optional Areas */}
         <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+            <span className="text-[var(--ink-secondary)]">
+              Core Context: <strong className="text-[var(--ink-primary)]">{sufficiency.coreCoveredOrSkippedCount}/{sufficiency.coreTotalCount}</strong>
+            </span>
+            <span className="text-[var(--ink-muted)] truncate">{sufficiency.summaryHint}</span>
+          </div>
           <SegmentedGauge
-            percent={session.readyForReview ? 100 : Math.max(12, progressPct)}
-            segments={CALIBRATION_TOPICS.length}
+            percent={session.readyForReview ? 100 : Math.max(10, progressPct)}
+            segments={coreTopics.length}
             height={5}
-            label={`Calibration progress ${progressPct}%`}
+            label={`Calibration sufficiency ${progressPct}%`}
           />
-          <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5" aria-label="Calibration topics">
-            {CALIBRATION_TOPICS.map((topic) => {
-              const isCompleted = session.completedTopics.includes(topic.id);
-              const isSkipped = session.skippedTopics.includes(topic.id);
-              const isActive = session.currentTopicId === topic.id && !session.readyForReview;
+          <div className="grid grid-cols-5 gap-1.5" aria-label="Core calibration areas">
+            {coreTopics.map((topic) => {
+              const status = sufficiency.topicStatuses[topic.id];
+              const isActive = canonicalCurrentTopic === topic.id && !session.readyForReview;
               return (
                 <div
                   key={topic.id}
-                  className={`px-2 py-1 text-center font-mono text-[10px] truncate border chamfer-xs transition-colors ${
+                  className={`px-2 py-1.5 text-center font-mono text-[10px] truncate border chamfer-xs transition-colors ${
                     isActive
                       ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--ink-primary)] font-semibold'
-                      : isCompleted
+                      : status === 'sufficient'
                         ? 'border-[var(--signal-emerald)]/40 bg-[var(--signal-emerald)]/10 text-[var(--signal-emerald)]'
-                        : isSkipped
-                          ? 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-[var(--ink-muted)] line-through opacity-70'
-                          : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-[var(--ink-muted)]'
+                        : status === 'needs_followup'
+                          ? 'border-[var(--highlight-primary)]/60 bg-[var(--highlight-primary)]/12 text-[var(--highlight-primary)]'
+                          : status === 'skipped'
+                            ? 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-[var(--ink-muted)] line-through opacity-70'
+                            : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-[var(--ink-muted)]'
                   }`}
-                  title={`${topic.label}${topic.optional ? ' (Optional)' : ''}`}
+                  title={`${topic.label} — ${status.replace('_', ' ')}`}
                 >
                   {topic.shortLabel}
+                  {status === 'needs_followup' ? ' ?' : ''}
                 </div>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono text-[var(--ink-muted)]">
+            <span className="uppercase tracking-[0.1em]">Optional:</span>
+            {optionalTopics.map((topic) => {
+              const status = sufficiency.topicStatuses[topic.id];
+              const isActive = canonicalCurrentTopic === topic.id && !session.readyForReview;
+              return (
+                <span
+                  key={topic.id}
+                  className={`px-1.5 py-0.5 chamfer-xs border ${
+                    isActive
+                      ? 'border-[var(--accent-primary)] text-[var(--ink-primary)]'
+                      : status === 'sufficient'
+                        ? 'border-[var(--signal-emerald)]/40 text-[var(--signal-emerald)]'
+                        : status === 'skipped'
+                          ? 'border-[var(--border-subtle)] line-through opacity-60'
+                          : 'border-[var(--border-subtle)]'
+                  }`}
+                >
+                  {topic.shortLabel}
+                </span>
               );
             })}
           </div>
@@ -498,7 +536,7 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
             </Button>
           </div>
 
-          {!session.readyForReview && canGeneratePlan && (
+          {!session.readyForReview && canGenerateEarly ? (
             <Button
               type="button"
               variant="secondary"
@@ -507,9 +545,14 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
               disabled={isSynthesizing}
             >
               <Sparkles className="w-3.5 h-3.5" />
-              {isSynthesizing ? 'Synthesizing Plan...' : 'Finish & Review Plan'}
+              {isSynthesizing ? 'Synthesizing Plan...' : 'Finish Early & Review'}
             </Button>
-          )}
+          ) : !session.readyForReview ? (
+            <span className="text-[11px] font-mono text-[var(--ink-muted)]">
+              Cover {Math.max(1, 3 - sufficiency.coreSufficientCount)} more core{' '}
+              {3 - sufficiency.coreSufficientCount === 1 ? 'area' : 'areas'} to unlock review
+            </span>
+          ) : null}
         </div>
       </form>
     </div>

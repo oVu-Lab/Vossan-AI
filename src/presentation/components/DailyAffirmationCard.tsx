@@ -78,7 +78,7 @@ export const DailyAffirmationCard: React.FC = () => {
             </span>
             {affirmation?.groundedIn && (
               <span className="font-mono text-[10px] text-[var(--ink-muted)] truncate">
-                // {affirmation.groundedIn}
+                · {affirmation.groundedIn}
               </span>
             )}
           </div>
