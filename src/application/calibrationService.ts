@@ -431,13 +431,19 @@ export class CalibrationService implements CalibrationServicePort {
     });
 
     const parsed = parseCalibrationAssistantReply(response.text || rawAccumulated);
+    if (!parsed.visibleText.trim()) {
+      throw new AIError(
+        'INVALID_RESPONSE',
+        'The AI Coach returned an empty opening response. Please try again.',
+        true,
+      );
+    }
+
     const nowMs = this.nowProvider();
     const assistantMsg: CalibrationMessage = {
       id: createMessageId('cal-ai', nowMs),
       role: 'assistant',
-      content:
-        parsed.visibleText ||
-        `Welcome${baseSession.displayName ? `, ${baseSession.displayName}` : ''}. I'm your Meridian AI Coach—let's set up a calm, realistic starter workspace together. What is the main area of your life or work you'd most like to improve over the next month?`,
+      content: parsed.visibleText,
       topicId: parsed.nextTopic ?? 'personal_context',
       createdAt: new Date(nowMs).toISOString(),
     };
@@ -446,11 +452,93 @@ export class CalibrationService implements CalibrationServicePort {
       ...baseSession,
       currentTopicId: parsed.nextTopic ?? 'personal_context',
       messages: [assistantMsg],
+      lastError: null,
       updatedAt: new Date(nowMs).toISOString(),
     };
 
     await this.repository.saveCalibrationSession(nextSession);
     return nextSession;
+  }
+
+  private async streamNextCoachTurn(params: {
+    session: CalibrationSessionState;
+    suggestedNextTopic: CalibrationTopicId;
+    signal?: AbortSignal;
+    onDelta?: (visibleTextSoFar: string) => void;
+  }): Promise<CalibrationSessionState> {
+    const messagesWithUser = params.session.messages;
+    const userTurnsCount = messagesWithUser.filter((m) => m.role === 'user').length;
+    const systemInstruction = buildCalibrationConversationPrompt({
+      displayName: params.session.displayName || 'Explorer',
+      coachingTone: params.session.coachingTone,
+      currentTopicId: params.suggestedNextTopic,
+      completedTopics: params.session.completedTopics as CalibrationTopicId[],
+      skippedTopics: params.session.skippedTopics as CalibrationTopicId[],
+      confirmedFacts: params.session.confirmedFacts,
+      turnCount: userTurnsCount,
+    });
+
+    const chatTurns: AIChatTurn[] = messagesWithUser.map((m) => ({
+      role: m.role,
+      content: m.content,
+    }));
+
+    let rawAccumulated = '';
+    const response = await this.aiService.streamCoachConversation({
+      capabilityId: 'onboarding_calibration_chat',
+      coachingTone: params.session.coachingTone,
+      systemInstructionFallback: systemInstruction,
+      messages: chatTurns,
+      signal: params.signal,
+      onDelta: (chunk) => {
+        rawAccumulated += chunk;
+        params.onDelta?.(stripPartialMetaTag(rawAccumulated));
+      },
+    });
+
+    const parsed = parseCalibrationAssistantReply(response.text || rawAccumulated);
+    if (!parsed.visibleText.trim()) {
+      throw new AIError(
+        'INVALID_RESPONSE',
+        'The AI Coach returned an empty response. Your answer is saved—please retry.',
+        true,
+      );
+    }
+
+    const mergedCompleted = parsed.completedTopics
+      ? Array.from(new Set([...params.session.completedTopics, ...parsed.completedTopics]))
+      : [...params.session.completedTopics];
+
+    const resolvedTopic = parsed.nextTopic ?? params.suggestedNextTopic;
+    const coreCovered = ['personal_context', 'goals', 'habits'].every(
+      (id) => mergedCompleted.includes(id) || params.session.skippedTopics.includes(id),
+    );
+    const readyForReview = Boolean(
+      parsed.readyForReview || (coreCovered && userTurnsCount >= 5),
+    );
+
+    const replyMs = this.nowProvider();
+    const assistantMsg: CalibrationMessage = {
+      id: createMessageId('cal-ai', replyMs),
+      role: 'assistant',
+      content: parsed.visibleText,
+      topicId: resolvedTopic,
+      createdAt: new Date(replyMs).toISOString(),
+    };
+
+    const finalSession: CalibrationSessionState = {
+      ...params.session,
+      currentTopicId: resolvedTopic,
+      completedTopics: mergedCompleted,
+      messages: [...messagesWithUser, assistantMsg],
+      readyForReview,
+      lastError: null,
+      pausedAt: null,
+      updatedAt: new Date(replyMs).toISOString(),
+    };
+
+    await this.repository.saveCalibrationSession(finalSession);
+    return finalSession;
   }
 
   /**
@@ -496,7 +584,7 @@ export class CalibrationService implements CalibrationServicePort {
     const suggestedNextTopic = getNextTopicId(currentTopic, nextCompleted, nextSkipped);
     const messagesWithUser = [...params.session.messages, userMsg];
 
-    // Persist user's answer immediately so even a mid-stream reload never loses it
+    // Persist user's answer immediately so even a mid-stream failure, cancellation, or reload never loses it
     const intermediateSession: CalibrationSessionState = {
       ...params.session,
       stage: 'conversation',
@@ -510,68 +598,64 @@ export class CalibrationService implements CalibrationServicePort {
     };
     await this.repository.saveCalibrationSession(intermediateSession);
 
-    const userTurnsCount = messagesWithUser.filter((m) => m.role === 'user').length;
-    const systemInstruction = buildCalibrationConversationPrompt({
-      displayName: intermediateSession.displayName || 'Explorer',
-      coachingTone: intermediateSession.coachingTone,
-      currentTopicId: suggestedNextTopic,
-      completedTopics: nextCompleted as CalibrationTopicId[],
-      skippedTopics: nextSkipped as CalibrationTopicId[],
-      confirmedFacts: nextConfirmedFacts,
-      turnCount: userTurnsCount,
-    });
-
-    const chatTurns: AIChatTurn[] = messagesWithUser.map((m) => ({
-      role: m.role,
-      content: m.content,
-    }));
-
-    let rawAccumulated = '';
-    const response = await this.aiService.streamCoachConversation({
-      capabilityId: 'onboarding_calibration_chat',
-      coachingTone: intermediateSession.coachingTone,
-      systemInstructionFallback: systemInstruction,
-      messages: chatTurns,
+    return this.streamNextCoachTurn({
+      session: intermediateSession,
+      suggestedNextTopic,
       signal: params.signal,
-      onDelta: (chunk) => {
-        rawAccumulated += chunk;
-        params.onDelta?.(stripPartialMetaTag(rawAccumulated));
-      },
+      onDelta: params.onDelta,
     });
+  }
 
-    const parsed = parseCalibrationAssistantReply(response.text || rawAccumulated);
-    const mergedCompleted = parsed.completedTopics
-      ? Array.from(new Set([...nextCompleted, ...parsed.completedTopics]))
-      : nextCompleted;
+  /**
+   * Idempotently retries the pending AI Coach reply after a failed, timed-out,
+   * or cancelled request WITHOUT duplicating previously committed user messages,
+   * confirmed facts, or topic progress.
+   */
+  async retryPendingCoachReply(params: {
+    session: CalibrationSessionState;
+    signal?: AbortSignal;
+    onDelta?: (visibleTextSoFar: string) => void;
+  }): Promise<CalibrationSessionState> {
+    const persisted = await this.repository.getCalibrationSession();
+    const effectiveSession =
+      persisted && persisted.messages.length >= params.session.messages.length
+        ? persisted
+        : params.session;
 
-    const resolvedTopic = parsed.nextTopic ?? suggestedNextTopic;
-    const coreCovered = ['personal_context', 'goals', 'habits'].every(
-      (id) => mergedCompleted.includes(id) || nextSkipped.includes(id),
+    if (effectiveSession.messages.length === 0) {
+      return this.startConversation({
+        session: effectiveSession,
+        signal: params.signal,
+        onDelta: params.onDelta,
+      });
+    }
+
+    const lastMessage = effectiveSession.messages[effectiveSession.messages.length - 1];
+    if (lastMessage.role === 'assistant') {
+      // Coach reply is already committed; do not duplicate or re-send.
+      return effectiveSession;
+    }
+
+    const lastTopic = (lastMessage.topicId || effectiveSession.currentTopicId || 'personal_context') as CalibrationTopicId;
+    const suggestedNextTopic = getNextTopicId(
+      lastTopic,
+      effectiveSession.completedTopics,
+      effectiveSession.skippedTopics,
     );
-    const readyForReview = Boolean(
-      parsed.readyForReview || (coreCovered && userTurnsCount >= 5),
-    );
 
-    const replyMs = this.nowProvider();
-    const assistantMsg: CalibrationMessage = {
-      id: createMessageId('cal-ai', replyMs),
-      role: 'assistant',
-      content: parsed.visibleText || 'Thanks — I have enough to draft your starter workspace whenever you are ready.',
-      topicId: resolvedTopic,
-      createdAt: new Date(replyMs).toISOString(),
+    const cleanSession: CalibrationSessionState = {
+      ...effectiveSession,
+      stage: 'conversation',
+      lastError: null,
+      pausedAt: null,
     };
 
-    const finalSession: CalibrationSessionState = {
-      ...intermediateSession,
-      currentTopicId: resolvedTopic,
-      completedTopics: mergedCompleted,
-      messages: [...messagesWithUser, assistantMsg],
-      readyForReview,
-      updatedAt: new Date(replyMs).toISOString(),
-    };
-
-    await this.repository.saveCalibrationSession(finalSession);
-    return finalSession;
+    return this.streamNextCoachTurn({
+      session: cleanSession,
+      suggestedNextTopic,
+      signal: params.signal,
+      onDelta: params.onDelta,
+    });
   }
 
   /**

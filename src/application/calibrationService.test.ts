@@ -595,6 +595,97 @@ describe('Calibration Conversation, Adaptive Routing, Revision & Refresh Persist
     );
     assert.equal(partial.visibleText, 'One clear question?');
   });
+
+  it('preserves user progress on stream failure/cancellation and retries without duplicating messages or facts', async () => {
+    const repo = new InMemoryMeridianRepository();
+    let streamMode: 'opener' | 'timeout' | 'cancel' | 'followup' = 'opener';
+    let streamCallsCount = 0;
+    const base = createMockAIProvider({ providerType: 'gemini' });
+    const flakyProvider: AIProvider = {
+      ...base.provider,
+      async streamChat(req) {
+        streamCallsCount += 1;
+        if (streamMode === 'opener') {
+          const opener = `Welcome Maya! What is your main focus this month?\n${CALIBRATION_META_PREFIX}{"topic":"personal_context","completed":[],"readyForReview":false}${CALIBRATION_META_SUFFIX}`;
+          req.onDelta(opener);
+          return { text: opener, model: req.selectedModel ?? 'mock-model', provider: 'gemini' };
+        }
+        if (streamMode === 'timeout') {
+          throw new AIError('TIMEOUT', 'The AI response timed out before completing.', true);
+        }
+        if (streamMode === 'cancel') {
+          throw new AIError('CANCELLED', 'Response generation stopped.', false);
+        }
+        const followUp = `Great goal. How much time can you dedicate each weekday?\n${CALIBRATION_META_PREFIX}{"topic":"goals","completed":["personal_context"],"readyForReview":false}${CALIBRATION_META_SUFFIX}`;
+        req.onDelta(followUp);
+        return { text: followUp, model: req.selectedModel ?? 'mock-model', provider: 'gemini' };
+      },
+    };
+
+    const aiService = new AIService(flakyProvider, new LocalAIRoutingService());
+    const calService = new CalibrationService(repo, aiService);
+
+    const started = await calService.startConversation({
+      session: createInitialCalibrationSession('Maya', 'direct'),
+    });
+
+    // Attempt 1 for user reply times out across all candidate models -> user's answer & confirmed fact must remain saved
+    streamMode = 'timeout';
+    await assert.rejects(
+      () =>
+        calService.sendUserReply({
+          session: started,
+          userText: 'Build a consistent morning writing habit.',
+        }),
+      (err: unknown) => err instanceof AIError && err.code === 'TIMEOUT',
+    );
+
+    const afterFailure = await calService.loadSession();
+    assert.ok(afterFailure);
+    assert.equal(afterFailure.messages.length, 2); // opener + saved user reply
+    assert.equal(afterFailure.messages[1].role, 'user');
+    assert.equal(afterFailure.confirmedFacts.length, 1);
+
+    // Retry attempt gets cancelled -> still zero duplication
+    streamMode = 'cancel';
+    await assert.rejects(
+      () => calService.retryPendingCoachReply({ session: afterFailure }),
+      (err: unknown) => err instanceof AIError && err.code === 'CANCELLED',
+    );
+    const afterCancel = await calService.loadSession();
+    assert.ok(afterCancel);
+    assert.equal(afterCancel.messages.length, 2);
+    assert.equal(afterCancel.confirmedFacts.length, 1);
+
+    // Second retry succeeds -> appends ONLY the assistant reply, zero duplicate user turns or facts
+    streamMode = 'followup';
+    const recovered = await calService.retryPendingCoachReply({ session: afterCancel });
+    assert.equal(recovered.messages.length, 3);
+    assert.equal(recovered.messages.filter((m) => m.role === 'user').length, 1);
+    assert.equal(recovered.confirmedFacts.length, 1);
+    assert.match(recovered.messages[2].content, /How much time/i);
+
+    // Repeating retryPendingCoachReply when assistant already replied is an idempotent no-op
+    const callsBeforeNoop = streamCallsCount;
+    const noopResult = await calService.retryPendingCoachReply({ session: recovered });
+    assert.equal(streamCallsCount, callsBeforeNoop);
+    assert.equal(noopResult.messages.length, 3);
+  });
+
+  it('throws INVALID_RESPONSE instead of fabricating a fake question when upstream returns empty visible text', async () => {
+    const repo = new InMemoryMeridianRepository();
+    const { provider } = createMockAIProvider({
+      providerType: 'gemini',
+      streamReplies: ['   ', `${CALIBRATION_META_PREFIX}{"topic":"goals","completed":[]}${CALIBRATION_META_SUFFIX}`],
+    });
+    const aiService = new AIService(provider, new LocalAIRoutingService());
+    const calService = new CalibrationService(repo, aiService);
+
+    await assert.rejects(
+      () => calService.startConversation({ session: createInitialCalibrationSession('Maya', 'direct') }),
+      (err: unknown) => err instanceof AIError && err.code === 'INVALID_RESPONSE',
+    );
+  });
 });
 
 describe('Structured Synthesis Retry & Atomic Transactional Workspace Initialization', () => {

@@ -5,9 +5,11 @@ import {
   Check,
   Edit3,
   PauseCircle,
+  RotateCcw,
   Send,
   SkipForward,
   Sparkles,
+  Square,
   X,
 } from 'lucide-react';
 import { CALIBRATION_TOPICS } from '../../domain/calibrationPrompt';
@@ -17,18 +19,23 @@ import { SegmentedGauge } from '../design-system/hud';
 import { useReducedMotionSafe } from '../design-system/motion';
 import { playInterfaceSound } from '../design-system/sound';
 
+export type CalibrationRetryAction = 'opening' | 'reply' | 'synthesis' | null;
+
 export interface CalibrationConversationViewProps {
   session: CalibrationSessionState;
   streamingText: string;
   isStreaming: boolean;
   isSynthesizing: boolean;
   error: string | null;
+  wasCancelled?: boolean;
+  retryAction?: CalibrationRetryAction;
   onSendReply: (text: string) => Promise<void>;
   onSkipTopic: () => Promise<void>;
   onReviseAnswer: (userMessageId: string, revisedText: string) => Promise<void>;
   onPause: () => Promise<void>;
+  onCancelRequest: () => void;
   onGeneratePlan: () => Promise<void>;
-  onRetryStart?: () => Promise<void>;
+  onRetry?: () => Promise<void>;
 }
 
 /**
@@ -67,43 +74,62 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
   isStreaming,
   isSynthesizing,
   error,
+  wasCancelled = false,
+  retryAction = null,
   onSendReply,
   onSkipTopic,
   onReviseAnswer,
   onPause,
+  onCancelRequest,
   onGeneratePlan,
-  onRetryStart,
+  onRetry,
 }) => {
   const [input, setInput] = useState('');
   const [editingMsgId, setEditingMsgId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState('');
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const reduced = useReducedMotionSafe();
 
+  const isBusy = isStreaming || isSynthesizing;
   const currentTopicDef =
     CALIBRATION_TOPICS.find((t) => t.id === session.currentTopicId) ?? CALIBRATION_TOPICS[0];
   const coveredCount = new Set([...session.completedTopics, ...session.skippedTopics]).size;
   const progressPct = Math.min(100, Math.round((coveredCount / CALIBRATION_TOPICS.length) * 100));
   const userTurns = session.messages.filter((m) => m.role === 'user').length;
-  const canGeneratePlan = userTurns >= 2 && !isStreaming && !isSynthesizing;
+  const lastMessage = session.messages[session.messages.length - 1];
+  const hasPendingCoachReply = lastMessage?.role === 'user';
+  const canGeneratePlan = userTurns >= 2 && !isBusy;
+
+  useEffect(() => {
+    if (!isBusy) {
+      setElapsedSeconds(0);
+      return;
+    }
+    const started = Date.now();
+    const interval = window.setInterval(() => {
+      setElapsedSeconds(Math.floor((Date.now() - started) / 1000));
+    }, 500);
+    return () => window.clearInterval(interval);
+  }, [isBusy]);
 
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [session.messages.length, streamingText, isStreaming]);
+  }, [session.messages.length, streamingText, isStreaming, error]);
 
   useEffect(() => {
-    if (!isStreaming && !isSynthesizing && !editingMsgId) {
+    if (!isBusy && !editingMsgId) {
       inputRef.current?.focus();
     }
-  }, [isStreaming, isSynthesizing, editingMsgId]);
+  }, [isBusy, editingMsgId]);
 
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
     const trimmed = input.trim();
-    if (!trimmed || isStreaming || isSynthesizing) return;
+    if (!trimmed || isBusy) return;
     playInterfaceSound('toggle');
     setInput('');
     await onSendReply(trimmed);
@@ -117,7 +143,7 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
   };
 
   const handleConfirmRevision = async () => {
-    if (!editingMsgId || !editingText.trim() || isStreaming || isSynthesizing) return;
+    if (!editingMsgId || !editingText.trim() || isBusy) return;
     const msgId = editingMsgId;
     const text = editingText.trim();
     setEditingMsgId(null);
@@ -126,13 +152,20 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
     await onReviseAnswer(msgId, text);
   };
 
+  const retryButtonLabel =
+    retryAction === 'synthesis'
+      ? 'Retry Generating Plan'
+      : session.messages.length === 0
+        ? 'Retry Starting Calibration'
+        : 'Retry Coach Reply';
+
   return (
     <div className="space-y-4">
       {/* Compact Header & Progress Telemetry */}
       <div className="space-y-3 pb-4 border-b border-[var(--border-subtle)]">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <CoachSignalWave active={isStreaming || isSynthesizing} />
+            <CoachSignalWave active={isBusy} />
             <div>
               <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
                 AI Personal Calibration · {currentTopicDef.label}
@@ -143,12 +176,22 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
           </div>
 
           <div className="flex items-center gap-2">
+            {isBusy && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={onCancelRequest}
+              >
+                <Square className="w-3.5 h-3.5 fill-current" />
+                Cancel Request
+              </Button>
+            )}
             <Button
               type="button"
               variant="ghost"
               size="sm"
               onClick={onPause}
-              disabled={isStreaming || isSynthesizing}
             >
               <PauseCircle className="w-4 h-4" />
               Pause &amp; Resume Later
@@ -200,10 +243,10 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
         {session.messages.length === 0 && !isStreaming && !error && (
           <div className="p-5 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-center space-y-2">
             <p className="text-sm text-[var(--ink-secondary)]">
-              Connecting with your Meridian AI Coach to start your personal setup...
+              Ready to begin your personal calibration with Meridian AI Coach.
             </p>
-            {onRetryStart && (
-              <Button size="sm" variant="secondary" onClick={onRetryStart}>
+            {onRetry && (
+              <Button size="sm" variant="secondary" onClick={onRetry}>
                 Begin Conversation
               </Button>
             )}
@@ -233,7 +276,7 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
                   <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
                     {isAssistant ? 'Meridian AI Coach' : session.displayName || 'You'}
                   </span>
-                  {!isAssistant && !isStreaming && !isSynthesizing && !isEditing && (
+                  {!isAssistant && !isBusy && !isEditing && (
                     <button
                       type="button"
                       onClick={() => {
@@ -287,12 +330,25 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
         {/* Live Streaming Coach Bubble */}
         {isStreaming && (
           <div className="flex justify-start">
-            <div className="max-w-[90%] sm:max-w-[82%] p-4 chamfer-sm border border-[var(--accent-primary)]/45 bg-[var(--surface-canvas)] space-y-2">
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                  Meridian AI Coach
-                </span>
-                <span className="font-mono text-[10px] text-[var(--ink-muted)]">Thinking...</span>
+            <div className="max-w-[90%] sm:max-w-[82%] p-4 chamfer-sm border border-[var(--accent-primary)]/50 bg-[var(--surface-canvas)] space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <span className="w-1.5 h-1.5 bg-[var(--accent-primary)] animate-pulse inline-block" aria-hidden="true" />
+                  <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                    Meridian AI Coach
+                  </span>
+                  <span className="font-mono text-[10px] tabular-nums text-[var(--ink-muted)]">
+                    {streamingText ? 'Streaming' : 'Thinking'}
+                    {elapsedSeconds > 0 ? ` · ${elapsedSeconds}s` : '...'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={onCancelRequest}
+                  className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)] hover:text-[var(--state-danger)] transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
               </div>
               <p className="text-sm leading-relaxed whitespace-pre-wrap text-[var(--ink-primary)]">
                 {streamingText || 'Preparing your next question...'}
@@ -300,24 +356,79 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
             </div>
           </div>
         )}
+
+        {/* Active Synthesis Status Card */}
+        {isSynthesizing && (
+          <div className="flex justify-start">
+            <div className="max-w-[90%] sm:max-w-[82%] p-4 chamfer-sm border border-[var(--accent-primary)]/50 bg-[var(--surface-canvas)] space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <span className="w-1.5 h-1.5 bg-[var(--accent-primary)] animate-pulse inline-block" aria-hidden="true" />
+                  <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                    Synthesizing Workspace Plan{elapsedSeconds > 0 ? ` · ${elapsedSeconds}s` : '...'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={onCancelRequest}
+                  className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)] hover:text-[var(--state-danger)] transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                Drafting your tailored goals, habits, and daily focus blocks for review. You can cancel or pause at any time.
+              </p>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Error Notice */}
-      {error && (
+      {/* Error / Cancelled Notice with Non-Duplicating Retry */}
+      {error && !isBusy && (
         <div
           role="alert"
-          className="p-3.5 chamfer-xs border border-[var(--state-danger)]/50 bg-[var(--state-danger)]/8 text-xs flex items-start gap-2.5"
+          className={`p-3.5 chamfer-xs border text-xs flex items-start gap-2.5 ${
+            wasCancelled
+              ? 'border-[var(--border-strong)] bg-[var(--surface-canvas)]'
+              : 'border-[var(--state-danger)]/50 bg-[var(--state-danger)]/8'
+          }`}
         >
-          <AlertCircle className="w-4 h-4 text-[var(--state-danger)] shrink-0 mt-0.5" />
-          <div className="space-y-1 flex-1">
-            <p className="font-medium text-[var(--ink-primary)]">Calibration Interrupted</p>
+          <AlertCircle
+            className={`w-4 h-4 shrink-0 mt-0.5 ${
+              wasCancelled ? 'text-[var(--accent-primary)]' : 'text-[var(--state-danger)]'
+            }`}
+          />
+          <div className="space-y-1.5 flex-1">
+            <p className="font-medium text-[var(--ink-primary)]">
+              {wasCancelled ? 'Request Cancelled' : 'Calibration Interrupted'}
+            </p>
             <p className="text-[var(--ink-secondary)] leading-relaxed">{error}</p>
-            {session.messages.length === 0 && onRetryStart && (
-              <Button size="sm" variant="secondary" onClick={onRetryStart} className="mt-1.5">
-                Retry Starting Calibration
-              </Button>
+            {onRetry && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <Button size="sm" variant="secondary" onClick={onRetry}>
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  {retryButtonLabel}
+                </Button>
+              </div>
             )}
           </div>
+        </div>
+      )}
+
+      {/* Pending Reply Recovery Banner (e.g., after pausing or reloading mid-turn) */}
+      {!error && !isBusy && hasPendingCoachReply && onRetry && (
+        <div className="p-3.5 chamfer-xs border border-[var(--accent-primary)]/45 bg-[var(--accent-soft)] text-xs flex flex-wrap items-center justify-between gap-2.5">
+          <div className="space-y-0.5">
+            <p className="font-medium text-[var(--ink-primary)]">Your last answer is saved</p>
+            <p className="text-[var(--ink-secondary)]">
+              Continue from your saved reply to receive the AI Coach&apos;s next question without duplicating your answer.
+            </p>
+          </div>
+          <Button type="button" size="sm" variant="secondary" onClick={onRetry}>
+            <RotateCcw className="w-3.5 h-3.5" />
+            Get Next Question
+          </Button>
         </div>
       )}
 
@@ -358,14 +469,14 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              disabled={isStreaming || isSynthesizing}
+              disabled={isBusy}
               placeholder="Share a brief, honest answer... (Enter to send)"
               className="w-full chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--accent-primary)] resize-none"
             />
           </div>
           <Button
             type="submit"
-            disabled={!input.trim() || isStreaming || isSynthesizing}
+            disabled={!input.trim() || isBusy}
             className="sm:min-h-[60px]"
           >
             <Send className="w-4 h-4" />
@@ -380,7 +491,7 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
               variant="ghost"
               size="sm"
               onClick={onSkipTopic}
-              disabled={isStreaming || isSynthesizing || session.messages.length === 0}
+              disabled={isBusy || session.messages.length === 0}
             >
               <SkipForward className="w-3.5 h-3.5" />
               {currentTopicDef.optional ? `Skip ${currentTopicDef.shortLabel}` : 'Skip This Question'}
@@ -404,3 +515,4 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
     </div>
   );
 };
+

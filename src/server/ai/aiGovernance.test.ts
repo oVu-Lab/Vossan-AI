@@ -764,3 +764,581 @@ test('Express POST /api/ai/decision enforces CSRF, validates payloads, handles D
   }
 });
 
+/* -------------------------------------------------------------------------- */
+/* 6. SSE Streaming Lifecycle, Timeout, Cancellation & HttpGeminiProvider     */
+/* -------------------------------------------------------------------------- */
+
+import { type AIStreamDiagnosticEvent } from '../../../server';
+import { HttpGeminiProvider } from '../../infrastructure/ai/httpGeminiProvider';
+import { AIError } from '../../domain/aiContracts';
+
+function parseSseFrames(raw: string): Array<Record<string, unknown>> {
+  return raw
+    .split(/\r?\n\r?\n/)
+    .map((frame) => frame.trim())
+    .filter(Boolean)
+    .map((frame) => {
+      const dataLine = frame
+        .split(/\r?\n/)
+        .find((line) => line.startsWith('data:'));
+      if (!dataLine) return null;
+      return JSON.parse(dataLine.slice(5).trim()) as Record<string, unknown>;
+    })
+    .filter((item): item is Record<string, unknown> => item !== null);
+}
+
+test('Express POST /api/ai/chat/stream forwards multi-chunk SSE events cleanly after express.json() consumes POST body, logs secret-free lifecycle diagnostics, and handles upstream errors, timeouts, and client disconnects', async () => {
+  type StreamMode =
+    | 'success'
+    | 'error_before_first'
+    | 'error_mid_stream'
+    | 'hang_before_first'
+    | 'hang_mid_stream'
+    | 'wait_for_abort';
+
+  let mode: StreamMode = 'success';
+  let upstreamAbortObserved = false;
+  let releaseAbortWaiter: () => void = () => {};
+  const diagnostics: AIStreamDiagnosticEvent[] = [];
+  const fakeApiKey = 'AIzaSyStreamRegressionSecretKey999999';
+  const sensitivePrompt = 'SUPER_SECRET_USER_JOURNAL_LINE_XYZ';
+
+  const app = express();
+  app.use(express.json());
+  const { router } = createAIApiRouter({
+    quotaManager: new GeminiQuotaManager({ env: {} }),
+    streamTimeouts: {
+      firstEventTimeoutMs: 120,
+      totalTimeoutMs: 260,
+    },
+    onStreamDiagnostic: (event) => {
+      diagnostics.push(event);
+    },
+    createGeminiClient: () => ({
+      models: {
+        async generateContent() {
+          return { text: 'ready' };
+        },
+        async generateContentStream(params) {
+          const cfg = (params.config ?? {}) as { abortSignal?: AbortSignal };
+          const abortSignal = cfg.abortSignal;
+
+          if (mode === 'error_before_first') {
+            throw new Error(`503 UNAVAILABLE upstream boom with key ${fakeApiKey}`);
+          }
+
+          if (mode === 'hang_before_first') {
+            return await new Promise<AsyncIterable<{ text?: string }>>(() => {
+              // Intentionally never resolves; server first-event timeout must terminate cleanly
+            });
+          }
+
+          if (mode === 'success') {
+            return {
+              async *[Symbol.asyncIterator]() {
+                await new Promise((r) => setTimeout(r, 15));
+                yield { text: 'Hello ' };
+                await new Promise((r) => setTimeout(r, 15));
+                yield {
+                  text: 'Maya! What is your top priority?',
+                  usageMetadata: { promptTokenCount: 40, candidatesTokenCount: 12, totalTokenCount: 52 },
+                };
+              },
+            };
+          }
+
+          if (mode === 'error_mid_stream') {
+            return {
+              async *[Symbol.asyncIterator]() {
+                yield { text: 'Partial opening...' };
+                await new Promise((r) => setTimeout(r, 10));
+                throw new Error('503 UNAVAILABLE mid-stream failure');
+              },
+            };
+          }
+
+          if (mode === 'hang_mid_stream') {
+            return {
+              async *[Symbol.asyncIterator]() {
+                yield { text: 'First chunk arrived...' };
+                await new Promise<void>(() => {
+                  // Never resolves; server total timeout must terminate cleanly
+                });
+              },
+            };
+          }
+
+          // wait_for_abort
+          return {
+            async *[Symbol.asyncIterator]() {
+              yield { text: 'Streaming chunk 1...' };
+              await new Promise<void>((resolve) => {
+                releaseAbortWaiter = resolve;
+                if (abortSignal?.aborted) {
+                  upstreamAbortObserved = true;
+                  resolve();
+                  return;
+                }
+                abortSignal?.addEventListener(
+                  'abort',
+                  () => {
+                    upstreamAbortObserved = true;
+                    resolve();
+                  },
+                  { once: true },
+                );
+              });
+            },
+          };
+        },
+      },
+    }),
+  });
+  app.use('/api/ai', router);
+
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const addr = server.address();
+  assert.ok(addr && typeof addr !== 'string');
+  const base = `http://127.0.0.1:${addr.port}`;
+
+  try {
+    // Save session key so cookie is set
+    const cfgRes = await fetch(`${base}/api/ai/config`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1' },
+      body: JSON.stringify({ provider: 'gemini', geminiApiKey: fakeApiKey }),
+    });
+    assert.equal(cfgRes.status, 200);
+    const cookie = (cfgRes.headers.get('set-cookie') ?? '').split(';')[0];
+    assert.ok(cookie);
+
+    const postStream = (extraBody: Record<string, unknown> = {}, signal?: AbortSignal) =>
+      fetch(`${base}/api/ai/chat/stream`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Meridian-AI-Request': '1',
+          Cookie: cookie,
+        },
+        signal,
+        body: JSON.stringify({
+          capabilityId: 'onboarding_calibration_chat',
+          systemInstruction: 'Calibration coach prompt',
+          messages: [{ role: 'user', content: sensitivePrompt }],
+          selectedModel: GEMINI_MODEL_POOL[0].id,
+          ...extraBody,
+        }),
+      });
+
+    // 1. Successful multi-chunk streaming (regression test for Node.js POST req 'close' bug)
+    diagnostics.length = 0;
+    mode = 'success';
+    const okRes = await postStream();
+    assert.equal(okRes.status, 200);
+    assert.match(okRes.headers.get('content-type') ?? '', /text\/event-stream/i);
+    assert.equal(okRes.headers.get('x-accel-buffering'), 'no');
+    const okRaw = await okRes.text();
+    const okFrames = parseSseFrames(okRaw);
+
+    const deltas = okFrames.filter((f) => f.type === 'delta').map((f) => String(f.text ?? ''));
+    const doneFrame = okFrames.find((f) => f.type === 'done');
+    assert.equal(deltas.join(''), 'Hello Maya! What is your top priority?');
+    assert.ok(doneFrame, 'Must emit done SSE event');
+    assert.equal(doneFrame?.model, GEMINI_MODEL_POOL[0].id);
+
+    // Verify full structured diagnostic lifecycle and ZERO secret/content leakage
+    const stages = diagnostics.map((d) => d.stage);
+    assert.ok(stages.includes('route_entry'));
+    assert.ok(stages.includes('sse_headers_sent'));
+    assert.ok(stages.includes('upstream_ping_started'));
+    assert.ok(stages.includes('upstream_ping_succeeded'));
+    assert.ok(stages.includes('upstream_request_started'));
+    assert.ok(stages.includes('upstream_first_event'));
+    assert.ok(stages.includes('sse_event_forwarded'));
+    assert.ok(stages.includes('upstream_stream_completed'));
+    assert.ok(stages.includes('client_stream_closed'));
+    assert.ok(
+      stages.indexOf('upstream_ping_succeeded') < stages.indexOf('upstream_request_started'),
+      'Pre-stream ping must complete before opening the main stream',
+    );
+    const serializedLogs = JSON.stringify(diagnostics);
+    assert.equal(serializedLogs.includes(fakeApiKey), false, 'Diagnostics must never log API keys');
+    assert.equal(serializedLogs.includes(cookie), false, 'Diagnostics must never log session cookies');
+    assert.equal(serializedLogs.includes(sensitivePrompt), false, 'Diagnostics must never log user message text');
+
+    // 2. Upstream error before first chunk -> emits redacted SSE error frame and closes cleanly
+    diagnostics.length = 0;
+    mode = 'error_before_first';
+    const err1Res = await postStream();
+    assert.equal(err1Res.status, 200);
+    const err1Frames = parseSseFrames(await err1Res.text());
+    const err1Event = err1Frames.find((f) => f.type === 'error');
+    assert.ok(err1Event, 'Must emit SSE error frame on upstream failure');
+    assert.equal(err1Event?.code, 'SERVICE_UNAVAILABLE');
+    assert.equal(String(err1Event?.message ?? '').includes(fakeApiKey), false);
+    assert.ok(diagnostics.some((d) => d.stage === 'stream_error'));
+    assert.ok(diagnostics.some((d) => d.stage === 'client_stream_closed'));
+
+    // 3. Upstream error mid-stream -> forwards initial delta then emits SSE error and closes
+    diagnostics.length = 0;
+    mode = 'error_mid_stream';
+    const err2Res = await postStream();
+    const err2Frames = parseSseFrames(await err2Res.text());
+    assert.equal(err2Frames[0]?.type, 'delta');
+    assert.equal(err2Frames[1]?.type, 'error');
+    assert.equal(err2Frames[1]?.code, 'SERVICE_UNAVAILABLE');
+
+    // 4. First-event timeout -> terminates within bounded time with TIMEOUT SSE event
+    diagnostics.length = 0;
+    mode = 'hang_before_first';
+    const tFirst0 = Date.now();
+    const firstToRes = await postStream();
+    const firstToFrames = parseSseFrames(await firstToRes.text());
+    const firstToElapsed = Date.now() - tFirst0;
+    assert.ok(firstToElapsed < 1500, `First-event timeout should terminate quickly, took ${firstToElapsed}ms`);
+    assert.equal(firstToFrames[0]?.type, 'error');
+    assert.equal(firstToFrames[0]?.code, 'TIMEOUT');
+    assert.ok(diagnostics.some((d) => d.stage === 'stream_timeout'));
+    assert.ok(diagnostics.some((d) => d.stage === 'client_stream_closed'));
+
+    // 5. Total stream timeout after first chunk stalls -> emits TIMEOUT SSE event and closes
+    diagnostics.length = 0;
+    mode = 'hang_mid_stream';
+    const tTotal0 = Date.now();
+    const totalToRes = await postStream({ selectedModel: GEMINI_MODEL_POOL[1].id });
+    const totalToFrames = parseSseFrames(await totalToRes.text());
+    const totalToElapsed = Date.now() - tTotal0;
+    assert.ok(totalToElapsed < 2000, `Total timeout should terminate quickly, took ${totalToElapsed}ms`);
+    assert.equal(totalToFrames[0]?.type, 'delta');
+    assert.equal(totalToFrames[1]?.type, 'error');
+    assert.equal(totalToFrames[1]?.code, 'TIMEOUT');
+    assert.ok(diagnostics.some((d) => d.stage === 'stream_timeout'));
+
+    // 6. Client cancellation mid-stream -> server detects disconnect and aborts upstream signal
+    const enabledModels = GEMINI_MODEL_POOL.filter((m) => m.enabled);
+    diagnostics.length = 0;
+    mode = 'wait_for_abort';
+    upstreamAbortObserved = false;
+    const cancelCtrl = new AbortController();
+    const cancelRes = await postStream({ selectedModel: enabledModels[2].id }, cancelCtrl.signal);
+    assert.equal(cancelRes.status, 200);
+    const reader = cancelRes.body!.getReader();
+    const firstChunk = await reader.read();
+    assert.equal(firstChunk.done, false);
+    const firstText = new TextDecoder().decode(firstChunk.value);
+    assert.match(firstText, /"type":"delta"/);
+    cancelCtrl.abort();
+    await reader.cancel().catch(() => {});
+
+    // Wait briefly for server socket close to propagate to upstream abortSignal
+    const waitStart = Date.now();
+    while (!upstreamAbortObserved && Date.now() - waitStart < 1000) {
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    assert.equal(upstreamAbortObserved, true, 'Server must propagate client disconnect to upstream abortSignal');
+    assert.ok(diagnostics.some((d) => d.stage === 'client_stream_closed'));
+  } finally {
+    releaseAbortWaiter();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test('HttpGeminiProvider.streamChat handles success, upstream SSE errors, premature connection closure, timeout, and AbortSignal cancellation', async () => {
+  const encoder = new TextEncoder();
+
+  // 1. Successful multi-chunk SSE stream (with CRLF + comment heartbeat + done)
+  const okProvider = new HttpGeminiProvider({
+    fetchImpl: async () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(encoder.encode(': heartbeat\r\n\r\n'));
+            controller.enqueue(encoder.encode('data: {"type":"delta","text":"Welcome "}\r\n\r\n'));
+            controller.enqueue(encoder.encode('data: {"type":"delta","text":"aboard!"}\n\n'));
+            controller.enqueue(
+              encoder.encode('data: {"type":"done","model":"gemini-3.5-flash-lite","provider":"gemini"}\n\n'),
+            );
+            controller.close();
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'text/event-stream; charset=utf-8' } },
+      ),
+  });
+
+  const deltas: string[] = [];
+  const okResult = await okProvider.streamChat({
+    capabilityId: 'onboarding_calibration_chat',
+    systemInstruction: 'sys',
+    messages: [{ role: 'user', content: 'Hi' }],
+    onDelta: (d) => deltas.push(d),
+  });
+  assert.equal(deltas.join(''), 'Welcome aboard!');
+  assert.equal(okResult.text, 'Welcome aboard!');
+  assert.equal(okResult.model, 'gemini-3.5-flash-lite');
+
+  // 2. Upstream SSE error frame -> throws matching AIError
+  const errProvider = new HttpGeminiProvider({
+    fetchImpl: async () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(
+              encoder.encode('data: {"type":"error","code":"TIMEOUT","message":"Upstream timed out","retryable":true}\n\n'),
+            );
+            controller.close();
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+      ),
+  });
+  await assert.rejects(
+    () =>
+      errProvider.streamChat({
+        capabilityId: 'onboarding_calibration_chat',
+        systemInstruction: 'sys',
+        messages: [{ role: 'user', content: 'Hi' }],
+        onDelta: () => {},
+      }),
+    (err: unknown) => err instanceof AIError && err.code === 'TIMEOUT',
+  );
+
+  // 3. Premature connection closure (0 bytes / missing done event) -> throws SERVICE_UNAVAILABLE (never silent empty success!)
+  const closedProvider = new HttpGeminiProvider({
+    fetchImpl: async () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.close();
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+      ),
+  });
+  await assert.rejects(
+    () =>
+      closedProvider.streamChat({
+        capabilityId: 'onboarding_calibration_chat',
+        systemInstruction: 'sys',
+        messages: [{ role: 'user', content: 'Hi' }],
+        onDelta: () => {},
+      }),
+    (err: unknown) => err instanceof AIError && err.code === 'SERVICE_UNAVAILABLE',
+  );
+
+  // 4. Client timeout -> throws TIMEOUT
+  const timeoutProvider = new HttpGeminiProvider({
+    streamTimeoutMs: 50,
+    fetchImpl: async (_input, init) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          const abortErr = new Error('Aborted');
+          abortErr.name = 'AbortError';
+          reject(abortErr);
+        });
+      }),
+  });
+  await assert.rejects(
+    () =>
+      timeoutProvider.streamChat({
+        capabilityId: 'onboarding_calibration_chat',
+        systemInstruction: 'sys',
+        messages: [{ role: 'user', content: 'Hi' }],
+        onDelta: () => {},
+      }),
+    (err: unknown) => err instanceof AIError && err.code === 'TIMEOUT',
+  );
+
+  // 5. External AbortSignal cancellation -> throws CANCELLED
+  const cancelProvider = new HttpGeminiProvider({
+    streamTimeoutMs: 5_000,
+    fetchImpl: async (_input, init) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          const abortErr = new Error('Aborted');
+          abortErr.name = 'AbortError';
+          reject(abortErr);
+        });
+      }),
+  });
+  const externalCtrl = new AbortController();
+  setTimeout(() => externalCtrl.abort(), 30);
+  await assert.rejects(
+    () =>
+      cancelProvider.streamChat({
+        capabilityId: 'onboarding_calibration_chat',
+        systemInstruction: 'sys',
+        messages: [{ role: 'user', content: 'Hi' }],
+        signal: externalCtrl.signal,
+        onDelta: () => {},
+      }),
+    (err: unknown) => err instanceof AIError && err.code === 'CANCELLED',
+  );
+});
+
+test('POST /api/ai/chat/stream executes pre-stream Gemini connection ping and differentiates auth, network, timeout, and streaming errors in logs', async () => {
+  type PingScenario = 'auth_fail' | 'network_fail' | 'hang_ping' | 'ping_ok_stream_fail';
+
+  let scenario: PingScenario = 'auth_fail';
+  const callLog: string[] = [];
+  const diagnostics: AIStreamDiagnosticEvent[] = [];
+  const fakeApiKey = 'AIzaSyPingDifferentiationKey777';
+  const quotaManager = new GeminiQuotaManager({ env: {} });
+
+  const app = express();
+  app.use(express.json());
+  const { router } = createAIApiRouter({
+    quotaManager,
+    streamTimeouts: {
+      pingTimeoutMs: 100,
+      firstEventTimeoutMs: 250,
+      totalTimeoutMs: 500,
+    },
+    onStreamDiagnostic: (event) => {
+      diagnostics.push(event);
+    },
+    createGeminiClient: () => ({
+      models: {
+        async generateContent() {
+          callLog.push('ping');
+          if (scenario === 'auth_fail') {
+            throw new Error(`401 API_KEY_INVALID rejected key ${fakeApiKey}`);
+          }
+          if (scenario === 'network_fail') {
+            throw new TypeError('fetch failed: getaddrinfo ENOTFOUND generativelanguage.googleapis.com');
+          }
+          if (scenario === 'hang_ping') {
+            return await new Promise<{ text?: string }>(() => {
+              // Never resolves; bounded ping timeout must abort cleanly
+            });
+          }
+          return { text: 'ok' };
+        },
+        async generateContentStream() {
+          callLog.push('stream');
+          if (scenario === 'ping_ok_stream_fail') {
+            throw new Error('503 UNAVAILABLE upstream stream error after ping passed');
+          }
+          return {
+            async *[Symbol.asyncIterator]() {
+              yield { text: 'ok' };
+            },
+          };
+        },
+      },
+    }),
+  });
+  app.use('/api/ai', router);
+
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const addr = server.address();
+  assert.ok(addr && typeof addr !== 'string');
+  const base = `http://127.0.0.1:${addr.port}`;
+
+  try {
+    const cfgRes = await fetch(`${base}/api/ai/config`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1' },
+      body: JSON.stringify({ provider: 'gemini', geminiApiKey: fakeApiKey }),
+    });
+    assert.equal(cfgRes.status, 200);
+    const cookie = (cfgRes.headers.get('set-cookie') ?? '').split(';')[0];
+    assert.ok(cookie);
+
+    const targetModelId = GEMINI_MODEL_POOL[0].id;
+    const postStream = () =>
+      fetch(`${base}/api/ai/chat/stream`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Meridian-AI-Request': '1',
+          Cookie: cookie,
+        },
+        body: JSON.stringify({
+          capabilityId: 'onboarding_calibration_chat',
+          systemInstruction: 'Calibration prompt',
+          messages: [{ role: 'user', content: 'Hello coach' }],
+          selectedModel: targetModelId,
+        }),
+      });
+
+    // 1. Auth failure during pre-stream ping
+    callLog.length = 0;
+    diagnostics.length = 0;
+    scenario = 'auth_fail';
+    const authRes = await postStream();
+    const authFrames = parseSseFrames(await authRes.text());
+    assert.deepEqual(callLog, ['ping'], 'Main stream must not start if auth ping fails');
+    assert.equal(authFrames[0]?.type, 'error');
+    assert.equal(authFrames[0]?.code, 'AUTH_ERROR');
+    assert.equal(JSON.stringify(diagnostics).includes(fakeApiKey), false);
+    const pingAuthFail = diagnostics.find((d) => d.stage === 'upstream_ping_failed');
+    assert.equal(pingAuthFail?.phase, 'ping');
+    assert.equal(pingAuthFail?.errorCategory, 'auth');
+    assert.equal(pingAuthFail?.errorCode, 'AUTH_ERROR');
+    assert.equal(
+      diagnostics.find((d) => d.stage === 'stream_error')?.phase,
+      'ping',
+    );
+    assert.equal(
+      diagnostics.find((d) => d.stage === 'stream_error')?.errorCategory,
+      'auth',
+    );
+    assert.equal(quotaManager.getQuotaSnapshot().models[targetModelId]?.rpdUsed, 0, 'Pre-stream ping failure must release streaming model quota lease');
+
+    // 2. Network connectivity failure during pre-stream ping
+    callLog.length = 0;
+    diagnostics.length = 0;
+    scenario = 'network_fail';
+    const netRes = await postStream();
+    const netFrames = parseSseFrames(await netRes.text());
+    assert.deepEqual(callLog, ['ping'], 'Main stream must not start if network ping fails');
+    assert.equal(netFrames[0]?.type, 'error');
+    assert.equal(netFrames[0]?.code, 'SERVICE_UNAVAILABLE');
+    const pingNetFail = diagnostics.find((d) => d.stage === 'upstream_ping_failed');
+    assert.equal(pingNetFail?.phase, 'ping');
+    assert.equal(pingNetFail?.errorCategory, 'network');
+    assert.equal(pingNetFail?.errorCode, 'SERVICE_UNAVAILABLE');
+    assert.equal(diagnostics.find((d) => d.stage === 'stream_error')?.phase, 'ping');
+    assert.equal(diagnostics.find((d) => d.stage === 'stream_error')?.errorCategory, 'network');
+    assert.equal(quotaManager.getQuotaSnapshot().models[targetModelId]?.rpdUsed, 0);
+
+    // 3. Ping hangs -> bounded pingTimeoutMs aborts before starting stream
+    callLog.length = 0;
+    diagnostics.length = 0;
+    scenario = 'hang_ping';
+    const t0 = Date.now();
+    const hangRes = await postStream();
+    const hangFrames = parseSseFrames(await hangRes.text());
+    assert.ok(Date.now() - t0 < 1000, 'Ping timeout must fail quickly');
+    assert.deepEqual(callLog, ['ping']);
+    assert.equal(hangFrames[0]?.type, 'error');
+    assert.equal(hangFrames[0]?.code, 'TIMEOUT');
+    const pingTimeoutFail = diagnostics.find((d) => d.stage === 'upstream_ping_failed');
+    assert.equal(pingTimeoutFail?.phase, 'ping');
+    assert.equal(pingTimeoutFail?.errorCategory, 'timeout');
+    assert.equal(diagnostics.find((d) => d.stage === 'stream_timeout')?.phase, 'ping');
+    assert.equal(quotaManager.getQuotaSnapshot().models[targetModelId]?.rpdUsed, 0);
+
+    // 4. Ping passes, then streaming fails -> clearly logged under stream phase (not ping)
+    callLog.length = 0;
+    diagnostics.length = 0;
+    scenario = 'ping_ok_stream_fail';
+    const streamFailRes = await postStream();
+    const streamFailFrames = parseSseFrames(await streamFailRes.text());
+    assert.deepEqual(callLog, ['ping', 'stream']);
+    assert.equal(streamFailFrames[0]?.type, 'error');
+    assert.equal(streamFailFrames[0]?.code, 'SERVICE_UNAVAILABLE');
+    assert.ok(diagnostics.some((d) => d.stage === 'upstream_ping_succeeded' && d.phase === 'ping'));
+    assert.ok(diagnostics.some((d) => d.stage === 'upstream_request_started' && d.phase === 'stream'));
+    const streamErrDiag = diagnostics.find((d) => d.stage === 'stream_error');
+    assert.equal(streamErrDiag?.phase, 'stream');
+    assert.equal(streamErrDiag?.errorCategory, 'provider_error');
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+
+

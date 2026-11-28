@@ -200,6 +200,11 @@ export interface CalibrationServicePort {
     signal?: AbortSignal;
     onDelta?: (visibleTextSoFar: string) => void;
   }): Promise<CalibrationSessionState>;
+  retryPendingCoachReply(params: {
+    session: CalibrationSessionState;
+    signal?: AbortSignal;
+    onDelta?: (visibleTextSoFar: string) => void;
+  }): Promise<CalibrationSessionState>;
   synthesizeCalibrationPlan(params: {
     session: CalibrationSessionState;
     todayKey?: string;

@@ -162,6 +162,14 @@ export function normalizeProviderError(
       retryable: true,
     };
   }
+  if (/fetch failed|ENOTFOUND|ECONNREFUSED|ECONNRESET|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|UND_ERR_|socket hang up|network/i.test(raw)) {
+    return {
+      status: 503,
+      code: 'SERVICE_UNAVAILABLE',
+      message: `Unable to reach ${providerLabel} over the network. Check network connectivity and try again.`,
+      retryable: true,
+    };
+  }
 
   return {
     status: 500,
@@ -171,7 +179,94 @@ export function normalizeProviderError(
   };
 }
 
-function createGeminiClient(apiKey: string): GoogleGenAI {
+export interface GeminiStreamChunkLike {
+  text?: string;
+  usageMetadata?: {
+    promptTokenCount?: number;
+    candidatesTokenCount?: number;
+    totalTokenCount?: number;
+  };
+}
+
+export interface GeminiClientLike {
+  models: {
+    generateContent: (params: Record<string, unknown>) => Promise<{
+      text?: string;
+      usageMetadata?: {
+        promptTokenCount?: number;
+        candidatesTokenCount?: number;
+        totalTokenCount?: number;
+      };
+    }>;
+    generateContentStream: (
+      params: Record<string, unknown>,
+    ) => Promise<AsyncIterable<GeminiStreamChunkLike>>;
+  };
+}
+
+export interface StreamTimeoutsConfig {
+  pingTimeoutMs?: number;
+  firstEventTimeoutMs: number;
+  totalTimeoutMs: number;
+}
+
+export type StreamErrorCategory =
+  | 'auth'
+  | 'network'
+  | 'timeout'
+  | 'rate_limit'
+  | 'provider_error'
+  | 'cancelled';
+
+export function classifyUpstreamErrorCategory(code: AIErrorCode, rawMessage = ''): StreamErrorCategory {
+  if (code === 'CANCELLED') return 'cancelled';
+  if (code === 'AUTH_ERROR') return 'auth';
+  if (code === 'TIMEOUT') return 'timeout';
+  if (code === 'RATE_LIMITED' || code === 'QUOTA_EXHAUSTED') return 'rate_limit';
+  if (
+    code === 'SERVICE_UNAVAILABLE' &&
+    /fetch failed|ENOTFOUND|ECONNREFUSED|ECONNRESET|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|UND_ERR_|socket hang up|network|Unable to reach/i.test(
+      rawMessage,
+    )
+  ) {
+    return 'network';
+  }
+  return 'provider_error';
+}
+
+export interface StreamLifecycleCallbacks {
+  onUpstreamPingStart?: (info: { provider: 'gemini'; pingModel: string; targetModel: string }) => void;
+  onUpstreamPingSuccess?: (info: {
+    provider: 'gemini';
+    pingModel: string;
+    targetModel: string;
+    pingLatencyMs: number;
+  }) => void;
+  onUpstreamPingFailure?: (info: {
+    provider: 'gemini';
+    pingModel: string;
+    targetModel: string;
+    pingLatencyMs: number;
+    errorCode: AIErrorCode;
+    errorCategory: StreamErrorCategory;
+    status: number;
+  }) => void;
+  onUpstreamStart?: (info: { provider: 'gemini' | 'custom'; model: string }) => void;
+  onUpstreamFirstEvent?: (info: {
+    provider: 'gemini' | 'custom';
+    model: string;
+    elapsedMs: number;
+  }) => void;
+  onUpstreamComplete?: (info: {
+    provider: 'gemini' | 'custom';
+    model: string;
+    elapsedMs: number;
+    chunkCount: number;
+    totalChars: number;
+  }) => void;
+}
+
+function createGeminiClient(apiKey: string): GeminiClientLike {
   return new GoogleGenAI({
     apiKey,
     httpOptions: {
@@ -179,7 +274,70 @@ function createGeminiClient(apiKey: string): GoogleGenAI {
         'User-Agent': 'aistudio-build',
       },
     },
-  });
+  }) as unknown as GeminiClientLike;
+}
+
+function parsePositiveIntEnv(name: string): number | undefined {
+  const raw = process.env[name];
+  if (!raw) return undefined;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+function resolveStreamTimeouts(
+  overrides?: Partial<StreamTimeoutsConfig>,
+): Required<StreamTimeoutsConfig> {
+  const defaultPing =
+    parsePositiveIntEnv('MERIDIAN_GEMINI_STREAM_PING_TIMEOUT_MS') ??
+    AI_GOVERNANCE_CONFIG.geminiTimeouts.streamPingTimeoutMs;
+  const defaultFirst =
+    parsePositiveIntEnv('MERIDIAN_GEMINI_STREAM_FIRST_EVENT_TIMEOUT_MS') ??
+    AI_GOVERNANCE_CONFIG.geminiTimeouts.streamFirstEventTimeoutMs;
+  const defaultTotal =
+    parsePositiveIntEnv('MERIDIAN_GEMINI_STREAM_TOTAL_TIMEOUT_MS') ??
+    AI_GOVERNANCE_CONFIG.geminiTimeouts.streamTotalTimeoutMs;
+  const firstEventTimeoutMs =
+    typeof overrides?.firstEventTimeoutMs === 'number' && overrides.firstEventTimeoutMs > 0
+      ? overrides.firstEventTimeoutMs
+      : defaultFirst;
+  const requestedPing =
+    typeof overrides?.pingTimeoutMs === 'number' && overrides.pingTimeoutMs > 0
+      ? overrides.pingTimeoutMs
+      : Math.min(defaultPing, firstEventTimeoutMs);
+  return {
+    pingTimeoutMs: requestedPing,
+    firstEventTimeoutMs,
+    totalTimeoutMs:
+      typeof overrides?.totalTimeoutMs === 'number' && overrides.totalTimeoutMs > 0
+        ? overrides.totalTimeoutMs
+        : defaultTotal,
+  };
+}
+
+function createAbortRace(signal: AbortSignal) {
+  return <T>(promise: Promise<T>): Promise<T> => {
+    if (signal.aborted) {
+      promise.catch(() => {});
+      return Promise.reject(new AIError('CANCELLED', 'Stream aborted.', false));
+    }
+    return new Promise<T>((resolve, reject) => {
+      const onAbort = () => {
+        promise.catch(() => {});
+        reject(new AIError('CANCELLED', 'Stream aborted.', false));
+      };
+      signal.addEventListener('abort', onAbort, { once: true });
+      promise.then(
+        (value) => {
+          signal.removeEventListener('abort', onAbort);
+          resolve(value);
+        },
+        (err) => {
+          signal.removeEventListener('abort', onAbort);
+          reject(err);
+        },
+      );
+    });
+  };
 }
 
 export interface DecisionsClientLike {
@@ -532,10 +690,14 @@ export function validateImageAttachment(image: unknown): AIImageAttachment | und
 
 export interface ServerAIProviderPipelineOptions {
   createDecisionsClient?: (apiKey: string) => DecisionsClientLike;
+  createGeminiClient?: (apiKey: string) => GeminiClientLike;
+  streamTimeouts?: Partial<StreamTimeoutsConfig>;
 }
 
 export class ServerAIProviderPipeline {
   private readonly createDecisionsClientFn: (apiKey: string) => DecisionsClientLike;
+  private readonly createGeminiClientFn: (apiKey: string) => GeminiClientLike;
+  private readonly streamTimeouts: Required<StreamTimeoutsConfig>;
 
   constructor(
     public readonly geminiQuota: GeminiQuotaManager,
@@ -543,6 +705,8 @@ export class ServerAIProviderPipeline {
     options: ServerAIProviderPipelineOptions = {},
   ) {
     this.createDecisionsClientFn = options.createDecisionsClient ?? createGeminiDecisionsClient;
+    this.createGeminiClientFn = options.createGeminiClient ?? createGeminiClient;
+    this.streamTimeouts = resolveStreamTimeouts(options.streamTimeouts);
   }
 
   /* ------------------------------------------------------------------------ */
@@ -712,7 +876,7 @@ export class ServerAIProviderPipeline {
     const timeoutMs = AI_GOVERNANCE_CONFIG.geminiTimeouts.testConnectionTimeoutMs;
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const ai = createGeminiClient(apiKey);
+      const ai = this.createGeminiClientFn(apiKey);
       const thinkingConfig = lease.modelConfig.supportsMinimalThinking
         ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } }
         : lease.modelConfig.supportsThinkingLevel
@@ -1033,7 +1197,7 @@ export class ServerAIProviderPipeline {
     const timeoutMs = AI_GOVERNANCE_CONFIG.geminiTimeouts.generateTimeoutMs;
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const ai = createGeminiClient(params.apiKey);
+      const ai = this.createGeminiClientFn(params.apiKey);
       const contents = params.image
         ? {
             parts: [
@@ -1267,6 +1431,8 @@ export class ServerAIProviderPipeline {
     onDelta: (text: string) => void;
     requestedModel?: string;
     routedViaFallback?: boolean;
+    signal?: AbortSignal;
+    callbacks?: StreamLifecycleCallbacks;
   }): Promise<AIResponse> {
     if (params.session.provider === 'custom') {
       const targetModel = params.requestedModel?.trim() || params.session.customModel;
@@ -1285,6 +1451,8 @@ export class ServerAIProviderPipeline {
         messages: params.messages,
         isAborted: params.isAborted,
         onDelta: params.onDelta,
+        signal: params.signal,
+        callbacks: params.callbacks,
       });
     }
 
@@ -1297,6 +1465,8 @@ export class ServerAIProviderPipeline {
       onDelta: params.onDelta,
       requestedModel: params.requestedModel,
       routedViaFallback: Boolean(params.routedViaFallback),
+      signal: params.signal,
+      callbacks: params.callbacks,
     });
   }
 
@@ -1309,6 +1479,8 @@ export class ServerAIProviderPipeline {
     onDelta: (text: string) => void;
     requestedModel?: string;
     routedViaFallback: boolean;
+    signal?: AbortSignal;
+    callbacks?: StreamLifecycleCallbacks;
   }): Promise<AIResponse> {
     if (!params.apiKey) {
       throw new AIError(
@@ -1353,28 +1525,216 @@ export class ServerAIProviderPipeline {
       parts: [{ text: m.content.slice(0, 6000) }],
     }));
 
-    const start = Date.now();
+    if (params.isAborted() || params.signal?.aborted) {
+      lease.releaseOnAbortedDispatch();
+      throw new AIError('CANCELLED', 'Stream cancelled by client.', false);
+    }
+
+    const ai = this.createGeminiClientFn(params.apiKey);
+
+    // Lightweight pre-stream Gemini ping to verify API key authentication and network
+    // connectivity before opening the main stream, allowing clean error differentiation.
+    const pingModelId = this.geminiQuota.getTestConnectionModelId() ?? lease.modelId;
+    const pingModelConfig = this.geminiQuota.getModelConfig(pingModelId) ?? lease.modelConfig;
+    const { pingTimeoutMs, firstEventTimeoutMs, totalTimeoutMs } = this.streamTimeouts;
+    const pingController = new AbortController();
+    let pingAbortReason: 'client' | 'ping_timeout' | null = null;
+    const triggerPingAbort = (reason: 'client' | 'ping_timeout') => {
+      if (!pingAbortReason) pingAbortReason = reason;
+      if (!pingController.signal.aborted) pingController.abort();
+    };
+    const onPingExternalAbort = () => triggerPingAbort('client');
+    params.signal?.addEventListener('abort', onPingExternalAbort, { once: true });
+    const pingTimer = setTimeout(() => triggerPingAbort('ping_timeout'), pingTimeoutMs);
+    const racePingWithAbort = createAbortRace(pingController.signal);
+    const pingStartedAt = Date.now();
+
+    params.callbacks?.onUpstreamPingStart?.({
+      provider: 'gemini',
+      pingModel: pingModelId,
+      targetModel: lease.modelId,
+    });
+
     try {
-      const ai = createGeminiClient(params.apiKey);
-      const stream = await ai.models.generateContentStream({
+      const pingConfig: Record<string, unknown> = {
+        abortSignal: pingController.signal,
+      };
+      if (pingModelConfig.supportsMinimalThinking) {
+        pingConfig.thinkingConfig = { thinkingLevel: ThinkingLevel.MINIMAL };
+      } else if (pingModelConfig.supportsThinkingLevel) {
+        pingConfig.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
+      }
+
+      await racePingWithAbort(
+        ai.models.generateContent({
+          model: pingModelId,
+          contents: 'Respond with the single word: ok',
+          config: pingConfig,
+        }),
+      );
+
+      if (pingAbortReason === 'client' || params.isAborted() || params.signal?.aborted) {
+        throw new AIError('CANCELLED', 'Stream cancelled by client.', false);
+      }
+
+      params.callbacks?.onUpstreamPingSuccess?.({
+        provider: 'gemini',
+        pingModel: pingModelId,
+        targetModel: lease.modelId,
+        pingLatencyMs: Date.now() - pingStartedAt,
+      });
+    } catch (pingErr) {
+      lease.releaseOnAbortedDispatch();
+      const pingLatencyMs = Date.now() - pingStartedAt;
+
+      if (pingAbortReason === 'client' || params.isAborted() || params.signal?.aborted) {
+        params.callbacks?.onUpstreamPingFailure?.({
+          provider: 'gemini',
+          pingModel: pingModelId,
+          targetModel: lease.modelId,
+          pingLatencyMs,
+          errorCode: 'CANCELLED',
+          errorCategory: 'cancelled',
+          status: 499,
+        });
+        throw new AIError('CANCELLED', 'Stream cancelled by client.', false);
+      }
+
+      if (pingAbortReason === 'ping_timeout') {
+        params.callbacks?.onUpstreamPingFailure?.({
+          provider: 'gemini',
+          pingModel: pingModelId,
+          targetModel: lease.modelId,
+          pingLatencyMs,
+          errorCode: 'TIMEOUT',
+          errorCategory: 'timeout',
+          status: 504,
+        });
+        throw new AIError(
+          'TIMEOUT',
+          `Gemini connection ping timed out after ${Math.max(1, Math.round(pingTimeoutMs / 1000))}s before starting stream. Check network connectivity and try again.`,
+          true,
+        );
+      }
+
+      const rawPingErr = pingErr instanceof Error ? pingErr.message : String(pingErr);
+      const normPing = normalizeProviderError(pingErr, 'gemini', [params.apiKey]);
+      const category = classifyUpstreamErrorCategory(normPing.code, rawPingErr);
+      params.callbacks?.onUpstreamPingFailure?.({
+        provider: 'gemini',
+        pingModel: pingModelId,
+        targetModel: lease.modelId,
+        pingLatencyMs,
+        errorCode: normPing.code,
+        errorCategory: category,
+        status: normPing.status,
+      });
+      throw new AIError(normPing.code, normPing.message, normPing.retryable, normPing.retryAfterMs);
+    } finally {
+      clearTimeout(pingTimer);
+      params.signal?.removeEventListener('abort', onPingExternalAbort);
+    }
+
+    const streamController = new AbortController();
+    let abortReason: 'client' | 'first_event_timeout' | 'total_timeout' | null = null;
+    let firstEventSeen = false;
+    let iterator: AsyncIterator<GeminiStreamChunkLike> | undefined;
+
+    const triggerAbort = (reason: 'client' | 'first_event_timeout' | 'total_timeout') => {
+      if (!abortReason) {
+        abortReason = reason;
+      }
+      if (!streamController.signal.aborted) {
+        streamController.abort();
+      }
+    };
+
+    const onExternalAbort = () => triggerAbort('client');
+    if (params.isAborted() || params.signal?.aborted) {
+      triggerAbort('client');
+    } else {
+      params.signal?.addEventListener('abort', onExternalAbort, { once: true });
+    }
+
+    const firstEventTimer = setTimeout(() => {
+      if (!firstEventSeen) {
+        triggerAbort('first_event_timeout');
+      }
+    }, firstEventTimeoutMs);
+
+    const totalTimer = setTimeout(() => {
+      triggerAbort('total_timeout');
+    }, totalTimeoutMs);
+
+    const raceWithAbort = createAbortRace(streamController.signal);
+    const start = Date.now();
+
+    try {
+      if (abortReason === 'client' || params.isAborted()) {
+        throw new AIError('CANCELLED', 'Stream cancelled by client.', false);
+      }
+
+      const streamConfig: Record<string, unknown> = {
+        abortSignal: streamController.signal,
+      };
+      if (params.systemInstruction.trim()) {
+        streamConfig.systemInstruction = params.systemInstruction.trim();
+      }
+
+      params.callbacks?.onUpstreamStart?.({
+        provider: 'gemini',
         model: lease.modelId,
-        contents: formattedContents,
-        config: params.systemInstruction.trim()
-          ? { systemInstruction: params.systemInstruction.trim() }
-          : undefined,
       });
 
+      const stream = await raceWithAbort(
+        ai.models.generateContentStream({
+          model: lease.modelId,
+          contents: formattedContents,
+          config: streamConfig,
+        }),
+      );
+
       let fullText = '';
+      let chunkCount = 0;
       let usage: AIUsageMetadata | undefined;
 
-      for await (const chunk of stream) {
-        if (params.isAborted()) break;
-        const delta = chunk.text ?? '';
+      iterator = stream[Symbol.asyncIterator]();
+      while (true) {
+        if (params.isAborted() || streamController.signal.aborted) {
+          if (!abortReason && params.isAborted()) {
+            abortReason = 'client';
+          }
+          break;
+        }
+
+        const step = await raceWithAbort(iterator.next());
+        if (step.done) break;
+
+        const chunk = step.value;
+        if (!firstEventSeen) {
+          firstEventSeen = true;
+          clearTimeout(firstEventTimer);
+          params.callbacks?.onUpstreamFirstEvent?.({
+            provider: 'gemini',
+            model: lease.modelId,
+            elapsedMs: Date.now() - start,
+          });
+        }
+
+        if (params.isAborted() || streamController.signal.aborted) {
+          if (!abortReason && params.isAborted()) {
+            abortReason = 'client';
+          }
+          break;
+        }
+
+        const delta = chunk?.text ?? '';
         if (delta) {
+          chunkCount += 1;
           fullText += delta;
           params.onDelta(delta);
         }
-        if (chunk.usageMetadata) {
+        if (chunk?.usageMetadata) {
           usage = {
             promptTokens: chunk.usageMetadata.promptTokenCount ?? 0,
             completionTokens: chunk.usageMetadata.candidatesTokenCount ?? 0,
@@ -1383,7 +1743,34 @@ export class ServerAIProviderPipeline {
         }
       }
 
-      lease.reconcile(usage, Date.now() - start);
+      if (abortReason === 'client' || params.isAborted()) {
+        throw new AIError('CANCELLED', 'Stream cancelled by client.', false);
+      }
+      if (abortReason === 'first_event_timeout') {
+        throw new AIError(
+          'TIMEOUT',
+          `Gemini (${lease.modelConfig.displayName}) did not respond within ${Math.max(1, Math.round(firstEventTimeoutMs / 1000))}s. Please try again.`,
+          true,
+        );
+      }
+      if (abortReason === 'total_timeout') {
+        throw new AIError(
+          'TIMEOUT',
+          `Gemini (${lease.modelConfig.displayName}) stream exceeded the ${Math.max(1, Math.round(totalTimeoutMs / 1000))}s limit. Please try again.`,
+          true,
+        );
+      }
+
+      const elapsedMs = Date.now() - start;
+      lease.reconcile(usage, elapsedMs);
+      params.callbacks?.onUpstreamComplete?.({
+        provider: 'gemini',
+        model: lease.modelId,
+        elapsedMs,
+        chunkCount,
+        totalChars: fullText.length,
+      });
+
       return {
         text: fullText,
         model: lease.modelId,
@@ -1392,6 +1779,35 @@ export class ServerAIProviderPipeline {
         usage,
       };
     } catch (err) {
+      if (
+        abortReason === 'client' ||
+        params.isAborted() ||
+        (err instanceof AIError && err.code === 'CANCELLED' && abortReason === null)
+      ) {
+        if (!firstEventSeen) {
+          lease.releaseOnAbortedDispatch();
+        }
+        throw new AIError('CANCELLED', 'Stream cancelled by client.', false);
+      }
+
+      if (abortReason === 'first_event_timeout') {
+        this.geminiQuota.recordUpstreamError(lease.modelId, 'TIMEOUT');
+        throw new AIError(
+          'TIMEOUT',
+          `Gemini (${lease.modelConfig.displayName}) did not respond within ${Math.max(1, Math.round(firstEventTimeoutMs / 1000))}s. Please try again.`,
+          true,
+        );
+      }
+
+      if (abortReason === 'total_timeout') {
+        this.geminiQuota.recordUpstreamError(lease.modelId, 'TIMEOUT');
+        throw new AIError(
+          'TIMEOUT',
+          `Gemini (${lease.modelConfig.displayName}) stream exceeded the ${Math.max(1, Math.round(totalTimeoutMs / 1000))}s limit. Please try again.`,
+          true,
+        );
+      }
+
       const raw = err instanceof Error ? err.message : String(err);
       const norm = normalizeProviderError(err, 'gemini', [params.apiKey]);
       if (norm.code === 'RATE_LIMITED' || norm.code === 'QUOTA_EXHAUSTED') {
@@ -1412,6 +1828,13 @@ export class ServerAIProviderPipeline {
       }
       this.geminiQuota.recordUpstreamError(lease.modelId, norm.code);
       throw new AIError(norm.code, norm.message, norm.retryable, norm.retryAfterMs);
+    } finally {
+      clearTimeout(firstEventTimer);
+      clearTimeout(totalTimer);
+      params.signal?.removeEventListener('abort', onExternalAbort);
+      if (iterator?.return) {
+        iterator.return().catch(() => {});
+      }
     }
   }
 
@@ -1423,6 +1846,8 @@ export class ServerAIProviderPipeline {
     messages: AIChatTurn[];
     isAborted: () => boolean;
     onDelta: (text: string) => void;
+    signal?: AbortSignal;
+    callbacks?: StreamLifecycleCallbacks;
   }): Promise<AIResponse> {
     let safe: { normalizedBaseUrl: string; hostname: string };
     try {
@@ -1437,10 +1862,54 @@ export class ServerAIProviderPipeline {
       throw new AIError('RATE_LIMITED', acq.reason ?? 'Custom provider busy.', true, acq.retryAfterMs);
     }
 
+    const firstEventTimeoutMs = Math.min(
+      this.streamTimeouts.firstEventTimeoutMs,
+      AI_GOVERNANCE_CONFIG.customProvider.requestTimeoutMs,
+    );
+    const totalTimeoutMs = Math.max(
+      this.streamTimeouts.totalTimeoutMs,
+      AI_GOVERNANCE_CONFIG.customProvider.requestTimeoutMs * 2,
+    );
+
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), AI_GOVERNANCE_CONFIG.customProvider.requestTimeoutMs * 2);
+    let abortReason: 'client' | 'first_event_timeout' | 'total_timeout' | null = null;
+    let firstEventSeen = false;
+    let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+
+    const triggerAbort = (reason: 'client' | 'first_event_timeout' | 'total_timeout') => {
+      if (!abortReason) {
+        abortReason = reason;
+      }
+      if (!controller.signal.aborted) {
+        controller.abort();
+      }
+    };
+
+    const onExternalAbort = () => triggerAbort('client');
+    if (params.isAborted() || params.signal?.aborted) {
+      triggerAbort('client');
+    } else {
+      params.signal?.addEventListener('abort', onExternalAbort, { once: true });
+    }
+
+    const firstEventTimer = setTimeout(() => {
+      if (!firstEventSeen) {
+        triggerAbort('first_event_timeout');
+      }
+    }, firstEventTimeoutMs);
+
+    const totalTimer = setTimeout(() => {
+      triggerAbort('total_timeout');
+    }, totalTimeoutMs);
+
+    const raceWithAbort = createAbortRace(controller.signal);
+    const start = Date.now();
 
     try {
+      if (abortReason === 'client' || params.isAborted()) {
+        throw new AIError('CANCELLED', 'Stream cancelled by client.', false);
+      }
+
       const messages: Array<{ role: string; content: string }> = [];
       if (params.systemInstruction.trim()) {
         messages.push({ role: 'system', content: params.systemInstruction.trim() });
@@ -1457,13 +1926,20 @@ export class ServerAIProviderPipeline {
         headers.Authorization = `Bearer ${params.apiKey.trim()}`;
       }
 
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ model: params.model, messages, stream: true }),
-        redirect: 'error',
-        signal: controller.signal,
+      params.callbacks?.onUpstreamStart?.({
+        provider: 'custom',
+        model: params.model,
       });
+
+      const res = await raceWithAbort(
+        fetch(endpoint, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ model: params.model, messages, stream: true }),
+          redirect: 'error',
+          signal: controller.signal,
+        }),
+      );
 
       if (res.status === 401 || res.status === 403) {
         throw new AIError('AUTH_ERROR', 'Custom provider rejected the API key. Check your credentials in AI Setup.', false);
@@ -1488,26 +1964,44 @@ export class ServerAIProviderPipeline {
       }
 
       if (contentType.includes('application/json') || !res.body) {
-        const json = (await res.json().catch(() => ({}))) as {
+        const json = (await raceWithAbort(res.json().catch(() => ({})))) as {
           model?: string;
           choices?: Array<{ message?: { content?: string } }>;
         };
         const text = json.choices?.[0]?.message?.content ?? '';
+        firstEventSeen = true;
+        clearTimeout(firstEventTimer);
+        params.callbacks?.onUpstreamFirstEvent?.({
+          provider: 'custom',
+          model: json.model ?? params.model,
+          elapsedMs: Date.now() - start,
+        });
         if (text) params.onDelta(text);
+        params.callbacks?.onUpstreamComplete?.({
+          provider: 'custom',
+          model: json.model ?? params.model,
+          elapsedMs: Date.now() - start,
+          chunkCount: text ? 1 : 0,
+          totalChars: text.length,
+        });
         return { text, model: json.model ?? params.model, provider: 'custom' };
       }
 
-      const reader = res.body.getReader();
+      reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
       let fullText = '';
+      let chunkCount = 0;
 
       while (true) {
-        if (params.isAborted()) {
+        if (params.isAborted() || controller.signal.aborted) {
+          if (!abortReason && params.isAborted()) {
+            abortReason = 'client';
+          }
           controller.abort();
           break;
         }
-        const { done, value } = await reader.read();
+        const { done, value } = await raceWithAbort(reader.read());
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
 
@@ -1525,6 +2019,16 @@ export class ServerAIProviderPipeline {
             };
             const delta = parsed.choices?.[0]?.delta?.content ?? '';
             if (delta) {
+              if (!firstEventSeen) {
+                firstEventSeen = true;
+                clearTimeout(firstEventTimer);
+                params.callbacks?.onUpstreamFirstEvent?.({
+                  provider: 'custom',
+                  model: params.model,
+                  elapsedMs: Date.now() - start,
+                });
+              }
+              chunkCount += 1;
               fullText += delta;
               params.onDelta(delta);
             }
@@ -1534,13 +2038,39 @@ export class ServerAIProviderPipeline {
         }
       }
 
+      if (abortReason === 'client' || params.isAborted()) {
+        throw new AIError('CANCELLED', 'Stream cancelled by client.', false);
+      }
+      if (abortReason === 'first_event_timeout' || abortReason === 'total_timeout') {
+        throw new AIError('TIMEOUT', 'Custom AI provider stream timed out. Please try again.', true);
+      }
+
+      params.callbacks?.onUpstreamComplete?.({
+        provider: 'custom',
+        model: params.model,
+        elapsedMs: Date.now() - start,
+        chunkCount,
+        totalChars: fullText.length,
+      });
+
       return { text: fullText, model: params.model, provider: 'custom' };
     } catch (err) {
+      if (abortReason === 'client' || params.isAborted()) {
+        throw new AIError('CANCELLED', 'Stream cancelled by client.', false);
+      }
+      if (abortReason === 'first_event_timeout' || abortReason === 'total_timeout') {
+        throw new AIError('TIMEOUT', 'Custom AI provider stream timed out. Please try again.', true);
+      }
       if (err instanceof AIError) throw err;
       const norm = normalizeProviderError(err, 'custom', [params.apiKey]);
       throw new AIError(norm.code, norm.message, norm.retryable, norm.retryAfterMs);
     } finally {
-      clearTimeout(timer);
+      clearTimeout(firstEventTimer);
+      clearTimeout(totalTimer);
+      params.signal?.removeEventListener('abort', onExternalAbort);
+      if (reader) {
+        reader.cancel().catch(() => {});
+      }
       acq.release();
     }
   }

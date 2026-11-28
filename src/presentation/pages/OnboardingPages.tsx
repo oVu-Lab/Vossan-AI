@@ -10,11 +10,14 @@ import {
 } from 'lucide-react';
 import { createInitialCalibrationSession } from '../../application/calibrationService';
 import { APP_CONFIG } from '../../config/appConfig';
-import type { AIHealthStatus } from '../../domain/aiContracts';
+import { AIError, type AIHealthStatus } from '../../domain/aiContracts';
 import { CalibrationResultSchema, type CalibrationResult } from '../../domain/calibrationSchemas';
 import type { CalibrationSessionState, CoachingTone } from '../../domain/types';
 import { AIProviderConnectPanel } from '../components/AIProviderConnectPanel';
-import { CalibrationConversationView } from '../components/CalibrationConversationView';
+import {
+  CalibrationConversationView,
+  type CalibrationRetryAction,
+} from '../components/CalibrationConversationView';
 import { CalibrationReviewView } from '../components/CalibrationReviewView';
 import { CalibrationWorkspaceAnimation } from '../components/CalibrationWorkspaceAnimation';
 import { useApp } from '../context/AppContext';
@@ -248,6 +251,8 @@ export const OnboardingPage: React.FC = () => {
   const [isStreaming, setIsStreaming] = useState(false);
   const [isSynthesizing, setIsSynthesizing] = useState(false);
   const [conversationError, setConversationError] = useState<string | null>(null);
+  const [requestCancelled, setRequestCancelled] = useState(false);
+  const [retryAction, setRetryAction] = useState<CalibrationRetryAction>(null);
 
   const [reviewPlan, setReviewPlan] = useState<CalibrationResult | null>(null);
   const [creatingWorkspace, setCreatingWorkspace] = useState(false);
@@ -256,8 +261,35 @@ export const OnboardingPage: React.FC = () => {
 
   const openingTriggeredRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
+  const activeRequestIdRef = useRef(0);
+  const activeActionRef = useRef<CalibrationRetryAction>(null);
+  const defaultProfileRef = useRef({
+    displayName:
+      data?.profile.displayName && data.profile.displayName !== 'Explorer'
+        ? data.profile.displayName
+        : '',
+    coachingTone: (data?.preferences.coachingTone ?? 'direct') as CoachingTone,
+  });
 
-  // Hydrate persisted CalibrationSessionState from IndexedDB on mount
+  useEffect(() => {
+    defaultProfileRef.current = {
+      displayName:
+        data?.profile.displayName && data.profile.displayName !== 'Explorer'
+          ? data.profile.displayName
+          : '',
+      coachingTone: (data?.preferences.coachingTone ?? 'direct') as CoachingTone,
+    };
+  }, [data?.profile.displayName, data?.preferences.coachingTone]);
+
+  // Abort any in-flight request only when OnboardingPage unmounts
+  useEffect(() => {
+    return () => {
+      activeRequestIdRef.current += 1;
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  // Hydrate persisted CalibrationSessionState from IndexedDB once on mount
   useEffect(() => {
     let active = true;
     (async () => {
@@ -278,54 +310,89 @@ export const OnboardingPage: React.FC = () => {
           setReviewPlan(draft);
         }
         if (restored.lastError) {
-          setReviewError(restored.lastError);
+          if (restoredStage === 'review') {
+            setReviewError(restored.lastError);
+          } else {
+            setConversationError(restored.lastError);
+          }
         }
       } else {
-        const defaultName =
-          data?.profile.displayName && data.profile.displayName !== 'Explorer'
-            ? data.profile.displayName
-            : '';
-        const defaultTone = data?.preferences.coachingTone ?? 'direct';
-        const fresh = createInitialCalibrationSession(defaultName, defaultTone);
+        const { displayName, coachingTone } = defaultProfileRef.current;
+        const fresh = createInitialCalibrationSession(displayName, coachingTone);
         setSession(fresh);
-        setNameInput(defaultName);
-        setToneInput(defaultTone);
+        setNameInput(displayName);
+        setToneInput(coachingTone);
       }
       setHydrated(true);
     })();
     return () => {
       active = false;
-      abortRef.current?.abort();
     };
-  }, [services, data?.profile.displayName, data?.preferences.coachingTone]);
+  }, [services]);
+
+  const startManagedController = useCallback((action: CalibrationRetryAction) => {
+    abortRef.current?.abort();
+    const requestId = activeRequestIdRef.current + 1;
+    activeRequestIdRef.current = requestId;
+    activeActionRef.current = action;
+    const controller = new AbortController();
+    abortRef.current = controller;
+    return { requestId, controller };
+  }, []);
+
+  const syncPersistedSession = useCallback(async () => {
+    const latest = await services.calibrationService.loadSession();
+    if (latest) {
+      setSession(latest);
+    }
+    return latest;
+  }, [services]);
 
   // Begin AI conversation automatically when entering Stage C with zero messages
   const beginConversationOpening = useCallback(
     async (targetSession: CalibrationSessionState) => {
-      if (isStreaming) return;
-      abortRef.current?.abort();
-      const controller = new AbortController();
-      abortRef.current = controller;
+      const { requestId, controller } = startManagedController('opening');
 
       setIsStreaming(true);
       setStreamingText('');
       setConversationError(null);
+      setRequestCancelled(false);
+      setRetryAction(null);
+
       try {
         const updated = await services.calibrationService.startConversation({
           session: targetSession,
           signal: controller.signal,
-          onDelta: (visible) => setStreamingText(visible),
+          onDelta: (visible) => {
+            if (activeRequestIdRef.current === requestId) {
+              setStreamingText(visible);
+            }
+          },
         });
-        setSession(updated);
+        if (activeRequestIdRef.current === requestId) {
+          setSession(updated);
+        }
       } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Unable to start AI Personal Calibration.';
-        setConversationError(msg);
+        if (activeRequestIdRef.current !== requestId) return;
+        const cancelled = err instanceof AIError && err.code === 'CANCELLED';
+        setRequestCancelled(cancelled);
+        setRetryAction('opening');
+        setConversationError(
+          cancelled
+            ? 'Opening request cancelled. Click Retry when you are ready to begin.'
+            : err instanceof Error
+              ? err.message
+              : 'Unable to start AI Personal Calibration. Please try again.',
+        );
       } finally {
-        setIsStreaming(false);
-        setStreamingText('');
+        if (activeRequestIdRef.current === requestId) {
+          activeActionRef.current = null;
+          setIsStreaming(false);
+          setStreamingText('');
+        }
       }
     },
-    [services, isStreaming],
+    [services, startManagedController],
   );
 
   useEffect(() => {
@@ -386,84 +453,176 @@ export const OnboardingPage: React.FC = () => {
   };
 
   /* ---- Stage C Conversation Handlers ---- */
-  const handleSendReply = async (text: string) => {
+  const handleCancelRequest = () => {
+    const cancelledAction = activeActionRef.current ?? (isSynthesizing ? 'synthesis' : session.messages.length === 0 ? 'opening' : 'reply');
+    activeRequestIdRef.current += 1;
+    activeActionRef.current = null;
     abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
+    abortRef.current = null;
+
+    setIsStreaming(false);
+    setIsSynthesizing(false);
+    setStreamingText('');
+    setRequestCancelled(true);
+    setRetryAction(cancelledAction);
+    setConversationError(
+      cancelledAction === 'synthesis'
+        ? 'Plan generation cancelled. Your calibration conversation is preserved—click Retry whenever you are ready.'
+        : 'Request cancelled. Your calibration progress is preserved—click Retry to continue without duplicating your answer.',
+    );
+    syncPersistedSession().catch(() => {});
+  };
+
+  const handleSendReply = async (text: string) => {
+    const { requestId, controller } = startManagedController('reply');
 
     setIsStreaming(true);
     setStreamingText('');
     setConversationError(null);
+    setRequestCancelled(false);
+    setRetryAction(null);
     try {
       const updated = await services.calibrationService.sendUserReply({
         session,
         userText: text,
         signal: controller.signal,
-        onDelta: (visible) => setStreamingText(visible),
+        onDelta: (visible) => {
+          if (activeRequestIdRef.current === requestId) {
+            setStreamingText(visible);
+          }
+        },
       });
-      setSession(updated);
+      if (activeRequestIdRef.current === requestId) {
+        setSession(updated);
+      }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to reach AI Coach. Please try again.';
-      setConversationError(msg);
-      const latest = await services.calibrationService.loadSession();
-      if (latest) setSession(latest);
+      await syncPersistedSession();
+      if (activeRequestIdRef.current !== requestId) return;
+      const cancelled = err instanceof AIError && err.code === 'CANCELLED';
+      setRequestCancelled(cancelled);
+      setRetryAction('reply');
+      setConversationError(
+        cancelled
+          ? 'Request cancelled. Your answer is saved—click Retry to get the next question.'
+          : err instanceof Error
+            ? err.message
+            : 'Unable to reach AI Coach. Your answer is saved—please retry.',
+      );
     } finally {
-      setIsStreaming(false);
-      setStreamingText('');
+      if (activeRequestIdRef.current === requestId) {
+        activeActionRef.current = null;
+        setIsStreaming(false);
+        setStreamingText('');
+      }
     }
   };
 
   const handleSkipTopic = async () => {
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
+    const { requestId, controller } = startManagedController('reply');
 
     setIsStreaming(true);
     setStreamingText('');
     setConversationError(null);
+    setRequestCancelled(false);
+    setRetryAction(null);
     try {
       const updated = await services.calibrationService.skipCurrentTopic({
         session,
         signal: controller.signal,
-        onDelta: (visible) => setStreamingText(visible),
+        onDelta: (visible) => {
+          if (activeRequestIdRef.current === requestId) {
+            setStreamingText(visible);
+          }
+        },
       });
-      setSession(updated);
+      if (activeRequestIdRef.current === requestId) {
+        setSession(updated);
+      }
     } catch (err) {
-      setConversationError(err instanceof Error ? err.message : 'Unable to skip topic right now.');
+      await syncPersistedSession();
+      if (activeRequestIdRef.current !== requestId) return;
+      const cancelled = err instanceof AIError && err.code === 'CANCELLED';
+      setRequestCancelled(cancelled);
+      setRetryAction('reply');
+      setConversationError(
+        cancelled
+          ? 'Request cancelled. Your progress is saved—click Retry to continue.'
+          : err instanceof Error
+            ? err.message
+            : 'Unable to skip topic right now. Your progress is saved—please retry.',
+      );
     } finally {
-      setIsStreaming(false);
-      setStreamingText('');
+      if (activeRequestIdRef.current === requestId) {
+        activeActionRef.current = null;
+        setIsStreaming(false);
+        setStreamingText('');
+      }
     }
   };
 
   const handleReviseAnswer = async (userMessageId: string, revisedText: string) => {
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
+    const { requestId, controller } = startManagedController('reply');
 
     setIsStreaming(true);
     setStreamingText('');
     setConversationError(null);
+    setRequestCancelled(false);
+    setRetryAction(null);
     try {
       const updated = await services.calibrationService.reviseFromUserMessage({
         session,
         userMessageId,
         revisedText,
         signal: controller.signal,
-        onDelta: (visible) => setStreamingText(visible),
+        onDelta: (visible) => {
+          if (activeRequestIdRef.current === requestId) {
+            setStreamingText(visible);
+          }
+        },
       });
-      setSession(updated);
+      if (activeRequestIdRef.current === requestId) {
+        setSession(updated);
+      }
     } catch (err) {
-      setConversationError(err instanceof Error ? err.message : 'Unable to revise answer right now.');
+      await syncPersistedSession();
+      if (activeRequestIdRef.current !== requestId) return;
+      const cancelled = err instanceof AIError && err.code === 'CANCELLED';
+      setRequestCancelled(cancelled);
+      setRetryAction('reply');
+      setConversationError(
+        cancelled
+          ? 'Revision request cancelled. Your updated answer is saved—click Retry to continue.'
+          : err instanceof Error
+            ? err.message
+            : 'Unable to revise answer right now. Your updated answer is saved—please retry.',
+      );
     } finally {
-      setIsStreaming(false);
-      setStreamingText('');
+      if (activeRequestIdRef.current === requestId) {
+        activeActionRef.current = null;
+        setIsStreaming(false);
+        setStreamingText('');
+      }
     }
   };
 
   const handlePauseCalibration = async () => {
     playInterfaceSound('toggle');
-    await services.calibrationService.pauseSession(session);
+    // Abort any in-flight request immediately so pausing always works cleanly
+    activeRequestIdRef.current += 1;
+    activeActionRef.current = null;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setIsStreaming(false);
+    setIsSynthesizing(false);
+    setStreamingText('');
+
+    const latestPersisted = await services.calibrationService.loadSession();
+    const sessionToPause =
+      latestPersisted && latestPersisted.messages.length >= session.messages.length
+        ? latestPersisted
+        : session;
+
+    await services.calibrationService.pauseSession(sessionToPause);
     await refreshData();
     pushToast({
       title: 'Calibration progress saved',
@@ -474,26 +633,93 @@ export const OnboardingPage: React.FC = () => {
   };
 
   const handleGeneratePlan = async () => {
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
+    const { requestId, controller } = startManagedController('synthesis');
 
     setIsSynthesizing(true);
     setConversationError(null);
+    setRequestCancelled(false);
+    setRetryAction(null);
     setReviewError(null);
     try {
       const { result, session: updatedSession } = await services.calibrationService.synthesizeCalibrationPlan({
         session,
         signal: controller.signal,
       });
+      if (activeRequestIdRef.current !== requestId) return;
       playInterfaceSound('complete');
       setSession(updatedSession);
       setReviewPlan(result);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to synthesize your workspace plan. Please try again.';
-      setConversationError(msg);
+      if (activeRequestIdRef.current !== requestId) return;
+      const cancelled = err instanceof AIError && err.code === 'CANCELLED';
+      setRequestCancelled(cancelled);
+      setRetryAction('synthesis');
+      setConversationError(
+        cancelled
+          ? 'Plan generation cancelled. Your conversation is preserved—click Retry when ready.'
+          : err instanceof Error
+            ? err.message
+            : 'Unable to synthesize your workspace plan. Please try again.',
+      );
     } finally {
-      setIsSynthesizing(false);
+      if (activeRequestIdRef.current === requestId) {
+        activeActionRef.current = null;
+        setIsSynthesizing(false);
+      }
+    }
+  };
+
+  const handleRetryConversationAction = async () => {
+    if (retryAction === 'synthesis') {
+      await handleGeneratePlan();
+      return;
+    }
+
+    const latest = (await services.calibrationService.loadSession()) ?? session;
+    if (latest.messages.length === 0) {
+      await beginConversationOpening(latest);
+      return;
+    }
+
+    const { requestId, controller } = startManagedController('reply');
+    setIsStreaming(true);
+    setStreamingText('');
+    setConversationError(null);
+    setRequestCancelled(false);
+    setRetryAction(null);
+
+    try {
+      const updated = await services.calibrationService.retryPendingCoachReply({
+        session: latest,
+        signal: controller.signal,
+        onDelta: (visible) => {
+          if (activeRequestIdRef.current === requestId) {
+            setStreamingText(visible);
+          }
+        },
+      });
+      if (activeRequestIdRef.current === requestId) {
+        setSession(updated);
+      }
+    } catch (err) {
+      await syncPersistedSession();
+      if (activeRequestIdRef.current !== requestId) return;
+      const cancelled = err instanceof AIError && err.code === 'CANCELLED';
+      setRequestCancelled(cancelled);
+      setRetryAction('reply');
+      setConversationError(
+        cancelled
+          ? 'Request cancelled. Your progress is preserved—click Retry to continue.'
+          : err instanceof Error
+            ? err.message
+            : 'Unable to reach AI Coach. Your progress is preserved—please retry.',
+      );
+    } finally {
+      if (activeRequestIdRef.current === requestId) {
+        activeActionRef.current = null;
+        setIsStreaming(false);
+        setStreamingText('');
+      }
     }
   };
 
@@ -709,12 +935,15 @@ export const OnboardingPage: React.FC = () => {
               isStreaming={isStreaming}
               isSynthesizing={isSynthesizing}
               error={conversationError}
+              wasCancelled={requestCancelled}
+              retryAction={retryAction}
               onSendReply={handleSendReply}
               onSkipTopic={handleSkipTopic}
               onReviseAnswer={handleReviseAnswer}
               onPause={handlePauseCalibration}
+              onCancelRequest={handleCancelRequest}
               onGeneratePlan={handleGeneratePlan}
-              onRetryStart={() => beginConversationOpening(session)}
+              onRetry={handleRetryConversationAction}
             />
           </div>
         )}
