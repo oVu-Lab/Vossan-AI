@@ -133,14 +133,14 @@ export const WellnessPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <PageHeader
         kicker="Ergonomic Awareness"
         title="Posture & Workspace Wellness"
         subtitle="General desk ergonomics and self-check habits. This workspace provides non-medical ergonomic observations only and never diagnoses spinal conditions or injuries."
       />
 
-      <ChamferPanel chamfer="sm" className="p-4 flex items-start gap-3 text-xs text-[var(--ink-secondary)]">
+      <ChamferPanel chamfer="sm" className="p-3.5 flex items-start gap-2.5 text-xs text-[var(--ink-secondary)]">
         <ShieldCheck className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
         <p>
           <strong className="text-[var(--ink-primary)]">Privacy & Non-Medical Notice:</strong> Camera preview stays
@@ -149,8 +149,8 @@ export const WellnessPage: React.FC = () => {
         </p>
       </ChamferPanel>
 
-      <div className="grid lg:grid-cols-12 gap-6">
-        <ChamferPanel chamfer="md" className="lg:col-span-6 p-6 space-y-5">
+      <div className="grid lg:grid-cols-12 gap-4 items-start">
+        <ChamferPanel chamfer="md" className="lg:col-span-6 p-4 sm:p-5 space-y-4">
           <SectionHeader title="Manual Ergonomic Checklist" subtitle="Always available — no camera required" />
           <form onSubmit={handleSaveCheckin} className="space-y-4">
             {(
@@ -371,15 +371,15 @@ export const OutfitFeedbackPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <PageHeader
         kicker="Wardrobe Coordination"
         title="Style & Outfit Feedback"
         subtitle="Respectful, clothing-focused guidance on color harmony, layering, and occasion suitability. Never rates physical appearance or identifies people."
       />
 
-      <div className="grid lg:grid-cols-12 gap-6">
-        <ChamferPanel chamfer="md" className="lg:col-span-5 p-6 space-y-4">
+      <div className="grid lg:grid-cols-12 gap-4 items-start">
+        <ChamferPanel chamfer="md" className="lg:col-span-5 p-4 sm:p-5 space-y-3.5">
           <SectionHeader title="Upload Outfit Photo" subtitle="Photos are sent only for analysis and never stored locally" />
           <Select
             label="Target Occasion"
@@ -641,23 +641,23 @@ export const BreathingPage: React.FC = () => {
   const scale = running ? currentPhase.scale : 1;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <PageHeader
         kicker="Calm Reset"
         title="Breathing & Mindfulness"
         subtitle="Gentle visual breathing pacing you can stop at any moment. Intended for everyday calm and focus, not medical treatment."
         actions={
-          <Button variant="secondary" onClick={() => setChimeOn((v) => !v)}>
+          <Button variant="secondary" size="sm" onClick={() => setChimeOn((v) => !v)}>
             {chimeOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
             {chimeOn ? 'Soft Chime On' : 'Chime Muted'}
           </Button>
         }
       />
 
-      <div className="grid lg:grid-cols-12 gap-6">
+      <div className="grid lg:grid-cols-12 gap-4 items-start">
         {/* Serene Atmospheric Breathing Sanctuary (intentionally soft, non-tactical) */}
         <section
-          className="relative overflow-hidden lg:col-span-8 border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-6 sm:p-10 flex flex-col items-center space-y-6"
+          className="relative overflow-hidden lg:col-span-8 border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-5 sm:p-6 flex flex-col items-center space-y-4"
           style={{
             backgroundImage:
               'radial-gradient(circle at 50% 45%, rgba(45, 212, 191, 0.10) 0%, transparent 62%)',
@@ -676,7 +676,7 @@ export const BreathingPage: React.FC = () => {
           <p className="text-xs text-[var(--ink-secondary)] text-center">{cfg.subtitle}</p>
 
           {/* Serene Harmonic Petal & Concentric Aura Visualizer */}
-          <div className="relative w-64 h-64 flex items-center justify-center my-4" data-testid="breathing-visualizer">
+          <div className="relative w-52 h-52 flex items-center justify-center my-2" data-testid="breathing-visualizer">
             <svg
               viewBox="0 0 240 240"
               className="w-full h-full transition-transform duration-1000 ease-in-out"

@@ -53,7 +53,7 @@ export const DailyAffirmationCard: React.FC = () => {
       brackets
       accentTop
       accentColor="var(--highlight-primary)"
-      className="p-5 sm:p-6 relative overflow-hidden"
+      className="p-3.5 sm:p-4 relative overflow-hidden"
     >
       {/* Subtle animated ambient shimmer line */}
       {!reduced && (
@@ -69,9 +69,9 @@ export const DailyAffirmationCard: React.FC = () => {
         />
       )}
 
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-2.5 min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="space-y-1.5 min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--highlight-primary)]">
               <Sparkles className="w-3.5 h-3.5" />
               Daily Affirmation · AI Coach
@@ -89,9 +89,9 @@ export const DailyAffirmationCard: React.FC = () => {
               initial={reduced ? false : { opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.25 }}
-              className="space-y-1.5"
+              className="space-y-1"
             >
-              <blockquote className="font-display text-base sm:text-lg font-semibold leading-snug text-[var(--ink-primary)]">
+              <blockquote className="font-display text-sm sm:text-base font-semibold leading-snug text-[var(--ink-primary)]">
                 &ldquo;{affirmation.affirmation}&rdquo;
               </blockquote>
               <p className="text-xs text-[var(--ink-secondary)]">

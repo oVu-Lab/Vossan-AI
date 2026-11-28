@@ -66,7 +66,7 @@ export const WelcomePage: React.FC = () => {
         </div>
       </header>
 
-      <main className="relative z-10 flex-1 max-w-6xl mx-auto w-full px-6 py-12 lg:py-16 grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+      <main className="relative z-10 flex-1 max-w-6xl mx-auto w-full px-6 py-8 lg:py-12 grid lg:grid-cols-12 gap-8 lg:gap-10 items-center">
         <div className="lg:col-span-7 space-y-6">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 bg-[var(--accent-primary)] inline-block shrink-0" aria-hidden="true" />
@@ -187,21 +187,21 @@ export const WelcomePage: React.FC = () => {
                 GOALS · HABITS · PLAN · FOCUS
               </text>
               <text
-                x="80"
+                x="66"
                 y="246"
                 textAnchor="start"
                 fill="var(--ink-muted)"
-                fontSize="10.5"
+                fontSize="9.5"
                 fontFamily="var(--font-mono)"
               >
                 GUIDED SETUP
               </text>
               <text
-                x="240"
+                x="254"
                 y="246"
                 textAnchor="end"
                 fill="var(--ink-muted)"
-                fontSize="10.5"
+                fontSize="9.5"
                 fontFamily="var(--font-mono)"
               >
                 LOCAL PRIVACY
@@ -993,7 +993,7 @@ export const OnboardingPage: React.FC = () => {
 /* -------------------------------------------------------------------------- */
 export const AISetupPage: React.FC = () => {
   return (
-    <div className="space-y-8 max-w-3xl">
+    <div className="space-y-5 max-w-3xl">
       <PageHeader
         kicker="AI Configuration"
         title="AI Setup"

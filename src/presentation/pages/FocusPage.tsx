@@ -235,13 +235,13 @@ export const FocusPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <PageHeader
         kicker="Attention Chamber"
         title="Focus & Distraction Management"
         subtitle="Protect uninterrupted blocks with a precision chronometer, brown-noise ambience, and honest distraction tracking."
         actions={
-          <Button variant="secondary" onClick={toggleSound} disabled={!caps.webAudioAvailable}>
+          <Button variant="secondary" size="sm" onClick={toggleSound} disabled={!caps.webAudioAvailable}>
             {soundOn ? <Volume2 className="w-4 h-4 text-[var(--accent-primary)]" /> : <VolumeX className="w-4 h-4" />}
             {soundOn ? 'Brown Noise On' : 'Ambient Sound'}
           </Button>
@@ -249,13 +249,13 @@ export const FocusPage: React.FC = () => {
       />
 
       {/* Main Chronometer Stage */}
-      <div className="grid lg:grid-cols-12 gap-6">
+      <div className="grid lg:grid-cols-12 gap-4 items-start">
         <ChamferPanel
           chamfer="lg"
           brackets
           accentTop
           accentColor={mode === 'break' ? 'var(--highlight-primary)' : 'var(--accent-primary)'}
-          className="lg:col-span-7 p-6 sm:p-8 flex flex-col items-center space-y-6"
+          className="lg:col-span-7 p-4 sm:p-5 flex flex-col items-center space-y-4"
         >
           <SegmentedTabs
             active={mode}
@@ -288,8 +288,8 @@ export const FocusPage: React.FC = () => {
           )}
 
           {/* Hexagonal Bezel + Precision 60-Tick Chronometer Dial */}
-          <div className="relative flex items-center justify-center my-1" data-testid="focus-timer-dial">
-            <svg width="280" height="280" viewBox="0 0 280 280" aria-hidden="true">
+          <div className="relative flex items-center justify-center" data-testid="focus-timer-dial">
+            <svg width="232" height="232" viewBox="0 0 280 280" aria-hidden="true">
               <polygon
                 points={hexOuterPoints}
                 fill="none"
@@ -385,12 +385,12 @@ export const FocusPage: React.FC = () => {
           </div>
         </ChamferPanel>
 
-        {/* Right Panel: Daily Stats, Platform Capabilities & Distraction Management */}
-        <div className="lg:col-span-5 space-y-6">
-          <ChamferPanel chamfer="md" className="p-6 space-y-4">
+        {/* Right Panel: Daily Stats & Distraction Boundaries (balanced height beside chronometer) */}
+        <div className="lg:col-span-5 space-y-4">
+          <ChamferPanel chamfer="md" className="p-4 sm:p-5 space-y-3">
             <SectionHeader title="Today & 7-Day Trend" subtitle={`Daily target: ${data.focusSettings.dailyGoalMinutes} min`} />
             <div className="flex items-baseline justify-between">
-              <span className="font-display text-3xl font-bold tabular-nums text-[var(--ink-primary)]">
+              <span className="font-display text-2xl font-bold tabular-nums text-[var(--ink-primary)]">
                 {todayMinutes} <span className="font-mono text-xs font-normal text-[var(--ink-muted)]">MIN</span>
               </span>
               <span className="font-mono text-xs text-[var(--ink-muted)]">
@@ -400,16 +400,16 @@ export const FocusPage: React.FC = () => {
             <SegmentedGauge
               percent={dailyPct}
               segments={14}
-              height={7}
+              height={6}
               color="var(--signal-emerald)"
               label="Daily focus goal"
             />
-            <div className="grid grid-cols-7 gap-2 items-end h-20 pt-2">
+            <div className="grid grid-cols-7 gap-2 items-end h-16 pt-1">
               {last7Days.map((d) => {
                 const pct = Math.min(100, Math.round((d.minutes / Math.max(30, data.focusSettings.dailyGoalMinutes)) * 100));
                 return (
                   <div key={d.date} className="flex flex-col items-center gap-1 h-full justify-end">
-                    <div className="w-full h-14 bg-[var(--surface-subtle)] border border-[var(--border-subtle)] flex items-end overflow-hidden">
+                    <div className="w-full h-11 bg-[var(--surface-subtle)] border border-[var(--border-subtle)] flex items-end overflow-hidden">
                       <div
                         className="w-full bg-[var(--accent-primary)]"
                         style={{ height: `${Math.max(d.minutes > 0 ? 15 : 4, pct)}%` }}
@@ -423,31 +423,8 @@ export const FocusPage: React.FC = () => {
             </div>
           </ChamferPanel>
 
-          {/* Honest Platform Capability Panel */}
-          <ChamferPanel chamfer="md" className="p-6 space-y-3">
-            <div className="flex items-center gap-2 text-sm font-display font-semibold text-[var(--ink-primary)]">
-              <ShieldAlert className="w-4 h-4 text-[var(--accent-primary)]" />
-              <span>{focusAdapter.capabilityLabel}</span>
-            </div>
-            <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-              {focusAdapter.getGuidance(data.focusSettings.distractingSites)}
-            </p>
-            <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
-              <div className="p-2.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]">
-                <p className="font-mono text-[10px] uppercase text-[var(--ink-muted)]">Web Focus Tools</p>
-                <p className="font-semibold text-[var(--state-success)] mt-0.5">Available</p>
-              </div>
-              <div className="p-2.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]">
-                <p className="font-mono text-[10px] uppercase text-[var(--ink-muted)]">OS App Blocking</p>
-                <p className="font-medium text-[var(--ink-muted)] mt-0.5">
-                  {caps.nativeAppBlockingAvailable ? 'Available' : 'Native Adapter Only'}
-                </p>
-              </div>
-            </div>
-          </ChamferPanel>
-
-          {/* Distracting Sites Boundary List */}
-          <ChamferPanel chamfer="md" className="p-6 space-y-4">
+          {/* Distracting Sites Boundary List + Honest Platform Capability Footer */}
+          <ChamferPanel chamfer="md" className="p-4 sm:p-5 space-y-3">
             <SectionHeader title="Distraction Boundaries" subtitle="Sites to consciously close before starting" />
             <form onSubmit={handleAddSite} className="flex gap-2">
               <div className="flex-1">
@@ -463,28 +440,41 @@ export const FocusPage: React.FC = () => {
                 Add
               </Button>
             </form>
-            <ul className="divide-y divide-[var(--border-subtle)] text-sm">
-              {data.focusSettings.distractingSites.map((site) => (
-                <li key={site} className="py-2 flex items-center justify-between">
-                  <span className="font-mono text-xs text-[var(--ink-primary)]">{site}</span>
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveSite(site)}
-                    aria-label={`Remove ${site}`}
-                    className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+            {data.focusSettings.distractingSites.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {data.focusSettings.distractingSites.map((site) => (
+                  <span
+                    key={site}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)] font-mono text-xs text-[var(--ink-primary)]"
                   >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </li>
-              ))}
-            </ul>
+                    {site}
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveSite(site)}
+                      aria-label={`Remove ${site}`}
+                      className="text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            <div className="pt-2.5 border-t border-[var(--border-subtle)] flex items-start gap-2 text-[11px] text-[var(--ink-secondary)]">
+              <ShieldAlert className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0 mt-0.5" />
+              <p className="leading-snug">
+                <strong className="text-[var(--ink-primary)]">{focusAdapter.capabilityLabel}:</strong>{' '}
+                {focusAdapter.getGuidance(data.focusSettings.distractingSites)} (Web Focus: Available · OS Blocking:{' '}
+                {caps.nativeAppBlockingAvailable ? 'Available' : 'Native Adapter Only'})
+              </p>
+            </div>
           </ChamferPanel>
         </div>
       </div>
 
       {/* Distraction Event Logger & Session History */}
-      <div className="grid lg:grid-cols-2 gap-6">
-        <ChamferPanel chamfer="md" className="p-6 space-y-4">
+      <div className="grid lg:grid-cols-2 gap-4 items-start">
+        <ChamferPanel chamfer="md" className="p-4 sm:p-5 space-y-3">
           <SectionHeader title="Log a Distraction Event" subtitle="Spot triggers calmly instead of fighting them blindly" />
           <form onSubmit={handleLogDistraction} className="space-y-3">
             <Input

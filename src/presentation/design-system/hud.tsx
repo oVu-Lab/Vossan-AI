@@ -185,9 +185,9 @@ export const TelemetryMetric: React.FC<{
   accentColor?: string;
   icon?: React.ReactNode;
 }> = ({ label, value, detail, accentColor = 'var(--accent-primary)', icon }) => (
-  <div className="hud-surface chamfer-sm p-3.5 sm:p-4 flex flex-col justify-between gap-2 min-w-0">
+  <div className="hud-surface chamfer-sm p-3 flex flex-col justify-between gap-1.5 min-w-0">
     <div className="flex items-center justify-between gap-2">
-      <span className="text-[11px] font-mono tracking-[0.12em] uppercase text-[var(--ink-muted)] truncate">
+      <span className="text-[10px] font-mono tracking-[0.12em] uppercase text-[var(--ink-muted)] truncate">
         {label}
       </span>
       {icon && (
@@ -197,7 +197,7 @@ export const TelemetryMetric: React.FC<{
       )}
     </div>
     <div>
-      <p className="font-display text-xl sm:text-2xl font-bold tabular-nums text-[var(--ink-primary)] tracking-tight">
+      <p className="font-display text-lg sm:text-xl font-bold tabular-nums text-[var(--ink-primary)] tracking-tight leading-tight">
         {value}
       </p>
       {detail && <p className="text-[11px] text-[var(--ink-secondary)] mt-0.5 truncate">{detail}</p>}
@@ -239,7 +239,7 @@ export const HexReactorDial: React.FC<{
 
   return (
     <div className="flex flex-col items-center w-full" data-testid="hex-momentum-reactor">
-      <div className="relative w-[228px] h-[228px] sm:w-[248px] sm:h-[248px] flex items-center justify-center">
+      <div className="relative w-[192px] h-[192px] sm:w-[212px] sm:h-[212px] flex items-center justify-center">
         <svg
           viewBox="0 0 260 260"
           className="w-full h-full"

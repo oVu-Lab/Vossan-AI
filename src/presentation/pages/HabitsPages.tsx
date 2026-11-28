@@ -161,7 +161,7 @@ export const HabitsPage: React.FC = () => {
   const categories = ['all', ...Array.from(new Set(data.habits.map((h) => h.category)))];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         kicker="Daily Rhythms"
         title="Habit Tracker"
@@ -217,7 +217,7 @@ export const HabitsPage: React.FC = () => {
           }
         />
       ) : (
-        <div className="space-y-3">
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
           {filteredHabits.map((habit) => {
             const stats = calculateHabitStats(habit, data.habitLogs, today);
             const pct = Math.min(100, Math.round((stats.todayValue / Math.max(1, habit.targetValue)) * 100));
@@ -229,7 +229,7 @@ export const HabitsPage: React.FC = () => {
                 accentTop={stats.todayCompleted}
                 accentColor={habit.color}
                 interactive
-                className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                className="p-4 flex flex-col justify-between gap-3"
               >
                 <div className="flex items-start gap-4 min-w-0 flex-1">
                   <button
@@ -518,7 +518,7 @@ export const HabitDetailPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <div>
         <Link to="/habits" className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--accent-primary)] mb-4">
           <ArrowLeft className="w-3.5 h-3.5" />

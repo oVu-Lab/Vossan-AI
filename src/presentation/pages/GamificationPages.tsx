@@ -88,7 +88,7 @@ export const ChallengesPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         kicker="Structured Commitments"
         title="Challenges"
@@ -121,7 +121,7 @@ export const ChallengesPage: React.FC = () => {
           action={<Button onClick={() => setModalOpen(true)}>Create Challenge</Button>}
         />
       ) : (
-        <div className="grid md:grid-cols-2 gap-5">
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
           {visible.map((ch) => {
             const pct = Math.min(100, Math.round((ch.currentCount / Math.max(1, ch.targetCount)) * 100));
             return (
@@ -132,7 +132,7 @@ export const ChallengesPage: React.FC = () => {
                 accentTop
                 accentColor={ch.completed ? 'var(--signal-emerald)' : 'var(--accent-primary)'}
                 interactive
-                className="p-6 flex flex-col justify-between gap-4"
+                className="p-4 sm:p-5 flex flex-col justify-between gap-3"
               >
                 <div className="space-y-2">
                   <div className="flex items-start justify-between gap-2">
@@ -265,17 +265,17 @@ export const AchievementsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <PageHeader
         kicker="Progression Vault"
         title="Achievements & Levels"
         subtitle="Earn XP from real completed actions. All core functionality is free; milestones unlock cosmetic signal palettes and profile badges."
       />
 
-      {/* Operator Level Progression Deck with 96px Hero Orbital Signal Sigil */}
-      <ChamferPanel chamfer="lg" brackets accentTop className="p-6 lg:p-8 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-6">
-          <div className="flex items-center gap-5">
+      {/* Operator Level Progression Deck with 96px Hero Profile Level Crest */}
+      <ChamferPanel chamfer="lg" brackets accentTop className={`sigil-tier-${activeTier} p-4 sm:p-5 space-y-4`}>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
             <OrbitalSignalSigil
               size={96}
               tier={activeTier}
@@ -285,18 +285,15 @@ export const AchievementsPage: React.FC = () => {
               isPreview={previewTier !== null}
             />
             <div>
-              <p
-                className="font-mono text-[11px] uppercase tracking-[0.14em]"
-                style={{ color: activeSpec.theme.primary }}
-              >
+              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--sigil-primary)]">
                 {previewTier !== null
                   ? `Previewing ${activeSpec.code} · ${activeSpec.levelRange} · Ephemeral`
                   : `Current Standing · ${activeSpec.code} · LV ${String(levelInfo.level).padStart(2, '0')}`}
               </p>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[var(--ink-primary)] mt-0.5">
+              <h2 className="font-display text-xl sm:text-2xl font-bold text-[var(--ink-primary)] mt-0.5">
                 {previewTier !== null ? activeSpec.meridianRanks.join(' / ') : levelInfo.title}
               </h2>
-              <p className="font-mono text-[11px] text-[var(--ink-secondary)] mt-1">
+              <p className="font-mono text-[11px] text-[var(--ink-secondary)] mt-0.5">
                 {activeSpec.totemName} · {activeSpec.theme.family} · {activeSpec.motion.summary}
               </p>
             </div>
@@ -304,10 +301,7 @@ export const AchievementsPage: React.FC = () => {
 
           <div className="text-left sm:text-right font-mono tabular-nums space-y-2">
             <div>
-              <p
-                className="font-display text-2xl sm:text-3xl font-bold"
-                style={{ color: activeSpec.theme.primary }}
-              >
+              <p className="font-display text-xl sm:text-2xl font-bold text-[var(--sigil-primary)]">
                 {levelInfo.currentXp} <span className="text-xs font-mono text-[var(--ink-muted)]">XP</span>
               </p>
               <p className="text-xs text-[var(--ink-muted)] mt-0.5">
@@ -324,17 +318,17 @@ export const AchievementsPage: React.FC = () => {
         <SegmentedGauge
           percent={levelInfo.progressPercent}
           segments={24}
-          height={12}
-          color={activeSpec.theme.primary}
+          height={9}
+          color="var(--sigil-primary)"
           label={`Level ${levelInfo.level} progression`}
         />
       </ChamferPanel>
 
-      {/* Orbital Signal Sigil Tier Codex (All 3 Shared Sizes + 5 Remapped Tiers) */}
-      <ChamferPanel chamfer="md" className="p-6 space-y-5">
+      {/* Profile Level Crest Ladder (All 3 Shared Sizes + 5 Distinct Silhouettes) */}
+      <ChamferPanel chamfer="md" className="p-4 sm:p-5 space-y-4">
         <SectionHeader
-          title="Orbital Signal Sigil Ladder"
-          subtitle="One shared circular emblem scaled across 96px hero, 64px profile, and 32px mini. Hover T4 to engage compass bearing lock."
+          title="Meridian Precision Crest Ladder"
+          subtitle="Five distinct architectural silhouettes scaled across 96px hero, 64px profile, and 32px mini. Hover T4 to engage compass bearing lock."
         />
 
         <div className="grid lg:grid-cols-12 gap-5 items-center">
@@ -409,21 +403,18 @@ export const AchievementsPage: React.FC = () => {
                   type="button"
                   onClick={() => {
                     playInterfaceSound('toggle');
-                    setPreviewTier(t === liveSigil.tier && previewTier === null ? t : t);
+                    setPreviewTier(t);
                   }}
                   aria-pressed={isSelected}
-                  className="p-3 chamfer-sm border text-center flex flex-col items-center gap-2 transition-colors cursor-pointer bg-[var(--surface-canvas)]"
+                  className={`sigil-tier-${t} p-2.5 chamfer-sm border text-center flex flex-col items-center gap-1.5 transition-colors cursor-pointer bg-[var(--surface-canvas)]`}
                   style={{
-                    borderColor: isSelected ? spec.theme.primary : 'var(--border-subtle)',
-                    backgroundColor: isSelected ? spec.theme.surfaceTint : 'var(--surface-canvas)',
+                    borderColor: isSelected ? 'var(--sigil-primary)' : 'var(--border-subtle)',
+                    backgroundColor: isSelected ? 'var(--sigil-track)' : 'var(--surface-canvas)',
                   }}
                 >
                   <OrbitalSignalSigil size={64} tier={t} progressPercent={isLive ? levelInfo.progressPercent : 72} isPreview />
                   <div className="min-w-0 w-full">
-                    <p
-                      className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em]"
-                      style={{ color: spec.theme.primary }}
-                    >
+                    <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--sigil-primary)]">
                       {spec.code} · {spec.levelRange}
                     </p>
                     <p className="font-display text-[11px] font-semibold text-[var(--ink-primary)] truncate mt-0.5">

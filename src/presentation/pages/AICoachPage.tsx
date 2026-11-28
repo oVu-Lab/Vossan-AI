@@ -564,22 +564,22 @@ export const AICoachPage: React.FC = () => {
     : 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         kicker="Personal Context Engine · Structured Actions"
         title="AI Personal Coach"
         subtitle="Coaching grounded in your calibration and local Meridian records. Workspace changes are proposed clearly and only saved when you confirm."
         actions={
-          <Button onClick={startNewConversation}>
+          <Button size="sm" onClick={startNewConversation}>
             <MessageSquarePlus className="w-4 h-4" />
             New Conversation
           </Button>
         }
       />
 
-      <div className="grid lg:grid-cols-12 gap-5 min-h-[600px]">
+      <div className="grid lg:grid-cols-12 gap-4 lg:h-[calc(100vh-13.5rem)] lg:min-h-[480px] lg:max-h-[680px]">
         {/* Conversation Thread Rail */}
-        <ChamferPanel as="aside" chamfer="md" className="lg:col-span-3 p-4 flex flex-col max-h-[700px]">
+        <ChamferPanel as="aside" chamfer="md" className="lg:col-span-3 p-3.5 flex flex-col max-h-[260px] lg:max-h-full lg:h-full">
           <div className="flex items-center justify-between pb-3 mb-3 border-b border-[var(--border-subtle)]">
             <p className="font-mono text-[11px] tracking-[0.12em] uppercase text-[var(--ink-muted)]">
               Threads ({data.conversations.length})
@@ -663,7 +663,7 @@ export const AICoachPage: React.FC = () => {
         </ChamferPanel>
 
         {/* Main Communication Workspace */}
-        <ChamferPanel chamfer="md" brackets accentTop className="lg:col-span-9 flex flex-col max-h-[700px]">
+        <ChamferPanel chamfer="md" brackets accentTop className="lg:col-span-9 flex flex-col min-h-[460px] lg:h-full max-h-[680px]">
           <div className="px-5 py-3 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <span className="font-mono text-[11px] tracking-[0.12em] uppercase text-[var(--ink-secondary)]">

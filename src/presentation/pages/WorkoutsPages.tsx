@@ -68,7 +68,7 @@ export const WorkoutsDashboardPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <PageHeader
         kicker="Sustainable Movement"
         title="Workouts & Activity"
@@ -115,15 +115,15 @@ export const WorkoutsDashboardPage: React.FC = () => {
       </section>
 
       {/* Quick Start Templates */}
-      <section className="space-y-4">
+      <section className="space-y-3">
         <SectionHeader title="Quick-Start Routines" subtitle="Launch a guided set & rest timer from any template" />
-        <div className="grid md:grid-cols-2 gap-4">
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {data.workoutTemplates.map((tpl) => (
             <ChamferPanel
               key={tpl.id}
               chamfer="md"
               interactive
-              className="p-5 flex items-center justify-between gap-4"
+              className="p-4 flex items-center justify-between gap-3"
             >
               <div>
                 <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
@@ -276,7 +276,7 @@ export const WorkoutLibraryPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <div>
         <Link to="/workouts" className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--accent-primary)] mb-4">
           <ArrowLeft className="w-3.5 h-3.5" />
@@ -295,11 +295,11 @@ export const WorkoutLibraryPage: React.FC = () => {
         />
       </div>
 
-      <section className="space-y-4">
+      <section className="space-y-3">
         <SectionHeader title="Workout Templates" subtitle={`${data.workoutTemplates.length} templates`} />
-        <div className="grid md:grid-cols-2 gap-4">
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {data.workoutTemplates.map((tpl) => (
-            <ChamferPanel key={tpl.id} chamfer="md" className="p-5 space-y-3">
+            <ChamferPanel key={tpl.id} chamfer="md" className="p-4 space-y-2.5">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h3 className="font-display text-base font-semibold text-[var(--ink-primary)]">{tpl.name}</h3>

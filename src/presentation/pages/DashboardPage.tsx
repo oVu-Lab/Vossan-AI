@@ -225,15 +225,15 @@ export const DashboardPage: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Signature Meridian Command Deck Hero */}
-      <ChamferPanel chamfer="lg" brackets accentTop className="p-5 sm:p-6 lg:p-8">
-        <div className="grid lg:grid-cols-12 gap-8 items-center">
+      <ChamferPanel chamfer="lg" brackets accentTop className="p-4 sm:p-5">
+        <div className="grid lg:grid-cols-12 gap-5 items-center">
           {/* Left Column: Operator Clearance, Greeting, Segmented XP Gauge & Actions */}
-          <div className="lg:col-span-7 space-y-5 min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">
-              <div className="flex items-center gap-3.5 min-w-0">
-                <Link to="/achievements" className="shrink-0" aria-label="View Orbital Signal Sigil and Achievements">
+          <div className="lg:col-span-7 space-y-3.5 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
+              <div className="flex items-center gap-3 min-w-0">
+                <Link to="/achievements" className="shrink-0" aria-label="View Profile Level Crest and Achievements">
                   <OrbitalSignalSigil
                     size={64}
                     tier={liveSigil.tier}
@@ -249,14 +249,14 @@ export const DashboardPage: React.FC = () => {
                   <p className="font-display text-sm sm:text-base font-semibold text-[var(--ink-primary)] truncate">
                     {levelInfo.title}
                   </p>
-                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] mt-0.5" style={{ color: sigilTheme.primary }}>
+                  <p className={`sigil-tier-${liveSigil.tier} font-mono text-[10px] uppercase tracking-[0.12em] mt-0.5 text-[var(--sigil-primary)]`}>
                     T{liveSigil.tier} · LV {String(levelInfo.level).padStart(2, '0')} · {sigilTheme.family}
                   </p>
                 </div>
               </div>
 
               <div className="text-left sm:text-right shrink-0">
-                <p className="font-display text-2xl sm:text-3xl font-bold tabular-nums text-[var(--ink-primary)] leading-none">
+                <p className="font-display text-xl sm:text-2xl font-bold tabular-nums text-[var(--ink-primary)] leading-none">
                   {levelInfo.currentXp}{' '}
                   <span className="font-mono text-xs font-medium text-[var(--ink-muted)]">XP</span>
                 </p>
@@ -266,20 +266,18 @@ export const DashboardPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="space-y-2">
-              <SegmentedGauge
-                percent={levelInfo.progressPercent}
-                segments={20}
-                height={9}
-                label={`Rank progression: ${levelInfo.progressPercent}%`}
-              />
-            </div>
+            <SegmentedGauge
+              percent={levelInfo.progressPercent}
+              segments={20}
+              height={8}
+              label={`Rank progression: ${levelInfo.progressPercent}%`}
+            />
 
-            <div className="space-y-2">
-              <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-[var(--ink-primary)]">
+            <div className="space-y-1.5">
+              <h1 className="font-display text-xl sm:text-3xl font-bold tracking-tight text-[var(--ink-primary)] leading-tight">
                 {greeting}, {data.profile.displayName}.
               </h1>
-              <p className="text-sm text-[var(--ink-secondary)] max-w-xl leading-relaxed">
+              <p className="text-sm text-[var(--ink-secondary)] max-w-xl leading-snug">
                 {pendingHighTask
                   ? `Primary recorded priority today: "${pendingHighTask.title}" (${pendingHighTask.estimatedMinutes} min).`
                   : pendingHabit
@@ -288,20 +286,20 @@ export const DashboardPage: React.FC = () => {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5 pt-1">
-              <Button onClick={() => navigate('/planner')}>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" onClick={() => navigate('/planner')}>
                 <Plus className="w-4 h-4" />
                 Plan Today
               </Button>
-              <Button variant="secondary" onClick={() => navigate('/focus')}>
+              <Button size="sm" variant="secondary" onClick={() => navigate('/focus')}>
                 <Timer className="w-4 h-4" />
                 Start Focus
               </Button>
-              <Button variant="ghost" onClick={() => navigate('/breathing')}>
+              <Button size="sm" variant="ghost" onClick={() => navigate('/breathing')}>
                 <Wind className="w-4 h-4" />
                 2-Min Breath
               </Button>
-              <Button variant="ghost" onClick={() => setCustomizeOpen(true)}>
+              <Button size="sm" variant="ghost" onClick={() => setCustomizeOpen(true)}>
                 <ArrowUpDown className="w-4 h-4" />
                 Customize
               </Button>
@@ -320,7 +318,7 @@ export const DashboardPage: React.FC = () => {
         </div>
 
         {/* Live Telemetry Metric Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-6 pt-6 border-t border-[var(--border-subtle)]">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mt-4 pt-4 border-t border-[var(--border-subtle)]">
           <TelemetryMetric
             label="Habits Today"
             value={`${metrics.completedTodayHabits.length}/${metrics.scheduledToday.length}`}
@@ -429,11 +427,11 @@ export const DashboardPage: React.FC = () => {
       )}
 
       {/* Modular Dashboard Sections */}
-      <div className="grid lg:grid-cols-12 gap-6">
+      <div className="grid lg:grid-cols-12 gap-4 items-start grid-flow-dense">
         {visibleWidgets.map((widgetId) => {
           if (widgetId === 'priorities') {
             return (
-              <ChamferPanel key={widgetId} chamfer="md" accentTop className="lg:col-span-7 p-6">
+              <ChamferPanel key={widgetId} chamfer="md" accentTop className="lg:col-span-7 p-4 sm:p-5">
                 <SectionHeader
                   title="Today's Priorities"
                   subtitle={`${metrics.completedTasks.length} of ${metrics.todayTasks.length} planned tasks completed`}
@@ -509,7 +507,7 @@ export const DashboardPage: React.FC = () => {
 
           if (widgetId === 'habits') {
             return (
-              <ChamferPanel key={widgetId} chamfer="md" accentTop className="lg:col-span-5 p-6">
+              <ChamferPanel key={widgetId} chamfer="md" accentTop className="lg:col-span-5 p-4 sm:p-5">
                 <SectionHeader
                   title="Today's Habits"
                   subtitle={`${metrics.completedTodayHabits.length} of ${metrics.scheduledToday.length} scheduled`}
@@ -583,7 +581,7 @@ export const DashboardPage: React.FC = () => {
 
           if (widgetId === 'goals') {
             return (
-              <ChamferPanel key={widgetId} chamfer="md" className="lg:col-span-6 p-6">
+              <ChamferPanel key={widgetId} chamfer="md" className="lg:col-span-6 p-4 sm:p-5">
                 <SectionHeader
                   title="Active Goals"
                   subtitle="Milestone progress across your horizons"
@@ -644,7 +642,7 @@ export const DashboardPage: React.FC = () => {
 
           if (widgetId === 'coach') {
             return (
-              <ChamferPanel key={widgetId} chamfer="md" brackets className="lg:col-span-6 p-6 flex flex-col justify-between">
+              <ChamferPanel key={widgetId} chamfer="md" brackets className="lg:col-span-4 p-4 sm:p-5 flex flex-col justify-between">
                 <div>
                   <SectionHeader
                     title="AI Personal Coach"
@@ -704,7 +702,7 @@ export const DashboardPage: React.FC = () => {
 
           if (widgetId === 'focus') {
             return (
-              <ChamferPanel key={widgetId} chamfer="md" className="lg:col-span-4 p-6 space-y-4">
+              <ChamferPanel key={widgetId} chamfer="md" className="lg:col-span-6 p-4 sm:p-5 space-y-3">
                 <SectionHeader title="Focus & Schedule" subtitle="Today's attention & upcoming events" />
                 <div className="flex items-center justify-between p-3.5 chamfer-sm bg-[var(--surface-canvas)] border border-[var(--border-subtle)]">
                   <div>
@@ -754,7 +752,7 @@ export const DashboardPage: React.FC = () => {
 
           if (widgetId === 'weekly') {
             return (
-              <ChamferPanel key={widgetId} chamfer="md" className="lg:col-span-4 p-6 space-y-4">
+              <ChamferPanel key={widgetId} chamfer="md" className="lg:col-span-4 p-4 sm:p-5 space-y-3">
                 <SectionHeader
                   title="7-Day Rhythm"
                   subtitle="Recorded consistency across the week"
@@ -793,7 +791,7 @@ export const DashboardPage: React.FC = () => {
 
           if (widgetId === 'achievements') {
             return (
-              <ChamferPanel key={widgetId} chamfer="md" className="lg:col-span-4 p-6 space-y-4">
+              <ChamferPanel key={widgetId} chamfer="md" className="lg:col-span-4 p-4 sm:p-5 space-y-3">
                 <SectionHeader
                   title="Progression"
                   subtitle="Unlocked milestones & shields"

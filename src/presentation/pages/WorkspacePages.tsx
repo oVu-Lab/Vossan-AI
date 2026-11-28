@@ -123,17 +123,17 @@ export const ProfilePage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <PageHeader
         kicker="Personal Identity"
         title="Your Profile"
         subtitle="Stored strictly on your device. Customize your identity, focus pillars, and earned badges."
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Identity Summary Card with 96px Hero Orbital Signal Sigil */}
-        <ChamferPanel chamfer="lg" brackets accentTop className="p-6 flex flex-col justify-between gap-6">
-          <div className="flex flex-col items-center text-center gap-3">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+        {/* Identity Summary Card with 96px Hero Profile Level Crest */}
+        <ChamferPanel chamfer="lg" brackets accentTop className={`sigil-tier-${activeTier} p-5 flex flex-col justify-between gap-4`}>
+          <div className="flex flex-col items-center text-center gap-2.5">
             <OrbitalSignalSigil
               size={96}
               tier={activeTier}
@@ -146,13 +146,13 @@ export const ProfilePage: React.FC = () => {
               <h2 className="font-display text-lg font-bold tracking-tight text-[var(--ink-primary)] truncate">
                 {data.profile.displayName}
               </h2>
-              <p className="font-mono text-[11px] uppercase tracking-[0.12em] mt-0.5" style={{ color: activeSpec.theme.primary }}>
+              <p className="font-mono text-[11px] uppercase tracking-[0.12em] mt-0.5 text-[var(--sigil-primary)]">
                 {previewTier !== null
                   ? `Preview ${activeSpec.code} · ${activeSpec.meridianRanks[0]} (${activeSpec.totemName})`
                   : `Level ${String(levelInfo.level).padStart(2, '0')} · ${levelInfo.title} · ${activeSpec.code}`}
               </p>
               {equippedBadge && (
-                <p className="text-xs font-medium text-[var(--highlight-primary)] mt-1.5 inline-flex items-center gap-1.5">
+                <p className="text-xs font-medium text-[var(--highlight-primary)] mt-1 inline-flex items-center gap-1.5">
                   <Award className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">{equippedBadge.title}</span>
                 </p>
@@ -166,7 +166,7 @@ export const ProfilePage: React.FC = () => {
             />
           </div>
 
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="font-mono uppercase tracking-[0.12em] text-[var(--ink-muted)]">Progression</span>
               <span className="font-mono tabular-nums text-[var(--ink-primary)]">
@@ -176,8 +176,8 @@ export const ProfilePage: React.FC = () => {
             <SegmentedGauge
               percent={levelInfo.progressPercent}
               segments={16}
-              height={8}
-              color={activeSpec.theme.primary}
+              height={7}
+              color="var(--sigil-primary)"
               label={`Profile XP progression: ${levelInfo.progressPercent}%`}
             />
             <p className="text-xs text-[var(--ink-muted)] tabular-nums pt-0.5">
@@ -379,7 +379,7 @@ export const SettingsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <PageHeader
         kicker="Workspace Preferences"
         title="Settings"
@@ -700,7 +700,7 @@ export const DataManagementPage: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <PageHeader
         kicker="Data Ownership"
         title="Data Management"
@@ -1005,7 +1005,7 @@ export const AboutPage: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <PageHeader
         kicker="About"
         title={APP_CONFIG.name}
@@ -1111,7 +1111,7 @@ export const AboutPage: React.FC = () => {
 /* -------------------------------------------------------------------------- */
 export const PrivacyPage: React.FC = () => {
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <PageHeader
         kicker="Transparency & Control"
         title="Privacy Information"

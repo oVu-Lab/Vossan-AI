@@ -101,7 +101,7 @@ export const GoalsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         kicker="Long-Term Direction"
         title="Goals & Milestones"
@@ -144,7 +144,7 @@ export const GoalsPage: React.FC = () => {
           action={<Button onClick={() => setModalOpen(true)}>Create First Goal</Button>}
         />
       ) : (
-        <div className="grid md:grid-cols-2 gap-5">
+        <div className="grid md:grid-cols-2 gap-4">
           {visibleGoals.map((goal) => {
             const prog = calculateGoalProgress(goal, data.milestones, data.tasks, today);
             return (
@@ -155,7 +155,7 @@ export const GoalsPage: React.FC = () => {
                 accentTop
                 accentColor={goal.status === 'completed' ? 'var(--signal-emerald)' : 'var(--accent-primary)'}
                 interactive
-                className="p-6 flex flex-col justify-between gap-4"
+                className="p-4 sm:p-5 flex flex-col justify-between gap-3"
               >
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0">
@@ -420,7 +420,7 @@ export const GoalDetailPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <div>
         <Link to="/goals" className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--accent-primary)] mb-4">
           <ArrowLeft className="w-3.5 h-3.5" />

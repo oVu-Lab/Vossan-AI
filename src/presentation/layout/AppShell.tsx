@@ -228,10 +228,10 @@ export const AppShell: React.FC = () => {
         </nav>
 
         {/* Sidebar Footer: Operator Rank Clearance & Install App */}
-        <div className="p-3.5 border-t border-[var(--border-subtle)] space-y-3">
+        <div className="p-3 border-t border-[var(--border-subtle)] space-y-2.5">
           <Link
             to="/achievements"
-            className="block hud-surface chamfer-sm p-3 hud-interactive transition-colors"
+            className="block hud-surface chamfer-sm p-2.5 hud-interactive transition-colors"
           >
             <div className="flex items-center justify-between gap-2 mb-2">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -256,7 +256,7 @@ export const AppShell: React.FC = () => {
             <SegmentedGauge
               percent={levelInfo.progressPercent}
               segments={14}
-              height={6}
+              height={5}
               label={`Level ${levelInfo.level} progress`}
             />
           </Link>
@@ -343,7 +343,7 @@ export const AppShell: React.FC = () => {
         </header>
 
         {/* Main Scrollable Content */}
-        <main className="flex-1 w-full max-w-[1220px] mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-12">
+        <main className="flex-1 w-full max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-7 py-4 sm:py-5 pb-20 lg:pb-8">
           <motion.div
             key={location.pathname}
             variants={reducedMotion ? undefined : PAGE_TRANSITION_VARIANTS}

@@ -1,12 +1,16 @@
 /**
- * Meridian Orbital Signal Sigil — Pure Geometry, Tier Theme & Motion Specification
+ * Meridian Precision Crest System — Pure Geometry, Tier Theme & Motion Specification
  *
- * Strictly circular orbital emblem family (distinct from hexagonal HUD chassis):
- * - 5 Tiers mapped in order to Meridian's 10 progression ranks (2 ranks per tier via sub-tier tick density).
- * - Each tier transforms ALL THREE simultaneously: (1) central totem glyph, (2) chassis (rings/satellites/dial),
- *   and (3) 100% remapped palette via `tierTheme` (zero leaked colors between tiers).
- * - Authored in a 100x100 SVG coordinate space centered at (50, 50) with mathematically verified
- *   zero unintended segment/ring intersections and explicitly measured radial clearance gaps.
+ * A unified architectural progression system of 5 distinct emblem silhouettes:
+ * - Tier 1 (Wayfinder / Steady Hand): Vertical Kite — Meridian Needle
+ * - Tier 2 (Builder / Navigator): Broad-Shouldered Pentagon Shield — Twin-Bevel Chevron
+ * - Tier 3 (Craftsperson / Architect): Precision Hexagon — Astrolabe Star
+ * - Tier 4 (Steward / Pathfinder): Spear-Finial Octagon — Eight-Point Meridian Compass
+ * - Tier 5 (Mentor / Meridian): Crowned Zenith Star-Crest — Radiant Solar Sovereign
+ *
+ * Authored in a 100x100 SVG coordinate space centered at (50, 50) with verified
+ * non-self-intersecting crest silhouettes, 100% distinct tier palettes, and
+ * adaptive light/dark theme contrast.
  */
 
 export type SigilTier = 1 | 2 | 3 | 4 | 5;
@@ -30,15 +34,15 @@ export interface Segment2D {
 export interface TierTheme {
   /** Family descriptor */
   family: string;
-  /** Primary luminous stroke & progress arc color (dark mode) */
+  /** Primary luminous stroke & progress accent (dark mode) */
   primary: string;
   /** High-contrast accessible primary for light mode surfaces */
   primaryLight: string;
   /** Specular core / bright highlight */
   bright: string;
-  /** Deep anchor / inner facet tint */
+  /** Deep anchor / inner chamber tint */
   deep: string;
-  /** Dial track & subdued ring color */
+  /** Track & subdued ring color */
   track: string;
   /** Core radial aura color (hex, opacity controlled separately) */
   aura: string;
@@ -50,43 +54,11 @@ export interface TierTheme {
   auraOpacity: number;
 }
 
-export interface TierOrbitRing {
-  id: string;
-  radius: number;
-  dashed: boolean;
-  dashArray?: string;
-  strokeWidth: number;
-  periodSeconds: number;
-  direction: 'cw' | 'ccw';
-}
-
-export interface TierSatellite {
-  id: string;
-  orbitRadius: number;
-  bodyRadius: number;
-  periodSeconds: number;
-  direction: 'cw' | 'ccw';
-  startAngleDeg: number;
-  isComet?: boolean;
-  trailArcDeg?: number;
-}
-
 export interface TierMotionSpec {
   coreBehavior: 'pulse' | 'breathe' | 'spin' | 'compass-lock' | 'radiate';
   corePeriodSeconds: number;
-  ripplePeriodSeconds: number | null;
-  rippleKind: 'none' | 'ping' | 'shockwave';
-  beamSweepPeriodSeconds: number | null;
   hoverLock: boolean;
   summary: string;
-}
-
-export interface TierClearances {
-  coreToDial: number;
-  dialToArc: number;
-  arcToInnerOrbit: number;
-  minInterOrbitClearance: number;
-  outerViewportMargin: number;
 }
 
 export interface TierSpec {
@@ -96,51 +68,32 @@ export interface TierSpec {
   meridianRanks: readonly [string, string];
   /** Level range label */
   levelRange: string;
+  /** Distinct silhouette & emblem name */
   totemName: string;
-  coreOuterRadius: number;
-  dialTickInnerR: number;
-  dialTickOuterR: number;
-  /** Base tick count (subTier 1 adds +4 ticks without altering chassis geometry) */
-  baseTickCount: number;
-  progressArcRadius: number;
-  progressArcStroke: number;
-  rings: readonly TierOrbitRing[];
-  satellites: readonly TierSatellite[];
+  /** Silhouette geometry family label */
+  silhouetteKind: 'kite' | 'shield' | 'hexagon' | 'octagon-finial' | 'zenith-crown';
   motion: TierMotionSpec;
   theme: TierTheme;
-  /** Measured minimum radial clearances in 100x100 SVG units */
-  clearances: TierClearances;
 }
 
 export const SIGIL_CENTER = 50;
 export const SIGIL_VIEWBOX = 100;
 export const ASCENSION_BURST_DURATION_MS = 1200;
-export const PREVIEW_MORPH_DURATION_MS = 350;
+export const PREVIEW_MORPH_DURATION_MS = 320;
 
 /**
- * Stroke weight scales cleanly per Part 1 §4 (1.5px at 400 -> 2.5px at 700),
- * compensated visually across 96px / 64px / 32px renders.
+ * Stroke weight scales cleanly across 96px hero, 64px profile, and 32px mini
+ * so crisp metallic bevels stay legible at small sidebar sizes.
  */
 export function getSigilStrokeScale(size: SigilSize): number {
-  if (size === 32) return 1.35;
-  if (size === 64) return 1.1;
+  if (size === 32) return 1.45;
+  if (size === 64) return 1.12;
   return 1.0;
 }
 
 /**
- * Maps Meridian's existing level progression (Levels 1..20+) onto the 5 Orbital Signal Sigil tiers
- * in order, using sub-tiers (0 | 1) for tick density / subtle cadence without inventing a 6th chassis.
- *
- * Level 1-2  (Wayfinder)     -> Tier 1, Sub-tier 0
- * Level 3-4  (Steady Hand)   -> Tier 1, Sub-tier 1
- * Level 5-6  (Builder)       -> Tier 2, Sub-tier 0
- * Level 7-8  (Navigator)     -> Tier 2, Sub-tier 1
- * Level 9-10 (Craftsperson)  -> Tier 3, Sub-tier 0
- * Level 11-12 (Architect)    -> Tier 3, Sub-tier 1
- * Level 13-14 (Steward)      -> Tier 4, Sub-tier 0
- * Level 15-16 (Pathfinder)   -> Tier 4, Sub-tier 1
- * Level 17-18 (Mentor)       -> Tier 5, Sub-tier 0
- * Level 19+  (Meridian)      -> Tier 5, Sub-tier 1
+ * Maps Meridian's existing level progression (Levels 1..20+) onto the 5 Profile Level tiers
+ * in order, using sub-tiers (0 | 1) for subtle crest rank detail without inventing a 6th tier.
  */
 export function mapLevelToSigilTier(level: number): { tier: SigilTier; subTier: 0 | 1 } {
   const safe = Math.max(1, Math.floor(level));
@@ -162,51 +115,25 @@ export const ORBITAL_SIGIL_SPECS: Record<SigilTier, TierSpec> = {
     code: 'T1',
     meridianRanks: ['Wayfinder', 'Steady Hand'],
     levelRange: 'LV 1–4',
-    totemName: 'Pulse Core',
-    coreOuterRadius: 5.5,
-    dialTickInnerR: 27.5,
-    dialTickOuterR: 31.0,
-    baseTickCount: 12,
-    progressArcRadius: 35.0,
-    progressArcStroke: 2.2,
-    rings: [
-      {
-        id: 't1-ring-outer',
-        radius: 42.0,
-        dashed: false,
-        strokeWidth: 1.15,
-        periodSeconds: 24,
-        direction: 'cw',
-      },
-    ],
-    satellites: [],
+    totemName: 'Meridian Needle',
+    silhouetteKind: 'kite',
     motion: {
       coreBehavior: 'pulse',
-      corePeriodSeconds: 2.4,
-      ripplePeriodSeconds: null,
-      rippleKind: 'none',
-      beamSweepPeriodSeconds: null,
+      corePeriodSeconds: 2.8,
       hoverLock: false,
-      summary: 'Ring 24s CW · Core pulse 2.4s · Faintest aura',
+      summary: 'Vertical kite crest · Subtle core pulse',
     },
     theme: {
       family: 'Glacier Mist',
-      primary: '#7DD3FC',
+      primary: '#38BDF8',
       primaryLight: '#0284C7',
       bright: '#E0F2FE',
       deep: '#0C4A6E',
-      track: 'rgba(125, 211, 252, 0.22)',
-      aura: '#7DD3FC',
+      track: 'rgba(56, 189, 248, 0.24)',
+      aura: '#38BDF8',
       pip: '#38BDF8',
-      surfaceTint: 'rgba(125, 211, 252, 0.08)',
+      surfaceTint: 'rgba(56, 189, 248, 0.10)',
       auraOpacity: 0.14,
-    },
-    clearances: {
-      coreToDial: 22.0,
-      dialToArc: 2.9,
-      arcToInnerOrbit: 5.325,
-      minInterOrbitClearance: 5.325,
-      outerViewportMargin: 7.425,
     },
   },
   2: {
@@ -214,41 +141,13 @@ export const ORBITAL_SIGIL_SPECS: Record<SigilTier, TierSpec> = {
     code: 'T2',
     meridianRanks: ['Builder', 'Navigator'],
     levelRange: 'LV 5–8',
-    totemName: 'Faceted Orbital Diamond',
-    coreOuterRadius: 11.5,
-    dialTickInnerR: 27.5,
-    dialTickOuterR: 31.0,
-    baseTickCount: 16,
-    progressArcRadius: 35.0,
-    progressArcStroke: 2.2,
-    rings: [
-      {
-        id: 't2-ring-outer',
-        radius: 42.0,
-        dashed: false,
-        strokeWidth: 1.25,
-        periodSeconds: 18,
-        direction: 'cw',
-      },
-    ],
-    satellites: [
-      {
-        id: 't2-sat-1',
-        orbitRadius: 42.0,
-        bodyRadius: 2.6,
-        periodSeconds: 6,
-        direction: 'cw',
-        startAngleDeg: -50,
-      },
-    ],
+    totemName: 'Chevron Shield',
+    silhouetteKind: 'shield',
     motion: {
       coreBehavior: 'breathe',
-      corePeriodSeconds: 3.8,
-      ripplePeriodSeconds: null,
-      rippleKind: 'none',
-      beamSweepPeriodSeconds: null,
+      corePeriodSeconds: 3.6,
       hoverLock: false,
-      summary: 'Ring 18s CW · 1 Satellite 6s CW · Core breathe 3.8s',
+      summary: 'Architectural shield · Twin chevron ascent',
     },
     theme: {
       family: 'Seafoam Lagoon',
@@ -259,15 +158,8 @@ export const ORBITAL_SIGIL_SPECS: Record<SigilTier, TierSpec> = {
       track: 'rgba(45, 212, 191, 0.24)',
       aura: '#2DD4BF',
       pip: '#14B8A6',
-      surfaceTint: 'rgba(45, 212, 191, 0.09)',
-      auraOpacity: 0.2,
-    },
-    clearances: {
-      coreToDial: 16.0,
-      dialToArc: 2.9,
-      arcToInnerOrbit: 3.3,
-      minInterOrbitClearance: 3.3,
-      outerViewportMargin: 5.4,
+      surfaceTint: 'rgba(45, 212, 191, 0.10)',
+      auraOpacity: 0.18,
     },
   },
   3: {
@@ -275,58 +167,13 @@ export const ORBITAL_SIGIL_SPECS: Record<SigilTier, TierSpec> = {
     code: 'T3',
     meridianRanks: ['Craftsperson', 'Architect'],
     levelRange: 'LV 9–12',
-    totemName: 'Four-Point Astrolabe Star',
-    coreOuterRadius: 12.5,
-    dialTickInnerR: 26.5,
-    dialTickOuterR: 29.5,
-    baseTickCount: 20,
-    progressArcRadius: 33.2,
-    progressArcStroke: 2.2,
-    rings: [
-      {
-        id: 't3-ring-inner',
-        radius: 38.5,
-        dashed: false,
-        strokeWidth: 1.2,
-        periodSeconds: 16,
-        direction: 'cw',
-      },
-      {
-        id: 't3-ring-outer',
-        radius: 44.8,
-        dashed: true,
-        dashArray: '4 4',
-        strokeWidth: 1.2,
-        periodSeconds: 12,
-        direction: 'ccw',
-      },
-    ],
-    satellites: [
-      {
-        id: 't3-sat-inner',
-        orbitRadius: 38.5,
-        bodyRadius: 2.1,
-        periodSeconds: 4,
-        direction: 'cw',
-        startAngleDeg: -30,
-      },
-      {
-        id: 't3-sat-outer',
-        orbitRadius: 44.8,
-        bodyRadius: 2.2,
-        periodSeconds: 7,
-        direction: 'ccw',
-        startAngleDeg: 135,
-      },
-    ],
+    totemName: 'Astrolabe Hexagon',
+    silhouetteKind: 'hexagon',
     motion: {
       coreBehavior: 'spin',
-      corePeriodSeconds: 20,
-      ripplePeriodSeconds: 8,
-      rippleKind: 'ping',
-      beamSweepPeriodSeconds: null,
+      corePeriodSeconds: 22,
       hoverLock: false,
-      summary: 'Dashed 12s CCW / Solid 16s CW · Satellites 4s & 7s · Ping 8s',
+      summary: 'Chamfered hexagon · 4-point astrolabe star',
     },
     theme: {
       family: 'Indigo Ion',
@@ -337,15 +184,8 @@ export const ORBITAL_SIGIL_SPECS: Record<SigilTier, TierSpec> = {
       track: 'rgba(129, 140, 248, 0.25)',
       aura: '#818CF8',
       pip: '#6366F1',
-      surfaceTint: 'rgba(129, 140, 248, 0.1)',
-      auraOpacity: 0.24,
-    },
-    clearances: {
-      coreToDial: 14.0,
-      dialToArc: 2.6,
-      arcToInnerOrbit: 2.1,
-      minInterOrbitClearance: 2.0,
-      outerViewportMargin: 3.0,
+      surfaceTint: 'rgba(129, 140, 248, 0.11)',
+      auraOpacity: 0.22,
     },
   },
   4: {
@@ -353,85 +193,25 @@ export const ORBITAL_SIGIL_SPECS: Record<SigilTier, TierSpec> = {
     code: 'T4',
     meridianRanks: ['Steward', 'Pathfinder'],
     levelRange: 'LV 13–16',
-    totemName: 'Eight-Point Meridian Compass',
-    coreOuterRadius: 13.5,
-    dialTickInnerR: 26.5,
-    dialTickOuterR: 29.5,
-    baseTickCount: 24,
-    progressArcRadius: 33.2,
-    progressArcStroke: 2.2,
-    rings: [
-      {
-        id: 't4-ring-inner',
-        radius: 38.5,
-        dashed: false,
-        strokeWidth: 1.25,
-        periodSeconds: 10,
-        direction: 'cw',
-      },
-      {
-        id: 't4-ring-outer',
-        radius: 44.8,
-        dashed: true,
-        dashArray: '8 3 2 3',
-        strokeWidth: 1.2,
-        periodSeconds: 16,
-        direction: 'ccw',
-      },
-    ],
-    satellites: [
-      {
-        id: 't4-sat-1',
-        orbitRadius: 38.5,
-        bodyRadius: 2.0,
-        periodSeconds: 6,
-        direction: 'cw',
-        startAngleDeg: -90,
-      },
-      {
-        id: 't4-sat-2',
-        orbitRadius: 38.5,
-        bodyRadius: 2.0,
-        periodSeconds: 6,
-        direction: 'cw',
-        startAngleDeg: 90,
-      },
-      {
-        id: 't4-sat-3',
-        orbitRadius: 44.8,
-        bodyRadius: 2.2,
-        periodSeconds: 11,
-        direction: 'ccw',
-        startAngleDeg: 35,
-      },
-    ],
+    totemName: 'Cardinal Octagon',
+    silhouetteKind: 'octagon-finial',
     motion: {
       coreBehavior: 'compass-lock',
-      corePeriodSeconds: 18,
-      ripplePeriodSeconds: null,
-      rippleKind: 'none',
-      beamSweepPeriodSeconds: 6,
+      corePeriodSeconds: 20,
       hoverLock: true,
-      summary: 'Rings 10s CW & 16s CCW · 3 Satellites · Beam 6s · Hover Lock',
+      summary: 'Finial octagon · 8-point compass · Hover lock',
     },
     theme: {
       family: 'Orchid Pulse',
       primary: '#E879F9',
-      primaryLight: '#C026D3',
+      primaryLight: '#A21CAF',
       bright: '#FAE8FF',
       deep: '#701A75',
       track: 'rgba(232, 121, 249, 0.26)',
       aura: '#E879F9',
       pip: '#D946EF',
-      surfaceTint: 'rgba(232, 121, 249, 0.1)',
-      auraOpacity: 0.28,
-    },
-    clearances: {
-      coreToDial: 13.0,
-      dialToArc: 2.6,
-      arcToInnerOrbit: 2.2,
-      minInterOrbitClearance: 2.1,
-      outerViewportMargin: 3.0,
+      surfaceTint: 'rgba(232, 121, 249, 0.11)',
+      auraOpacity: 0.26,
     },
   },
   5: {
@@ -439,207 +219,199 @@ export const ORBITAL_SIGIL_SPECS: Record<SigilTier, TierSpec> = {
     code: 'T5',
     meridianRanks: ['Mentor', 'Meridian'],
     levelRange: 'LV 17+',
-    totemName: 'Radiant Solar Sunburst',
-    coreOuterRadius: 13.5,
-    dialTickInnerR: 24.8,
-    dialTickOuterR: 27.5,
-    baseTickCount: 24,
-    progressArcRadius: 31.5,
-    progressArcStroke: 2.2,
-    rings: [
-      {
-        id: 't5-ring-inner',
-        radius: 36.5,
-        dashed: false,
-        strokeWidth: 1.15,
-        periodSeconds: 9,
-        direction: 'cw',
-      },
-      {
-        id: 't5-ring-mid',
-        radius: 41.5,
-        dashed: true,
-        dashArray: '5 3',
-        strokeWidth: 1.15,
-        periodSeconds: 15,
-        direction: 'ccw',
-      },
-      {
-        id: 't5-ring-outer',
-        radius: 46.5,
-        dashed: false,
-        strokeWidth: 1.15,
-        periodSeconds: 22,
-        direction: 'cw',
-      },
-    ],
-    satellites: [
-      {
-        id: 't5-sat-inner-a',
-        orbitRadius: 36.5,
-        bodyRadius: 1.75,
-        periodSeconds: 5,
-        direction: 'cw',
-        startAngleDeg: -45,
-      },
-      {
-        id: 't5-sat-inner-b',
-        orbitRadius: 36.5,
-        bodyRadius: 1.75,
-        periodSeconds: 5,
-        direction: 'cw',
-        startAngleDeg: 135,
-      },
-      {
-        id: 't5-sat-mid',
-        orbitRadius: 41.5,
-        bodyRadius: 1.8,
-        periodSeconds: 11,
-        direction: 'ccw',
-        startAngleDeg: 25,
-      },
-      {
-        id: 't5-comet-outer',
-        orbitRadius: 46.5,
-        bodyRadius: 1.9,
-        periodSeconds: 8,
-        direction: 'cw',
-        startAngleDeg: -115,
-        isComet: true,
-        trailArcDeg: 52,
-      },
-    ],
+    totemName: 'Zenith Crown',
+    silhouetteKind: 'zenith-crown',
     motion: {
       coreBehavior: 'radiate',
-      corePeriodSeconds: 14,
-      ripplePeriodSeconds: 5,
-      rippleKind: 'shockwave',
-      beamSweepPeriodSeconds: null,
+      corePeriodSeconds: 18,
       hoverLock: false,
-      summary: '3 Rings 9s/15s/22s · 3 Satellites + Comet · Shockwave 5s',
+      summary: 'Crowned zenith crest · Sovereign sunburst',
     },
     theme: {
       family: 'Solar Ember',
       primary: '#FB923C',
-      primaryLight: '#EA580C',
+      primaryLight: '#C2410C',
       bright: '#FFEDD5',
       deep: '#7C2D12',
       track: 'rgba(251, 146, 60, 0.28)',
       aura: '#FB923C',
       pip: '#F97316',
-      surfaceTint: 'rgba(251, 146, 60, 0.11)',
-      auraOpacity: 0.34,
-    },
-    clearances: {
-      coreToDial: 11.3,
-      dialToArc: 2.9,
-      arcToInnerOrbit: 2.15,
-      minInterOrbitClearance: 1.3,
-      outerViewportMargin: 1.6,
+      surfaceTint: 'rgba(251, 146, 60, 0.12)',
+      auraOpacity: 0.30,
     },
   },
 };
 
 /* -------------------------------------------------------------------------- */
-/* Authored Coordinate Generators (Used by BOTH renderer & geometry proof)    */
+/* Authored Silhouette & Emblem Polygon Generators                            */
 /* -------------------------------------------------------------------------- */
 
-export function getTickCountForTier(spec: TierSpec, subTier: 0 | 1): number {
-  return subTier === 1 ? spec.baseTickCount + 4 : spec.baseTickCount;
-}
-
-export function buildDialTickSegments(spec: TierSpec, subTier: 0 | 1 = 0): Segment2D[] {
-  const count = getTickCountForTier(spec, subTier);
-  const segs: Segment2D[] = [];
-  for (let i = 0; i < count; i++) {
-    const angle = (i / count) * Math.PI * 2 - Math.PI / 2;
-    const isMajor = i % 4 === 0;
-    const innerR = isMajor ? spec.dialTickInnerR - 0.8 : spec.dialTickInnerR;
-    segs.push({
-      id: `t${spec.tier}-tick-${i}`,
-      x1: Number((SIGIL_CENTER + Math.cos(angle) * innerR).toFixed(3)),
-      y1: Number((SIGIL_CENTER + Math.sin(angle) * innerR).toFixed(3)),
-      x2: Number((SIGIL_CENTER + Math.cos(angle) * spec.dialTickOuterR).toFixed(3)),
-      y2: Number((SIGIL_CENTER + Math.sin(angle) * spec.dialTickOuterR).toFixed(3)),
-    });
+/**
+ * Returns the distinct outer crest silhouette polygon for each of the 5 tiers.
+ * Every polygon is strictly simple (zero self-intersections) and stays inside [3..97].
+ */
+export function buildCrestOuterPolygon(tier: SigilTier): Point2D[] {
+  if (tier === 1) {
+    // Tall slender Meridian Kite
+    return [
+      { x: 50, y: 6 },
+      { x: 80, y: 42 },
+      { x: 50, y: 94 },
+      { x: 20, y: 42 },
+    ];
   }
-  return segs;
+  if (tier === 2) {
+    // Broad-shouldered Architectural Shield Pentagon
+    return [
+      { x: 50, y: 8 },
+      { x: 84, y: 18 },
+      { x: 84, y: 56 },
+      { x: 50, y: 92 },
+      { x: 16, y: 56 },
+      { x: 16, y: 18 },
+    ];
+  }
+  if (tier === 3) {
+    // Precision Chamfered Hexagon
+    return [
+      { x: 50, y: 6 },
+      { x: 88, y: 28 },
+      { x: 88, y: 72 },
+      { x: 50, y: 94 },
+      { x: 12, y: 72 },
+      { x: 12, y: 28 },
+    ];
+  }
+  if (tier === 4) {
+    // Octagonal Crest with 4 Protruding Cardinal Spear Finials (N, E, S, W)
+    return [
+      { x: 50, y: 4 },
+      { x: 60, y: 18 },
+      { x: 80, y: 20 },
+      { x: 82, y: 40 },
+      { x: 96, y: 50 },
+      { x: 82, y: 60 },
+      { x: 80, y: 80 },
+      { x: 60, y: 82 },
+      { x: 50, y: 96 },
+      { x: 40, y: 82 },
+      { x: 20, y: 80 },
+      { x: 18, y: 60 },
+      { x: 4, y: 50 },
+      { x: 18, y: 40 },
+      { x: 20, y: 20 },
+      { x: 40, y: 18 },
+    ];
+  }
+  // Tier 5: Crowned Zenith Sovereign Star-Crest (tall zenith spire, winged crown shoulders, radial facets)
+  return [
+    { x: 50, y: 3 },
+    { x: 59, y: 16 },
+    { x: 78, y: 10 },
+    { x: 77, y: 28 },
+    { x: 95, y: 38 },
+    { x: 84, y: 54 },
+    { x: 92, y: 72 },
+    { x: 72, y: 78 },
+    { x: 64, y: 91 },
+    { x: 50, y: 96 },
+    { x: 36, y: 91 },
+    { x: 28, y: 78 },
+    { x: 8, y: 72 },
+    { x: 16, y: 54 },
+    { x: 5, y: 38 },
+    { x: 23, y: 28 },
+    { x: 22, y: 10 },
+    { x: 41, y: 16 },
+  ];
 }
 
 /**
- * Generates closed polygon points for each tier's unique central core totem.
+ * Returns the inner recessed chamber polygon inset from the outer crest silhouette.
+ */
+export function buildCrestInnerPolygon(tier: SigilTier): Point2D[] {
+  const outer = buildCrestOuterPolygon(tier);
+  const scale = tier === 1 ? 0.72 : tier === 2 ? 0.78 : tier === 3 ? 0.78 : tier === 4 ? 0.72 : 0.70;
+  return outer.map((p) => ({
+    x: Number((SIGIL_CENTER + (p.x - SIGIL_CENTER) * scale).toFixed(2)),
+    y: Number((SIGIL_CENTER + (p.y - SIGIL_CENTER) * scale).toFixed(2)),
+  }));
+}
+
+/**
+ * Returns the primary central emblem polygon for each tier.
  */
 export function buildTotemPolygonPoints(tier: SigilTier): Point2D[] {
   const c = SIGIL_CENTER;
   if (tier === 1) {
-    // T1 is a circular pulse dot (no polygon corners)
-    return [];
+    // Sharp Meridian Compass Needle
+    return [
+      { x: c, y: 22 },
+      { x: 59, y: 45 },
+      { x: c, y: 76 },
+      { x: 41, y: 45 },
+    ];
   }
   if (tier === 2) {
-    // Faceted Orbital Diamond: 8-vertex cut diamond (distinct from simple 4-pt diamond or chevron)
+    // Faceted Builder Keystone Diamond
     return [
-      { x: c, y: c - 11.5 },
-      { x: c + 6.2, y: c - 4.8 },
-      { x: c + 9.2, y: c },
-      { x: c + 6.2, y: c + 4.8 },
-      { x: c, y: c + 11.5 },
-      { x: c - 6.2, y: c + 4.8 },
-      { x: c - 9.2, y: c },
-      { x: c - 6.2, y: c - 4.8 },
+      { x: c, y: 30 },
+      { x: 63, y: 48 },
+      { x: c, y: 66 },
+      { x: 37, y: 48 },
     ];
   }
   if (tier === 3) {
-    // Four-Point Astrolabe Star (8 alternating outer/inner vertices)
+    // Bold 4-Point Astrolabe Star
     const pts: Point2D[] = [];
     for (let i = 0; i < 8; i++) {
       const angle = (i / 8) * Math.PI * 2 - Math.PI / 2;
-      const r = i % 2 === 0 ? 12.5 : 4.2;
+      const r = i % 2 === 0 ? 25 : 8.5;
       pts.push({
-        x: Number((c + Math.cos(angle) * r).toFixed(3)),
-        y: Number((c + Math.sin(angle) * r).toFixed(3)),
+        x: Number((c + Math.cos(angle) * r).toFixed(2)),
+        y: Number((c + Math.sin(angle) * r).toFixed(2)),
       });
     }
     return pts;
   }
   if (tier === 4) {
-    // Eight-Point Meridian Compass Star (16 alternating cardinal/diagonal/valley vertices)
+    // 8-Point Meridian Compass Rose
     const pts: Point2D[] = [];
     for (let i = 0; i < 16; i++) {
       const angle = (i / 16) * Math.PI * 2 - Math.PI / 2;
-      let r = 3.8;
-      if (i % 4 === 0) r = 13.5; // 4 primary cardinal points
-      else if (i % 2 === 0) r = 8.4; // 4 secondary diagonal points
+      let r = 7.5;
+      if (i % 4 === 0) r = 25;
+      else if (i % 2 === 0) r = 16;
       pts.push({
-        x: Number((c + Math.cos(angle) * r).toFixed(3)),
-        y: Number((c + Math.sin(angle) * r).toFixed(3)),
+        x: Number((c + Math.cos(angle) * r).toFixed(2)),
+        y: Number((c + Math.sin(angle) * r).toFixed(2)),
       });
     }
     return pts;
   }
-  // Tier 5: Twelve-Ray Radiant Solar Sunburst (24 alternating vertices)
+  // Tier 5: 12-Ray Sovereign Sunburst
   const pts: Point2D[] = [];
   for (let i = 0; i < 24; i++) {
     const angle = (i / 24) * Math.PI * 2 - Math.PI / 2;
-    let r = 5.4;
-    if (i % 4 === 0) r = 13.5; // 6 primary flare rays
-    else if (i % 2 === 0) r = 10.0; // 6 secondary coronal rays
+    let r = 10.5;
+    if (i % 4 === 0) r = 26;
+    else if (i % 2 === 0) r = 18.5;
     pts.push({
-      x: Number((c + Math.cos(angle) * r).toFixed(3)),
-      y: Number((c + Math.sin(angle) * r).toFixed(3)),
+      x: Number((c + Math.cos(angle) * r).toFixed(2)),
+      y: Number((c + Math.sin(angle) * r).toFixed(2)),
     });
   }
   return pts;
 }
 
-export function buildTotemSegments(tier: SigilTier): Segment2D[] {
-  const pts = buildTotemPolygonPoints(tier);
+export function polygonToSegments(prefix: string, pts: Point2D[]): Segment2D[] {
   if (pts.length < 3) return [];
   const segs: Segment2D[] = [];
   for (let i = 0; i < pts.length; i++) {
     const a = pts[i];
     const b = pts[(i + 1) % pts.length];
     segs.push({
-      id: `t${tier}-totem-edge-${i}`,
+      id: `${prefix}-edge-${i}`,
       x1: a.x,
       y1: a.y,
       x2: b.x,
@@ -653,33 +425,19 @@ export function pointsToSvgString(points: Point2D[]): string {
   return points.map((p) => `${p.x},${p.y}`).join(' ');
 }
 
-/**
- * Generates an SVG arc path string on circle (cx, cy, r) from startDeg to endDeg (degrees, 0 = 3 o'clock).
- */
-export function describeSvgArc(
-  cx: number,
-  cy: number,
-  r: number,
-  startDeg: number,
-  endDeg: number,
-): string {
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
-  const start = {
-    x: cx + r * Math.cos(toRad(startDeg)),
-    y: cy + r * Math.sin(toRad(startDeg)),
-  };
-  const end = {
-    x: cx + r * Math.cos(toRad(endDeg)),
-    y: cy + r * Math.sin(toRad(endDeg)),
-  };
-  const delta = Math.abs(endDeg - startDeg);
-  const largeArc = delta > 180 ? 1 : 0;
-  const sweep = endDeg >= startDeg ? 1 : 0;
-  return `M ${start.x.toFixed(3)} ${start.y.toFixed(3)} A ${r} ${r} 0 ${largeArc} ${sweep} ${end.x.toFixed(3)} ${end.y.toFixed(3)}`;
+export function computePolygonPerimeter(points: Point2D[]): number {
+  if (points.length < 2) return 0;
+  let total = 0;
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i];
+    const b = points[(i + 1) % points.length];
+    total += Math.hypot(b.x - a.x, b.y - a.y);
+  }
+  return Number(total.toFixed(2));
 }
 
 /* -------------------------------------------------------------------------- */
-/* Mathematical Geometry Proof Engine (Segment Intersections & Clearances)    */
+/* Mathematical Geometry Proof Engine (Zero Self-Intersections & Viewport Fit)*/
 /* -------------------------------------------------------------------------- */
 
 function cross2D(ax: number, ay: number, bx: number, by: number): number {
@@ -690,11 +448,7 @@ function pointsEqual(x1: number, y1: number, x2: number, y2: number, eps = 1e-4)
   return Math.abs(x1 - x2) < eps && Math.abs(y1 - y2) < eps;
 }
 
-/**
- * Returns true if two segments properly cross (interior intersection, ignoring shared polygon vertices).
- */
 export function segmentsProperlyIntersect(a: Segment2D, b: Segment2D): boolean {
-  // Ignore shared endpoints (adjacent edges of a simple polygon)
   if (
     pointsEqual(a.x1, a.y1, b.x1, b.y1) ||
     pointsEqual(a.x1, a.y1, b.x2, b.y2) ||
@@ -713,15 +467,12 @@ export function segmentsProperlyIntersect(a: Segment2D, b: Segment2D): boolean {
   const qpY = b.y1 - a.y1;
 
   if (Math.abs(denom) < 1e-9) {
-    // Collinear overlap check
     if (Math.abs(cross2D(qpX, qpY, rX, rY)) > 1e-6) return false;
     const rLenSq = rX * rX + rY * rY;
     if (rLenSq < 1e-9) return false;
     const t0 = (qpX * rX + qpY * rY) / rLenSq;
     const t1 = ((b.x2 - a.x1) * rX + (b.y2 - a.y1) * rY) / rLenSq;
-    const minT = Math.min(t0, t1);
-    const maxT = Math.max(t0, t1);
-    return maxT > 1e-6 && minT < 1 - 1e-6;
+    return Math.max(t0, t1) > 1e-6 && Math.min(t0, t1) < 1 - 1e-6;
   }
 
   const t = cross2D(qpX, qpY, sX, sY) / denom;
@@ -729,110 +480,43 @@ export function segmentsProperlyIntersect(a: Segment2D, b: Segment2D): boolean {
   return t >= 0 && t <= 1 && u >= 0 && u <= 1;
 }
 
-/**
- * Returns true if segment intersects the circle centered at (cx, cy) with radius r.
- */
-export function segmentCrossesCircle(seg: Segment2D, cx: number, cy: number, r: number): boolean {
-  const dx = seg.x2 - seg.x1;
-  const dy = seg.y2 - seg.y1;
-  const fx = seg.x1 - cx;
-  const fy = seg.y1 - cy;
-  const a = dx * dx + dy * dy;
-  if (a < 1e-9) return false;
-  const b = 2 * (fx * dx + fy * dy);
-  const c = fx * fx + fy * fy - r * r;
-  const disc = b * b - 4 * a * c;
-  if (disc < 0) return false;
-  const sqrtD = Math.sqrt(disc);
-  const t1 = (-b - sqrtD) / (2 * a);
-  const t2 = (-b + sqrtD) / (2 * a);
-  return (t1 >= 0 && t1 <= 1) || (t2 >= 0 && t2 <= 1);
-}
-
-/**
- * Runs a complete authored-coordinate geometry proof for a given tier & sub-tier:
- * 1. Verifies ZERO segment-to-segment crossings across all totem edges and dial ticks.
- * 2. Verifies ZERO segment-to-ring crossings across progress arc and all orbit rings.
- * 3. Computes live radial band clearances across moving parts.
- */
-export function verifyTierGeometry(
-  tier: SigilTier,
-  subTier: 0 | 1 = 0,
-): { valid: boolean; violations: string[]; measured: TierClearances } {
-  const spec = ORBITAL_SIGIL_SPECS[tier];
+export function verifyTierGeometry(tier: SigilTier): {
+  valid: boolean;
+  violations: string[];
+  minViewportMargin: number;
+} {
   const violations: string[] = [];
+  const outer = buildCrestOuterPolygon(tier);
+  const inner = buildCrestInnerPolygon(tier);
+  const totem = buildTotemPolygonPoints(tier);
 
-  const totemSegs = buildTotemSegments(tier);
-  const tickSegs = buildDialTickSegments(spec, subTier);
-  const allSegs = [...totemSegs, ...tickSegs];
-
-  // 1. Pairwise segment intersection check
-  for (let i = 0; i < allSegs.length; i++) {
-    for (let j = i + 1; j < allSegs.length; j++) {
-      if (segmentsProperlyIntersect(allSegs[i], allSegs[j])) {
-        violations.push(`Segment crossing: ${allSegs[i].id} × ${allSegs[j].id}`);
+  const checkSimple = (label: string, pts: Point2D[]) => {
+    const segs = polygonToSegments(label, pts);
+    for (let i = 0; i < segs.length; i++) {
+      for (let j = i + 1; j < segs.length; j++) {
+        if (segmentsProperlyIntersect(segs[i], segs[j])) {
+          violations.push(`Self-intersection in ${label}: ${segs[i].id} × ${segs[j].id}`);
+        }
       }
     }
-  }
+  };
 
-  // 2. Segment vs circular rings / progress arc check
-  const ringRadii = [
-    { id: 'progress-arc', r: spec.progressArcRadius },
-    ...spec.rings.map((ring) => ({ id: ring.id, r: ring.radius })),
-  ];
-  for (const seg of allSegs) {
-    for (const circle of ringRadii) {
-      if (segmentCrossesCircle(seg, SIGIL_CENTER, SIGIL_CENTER, circle.r)) {
-        violations.push(`Ring crossing: ${seg.id} × ${circle.id} (r=${circle.r})`);
-      }
+  checkSimple(`t${tier}-outer`, outer);
+  checkSimple(`t${tier}-inner`, inner);
+  checkSimple(`t${tier}-totem`, totem);
+
+  let minMargin = SIGIL_VIEWBOX;
+  for (const p of [...outer, ...inner, ...totem]) {
+    const m = Math.min(p.x, p.y, SIGIL_VIEWBOX - p.x, SIGIL_VIEWBOX - p.y);
+    if (m < minMargin) minMargin = m;
+    if (m < 2) {
+      violations.push(`Vertex (${p.x}, ${p.y}) too close to viewBox edge (margin=${m})`);
     }
   }
-
-  // 3. Measure actual radial clearances (accounting for half-stroke widths and satellite bodies)
-  const majorTickInner = spec.dialTickInnerR - 0.8;
-  const coreToDial = Number((majorTickInner - spec.coreOuterRadius).toFixed(3));
-  const arcInner = spec.progressArcRadius - spec.progressArcStroke / 2;
-  const arcOuter = spec.progressArcRadius + spec.progressArcStroke / 2;
-  const dialToArc = Number((arcInner - spec.dialTickOuterR).toFixed(3));
-
-  const ringBands = spec.rings.map((ring) => {
-    const maxSat = spec.satellites
-      .filter((s) => Math.abs(s.orbitRadius - ring.radius) < 0.01)
-      .reduce((acc, s) => Math.max(acc, s.bodyRadius), ring.strokeWidth / 2);
-    return {
-      id: ring.id,
-      inner: ring.radius - maxSat,
-      outer: ring.radius + maxSat,
-    };
-  });
-
-  const sortedBands = [...ringBands].sort((a, b) => a.inner - b.inner);
-  const arcToInnerOrbit = Number((sortedBands[0].inner - arcOuter).toFixed(3));
-
-  let minInterOrbitClearance = arcToInnerOrbit;
-  for (let i = 1; i < sortedBands.length; i++) {
-    const gap = Number((sortedBands[i].inner - sortedBands[i - 1].outer).toFixed(3));
-    if (gap < minInterOrbitClearance) minInterOrbitClearance = gap;
-  }
-
-  const outermost = sortedBands[sortedBands.length - 1].outer;
-  const outerViewportMargin = Number((SIGIL_VIEWBOX / 2 - outermost).toFixed(3));
-
-  if (coreToDial <= 0) violations.push(`Negative coreToDial gap: ${coreToDial}`);
-  if (dialToArc <= 0) violations.push(`Negative dialToArc gap: ${dialToArc}`);
-  if (arcToInnerOrbit <= 0) violations.push(`Negative arcToInnerOrbit gap: ${arcToInnerOrbit}`);
-  if (minInterOrbitClearance <= 0) violations.push(`Negative inter-orbit gap: ${minInterOrbitClearance}`);
-  if (outerViewportMargin <= 0) violations.push(`Orbit exceeds viewBox margin: ${outerViewportMargin}`);
 
   return {
     valid: violations.length === 0,
     violations,
-    measured: {
-      coreToDial,
-      dialToArc,
-      arcToInnerOrbit,
-      minInterOrbitClearance,
-      outerViewportMargin,
-    },
+    minViewportMargin: Number(minMargin.toFixed(2)),
   };
 }

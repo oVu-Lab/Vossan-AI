@@ -253,67 +253,87 @@ export const SocialPracticePage: React.FC = () => {
     }
   };
 
+  const activeScenarioMeta = SOCIAL_SCENARIOS.find((s) => s.id === (activeSession?.scenarioId ?? selectedScenarioId)) ?? scenario;
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <PageHeader
         kicker="Communication & Confidence"
         title="Social Practice Simulator"
         subtitle="Rehearse real conversations in a calm, judgment-free sandbox and review structured feedback on clarity, listening, and communication craft."
       />
 
-      <div className="grid lg:grid-cols-12 gap-6">
-        {/* Scenario Picker */}
-        <aside className="lg:col-span-4 space-y-4">
-          <SectionHeader title="Practice Scenarios" subtitle="Choose a realistic conversation to rehearse" />
-          <div className="space-y-2.5">
-            {SOCIAL_SCENARIOS.map((sc) => {
-              const isCurrent = activeSession?.scenarioId === sc.id;
-              return (
-                <button
-                  key={sc.id}
-                  type="button"
-                  onClick={() => startScenario(sc.id)}
-                  className={`w-full text-left p-4 chamfer-sm border transition-colors cursor-pointer ${
-                    isCurrent
-                      ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
-                      : 'border-[var(--border-subtle)] bg-[var(--surface-elevated)] hud-interactive'
-                  }`}
-                >
-                  <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">{sc.category}</p>
-                  <p className="font-display text-sm font-semibold text-[var(--ink-primary)] mt-1">{sc.title}</p>
-                  <p className="text-xs text-[var(--ink-secondary)] mt-1 line-clamp-2">{sc.tips}</p>
-                </button>
-              );
-            })}
-          </div>
-        </aside>
-
-        {/* Active Roleplay Stage */}
-        <section className="lg:col-span-8 space-y-6">
-          <ChamferPanel chamfer="md" brackets accentTop className="p-6 space-y-5">
-            {!activeSession ? (
-              <div className="py-10 text-center space-y-4">
-                <MessageSquare className="w-8 h-8 mx-auto text-[var(--accent-primary)]" />
+      {/* Full-Width Compact 4-Column Scenario Option Grid (eliminates tall left-rail stacking & lower-right void) */}
+      <section aria-label="Practice scenarios" className="space-y-2.5">
+        <SectionHeader
+          title="Practice Scenarios"
+          subtitle="Select any realistic conversation to launch or switch your rehearsal"
+        />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          {SOCIAL_SCENARIOS.map((sc) => {
+            const isCurrent = activeSession?.scenarioId === sc.id;
+            return (
+              <button
+                key={sc.id}
+                type="button"
+                onClick={() => startScenario(sc.id)}
+                aria-pressed={isCurrent}
+                className={`w-full text-left p-3 chamfer-sm border transition-colors cursor-pointer flex flex-col justify-between gap-1 ${
+                  isCurrent
+                    ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--surface-elevated)] hud-interactive'
+                }`}
+              >
                 <div>
-                  <h2 className="font-display text-xl font-semibold">Select a scenario to begin</h2>
-                  <p className="text-sm text-[var(--ink-secondary)] mt-1 max-w-md mx-auto">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)] truncate">
+                      {sc.category}
+                    </p>
+                    {isCurrent && (
+                      <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] font-semibold shrink-0">
+                        Active
+                      </span>
+                    )}
+                  </div>
+                  <p className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)] mt-0.5 leading-snug">
+                    {sc.title}
+                  </p>
+                </div>
+                <p className="text-[11px] text-[var(--ink-secondary)] line-clamp-2 leading-snug">{sc.tips}</p>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Balanced 2-Column Workspace: Active Roleplay Stage (8 cols) + Scenario Brief & History (4 cols) */}
+      <div className="grid lg:grid-cols-12 gap-5 items-start">
+        {/* Active Roleplay Stage */}
+        <section className="lg:col-span-8">
+          <ChamferPanel chamfer="md" brackets accentTop className="p-4 sm:p-5 space-y-4">
+            {!activeSession ? (
+              <div className="py-6 text-center space-y-3">
+                <MessageSquare className="w-7 h-7 mx-auto text-[var(--accent-primary)]" />
+                <div>
+                  <h2 className="font-display text-lg font-semibold">Select a scenario above to begin</h2>
+                  <p className="text-xs sm:text-sm text-[var(--ink-secondary)] mt-1 max-w-md mx-auto">
                     Practice starting conversations, answering interview questions, or navigating disagreements calmly.
                   </p>
                 </div>
-                <Button onClick={() => startScenario(SOCIAL_SCENARIOS[0].id)}>
+                <Button size="sm" onClick={() => startScenario(SOCIAL_SCENARIOS[0].id)}>
                   Start: {SOCIAL_SCENARIOS[0].title}
                 </Button>
               </div>
             ) : (
               <>
-                <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--border-subtle)]">
-                  <div>
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
+                  <div className="min-w-0 flex-1">
                     <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                      Active Rehearsal
+                      Active Rehearsal · {activeScenarioMeta.category}
                     </p>
-                    <h2 className="font-display text-lg font-semibold text-[var(--ink-primary)]">{activeSession.scenarioTitle}</h2>
-                    <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-                      Tip: {SOCIAL_SCENARIOS.find((s) => s.id === activeSession.scenarioId)?.tips}
+                    <h2 className="font-display text-base sm:text-lg font-semibold text-[var(--ink-primary)] truncate">{activeSession.scenarioTitle}</h2>
+                    <p className="lg:hidden text-xs text-[var(--ink-secondary)] mt-0.5">
+                      Tip: {activeScenarioMeta.tips}
                     </p>
                   </div>
                   <Button
@@ -321,17 +341,18 @@ export const SocialPracticePage: React.FC = () => {
                     variant="secondary"
                     onClick={requestFeedback}
                     disabled={feedbackLoading || activeSession.messages.length < 2}
+                    className="shrink-0"
                   >
                     <Sparkles className="w-4 h-4" />
                     {feedbackLoading ? 'Reviewing...' : 'End & Get Feedback'}
                   </Button>
                 </div>
 
-                <div className="space-y-3 max-h-[340px] overflow-y-auto overscroll-contain pr-1">
+                <div className="space-y-2.5 max-h-[320px] overflow-y-auto overscroll-contain pr-1">
                   {activeSession.messages.map((m, i) => (
                     <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                       <div
-                        className={`max-w-[82%] chamfer-sm px-4 py-2.5 text-sm leading-relaxed ${
+                        className={`max-w-[84%] chamfer-sm px-3.5 py-2 text-sm leading-relaxed ${
                           m.role === 'user'
                             ? 'bg-[var(--accent-primary)] text-[var(--accent-ink)] font-medium'
                             : 'bg-[var(--surface-canvas)] border border-[var(--border-subtle)] border-l-2 border-l-[var(--accent-primary)] text-[var(--ink-primary)]'
@@ -343,7 +364,7 @@ export const SocialPracticePage: React.FC = () => {
                   ))}
                   {busy && streamingReply && (
                     <div className="flex justify-start">
-                      <div className="max-w-[82%] chamfer-sm px-4 py-2.5 text-sm bg-[var(--surface-canvas)] border border-[var(--accent-primary)]/50">
+                      <div className="max-w-[84%] chamfer-sm px-3.5 py-2 text-sm bg-[var(--surface-canvas)] border border-[var(--accent-primary)]/50">
                         {streamingReply}
                       </div>
                     </div>
@@ -358,7 +379,7 @@ export const SocialPracticePage: React.FC = () => {
                     onChange={(e) => setReplyInput(e.target.value)}
                     placeholder={listening ? 'Listening for your voice response...' : 'Type your natural response...'}
                     aria-label="Roleplay response"
-                    className="flex-1 chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3.5 py-2 text-sm min-h-[42px] text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
+                    className="flex-1 chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3.5 py-2 text-sm min-h-[40px] text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
                   />
                   <Button
                     type="button"
@@ -376,7 +397,7 @@ export const SocialPracticePage: React.FC = () => {
                   </Button>
                 </form>
 
-                <div className="pt-3 border-t border-[var(--border-subtle)]">
+                <div className="pt-2.5 border-t border-[var(--border-subtle)]">
                   <TextArea
                     label="Your quick self-reflection (optional)"
                     rows={2}
@@ -388,12 +409,12 @@ export const SocialPracticePage: React.FC = () => {
 
                 {/* Structured Rubric Feedback */}
                 {activeSession.feedback && (
-                  <div className="pt-4 border-t border-[var(--border-subtle)] space-y-4">
+                  <div className="pt-3 border-t border-[var(--border-subtle)] space-y-3">
                     <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.1em] text-[var(--signal-emerald)]">
                       <CheckCircle2 className="w-4 h-4" />
                       <span>Communication Rubric Feedback</span>
                     </div>
-                    <div className="grid sm:grid-cols-2 gap-3 text-xs">
+                    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
                       {[
                         { label: 'Clarity', value: activeSession.feedback.clarity },
                         { label: 'Relevance', value: activeSession.feedback.relevance },
@@ -402,8 +423,8 @@ export const SocialPracticePage: React.FC = () => {
                         { label: 'Confidence in Language', value: activeSession.feedback.confidenceInLanguage },
                         { label: 'Suggested Next Practice', value: activeSession.feedback.suggestedPractice },
                       ].map((row) => (
-                        <div key={row.label} className="p-3 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]">
-                          <p className="font-mono text-[11px] uppercase text-[var(--ink-primary)] font-semibold">{row.label}</p>
+                        <div key={row.label} className="p-2.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]">
+                          <p className="font-mono text-[10px] uppercase text-[var(--ink-primary)] font-semibold">{row.label}</p>
                           <p className="text-[var(--ink-secondary)] mt-1 leading-relaxed">{row.value}</p>
                         </div>
                       ))}
@@ -423,28 +444,44 @@ export const SocialPracticePage: React.FC = () => {
               </>
             )}
           </ChamferPanel>
+        </section>
 
-          {/* Saved Session History */}
-          <ChamferPanel chamfer="md" className="p-6 space-y-3">
+        {/* Right Companion Column: Scenario Context Brief & Saved Session History */}
+        <aside className="lg:col-span-4 space-y-4">
+          <ChamferPanel chamfer="md" className="p-4 space-y-2.5">
+            <SectionHeader title="Scenario Brief" subtitle={activeScenarioMeta.category} />
+            <div className="space-y-2 text-xs">
+              <div className="p-2.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]">
+                <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">Partner Role</p>
+                <p className="text-[var(--ink-primary)] mt-0.5 leading-snug">{activeScenarioMeta.partnerRole}</p>
+              </div>
+              <div className="p-2.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]">
+                <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">Coaching Cue</p>
+                <p className="text-[var(--ink-secondary)] mt-0.5 leading-snug">{activeScenarioMeta.tips}</p>
+              </div>
+            </div>
+          </ChamferPanel>
+
+          <ChamferPanel chamfer="md" className="p-4 space-y-2.5">
             <SectionHeader title="Practice History" subtitle={`${data.socialSessions.length} saved locally`} />
             {data.socialSessions.length === 0 ? (
               <p className="text-xs text-[var(--ink-muted)]">Your completed practice sessions appear here.</p>
             ) : (
-              <ul className="divide-y divide-[var(--border-subtle)]">
+              <ul className="divide-y divide-[var(--border-subtle)] max-h-[240px] overflow-y-auto overscroll-contain pr-1">
                 {data.socialSessions.map((sess) => (
-                  <li key={sess.id} className="py-3 flex items-center justify-between gap-3">
+                  <li key={sess.id} className="py-2 flex items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={() => {
                         setActiveSession(sess);
                         setReflectionInput(sess.userReflection);
                       }}
-                      className="text-left flex-1 cursor-pointer"
+                      className="text-left flex-1 min-w-0 cursor-pointer"
                     >
-                      <p className="text-sm font-medium text-[var(--ink-primary)]">{sess.scenarioTitle}</p>
-                      <p className="text-xs text-[var(--ink-muted)] font-mono">
+                      <p className="text-xs sm:text-sm font-medium text-[var(--ink-primary)] truncate">{sess.scenarioTitle}</p>
+                      <p className="text-[11px] text-[var(--ink-muted)] font-mono">
                         {sess.createdAt.slice(0, 10)} · {sess.messages.length} turns
-                        {sess.feedback ? ' · Feedback saved' : ''}
+                        {sess.feedback ? ' · Feedback' : ''}
                       </p>
                     </button>
                     <button
@@ -454,16 +491,16 @@ export const SocialPracticePage: React.FC = () => {
                         deleteSocialSession(sess.id);
                       }}
                       aria-label={`Delete session ${sess.scenarioTitle}`}
-                      className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                      className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer shrink-0"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </li>
                 ))}
               </ul>
             )}
           </ChamferPanel>
-        </section>
+        </aside>
       </div>
 
       <PermissionExplainerDialog

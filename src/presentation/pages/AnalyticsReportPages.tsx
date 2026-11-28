@@ -101,7 +101,7 @@ export const AnalyticsPage: React.FC = () => {
   const maxCategoryCount = Math.max(1, ...overview.categoryBreakdown.map((c) => c.completed));
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <PageHeader
         kicker="Measured Progress"
         title="Progress Analytics"
@@ -221,13 +221,13 @@ export const AnalyticsPage: React.FC = () => {
       ) : (
         <>
           {/* Primary Charts Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <ChamferPanel chamfer="md" accentTop className="p-5">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <ChamferPanel chamfer="md" accentTop className="p-4">
               <SectionHeader
                 title="Daily Habit Consistency"
                 subtitle="Percentage of scheduled habits completed each day"
               />
-              <div className="h-[260px] w-full">
+              <div className="h-[220px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={overview.dailySeries} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
                     <defs>
@@ -276,12 +276,12 @@ export const AnalyticsPage: React.FC = () => {
               </div>
             </ChamferPanel>
 
-            <ChamferPanel chamfer="md" accentTop accentColor="var(--highlight-primary)" className="p-5">
+            <ChamferPanel chamfer="md" accentTop accentColor="var(--highlight-primary)" className="p-4">
               <SectionHeader
                 title="Focus & Movement Minutes"
                 subtitle="Intentional deep-work sessions paired with daily movement"
               />
-              <div className="h-[260px] w-full">
+              <div className="h-[220px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={overview.dailySeries} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
@@ -521,7 +521,7 @@ export const WeeklyReportPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <PageHeader
         kicker="Weekly Synthesis"
         title="Weekly Progress Report"

@@ -251,7 +251,7 @@ export const DailyPlannerPage: React.FC = () => {
   const dayReflections = data.reflections.filter((r) => r.date === selectedDate);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <PageHeader
         kicker="Structured Execution"
         title="Daily Planner"
@@ -296,36 +296,36 @@ export const DailyPlannerPage: React.FC = () => {
       />
 
       {/* Mission Execution Summary Strip */}
-      <ChamferPanel chamfer="md" accentTop className="p-5 space-y-4">
-        <div className="grid sm:grid-cols-3 gap-4">
-          <div className="flex items-center gap-4">
-            <ProgressRing percent={pct} size={56} strokeWidth={5} />
+      <ChamferPanel chamfer="md" accentTop className="p-4 space-y-3">
+        <div className="grid sm:grid-cols-3 gap-3">
+          <div className="flex items-center gap-3.5">
+            <ProgressRing percent={pct} size={50} strokeWidth={4.5} />
             <div>
               <p className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--ink-muted)]">Completion</p>
-              <p className="font-display text-lg font-bold tabular-nums">
+              <p className="font-display text-base sm:text-lg font-bold tabular-nums">
                 {completedCount}/{dayTasks.length} tasks
               </p>
             </div>
           </div>
-          <div className="flex flex-col justify-center sm:border-l sm:border-[var(--border-subtle)] sm:pl-5">
+          <div className="flex flex-col justify-center sm:border-l sm:border-[var(--border-subtle)] sm:pl-4">
             <p className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--ink-muted)]">Planned Workload</p>
-            <p className="font-display text-lg font-bold tabular-nums">
+            <p className="font-display text-base sm:text-lg font-bold tabular-nums">
               {Math.floor(totalMinutes / 60)}h {totalMinutes % 60}m
             </p>
             <p className="text-xs text-[var(--ink-muted)]">Drag tasks between blocks to rebalance</p>
           </div>
-          <div className="flex flex-col justify-center sm:border-l sm:border-[var(--border-subtle)] sm:pl-5">
+          <div className="flex flex-col justify-center sm:border-l sm:border-[var(--border-subtle)] sm:pl-4">
             <p className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--ink-muted)]">Scheduled Habits</p>
-            <p className="font-display text-lg font-bold tabular-nums">
+            <p className="font-display text-base sm:text-lg font-bold tabular-nums">
               {data.habits.filter((h) => !h.archived && isHabitScheduledOnDate(h, selectedDate)).length} rhythms
             </p>
           </div>
         </div>
-        <SegmentedGauge percent={pct} segments={18} height={7} label={`Daily planner completion ${pct}%`} />
+        <SegmentedGauge percent={pct} segments={18} height={6} label={`Daily planner completion ${pct}%`} />
       </ChamferPanel>
 
       {/* Morning / Afternoon / Evening Columns */}
-      <div className="grid lg:grid-cols-3 gap-5">
+      <div className="grid lg:grid-cols-3 gap-4 items-start">
         {BLOCKS.map((blk) => {
           const items = dayTasks.filter((t) => t.block === blk.id);
           return (
@@ -336,7 +336,7 @@ export const DailyPlannerPage: React.FC = () => {
               accentColor={blk.accent}
               onDragOver={(e) => e.preventDefault()}
               onDrop={() => handleDropOnBlock(blk.id)}
-              className="p-5 flex flex-col"
+              className="p-4 flex flex-col"
             >
               <div className="flex items-start justify-between gap-2 pb-4 border-b border-[var(--border-subtle)]">
                 <div>
@@ -769,7 +769,7 @@ export const CalendarPage: React.FC = () => {
                     setAnchorDate(cell.dateKey);
                     setView('day');
                   }}
-                  className={`min-h-[82px] sm:min-h-[100px] p-2 text-left flex flex-col justify-between transition-colors hover:bg-[var(--surface-subtle)] cursor-pointer ${
+                  className={`min-h-[68px] sm:min-h-[78px] p-1.5 sm:p-2 text-left flex flex-col justify-between transition-colors hover:bg-[var(--surface-subtle)] cursor-pointer ${
                     !cell.inMonth ? 'opacity-40' : ''
                   } ${isToday ? 'bg-[var(--accent-soft)]/50' : ''}`}
                 >

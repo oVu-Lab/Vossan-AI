@@ -81,18 +81,18 @@ export const NutritionJournalPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <PageHeader
         kicker="Balanced Nourishment"
         title="Nutrition Journal"
         subtitle="Build calm awareness around meal consistency, food variety, and how meals support steady energy — without restrictive targets or calorie pressure."
         actions={
           <>
-            <Button variant="secondary" onClick={() => navigate('/nutrition/scanner')}>
+            <Button variant="secondary" size="sm" onClick={() => navigate('/nutrition/scanner')}>
               <Camera className="w-4 h-4" />
               AI Food Scanner
             </Button>
-            <Button onClick={() => setModalOpen(true)}>
+            <Button size="sm" onClick={() => setModalOpen(true)}>
               <Plus className="w-4 h-4" />
               Log Meal
             </Button>
@@ -100,7 +100,7 @@ export const NutritionJournalPage: React.FC = () => {
         }
       />
 
-      <section className="grid sm:grid-cols-3 gap-4">
+      <section className="grid sm:grid-cols-3 gap-3.5">
         <TelemetryMetric label="Meals Logged" value={meals.length} accentColor="var(--accent-primary)" />
         <TelemetryMetric
           label="Distinct Ingredients"
@@ -111,7 +111,7 @@ export const NutritionJournalPage: React.FC = () => {
         <TelemetryMetric label="Days Recorded" value={summary.uniqueDays} accentColor="var(--signal-teal)" />
       </section>
 
-      <ChamferPanel chamfer="md" className="p-6">
+      <ChamferPanel chamfer="md" className="p-4 sm:p-5">
         <SectionHeader title="Meal History" subtitle="Your recorded meals and personal energy notes" />
         {meals.length === 0 ? (
           <EmptyState
@@ -121,15 +121,15 @@ export const NutritionJournalPage: React.FC = () => {
             action={<Button onClick={() => setModalOpen(true)}>Record First Meal</Button>}
           />
         ) : (
-          <ul className="divide-y divide-[var(--border-subtle)]">
+          <ul className="grid md:grid-cols-2 gap-3">
             {meals.map((m) => (
-              <li key={m.id} className="py-4 flex items-start justify-between gap-4">
-                <div className="space-y-1">
+              <li key={m.id} className="p-3.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)] flex items-start justify-between gap-3">
+                <div className="space-y-1 min-w-0">
                   <div className="flex flex-wrap items-baseline gap-2">
                     <p className="text-sm font-semibold text-[var(--ink-primary)]">{m.name}</p>
-                    <span className="text-xs font-mono text-[var(--ink-muted)]">
+                    <span className="text-[11px] font-mono text-[var(--ink-muted)]">
                       {m.date} · {m.time} · {m.category}
-                      {m.aiAnalyzed ? ` · AI Estimate (${m.uncertaintyLevel ?? 'medium'} uncertainty)` : ''}
+                      {m.aiAnalyzed ? ` · AI Estimate (${m.uncertaintyLevel ?? 'medium'})` : ''}
                     </span>
                   </div>
                   {m.description && <p className="text-xs text-[var(--ink-secondary)]">{m.description}</p>}
@@ -145,7 +145,7 @@ export const NutritionJournalPage: React.FC = () => {
                   type="button"
                   onClick={() => deleteMeal(m.id)}
                   aria-label={`Delete meal ${m.name}`}
-                  className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                  className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer shrink-0"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -311,9 +311,9 @@ export const FoodScannerPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div>
-        <Link to="/nutrition" className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--accent-primary)] mb-4">
+        <Link to="/nutrition" className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--accent-primary)] mb-2.5">
           <ArrowLeft className="w-3.5 h-3.5" />
           Back to Nutrition Journal
         </Link>
@@ -324,7 +324,7 @@ export const FoodScannerPage: React.FC = () => {
         />
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-6">
+      <div className="grid lg:grid-cols-2 gap-4 items-start">
         <ChamferPanel chamfer="md" className="p-6 space-y-4">
           <SectionHeader title="1. Choose Photograph" subtitle="JPEG, PNG, or WebP up to 5 MB · Photo is not stored in local DB" />
           <label className="flex flex-col items-center justify-center p-8 chamfer-sm border border-dashed border-[var(--border-strong)] bg-[var(--surface-canvas)] hover:border-[var(--accent-primary)] transition-colors cursor-pointer text-center">
