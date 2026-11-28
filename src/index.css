@@ -1,6 +1,5 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
-// trigger sync
 /* ==========================================================================
    Meridian Visual System — Holographic Command Deck × Personal OS
    Obsidian Abyss & Architectural Blueprint Dual-Theme Tokens
