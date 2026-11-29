@@ -26,10 +26,14 @@ import {
   CALIBRATION_META_PREFIX,
   CALIBRATION_META_SUFFIX,
   CALIBRATION_PROMPT_VERSION,
+  detectPrematureCompletionClaim,
   evaluateCalibrationSufficiency,
+  filterStreamingCalibrationPreview,
   isCalibrationAnswerVague,
   parseCalibrationAssistantReply,
+  stripLeadingCalibrationSpeakerLabel,
 } from '../domain/calibrationPrompt';
+import { DirectBrowserAIProvider, type LocalKeyStorageLike } from '../infrastructure/ai/directBrowserAIProvider';
 import {
   parseCalibrationJsonStrict,
   type CalibrationResult,
@@ -1072,5 +1076,603 @@ describe('Daily Affirmation from AI Coach', () => {
     assert.equal(afterReply.messages.filter((m) => m.role === 'user').length, 1);
     assert.equal(afterReply.messages.length, 3);
     assert.equal(decisionCalls, 0, 'Calibration replies must skip Decision 1');
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+/* Regression Suites: Calibration Completion, Model Fallback & Extraction     */
+/* -------------------------------------------------------------------------- */
+
+const SYNTHETIC_BYOK_KEY = ['AI', 'za', 'SyCalibrationFallbackTest000001'].join('');
+
+function createMemoryStorage(): LocalKeyStorageLike {
+  const map = new Map<string, string>();
+  return {
+    getItem: (k) => map.get(k) ?? null,
+    setItem: (k, v) => {
+      map.set(k, v);
+    },
+    removeItem: (k) => {
+      map.delete(k);
+    },
+  };
+}
+
+function extractGeminiModelFromUrl(url: string): string {
+  const m = /\/models\/([^:]+):/.exec(url);
+  return m ? decodeURIComponent(m[1]) : '';
+}
+
+function buildGeminiGenerateOk(text: string): Response {
+  return new Response(
+    JSON.stringify({
+      candidates: [{ content: { parts: [{ text }] } }],
+      usageMetadata: { promptTokenCount: 220, candidatesTokenCount: 180, totalTokenCount: 400 },
+    }),
+    { status: 200, headers: { 'Content-Type': 'application/json' } },
+  );
+}
+
+function buildGemini503(): Response {
+  return new Response(
+    JSON.stringify({
+      error: {
+        code: 503,
+        message: 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.',
+        status: 'UNAVAILABLE',
+      },
+    }),
+    { status: 503, headers: { 'Content-Type': 'application/json' } },
+  );
+}
+
+function buildGeminiSseOk(chunks: string[]): Response {
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      for (const text of chunks) {
+        controller.enqueue(
+          encoder.encode(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] })}\n\n`),
+        );
+      }
+      controller.close();
+    },
+  });
+  return new Response(stream, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+}
+
+describe('Regression: Calibration Completion Ownership & Finish Early', () => {
+  it('refuses premature completion when AI hallucinates "Your setup is complete" or "workspace is locked in" before finalization', async () => {
+    assert.equal(
+      detectPrematureCompletionClaim(
+        'Your Meridian workspace is locked in and ready. I have generated your AP Human Geography goals, your post-school study habit blocks, and your flexible daily tracking setup. You can enter the dashboard now.',
+      ),
+      true,
+    );
+    assert.equal(detectPrematureCompletionClaim('Your setup is complete!'), true);
+    assert.equal(
+      detectPrematureCompletionClaim('We have enough context across all 5 areas. Click Review Proposed Workspace to inspect your plan.'),
+      false,
+    );
+
+    const repo = new InMemoryMeridianRepository();
+    const { provider } = createMockAIProvider({
+      providerType: 'gemini',
+      streamReplies: [
+        `Welcome! What goal matters most right now?\n${CALIBRATION_META_PREFIX}{"topic":"goals","completed":[],"readyForReview":false}${CALIBRATION_META_SUFFIX}`,
+        `Your Meridian workspace is locked in and ready. I have generated your AP Human Geography goals, your post-school study habit blocks, and your flexible daily tracking setup. Go to the dashboard now!\n${CALIBRATION_META_PREFIX}{"topic":"preferences","completed":["goals"],"readyForReview":true}${CALIBRATION_META_SUFFIX}`,
+      ],
+    });
+
+    const calService = new CalibrationService(repo, new AIService(provider, new LocalAIRoutingService()));
+    let session = await calService.startConversation({
+      session: createInitialCalibrationSession('Maya', 'direct'),
+    });
+    session = await calService.sendUserReply({
+      session,
+      userText: 'Pass AP Human Geography with 45 minutes of daily study after school.',
+    });
+
+    // Application MUST NOT mark Calibration complete or readyForReview prematurely
+    assert.equal(session.stage, 'conversation');
+    assert.equal(session.readyForReview, false);
+    assert.equal(repo.profile.onboardingCompleted, false);
+    assert.equal(repo.goals.length, 0);
+
+    // Stored assistant reply must be sanitized so UI continues Calibration honestly
+    const latestAssistant = session.messages[session.messages.length - 1];
+    assert.equal(latestAssistant.role, 'assistant');
+    assert.equal(detectPrematureCompletionClaim(latestAssistant.content), false);
+    assert.match(latestAssistant.content, /not been generated or saved yet/i);
+  });
+
+  it('guards premature completion claims even when all 5 core pillars are covered until Review & Persistence succeed', async () => {
+    const repo = new InMemoryMeridianRepository();
+    const { provider } = createMockAIProvider({
+      providerType: 'gemini',
+      streamReplies: [
+        `Your setup is complete! Your Meridian workspace is locked in and ready—head to the dashboard now.\n${CALIBRATION_META_PREFIX}{"topic":"preferences","completed":["goals","habits","schedule_availability","constraints","preferences"],"readyForReview":true}${CALIBRATION_META_SUFFIX}`,
+      ],
+    });
+
+    const calService = new CalibrationService(repo, new AIService(provider, new LocalAIRoutingService()));
+    const seeded = createInitialCalibrationSession('Maya', 'direct');
+    seeded.stage = 'conversation';
+    seeded.currentTopicId = 'preferences';
+    seeded.completedTopics = ['goals', 'habits', 'schedule_availability', 'constraints'];
+    seeded.messages = [
+      { id: 'u1', role: 'user', topicId: 'goals', content: 'Prepare for AP Human Geography exam in May.', createdAt: '2026-11-29T10:00:00.000Z' },
+      { id: 'u2', role: 'user', topicId: 'habits', content: 'Study immediately after school for 30-45 minutes.', createdAt: '2026-11-29T10:01:00.000Z' },
+      { id: 'u3', role: 'user', topicId: 'schedule_availability', content: 'School ends at 3:30pm, free 4pm to 5pm weekdays.', createdAt: '2026-11-29T10:02:00.000Z' },
+      { id: 'u4', role: 'user', topicId: 'constraints', content: 'Phone notifications and afternoon tiredness.', createdAt: '2026-11-29T10:03:00.000Z' },
+    ];
+
+    const afterLast = await calService.sendUserReply({
+      session: seeded,
+      userText: 'Flexible daily tracking with light structure and calm reminders.',
+    });
+
+    assert.equal(afterLast.readyForReview, true);
+    assert.equal(afterLast.stage, 'conversation', 'Must remain in conversation stage until synthesis + confirmation + persistence');
+    assert.equal(repo.profile.onboardingCompleted, false);
+    const reply = afterLast.messages[afterLast.messages.length - 1].content;
+    assert.equal(detectPrematureCompletionClaim(reply), false);
+    assert.match(reply, /Review Proposed Workspace/i);
+  });
+
+  it('Finish Early & Review enforces strict validation, review stage, and persistence without skipping safeguards, and deduplicates concurrent completion clicks', async () => {
+    const repo = new InMemoryMeridianRepository();
+    const validJson = JSON.stringify(createValidCalibrationPayload());
+    const { provider } = createMockAIProvider({ generateReplies: [validJson] });
+    const calService = new CalibrationService(repo, new AIService(provider, new LocalAIRoutingService()));
+
+    // 3 core pillars covered -> Finish Early & Review is eligible, readyForReview is still false
+    const earlySession = createInitialCalibrationSession('Maya', 'analytical');
+    earlySession.stage = 'conversation';
+    earlySession.completedTopics = ['goals', 'habits', 'schedule_availability'];
+    earlySession.messages = [
+      { id: 'u1', role: 'user', topicId: 'goals', content: 'Publish a technical essay within 30 days.', createdAt: '2026-11-29T10:00:00.000Z' },
+      { id: 'u2', role: 'user', topicId: 'habits', content: 'Write 20 minutes every weekday morning.', createdAt: '2026-11-29T10:01:00.000Z' },
+      { id: 'u3', role: 'user', topicId: 'schedule_availability', content: 'Free 8am to 9am on weekdays and 2 hours Saturday.', createdAt: '2026-11-29T10:02:00.000Z' },
+    ];
+
+    const suf = evaluateCalibrationSufficiency(earlySession);
+    assert.equal(suf.isSufficient, false);
+    assert.equal(suf.canGenerateEarly, true);
+
+    // Synthesize transitions to review ONLY (never complete)
+    const synthesized = await calService.synthesizeCalibrationPlan({ session: earlySession, todayKey: '2026-11-29' });
+    assert.equal(synthesized.session.stage, 'review');
+    assert.equal(repo.profile.onboardingCompleted, false);
+
+    // Reject invalid plan before touching IndexedDB
+    const badPlan = { ...synthesized.result, goals: [{ ...synthesized.result.goals[0], targetDate: 'not-a-date' }] };
+    await assert.rejects(
+      () => calService.initializeWorkspaceFromCalibration({ session: synthesized.session, plan: badPlan as CalibrationResult }),
+      (err: unknown) => err instanceof AIError && err.code === 'INVALID_INPUT',
+    );
+    assert.equal(repo.profile.onboardingCompleted, false);
+
+    // Concurrent completion clicks for the same initializationId must never duplicate workspace records
+    const [c1, c2] = await Promise.all([
+      calService.initializeWorkspaceFromCalibration({ session: synthesized.session, plan: synthesized.result, todayKey: '2026-11-29' }),
+      calService.initializeWorkspaceFromCalibration({ session: synthesized.session, plan: synthesized.result, todayKey: '2026-11-29' }),
+    ]);
+    assert.equal(c1.snapshot.profile.onboardingCompleted, true);
+    assert.equal(c2.snapshot.profile.onboardingCompleted, true);
+    assert.equal(repo.goals.length, 1);
+    assert.equal(repo.habits.length, 2);
+    assert.equal(repo.tasks.length, 2);
+    assert.equal(repo.calibrationSession?.stage, 'complete');
+  });
+});
+
+describe('Regression: Calibration Direct BYOK Model Fallback (HTTP 503 -> Flash Lite)', () => {
+  function createSynthesisSession(): CalibrationSessionState {
+    const s = createInitialCalibrationSession('Maya', 'direct');
+    s.stage = 'conversation';
+    s.readyForReview = true;
+    s.completedTopics = ['goals', 'habits', 'schedule_availability', 'constraints', 'preferences'];
+    s.messages = [
+      { id: 'm1', role: 'assistant', content: 'What is your top goal?', topicId: 'goals', createdAt: '2026-11-29T10:00:00.000Z' },
+      { id: 'm2', role: 'user', content: 'Prepare for AP Human Geography with 45m daily after school.', topicId: 'goals', createdAt: '2026-11-29T10:01:00.000Z' },
+    ];
+    return s;
+  }
+
+  it('1. Primary returns HTTP 503 -> first Flash Lite fallback succeeds directly to Google (zero Worker calls) and passes schema validation', async () => {
+    const repo = new InMemoryMeridianRepository();
+    const attempted: string[] = [];
+    const switches: Array<{ failedModel?: string; reason?: string }> = [];
+    const validJson = JSON.stringify(createValidCalibrationPayload());
+
+    const provider = new DirectBrowserAIProvider({
+      storage: createMemoryStorage(),
+      fetchImpl: async (input) => {
+        const url = String(input);
+        assert.ok(!url.includes('/api/'), 'Free BYOK Calibration must never silently fall back to Worker');
+        const model = extractGeminiModelFromUrl(url);
+        attempted.push(model);
+        if (attempted.length === 1) return buildGemini503();
+        return buildGeminiGenerateOk(validJson);
+      },
+    });
+    await provider.saveConfig({ provider: 'gemini', geminiApiKey: SYNTHETIC_BYOK_KEY });
+
+    const calService = new CalibrationService(repo, new AIService(provider, new LocalAIRoutingService()));
+    const out = await calService.synthesizeCalibrationPlan({
+      session: createSynthesisSession(),
+      todayKey: '2026-11-29',
+      onSwitchingModel: (info) => switches.push(info),
+    });
+
+    assert.deepEqual(attempted, ['gemini-3.8-flash', 'gemini-3.5-flash-lite']);
+    assert.ok(switches.length >= 1, 'Must notify UI when switching models');
+    assert.equal(out.session.stage, 'review');
+    assert.equal(out.result.calibrationComplete, true);
+    assert.equal(out.result.goals[0].title, 'Publish First Technical Essay');
+  });
+
+  it('2. Primary 503 + first Flash Lite 503 -> second eligible Flash Lite candidate succeeds with no duplicate model requests', async () => {
+    const repo = new InMemoryMeridianRepository();
+    const attempted: string[] = [];
+    const validJson = JSON.stringify(createValidCalibrationPayload());
+
+    const provider = new DirectBrowserAIProvider({
+      storage: createMemoryStorage(),
+      fetchImpl: async (input) => {
+        const model = extractGeminiModelFromUrl(String(input));
+        attempted.push(model);
+        if (attempted.length <= 2) return buildGemini503();
+        return buildGeminiGenerateOk(validJson);
+      },
+    });
+    await provider.saveConfig({ provider: 'gemini', geminiApiKey: SYNTHETIC_BYOK_KEY });
+
+    const calService = new CalibrationService(repo, new AIService(provider, new LocalAIRoutingService()));
+    const out = await calService.synthesizeCalibrationPlan({
+      session: createSynthesisSession(),
+      todayKey: '2026-11-29',
+    });
+
+    assert.deepEqual(attempted, ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
+    assert.equal(new Set(attempted).size, 3, 'Never request the same failed model twice');
+    assert.equal(out.session.stage, 'review');
+  });
+
+  it('3. All compatible candidates fail -> exhausts bounded retries cleanly and preserves conversation', async () => {
+    const repo = new InMemoryMeridianRepository();
+    const attempted: string[] = [];
+
+    const provider = new DirectBrowserAIProvider({
+      storage: createMemoryStorage(),
+      fetchImpl: async (input) => {
+        attempted.push(extractGeminiModelFromUrl(String(input)));
+        return buildGemini503();
+      },
+    });
+    await provider.saveConfig({ provider: 'gemini', geminiApiKey: SYNTHETIC_BYOK_KEY });
+
+    const calService = new CalibrationService(repo, new AIService(provider, new LocalAIRoutingService()));
+    await assert.rejects(
+      () => calService.synthesizeCalibrationPlan({ session: createSynthesisSession(), todayKey: '2026-11-29' }),
+      (err: unknown) => err instanceof AIError && err.code === 'SERVICE_UNAVAILABLE' && err.upstreamStatus === 503,
+    );
+
+    assert.deepEqual(attempted, ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
+    assert.equal(repo.calibrationSession?.stage, 'conversation');
+  });
+
+  it('4. No compatible fallback candidates are genuinely available -> fails clearly after 1 attempt', async () => {
+    const repo = new InMemoryMeridianRepository();
+    const attempted: string[] = [];
+
+    const provider = new DirectBrowserAIProvider({
+      storage: createMemoryStorage(),
+      fetchImpl: async (input) => {
+        attempted.push(extractGeminiModelFromUrl(String(input)));
+        return buildGemini503();
+      },
+    });
+    await provider.saveConfig({ provider: 'gemini', geminiApiKey: SYNTHETIC_BYOK_KEY });
+
+    const localRouter = new LocalAIRoutingService({
+      env: { MERIDIAN_GEMINI_DISABLE_MODELS: 'gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite' },
+    });
+    const calService = new CalibrationService(repo, new AIService(provider, localRouter));
+    await assert.rejects(
+      () => calService.synthesizeCalibrationPlan({ session: createSynthesisSession(), todayKey: '2026-11-29' }),
+      (err: unknown) =>
+        err instanceof AIError &&
+        err.code === 'SERVICE_UNAVAILABLE' &&
+        /No other compatible fallback model/i.test(err.message),
+    );
+    assert.deepEqual(attempted, ['gemini-3.8-flash']);
+  });
+
+  it('5. Mid-stream timeout/503 during Calibration conversation discards partial output and succeeds on Flash Lite without concatenating', async () => {
+    const repo = new InMemoryMeridianRepository();
+    const attempted: string[] = [];
+    let uiBuffer = '';
+    let switchCount = 0;
+
+    const provider = new DirectBrowserAIProvider({
+      storage: createMemoryStorage(),
+      streamFirstEventTimeoutMs: 80,
+      streamTotalTimeoutMs: 45,
+      fetchImpl: async (input, init) => {
+        const model = extractGeminiModelFromUrl(String(input));
+        attempted.push(model);
+        if (attempted.length === 1) {
+          const encoder = new TextEncoder();
+          const stream = new ReadableStream({
+            start(controller) {
+              controller.enqueue(
+                encoder.encode(
+                  `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: 'PARTIAL_STALE_OUTPUT ' }] } }] })}\n\n`,
+                ),
+              );
+              init?.signal?.addEventListener('abort', () => {
+                try {
+                  controller.error(new DOMException('Timeout', 'AbortError'));
+                } catch {}
+              });
+            },
+          });
+          return new Response(stream, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+        }
+        return buildGeminiSseOk([
+          'What **daily habit** would help most?\n',
+          `${CALIBRATION_META_PREFIX}{"topic":"habits","completed":["goals"],"readyForReview":false}${CALIBRATION_META_SUFFIX}`,
+        ]);
+      },
+    });
+    await provider.saveConfig({ provider: 'gemini', geminiApiKey: SYNTHETIC_BYOK_KEY });
+
+    const calService = new CalibrationService(
+      repo,
+      new AIService(provider, new LocalAIRoutingService({ rng: () => 0 })),
+    );
+    const started = await calService.startConversation({
+      session: createInitialCalibrationSession('Maya', 'direct'),
+      onSwitchingModel: () => {
+        switchCount += 1;
+      },
+      onDelta: (visible) => {
+        uiBuffer = visible;
+      },
+    });
+
+    assert.equal(attempted.length, 2);
+    assert.notEqual(attempted[1], attempted[0]);
+    assert.equal(attempted[1], 'gemini-3.5-flash-lite');
+    assert.ok(switchCount >= 1);
+    assert.equal(uiBuffer, 'What **daily habit** would help most?');
+    assert.equal(started.messages[0].content, 'What **daily habit** would help most?');
+    assert.ok(!started.messages[0].content.includes('PARTIAL_STALE_OUTPUT'));
+  });
+
+  it('6. User cancellation stops the entire fallback chain immediately', async () => {
+    const repo = new InMemoryMeridianRepository();
+    const attempted: string[] = [];
+    const ctrl = new AbortController();
+
+    const provider = new DirectBrowserAIProvider({
+      storage: createMemoryStorage(),
+      fetchImpl: async (input, init) => {
+        attempted.push(extractGeminiModelFromUrl(String(input)));
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('Cancelled', 'AbortError')));
+        });
+      },
+    });
+    await provider.saveConfig({ provider: 'gemini', geminiApiKey: SYNTHETIC_BYOK_KEY });
+
+    const calService = new CalibrationService(repo, new AIService(provider, new LocalAIRoutingService()));
+    setTimeout(() => ctrl.abort(), 25);
+    await assert.rejects(
+      () => calService.synthesizeCalibrationPlan({ session: createSynthesisSession(), signal: ctrl.signal }),
+      (err: unknown) => err instanceof AIError && err.code === 'CANCELLED',
+    );
+    assert.equal(attempted.length, 1, 'Cancellation must stop fallback chain immediately');
+  });
+
+  it('7. Invalid API key (401), permission error (403), malformed request (400), and safety block NEVER trigger fallback', async () => {
+    const cases: Array<{ name: string; response: () => Response; expectedCode: string }> = [
+      {
+        name: '401 invalid key',
+        response: () => new Response(JSON.stringify({ error: { message: 'API_KEY_INVALID' } }), { status: 401 }),
+        expectedCode: 'AUTH_ERROR',
+      },
+      {
+        name: '403 permission denied',
+        response: () => new Response(JSON.stringify({ error: { message: 'PERMISSION_DENIED' } }), { status: 403 }),
+        expectedCode: 'AUTH_ERROR',
+      },
+      {
+        name: '400 malformed request',
+        response: () => new Response(JSON.stringify({ error: { message: 'INVALID_ARGUMENT' } }), { status: 400 }),
+        expectedCode: 'INVALID_INPUT',
+      },
+      {
+        name: 'safety block',
+        response: () => new Response(JSON.stringify({ candidates: [{ finishReason: 'SAFETY' }] }), { status: 200 }),
+        expectedCode: 'INVALID_INPUT',
+      },
+    ];
+
+    for (const tc of cases) {
+      const repo = new InMemoryMeridianRepository();
+      const attempted: string[] = [];
+      const provider = new DirectBrowserAIProvider({
+        storage: createMemoryStorage(),
+        fetchImpl: async (input) => {
+          attempted.push(extractGeminiModelFromUrl(String(input)));
+          return tc.response();
+        },
+      });
+      await provider.saveConfig({ provider: 'gemini', geminiApiKey: SYNTHETIC_BYOK_KEY });
+
+      const calService = new CalibrationService(repo, new AIService(provider, new LocalAIRoutingService()));
+      await assert.rejects(
+        () => calService.synthesizeCalibrationPlan({ session: createSynthesisSession(), todayKey: '2026-11-29' }),
+        (err: unknown) => err instanceof AIError && err.code === tc.expectedCode,
+      );
+      assert.equal(attempted.length, 1, `${tc.name} must not trigger fallback retries`);
+    }
+  });
+});
+
+describe('Regression: Calibration Response Extraction & Metadata Separation', () => {
+  it('excludes UI speaker labels, preserves newlines and Markdown, and keeps structured metadata separate', () => {
+    const raw = [
+      'Meridian AI Coach: Here is what we have so far:',
+      '',
+      '- **Primary Goal:** AP Human Geography',
+      '- *Daily Window:* 30–45 minutes after school',
+      '',
+      'What is your biggest distraction during that window?',
+      `${CALIBRATION_META_PREFIX}{"topic":"constraints","completed":["goals","habits","schedule_availability"],"needsFollowUp":false,"readyForReview":false}${CALIBRATION_META_SUFFIX}`,
+    ].join('\r\n');
+
+    const parsed = parseCalibrationAssistantReply(raw);
+
+    // UI speaker label excluded
+    assert.equal(parsed.visibleText.startsWith('Meridian AI Coach:'), false);
+    assert.equal(parsed.visibleText.startsWith('Here is what we have so far:'), true);
+
+    // Newlines and Markdown preserved
+    assert.ok(parsed.visibleText.includes('\n\n- **Primary Goal:** AP Human Geography\n- *Daily Window:* 30–45 minutes after school\n\nWhat is your biggest distraction'));
+    assert.equal(parsed.visibleText.includes(CALIBRATION_META_PREFIX), false);
+
+    // Structured routing metadata remains strictly separate
+    assert.equal(parsed.nextTopic, 'constraints');
+    assert.deepEqual(parsed.completedTopics, ['goals', 'habits', 'schedule_availability']);
+    assert.equal(parsed.needsFollowUp, false);
+    assert.equal(parsed.readyForReview, false);
+
+    // Standalone speaker label stripping also handles bolded Coach labels
+    assert.equal(stripLeadingCalibrationSpeakerLabel('**AI Coach:**\nLine 1\nLine 2'), 'Line 1\nLine 2');
+  });
+});
+
+describe('Regression: Streaming Premature Completion Prevention & Consistency', () => {
+  it('never exposes premature completion phrases split across multiple streaming chunks', async () => {
+    const splitClaims: string[][] = [
+      ['Your ', 'work', 'space ', 'is ', 'ready.'],
+      ['Your ', 'setup ', 'is ', 'comp', 'lete.'],
+      ['You ', 'can now ', 'enter ', 'your ', 'dashboard.'],
+      ['Your Meridian ', 'workspace is ', 'locked in ', 'and ready. ', 'You can enter ', 'the dashboard now!'],
+    ];
+
+    for (const chunks of splitClaims) {
+      const repo = new InMemoryMeridianRepository();
+      const emittedPreviews: string[] = [];
+      const provider = new DirectBrowserAIProvider({
+        storage: createMemoryStorage(),
+        fetchImpl: async () =>
+          buildGeminiSseOk([
+            ...chunks,
+            `\n${CALIBRATION_META_PREFIX}{"topic":"preferences","completed":["goals"],"readyForReview":true}${CALIBRATION_META_SUFFIX}`,
+          ]),
+      });
+      await provider.saveConfig({ provider: 'gemini', geminiApiKey: SYNTHETIC_BYOK_KEY });
+
+      const calService = new CalibrationService(repo, new AIService(provider, new LocalAIRoutingService({ rng: () => 0 })));
+      const session = await calService.startConversation({
+        session: createInitialCalibrationSession('Maya', 'direct'),
+        onDelta: (preview) => emittedPreviews.push(preview),
+      });
+
+      for (const preview of emittedPreviews) {
+        assert.equal(detectPrematureCompletionClaim(preview), false, `Streaming preview leaked premature claim: ${preview}`);
+        assert.doesNotMatch(preview, /workspace\s+is\s+(?:ready|locked\s+in)|setup\s+is\s+complete|enter\s+(?:your|the)\s+dashboard/i);
+      }
+      assert.equal(session.stage, 'conversation');
+      assert.equal(repo.profile.onboardingCompleted, false);
+      assert.equal(detectPrematureCompletionClaim(session.messages[0].content), false);
+      assert.match(session.messages[0].content, /not been generated or saved yet/i);
+    }
+  });
+
+  it('preserves first-token streaming responsiveness for normal text and Markdown', () => {
+    const chunks = ['Great! ', 'What **daily habit** ', 'would help ', 'most\n- Morning\n- Afternoon?'];
+    let acc = '';
+    const snapshots: string[] = [];
+    for (const c of chunks) {
+      acc += c;
+      snapshots.push(filterStreamingCalibrationPreview(acc));
+    }
+    assert.equal(snapshots[0], 'Great!', 'First normal token must stream immediately without buffering');
+    assert.equal(snapshots[1], 'Great! What **daily habit**');
+    assert.equal(snapshots[snapshots.length - 1], 'Great! What **daily habit** would help most\n- Morning\n- Afternoon?');
+  });
+
+  it('preserves legitimate discussion of future setup steps across chunk boundaries', () => {
+    const chunks = [
+      'Once we cover your constraints, ',
+      'your ',
+      'setup will be ready to review. ',
+      'After you confirm on the Review screen, ',
+      'you will enter your dashboard.',
+    ];
+    let acc = '';
+    for (const c of chunks) {
+      acc += c;
+      filterStreamingCalibrationPreview(acc);
+    }
+    const finalPreview = filterStreamingCalibrationPreview(acc);
+    assert.equal(
+      finalPreview,
+      'Once we cover your constraints, your setup will be ready to review. After you confirm on the Review screen, you will enter your dashboard.',
+    );
+    assert.equal(detectPrematureCompletionClaim(finalPreview), false);
+  });
+
+  it('keeps final persisted assistant message consistent with legitimate text already shown during streaming', async () => {
+    const repo = new InMemoryMeridianRepository();
+    const emittedPreviews: string[] = [];
+    const provider = new DirectBrowserAIProvider({
+      storage: createMemoryStorage(),
+      fetchImpl: async () =>
+        buildGeminiSseOk([
+          'Got it—35 minutes right after school is realistic. ',
+          'Your ',
+          'setup is ',
+          'complete. ',
+          'You can now enter ',
+          'your dashboard.',
+          `\n${CALIBRATION_META_PREFIX}{"topic":"habits","completed":["goals"],"readyForReview":false}${CALIBRATION_META_SUFFIX}`,
+        ]),
+    });
+    await provider.saveConfig({ provider: 'gemini', geminiApiKey: SYNTHETIC_BYOK_KEY });
+
+    const calService = new CalibrationService(repo, new AIService(provider, new LocalAIRoutingService({ rng: () => 0 })));
+    const initial = createInitialCalibrationSession('Maya', 'direct');
+    initial.stage = 'conversation';
+    initial.messages = [
+      { id: 'ai-0', role: 'assistant', topicId: 'goals', content: 'What is your top goal?', createdAt: '2026-11-29T10:00:00.000Z' },
+    ];
+
+    const afterReply = await calService.sendUserReply({
+      session: initial,
+      userText: 'Prepare for AP Human Geography for 35 minutes after school.',
+      onDelta: (preview) => emittedPreviews.push(preview),
+    });
+
+    // First sentence streamed immediately; premature claim never leaked
+    assert.equal(emittedPreviews[0], 'Got it—35 minutes right after school is realistic.');
+    for (const preview of emittedPreviews) {
+      assert.equal(detectPrematureCompletionClaim(preview), false);
+      assert.doesNotMatch(preview, /setup is complete|enter your dashboard/i);
+    }
+
+    // Final persisted message starts with the exact streamed legitimate sentence + accurate status
+    const persistedText = afterReply.messages[afterReply.messages.length - 1].content;
+    assert.equal(persistedText.startsWith('Got it—35 minutes right after school is realistic.'), true);
+    assert.match(persistedText, /not been generated or saved yet/i);
+    assert.equal(detectPrematureCompletionClaim(persistedText), false);
+    assert.equal(afterReply.stage, 'conversation');
+    assert.equal(repo.profile.onboardingCompleted, false);
   });
 });

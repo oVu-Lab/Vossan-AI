@@ -193,6 +193,7 @@ export interface CalibrationServicePort {
     session: CalibrationSessionState;
     signal?: AbortSignal;
     onDelta?: (visibleTextSoFar: string) => void;
+    onSwitchingModel?: (info: { failedModel?: string; reason?: string }) => void;
   }): Promise<CalibrationSessionState>;
   sendUserReply(params: {
     session: CalibrationSessionState;
@@ -200,11 +201,13 @@ export interface CalibrationServicePort {
     skippedTopic?: boolean;
     signal?: AbortSignal;
     onDelta?: (visibleTextSoFar: string) => void;
+    onSwitchingModel?: (info: { failedModel?: string; reason?: string }) => void;
   }): Promise<CalibrationSessionState>;
   skipCurrentTopic(params: {
     session: CalibrationSessionState;
     signal?: AbortSignal;
     onDelta?: (visibleTextSoFar: string) => void;
+    onSwitchingModel?: (info: { failedModel?: string; reason?: string }) => void;
   }): Promise<CalibrationSessionState>;
   reviseFromUserMessage(params: {
     session: CalibrationSessionState;
@@ -212,16 +215,19 @@ export interface CalibrationServicePort {
     revisedText: string;
     signal?: AbortSignal;
     onDelta?: (visibleTextSoFar: string) => void;
+    onSwitchingModel?: (info: { failedModel?: string; reason?: string }) => void;
   }): Promise<CalibrationSessionState>;
   retryPendingCoachReply(params: {
     session: CalibrationSessionState;
     signal?: AbortSignal;
     onDelta?: (visibleTextSoFar: string) => void;
+    onSwitchingModel?: (info: { failedModel?: string; reason?: string }) => void;
   }): Promise<CalibrationSessionState>;
   synthesizeCalibrationPlan(params: {
     session: CalibrationSessionState;
     todayKey?: string;
     signal?: AbortSignal;
+    onSwitchingModel?: (info: { failedModel?: string; reason?: string }) => void;
   }): Promise<{ result: CalibrationResult; session: CalibrationSessionState; retriedCorrection: boolean }>;
   initializeWorkspaceFromCalibration(params: {
     session: CalibrationSessionState;

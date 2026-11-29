@@ -430,8 +430,9 @@ export function buildCalibrationConversationPrompt(params: CalibrationConversati
     '4. NEVER repeat a question about details already confirmed below — if the user answered multiple categories in one message, credit all covered categories in `"completed"` and move smoothly to the next uncovered core area.',
     '5. NEVER collect unnecessary personal, financial, or medical data.',
     '6. DO NOT set `"readyForReview":true` until all 5 core categories (goals, habits, schedule_availability, constraints, preferences) have either concrete details or been explicitly skipped by the user.',
-    '7. Once core sufficiency is met, summarize key takeaways in 2 sentences and invite the user to review their proposed workspace (or refine anything first).',
+    '7. Once core sufficiency is met, summarize key takeaways in 2 short sentences and invite the user to click "Review Proposed Workspace" to generate and inspect their plan (or refine anything first).',
     '8. NEVER output raw database JSON in your visible conversation reply.',
+    '9. NEVER claim that setup is complete, that the Meridian workspace is locked in, generated, created, or saved, or tell the user to enter or open the dashboard. During this conversation, Meridian has NOT generated or persisted any workspace yet—only the Review & Confirm step creates the workspace.',
     '',
     'CURRENT INTERVIEW STATE:',
     `- Active focus category: ${activeTopic.id} (${activeTopic.label}: ${activeTopic.summary})`,
@@ -597,25 +598,286 @@ export interface ParsedCalibrationAssistantMessage {
   readyForReview?: boolean;
 }
 
+const LEADING_UI_SPEAKER_LABEL_REGEX =
+  /^(?:\s*(?:\*\*)?(?:Meridian\s+AI\s+Coach|AI\s+Coach|Coach|Assistant)\s*(?::\s*\*\*|\*\*\s*:|:)\s*\n?)+/i;
+
+const LEADING_SPEAKER_PREFIXES: readonly string[] = [
+  'meridian ai coach:',
+  '**meridian ai coach:**',
+  'ai coach:',
+  '**ai coach:**',
+  'coach:',
+  'assistant:',
+];
+
 /**
- * Strips the hidden routing metadata tag from an assistant message and extracts
- * safe validated progress hints.
+ * Normalizes extracted assistant text by removing accidental echoed UI speaker labels
+ * while preserving internal newlines and Markdown formatting intact.
  */
-export function parseCalibrationAssistantReply(rawText: string): ParsedCalibrationAssistantMessage {
-  const startIdx = rawText.lastIndexOf(CALIBRATION_META_PREFIX);
-  if (startIdx === -1) {
-    return { visibleText: rawText.trim() };
+export function stripLeadingCalibrationSpeakerLabel(text: string): string {
+  const normalized = text.replace(/\r\n/g, '\n').trim();
+  return normalized.replace(LEADING_UI_SPEAKER_LABEL_REGEX, '').trim();
+}
+
+const PREMATURE_COMPLETION_PATTERNS: readonly RegExp[] = [
+  /(?:your\s+)?(?:meridian\s+)?workspace\s+is\s+(?:now\s+)?(?:locked\s+in|ready|created|generated|saved|complete|completed|set\s+up|all\s+set|initialized)(?!\s+to\s+review|\s+for\s+review)/i,
+  /\b(?:i(?:'ve|\s+have)|we(?:'ve|\s+have))\s+(?:already\s+|just\s+)?(?:generated|created|built|saved|locked\s+in|initialized|set\s+up)\s+(?:your|the)\s+(?:meridian\s+)?(?:workspace|starter\s+workspace|goals|habits|daily\s+plan|setup|tracking)/i,
+  /\b(?:your\s+)?(?:setup|calibration|onboarding)\s+is\s+(?:now\s+)?(?:complete|completed|finished|done|locked\s+in|all\s+set|ready)(?!\s+to\s+review|\s+for\s+review)\b/i,
+  /\b(?:you(?:'re|\s+are)\s+(?:now\s+)?(?:all\s+set|ready)\s+to\s+(?:enter|head\s+(?:in)?to|go\s+to|open|jump\s+into)\s+(?:your\s+|the\s+)?dashboard)\b/i,
+  /(?:^|[.!?\n]\s*|[,;:—–]\s*)(?:you\s+can\s+(?:now\s+)?|feel\s+free\s+to\s+|please\s+|now\s+)?(?:enter|head\s+(?:in)?to|go\s+to|open|jump\s+into)\s+(?:your\s+|the\s+)?dashboard\b/i,
+];
+
+const STREAM_COMPLETION_STEMS: readonly string[] = [
+  'your meridian workspace is ',
+  'your workspace is ',
+  'meridian workspace is ',
+  'workspace is ',
+  'your setup is ',
+  'setup is ',
+  'your calibration is ',
+  'calibration is ',
+  'your onboarding is ',
+  'onboarding is ',
+  'i have generated ',
+  'i have created ',
+  'i have built ',
+  'i have saved ',
+  'i have locked in ',
+  'i have initialized ',
+  'i have set up ',
+  'i have already ',
+  'i have just ',
+  "i've generated ",
+  "i've created ",
+  "i've built ",
+  "i've saved ",
+  "i've locked in ",
+  "i've initialized ",
+  "i've set up ",
+  "i've already ",
+  "i've just ",
+  'we have generated ',
+  'we have created ',
+  'we have built ',
+  'we have saved ',
+  'we have locked in ',
+  'we have set up ',
+  "we've generated ",
+  "we've created ",
+  "we've built ",
+  "we've saved ",
+  "we've locked in ",
+  "we've set up ",
+  'you can now enter ',
+  'you can enter ',
+  'you can now head ',
+  'you can head ',
+  'you can now go to ',
+  'you can go to ',
+  'you can now open ',
+  'you can open ',
+  'you can now jump ',
+  'you can jump ',
+  "you're ready to ",
+  "you're all set to ",
+  "you're now ready to ",
+  "you're now all set to ",
+  'you are ready to ',
+  'you are all set to ',
+  'you are now ready to ',
+  'you are now all set to ',
+  'enter your dashboard',
+  'enter the dashboard',
+  'head into your dashboard',
+  'head into the dashboard',
+  'head to your dashboard',
+  'head to the dashboard',
+  'go to your dashboard',
+  'go to the dashboard',
+  'open your dashboard',
+  'open the dashboard',
+  'jump into your dashboard',
+  'jump into the dashboard',
+  'feel free to enter ',
+  'feel free to head ',
+  'feel free to go to ',
+  'feel free to open ',
+  'now enter ',
+  'now head ',
+  'now go to ',
+  'now open ',
+];
+
+const SAFE_FUTURE_OR_REVIEW_QUALIFIER =
+  /\b(?:to\s+review|for\s+review|not\s+(?:yet\s+)?(?:ready|complete|completed|created|generated|saved|locked)|will\s+be|won't|once\s+you\s+confirm|after\s+you\s+confirm)\b/i;
+
+function splitCalibrationSegments(text: string): string[] {
+  return text.match(/(?:\n+|(?:[^\n.!?]|\.(?=\S))+[.!?]*[ \t]*)/g) ?? [];
+}
+
+function isPotentialPrematureCompletionPrefix(clause: string): boolean {
+  const normalized = clause.toLowerCase().replace(/\s+/g, ' ').trimStart();
+  if (!normalized) return false;
+  if (/[.!?]\s*$/.test(normalized)) return false;
+  if (SAFE_FUTURE_OR_REVIEW_QUALIFIER.test(normalized)) return false;
+
+  if (STREAM_COMPLETION_STEMS.some((stem) => stem.startsWith(normalized))) {
+    return true;
   }
 
-  const endIdx = rawText.indexOf(CALIBRATION_META_SUFFIX, startIdx + CALIBRATION_META_PREFIX.length);
-  const visibleText = rawText.slice(0, startIdx).trim();
+  if (
+    normalized.length <= 96 &&
+    STREAM_COMPLETION_STEMS.some((stem) => normalized.startsWith(stem))
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Detects natural-language claims that Meridian Calibration has already created,
+ * locked in, or persisted the user's workspace (or instructing the user to enter
+ * the dashboard) before the application has actually validated and persisted it.
+ */
+export function detectPrematureCompletionClaim(text: string): boolean {
+  const cleaned = text.trim();
+  if (!cleaned) return false;
+  return PREMATURE_COMPLETION_PATTERNS.some((pattern) => pattern.test(cleaned));
+}
+
+/**
+ * Real-time streaming filter for Calibration assistant replies.
+ *
+ * - Preserves first-token streaming responsiveness for normal text and legitimate
+ *   discussion of future setup steps.
+ * - Holds back only a trailing partial clause that could complete into a premature
+ *   completion claim across chunk boundaries (e.g., "Your " + "workspace is " + "ready.").
+ * - Suppresses any completed premature completion sentence so unverified claims
+ *   never appear in the live UI before validation and IndexedDB persistence succeed.
+ */
+export function filterStreamingCalibrationPreview(rawVisibleSoFar: string): string {
+  const normalized = rawVisibleSoFar.replace(/\r\n/g, '\n');
+  const trimmedStart = normalized.trimStart();
+  if (!trimmedStart) return '';
+
+  // Hold tiny partial leading speaker label like "Meridian AI" before ":" arrives
+  const lowerStart = trimmedStart.toLowerCase();
+  if (LEADING_SPEAKER_PREFIXES.some((prefix) => prefix.startsWith(lowerStart))) {
+    return '';
+  }
+
+  const withoutSpeaker = trimmedStart.replace(LEADING_UI_SPEAKER_LABEL_REGEX, '');
+  if (!withoutSpeaker.trim()) return '';
+
+  const segments = splitCalibrationSegments(withoutSpeaker);
+  const kept: string[] = [];
+
+  for (let i = 0; i < segments.length; i += 1) {
+    const seg = segments[i];
+    const isLast = i === segments.length - 1;
+
+    if (/^\n+$/.test(seg)) {
+      if (kept.length > 0) kept.push(seg);
+      continue;
+    }
+
+    if (isLast && !/[.!?]\s*$/.test(seg)) {
+      // Split at the last clause boundary so legitimate text before a comma/dash still streams immediately
+      const clauseSplit = /^(.*(?:[,;:—–]|\s-\s)\s*)([^,;:—–]*)$/.exec(seg);
+      const beforeClause = clauseSplit ? clauseSplit[1] : '';
+      const trailingClause = clauseSplit ? clauseSplit[2] : seg;
+
+      if (beforeClause && !detectPrematureCompletionClaim(beforeClause)) {
+        kept.push(beforeClause);
+      }
+
+      if (
+        !detectPrematureCompletionClaim(trailingClause) &&
+        !isPotentialPrematureCompletionPrefix(trailingClause)
+      ) {
+        kept.push(trailingClause);
+      }
+      continue;
+    }
+
+    if (detectPrematureCompletionClaim(seg)) {
+      continue;
+    }
+
+    kept.push(seg);
+  }
+
+  return kept.join('').replace(/\n{3,}/g, '\n\n').trimEnd();
+}
+
+/**
+ * Application-owned guard that prevents the AI from claiming Calibration is complete
+ * while the session is still in the conversation stage (before synthesis, validation,
+ * user confirmation, and IndexedDB persistence).
+ *
+ * Preserves any legitimate non-premature leading sentences already shown during streaming
+ * so the final persisted message stays consistent with the live stream.
+ */
+export function sanitizeCalibrationAssistantReply(params: {
+  visibleText: string;
+  sufficiency: CalibrationSufficiencyReport;
+}): { text: string; guardedPrematureCompletion: boolean } {
+  if (!detectPrematureCompletionClaim(params.visibleText)) {
+    return { text: params.visibleText, guardedPrematureCompletion: false };
+  }
+
+  const segments = splitCalibrationSegments(params.visibleText);
+  const safeSegments: string[] = [];
+  for (const seg of segments) {
+    if (/^\n+$/.test(seg)) {
+      if (safeSegments.length > 0) safeSegments.push(seg);
+      continue;
+    }
+    if (!detectPrematureCompletionClaim(seg)) {
+      safeSegments.push(seg);
+    }
+  }
+  const safePrefix = safeSegments.join('').replace(/\n{3,}/g, '\n\n').trim();
+
+  let statusNote: string;
+  if (!params.sufficiency.isSufficient) {
+    const nextTopic =
+      CALIBRATION_TOPICS.find((t) => t.id === params.sufficiency.nextRecommendedTopic) ??
+      CALIBRATION_TOPICS[0];
+    const topicSummary = nextTopic.summary.replace(/\.$/, '');
+    statusNote = `Calibration is still in progress—your Meridian workspace has not been generated or saved yet. Before we draft your plan for review, could you share a quick detail about **${nextTopic.label}** (${topicSummary})?`;
+  } else {
+    statusNote =
+      'We have gathered enough context across your core areas to draft your starter plan, though your Meridian workspace has not been generated or saved yet. Click **Review Proposed Workspace** below to generate, inspect, and confirm your setup—or reply here if you would like to adjust anything first.';
+  }
+
+  return {
+    text: safePrefix ? `${safePrefix}\n\n${statusNote}` : statusNote,
+    guardedPrematureCompletion: true,
+  };
+}
+
+/**
+ * Strips the hidden routing metadata tag from an assistant message and extracts
+ * safe validated progress hints while preserving newlines and Markdown.
+ */
+export function parseCalibrationAssistantReply(rawText: string): ParsedCalibrationAssistantMessage {
+  const normalizedRaw = rawText.replace(/\r\n/g, '\n');
+  const startIdx = normalizedRaw.lastIndexOf(CALIBRATION_META_PREFIX);
+  if (startIdx === -1) {
+    return { visibleText: stripLeadingCalibrationSpeakerLabel(normalizedRaw) };
+  }
+
+  const endIdx = normalizedRaw.indexOf(CALIBRATION_META_SUFFIX, startIdx + CALIBRATION_META_PREFIX.length);
+  const visibleText = stripLeadingCalibrationSpeakerLabel(normalizedRaw.slice(0, startIdx));
 
   if (endIdx === -1) {
     // Still streaming the metadata tag at the end — hide partial tag cleanly
     return { visibleText };
   }
 
-  const jsonPayload = rawText
+  const jsonPayload = normalizedRaw
     .slice(startIdx + CALIBRATION_META_PREFIX.length, endIdx)
     .trim();
 

@@ -216,4 +216,21 @@ describe('Contextual Copy Progression & Non-Technical Cleanliness', () => {
       'Opening stage should not claim to analyze a user response before any reply was submitted',
     );
   });
+
+  it('surfaces a clear recovery stage when switching models after a transient error', () => {
+    assert.equal(
+      resolveCalibrationProcessingStage({
+        intent: 'synthesis',
+        isSynthesizing: true,
+        isSwitchingModel: true,
+        userMessageCount: 5,
+        totalMessageCount: 10,
+      }),
+      'switching_model',
+    );
+    const steps = getProcessingStatusSteps({ stage: 'switching_model' });
+    assert.ok(steps.length >= 2);
+    assert.match(steps[0].label, /Switching to an available model/i);
+    assert.equal(getStageHeaderLabel('switching_model'), 'Model Recovery');
+  });
 });

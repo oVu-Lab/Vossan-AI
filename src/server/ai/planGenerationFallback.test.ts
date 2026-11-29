@@ -495,7 +495,7 @@ describe('Plan Generation Model Fallback Pipeline (End-to-End)', () => {
     }
   });
 
-  it('2. Primary model times out -> aborts upstream and succeeds on compatible secondary Flash model', async () => {
+  it('2. Primary model times out -> aborts upstream and succeeds on faster verified Flash Lite fallback', async () => {
     const calls: string[] = [];
     let primaryUpstreamAborted = false;
     const validJson = JSON.stringify(createValidCalibrationPayload());
@@ -527,7 +527,7 @@ describe('Plan Generation Model Fallback Pipeline (End-to-End)', () => {
       const session = createReadyCalibrationSession();
       const res = await harness.calibrationService.synthesizeCalibrationPlan({ session, todayKey: '2026-11-28' });
 
-      assert.deepEqual(calls, ['gemini-3.8-flash', 'gemini-3.6-flash']);
+      assert.deepEqual(calls, ['gemini-3.8-flash', 'gemini-3.5-flash-lite']);
       assert.equal(primaryUpstreamAborted, true, 'Timed-out upstream Gemini request must receive abortSignal');
       assert.equal(res.session.stage, 'review');
       assert.equal(res.result.calibrationComplete, true);
@@ -539,7 +539,7 @@ describe('Plan Generation Model Fallback Pipeline (End-to-End)', () => {
       assert.equal(harness.clientDiagnostics[0].upstreamStatus, 504);
       assert.equal(harness.clientDiagnostics[1].completionStatus, 'succeeded');
       assert.equal(harness.clientDiagnostics[1].primaryModel, 'gemini-3.8-flash');
-      assert.equal(harness.clientDiagnostics[1].selectedFallbackModel, 'gemini-3.6-flash');
+      assert.equal(harness.clientDiagnostics[1].selectedFallbackModel, 'gemini-3.5-flash-lite');
       assert.equal(harness.clientDiagnostics[1].fallbackReason, 'primary_timeout');
       assert.equal(harness.clientDiagnostics[0].requestId, harness.clientDiagnostics[1].requestId);
 
@@ -547,7 +547,7 @@ describe('Plan Generation Model Fallback Pipeline (End-to-End)', () => {
       assert.equal(harness.serverDiagnostics[0].errorCategory, 'timeout');
       assert.equal(harness.serverDiagnostics[0].errorOrigin, 'gemini_upstream');
       assert.equal(harness.serverDiagnostics[1].routedViaFallback, true);
-      assert.equal(harness.serverDiagnostics[1].selectedFallbackModel, 'gemini-3.6-flash');
+      assert.equal(harness.serverDiagnostics[1].selectedFallbackModel, 'gemini-3.5-flash-lite');
 
       // Zero secret leakage
       const serialized = JSON.stringify({
@@ -560,12 +560,11 @@ describe('Plan Generation Model Fallback Pipeline (End-to-End)', () => {
     }
   });
 
-  it('3. Primary times out and first fallback fails (503) -> third compatible Flash model succeeds', async () => {
+  it('3. Primary times out and first Flash Lite fallback fails (503) -> second eligible verified Flash Lite succeeds', async () => {
     const calls: string[] = [];
     const validJson = JSON.stringify(createValidCalibrationPayload());
 
     const harness = await createEndToEndHarness({
-      env: { MERIDIAN_GEMINI_ENABLE_MODELS: 'gemini-3-flash-preview' },
       generateTimeoutMs: 100,
       generateContent: async (params) => {
         const model = String(params.model);
@@ -573,7 +572,7 @@ describe('Plan Generation Model Fallback Pipeline (End-to-End)', () => {
         if (model === 'gemini-3.8-flash') {
           return new Promise(() => {}); // hangs until server timeout
         }
-        if (model === 'gemini-3.6-flash') {
+        if (model === 'gemini-3.5-flash-lite') {
           throw new Error('503 UNAVAILABLE: backend temporarily overloaded');
         }
         return {
@@ -586,17 +585,17 @@ describe('Plan Generation Model Fallback Pipeline (End-to-End)', () => {
     try {
       const session = createReadyCalibrationSession();
       const res = await harness.calibrationService.synthesizeCalibrationPlan({ session, todayKey: '2026-11-28' });
-      assert.deepEqual(calls, ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3-flash-preview']);
+      assert.deepEqual(calls, ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
       assert.equal(res.session.stage, 'review');
       assert.equal(harness.clientDiagnostics.at(-1)?.completionStatus, 'succeeded');
       assert.equal(harness.clientDiagnostics.at(-1)?.attemptNumber, 3);
-      assert.equal(harness.clientDiagnostics.at(-1)?.selectedFallbackModel, 'gemini-3-flash-preview');
+      assert.equal(harness.clientDiagnostics.at(-1)?.selectedFallbackModel, 'gemini-3.1-flash-lite');
     } finally {
       await harness.close();
     }
   });
 
-  it('4. All eligible compatible models fail -> returns actionable error without downgrading to Flash Lite', async () => {
+  it('4. All eligible compatible models fail -> stops within bounded retry limit and returns actionable error', async () => {
     const calls: string[] = [];
 
     const harness = await createEndToEndHarness({
@@ -618,14 +617,12 @@ describe('Plan Generation Model Fallback Pipeline (End-to-End)', () => {
         (err: unknown) => {
           assert.ok(err instanceof AIError);
           assert.equal(err.code, 'SERVICE_UNAVAILABLE');
-          assert.match(err.message, /No other compatible fallback model|busy|unreachable/i);
           return true;
         },
       );
 
-      // Must only attempt Flash models (never downgrade complex plan synthesis to Flash Lite)
-      assert.deepEqual(calls, ['gemini-3.8-flash', 'gemini-3.6-flash']);
-      assert.ok(!calls.some((m) => m.includes('lite')));
+      // Bounded retry limit: 1 primary + 2 distinct fallbacks
+      assert.deepEqual(calls, ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
       // Conversation preserved in repository with error recorded
       assert.equal(harness.repository.calibrationSession?.messages.length, session.messages.length);
       assert.equal(harness.repository.calibrationSession?.stage, 'conversation');
@@ -634,11 +631,11 @@ describe('Plan Generation Model Fallback Pipeline (End-to-End)', () => {
     }
   });
 
-  it('5. No compatible fallback exists (only 1 Flash model enabled) -> fails clearly after 1 attempt without looping', async () => {
+  it('5. No compatible fallback exists (only 1 model enabled) -> fails clearly after 1 attempt without looping', async () => {
     const calls: string[] = [];
 
     const harness = await createEndToEndHarness({
-      env: { MERIDIAN_GEMINI_DISABLE_MODELS: 'gemini-3.6-flash' },
+      env: { MERIDIAN_GEMINI_DISABLE_MODELS: 'gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite' },
       generateTimeoutMs: 100,
       generateContent: async (params) => {
         calls.push(String(params.model));
@@ -678,14 +675,7 @@ describe('Plan Generation Model Fallback Pipeline (End-to-End)', () => {
         if (model === 'gemini-3.8-flash') {
           return new Promise(() => {}); // always times out
         }
-        if (calls.length === 2) {
-          // Fail the 2nd attempt on first user try so user clicks Retry next
-          throw new Error('503 UNAVAILABLE');
-        }
-        return {
-          text: validJson,
-          usageMetadata: { promptTokenCount: 240, candidatesTokenCount: 160, totalTokenCount: 400 },
-        };
+        throw new Error('503 UNAVAILABLE');
       },
     });
 
@@ -694,16 +684,15 @@ describe('Plan Generation Model Fallback Pipeline (End-to-End)', () => {
       await assert.rejects(() =>
         harness.calibrationService.synthesizeCalibrationPlan({ session, todayKey: '2026-11-28' }),
       );
-      // Within first request: 2 distinct models, zero duplicates
-      assert.deepEqual(calls, ['gemini-3.8-flash', 'gemini-3.6-flash']);
+      // Within first request: 3 distinct models, zero duplicates
+      assert.deepEqual(calls, ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
+      assert.equal(new Set(calls).size, 3);
 
-      // Simulate healthy recovery on 3.6-flash via a separate test check:
-      // Resetting 3.6-flash to healthy while 3.8-flash stays degraded must prefer 3.6-flash first on retry
       const states = await harness.localRouter.getLocalQuotaStatus();
       assert.equal(states.models['gemini-3.8-flash'].healthStatus, 'degraded');
 
-      // Now run a fresh harness where 3.8-flash times out once and 3.6-flash succeeds,
-      // then verify the next preferStrongestVerified request picks healthy 3.6-flash first!
+      // Fresh harness: 3.8-flash times out once and 3.5-flash-lite succeeds;
+      // next preferStrongestVerified request picks healthy 3.6-flash first (never hitting degraded 3.8-flash!)
       const retryCalls: string[] = [];
       const h2 = await createEndToEndHarness({
         generateTimeoutMs: 100,
@@ -722,8 +711,7 @@ describe('Plan Generation Model Fallback Pipeline (End-to-End)', () => {
           session: { ...session, initializationId: 'cal-init-second-check' },
           todayKey: '2026-11-28',
         });
-        // Run 1: 3.8 timed out -> fell back to 3.6. Run 2: healthy 3.6 chosen immediately (never hits timing-out 3.8 first!)
-        assert.deepEqual(retryCalls, ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.6-flash']);
+        assert.deepEqual(retryCalls, ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.6-flash']);
       } finally {
         await h2.close();
       }

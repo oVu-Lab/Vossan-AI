@@ -128,6 +128,7 @@ export interface StreamCoachConversationParams {
   messages: AIChatTurn[];
   hasAttachment?: boolean;
   signal?: AbortSignal;
+  onPhaseChange?: (phase: CoachTurnPhase) => void;
   onDelta: (chunk: string) => void;
   onResetStream?: (info: { failedModel: string; reason: string }) => void;
 }
@@ -339,6 +340,8 @@ export class AIService {
     prompt: string;
     image?: AIImageAttachment;
     signal?: AbortSignal;
+    onPhaseChange?: (phase: CoachTurnPhase) => void;
+    onFallbackSwitch?: (info: { failedModel: string; reason: string; attemptNumber: number }) => void;
   }): Promise<AIResponse> {
     this.assertOnline();
     if (params.signal?.aborted) {
@@ -429,6 +432,7 @@ export class AIService {
     const triedModels = new Set<string>();
     let primaryModel: string | undefined;
     let lastError: AIError | null = null;
+    let preferFasterFallback = false;
     let lastFallbackReason: string | undefined;
 
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
@@ -458,7 +462,8 @@ export class AIService {
         lease = await this.localRouter.acquireGeminiRoute({
           capabilityId: params.capabilityId,
           complexityOverride: params.complexityOverride,
-          preferStrongestVerified: params.preferStrongestVerified,
+          preferStrongestVerified: preferFasterFallback ? false : params.preferStrongestVerified,
+          preferFasterFallbackTier: preferFasterFallback,
           estimatedInputTokens,
           requiredCapabilities: {
             vision: Boolean(params.image),
@@ -655,6 +660,15 @@ export class AIService {
         }
 
         lastFallbackReason = `primary_${errorCategory}`;
+        if (aiErr.code === 'TIMEOUT' || aiErr.code === 'SERVICE_UNAVAILABLE') {
+          preferFasterFallback = true;
+        }
+        params.onFallbackSwitch?.({
+          failedModel: lease.modelId,
+          reason: lastFallbackReason,
+          attemptNumber,
+        });
+        params.onPhaseChange?.('switching_model');
       }
     }
 
@@ -995,33 +1009,55 @@ export class AIService {
       messages: targetedMessages,
     });
 
-    // Step 6-9: Acquire generative model locally & stream with pre-delta fallback
+    // Step 6-9: Acquire generative model locally & stream with unified Flash Lite fallback recovery
     const maxAttempts = 1 + AI_GOVERNANCE_CONFIG.queuePolicy.maxFallbackAttempts;
     const triedModels = new Set<string>();
     let lastError: AIError | null = null;
+    let preferFasterFallback = false;
+    let lastFallbackReason: string | undefined;
 
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      if (params.signal?.aborted) {
+        throw new AIError('CANCELLED', 'Request was cancelled.', false, undefined, { errorOrigin: 'client' });
+      }
       let acquired;
       try {
         acquired = await this.localRouter.acquireGeminiCoachRoute({
           capabilityId,
           classification,
-          fallbackReason,
+          fallbackReason: lastFallbackReason ?? fallbackReason,
           estimatedInputTokens,
+          preferStrongestVerifiedOverride: preferFasterFallback ? false : undefined,
+          preferFasterFallbackTier: preferFasterFallback,
           excludeModelIds: triedModels,
           signal: params.signal,
         });
       } catch (routeErr) {
-        if (lastError && attempt > 0 && routeErr instanceof AIError && routeErr.code === 'MODEL_UNAVAILABLE') {
-          throw lastError;
+        const normRouteErr =
+          routeErr instanceof AIError
+            ? routeErr
+            : new AIError('AI_ERROR', routeErr instanceof Error ? routeErr.message : 'Unable to route AI stream.', true);
+        if (normRouteErr.code === 'CANCELLED' || params.signal?.aborted) {
+          throw new AIError('CANCELLED', 'Request was cancelled.', false, undefined, { errorOrigin: 'client' });
         }
-        throw routeErr;
+        if (lastError && attempt > 0) {
+          throw new AIError(
+            lastError.code,
+            `${lastError.message} No other compatible fallback model was available to complete this request.`,
+            lastError.retryable,
+            normRouteErr.retryAfterMs ?? lastError.retryAfterMs,
+            { upstreamStatus: lastError.upstreamStatus, errorOrigin: lastError.errorOrigin },
+          );
+        }
+        throw normRouteErr;
       }
       const { lease, decisionMetadata } = acquired;
 
       triedModels.add(lease.modelId);
+      const isFallbackAttempt = attempt > 0 || lease.routedViaFallback;
       const start = this.nowProvider();
       let emittedAnyDelta = false;
+      let attemptActive = true;
 
       try {
         const response = await this.provider.streamChat({
@@ -1030,31 +1066,35 @@ export class AIService {
           messages: targetedMessages,
           signal: params.signal,
           selectedModel: lease.modelId,
-          routedViaFallback: lease.routedViaFallback,
+          routedViaFallback: isFallbackAttempt,
           estimatedInputTokens,
           onDelta: (chunk) => {
+            if (!attemptActive || params.signal?.aborted) return;
             if (chunk) emittedAnyDelta = true;
             params.onDelta(chunk);
           },
         });
+        attemptActive = false;
 
         await this.localRouter.reconcileSuccess(lease, {
           capabilityId,
           usage: response.usage,
           latencyMs: this.nowProvider() - start,
+          attemptNumber: attempt + 1,
+          fallbackReason: lastFallbackReason,
           decisionMetadata,
         });
 
         return {
           ...response,
-          routedViaFallback: Boolean(response.routedViaFallback || lease.routedViaFallback),
+          routedViaFallback: Boolean(response.routedViaFallback || isFallbackAttempt),
           coachRouting: {
             decisionUsed: Boolean(classification),
             decisionModelId: classification?.modelId,
             decisionLatencyMs: classification?.latencyMs,
             decisionCached: classification?.cached,
-            fallbackUsed: !classification || evaluation.lowConfidenceFallback,
-            fallbackReason: decisionMetadata.fallbackReason,
+            fallbackUsed: !classification || evaluation.lowConfidenceFallback || isFallbackAttempt,
+            fallbackReason: lastFallbackReason ?? decisionMetadata.fallbackReason,
             intent: classification?.intent.category,
             classifiedComplexity: classification?.complexity.level,
             responseRequirement: classification?.responseRequirement.style,
@@ -1071,6 +1111,7 @@ export class AIService {
           },
         };
       } catch (err) {
+        attemptActive = false;
         const aiErr =
           err instanceof AIError
             ? err
@@ -1080,20 +1121,36 @@ export class AIService {
           capabilityId,
           error: aiErr,
           latencyMs: this.nowProvider() - start,
+          attemptNumber: attempt + 1,
+          fallbackReason: lastFallbackReason,
           decisionMetadata,
         });
         lastError = aiErr;
 
-        if (
-          emittedAnyDelta ||
-          params.signal?.aborted ||
-          !isFallbackEligibleError(aiErr.code) ||
-          attempt + 1 >= maxAttempts
-        ) {
-          throw params.signal?.aborted && aiErr.code !== 'CANCELLED'
+        const userCancelled = aiErr.code === 'CANCELLED' || Boolean(params.signal?.aborted);
+        const canResetMidStream =
+          emittedAnyDelta &&
+          Boolean(params.onResetStream) &&
+          (aiErr.code === 'TIMEOUT' || aiErr.code === 'SERVICE_UNAVAILABLE');
+        const canRetry =
+          !userCancelled &&
+          isFallbackEligibleError(aiErr.code) &&
+          (!emittedAnyDelta || canResetMidStream) &&
+          attempt + 1 < maxAttempts;
+
+        if (!canRetry) {
+          throw userCancelled && aiErr.code !== 'CANCELLED'
             ? new AIError('CANCELLED', 'Request was cancelled.', false, undefined, { errorOrigin: 'client' })
             : aiErr;
         }
+
+        const errCat = classifyAIErrorCategory(aiErr.code, aiErr.message);
+        lastFallbackReason = `stream_${errCat}`;
+        if (aiErr.code === 'TIMEOUT' || aiErr.code === 'SERVICE_UNAVAILABLE') {
+          preferFasterFallback = true;
+        }
+        params.onResetStream?.({ failedModel: lease.modelId, reason: lastFallbackReason });
+        params.onPhaseChange?.('switching_model');
       }
     }
 

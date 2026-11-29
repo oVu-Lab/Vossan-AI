@@ -48,6 +48,7 @@ export interface CalibrationConversationViewProps {
   streamingText: string;
   isStreaming: boolean;
   isSynthesizing: boolean;
+  isSwitchingModel?: boolean;
   processingIntent?: CalibrationProcessingIntent | null;
   processingActivationKey?: number;
   pendingUserMessage?: PendingCalibrationUserMessage | null;
@@ -97,6 +98,7 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
   streamingText,
   isStreaming,
   isSynthesizing,
+  isSwitchingModel = false,
   processingIntent = null,
   processingActivationKey = 0,
   pendingUserMessage = null,
@@ -181,6 +183,7 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
   const processingStage = resolveCalibrationProcessingStage({
     intent: processingIntent,
     isSynthesizing,
+    isSwitchingModel,
     userMessageCount: effectiveUserMessageCount,
     totalMessageCount: displayedMessages.length,
   });

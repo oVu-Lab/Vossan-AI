@@ -24,7 +24,8 @@ export type CalibrationProcessingStage =
   | 'follow_up_answer'
   | 'skip_topic'
   | 'revision'
-  | 'synthesis';
+  | 'synthesis'
+  | 'switching_model';
 
 export interface ProcessingStatusStep {
   readonly id: string;
@@ -61,6 +62,7 @@ export function shouldShowCalibrationProcessing(
 export interface ResolveCalibrationStageInput {
   intent: CalibrationProcessingIntent | null;
   isSynthesizing: boolean;
+  isSwitchingModel?: boolean;
   userMessageCount: number;
   totalMessageCount: number;
 }
@@ -72,6 +74,9 @@ export interface ResolveCalibrationStageInput {
 export function resolveCalibrationProcessingStage(
   input: ResolveCalibrationStageInput,
 ): CalibrationProcessingStage {
+  if (input.isSwitchingModel) {
+    return 'switching_model';
+  }
   if (input.isSynthesizing || input.intent === 'synthesis') {
     return 'synthesis';
   }
@@ -309,6 +314,22 @@ export function getProcessingStatusSteps(
           minElapsedMs: 5000,
         },
       ];
+
+    case 'switching_model':
+      return [
+        {
+          id: 'switch-model-recover',
+          label: 'Switching to an available model',
+          detail: 'Primary model is temporarily busy—retrying automatically with a compatible model.',
+          minElapsedMs: 0,
+        },
+        {
+          id: 'switch-model-continue',
+          label: 'Continuing your calibration',
+          detail: 'Preserving your answers and completing this request cleanly.',
+          minElapsedMs: 2000,
+        },
+      ];
   }
 }
 
@@ -334,5 +355,6 @@ export function resolveActiveProcessingStepIndex(
 }
 
 export function getStageHeaderLabel(stage: CalibrationProcessingStage): string {
+  if (stage === 'switching_model') return 'Model Recovery';
   return stage === 'synthesis' ? 'Workspace Synthesis' : 'Personal Calibration';
 }

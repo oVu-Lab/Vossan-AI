@@ -198,12 +198,19 @@ function normalizeDirectProviderError(
     );
   }
 
+  const statusMatch = /\bHTTP\s+(\d{3})\b/i.exec(raw);
+  const parsedStatus = statusMatch ? Number(statusMatch[1]) : undefined;
+
   return new AIError(
     'SERVICE_UNAVAILABLE',
     `Unable to complete direct request to ${label}: ${raw.slice(0, 220)}`,
     true,
     undefined,
-    { errorOrigin: origin, requestId },
+    {
+      ...(parsedStatus && Number.isFinite(parsedStatus) ? { upstreamStatus: parsedStatus } : {}),
+      errorOrigin: origin,
+      requestId,
+    },
   );
 }
 
@@ -817,13 +824,44 @@ export class DirectBrowserAIProvider implements AIProvider {
       }
 
       const json = (await res.json()) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        promptFeedback?: { blockReason?: string; blockReasonMessage?: string };
+        candidates?: Array<{
+          finishReason?: string;
+          content?: { parts?: Array<{ text?: string }> };
+        }>;
         usageMetadata?: {
           promptTokenCount?: number;
           candidatesTokenCount?: number;
           totalTokenCount?: number;
         };
       };
+
+      const blockReason = json.promptFeedback?.blockReason;
+      if (blockReason && blockReason !== 'BLOCK_REASON_UNSPECIFIED') {
+        throw new AIError(
+          'INVALID_INPUT',
+          `Google Gemini blocked the request due to safety filters (${blockReason}).`,
+          false,
+          undefined,
+          { upstreamStatus: 400, errorOrigin: 'gemini_upstream', requestId: request.requestId },
+        );
+      }
+      const finishReason = json.candidates?.[0]?.finishReason;
+      if (
+        finishReason === 'SAFETY' ||
+        finishReason === 'PROHIBITED_CONTENT' ||
+        finishReason === 'BLOCKLIST' ||
+        finishReason === 'SPII' ||
+        finishReason === 'IMAGE_SAFETY'
+      ) {
+        throw new AIError(
+          'INVALID_INPUT',
+          `Google Gemini blocked the response due to safety filters (${finishReason}).`,
+          false,
+          undefined,
+          { upstreamStatus: 400, errorOrigin: 'gemini_upstream', requestId: request.requestId },
+        );
+      }
 
       const text = (json.candidates?.[0]?.content?.parts ?? [])
         .map((p) => (typeof p.text === 'string' ? p.text : ''))

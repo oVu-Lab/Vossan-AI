@@ -8,9 +8,11 @@ import {
   CALIBRATION_PROMPT_VERSION,
   CALIBRATION_TOPICS,
   evaluateCalibrationSufficiency,
+  filterStreamingCalibrationPreview,
   isCalibrationAnswerVague,
   normalizeCalibrationTopicId,
   parseCalibrationAssistantReply,
+  sanitizeCalibrationAssistantReply,
   type CalibrationTopicId,
 } from '../domain/calibrationPrompt';
 import {
@@ -360,6 +362,7 @@ export class CalibrationService implements CalibrationServicePort {
     string,
     Promise<{ result: CalibrationResult; session: CalibrationSessionState; retriedCorrection: boolean }>
   >();
+  private readonly inFlightInitByInitId = new Map<string, Promise<CalibrationApplyResult>>();
 
   constructor(
     private readonly repository: MeridianRepository,
@@ -407,6 +410,7 @@ export class CalibrationService implements CalibrationServicePort {
     session: CalibrationSessionState;
     signal?: AbortSignal;
     onDelta?: (visibleTextSoFar: string) => void;
+    onSwitchingModel?: (info: { failedModel?: string; reason?: string }) => void;
   }): Promise<CalibrationSessionState> {
     const baseSession: CalibrationSessionState = {
       ...params.session,
@@ -419,6 +423,7 @@ export class CalibrationService implements CalibrationServicePort {
       return this.saveSession(baseSession);
     }
 
+    const openingSufficiency = evaluateCalibrationSufficiency(baseSession);
     const systemInstruction = buildCalibrationConversationPrompt({
       displayName: baseSession.displayName || 'Explorer',
       coachingTone: baseSession.coachingTone,
@@ -428,7 +433,7 @@ export class CalibrationService implements CalibrationServicePort {
       needsFollowUpTopics: [],
       confirmedFacts: [],
       turnCount: 0,
-      sufficiency: evaluateCalibrationSufficiency(baseSession),
+      sufficiency: openingSufficiency,
     });
 
     const openerMessages: AIChatTurn[] = [
@@ -445,9 +450,19 @@ export class CalibrationService implements CalibrationServicePort {
       systemInstructionFallback: systemInstruction,
       messages: openerMessages,
       signal: params.signal,
+      onPhaseChange: (phase) => {
+        if (phase === 'switching_model') {
+          params.onSwitchingModel?.({});
+        }
+      },
+      onResetStream: (info) => {
+        rawAccumulated = '';
+        params.onDelta?.('');
+        params.onSwitchingModel?.(info);
+      },
       onDelta: (chunk) => {
         rawAccumulated += chunk;
-        params.onDelta?.(stripPartialMetaTag(rawAccumulated));
+        params.onDelta?.(filterStreamingCalibrationPreview(stripPartialMetaTag(rawAccumulated)));
       },
     });
 
@@ -460,12 +475,17 @@ export class CalibrationService implements CalibrationServicePort {
       );
     }
 
+    const guardedOpening = sanitizeCalibrationAssistantReply({
+      visibleText: parsed.visibleText,
+      sufficiency: openingSufficiency,
+    });
+
     const nowMs = this.nowProvider();
     const openingTopic = parsed.nextTopic ?? 'goals';
     const assistantMsg: CalibrationMessage = {
       id: createMessageId('cal-ai', nowMs),
       role: 'assistant',
-      content: parsed.visibleText,
+      content: guardedOpening.text,
       topicId: openingTopic,
       createdAt: new Date(nowMs).toISOString(),
     };
@@ -487,6 +507,7 @@ export class CalibrationService implements CalibrationServicePort {
     suggestedNextTopic: CalibrationTopicId;
     signal?: AbortSignal;
     onDelta?: (visibleTextSoFar: string) => void;
+    onSwitchingModel?: (info: { failedModel?: string; reason?: string }) => void;
   }): Promise<CalibrationSessionState> {
     const messagesWithUser = params.session.messages;
     const userTurnsCount = messagesWithUser.filter((m) => m.role === 'user').length;
@@ -515,9 +536,19 @@ export class CalibrationService implements CalibrationServicePort {
       systemInstructionFallback: systemInstruction,
       messages: chatTurns,
       signal: params.signal,
+      onPhaseChange: (phase) => {
+        if (phase === 'switching_model') {
+          params.onSwitchingModel?.({});
+        }
+      },
+      onResetStream: (info) => {
+        rawAccumulated = '';
+        params.onDelta?.('');
+        params.onSwitchingModel?.(info);
+      },
       onDelta: (chunk) => {
         rawAccumulated += chunk;
-        params.onDelta?.(stripPartialMetaTag(rawAccumulated));
+        params.onDelta?.(filterStreamingCalibrationPreview(stripPartialMetaTag(rawAccumulated)));
       },
     });
 
@@ -562,21 +593,30 @@ export class CalibrationService implements CalibrationServicePort {
     };
 
     const postSufficiency = evaluateCalibrationSufficiency(candidateSessionForEval);
-    // Prevent premature readiness: require deterministic sufficiency criteria across core categories
+    // Application owns Calibration readiness & completion: never trust natural-language completion claims
     const readyForReview = Boolean(postSufficiency.isSufficient);
+    const guardedReply = sanitizeCalibrationAssistantReply({
+      visibleText: parsed.visibleText,
+      sufficiency: postSufficiency,
+    });
+    const effectiveTopic =
+      guardedReply.guardedPrematureCompletion && !postSufficiency.isSufficient
+        ? postSufficiency.nextRecommendedTopic
+        : resolvedTopic;
 
     const replyMs = this.nowProvider();
     const assistantMsg: CalibrationMessage = {
       id: createMessageId('cal-ai', replyMs),
       role: 'assistant',
-      content: parsed.visibleText,
-      topicId: resolvedTopic,
+      content: guardedReply.text,
+      topicId: effectiveTopic,
       createdAt: new Date(replyMs).toISOString(),
     };
 
     const finalSession: CalibrationSessionState = {
       ...params.session,
-      currentTopicId: resolvedTopic,
+      stage: 'conversation',
+      currentTopicId: effectiveTopic,
       completedTopics: mergedCompleted,
       topicNeedsFollowUp: mergedFollowUps,
       messages: [...messagesWithUser, assistantMsg],
@@ -600,6 +640,7 @@ export class CalibrationService implements CalibrationServicePort {
     skippedTopic?: boolean;
     signal?: AbortSignal;
     onDelta?: (visibleTextSoFar: string) => void;
+    onSwitchingModel?: (info: { failedModel?: string; reason?: string }) => void;
   }): Promise<CalibrationSessionState> {
     const trimmed = params.userText.trim();
     if (!trimmed) {
@@ -672,6 +713,7 @@ export class CalibrationService implements CalibrationServicePort {
       suggestedNextTopic,
       signal: params.signal,
       onDelta: params.onDelta,
+      onSwitchingModel: params.onSwitchingModel,
     });
   }
 
@@ -684,6 +726,7 @@ export class CalibrationService implements CalibrationServicePort {
     session: CalibrationSessionState;
     signal?: AbortSignal;
     onDelta?: (visibleTextSoFar: string) => void;
+    onSwitchingModel?: (info: { failedModel?: string; reason?: string }) => void;
   }): Promise<CalibrationSessionState> {
     const persisted = await this.repository.getCalibrationSession();
     const effectiveSession =
@@ -696,6 +739,7 @@ export class CalibrationService implements CalibrationServicePort {
         session: effectiveSession,
         signal: params.signal,
         onDelta: params.onDelta,
+        onSwitchingModel: params.onSwitchingModel,
       });
     }
 
@@ -725,6 +769,7 @@ export class CalibrationService implements CalibrationServicePort {
       suggestedNextTopic,
       signal: params.signal,
       onDelta: params.onDelta,
+      onSwitchingModel: params.onSwitchingModel,
     });
   }
 
@@ -735,6 +780,7 @@ export class CalibrationService implements CalibrationServicePort {
     session: CalibrationSessionState;
     signal?: AbortSignal;
     onDelta?: (visibleTextSoFar: string) => void;
+    onSwitchingModel?: (info: { failedModel?: string; reason?: string }) => void;
   }): Promise<CalibrationSessionState> {
     const canon = normalizeCalibrationTopicId(params.session.currentTopicId);
     const topic = CALIBRATION_TOPICS.find((t) => t.id === canon);
@@ -745,6 +791,7 @@ export class CalibrationService implements CalibrationServicePort {
       skippedTopic: true,
       signal: params.signal,
       onDelta: params.onDelta,
+      onSwitchingModel: params.onSwitchingModel,
     });
   }
 
@@ -758,6 +805,7 @@ export class CalibrationService implements CalibrationServicePort {
     revisedText: string;
     signal?: AbortSignal;
     onDelta?: (visibleTextSoFar: string) => void;
+    onSwitchingModel?: (info: { failedModel?: string; reason?: string }) => void;
   }): Promise<CalibrationSessionState> {
     const idx = params.session.messages.findIndex(
       (m) => m.id === params.userMessageId && m.role === 'user',
@@ -809,6 +857,7 @@ export class CalibrationService implements CalibrationServicePort {
       userText: params.revisedText,
       signal: params.signal,
       onDelta: params.onDelta,
+      onSwitchingModel: params.onSwitchingModel,
     });
   }
 
@@ -821,6 +870,7 @@ export class CalibrationService implements CalibrationServicePort {
     session: CalibrationSessionState;
     todayKey?: string;
     signal?: AbortSignal;
+    onSwitchingModel?: (info: { failedModel?: string; reason?: string }) => void;
   }): Promise<{ result: CalibrationResult; session: CalibrationSessionState; retriedCorrection: boolean }> {
     const initId = params.session.initializationId;
     const existing = this.inFlightSynthesisByInitId.get(initId);
@@ -843,11 +893,21 @@ export class CalibrationService implements CalibrationServicePort {
     session: CalibrationSessionState;
     todayKey?: string;
     signal?: AbortSignal;
+    onSwitchingModel?: (info: { failedModel?: string; reason?: string }) => void;
   }): Promise<{ result: CalibrationResult; session: CalibrationSessionState; retriedCorrection: boolean }> {
     if (params.signal?.aborted) {
       throw new AIError('CANCELLED', 'Plan generation cancelled.', false, undefined, {
         errorOrigin: 'client',
       });
+    }
+
+    const hasUserContext = params.session.messages.some((m) => m.role === 'user' && m.content.trim().length > 0);
+    if (!hasUserContext) {
+      throw new AIError(
+        'INVALID_INPUT',
+        'Share at least one answer in calibration before generating your workspace plan.',
+        false,
+      );
     }
 
     const todayKey = params.todayKey ?? toDateKey();
@@ -869,6 +929,14 @@ export class CalibrationService implements CalibrationServicePort {
         systemInstruction,
         prompt: transcriptPrompt,
         signal: params.signal,
+        onPhaseChange: (phase) => {
+          if (phase === 'switching_model') {
+            params.onSwitchingModel?.({});
+          }
+        },
+        onFallbackSwitch: (info) => {
+          params.onSwitchingModel?.({ failedModel: info.failedModel, reason: info.reason });
+        },
       });
     } catch (err) {
       if (!(err instanceof AIError && err.code === 'CANCELLED') && !params.signal?.aborted) {
@@ -917,6 +985,14 @@ export class CalibrationService implements CalibrationServicePort {
         systemInstruction,
         prompt: correctionPrompt,
         signal: params.signal,
+        onPhaseChange: (phase) => {
+          if (phase === 'switching_model') {
+            params.onSwitchingModel?.({});
+          }
+        },
+        onFallbackSwitch: (info) => {
+          params.onSwitchingModel?.({ failedModel: info.failedModel, reason: info.reason });
+        },
       });
     } catch (err) {
       if (!(err instanceof AIError && err.code === 'CANCELLED') && !params.signal?.aborted) {
@@ -954,9 +1030,9 @@ export class CalibrationService implements CalibrationServicePort {
    * initial workspace atomically via `repository.applyCalibrationWorkspace`.
    *
    * Guarantees:
-   * - Idempotent per `session.initializationId` (repeated clicks never create duplicates).
+   * - Idempotent per `session.initializationId` (repeated or concurrent clicks never create duplicates).
    * - Never overwrites existing user-created records.
-   * - Marks `onboardingCompleted = true` ONLY after transaction commit succeeds.
+   * - Marks `onboardingCompleted = true` and `stage = 'complete'` ONLY after transaction commit succeeds.
    * - On failure, marks `initializationStatus = 'failed'` and preserves `draftResultJson` for retry.
    */
   async initializeWorkspaceFromCalibration(params: {
@@ -973,37 +1049,54 @@ export class CalibrationService implements CalibrationServicePort {
       throw new AIError('INVALID_INPUT', `Calibration plan contains invalid fields: ${details}`, false);
     }
 
-    const nowIso = new Date(this.nowProvider()).toISOString();
-    const inProgressSession: CalibrationSessionState = {
-      ...params.session,
-      stage: 'initializing',
-      draftResultJson: JSON.stringify(validated.data),
-      initializationStatus: 'in_progress',
-      lastError: null,
-      updatedAt: nowIso,
-    };
-    await this.repository.saveCalibrationSession(inProgressSession);
+    const initId = params.session.initializationId;
+    const existingInFlight = this.inFlightInitByInitId.get(initId);
+    if (existingInFlight) {
+      return existingInFlight;
+    }
 
-    const bundle = mapCalibrationResultToWorkspaceBundle({
-      result: validated.data,
-      session: inProgressSession,
-      todayKey: params.todayKey ?? toDateKey(),
-      nowIso,
-    });
+    const runInit = (async (): Promise<CalibrationApplyResult> => {
+      const nowIso = new Date(this.nowProvider()).toISOString();
+      const inProgressSession: CalibrationSessionState = {
+        ...params.session,
+        stage: 'initializing',
+        draftResultJson: JSON.stringify(validated.data),
+        initializationStatus: 'in_progress',
+        lastError: null,
+        updatedAt: nowIso,
+      };
+      await this.repository.saveCalibrationSession(inProgressSession);
 
-    try {
-      return await this.repository.applyCalibrationWorkspace(bundle);
-    } catch (err) {
-      const failureMsg =
-        err instanceof Error ? err.message : 'Workspace initialization transaction failed.';
-      await this.repository.saveCalibrationSession({
-        ...inProgressSession,
-        stage: 'review',
-        initializationStatus: 'failed',
-        lastError: failureMsg,
-        updatedAt: new Date(this.nowProvider()).toISOString(),
+      const bundle = mapCalibrationResultToWorkspaceBundle({
+        result: validated.data,
+        session: inProgressSession,
+        todayKey: params.todayKey ?? toDateKey(),
+        nowIso,
       });
-      throw err;
+
+      try {
+        return await this.repository.applyCalibrationWorkspace(bundle);
+      } catch (err) {
+        const failureMsg =
+          err instanceof Error ? err.message : 'Workspace initialization transaction failed.';
+        await this.repository.saveCalibrationSession({
+          ...inProgressSession,
+          stage: 'review',
+          initializationStatus: 'failed',
+          lastError: failureMsg,
+          updatedAt: new Date(this.nowProvider()).toISOString(),
+        });
+        throw err;
+      }
+    })();
+
+    this.inFlightInitByInitId.set(initId, runInit);
+    try {
+      return await runInit;
+    } finally {
+      if (this.inFlightInitByInitId.get(initId) === runInit) {
+        this.inFlightInitByInitId.delete(initId);
+      }
     }
   }
 

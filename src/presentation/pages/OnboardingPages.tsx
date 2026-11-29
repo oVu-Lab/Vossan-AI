@@ -254,6 +254,7 @@ export const OnboardingPage: React.FC = () => {
   const [streamingText, setStreamingText] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
   const [isSynthesizing, setIsSynthesizing] = useState(false);
+  const [isSwitchingModel, setIsSwitchingModel] = useState(false);
   const [processingIntent, setProcessingIntent] = useState<CalibrationProcessingIntent | null>(null);
   const [processingActivationKey, setProcessingActivationKey] = useState(0);
   const [pendingUserMessage, setPendingUserMessage] = useState<PendingCalibrationUserMessage | null>(null);
@@ -362,6 +363,7 @@ export const OnboardingPage: React.FC = () => {
       const { requestId, controller } = startManagedController('opening');
 
       setIsStreaming(true);
+      setIsSwitchingModel(false);
       setStreamingText('');
       setProcessingIntent('opening');
       setProcessingActivationKey((k) => k + 1);
@@ -375,8 +377,15 @@ export const OnboardingPage: React.FC = () => {
         const updated = await services.calibrationService.startConversation({
           session: targetSession,
           signal: controller.signal,
+          onSwitchingModel: () => {
+            if (activeRequestIdRef.current === requestId) {
+              setIsSwitchingModel(true);
+              setStreamingText('');
+            }
+          },
           onDelta: (visible) => {
             if (activeRequestIdRef.current === requestId) {
+              if (visible.trim().length > 0) setIsSwitchingModel(false);
               setStreamingText(visible);
             }
           },
@@ -400,6 +409,7 @@ export const OnboardingPage: React.FC = () => {
         if (activeRequestIdRef.current === requestId) {
           activeActionRef.current = null;
           setIsStreaming(false);
+          setIsSwitchingModel(false);
           setStreamingText('');
           setProcessingIntent(null);
         }
@@ -475,6 +485,7 @@ export const OnboardingPage: React.FC = () => {
 
     setIsStreaming(false);
     setIsSynthesizing(false);
+    setIsSwitchingModel(false);
     setStreamingText('');
     setProcessingIntent(null);
     setPendingUserMessage(null);
@@ -501,6 +512,7 @@ export const OnboardingPage: React.FC = () => {
     setProcessingIntent('reply');
     setProcessingActivationKey((k) => k + 1);
     setIsStreaming(true);
+    setIsSwitchingModel(false);
     setStreamingText('');
     setConversationError(null);
     setRequestCancelled(false);
@@ -510,8 +522,15 @@ export const OnboardingPage: React.FC = () => {
         session,
         userText: text,
         signal: controller.signal,
+        onSwitchingModel: () => {
+          if (activeRequestIdRef.current === requestId) {
+            setIsSwitchingModel(true);
+            setStreamingText('');
+          }
+        },
         onDelta: (visible) => {
           if (activeRequestIdRef.current === requestId) {
+            if (visible.trim().length > 0) setIsSwitchingModel(false);
             setStreamingText(visible);
           }
         },
@@ -536,6 +555,7 @@ export const OnboardingPage: React.FC = () => {
       if (activeRequestIdRef.current === requestId) {
         activeActionRef.current = null;
         setIsStreaming(false);
+        setIsSwitchingModel(false);
         setStreamingText('');
         setProcessingIntent(null);
         setPendingUserMessage(null);
@@ -557,6 +577,7 @@ export const OnboardingPage: React.FC = () => {
     setProcessingIntent('skip');
     setProcessingActivationKey((k) => k + 1);
     setIsStreaming(true);
+    setIsSwitchingModel(false);
     setStreamingText('');
     setConversationError(null);
     setRequestCancelled(false);
@@ -565,8 +586,15 @@ export const OnboardingPage: React.FC = () => {
       const updated = await services.calibrationService.skipCurrentTopic({
         session,
         signal: controller.signal,
+        onSwitchingModel: () => {
+          if (activeRequestIdRef.current === requestId) {
+            setIsSwitchingModel(true);
+            setStreamingText('');
+          }
+        },
         onDelta: (visible) => {
           if (activeRequestIdRef.current === requestId) {
+            if (visible.trim().length > 0) setIsSwitchingModel(false);
             setStreamingText(visible);
           }
         },
@@ -591,6 +619,7 @@ export const OnboardingPage: React.FC = () => {
       if (activeRequestIdRef.current === requestId) {
         activeActionRef.current = null;
         setIsStreaming(false);
+        setIsSwitchingModel(false);
         setStreamingText('');
         setProcessingIntent(null);
         setPendingUserMessage(null);
@@ -609,6 +638,7 @@ export const OnboardingPage: React.FC = () => {
     setProcessingIntent('revision');
     setProcessingActivationKey((k) => k + 1);
     setIsStreaming(true);
+    setIsSwitchingModel(false);
     setStreamingText('');
     setConversationError(null);
     setRequestCancelled(false);
@@ -619,8 +649,15 @@ export const OnboardingPage: React.FC = () => {
         userMessageId,
         revisedText,
         signal: controller.signal,
+        onSwitchingModel: () => {
+          if (activeRequestIdRef.current === requestId) {
+            setIsSwitchingModel(true);
+            setStreamingText('');
+          }
+        },
         onDelta: (visible) => {
           if (activeRequestIdRef.current === requestId) {
+            if (visible.trim().length > 0) setIsSwitchingModel(false);
             setStreamingText(visible);
           }
         },
@@ -645,6 +682,7 @@ export const OnboardingPage: React.FC = () => {
       if (activeRequestIdRef.current === requestId) {
         activeActionRef.current = null;
         setIsStreaming(false);
+        setIsSwitchingModel(false);
         setStreamingText('');
         setProcessingIntent(null);
         setPendingRevision(null);
@@ -661,6 +699,7 @@ export const OnboardingPage: React.FC = () => {
     abortRef.current = null;
     setIsStreaming(false);
     setIsSynthesizing(false);
+    setIsSwitchingModel(false);
     setStreamingText('');
     setProcessingIntent(null);
     setPendingUserMessage(null);
@@ -687,6 +726,7 @@ export const OnboardingPage: React.FC = () => {
     const { requestId, controller } = startManagedController('synthesis');
 
     setIsSynthesizing(true);
+    setIsSwitchingModel(false);
     setProcessingIntent('synthesis');
     setProcessingActivationKey((k) => k + 1);
     setPendingUserMessage(null);
@@ -699,6 +739,11 @@ export const OnboardingPage: React.FC = () => {
       const { result, session: updatedSession } = await services.calibrationService.synthesizeCalibrationPlan({
         session,
         signal: controller.signal,
+        onSwitchingModel: () => {
+          if (activeRequestIdRef.current === requestId) {
+            setIsSwitchingModel(true);
+          }
+        },
       });
       if (activeRequestIdRef.current !== requestId) return;
       playInterfaceSound('complete');
@@ -720,6 +765,7 @@ export const OnboardingPage: React.FC = () => {
       if (activeRequestIdRef.current === requestId) {
         activeActionRef.current = null;
         setIsSynthesizing(false);
+        setIsSwitchingModel(false);
         setProcessingIntent(null);
       }
     }
@@ -739,6 +785,7 @@ export const OnboardingPage: React.FC = () => {
 
     const { requestId, controller } = startManagedController('reply');
     setIsStreaming(true);
+    setIsSwitchingModel(false);
     setStreamingText('');
     setProcessingIntent('reply');
     setProcessingActivationKey((k) => k + 1);
@@ -752,8 +799,15 @@ export const OnboardingPage: React.FC = () => {
       const updated = await services.calibrationService.retryPendingCoachReply({
         session: latest,
         signal: controller.signal,
+        onSwitchingModel: () => {
+          if (activeRequestIdRef.current === requestId) {
+            setIsSwitchingModel(true);
+            setStreamingText('');
+          }
+        },
         onDelta: (visible) => {
           if (activeRequestIdRef.current === requestId) {
+            if (visible.trim().length > 0) setIsSwitchingModel(false);
             setStreamingText(visible);
           }
         },
@@ -778,6 +832,7 @@ export const OnboardingPage: React.FC = () => {
       if (activeRequestIdRef.current === requestId) {
         activeActionRef.current = null;
         setIsStreaming(false);
+        setIsSwitchingModel(false);
         setStreamingText('');
         setProcessingIntent(null);
       }
@@ -991,6 +1046,7 @@ export const OnboardingPage: React.FC = () => {
               streamingText={streamingText}
               isStreaming={isStreaming}
               isSynthesizing={isSynthesizing}
+              isSwitchingModel={isSwitchingModel}
               processingIntent={processingIntent}
               processingActivationKey={processingActivationKey}
               pendingUserMessage={pendingUserMessage}
