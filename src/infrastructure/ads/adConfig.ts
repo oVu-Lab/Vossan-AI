@@ -15,20 +15,37 @@ export const AD_PLACEMENTS: Record<AdPlacementId, AdPlacementMeta> = {
   dashboard_footer: {
     id: 'dashboard_footer',
     label: 'Dashboard Footer Slot',
-    reservedHeightPx: 72,
-    description: 'Optional quiet placement below dashboard widgets.',
+    reservedHeightPx: 90,
+    description: 'Quiet responsive placement below dashboard widgets (Premium preview only).',
+    premiumOnly: true,
   },
   analytics_sidebar: {
     id: 'analytics_sidebar',
     label: 'Progress Analytics Slot',
     reservedHeightPx: 96,
-    description: 'Optional quiet placement beneath analytics summaries.',
+    description: 'Quiet responsive placement beneath analytics summaries (Premium preview only).',
+    premiumOnly: true,
   },
   challenges_banner: {
     id: 'challenges_banner',
     label: 'Challenges Footer Slot',
-    reservedHeightPx: 72,
-    description: 'Optional quiet placement below personal challenges.',
+    reservedHeightPx: 90,
+    description: 'Quiet responsive placement below personal challenges (Premium preview only).',
+    premiumOnly: true,
+  },
+  leaderboard_banner: {
+    id: 'leaderboard_banner',
+    label: 'Leaderboard Sponsor Slot',
+    reservedHeightPx: 90,
+    description: 'Responsive placement separated from leaderboard controls (Premium preview only).',
+    premiumOnly: true,
+  },
+  community_feed_banner: {
+    id: 'community_feed_banner',
+    label: 'Community Feed Slot',
+    reservedHeightPx: 90,
+    description: 'Responsive placement separated from community composer and actions (Premium preview only).',
+    premiumOnly: true,
   },
 };
 

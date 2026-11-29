@@ -4,19 +4,23 @@ import { CoachActionService } from '../application/coachActionService';
 import { LocalAIRoutingService } from '../application/localRoutingService';
 import { PersonalContextEngine } from '../application/personalContextEngine';
 import type { AppServices } from '../application/ports';
+import { PremiumService } from '../application/premiumService';
 import { XPService } from '../application/xpService';
+import { DisabledAdProvider } from '../infrastructure/ads/adConfig';
+import { WebAdAvailabilityService } from '../infrastructure/ads/adSenseRuntime';
 import { DexieLocalRoutingStore } from '../infrastructure/ai/dexieRoutingStore';
 import { DirectBrowserAIProvider } from '../infrastructure/ai/directBrowserAIProvider';
 import { HttpGeminiProvider } from '../infrastructure/ai/httpGeminiProvider';
 import { DexieMeridianRepository } from '../infrastructure/db/dexieRepository';
 import { WebPlatformCapabilityService } from '../infrastructure/platform/webPlatformAdapter';
+import { HttpPremiumBackendAdapter } from '../infrastructure/premium/httpPremiumBackend';
+import { LocalPremiumPreferencesStore } from '../infrastructure/premium/localPremiumStore';
 import {
   LocalOnlyCapabilityBoundary,
   LocalOnlySyncEngine,
   LocalSocialAdapter,
 } from '../infrastructure/social/localSocialAdapter';
 import { BroadcastChannelXPSyncService } from '../infrastructure/sync/xpSyncService';
-import { DisabledAdProvider } from '../infrastructure/ads/adConfig';
 
 let singleton: AppServices | null = null;
 
@@ -24,12 +28,9 @@ let singleton: AppServices | null = null;
  * Composition root (L4 Bootstrap).
  *
  * Free Local-First Default:
- * - Uses `DirectBrowserAIProvider` so Free BYOK users send AI requests directly
- *   from their browser to Google Gemini (or their custom HTTPS provider) with
- *   0 Meridian Worker requests and local-only key storage.
- * - Preserves `HttpGeminiProvider` only when explicitly authorized via
- *   `capabilities.getEvaluated().effectiveAiTransport === 'explicit_server_proxy'`.
- * - Never silently falls back from direct browser provider to Meridian Workers.
+ * - Zero Worker/D1/DO requests on startup or during ordinary Free Mode actions.
+ * - `PremiumService` and `WebAdAvailabilityService` stay completely inert until the
+ *   user explicitly enables Premium Mode in Profile.
  */
 export function getAppContainer(): AppServices {
   if (!singleton) {
@@ -54,6 +55,14 @@ export function getAppContainer(): AppServices {
     const social = new LocalSocialAdapter();
     const sync = new LocalOnlySyncEngine();
     const ads = new DisabledAdProvider();
+    const adAvailability = new WebAdAvailabilityService();
+    const premiumStore = new LocalPremiumPreferencesStore();
+    const premiumBackend = new HttpPremiumBackendAdapter();
+    const premiumService = new PremiumService({
+      repository,
+      backend: premiumBackend,
+      store: premiumStore,
+    });
 
     if (typeof window !== 'undefined') {
       const cleanup = () => {
@@ -76,6 +85,8 @@ export function getAppContainer(): AppServices {
       social,
       sync,
       ads,
+      adAvailability,
+      premiumService,
     };
   }
   return singleton;

@@ -38,6 +38,7 @@ import {
 } from 'lucide-react';
 import { APP_CONFIG } from '../../config/appConfig';
 import { useApp } from '../context/AppContext';
+import { usePremium } from '../context/PremiumContext';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePlatformHooks';
 import { Button, Dialog } from '../design-system/primitives';
 import { AmbientCommandBackdrop, DualXpGauge } from '../design-system/hud';
@@ -128,8 +129,18 @@ export const MeridianMark: React.FC<{ className?: string }> = ({ className = 'w-
   </svg>
 );
 
+const PREMIUM_NAV_GROUP: NavGroup = {
+  label: 'Premium',
+  items: [
+    { to: '/leaderboard', label: 'Leaderboard', icon: Trophy },
+    { to: '/community', label: 'Community', icon: Users },
+  ],
+};
+
 export const AppShell: React.FC = () => {
   const { data, levelInfo, xpSummary, ascensionTriggerId, toasts, dismissToast, levelUpBanner, dismissLevelUp, setTheme } = useApp();
+  const { experience } = usePremium();
+  const visibleNavGroups = experience.showPremiumFeatures ? [...NAV_GROUPS, PREMIUM_NAV_GROUP] : NAV_GROUPS;
   const liveSigil = mapLevelToSigilTier(levelInfo.level);
   const bannerSigil = levelUpBanner ? mapLevelToSigilTier(levelUpBanner.level) : null;
   const isOnline = useOnlineStatus();
@@ -149,7 +160,7 @@ export const AppShell: React.FC = () => {
   const isBreathingRoute = location.pathname.startsWith('/breathing');
 
   const routeLabel = (() => {
-    for (const group of NAV_GROUPS) {
+    for (const group of visibleNavGroups) {
       const found = group.items.find((i) =>
         i.to === '/' ? location.pathname === '/' : location.pathname.startsWith(i.to),
       );
@@ -183,7 +194,7 @@ export const AppShell: React.FC = () => {
         </div>
 
         <nav className="flex-1 overflow-y-auto overscroll-contain px-3 pt-3.5 pb-10 space-y-4 [mask-image:linear-gradient(to_bottom,black_calc(100%-28px),transparent)]">
-          {NAV_GROUPS.map((group) => (
+          {visibleNavGroups.map((group) => (
             <div key={group.label}>
               <p className="px-3 mb-1 text-[10px] font-mono tracking-[0.14em] uppercase text-[var(--ink-muted)]">
                 {group.label}
@@ -439,7 +450,7 @@ export const AppShell: React.FC = () => {
                 </button>
               </div>
               <div className="flex-1 overflow-y-auto overscroll-contain p-3 space-y-5">
-                {NAV_GROUPS.map((group) => (
+                {visibleNavGroups.map((group) => (
                   <div key={group.label}>
                     <p className="px-3 mb-1.5 text-[10px] font-mono tracking-[0.14em] uppercase text-[var(--ink-muted)]">
                       {group.label}

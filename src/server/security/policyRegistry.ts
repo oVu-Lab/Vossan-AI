@@ -18,6 +18,14 @@ export type EndpointCategory =
   | 'custom_models'
   | 'public_metadata'
   | 'sensitive_state_change'
+  | 'auth_action'
+  | 'sync_push'
+  | 'sync_pull'
+  | 'leaderboard_read'
+  | 'community_read'
+  | 'community_write'
+  | 'community_report'
+  | 'account_lifecycle'
   | 'unknown_api_route';
 
 export type SessionTrustTier = 'anonymous' | 'verified' | 'suspicious';
@@ -160,6 +168,86 @@ export const ENDPOINT_POLICY_REGISTRY: Readonly<Record<EndpointCategory, Endpoin
     maxBodyBytes: 8 * 1024,
     turnstilePolicy: 'none',
   },
+  auth_action: {
+    category: 'auth_action',
+    sessionPerMinute: { anonymous: 8, verified: 15, suspicious: 3 },
+    sessionPerDay: { anonymous: 60, verified: 120, suspicious: 20 },
+    weight: 2,
+    ipPerMinute: 20,
+    maxConcurrentPerSession: 2,
+    maxBodyBytes: 8 * 1024,
+    turnstilePolicy: 'none',
+  },
+  sync_push: {
+    category: 'sync_push',
+    sessionPerMinute: { anonymous: 10, verified: 30, suspicious: 4 },
+    sessionPerDay: { anonymous: 400, verified: 1_500, suspicious: 100 },
+    weight: 2,
+    ipPerMinute: 60,
+    maxConcurrentPerSession: 2,
+    maxBodyBytes: 512 * 1024,
+    turnstilePolicy: 'none',
+  },
+  sync_pull: {
+    category: 'sync_pull',
+    sessionPerMinute: { anonymous: 15, verified: 45, suspicious: 6 },
+    sessionPerDay: { anonymous: 600, verified: 2_000, suspicious: 150 },
+    weight: 1,
+    ipPerMinute: 90,
+    maxConcurrentPerSession: 3,
+    maxBodyBytes: 8 * 1024,
+    turnstilePolicy: 'none',
+  },
+  leaderboard_read: {
+    category: 'leaderboard_read',
+    sessionPerMinute: { anonymous: 15, verified: 40, suspicious: 6 },
+    sessionPerDay: { anonymous: 300, verified: 800, suspicious: 80 },
+    weight: 1,
+    ipPerMinute: 60,
+    maxConcurrentPerSession: 3,
+    maxBodyBytes: 4 * 1024,
+    turnstilePolicy: 'none',
+  },
+  community_read: {
+    category: 'community_read',
+    sessionPerMinute: { anonymous: 20, verified: 60, suspicious: 8 },
+    sessionPerDay: { anonymous: 500, verified: 1_500, suspicious: 100 },
+    weight: 1,
+    ipPerMinute: 90,
+    maxConcurrentPerSession: 4,
+    maxBodyBytes: 4 * 1024,
+    turnstilePolicy: 'none',
+  },
+  community_write: {
+    category: 'community_write',
+    sessionPerMinute: { anonymous: 6, verified: 15, suspicious: 2 },
+    sessionPerDay: { anonymous: 60, verified: 200, suspicious: 20 },
+    weight: 2,
+    ipPerMinute: 25,
+    maxConcurrentPerSession: 2,
+    maxBodyBytes: 32 * 1024,
+    turnstilePolicy: 'none',
+  },
+  community_report: {
+    category: 'community_report',
+    sessionPerMinute: { anonymous: 4, verified: 10, suspicious: 1 },
+    sessionPerDay: { anonymous: 30, verified: 80, suspicious: 10 },
+    weight: 2,
+    ipPerMinute: 15,
+    maxConcurrentPerSession: 1,
+    maxBodyBytes: 8 * 1024,
+    turnstilePolicy: 'none',
+  },
+  account_lifecycle: {
+    category: 'account_lifecycle',
+    sessionPerMinute: { anonymous: 4, verified: 8, suspicious: 1 },
+    sessionPerDay: { anonymous: 20, verified: 40, suspicious: 5 },
+    weight: 3,
+    ipPerMinute: 12,
+    maxConcurrentPerSession: 1,
+    maxBodyBytes: 16 * 1024,
+    turnstilePolicy: 'none',
+  },
   unknown_api_route: {
     category: 'unknown_api_route',
     sessionPerMinute: { anonymous: 6, verified: 10, suspicious: 2 },
@@ -291,6 +379,30 @@ export function classifyEndpointCategory(
       return 'plan_generation';
     }
     return 'ai_chat';
+  }
+  if (pathname.startsWith('/api/auth/')) {
+    return m === 'GET' ? 'public_metadata' : 'auth_action';
+  }
+  if (pathname === '/api/entitlements') {
+    return 'public_metadata';
+  }
+  if (pathname === '/api/account/export' || pathname === '/api/account') {
+    return 'account_lifecycle';
+  }
+  if (pathname === '/api/sync/push') {
+    return 'sync_push';
+  }
+  if (pathname === '/api/sync/pull' || pathname === '/api/sync/status') {
+    return 'sync_pull';
+  }
+  if (pathname === '/api/leaderboard') {
+    return 'leaderboard_read';
+  }
+  if (pathname === '/api/community/reports') {
+    return 'community_report';
+  }
+  if (pathname.startsWith('/api/community/')) {
+    return m === 'GET' ? 'community_read' : 'community_write';
   }
   return 'unknown_api_route';
 }

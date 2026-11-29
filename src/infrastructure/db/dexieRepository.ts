@@ -20,6 +20,8 @@ import type {
   CalibrationSessionState,
   Challenge,
   DailyAffirmation,
+  DaySessionRecord,
+  XPRewardRecord,
   DistractionEntry,
   Exercise,
   FocusSession,
@@ -625,6 +627,29 @@ export class DexieMeridianRepository implements MeridianRepository, XPLedgerRepo
 
   async saveDailyAffirmation(item: DailyAffirmation): Promise<void> {
     await meridianDb.dailyAffirmations.put(item);
+  }
+
+  async upsertXpLedgerRecord(record: XPRewardRecord): Promise<void> {
+    await meridianDb.transaction('rw', meridianDb.xpLedger, meridianDb.profile, async () => {
+      const existing = await meridianDb.xpLedger.where('idempotencyKey').equals(record.idempotencyKey).first();
+      if (existing) {
+        // Append-only integrity: never downgrade a committed record
+        if (existing.status === 'committed') return;
+        await meridianDb.xpLedger.put({ ...existing, ...record, id: existing.id });
+      } else {
+        await meridianDb.xpLedger.put(record);
+      }
+      const allRewards = await meridianDb.xpLedger.toArray();
+      const committedXp = computeCommittedXp(allRewards);
+      const prof = await meridianDb.profile.get('primary');
+      if (prof && prof.xp !== committedXp) {
+        await meridianDb.profile.put({ ...prof, xp: committedXp, updatedAt: new Date().toISOString() });
+      }
+    });
+  }
+
+  async upsertDaySessionRecord(session: DaySessionRecord): Promise<void> {
+    await meridianDb.daySessions.put(session);
   }
 
   async replaceAllData(snapshot: Partial<AppDataSnapshot>): Promise<AppDataSnapshot> {

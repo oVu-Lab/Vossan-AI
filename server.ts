@@ -32,6 +32,9 @@ import {
   type StreamTimeoutsConfig,
 } from './src/server/ai/providerPipeline';
 import { validateCustomBaseUrlSyntax } from './src/server/ai/urlValidator';
+import { handlePremiumApiRoute, isPremiumApiRoute } from './src/server/cloudflare/premiumRoutes';
+import { createInMemorySyncCoordinatorNamespace, LocalSqliteD1Database } from './src/server/localD1Adapter';
+import { classifyEndpointCategory } from './src/server/security/policyRegistry';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -951,6 +954,85 @@ async function createServer() {
 
   const aiApi = createAIApiRouter();
   app.use('/api/ai', aiApi.router);
+
+  // Local SQLite D1 + UserSyncCoordinatorDO bridge for Premium Mode development
+  const localDbPath = process.env.MERIDIAN_LOCAL_D1_PATH || path.resolve(__dirname, '.meridian-premium-dev.sqlite');
+  const localD1 = new LocalSqliteD1Database(localDbPath);
+  localD1.applyMigrationsDir(path.resolve(__dirname, 'migrations'));
+  const localSyncDo = createInMemorySyncCoordinatorNamespace();
+
+  app.use('/api', async (req: Request, res: Response, next) => {
+    const fullPath = `/api${req.path}`;
+    if (!isPremiumApiRoute(fullPath)) {
+      next();
+      return;
+    }
+    if (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS') {
+      if (!verifyMutationOrigin(req)) {
+        res.status(403).json({
+          code: 'AUTH_ERROR',
+          message: 'Forbidden request origin.',
+          retryable: false,
+        });
+        return;
+      }
+    }
+    try {
+      const protocol = req.protocol || 'http';
+      const host = req.get('host') || `localhost:${PORT}`;
+      const url = new URL(`${protocol}://${host}${req.originalUrl}`);
+      const headers = new Headers();
+      for (const [k, v] of Object.entries(req.headers)) {
+        if (typeof v === 'string') headers.set(k, v);
+        else if (Array.isArray(v)) headers.set(k, v.join(', '));
+      }
+      const method = req.method.toUpperCase();
+      const hasBody = method !== 'GET' && method !== 'HEAD' && req.body !== undefined;
+      const webReq = new globalThis.Request(url.toString(), {
+        method,
+        headers,
+        body: hasBody ? JSON.stringify(req.body) : undefined,
+      });
+      const requestId = `dev-${Date.now().toString(36)}`;
+      const webRes = await handlePremiumApiRoute({
+        request: webReq,
+        url,
+        method,
+        pathname: fullPath,
+        env: {
+          ENVIRONMENT: 'development',
+          PREVIEW_PREMIUM_FREE_FOR_ALL: process.env.PREVIEW_PREMIUM_FREE_FOR_ALL ?? 'true',
+          MERIDIAN_DB: localD1,
+          USER_SYNC_COORDINATOR: localSyncDo,
+        },
+        category: classifyEndpointCategory(method, fullPath),
+        requestId,
+        nowMs: Date.now(),
+        respondJson: (status, payload, extraHeaders) =>
+          new globalThis.Response(JSON.stringify(payload), {
+            status,
+            headers: {
+              'Content-Type': 'application/json; charset=utf-8',
+              'Cache-Control': 'no-store',
+              'X-Meridian-Request-Id': requestId,
+              ...(extraHeaders ?? {}),
+            },
+          }),
+      });
+      res.status(webRes.status);
+      webRes.headers.forEach((value, key) => {
+        res.setHeader(key, value);
+      });
+      const text = await webRes.text();
+      res.send(text);
+    } catch (err) {
+      res.status(500).json({
+        code: 'INTERNAL_ERROR',
+        message: err instanceof Error ? err.message : 'Unexpected Premium API error.',
+        retryable: false,
+      });
+    }
+  });
 
   const isProd = process.env.NODE_ENV === 'production';
 

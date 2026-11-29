@@ -50,9 +50,9 @@ export function evaluateCors(
   const headers: Record<string, string> = {
     'Access-Control-Allow-Origin': normalizedOrigin,
     Vary: 'Origin',
-    'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
     'Access-Control-Allow-Headers':
-      'Content-Type, X-Meridian-AI-Request, X-Meridian-CSRF-Token, X-Meridian-Turnstile-Token, X-Meridian-Turn-Id, Idempotency-Key',
+      'Content-Type, X-Meridian-AI-Request, X-Meridian-Requested-With, X-Meridian-CSRF-Token, X-Meridian-Turnstile-Token, X-Meridian-Turn-Id, Idempotency-Key',
     'Access-Control-Expose-Headers': 'X-Meridian-Request-Id, X-Meridian-CSRF-Token, Retry-After',
     'Access-Control-Max-Age': '600',
   };

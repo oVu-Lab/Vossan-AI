@@ -33,6 +33,7 @@ import {
 import { COMMON_TIMEZONES, getDefaultTimezone, toDateKey } from '../../domain/dates';
 import { useApp } from '../context/AppContext';
 import { PermissionExplainerDialog, queryNativePermissionState } from '../components/JustInTimeConsent';
+import { ProfilePremiumSection } from '../components/ProfilePremiumSection';
 import {
   Button,
   Dialog,
@@ -266,20 +267,8 @@ export const ProfilePage: React.FC = () => {
         </ChamferPanel>
       </div>
 
-      {/* Honest Future-Ready Community Boundary */}
-      <ChamferPanel chamfer="md" className="p-6">
-        <div className="flex items-start gap-3.5">
-          <Users className="w-5 h-5 text-[var(--accent-primary)] shrink-0 mt-0.5" />
-          <div>
-            <h3 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
-              Local-First Mode ({services.social.mode}) · Community &amp; Sync Architecture
-            </h3>
-            <p className="text-sm text-[var(--ink-secondary)] mt-1.5 leading-relaxed max-w-3xl">
-              {syncStatus.message} Meridian includes clean domain interfaces (`SocialService` and `SyncEngine`) so optional accountability groups or encrypted sync can be connected in a future release without fabricating fake leaderboards today.
-            </p>
-          </div>
-        </div>
-      </ChamferPanel>
+      {/* Full Premium Mode Controls, Subscription Placeholder, Sync, Devices, Conflicts & Account Lifecycle */}
+      <ProfilePremiumSection />
     </div>
   );
 };

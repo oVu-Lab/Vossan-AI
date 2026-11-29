@@ -27,6 +27,7 @@ import { calculateGoalProgress } from '../../domain/goals';
 import { formatHabitProgressLabel } from '../../domain/habitProgress';
 import { computeDashboardGuidance } from '../../domain/nextAction';
 import type { DashboardWidgetId } from '../../domain/types';
+import { AdSenseSlot } from '../components/AdSenseSlot';
 import { DailyAffirmationCard } from '../components/DailyAffirmationCard';
 import { HabitProgressControl } from '../components/HabitProgressControl';
 import { useApp } from '../context/AppContext';
@@ -1034,11 +1035,8 @@ export const DashboardPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Isolated Future Advertisement Slot (ADS_ENABLED = false) */}
-      <AdSlot
-        placementId="dashboard_footer"
-        adapter={services.ads}
-      />
+      {/* Premium-Only Responsive AdSense Slot (renders nothing in Free Mode) */}
+      <AdSenseSlot placementId="dashboard_footer" />
 
       {/* Customize Dashboard Layout Dialog */}
       <Dialog

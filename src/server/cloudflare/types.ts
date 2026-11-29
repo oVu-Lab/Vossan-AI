@@ -51,6 +51,30 @@ export interface ExecutionContextLike {
   passThroughOnException(): void;
 }
 
+export interface D1PreparedStatementLike {
+  bind(...values: unknown[]): D1PreparedStatementLike;
+  first<T = Record<string, unknown>>(colName?: string): Promise<T | null>;
+  run<T = Record<string, unknown>>(): Promise<D1ResultLike<T>>;
+  all<T = Record<string, unknown>>(): Promise<D1ResultLike<T>>;
+}
+
+export interface D1ResultLike<T = Record<string, unknown>> {
+  results: T[];
+  success: boolean;
+  meta?: {
+    changes?: number;
+    last_row_id?: number;
+    rows_read?: number;
+    rows_written?: number;
+  };
+}
+
+export interface D1DatabaseLike {
+  prepare(query: string): D1PreparedStatementLike;
+  batch<T = Record<string, unknown>>(statements: D1PreparedStatementLike[]): Promise<D1ResultLike<T>[]>;
+  exec(query: string): Promise<{ count: number; duration: number }>;
+}
+
 export interface MeridianWorkerEnv {
   // Environment & Deployment Mode
   ENVIRONMENT?: 'development' | 'preview' | 'production' | string;
@@ -61,6 +85,8 @@ export interface MeridianWorkerEnv {
   TURNSTILE_ENABLED?: string;
   TURNSTILE_FAIL_MODE?: 'closed' | 'degraded_strict_limit' | string;
   TURNSTILE_EXPECTED_HOSTNAME?: string;
+  /** During the current free feature-preview release, defaults to 'true' */
+  PREVIEW_PREMIUM_FREE_FOR_ALL?: string;
 
   // Gemini Model Pool & Timeout Overrides
   MERIDIAN_GEMINI_ENABLE_MODELS?: string;
@@ -77,10 +103,16 @@ export interface MeridianWorkerEnv {
   SESSION_ENCRYPTION_KEY?: string;
   CSRF_SIGNING_SECRET?: string;
   TURNSTILE_SECRET_KEY?: string;
+  /** Future server-side payment webhook signing secret (optional; no payment provider integrated yet) */
+  PAYMENT_WEBHOOK_SECRET?: string;
+
+  // Cloudflare D1 Relational Database (Premium accounts, sync, XP ledger mirror, community)
+  MERIDIAN_DB?: D1DatabaseLike;
 
   // Cloudflare Durable Objects (SQLite-backed)
   SESSION_COORDINATOR?: DurableObjectNamespaceLike;
   GLOBAL_QUOTA_COORDINATOR?: DurableObjectNamespaceLike;
+  USER_SYNC_COORDINATOR?: DurableObjectNamespaceLike;
 
   // Cloudflare Native Workers Rate Limiting Bindings (Edge PoP-local)
   EDGE_API_RATE_LIMITER?: WorkersRateLimitBinding;

@@ -225,3 +225,55 @@ export interface ProductCapabilityBoundaryPort {
   getEvaluated(): EvaluatedProductCapabilities;
   assertAllowed(capability: CloudCapabilityId): void;
 }
+
+/* -------------------------------------------------------------------------- */
+/* Free Premium Preview Mode vs. Future Paid Entitlement Separation           */
+/* -------------------------------------------------------------------------- */
+
+export interface PremiumExperienceInput {
+  readonly premiumModeEnabled: boolean;
+  readonly hasPremiumEntitlement: boolean;
+  readonly previewModeFreeForAll: boolean;
+  readonly isAuthenticated: boolean;
+  readonly multiDeviceSyncEnabled: boolean;
+  readonly reflectionSyncConsent: boolean;
+  readonly coachHistorySyncConsent: boolean;
+  readonly adBlockRestricted: boolean;
+}
+
+export interface EvaluatedPremiumExperience {
+  readonly premiumModeEnabled: boolean;
+  readonly hasPremiumEntitlement: boolean;
+  readonly showPremiumFeatures: boolean;
+  readonly shouldShowAds: boolean;
+  readonly adDependentFeaturesRestricted: boolean;
+  readonly essentialAccountControlsAccessible: true;
+  readonly canRunMultiDeviceSync: boolean;
+  readonly canSyncReflections: boolean;
+  readonly canSyncCoachHistory: boolean;
+  readonly isStrictlyLocalFirst: boolean;
+}
+
+export function evaluatePremiumExperience(input: PremiumExperienceInput): EvaluatedPremiumExperience {
+  const showPremiumFeatures = input.premiumModeEnabled && (input.previewModeFreeForAll || input.hasPremiumEntitlement);
+  const shouldShowAds = showPremiumFeatures && !input.hasPremiumEntitlement;
+  const adDependentFeaturesRestricted = shouldShowAds && input.adBlockRestricted;
+
+  const canRunMultiDeviceSync =
+    showPremiumFeatures &&
+    input.isAuthenticated &&
+    input.multiDeviceSyncEnabled;
+
+  return {
+    premiumModeEnabled: input.premiumModeEnabled,
+    hasPremiumEntitlement: input.hasPremiumEntitlement,
+    showPremiumFeatures,
+    shouldShowAds,
+    adDependentFeaturesRestricted,
+    essentialAccountControlsAccessible: true,
+    canRunMultiDeviceSync,
+    canSyncReflections: canRunMultiDeviceSync && input.reflectionSyncConsent,
+    canSyncCoachHistory: canRunMultiDeviceSync && input.coachHistorySyncConsent,
+    isStrictlyLocalFirst: !showPremiumFeatures || !canRunMultiDeviceSync,
+  };
+}

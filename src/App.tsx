@@ -2,6 +2,7 @@ import React, { Suspense, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { getAppContainer } from './bootstrap/container';
 import { AppProvider, useApp } from './presentation/context/AppContext';
+import { PremiumProvider } from './presentation/context/PremiumContext';
 import { AppShell } from './presentation/layout/AppShell';
 import { DashboardPage } from './presentation/pages/DashboardPage';
 import { AISetupPage, OnboardingPage, WelcomePage } from './presentation/pages/OnboardingPages';
@@ -112,6 +113,14 @@ const AboutPage = lazyWithRecovery(
 const PrivacyPage = lazyWithRecovery(
   () => import('./presentation/pages/WorkspacePages').then((m) => ({ default: m.PrivacyPage })),
   'PrivacyPage',
+);
+const LeaderboardPage = lazyWithRecovery(
+  () => import('./presentation/pages/LeaderboardPage').then((m) => ({ default: m.LeaderboardPage })),
+  'LeaderboardPage',
+);
+const CommunityPage = lazyWithRecovery(
+  () => import('./presentation/pages/CommunityPage').then((m) => ({ default: m.CommunityPage })),
+  'CommunityPage',
 );
 
 class AppErrorBoundary extends React.Component<
@@ -259,6 +268,8 @@ const RootRouter: React.FC = () => {
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/data" element={<DataManagementPage />} />
+            <Route path="/leaderboard" element={<LeaderboardPage />} />
+            <Route path="/community" element={<CommunityPage />} />
             <Route path="/about" element={<AboutPage />} />
             <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
@@ -274,7 +285,9 @@ export function App() {
   return (
     <AppErrorBoundary>
       <AppProvider services={services}>
-        <RootRouter />
+        <PremiumProvider>
+          <RootRouter />
+        </PremiumProvider>
       </AppProvider>
     </AppErrorBoundary>
   );

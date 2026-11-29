@@ -14,6 +14,14 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
+  "d1_databases": [
+    {
+      "binding": "MERIDIAN_DB",
+      "database_name": "meridian-premium-db",
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
   "durable_objects": {
     "bindings": [
       {
@@ -23,6 +31,10 @@
       {
         "name": "GLOBAL_QUOTA_COORDINATOR",
         "class_name": "GlobalQuotaCoordinatorDO"
+      },
+      {
+        "name": "USER_SYNC_COORDINATOR",
+        "class_name": "UserSyncCoordinatorDO"
       }
     ]
   },
@@ -32,6 +44,12 @@
       "new_sqlite_classes": [
         "SessionCoordinatorDO",
         "GlobalQuotaCoordinatorDO"
+      ]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": [
+        "UserSyncCoordinatorDO"
       ]
     }
   ],
@@ -63,6 +81,7 @@
   ],
   "vars": {
     "ENVIRONMENT": "development",
+    "PREVIEW_PREMIUM_FREE_FOR_ALL": "true",
     "ALLOWED_ORIGINS": "http://localhost:3000,http://localhost:5173,http://localhost:8787",
     "TURNSTILE_ENABLED": "false",
     "TURNSTILE_FAIL_MODE": "closed",
@@ -72,12 +91,64 @@
   "env": {
     "preview": {
       "name": "meridian-ai-preview",
+      "workers_dev": true,
+      "d1_databases": [
+        {
+          "binding": "MERIDIAN_DB",
+          "database_name": "meridian-premium-db-preview",
+          "database_id": "REPLACE_WITH_PREVIEW_D1_DATABASE_ID",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "durable_objects": {
+        "bindings": [
+          {
+            "name": "SESSION_COORDINATOR",
+            "class_name": "SessionCoordinatorDO"
+          },
+          {
+            "name": "GLOBAL_QUOTA_COORDINATOR",
+            "class_name": "GlobalQuotaCoordinatorDO"
+          },
+          {
+            "name": "USER_SYNC_COORDINATOR",
+            "class_name": "UserSyncCoordinatorDO"
+          }
+        ]
+      },
+      "ratelimits": [
+        {
+          "name": "EDGE_API_RATE_LIMITER",
+          "namespace_id": "2001",
+          "simple": {
+            "limit": 90,
+            "period": 60
+          }
+        },
+        {
+          "name": "EDGE_AI_RATE_LIMITER",
+          "namespace_id": "2002",
+          "simple": {
+            "limit": 45,
+            "period": 60
+          }
+        },
+        {
+          "name": "EDGE_AUTH_TEST_RATE_LIMITER",
+          "namespace_id": "2003",
+          "simple": {
+            "limit": 12,
+            "period": 60
+          }
+        }
+      ],
       "vars": {
         "ENVIRONMENT": "preview",
-        "ALLOWED_ORIGINS": "https://preview.meridian.example",
-        "TURNSTILE_ENABLED": "true",
+        "PREVIEW_PREMIUM_FREE_FOR_ALL": "true",
+        "ALLOWED_ORIGINS": "https://meridian-ai-preview.REPLACE_WITH_YOUR_SUBDOMAIN.workers.dev",
+        "TURNSTILE_ENABLED": "false",
         "TURNSTILE_FAIL_MODE": "closed",
-        "TURNSTILE_EXPECTED_HOSTNAME": "preview.meridian.example",
+        "TURNSTILE_EXPECTED_HOSTNAME": "meridian-ai-preview.REPLACE_WITH_YOUR_SUBDOMAIN.workers.dev",
         "VERIFY_CUSTOM_DNS_VIA_DOH": "true",
         "REQUIRE_STRICT_CSRF_TOKEN": "false"
       }

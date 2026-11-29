@@ -177,6 +177,8 @@ export interface MeridianRepository {
 
   getDailyAffirmation(dateKey: string): Promise<DailyAffirmation | null>;
   saveDailyAffirmation(item: DailyAffirmation): Promise<void>;
+  upsertXpLedgerRecord?(record: XPRewardRecord): Promise<void>;
+  upsertDaySessionRecord?(session: DaySessionRecord): Promise<void>;
 
   replaceAllData(snapshot: Partial<AppDataSnapshot>): Promise<AppDataSnapshot>;
   resetAllData(): Promise<AppDataSnapshot>;
@@ -548,6 +550,279 @@ export interface XPServicePort {
   logBreathingSession(session: BreathingSession, now?: Date): Promise<XPMutationResult>;
 }
 
+export interface PremiumLocalState {
+  readonly premiumModeEnabled: boolean;
+  readonly adConsentGranted: boolean;
+  readonly multiDeviceSyncEnabled: boolean;
+  readonly syncReflections: boolean;
+  readonly syncCoachHistory: boolean;
+  readonly deviceId: string;
+  readonly deviceLabel: string;
+  readonly syncEpoch: number;
+  readonly lastServerSeq: number;
+  readonly lastSyncedAtIso: string | null;
+  readonly updatedAtIso: string;
+}
+
+export interface PremiumPreferencesStorePort {
+  loadState(): PremiumLocalState;
+  saveState(patch: Partial<PremiumLocalState>): PremiumLocalState;
+  subscribe(listener: (state: PremiumLocalState) => void): () => void;
+  loadOutbox(): import('../domain/syncContracts').SyncMutationEnvelope[];
+  saveOutbox(items: import('../domain/syncContracts').SyncMutationEnvelope[]): void;
+  loadConflicts(): import('../domain/premiumContracts').LocalSyncConflictEntry[];
+  saveConflicts(items: import('../domain/premiumContracts').LocalSyncConflictEntry[]): void;
+  loadEntitySyncState(): Record<string, { version: number; hash: string }>;
+  saveEntitySyncState(map: Record<string, { version: number; hash: string }>): void;
+  encryptSensitivePayload(
+    accountIdHash: string,
+    entityType: 'reflection' | 'coach_conversation',
+    entityId: string,
+    syncEpoch: number,
+    payload: Record<string, unknown>,
+  ): Promise<import('../domain/syncContracts').EncryptedSyncEnvelope>;
+  decryptSensitivePayload(
+    envelope: import('../domain/syncContracts').EncryptedSyncEnvelope,
+  ): Promise<Record<string, unknown> | null>;
+  clearCloudSyncMetadata(): void;
+}
+
+export interface PremiumBackendPort {
+  getSession(): Promise<{
+    authenticated: boolean;
+    user: import('../domain/premiumContracts').AuthenticatedAccount | null;
+    deviceId?: string | null;
+    previewModeFreeForAll: boolean;
+  }>;
+  register(params: {
+    email: string;
+    password: string;
+    displayName: string;
+    handle?: string;
+    deviceId: string;
+    deviceLabel: string;
+    platform: import('../domain/premiumContracts').DevicePlatform;
+  }): Promise<{
+    user: import('../domain/premiumContracts').AuthenticatedAccount;
+    deviceId: string;
+    previewModeFreeForAll: boolean;
+  }>;
+  login(params: {
+    email: string;
+    password: string;
+    deviceId: string;
+    deviceLabel: string;
+    platform: import('../domain/premiumContracts').DevicePlatform;
+  }): Promise<{
+    user: import('../domain/premiumContracts').AuthenticatedAccount;
+    deviceId: string;
+    previewModeFreeForAll: boolean;
+  }>;
+  logout(): Promise<void>;
+  updateAccountProfile(patch: {
+    displayName?: string;
+    publicBio?: string;
+    equippedBadgeId?: string | null;
+  }): Promise<import('../domain/premiumContracts').AuthenticatedAccount>;
+  getEntitlements(): Promise<{
+    entitlement: import('../domain/premiumContracts').ServerEntitlementSnapshot | null;
+    paymentIntegrationStatus: string;
+    note: string;
+  }>;
+  listDevices(): Promise<import('../domain/premiumContracts').RegisteredDeviceInfo[]>;
+  registerDevice(params: {
+    deviceId: string;
+    label: string;
+    platform: import('../domain/premiumContracts').DevicePlatform;
+  }): Promise<import('../domain/premiumContracts').RegisteredDeviceInfo>;
+  revokeDevice(deviceId: string): Promise<void>;
+  exportCloudAccount(): Promise<import('../domain/premiumContracts').CloudAccountExportPayload>;
+  deleteCloudAccount(): Promise<import('../domain/premiumContracts').AccountDeletionResponse>;
+
+  pushSyncBatch(
+    batch: import('../domain/syncContracts').SyncPushBatchRequest,
+  ): Promise<import('../domain/premiumContracts').SyncPushResponse>;
+  pullSyncPage(params: {
+    deviceId: string;
+    syncEpoch: number;
+    afterServerSeq: number;
+    snapshotHighWatermarkSeq?: number;
+    pageSize?: number;
+  }): Promise<import('../domain/syncContracts').SyncPullResponse>;
+  getSyncStatus(): Promise<{
+    syncEpoch: number;
+    maxServerSeq: number;
+    totalSyncedRecords: number;
+    xpLedgerCount: number;
+    sensitiveRecordCount: number;
+    devices: import('../domain/premiumContracts').RegisteredDeviceInfo[];
+  }>;
+
+  getLeaderboard(params: {
+    period: import('../domain/premiumContracts').LeaderboardPeriod;
+    page?: number;
+    pageSize?: number;
+  }): Promise<import('../domain/premiumContracts').LeaderboardPageResponse>;
+
+  listCommunityPosts(params: {
+    page?: number;
+    pageSize?: number;
+    category?: string;
+  }): Promise<import('../domain/premiumContracts').CommunityFeedResponse>;
+  getCommunityPostDetail(
+    postId: string,
+    commentsPage?: number,
+  ): Promise<import('../domain/premiumContracts').CommunityPostDetailResponse>;
+  createCommunityPost(params: {
+    category: import('../domain/premiumContracts').CommunityPostCategory;
+    title: string;
+    body: string;
+  }): Promise<import('../domain/premiumContracts').CommunityPostRecord>;
+  updateCommunityPost(
+    postId: string,
+    patch: { title?: string; body?: string; category?: import('../domain/premiumContracts').CommunityPostCategory },
+  ): Promise<import('../domain/premiumContracts').CommunityPostRecord>;
+  deleteCommunityPost(postId: string): Promise<void>;
+  createCommunityComment(
+    postId: string,
+    body: string,
+  ): Promise<import('../domain/premiumContracts').CommunityCommentRecord>;
+  updateCommunityComment(
+    commentId: string,
+    body: string,
+  ): Promise<import('../domain/premiumContracts').CommunityCommentRecord>;
+  deleteCommunityComment(commentId: string): Promise<void>;
+  reportCommunityContent(params: {
+    targetType: 'post' | 'comment';
+    targetId: string;
+    reason: import('../domain/premiumContracts').CommunityReportReason;
+    details?: string;
+  }): Promise<{ reportId: string; targetAutoHidden: boolean; alreadyReported: boolean }>;
+  getPublicCommunityProfile(
+    handle: string,
+  ): Promise<import('../domain/premiumContracts').PublicCommunityProfile>;
+}
+
+export interface AdAvailabilityPort {
+  getConfig(consentGranted: boolean): import('../domain/adContracts').AdSenseSlotConfig;
+  probeAvailability(params: {
+    consentGranted: boolean;
+    placementId?: import('../domain/adContracts').AdPlacementId;
+  }): Promise<import('../domain/adContracts').AdBlockClassification>;
+}
+
+export interface SyncRunOutcome {
+  readonly pushedCount: number;
+  readonly pulledCount: number;
+  readonly conflictCount: number;
+  readonly serverSeq: number;
+  readonly syncEpoch: number;
+  readonly syncedAtIso: string;
+}
+
+export interface PremiumServicePort {
+  getLocalState(): PremiumLocalState;
+  subscribeLocalState(listener: (state: PremiumLocalState) => void): () => void;
+  setPremiumModeEnabled(enabled: boolean): PremiumLocalState;
+  setAdConsentGranted(granted: boolean): PremiumLocalState;
+  updateSyncConsents(patch: {
+    multiDeviceSyncEnabled?: boolean;
+    syncReflections?: boolean;
+    syncCoachHistory?: boolean;
+  }): PremiumLocalState;
+  getOutboxCount(): number;
+  getUnresolvedConflicts(): import('../domain/premiumContracts').LocalSyncConflictEntry[];
+  checkSession(): Promise<{
+    authenticated: boolean;
+    user: import('../domain/premiumContracts').AuthenticatedAccount | null;
+    deviceId?: string | null;
+    previewModeFreeForAll: boolean;
+  }>;
+  registerAccount(params: {
+    email: string;
+    password: string;
+    displayName: string;
+    handle?: string;
+    platform?: import('../domain/premiumContracts').DevicePlatform;
+  }): Promise<{
+    user: import('../domain/premiumContracts').AuthenticatedAccount;
+    deviceId: string;
+    previewModeFreeForAll: boolean;
+  }>;
+  loginAccount(params: {
+    email: string;
+    password: string;
+    platform?: import('../domain/premiumContracts').DevicePlatform;
+  }): Promise<{
+    user: import('../domain/premiumContracts').AuthenticatedAccount;
+    deviceId: string;
+    previewModeFreeForAll: boolean;
+  }>;
+  logoutAccount(): Promise<void>;
+  syncPublicProfileMetadata(patch: {
+    displayName?: string;
+    publicBio?: string;
+    equippedBadgeId?: string | null;
+  }): Promise<import('../domain/premiumContracts').AuthenticatedAccount>;
+  getEntitlements(): Promise<{
+    entitlement: import('../domain/premiumContracts').ServerEntitlementSnapshot | null;
+    paymentIntegrationStatus: string;
+    note: string;
+  }>;
+  listDevices(): Promise<import('../domain/premiumContracts').RegisteredDeviceInfo[]>;
+  revokeDevice(deviceId: string): Promise<void>;
+  exportCloudAccount(): Promise<import('../domain/premiumContracts').CloudAccountExportPayload>;
+  deleteCloudAccount(): Promise<import('../domain/premiumContracts').AccountDeletionResponse>;
+  runSyncNow(account: import('../domain/premiumContracts').AuthenticatedAccount): Promise<SyncRunOutcome>;
+  resolveManualConflict(
+    account: import('../domain/premiumContracts').AuthenticatedAccount,
+    conflictId: string,
+    choice: 'keep_local' | 'keep_server',
+  ): Promise<import('../domain/premiumContracts').LocalSyncConflictEntry[]>;
+  getLeaderboard(params: {
+    period: import('../domain/premiumContracts').LeaderboardPeriod;
+    page?: number;
+    pageSize?: number;
+  }): Promise<import('../domain/premiumContracts').LeaderboardPageResponse>;
+  listCommunityPosts(params: {
+    page?: number;
+    pageSize?: number;
+    category?: string;
+  }): Promise<import('../domain/premiumContracts').CommunityFeedResponse>;
+  getCommunityPostDetail(
+    postId: string,
+    commentsPage?: number,
+  ): Promise<import('../domain/premiumContracts').CommunityPostDetailResponse>;
+  createCommunityPost(params: {
+    category: import('../domain/premiumContracts').CommunityPostCategory;
+    title: string;
+    body: string;
+  }): Promise<import('../domain/premiumContracts').CommunityPostRecord>;
+  updateCommunityPost(
+    postId: string,
+    patch: { title?: string; body?: string; category?: import('../domain/premiumContracts').CommunityPostCategory },
+  ): Promise<import('../domain/premiumContracts').CommunityPostRecord>;
+  deleteCommunityPost(postId: string): Promise<void>;
+  createCommunityComment(
+    postId: string,
+    body: string,
+  ): Promise<import('../domain/premiumContracts').CommunityCommentRecord>;
+  updateCommunityComment(
+    commentId: string,
+    body: string,
+  ): Promise<import('../domain/premiumContracts').CommunityCommentRecord>;
+  deleteCommunityComment(commentId: string): Promise<void>;
+  reportCommunityContent(params: {
+    targetType: 'post' | 'comment';
+    targetId: string;
+    reason: import('../domain/premiumContracts').CommunityReportReason;
+    details?: string;
+  }): Promise<{ reportId: string; targetAutoHidden: boolean; alreadyReported: boolean }>;
+  getPublicCommunityProfile(
+    handle: string,
+  ): Promise<import('../domain/premiumContracts').PublicCommunityProfile>;
+}
+
 export interface AppServices {
   repository: MeridianRepository;
   xpService: XPServicePort;
@@ -561,6 +836,8 @@ export interface AppServices {
   social: SocialService;
   sync: SyncEngine;
   ads: AdProviderAdapter;
+  adAvailability: AdAvailabilityPort;
+  premiumService: PremiumServicePort;
 }
 
 

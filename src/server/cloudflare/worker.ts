@@ -55,12 +55,14 @@ import {
   WorkerAIGateway,
 } from './aiGateway';
 import { GlobalQuotaCoordinatorDO } from './globalQuotaCoordinatorDO';
+import { handlePremiumApiRoute, isPremiumApiRoute } from './premiumRoutes';
 import {
   buildDefaultAnonymousSnapshot,
   SessionCoordinatorDO,
   type BeginRequestResponse,
   type ResolvedSessionCredentials,
 } from './sessionCoordinatorDO';
+import { UserSyncCoordinatorDO } from './userSyncCoordinatorDO';
 import type {
   DurableObjectStubLike,
   ExecutionContextLike,
@@ -68,7 +70,7 @@ import type {
   WorkersRateLimitBinding,
 } from './types';
 
-export { SessionCoordinatorDO, GlobalQuotaCoordinatorDO };
+export { SessionCoordinatorDO, GlobalQuotaCoordinatorDO, UserSyncCoordinatorDO };
 
 /**
  * Meridian Minimal-Compute Cloudflare Workers Backend Entry Point (L2 Server).
@@ -290,6 +292,22 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
           undefined,
           { securityAction: 'rejected', errorCategory: csrfCheck.reason },
         );
+      }
+
+      // Premium Backend Routes (D1 + UserSyncCoordinatorDO; zero SessionCoordinatorDO creation)
+      if (isPremiumApiRoute(pathname)) {
+        return handlePremiumApiRoute({
+          request,
+          url,
+          method,
+          pathname,
+          env,
+          category: initialCategory,
+          requestId,
+          nowMs: nowProvider(),
+          respondJson: (status, payload, extraHeaders) =>
+            respondJson(status, payload, extraHeaders, { rateLimitDecision: 'allowed', securityAction: 'allow' }),
+        });
       }
 
       const knownRoute =
