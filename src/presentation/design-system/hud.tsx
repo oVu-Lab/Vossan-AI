@@ -186,15 +186,17 @@ export const DualXpGauge: React.FC<{
   committedColor?: string;
   pendingColor?: string;
   label?: string;
+  showEndMarkers?: boolean;
   className?: string;
 }> = ({
   committedPercent,
   pendingPercent,
-  segments = 20,
-  height = 9,
+  segments = 24,
+  height = 11,
   committedColor = 'var(--accent-primary)',
   pendingColor = 'var(--highlight-primary)',
   label,
+  showEndMarkers = false,
   className = '',
 }) => {
   const safeCommitted = Math.max(0, Math.min(100, committedPercent));
@@ -208,53 +210,71 @@ export const DualXpGauge: React.FC<{
   );
 
   return (
-    <div
-      role="progressbar"
-      aria-valuenow={Math.round(safeCommitted + safePending)}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-label={
-        label ??
-        `Experience progress: ${Math.round(safeCommitted)}% permanent, ${Math.round(safePending)}% pending`
-      }
-      className={`flex items-center gap-[3px] w-full ${className}`}
-      style={{ height }}
-    >
-      {Array.from({ length: segments }).map((_, idx) => {
-        const isCommitted = idx < committedCount;
-        const isPending = !isCommitted && idx < totalCount;
-        const isLeadingCommitted = isCommitted && idx === committedCount - 1 && totalCount === committedCount;
-        const isLeadingPending = isPending && idx === totalCount - 1;
+    <div className={`w-full space-y-1.5 ${className}`}>
+      <div
+        role="progressbar"
+        aria-valuenow={Math.round(safeCommitted + safePending)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label={
+          label ??
+          `Experience progress: ${Math.round(safeCommitted)}% permanent, ${Math.round(safePending)}% provisional pending`
+        }
+        className="flex items-center gap-[3px] w-full"
+        style={{ height }}
+      >
+        {Array.from({ length: segments }).map((_, idx) => {
+          const isCommitted = idx < committedCount;
+          const isPending = !isCommitted && idx < totalCount;
+          const isLeadingCommitted = isCommitted && idx === committedCount - 1 && totalCount === committedCount;
+          const isLeadingPending = isPending && idx === totalCount - 1;
 
-        return (
-          <span
-            key={idx}
-            className="flex-1 h-full transition-all duration-200"
-            style={{
-              transform: 'skewX(-18deg)',
-              backgroundColor: isCommitted
-                ? committedColor
-                : isPending
-                  ? pendingColor
-                  : 'var(--surface-subtle)',
-              backgroundImage: isPending
-                ? 'repeating-linear-gradient(135deg, rgba(255,255,255,0.28) 0px, rgba(255,255,255,0.28) 2px, transparent 2px, transparent 5px)'
-                : undefined,
-              border: isCommitted
-                ? `1px solid ${committedColor}`
-                : isPending
-                  ? `1px dashed ${pendingColor}`
-                  : '1px solid var(--border-subtle)',
-              opacity: isCommitted ? (isLeadingCommitted ? 1 : 0.88) : isPending ? 0.92 : 0.7,
-              boxShadow: isLeadingCommitted
-                ? `0 0 8px ${committedColor}`
-                : isLeadingPending
-                  ? `0 0 8px ${pendingColor}`
+          return (
+            <span
+              key={idx}
+              data-segment-state={isCommitted ? 'permanent' : isPending ? 'pending' : 'empty'}
+              className="flex-1 h-full transition-opacity duration-200"
+              style={{
+                transform: 'skewX(-14deg)',
+                backgroundColor: isCommitted
+                  ? committedColor
+                  : isPending
+                    ? 'transparent'
+                    : 'var(--surface-subtle)',
+                backgroundImage: isPending
+                  ? `repeating-linear-gradient(135deg, ${pendingColor} 0px, ${pendingColor} 2px, transparent 2px, transparent 5px)`
                   : undefined,
-            }}
-          />
-        );
-      })}
+                border: isCommitted
+                  ? `1px solid ${committedColor}`
+                  : isPending
+                    ? `1.5px dashed ${pendingColor}`
+                    : '1px solid var(--border-subtle)',
+                opacity: isCommitted ? (isLeadingCommitted ? 1 : 0.9) : isPending ? 0.95 : 0.65,
+                boxShadow: isLeadingCommitted
+                  ? `0 0 6px ${committedColor}`
+                  : isLeadingPending
+                    ? `0 0 6px ${pendingColor}`
+                    : undefined,
+              }}
+            />
+          );
+        })}
+      </div>
+      {showEndMarkers && (
+        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] tabular-nums text-[var(--ink-muted)]">
+          <span>
+            Permanent:{' '}
+            <strong className="text-[var(--ink-primary)]">{Math.round(safeCommitted)}%</strong>
+          </span>
+          {safePending > 0 ? (
+            <span className="text-[var(--highlight-primary)]">
+              +{Math.round(safePending)}% Provisional ({Math.round(safeCommitted + safePending)}% projected)
+            </span>
+          ) : (
+            <span>No provisional XP pending</span>
+          )}
+        </div>
+      )}
     </div>
   );
 };

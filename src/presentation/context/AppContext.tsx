@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   AppDataSnapshot,
   AppServices,
@@ -173,9 +173,51 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
+  const syncInFlightRef = useRef(false);
+  const syncPendingRef = useRef(false);
+  const syncTimerRef = useRef<number | null>(null);
+
   const refreshData = useCallback(async () => {
     const snap = await services.repository.loadAll();
     setData(snap);
+    const tz = resolveTimezone(snap.preferences.timeZone ?? getDefaultTimezone());
+    setActiveDayClockKey(getDateKeyInTimezone(new Date(), tz));
+  }, [services]);
+
+  /**
+   * Coalesced single-flight authoritative reload from IndexedDB.
+   * Ensures rapid cross-tab events from a single settlement (e.g., XP_DAY_SETTLED +
+   * XP_LEVEL_CHANGED + XP_ACHIEVEMENT_UNLOCKED) trigger at most ONE IndexedDB read.
+   */
+  const scheduleAuthoritativeSyncRefresh = useCallback(() => {
+    if (syncTimerRef.current !== null) {
+      return;
+    }
+    syncTimerRef.current = window.setTimeout(() => {
+      syncTimerRef.current = null;
+      if (syncInFlightRef.current) {
+        syncPendingRef.current = true;
+        return;
+      }
+      const run = async () => {
+        syncInFlightRef.current = true;
+        try {
+          const snap = await services.repository.loadAll();
+          setData(snap);
+          const tz = resolveTimezone(snap.preferences.timeZone ?? getDefaultTimezone());
+          setActiveDayClockKey(getDateKeyInTimezone(new Date(), tz));
+        } catch {
+          // Keep current state safely; next focus/visibility event will retry
+        } finally {
+          syncInFlightRef.current = false;
+          if (syncPendingRef.current) {
+            syncPendingRef.current = false;
+            void run();
+          }
+        }
+      };
+      void run();
+    }, 35);
   }, [services]);
 
   const presentXpMutationFeedback = useCallback(
@@ -308,7 +350,7 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
     if (!data) return;
     let cancelled = false;
 
-    const checkAndReconcileBoundary = async () => {
+    const checkAndReconcileBoundary = async (forceReloadFromDb = false) => {
       const nowDayKey = getDateKeyInTimezone(new Date(), configuredTimeZone);
       if (nowDayKey !== activeDayClockKey) {
         setActiveDayClockKey(nowDayKey);
@@ -330,22 +372,27 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
             tone: 'success',
           });
         }
+        return;
+      }
+      // Fallback & post-suspension guarantee: always reload authoritative IndexedDB state on resume
+      if (forceReloadFromDb && !cancelled) {
+        scheduleAuthoritativeSyncRefresh();
       }
     };
 
     const msUntilMidnight = getMsUntilNextLocalMidnight(new Date(), configuredTimeZone);
     const delayMs = Math.min(Math.max(1000, msUntilMidnight + 1200), 21_600_000);
     const timer = window.setTimeout(() => {
-      void checkAndReconcileBoundary();
+      void checkAndReconcileBoundary(true);
     }, delayMs);
 
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        void checkAndReconcileBoundary();
+        void checkAndReconcileBoundary(true);
       }
     };
     const handleFocus = () => {
-      void checkAndReconcileBoundary();
+      void checkAndReconcileBoundary(true);
     };
 
     document.addEventListener('visibilitychange', handleVisibility);
@@ -357,7 +404,21 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('focus', handleFocus);
     };
-  }, [data, configuredTimeZone, activeDayClockKey, services, pushToast]);
+  }, [data, configuredTimeZone, activeDayClockKey, services, pushToast, scheduleAuthoritativeSyncRefresh]);
+
+  // Cross-tab BroadcastChannel invalidation subscription (StrictMode-safe; zero BroadcastChannel logic in UI)
+  useEffect(() => {
+    const unsubscribe = services.xpSync.subscribe(() => {
+      scheduleAuthoritativeSyncRefresh();
+    });
+    return () => {
+      unsubscribe();
+      if (syncTimerRef.current !== null) {
+        window.clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+      }
+    };
+  }, [services, scheduleAuthoritativeSyncRefresh]);
 
   // Apply theme & accent tokens to documentElement
   useEffect(() => {
@@ -859,6 +920,12 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
   const loadSampleData = useCallback(async () => {
     const snap = await services.repository.seedStarterSampleData();
     setData(snap);
+    const tz = resolveTimezone(snap.preferences.timeZone ?? getDefaultTimezone());
+    services.xpSync.publish({
+      eventType: 'XP_LEDGER_CHANGED',
+      affectedDayId: getDateKeyInTimezone(new Date(), tz),
+      ledgerRevision: snap.xpMeta?.updatedAt ?? new Date().toISOString(),
+    });
     pushToast({
       title: 'Starter sample data loaded',
       description: 'You can clear or edit any item anytime.',
@@ -872,6 +939,11 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
       const reconciled = await services.xpService.reconcileSessions();
       setActiveDayClockKey(reconciled.activeDayId);
       setData(reconciled.snapshot);
+      services.xpSync.publish({
+        eventType: 'XP_LEDGER_CHANGED',
+        affectedDayId: reconciled.activeDayId,
+        ledgerRevision: reconciled.snapshot.xpMeta?.updatedAt ?? new Date().toISOString(),
+      });
       pushToast({ title: 'Backup imported successfully', tone: 'success' });
     },
     [services, pushToast],
@@ -882,6 +954,11 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
     const reconciled = await services.xpService.reconcileSessions();
     setActiveDayClockKey(reconciled.activeDayId);
     setData(reconciled.snapshot);
+    services.xpSync.publish({
+      eventType: 'XP_LEDGER_CHANGED',
+      affectedDayId: reconciled.activeDayId,
+      ledgerRevision: reconciled.snapshot.xpMeta?.updatedAt ?? new Date().toISOString(),
+    });
     pushToast({ title: 'All local data cleared', tone: 'info' });
   }, [services, pushToast]);
 

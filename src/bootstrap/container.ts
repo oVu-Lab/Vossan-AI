@@ -10,6 +10,7 @@ import { HttpGeminiProvider } from '../infrastructure/ai/httpGeminiProvider';
 import { DexieMeridianRepository } from '../infrastructure/db/dexieRepository';
 import { WebPlatformCapabilityService } from '../infrastructure/platform/webPlatformAdapter';
 import { LocalOnlySyncEngine, LocalSocialAdapter } from '../infrastructure/social/localSocialAdapter';
+import { BroadcastChannelXPSyncService } from '../infrastructure/sync/xpSyncService';
 import { DisabledAdProvider } from '../infrastructure/ads/adConfig';
 
 let singleton: AppServices | null = null;
@@ -17,7 +18,8 @@ let singleton: AppServices | null = null;
 export function getAppContainer(): AppServices {
   if (!singleton) {
     const repository = new DexieMeridianRepository();
-    const xpService = new XPService(repository);
+    const xpSync = new BroadcastChannelXPSyncService();
+    const xpService = new XPService(repository, { syncService: xpSync });
     const aiProvider = new HttpGeminiProvider();
     const routingStore = new DexieLocalRoutingStore();
     const localRouter = new LocalAIRoutingService({ store: routingStore });
@@ -31,9 +33,19 @@ export function getAppContainer(): AppServices {
     const social = new LocalSocialAdapter();
     const sync = new LocalOnlySyncEngine();
     const ads = new DisabledAdProvider();
+
+    if (typeof window !== 'undefined') {
+      const cleanup = () => {
+        xpSync.dispose();
+      };
+      window.addEventListener('pagehide', cleanup, { once: true });
+      window.addEventListener('beforeunload', cleanup, { once: true });
+    }
+
     singleton = {
       repository,
       xpService,
+      xpSync,
       aiService,
       calibrationService,
       personalContextEngine,

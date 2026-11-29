@@ -3,7 +3,8 @@ import { computeAnalyticsRange, getPresetRange } from '../domain/analytics';
 import { estimateInputTokens } from '../domain/aiRouting';
 import { CALIBRATION_PROMPT_VERSION } from '../domain/calibrationPrompt';
 import { CalibrationResultSchema, type CalibrationResult } from '../domain/calibrationSchemas';
-import { addDays, toDateKey } from '../domain/dates';
+import { addDays, getDateKeyInTimezone, getDefaultTimezone, resolveTimezone } from '../domain/dates';
+import { buildDeterministicAIXpContext, formatAIXpContextLines } from '../domain/aiXpContext';
 import { calculateGoalProgress } from '../domain/goals';
 import { calculateHabitStats } from '../domain/habits';
 import { computeXPProgressionSummary } from '../domain/xpLedger';
@@ -88,6 +89,11 @@ const CATEGORY_SIGNAL_RULES: readonly CategoryPatterns[] = [
     basePriority: 66,
   },
   {
+    category: 'experience',
+    keywords: /\b(xp|experience|level|levels|pending|committed|settled|settlement|day close|standing|milestone|milestones|streak|streaks|achievement|achievements|daily feedback|feedback|check-?in|progress)\b/i,
+    basePriority: 80,
+  },
+  {
     category: 'challenges_achievements',
     keywords: /\b(challenge|challenges|achievement|achievements|badge|badges|xp|level|shield|reward)\b/i,
     basePriority: 58,
@@ -150,7 +156,8 @@ export class PersonalContextEngine {
     snapshot: AppDataSnapshot,
     request: Omit<PersonalContextRequest, 'snapshot'>,
   ): PersonalContextSelectionResult {
-    const today = request.todayKey ?? toDateKey();
+    const configuredTz = resolveTimezone(snapshot.preferences.timeZone ?? getDefaultTimezone());
+    const today = request.todayKey ?? getDateKeyInTimezone(new Date(), configuredTz);
     const tokenBudget = Math.max(
       120,
       request.budget?.maxContextTokens ?? APP_CONFIG.ai.contextEngine.defaultMaxContextTokens,
@@ -240,11 +247,24 @@ export class PersonalContextEngine {
       categoryScores.set('goals', Math.max(categoryScores.get('goals') ?? 0, 74));
       categoryScores.set('habits', Math.max(categoryScores.get('habits') ?? 0, 74));
       categoryScores.set('plans', Math.max(categoryScores.get('plans') ?? 0, 75));
+      categoryScores.set('experience', Math.max(categoryScores.get('experience') ?? 0, 76));
       if (hasBroadOverviewIntent) {
         categoryScores.set('focus', Math.max(categoryScores.get('focus') ?? 0, 58));
         categoryScores.set('analytics', Math.max(categoryScores.get('analytics') ?? 0, 60));
       }
     }
+
+    // Build deterministic XP context once from authoritative ledger data
+    const xpContext = buildDeterministicAIXpContext({
+      ledger: snapshot.xpLedger,
+      daySessions: snapshot.daySessions,
+      habits: snapshot.habits,
+      habitLogs: snapshot.habitLogs,
+      userAchievements: snapshot.userAchievements,
+      activeDayId: today,
+      timeZone: snapshot.preferences.timeZone,
+      fallbackProfileXp: snapshot.profile.xp,
+    });
 
     // Build candidate sections respecting user privacy toggles strictly
     const candidates: CandidateSection[] = [];
@@ -257,6 +277,19 @@ export class PersonalContextEngine {
     // 2. Calibration Reuse & Epistemic Boundaries (Always included when present)
     if (calibrationReference.available && calSession) {
       candidates.push(this.buildCalibrationSection(calSession, calDraft));
+    }
+
+    // 2b. Authoritative Experience (XP) Context (Included when relevant or in daily feedback/overview)
+    if (categoryScores.has('experience')) {
+      const formattedXp = formatAIXpContextLines(xpContext);
+      candidates.push({
+        category: 'experience',
+        score: categoryScores.get('experience')!,
+        required: false,
+        fullText: formattedXp.fullText,
+        compactText: formattedXp.compactText,
+        recordCount: xpContext.recentRewardActivity.length,
+      });
     }
 
     // 3. Goals & Milestones
@@ -428,6 +461,7 @@ export class PersonalContextEngine {
       tokenBudget,
       calibrationReference,
       recordCounts,
+      xpContext,
       summary,
     };
   }

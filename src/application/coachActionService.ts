@@ -17,7 +17,7 @@ import {
   type CoachActionItem,
   type CoachActionType,
 } from '../domain/coachActionSchemas';
-import { toDateKey } from '../domain/dates';
+import { getDateKeyInTimezone, getDefaultTimezone, resolveTimezone, toDateKey } from '../domain/dates';
 import type {
   CoachActionProposalRecord,
   Goal,
@@ -144,8 +144,9 @@ export class CoachActionService {
     }
 
     params.onPhaseChange?.('selecting_context');
-    const todayKey = params.todayKey ?? toDateKey();
     const snapshot = await this.repository.loadAll();
+    const configuredTz = resolveTimezone(snapshot.preferences.timeZone ?? getDefaultTimezone());
+    const todayKey = params.todayKey ?? getDateKeyInTimezone(new Date(this.nowProvider()), configuredTz);
 
     const turnsWithLatest: AIChatTurn[] =
       params.historyTurns.length > 0 &&

@@ -48,6 +48,7 @@ import type {
   XPMutationOutcome,
   XPMutationResult,
   XPServicePort,
+  XPSyncServicePort,
 } from './ports';
 
 export interface XPServiceOptions {
@@ -55,17 +56,40 @@ export interface XPServiceOptions {
   nowProvider?: () => Date;
   /** Optional hook executed between Phase 1 ('closing') and Phase 2 ('closed') to test crash recovery */
   onBeforePhase2Commit?: (dayId: string, closingRunId: string) => Promise<void> | void;
+  /** Optional cross-tab invalidation publisher (BroadcastChannel adapter) */
+  syncService?: XPSyncServicePort;
+}
+
+/**
+ * Optional cross-tab Web Lock coordination helper for two-phase day settlement.
+ * IndexedDB atomic transactions remain the authoritative serialization boundary;
+ * this lock simply reduces redundant concurrent Phase 1/2 work when supported.
+ */
+async function withOptionalCrossTabLock<T>(lockName: string, fn: () => Promise<T>): Promise<T> {
+  const nav = typeof navigator !== 'undefined' ? navigator : undefined;
+  const locks = (nav as { locks?: { request?: <R>(name: string, cb: () => Promise<R>) => Promise<R> } } | undefined)
+    ?.locks;
+  if (locks && typeof locks.request === 'function') {
+    try {
+      return await locks.request(lockName, fn);
+    } catch {
+      // Fall back cleanly if Web Locks are unavailable or restricted in the context
+    }
+  }
+  return fn();
 }
 
 export class XPService implements XPServicePort {
   private readonly repo: XPLedgerRepositoryPort;
   private readonly options: XPServiceOptions;
+  private readonly syncService?: XPSyncServicePort;
   /** In-process FIFO async queue layered over atomic IndexedDB transactions */
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(repo: XPLedgerRepositoryPort, options: XPServiceOptions = {}) {
     this.repo = repo;
     this.options = options;
+    this.syncService = options.syncService;
   }
 
   private now(explicitNow?: Date): Date {
@@ -245,6 +269,29 @@ export class XPService implements XPServicePort {
       fallbackProfileXp: snapshot.profile.xp,
     });
 
+    // Publish lightweight invalidation notification strictly AFTER committed IndexedDB tx
+    if (this.syncService) {
+      const affectedDayId = txResult.reward?.sessionDayId ?? activeDayId;
+      const ledgerRevision = txResult.reward?.updatedAt ?? nowDate.toISOString();
+      if (txResult.outcome === 'pending_created' || txResult.outcome === 'pending_reactivated') {
+        this.syncService.publish({
+          eventType: 'XP_REWARD_ACTIVATED',
+          affectedDayId,
+          entityId: txResult.reward?.sourceEntityId,
+          rewardId: txResult.reward?.id,
+          ledgerRevision,
+        });
+      } else if (txResult.outcome === 'pending_reversed') {
+        this.syncService.publish({
+          eventType: 'XP_REWARD_REVERSED',
+          affectedDayId,
+          entityId: txResult.reward?.sourceEntityId,
+          rewardId: txResult.reward?.id,
+          ledgerRevision,
+        });
+      }
+    }
+
     return {
       outcome: txResult.outcome,
       xpDelta: txResult.xpDelta,
@@ -354,6 +401,15 @@ export class XPService implements XPServicePort {
         fallbackProfileXp: snapshot.profile.xp,
       });
 
+      const settledDuringReconcile = closedDays.some((d) => !d.alreadyClosed);
+      if (this.syncService && (settledDuringReconcile || prep.migratedLegacy)) {
+        this.syncService.publish({
+          eventType: 'XP_RECONCILIATION_COMPLETED',
+          affectedDayId: prep.activeDayId,
+          ledgerRevision: snapshot.xpMeta?.updatedAt ?? nowIso,
+        });
+      }
+
       return {
         closedDays,
         recoveredInterruptedDays: prep.interruptedDayIds,
@@ -393,6 +449,12 @@ export class XPService implements XPServicePort {
    *   and marks the day session `status: 'closed'`.
    */
   private async closeDaySessionInternal(dayId: string, nowDate: Date): Promise<DayCloseResult> {
+    return withOptionalCrossTabLock(`meridian-xp-close-${dayId}`, () =>
+      this.executeCloseDaySessionTwoPhase(dayId, nowDate),
+    );
+  }
+
+  private async executeCloseDaySessionTwoPhase(dayId: string, nowDate: Date): Promise<DayCloseResult> {
     const nowIso = nowDate.toISOString();
 
     // PHASE 1: Mark day session as 'closing' (or short-circuit if already 'closed')
@@ -682,6 +744,30 @@ export class XPService implements XPServicePort {
       timeZone: phase1.timeZone,
       fallbackProfileXp: snapshot.profile.xp,
     });
+
+    if (this.syncService && !phase2.alreadyClosed) {
+      const rev = snapshot.xpMeta?.updatedAt ?? nowIso;
+      this.syncService.publish({
+        eventType: 'XP_DAY_SETTLED',
+        affectedDayId: dayId,
+        ledgerRevision: rev,
+      });
+      if (phase2.leveledUp) {
+        this.syncService.publish({
+          eventType: 'XP_LEVEL_CHANGED',
+          affectedDayId: dayId,
+          ledgerRevision: rev,
+        });
+      }
+      if (phase2.achievementsUnlocked.length > 0) {
+        this.syncService.publish({
+          eventType: 'XP_ACHIEVEMENT_UNLOCKED',
+          affectedDayId: dayId,
+          entityId: phase2.achievementsUnlocked[0]?.id,
+          ledgerRevision: rev,
+        });
+      }
+    }
 
     return {
       dayId,

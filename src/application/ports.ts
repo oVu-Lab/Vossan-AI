@@ -6,8 +6,12 @@ import type { AIChatTurn, AICoachRoutingSummary } from '../domain/aiContracts';
 import type { CalibrationResult } from '../domain/calibrationSchemas';
 import type { PlatformCapabilityService } from '../domain/platformContracts';
 import type { SocialService, SyncEngine } from '../domain/socialContracts';
+import type { AIExperienceContext } from '../domain/aiXpContext';
+export type { AIExperienceContext } from '../domain/aiXpContext';
 import type { LevelInfo } from '../domain/gamification';
 import type { StreakMilestoneAward, XPProgressionSummary } from '../domain/xpLedger';
+import type { XPSyncEventMessage, XPSyncServicePort } from '../domain/xpSyncContracts';
+export type { XPSyncEventMessage, XPSyncServicePort } from '../domain/xpSyncContracts';
 import type {
   AchievementDefinition,
   AIConversation,
@@ -235,6 +239,7 @@ export interface CalibrationServicePort {
 export type PersonalContextCategory =
   | 'profile_preferences'
   | 'calibration'
+  | 'experience'
   | 'goals'
   | 'habits'
   | 'plans'
@@ -281,6 +286,7 @@ export interface PersonalContextSelectionResult {
   tokenBudget: number;
   calibrationReference: CalibrationContextReference;
   recordCounts: Partial<Record<PersonalContextCategory, number>>;
+  xpContext?: AIExperienceContext;
   summary: CoachContextSummary;
 }
 
@@ -537,6 +543,7 @@ export interface XPServicePort {
 export interface AppServices {
   repository: MeridianRepository;
   xpService: XPServicePort;
+  xpSync: XPSyncServicePort;
   aiService: AIService;
   calibrationService: CalibrationServicePort;
   personalContextEngine: PersonalContextEnginePort;

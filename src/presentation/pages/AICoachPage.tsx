@@ -38,7 +38,7 @@ import { MOTION_TRANSITIONS, useReducedMotionSafe } from '../design-system/motio
 import { playInterfaceSound } from '../design-system/sound';
 
 const STARTER_PROMPTS = [
-  'Review my recorded habits and tasks today — what is my single best next step?',
+  'Give me my daily feedback — how are my goals, habits, and experience progressing today?',
   'Add a daily 20-minute reading habit in the evening and a plan item to set up my book tonight.',
   'Create a 30-day goal for deep focus mastery with two realistic milestones.',
   'Help me adjust my focus timer settings to 40-minute sessions with 10-minute breaks.',
@@ -47,6 +47,7 @@ const STARTER_PROMPTS = [
 const CATEGORY_LABELS: Record<string, string> = {
   profile_preferences: 'Profile',
   calibration: 'Calibration',
+  experience: 'Experience (XP)',
   goals: 'Goals',
   habits: 'Habits',
   plans: 'Plans',

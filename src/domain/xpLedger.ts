@@ -577,13 +577,28 @@ export function computePendingXp(ledger: XPRewardRecord[]): number {
   return total;
 }
 
+export type ActiveDayDisplayStatus = 'ACTIVE' | 'SETTLING' | 'SETTLED';
+
+export interface UpcomingStreakMilestone {
+  habitId: string;
+  habitName: string;
+  currentCommittedStreak: number;
+  nextTargetDays: number;
+  daysRemaining: number;
+  xpReward: number;
+  label: string;
+}
+
 export interface XPProgressionSummary {
   committedXp: number;
   pendingXp: number;
   displayedXp: number;
   earnedTodayCommittedXp: number;
   earnedTodayPendingXp: number;
+  earnedTodayReversedXp: number;
   earnedTodayTotalXp: number;
+  reversedCountToday: number;
+  committedCountToday: number;
   awaitingCommitmentCount: number;
   pendingRewards: XPRewardRecord[];
   recentCommittedRewards: XPRewardRecord[];
@@ -597,6 +612,7 @@ export interface XPProgressionSummary {
   activeDayId: string;
   timeZone: string;
   activeDaySession: DaySessionRecord | null;
+  activeDayUiStatus: ActiveDayDisplayStatus;
   activeDayClosed: boolean;
   unclosedPastDayIds: string[];
 }
@@ -622,6 +638,9 @@ export function computeXPProgressionSummary(params: {
 
   let earnedTodayCommittedXp = 0;
   let earnedTodayPendingXp = 0;
+  let earnedTodayReversedXp = 0;
+  let reversedCountToday = 0;
+  let committedCountToday = 0;
   const pendingRewards: XPRewardRecord[] = [];
   const committedRewards: XPRewardRecord[] = [];
   const pastPendingDays = new Set<string>();
@@ -642,6 +661,12 @@ export function computeXPProgressionSummary(params: {
         r.sourceType !== 'sample_seed'
       ) {
         earnedTodayCommittedXp += r.xpAmount;
+        committedCountToday += 1;
+      }
+    } else if (r.status === 'reversed' && r.xpAmount > 0) {
+      if (r.sessionDayId === activeDayId) {
+        earnedTodayReversedXp += r.xpAmount;
+        reversedCountToday += 1;
       }
     }
   }
@@ -664,6 +689,12 @@ export function computeXPProgressionSummary(params: {
   const pendingBarPercent = Math.min(100 - permanentLevel.progressPercent, rawPendingBarPercent);
 
   const activeDaySession = daySessions.find((s) => s.dayId === activeDayId) ?? null;
+  const activeDayUiStatus: ActiveDayDisplayStatus =
+    activeDaySession?.status === 'closed'
+      ? 'SETTLED'
+      : activeDaySession?.status === 'closing'
+        ? 'SETTLING'
+        : 'ACTIVE';
 
   return {
     committedXp,
@@ -671,7 +702,10 @@ export function computeXPProgressionSummary(params: {
     displayedXp,
     earnedTodayCommittedXp,
     earnedTodayPendingXp,
+    earnedTodayReversedXp,
     earnedTodayTotalXp: earnedTodayCommittedXp + earnedTodayPendingXp,
+    reversedCountToday,
+    committedCountToday,
     awaitingCommitmentCount: pendingRewards.length,
     pendingRewards,
     recentCommittedRewards: committedRewards.slice(0, 30),
@@ -683,9 +717,66 @@ export function computeXPProgressionSummary(params: {
     activeDayId,
     timeZone: tz,
     activeDaySession,
+    activeDayUiStatus,
     activeDayClosed: activeDaySession?.status === 'closed',
     unclosedPastDayIds: Array.from(pastPendingDays).sort(),
   };
+}
+
+/**
+ * Computes upcoming streak milestones strictly from committed habit completions
+ * so pending completions are never counted as permanent streak progress.
+ */
+export function computeUpcomingStreakMilestones(params: {
+  habits: Habit[];
+  habitLogs: HabitLog[];
+  ledger: XPRewardRecord[];
+  referenceDayId: string;
+}): UpcomingStreakMilestone[] {
+  const uncommittedKeys = getUncommittedKeys(params.ledger);
+  const committedStreakKeys = new Set(
+    params.ledger
+      .filter((r) => r.sourceType === 'streak_milestone' && r.status === 'committed')
+      .map((r) => r.idempotencyKey),
+  );
+
+  const upcoming: UpcomingStreakMilestone[] = [];
+
+  for (const habit of params.habits) {
+    if (habit.archived || habit.paused) continue;
+    const committedLogs = params.habitLogs.filter(
+      (l) =>
+        l.habitId === habit.id &&
+        l.completed &&
+        !uncommittedKeys.has(
+          buildRewardIdempotencyKey('habit_completion', buildHabitRewardEntityKey(l.habitId, l.date)),
+        ),
+    );
+    const stats = calculateHabitStats(habit, committedLogs, params.referenceDayId);
+    const currentCommittedStreak = stats.currentStreak;
+
+    const nextMilestone = STREAK_MILESTONES.find((ms) => {
+      const key = buildRewardIdempotencyKey(
+        'streak_milestone',
+        buildStreakMilestoneEntityKey(habit.id, ms.days),
+      );
+      return !committedStreakKeys.has(key) && ms.days > currentCommittedStreak;
+    });
+
+    if (nextMilestone) {
+      upcoming.push({
+        habitId: habit.id,
+        habitName: habit.name,
+        currentCommittedStreak,
+        nextTargetDays: nextMilestone.days,
+        daysRemaining: Math.max(1, nextMilestone.days - currentCommittedStreak),
+        xpReward: nextMilestone.xpReward,
+        label: nextMilestone.label,
+      });
+    }
+  }
+
+  return upcoming.sort((a, b) => a.daysRemaining - b.daysRemaining || b.currentCommittedStreak - a.currentCommittedStreak);
 }
 
 /* -------------------------------------------------------------------------- */

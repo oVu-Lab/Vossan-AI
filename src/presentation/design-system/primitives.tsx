@@ -182,18 +182,30 @@ export const Dialog: React.FC<DialogProps> = ({
   maxWidthClass = 'max-w-lg',
 }) => {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
   const titleId = useId();
   const reducedMotion = useReducedMotionSafe();
 
   useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     };
     window.addEventListener('keydown', onKeyDown);
-    closeRef.current?.focus();
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    if (!panelRef.current?.contains(document.activeElement)) {
+      closeRef.current?.focus();
+    }
+  }, [open]);
 
   return (
     <AnimatePresence>
@@ -209,10 +221,11 @@ export const Dialog: React.FC<DialogProps> = ({
           aria-modal="true"
           aria-labelledby={titleId}
           onClick={(e) => {
-            if (e.target === e.currentTarget) onClose();
+            if (e.target === e.currentTarget) onCloseRef.current();
           }}
         >
           <motion.div
+            ref={panelRef}
             variants={reducedMotion ? undefined : DIALOG_VARIANTS}
             initial={reducedMotion ? undefined : 'hidden'}
             animate={reducedMotion ? undefined : 'visible'}
