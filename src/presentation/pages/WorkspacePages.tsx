@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import React, { useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Award,
   Bell,
@@ -8,14 +8,11 @@ import {
   Download,
   Globe,
   Info,
-  Layers,
   Lock,
   Moon,
   Palette,
-  RefreshCw,
   Shield,
   Sliders,
-  Sparkles,
   Sun,
   Trash2,
   Upload,
@@ -49,8 +46,8 @@ import {
   TextArea,
 } from '../design-system/primitives';
 import { ChamferPanel, DualXpGauge } from '../design-system/hud';
-import { OrbitalSignalSigil, SigilPreviewControl } from '../design-system/OrbitalSignalSigil';
-import { mapLevelToSigilTier, ORBITAL_SIGIL_SPECS, type SigilTier } from '../design-system/orbitalSigilSpec';
+import { OrbitalSignalSigil } from '../design-system/OrbitalSignalSigil';
+import { mapLevelToSigilTier, ORBITAL_SIGIL_SPECS } from '../design-system/orbitalSigilSpec';
 import { playInterfaceSound, useSoundSettings } from '../design-system/sound';
 
 const FOCUS_AREA_OPTIONS = [
@@ -76,28 +73,19 @@ const PALETTE_SWATCHES: Array<{ id: AccentPalette; label: string; color: string;
 /* -------------------------------------------------------------------------- */
 export const ProfilePage: React.FC = () => {
   const { data, levelInfo, xpSummary, ascensionTriggerId, services, updateProfile, pushToast } = useApp();
-  const location = useLocation();
   const [displayName, setDisplayName] = useState(data?.profile.displayName ?? '');
   const [bio, setBio] = useState(data?.profile.bio ?? '');
   const [focusAreas, setFocusAreas] = useState<string[]>(data?.profile.focusAreas ?? []);
   const [saving, setSaving] = useState(false);
-  const [previewTier, setPreviewTier] = useState<SigilTier | null>(null);
 
   const syncStatus = useMemo(() => services.sync.getStatus(), [services]);
-
-  // Ephemeral preview resets to LIVE on route navigation
-  useEffect(() => {
-    setPreviewTier(null);
-  }, [location.pathname]);
 
   if (!data) {
     return <SkeletonBlock className="h-64" />;
   }
 
   const liveSigil = mapLevelToSigilTier(levelInfo.level);
-  const activeTier: SigilTier = previewTier ?? liveSigil.tier;
-  const activeSubTier: 0 | 1 = previewTier !== null ? 0 : liveSigil.subTier;
-  const activeSpec = ORBITAL_SIGIL_SPECS[activeTier];
+  const liveSpec = ORBITAL_SIGIL_SPECS[liveSigil.tier];
 
   const unlockedAchievements = ACHIEVEMENT_CATALOG.filter((a) =>
     data.userAchievements.some((u) => u.id === a.id),
@@ -134,24 +122,21 @@ export const ProfilePage: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
         {/* Identity Summary Card with 96px Hero Profile Level Crest */}
-        <ChamferPanel chamfer="lg" brackets accentTop className={`sigil-tier-${activeTier} p-5 flex flex-col justify-between gap-4`}>
+        <ChamferPanel chamfer="lg" brackets accentTop className={`sigil-tier-${liveSigil.tier} p-5 flex flex-col justify-between gap-4`}>
           <div className="flex flex-col items-center text-center gap-2.5">
             <OrbitalSignalSigil
               size={96}
-              tier={activeTier}
-              subTier={activeSubTier}
+              tier={liveSigil.tier}
+              subTier={liveSigil.subTier}
               progressPercent={levelInfo.progressPercent}
               ascensionTriggerId={ascensionTriggerId}
-              isPreview={previewTier !== null}
             />
             <div className="min-w-0 w-full">
               <h2 className="font-display text-lg font-bold tracking-tight text-[var(--ink-primary)] truncate">
                 {data.profile.displayName}
               </h2>
               <p className="font-mono text-[11px] uppercase tracking-[0.12em] mt-0.5 text-[var(--sigil-primary)]">
-                {previewTier !== null
-                  ? `Preview ${activeSpec.code} · ${activeSpec.meridianRanks[0]} (${activeSpec.totemName})`
-                  : `Level ${String(levelInfo.level).padStart(2, '0')} · ${levelInfo.title} · ${activeSpec.code}`}
+                Level {String(levelInfo.level).padStart(2, '0')} · {levelInfo.title} · {liveSpec.code}
               </p>
               {equippedBadge && (
                 <p className="text-xs font-medium text-[var(--highlight-primary)] mt-1 inline-flex items-center gap-1.5">
@@ -160,12 +145,6 @@ export const ProfilePage: React.FC = () => {
                 </p>
               )}
             </div>
-            <SigilPreviewControl
-              liveTier={liveSigil.tier}
-              previewTier={previewTier}
-              onChange={setPreviewTier}
-              className="mt-1 justify-center"
-            />
           </div>
 
           <div className="space-y-2">
@@ -309,7 +288,7 @@ export const ProfilePage: React.FC = () => {
 /* Screen 27: Settings                                                        */
 /* -------------------------------------------------------------------------- */
 export const SettingsPage: React.FC = () => {
-  const { data, levelInfo, xpSummary, services, setTheme, setAccent, updatePreferences, pushToast } = useApp();
+  const { data, levelInfo, xpSummary, setTheme, setAccent, updatePreferences, pushToast } = useApp();
   const { soundEnabled, toggleSound } = useSoundSettings();
   const [notifStatus, setNotifStatus] = useState<string>(() =>
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
@@ -617,60 +596,40 @@ export const SettingsPage: React.FC = () => {
         </div>
       </ChamferPanel>
 
-      {/* Quick Links & Coaching Voice */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <ChamferPanel chamfer="md" className="p-5 space-y-4">
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <Sliders className="w-5 h-5 text-[var(--accent-primary)] mt-0.5 shrink-0" />
-              <div>
-                <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
-                  AI Provider &amp; Setup
-                </h3>
-                <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-                  Automatic model routing · Server-side key protection
-                </p>
-              </div>
+      {/* AI Provider & Coaching Voice */}
+      <ChamferPanel chamfer="md" className="p-5 space-y-4">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <Sliders className="w-5 h-5 text-[var(--accent-primary)] mt-0.5 shrink-0" />
+            <div>
+              <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
+                AI Provider &amp; Setup
+              </h3>
+              <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
+                Automatic model routing · Local-first BYOK key configuration
+              </p>
             </div>
-            <Link to="/ai-setup">
-              <Button variant="secondary" size="sm">
-                AI Setup
-              </Button>
-            </Link>
           </div>
-          <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <span className="text-xs text-[var(--ink-secondary)]">Coaching Voice</span>
-            <SegmentedTabs
-              ariaLabel="Coaching voice"
-              active={data.preferences.coachingTone}
-              onChange={(tone) => updatePreferences({ coachingTone: tone })}
-              items={[
-                { id: 'direct', label: 'Direct' },
-                { id: 'warm', label: 'Warm' },
-                { id: 'analytical', label: 'Analytical' },
-              ]}
-            />
-          </div>
-        </ChamferPanel>
-
-        <ChamferPanel chamfer="md" className="p-5 flex items-center justify-between gap-4">
-          <div>
-            <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
-              Developer Ad-Slot Preview
-            </h3>
-            <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-              Ads are disabled globally (`ADS_ENABLED = {String(services.ads.enabled)}`). Preview reserved placeholder geometry.
-            </p>
-          </div>
-          <input
-            type="checkbox"
-            aria-label="Toggle developer ad-slot preview"
-            checked={data.preferences.developerAdPreview}
-            onChange={(e) => updatePreferences({ developerAdPreview: e.target.checked })}
-            className="w-4 h-4 accent-[var(--accent-primary)] shrink-0 cursor-pointer"
+          <Link to="/ai-setup">
+            <Button variant="secondary" size="sm">
+              AI Setup
+            </Button>
+          </Link>
+        </div>
+        <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <span className="text-xs text-[var(--ink-secondary)]">Coaching Voice</span>
+          <SegmentedTabs
+            ariaLabel="Coaching voice"
+            active={data.preferences.coachingTone}
+            onChange={(tone) => updatePreferences({ coachingTone: tone })}
+            items={[
+              { id: 'direct', label: 'Direct' },
+              { id: 'warm', label: 'Warm' },
+              { id: 'analytical', label: 'Analytical' },
+            ]}
           />
-        </ChamferPanel>
-      </div>
+        </div>
+      </ChamferPanel>
 
       <PermissionExplainerDialog
         open={notifExplainerOpen}
@@ -686,10 +645,10 @@ export const SettingsPage: React.FC = () => {
 };
 
 /* -------------------------------------------------------------------------- */
-/* Screen 28: Data Management (Export, Import, Sample Data, Reset)            */
+/* Screen 28: Data Management (Export, Import, Reset)                         */
 /* -------------------------------------------------------------------------- */
 export const DataManagementPage: React.FC = () => {
-  const { data, loadSampleData, importSnapshot, clearAIHistory, resetAllData, pushToast } = useApp();
+  const { data, importSnapshot, clearAIHistory, resetAllData, pushToast } = useApp();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [importPreview, setImportPreview] = useState<ImportPreviewSummary | null>(null);
@@ -912,44 +871,26 @@ export const DataManagementPage: React.FC = () => {
         </ChamferPanel>
       )}
 
-      {/* Sample Data & Reset Controls */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <ChamferPanel chamfer="md" className="p-6 space-y-3">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-[var(--highlight-primary)]" />
-            <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
-              Starter Sample Data
-            </h2>
-          </div>
-          <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-            Explore Meridian&apos;s heatmaps, goal milestones, workout logs, and trend charts immediately with a clearly labeled multi-week sample dataset.
-          </p>
-          <Button variant="secondary" onClick={loadSampleData}>
-            <RefreshCw className="w-4 h-4" />
-            Load Starter Sample Data
+      {/* Deletion Controls */}
+      <ChamferPanel chamfer="md" className="p-6 space-y-4 border-l-2 border-l-[var(--state-danger)]">
+        <div className="flex items-center gap-2 text-[var(--state-danger)]">
+          <Trash2 className="w-5 h-5" />
+          <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
+            Deletion Controls
+          </h2>
+        </div>
+        <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
+          Remove AI chat threads or wipe all local IndexedDB tables permanently. Consider exporting a JSON backup first.
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <Button variant="secondary" size="sm" onClick={() => setConfirmClearAI(true)}>
+            Clear AI Chat History
           </Button>
-        </ChamferPanel>
-
-        <ChamferPanel chamfer="md" className="p-6 space-y-4 border-l-2 border-l-[var(--state-danger)]">
-          <div className="flex items-center gap-2 text-[var(--state-danger)]">
-            <Trash2 className="w-5 h-5" />
-            <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
-              Deletion Controls
-            </h2>
-          </div>
-          <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-            Remove AI chat threads or wipe all local IndexedDB tables permanently. Consider exporting a JSON backup first.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <Button variant="secondary" size="sm" onClick={() => setConfirmClearAI(true)}>
-              Clear AI Chat History
-            </Button>
-            <Button variant="danger" size="sm" onClick={() => setConfirmResetAll(true)}>
-              Reset All Local Data
-            </Button>
-          </div>
-        </ChamferPanel>
-      </div>
+          <Button variant="danger" size="sm" onClick={() => setConfirmResetAll(true)}>
+            Reset All Local Data
+          </Button>
+        </div>
+      </ChamferPanel>
 
       {/* Accessible Confirmation Dialogs */}
       <Dialog
@@ -1048,14 +989,6 @@ export const AboutPage: React.FC = () => {
     ];
   }, [services]);
 
-  const layers = [
-    { id: 'L0', name: 'Domain Layer', desc: 'Pure TypeScript rules: streaks, goal progress, XP curves, Zod schemas, contracts.' },
-    { id: 'L1', name: 'Application Layer', desc: 'Use-case orchestration: AIService, controlled context builders, backup portability.' },
-    { id: 'L2', name: 'Infrastructure Layer', desc: 'Dexie IndexedDB repository, HTTP/SSE Gemini adapter, web platform & local social adapters.' },
-    { id: 'L3', name: 'Presentation Layer', desc: 'Command-deck design system, accessible components, and 30 responsive screens.' },
-    { id: 'L4', name: 'Bootstrap Layer', desc: 'Composition root wiring concrete L2 adapters into L1 ports once.' },
-  ];
-
   return (
     <div className="space-y-5">
       <PageHeader
@@ -1064,64 +997,34 @@ export const AboutPage: React.FC = () => {
         subtitle={`${APP_CONFIG.tagline} — A free-to-use, local-first personal growth operating system designed for clarity and long-term consistency.`}
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <ChamferPanel chamfer="lg" accentTop className="p-6 space-y-3.5">
-          <div className="flex items-center gap-2 text-[var(--accent-primary)]">
-            <Info className="w-5 h-5" />
-            <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
-              Product Philosophy
-            </h2>
-          </div>
-          <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-            Meridian brings daily planning, habit streaks, long-horizon goals, focus sessions, sustainable movement, mindful nutrition, communication rehearsal, and guided breathing into one cohesive workspace.
-          </p>
-          <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-            Every feature is free to use without paywalls, dark patterns, manipulative notifications, or judgmental body/appearance scoring.
-          </p>
-          <div className="pt-2 flex flex-wrap gap-3">
-            <Link to="/privacy">
-              <Button variant="secondary" size="sm">
-                <Shield className="w-4 h-4" />
-                Privacy Architecture
-              </Button>
-            </Link>
-            <Link to="/ai-setup">
-              <Button variant="secondary" size="sm">
-                <Sliders className="w-4 h-4" />
-                AI Diagnostics
-              </Button>
-            </Link>
-          </div>
-        </ChamferPanel>
-
-        <ChamferPanel chamfer="lg" className="p-6 space-y-3">
-          <div className="flex items-center gap-2 text-[var(--accent-primary)]">
-            <Layers className="w-5 h-5" />
-            <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
-              Layered DSM Architecture
-            </h2>
-          </div>
-          <p className="text-xs text-[var(--ink-muted)]">
-            Strictly acyclic dependencies enforced by automated architecture checks (`dependency-cruiser`).
-          </p>
-          <ol className="space-y-2 pt-1">
-            {layers.map((layer) => (
-              <li
-                key={layer.id}
-                className="flex items-start gap-3 p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]"
-              >
-                <span className="font-mono text-xs font-semibold text-[var(--accent-strong)] dark:text-[var(--accent-primary)] shrink-0 mt-0.5">
-                  {layer.id}
-                </span>
-                <div>
-                  <p className="text-xs font-semibold text-[var(--ink-primary)]">{layer.name}</p>
-                  <p className="text-xs text-[var(--ink-secondary)] mt-0.5">{layer.desc}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </ChamferPanel>
-      </div>
+      <ChamferPanel chamfer="lg" accentTop className="p-6 space-y-3.5">
+        <div className="flex items-center gap-2 text-[var(--accent-primary)]">
+          <Info className="w-5 h-5" />
+          <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
+            Product Philosophy
+          </h2>
+        </div>
+        <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
+          Meridian brings daily planning, habit streaks, long-horizon goals, focus sessions, sustainable movement, mindful nutrition, communication rehearsal, and guided breathing into one cohesive workspace.
+        </p>
+        <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
+          Every feature is free to use without paywalls, dark patterns, manipulative notifications, or judgmental body/appearance scoring.
+        </p>
+        <div className="pt-2 flex flex-wrap gap-3">
+          <Link to="/privacy">
+            <Button variant="secondary" size="sm">
+              <Shield className="w-4 h-4" />
+              Privacy Architecture
+            </Button>
+          </Link>
+          <Link to="/ai-setup">
+            <Button variant="secondary" size="sm">
+              <Sliders className="w-4 h-4" />
+              AI Setup
+            </Button>
+          </Link>
+        </div>
+      </ChamferPanel>
 
       {/* Honest Platform Capability Disclosure */}
       <ChamferPanel chamfer="lg" className="p-6">

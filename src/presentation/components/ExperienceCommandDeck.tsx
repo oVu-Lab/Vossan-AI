@@ -27,11 +27,10 @@ import {
 } from '../../domain/xpLedger';
 import { useApp } from '../context/AppContext';
 import { ChamferPanel, DualXpGauge, HexBadge } from '../design-system/hud';
-import { OrbitalSignalSigil, SigilPreviewControl } from '../design-system/OrbitalSignalSigil';
+import { OrbitalSignalSigil } from '../design-system/OrbitalSignalSigil';
 import {
   mapLevelToSigilTier,
   ORBITAL_SIGIL_SPECS,
-  type SigilTier,
 } from '../design-system/orbitalSigilSpec';
 import { Button, Dialog, SectionHeader, SegmentedTabs } from '../design-system/primitives';
 
@@ -109,15 +108,7 @@ function getSourceCategoryShort(sourceType: RewardSourceType): string {
   return XP_SOURCE_CATALOG[sourceType]?.displayName ?? sourceType;
 }
 
-export interface ExperienceCommandDeckProps {
-  previewTier: SigilTier | null;
-  onChangePreviewTier: (tier: SigilTier | null) => void;
-}
-
-export const ExperienceCommandDeck: React.FC<ExperienceCommandDeckProps> = ({
-  previewTier,
-  onChangePreviewTier,
-}) => {
+export const ExperienceCommandDeck: React.FC = () => {
   const { data, levelInfo, xpSummary, closeActiveDay, ascensionTriggerId } = useApp();
   const navigate = useNavigate();
 
@@ -128,9 +119,7 @@ export const ExperienceCommandDeck: React.FC<ExperienceCommandDeckProps> = ({
   const [settlementHistoryOpen, setSettlementHistoryOpen] = useState(false);
 
   const liveSigil = mapLevelToSigilTier(levelInfo.level);
-  const activeTier: SigilTier = previewTier ?? liveSigil.tier;
-  const activeSubTier: 0 | 1 = previewTier !== null ? 0 : liveSigil.subTier;
-  const activeSpec = ORBITAL_SIGIL_SPECS[activeTier];
+  const liveSpec = ORBITAL_SIGIL_SPECS[liveSigil.tier];
 
   const effectiveDayStatus: ActiveDayDisplayStatus = closingDay
     ? 'SETTLING'
@@ -238,48 +227,35 @@ export const ExperienceCommandDeck: React.FC<ExperienceCommandDeckProps> = ({
           chamfer="lg"
           brackets
           accentTop
-          className={`sigil-tier-${activeTier} lg:col-span-8 p-4 sm:p-5 flex flex-col justify-between gap-4`}
+          className={`sigil-tier-${liveSigil.tier} lg:col-span-8 p-4 sm:p-5 flex flex-col justify-between gap-4`}
           data-testid="command-deck-zone-standing"
         >
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-            <div className="flex items-center gap-3.5 min-w-0">
-              <OrbitalSignalSigil
-                size={96}
-                tier={activeTier}
-                subTier={activeSubTier}
-                progressPercent={levelInfo.progressPercent}
-                ascensionTriggerId={ascensionTriggerId}
-                isPreview={previewTier !== null}
-              />
-              <div className="min-w-0">
-                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--sigil-primary)] truncate">
-                  {previewTier !== null
-                    ? `Preview · ${activeSpec.code} (${activeSpec.levelRange})`
-                    : `Zone 1 · Permanent Standing · ${activeSpec.code}`}
-                </p>
-                <div className="flex flex-wrap items-baseline gap-2 mt-0.5">
-                  <h2
-                    className="font-display text-2xl sm:text-3xl font-bold text-[var(--ink-primary)] tracking-tight"
-                    data-testid="vault-permanent-level"
-                  >
-                    LV {String(levelInfo.level).padStart(2, '0')}
-                  </h2>
-                  <span className="font-display text-base sm:text-lg font-semibold text-[var(--ink-secondary)] truncate">
-                    {previewTier !== null ? activeSpec.meridianRanks[0] : levelInfo.title}
-                  </span>
-                </div>
-                <p className="font-mono text-[11px] text-[var(--ink-muted)] mt-0.5">
-                  {xpRemainingToNextPermanentLevel} permanent XP needed for Level {levelInfo.level + 1}
-                </p>
+          <div className="flex items-center gap-3.5 min-w-0">
+            <OrbitalSignalSigil
+              size={96}
+              tier={liveSigil.tier}
+              subTier={liveSigil.subTier}
+              progressPercent={levelInfo.progressPercent}
+              ascensionTriggerId={ascensionTriggerId}
+            />
+            <div className="min-w-0">
+              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--sigil-primary)] truncate">
+                Zone 1 · Permanent Standing · {liveSpec.code}
+              </p>
+              <div className="flex flex-wrap items-baseline gap-2 mt-0.5">
+                <h2
+                  className="font-display text-2xl sm:text-3xl font-bold text-[var(--ink-primary)] tracking-tight"
+                  data-testid="vault-permanent-level"
+                >
+                  LV {String(levelInfo.level).padStart(2, '0')}
+                </h2>
+                <span className="font-display text-base sm:text-lg font-semibold text-[var(--ink-secondary)] truncate">
+                  {levelInfo.title}
+                </span>
               </div>
-            </div>
-
-            <div className="flex flex-col sm:items-end gap-2 shrink-0">
-              <SigilPreviewControl
-                liveTier={liveSigil.tier}
-                previewTier={previewTier}
-                onChange={onChangePreviewTier}
-              />
+              <p className="font-mono text-[11px] text-[var(--ink-muted)] mt-0.5">
+                {xpRemainingToNextPermanentLevel} permanent XP needed for Level {levelInfo.level + 1}
+              </p>
             </div>
           </div>
 
@@ -348,7 +324,7 @@ export const ExperienceCommandDeck: React.FC<ExperienceCommandDeckProps> = ({
               <span className="text-[var(--ink-secondary)]">
                 Level {levelInfo.level} → Level {levelInfo.level + 1} ({levelInfo.xpIntoLevel} / {levelInfo.xpNeededInLevel} permanent XP)
               </span>
-              {xpSummary.hasProvisionalLevelPreview && previewTier === null && (
+              {xpSummary.hasProvisionalLevelPreview && (
                 <span
                   data-testid="provisional-level-preview"
                   className="text-[11px] uppercase tracking-[0.06em] px-2 py-0.5 border border-dashed border-[var(--highlight-primary)] text-[var(--highlight-primary)]"

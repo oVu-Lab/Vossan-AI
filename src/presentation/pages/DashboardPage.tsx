@@ -68,7 +68,6 @@ export const DashboardPage: React.FC = () => {
     logHabitProgress,
     toggleTask,
     updatePreferences,
-    loadSampleData,
   } = useApp();
   const navigate = useNavigate();
   const [customizeOpen, setCustomizeOpen] = useState(false);
@@ -374,9 +373,6 @@ export const DashboardPage: React.FC = () => {
                   <Button variant="secondary" onClick={() => navigate('/habits')}>
                     <Plus className="w-4 h-4" />
                     Add First Habit
-                  </Button>
-                  <Button variant="ghost" onClick={loadSampleData}>
-                    Load Sample Data
                   </Button>
                 </div>
               ) : (
@@ -1038,11 +1034,10 @@ export const DashboardPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Isolated Future Advertisement Slot (Hidden unless developer preview enabled) */}
+      {/* Isolated Future Advertisement Slot (ADS_ENABLED = false) */}
       <AdSlot
         placementId="dashboard_footer"
         adapter={services.ads}
-        developerPreview={data.preferences.developerAdPreview}
       />
 
       {/* Customize Dashboard Layout Dialog */}

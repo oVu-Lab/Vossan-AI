@@ -89,6 +89,13 @@ const PHASE_STEPS: ReadonlyArray<{
     progress: 74,
   },
   {
+    id: 'switching_model',
+    shortLabel: 'Faster Model',
+    headline: 'Switching to a faster model…',
+    detail: 'Previous model timed out — retrying with a faster Flash Lite model…',
+    progress: 68,
+  },
+  {
     id: 'validating',
     shortLabel: 'Validate',
     headline: 'Validating Proposals',
@@ -148,6 +155,7 @@ export const AICoachPage: React.FC = () => {
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
   const [input, setInput] = useState(navState?.initialPrompt ?? '');
   const [isResponding, setIsResponding] = useState(false);
+  const [streamingText, setStreamingText] = useState('');
   const [turnPhase, setTurnPhase] = useState<CoachTurnPhase | null>(null);
   const [lastError, setLastError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -199,7 +207,7 @@ export const AICoachPage: React.FC = () => {
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [activeMessages.length, isResponding]);
+  }, [activeMessages.length, isResponding, streamingText]);
 
   if (!data) return null;
 
@@ -278,6 +286,7 @@ export const AICoachPage: React.FC = () => {
     const controller = new AbortController();
     abortRef.current = controller;
     setIsResponding(true);
+    setStreamingText('');
     setTurnPhase('selecting_context');
 
     try {
@@ -288,6 +297,16 @@ export const AICoachPage: React.FC = () => {
         userMessage: cleanPrompt,
         historyTurns,
         onPhaseChange: (phase) => setTurnPhase(phase),
+        onResetStream: () => {
+          if (!controller.signal.aborted) {
+            setStreamingText('');
+          }
+        },
+        onDelta: (visibleText) => {
+          if (!controller.signal.aborted) {
+            setStreamingText(visibleText);
+          }
+        },
         signal: controller.signal,
       });
 
@@ -296,7 +315,7 @@ export const AICoachPage: React.FC = () => {
       }
       setLastRouting(result.coachRouting);
 
-      if (result.responseText.trim()) {
+      if (result.responseText.trim() && !controller.signal.aborted) {
         await saveMessage({
           id: assistantMessageId,
           conversationId: convId,
@@ -323,6 +342,7 @@ export const AICoachPage: React.FC = () => {
       }
     } finally {
       setIsResponding(false);
+      setStreamingText('');
       setTurnPhase(null);
       abortRef.current = null;
     }
@@ -868,7 +888,25 @@ export const AICoachPage: React.FC = () => {
                   </article>
                 ))}
 
-                {isResponding && (() => {
+                {isResponding && streamingText.length > 0 && (
+                  <motion.article
+                    initial={reducedMotion ? false : { opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={MOTION_TRANSITIONS.standard}
+                    className="flex flex-col items-start"
+                    data-testid="coach-streaming-message"
+                  >
+                    <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--accent-primary)] mb-1 flex items-center gap-1.5">
+                      <Sparkles className="w-3 h-3" />
+                      Meridian Coach · Streaming
+                    </span>
+                    <div className="max-w-[88%] chamfer-sm px-4 py-3 bg-[var(--surface-canvas)] border border-[var(--accent-primary)]/50 border-l-2 border-l-[var(--accent-primary)] text-[var(--ink-primary)]">
+                      <MarkdownView content={streamingText} />
+                    </div>
+                  </motion.article>
+                )}
+
+                {isResponding && streamingText.length === 0 && (() => {
                   const activePhase = getPhaseMeta(turnPhase);
                   const visibleStages = PHASE_STEPS.slice(0, 4);
                   const activeIndex =

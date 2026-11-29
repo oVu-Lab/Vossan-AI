@@ -204,15 +204,15 @@ export const AnalyticsPage: React.FC = () => {
         <EmptyState
           icon={<Calendar className="w-8 h-8" />}
           title="No recorded entries in this window yet"
-          description="Log a habit check-in, complete a focus session, or load starter sample data in Data Management to explore multi-week trend lines."
+          description="Log a habit check-in or complete a focus session to explore multi-week trend lines."
           action={
             <div className="flex items-center gap-3 flex-wrap justify-center">
               <Link to="/habits">
                 <Button size="sm">Log Today&apos;s Habits</Button>
               </Link>
-              <Link to="/data">
+              <Link to="/focus">
                 <Button variant="secondary" size="sm">
-                  Data Management
+                  Start Focus Session
                 </Button>
               </Link>
             </div>
@@ -398,7 +398,6 @@ export const AnalyticsPage: React.FC = () => {
       <AdSlot
         placementId="analytics_sidebar"
         adapter={services.ads}
-        developerPreview={data.preferences.developerAdPreview}
       />
     </div>
   );

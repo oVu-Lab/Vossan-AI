@@ -568,9 +568,6 @@ class MatrixRepository implements MeridianRepository {
     return null;
   }
   async saveDailyAffirmation(): Promise<void> {}
-  async seedStarterSampleData(): Promise<AppDataSnapshot> {
-    return structuredClone(this.snapshot);
-  }
   async replaceAllData(): Promise<AppDataSnapshot> {
     return structuredClone(this.snapshot);
   }

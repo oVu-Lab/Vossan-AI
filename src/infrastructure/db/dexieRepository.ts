@@ -10,8 +10,6 @@ import { getDateKeyInTimezone, getDefaultTimezone, resolveTimezone, toDateKey } 
 import { calculateLevelInfo } from '../../domain/gamification';
 import {
   buildLegacyMigrationRecords,
-  buildRewardId,
-  buildRewardIdempotencyKey,
   computeCommittedXp,
 } from '../../domain/xpLedger';
 import type {
@@ -42,11 +40,8 @@ import type {
   WellnessEntry,
   WorkoutSession,
   WorkoutTemplate,
-  XPRewardRecord,
-  XPSystemMeta,
 } from '../../domain/types';
 import {
-  buildSampleStarterData,
   createDefaultChallenges,
   createDefaultFocusSettings,
   createDefaultPreferences,
@@ -630,126 +625,6 @@ export class DexieMeridianRepository implements MeridianRepository, XPLedgerRepo
 
   async saveDailyAffirmation(item: DailyAffirmation): Promise<void> {
     await meridianDb.dailyAffirmations.put(item);
-  }
-
-  async seedStarterSampleData(): Promise<AppDataSnapshot> {
-    const prefsSnapshot = await meridianDb.preferences.get('primary');
-    const tz = resolveTimezone(prefsSnapshot?.timeZone ?? getDefaultTimezone());
-    const nowIso = new Date().toISOString();
-    const todayKey = getDateKeyInTimezone(new Date(nowIso), tz);
-    const sample = buildSampleStarterData(todayKey);
-
-    await meridianDb.transaction(
-      'rw',
-      [
-        meridianDb.habits,
-        meridianDb.habitLogs,
-        meridianDb.goals,
-        meridianDb.milestones,
-        meridianDb.tasks,
-        meridianDb.focusSessions,
-        meridianDb.workoutSessions,
-        meridianDb.meals,
-        meridianDb.reflections,
-        meridianDb.calendarEvents,
-        meridianDb.challenges,
-        meridianDb.preferences,
-        meridianDb.profile,
-        meridianDb.xpLedger,
-        meridianDb.xpMeta,
-      ],
-      async () => {
-        await meridianDb.habits.bulkPut(sample.habits);
-        await meridianDb.habitLogs.bulkPut(sample.habitLogs);
-        await meridianDb.goals.bulkPut(sample.goals);
-        await meridianDb.milestones.bulkPut(sample.milestones);
-        await meridianDb.tasks.bulkPut(sample.tasks);
-        await meridianDb.focusSessions.bulkPut(sample.focusSessions);
-        await meridianDb.workoutSessions.bulkPut(sample.workoutSessions);
-        await meridianDb.meals.bulkPut(sample.meals);
-        await meridianDb.reflections.bulkPut(sample.reflections);
-        await meridianDb.calendarEvents.bulkPut(sample.calendarEvents);
-        await meridianDb.challenges.bulkPut(sample.challenges);
-
-        const prefs = (await meridianDb.preferences.get('primary')) ?? createDefaultPreferences();
-        await meridianDb.preferences.put({ ...prefs, usingSampleData: true, updatedAt: nowIso });
-
-        // Record starter sample XP cleanly via the centralized ledger (idempotent, never direct profile.xp)
-        const existingLedger = await meridianDb.xpLedger.toArray();
-        const existingMeta = await meridianDb.xpMeta.get('primary');
-        const seedKey = buildRewardIdempotencyKey('sample_seed', 'starter');
-        const newLedgerRecords: XPRewardRecord[] = [];
-        if (!existingLedger.some((r) => r.idempotencyKey === seedKey)) {
-          newLedgerRecords.push({
-            id: buildRewardId(seedKey),
-            idempotencyKey: seedKey,
-            sourceType: 'sample_seed',
-            sourceEntityId: 'starter',
-            sessionDayId: todayKey,
-            xpAmount: 240,
-            status: 'committed',
-            label: 'Starter sample workspace balance',
-            reversible: false,
-            createdAt: nowIso,
-            updatedAt: nowIso,
-            committedAt: nowIso,
-          });
-        }
-
-        // Add 0-XP committed markers for pre-completed sample records so toggling them cannot double-award XP
-        const reconciliation = buildLegacyMigrationRecords({
-          profileXp: 0,
-          entities: {
-            habits: sample.habits,
-            habitLogs: sample.habitLogs,
-            tasks: sample.tasks,
-            goals: sample.goals,
-            milestones: sample.milestones,
-            challenges: sample.challenges,
-            focusSessions: sample.focusSessions,
-            workoutSessions: sample.workoutSessions,
-            reflections: sample.reflections,
-            socialSessions: [],
-            breathingSessions: [],
-            meals: sample.meals,
-          },
-          userAchievements: [],
-          existingLedger: [...existingLedger, ...newLedgerRecords],
-          existingMeta: existingMeta ?? null,
-          timeZone: tz,
-          nowIso,
-        });
-
-        const toWrite = [...newLedgerRecords, ...reconciliation.newRecords];
-        if (toWrite.length > 0) {
-          await meridianDb.xpLedger.bulkPut(toWrite);
-        }
-
-        const finalLedger = [...existingLedger, ...toWrite];
-        const authoritativeCommittedXp = computeCommittedXp(finalLedger);
-        const currentLevel = calculateLevelInfo(authoritativeCommittedXp).level;
-
-        const prof = (await meridianDb.profile.get('primary')) ?? createDefaultProfile();
-        await meridianDb.profile.put({
-          ...prof,
-          xp: authoritativeCommittedXp,
-          updatedAt: nowIso,
-        });
-
-        const updatedMeta: XPSystemMeta = {
-          id: 'primary',
-          schemaVersion: 5,
-          migratedLegacyXp: existingMeta?.migratedLegacyXp ?? 0,
-          migratedAt: existingMeta?.migratedAt ?? nowIso,
-          lastActiveDayId: todayKey,
-          lastTimeZone: tz,
-          lastCelebratedLevel: Math.max(existingMeta?.lastCelebratedLevel ?? currentLevel, currentLevel),
-          updatedAt: nowIso,
-        };
-        await meridianDb.xpMeta.put(updatedMeta);
-      },
-    );
-    return this.loadAll();
   }
 
   async replaceAllData(snapshot: Partial<AppDataSnapshot>): Promise<AppDataSnapshot> {

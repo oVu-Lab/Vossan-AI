@@ -1,7 +1,5 @@
 import {
   AI_GOVERNANCE_CONFIG,
-  GEMINI_DECISION_API_VERSION,
-  GEMINI_DECISION_MODEL_ID,
   type ResolvedGeminiModelRuntimeConfig,
 } from '../../config/aiGovernanceConfig';
 import {
@@ -21,6 +19,12 @@ import {
   type CustomModelDiscoveryResult,
 } from '../../domain/aiContracts';
 import { estimateInputTokens } from '../../domain/aiRouting';
+import {
+  COACH_DECISION_QUESTIONS,
+  GEMINI_DECISIONS_PATH,
+  buildCoachDecisionRequest,
+  validateAndNormalizeDecisionResponse,
+} from '../../domain/geminiDecisions';
 import { redactSecretsWeb } from '../security/cryptoUtils';
 import { RESOURCE_COST_LIMITS } from '../security/policyRegistry';
 import {
@@ -145,6 +149,16 @@ export function normalizeWorkerProviderError(
       retryable: false,
       errorOrigin: upstreamOrigin,
       upstreamStatus: 404,
+    };
+  }
+  if (/HTTP 400|INVALID_ARGUMENT|invalid_request|prohibited_content|image_safety|content_blocked|\bsafety\b/i.test(raw)) {
+    return {
+      status: 400,
+      code: 'INVALID_INPUT',
+      message: `${providerLabel} rejected the request as invalid.`,
+      retryable: false,
+      errorOrigin: upstreamOrigin,
+      upstreamStatus: 400,
     };
   }
   if (/timeout|timed out|AbortError|504|408/i.test(raw)) {
@@ -484,13 +498,11 @@ export class WorkerAIGateway {
       throw new AIError('UNCONFIGURED', 'Google Gemini is not configured yet.', false);
     }
 
-    const serialized = JSON.stringify({
-      currentMessage: params.request.currentMessage.trim().slice(0, 1_500),
-      compactHistory: (params.request.compactHistory ?? []).slice(-6),
-      contextOverview: params.request.contextOverview,
-      hasAttachment: Boolean(params.request.hasAttachment),
+    const { payload, serializedInput } = buildCoachDecisionRequest(params.request);
+    const estimatedInputTokens = estimateInputTokens({
+      systemInstruction: JSON.stringify(COACH_DECISION_QUESTIONS),
+      prompt: serializedInput,
     });
-    const estimatedInputTokens = estimateInputTokens({ prompt: serialized });
 
     const resv = await doJson<{
       ok: boolean;
@@ -509,17 +521,14 @@ export class WorkerAIGateway {
     const timer = setTimeout(() => controller.abort(), resv.timeoutMs ?? 4_000);
     const start = Date.now();
     try {
-      const endpoint = `https://generativelanguage.googleapis.com/${GEMINI_DECISION_API_VERSION}/decisions`;
+      const endpoint = `https://generativelanguage.googleapis.com${GEMINI_DECISIONS_PATH}`;
       const res = await this.fetchImpl(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-goog-api-key': params.credentials.geminiApiKey,
         },
-        body: JSON.stringify({
-          model: GEMINI_DECISION_MODEL_ID,
-          input: [{ type: 'text', text: serialized }],
-        }),
+        body: JSON.stringify(payload),
         redirect: 'error',
         signal: controller.signal,
       });
@@ -554,14 +563,15 @@ export class WorkerAIGateway {
         });
       }
 
-      const raw = (await res.json()) as AICoachClassificationResult;
+      const raw = await res.json();
       const latencyMs = Date.now() - start;
+      const normalized = validateAndNormalizeDecisionResponse(raw, estimatedInputTokens, latencyMs);
       await doJson(this.quotaStub, '/quota/reconcile-decision', 'POST', {
         reservationId: resv.reservationId,
-        actualInputTokens: raw.usage?.actualInputTokens,
+        actualInputTokens: normalized.usage.actualInputTokens,
         latencyMs,
       });
-      return { ...raw, latencyMs };
+      return normalized;
     } catch (err) {
       if (err instanceof AIError) throw err;
       const norm = normalizeWorkerProviderError(err, 'gemini', [params.credentials.geminiApiKey]);

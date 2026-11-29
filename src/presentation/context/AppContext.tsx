@@ -140,7 +140,6 @@ export interface AppContextValue {
   ) => Promise<CalibrationApplyResult>;
   refreshDailyAffirmation: (forceRefresh?: boolean) => Promise<DailyAffirmation | null>;
 
-  loadSampleData: () => Promise<void>;
   importSnapshot: (partial: Partial<AppDataSnapshot>) => Promise<void>;
   resetAllData: () => Promise<void>;
 }
@@ -917,22 +916,6 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
     [services],
   );
 
-  const loadSampleData = useCallback(async () => {
-    const snap = await services.repository.seedStarterSampleData();
-    setData(snap);
-    const tz = resolveTimezone(snap.preferences.timeZone ?? getDefaultTimezone());
-    services.xpSync.publish({
-      eventType: 'XP_LEDGER_CHANGED',
-      affectedDayId: getDateKeyInTimezone(new Date(), tz),
-      ledgerRevision: snap.xpMeta?.updatedAt ?? new Date().toISOString(),
-    });
-    pushToast({
-      title: 'Starter sample data loaded',
-      description: 'You can clear or edit any item anytime.',
-      tone: 'info',
-    });
-  }, [services, pushToast]);
-
   const importSnapshot = useCallback(
     async (partial: Partial<AppDataSnapshot>) => {
       await services.repository.replaceAllData(partial);
@@ -1039,7 +1022,6 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
     saveProgressSnapshot,
     applyCalibrationPlan,
     refreshDailyAffirmation,
-    loadSampleData,
     importSnapshot,
     resetAllData,
   };

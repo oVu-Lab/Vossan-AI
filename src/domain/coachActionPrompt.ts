@@ -1,3 +1,4 @@
+import type { CoachIntentCategory, CoachResponseRequirement } from './aiContracts';
 import { CALIBRATION_PROMPT_VERSION } from './calibrationPrompt';
 import { COACH_ACTION_SCHEMA_VERSION, SUPPORTED_COACH_ACTION_TYPES } from './coachActionSchemas';
 import type { CoachingTone } from './types';
@@ -20,20 +21,44 @@ const COACH_TONE_VOICE: Record<CoachingTone, string> = {
   analytical: 'Tone: Structured, precise, and insightful. Connect recorded patterns to clear levers.',
 };
 
+const RESPONSE_STYLE_DIRECTIVES: Record<CoachResponseRequirement, string> = {
+  short_direct: 'Response Format: Keep your reply concise and direct (1–3 crisp sentences unless explaining a proposed action).',
+  conversational: 'Response Format: Use a natural, supportive back-and-forth coaching dialogue.',
+  structured_explanation: 'Response Format: Organize your explanation cleanly with brief headings or scannable bullet points.',
+  detailed_reasoning: 'Response Format: Walk through underlying patterns, tradeoffs, and root causes clearly before recommending next steps.',
+  multi_step_plan: 'Response Format: Present a clear, sequenced multi-step plan with concrete, manageable next actions.',
+};
+
+const INTENT_BEHAVIOR_DIRECTIVES: Partial<Record<CoachIntentCategory, string>> = {
+  emotional_support: 'Coaching Focus: Prioritize calm, empathetic grounding; do not propose unsolicited workspace mutations unless explicitly requested.',
+  goal_planning: 'Coaching Focus: Anchor guidance on realistic milestones, priorities, and target horizons.',
+  habit_assistance: 'Coaching Focus: Focus on sustainable cadence, friction reduction, and realistic consistency.',
+  productivity_assistance: 'Coaching Focus: Focus on realistic time blocks, workload balance, and clear priorities.',
+  fitness_nutrition: 'Coaching Focus: Keep movement and nutrition guidance balanced, sustainable, and non-restrictive.',
+  detailed_analysis: 'Coaching Focus: Synthesize recorded patterns honestly without fabricating missing metrics.',
+  follow_up: 'Coaching Focus: Build directly on the immediately preceding turn without repeating settled context.',
+};
+
 export interface CoachActionSystemPromptParams {
   tone: CoachingTone;
   todayDateKey: string;
   contextBlock: string;
   calibrationPromptVersion?: string;
+  responseStyle?: CoachResponseRequirement;
+  intent?: CoachIntentCategory;
 }
 
 export function buildCoachActionSystemPrompt(params: CoachActionSystemPromptParams): string {
   const calVersion = params.calibrationPromptVersion ?? CALIBRATION_PROMPT_VERSION;
+  const styleDirective = params.responseStyle ? RESPONSE_STYLE_DIRECTIVES[params.responseStyle] : undefined;
+  const intentDirective = params.intent ? INTENT_BEHAVIOR_DIRECTIVES[params.intent] : undefined;
 
   return [
     `You are the Meridian Personal AI Coach (Coach Action Prompt v${COACH_ACTION_PROMPT_VERSION}, Schema v${COACH_ACTION_SCHEMA_VERSION}, Calibration Reference v${calVersion}).`,
     `Today's local date: ${params.todayDateKey}.`,
     COACH_TONE_VOICE[params.tone],
+    ...(styleDirective ? [styleDirective] : []),
+    ...(intentDirective ? [intentDirective] : []),
     '',
     'EPISTEMIC & GROUNDING RULES (MANDATORY):',
     '- Reuse confirmed information from the Personal Context below (including prior Personal Calibration answers). NEVER ask the user to repeat details they already confirmed.',

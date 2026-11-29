@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect } from 'react';
+import React, { Suspense, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { getAppContainer } from './bootstrap/container';
 import { AppProvider, useApp } from './presentation/context/AppContext';
@@ -6,75 +6,112 @@ import { AppShell } from './presentation/layout/AppShell';
 import { DashboardPage } from './presentation/pages/DashboardPage';
 import { AISetupPage, OnboardingPage, WelcomePage } from './presentation/pages/OnboardingPages';
 import { Button, ErrorState, SkeletonBlock } from './presentation/design-system/primitives';
+import { lazyWithRecovery } from './presentation/routing/lazyRoute';
 
 // Route-level code splitting for secondary and chart-heavy modules
-const AICoachPage = lazy(() => import('./presentation/pages/AICoachPage').then((m) => ({ default: m.AICoachPage })));
-const DailyPlannerPage = lazy(() =>
-  import('./presentation/pages/PlannerCalendarPages').then((m) => ({ default: m.DailyPlannerPage })),
+const AICoachPage = lazyWithRecovery(
+  () => import('./presentation/pages/AICoachPage').then((m) => ({ default: m.AICoachPage })),
+  'AICoachPage',
 );
-const CalendarPage = lazy(() =>
-  import('./presentation/pages/PlannerCalendarPages').then((m) => ({ default: m.CalendarPage })),
+const DailyPlannerPage = lazyWithRecovery(
+  () => import('./presentation/pages/PlannerCalendarPages').then((m) => ({ default: m.DailyPlannerPage })),
+  'DailyPlannerPage',
 );
-const HabitsPage = lazy(() => import('./presentation/pages/HabitsPages').then((m) => ({ default: m.HabitsPage })));
-const HabitDetailPage = lazy(() =>
-  import('./presentation/pages/HabitsPages').then((m) => ({ default: m.HabitDetailPage })),
+const CalendarPage = lazyWithRecovery(
+  () => import('./presentation/pages/PlannerCalendarPages').then((m) => ({ default: m.CalendarPage })),
+  'CalendarPage',
 );
-const GoalsPage = lazy(() => import('./presentation/pages/GoalsPages').then((m) => ({ default: m.GoalsPage })));
-const GoalDetailPage = lazy(() =>
-  import('./presentation/pages/GoalsPages').then((m) => ({ default: m.GoalDetailPage })),
+const HabitsPage = lazyWithRecovery(
+  () => import('./presentation/pages/HabitsPages').then((m) => ({ default: m.HabitsPage })),
+  'HabitsPage',
 );
-const WorkoutsDashboardPage = lazy(() =>
-  import('./presentation/pages/WorkoutsPages').then((m) => ({ default: m.WorkoutsDashboardPage })),
+const HabitDetailPage = lazyWithRecovery(
+  () => import('./presentation/pages/HabitsPages').then((m) => ({ default: m.HabitDetailPage })),
+  'HabitDetailPage',
 );
-const WorkoutLibraryPage = lazy(() =>
-  import('./presentation/pages/WorkoutsPages').then((m) => ({ default: m.WorkoutLibraryPage })),
+const GoalsPage = lazyWithRecovery(
+  () => import('./presentation/pages/GoalsPages').then((m) => ({ default: m.GoalsPage })),
+  'GoalsPage',
 );
-const WorkoutSessionPage = lazy(() =>
-  import('./presentation/pages/WorkoutsPages').then((m) => ({ default: m.WorkoutSessionPage })),
+const GoalDetailPage = lazyWithRecovery(
+  () => import('./presentation/pages/GoalsPages').then((m) => ({ default: m.GoalDetailPage })),
+  'GoalDetailPage',
 );
-const NutritionJournalPage = lazy(() =>
-  import('./presentation/pages/NutritionPages').then((m) => ({ default: m.NutritionJournalPage })),
+const WorkoutsDashboardPage = lazyWithRecovery(
+  () => import('./presentation/pages/WorkoutsPages').then((m) => ({ default: m.WorkoutsDashboardPage })),
+  'WorkoutsDashboardPage',
 );
-const FoodScannerPage = lazy(() =>
-  import('./presentation/pages/NutritionPages').then((m) => ({ default: m.FoodScannerPage })),
+const WorkoutLibraryPage = lazyWithRecovery(
+  () => import('./presentation/pages/WorkoutsPages').then((m) => ({ default: m.WorkoutLibraryPage })),
+  'WorkoutLibraryPage',
 );
-const FocusPage = lazy(() => import('./presentation/pages/FocusPage').then((m) => ({ default: m.FocusPage })));
-const SocialPracticePage = lazy(() =>
-  import('./presentation/pages/SocialPracticePage').then((m) => ({ default: m.SocialPracticePage })),
+const WorkoutSessionPage = lazyWithRecovery(
+  () => import('./presentation/pages/WorkoutsPages').then((m) => ({ default: m.WorkoutSessionPage })),
+  'WorkoutSessionPage',
 );
-const WellnessPage = lazy(() =>
-  import('./presentation/pages/WellbeingPages').then((m) => ({ default: m.WellnessPage })),
+const NutritionJournalPage = lazyWithRecovery(
+  () => import('./presentation/pages/NutritionPages').then((m) => ({ default: m.NutritionJournalPage })),
+  'NutritionJournalPage',
 );
-const OutfitFeedbackPage = lazy(() =>
-  import('./presentation/pages/WellbeingPages').then((m) => ({ default: m.OutfitFeedbackPage })),
+const FoodScannerPage = lazyWithRecovery(
+  () => import('./presentation/pages/NutritionPages').then((m) => ({ default: m.FoodScannerPage })),
+  'FoodScannerPage',
 );
-const BreathingPage = lazy(() =>
-  import('./presentation/pages/WellbeingPages').then((m) => ({ default: m.BreathingPage })),
+const FocusPage = lazyWithRecovery(
+  () => import('./presentation/pages/FocusPage').then((m) => ({ default: m.FocusPage })),
+  'FocusPage',
 );
-const ChallengesPage = lazy(() =>
-  import('./presentation/pages/GamificationPages').then((m) => ({ default: m.ChallengesPage })),
+const SocialPracticePage = lazyWithRecovery(
+  () => import('./presentation/pages/SocialPracticePage').then((m) => ({ default: m.SocialPracticePage })),
+  'SocialPracticePage',
 );
-const AchievementsPage = lazy(() =>
-  import('./presentation/pages/GamificationPages').then((m) => ({ default: m.AchievementsPage })),
+const WellnessPage = lazyWithRecovery(
+  () => import('./presentation/pages/WellbeingPages').then((m) => ({ default: m.WellnessPage })),
+  'WellnessPage',
 );
-const AnalyticsPage = lazy(() =>
-  import('./presentation/pages/AnalyticsReportPages').then((m) => ({ default: m.AnalyticsPage })),
+const OutfitFeedbackPage = lazyWithRecovery(
+  () => import('./presentation/pages/WellbeingPages').then((m) => ({ default: m.OutfitFeedbackPage })),
+  'OutfitFeedbackPage',
 );
-const WeeklyReportPage = lazy(() =>
-  import('./presentation/pages/AnalyticsReportPages').then((m) => ({ default: m.WeeklyReportPage })),
+const BreathingPage = lazyWithRecovery(
+  () => import('./presentation/pages/WellbeingPages').then((m) => ({ default: m.BreathingPage })),
+  'BreathingPage',
 );
-const ProfilePage = lazy(() =>
-  import('./presentation/pages/WorkspacePages').then((m) => ({ default: m.ProfilePage })),
+const ChallengesPage = lazyWithRecovery(
+  () => import('./presentation/pages/GamificationPages').then((m) => ({ default: m.ChallengesPage })),
+  'ChallengesPage',
 );
-const SettingsPage = lazy(() =>
-  import('./presentation/pages/WorkspacePages').then((m) => ({ default: m.SettingsPage })),
+const AchievementsPage = lazyWithRecovery(
+  () => import('./presentation/pages/GamificationPages').then((m) => ({ default: m.AchievementsPage })),
+  'AchievementsPage',
 );
-const DataManagementPage = lazy(() =>
-  import('./presentation/pages/WorkspacePages').then((m) => ({ default: m.DataManagementPage })),
+const AnalyticsPage = lazyWithRecovery(
+  () => import('./presentation/pages/AnalyticsReportPages').then((m) => ({ default: m.AnalyticsPage })),
+  'AnalyticsPage',
 );
-const AboutPage = lazy(() => import('./presentation/pages/WorkspacePages').then((m) => ({ default: m.AboutPage })));
-const PrivacyPage = lazy(() =>
-  import('./presentation/pages/WorkspacePages').then((m) => ({ default: m.PrivacyPage })),
+const WeeklyReportPage = lazyWithRecovery(
+  () => import('./presentation/pages/AnalyticsReportPages').then((m) => ({ default: m.WeeklyReportPage })),
+  'WeeklyReportPage',
+);
+const ProfilePage = lazyWithRecovery(
+  () => import('./presentation/pages/WorkspacePages').then((m) => ({ default: m.ProfilePage })),
+  'ProfilePage',
+);
+const SettingsPage = lazyWithRecovery(
+  () => import('./presentation/pages/WorkspacePages').then((m) => ({ default: m.SettingsPage })),
+  'SettingsPage',
+);
+const DataManagementPage = lazyWithRecovery(
+  () => import('./presentation/pages/WorkspacePages').then((m) => ({ default: m.DataManagementPage })),
+  'DataManagementPage',
+);
+const AboutPage = lazyWithRecovery(
+  () => import('./presentation/pages/WorkspacePages').then((m) => ({ default: m.AboutPage })),
+  'AboutPage',
+);
+const PrivacyPage = lazyWithRecovery(
+  () => import('./presentation/pages/WorkspacePages').then((m) => ({ default: m.PrivacyPage })),
+  'PrivacyPage',
 );
 
 class AppErrorBoundary extends React.Component<
@@ -124,23 +161,13 @@ const PageLoader: React.FC = () => (
   </div>
 );
 
-const AutostartHandler: React.FC = () => {
+const FirstLaunchRedirectHandler: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { data, updateProfile } = useApp();
+  const { data } = useApp();
 
   useEffect(() => {
     if (!data) return;
-    const params = new URLSearchParams(location.search);
-    if (params.get('autostart') === '1') {
-      if (!data.profile.onboardingCompleted) {
-        updateProfile({ onboardingCompleted: true }).catch(() => {});
-      }
-      if (location.pathname === '/welcome' || location.pathname === '/onboarding') {
-        navigate('/', { replace: true });
-      }
-      return;
-    }
 
     // Guide true first-launch users (no existing data, not yet calibrated/paused) to onboarding entry
     const isFreshFirstLaunch =
@@ -153,7 +180,7 @@ const AutostartHandler: React.FC = () => {
     if (isFreshFirstLaunch && location.pathname === '/') {
       navigate('/welcome', { replace: true });
     }
-  }, [location.pathname, location.search, data, updateProfile, navigate]);
+  }, [location.pathname, data, navigate]);
 
   return null;
 };
@@ -193,7 +220,7 @@ const RootRouter: React.FC = () => {
 
   return (
     <BrowserRouter>
-      <AutostartHandler />
+      <FirstLaunchRedirectHandler />
       <Suspense fallback={<PageLoader />}>
         <Routes>
           {/* Standalone Entry & Onboarding Flows */}

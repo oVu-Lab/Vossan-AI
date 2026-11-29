@@ -16,7 +16,6 @@ import {
   type SigilTier,
 } from './orbitalSigilSpec';
 import { useReducedMotionSafe } from './motion';
-import { playInterfaceSound } from './sound';
 
 export interface OrbitalSignalSigilProps {
   /** Active tier 1..5 */
@@ -694,93 +693,4 @@ export const OrbitalSignalSigil: React.FC<OrbitalSignalSigilProps> = ({
   );
 };
 
-/* -------------------------------------------------------------------------- */
-/* Ephemeral Tier Preview Switcher (T1 -> T5 -> LIVE, never mutates data)     */
-/* -------------------------------------------------------------------------- */
-export interface SigilPreviewControlProps {
-  liveTier: SigilTier;
-  previewTier: SigilTier | null;
-  onChange: (next: SigilTier | null) => void;
-  className?: string;
-}
 
-export const SigilPreviewControl: React.FC<SigilPreviewControlProps> = ({
-  liveTier,
-  previewTier,
-  onChange,
-  className = '',
-}) => {
-  const cycleNext = () => {
-    playInterfaceSound('toggle');
-    if (previewTier === null) {
-      onChange(1);
-    } else if (previewTier < 5) {
-      onChange((previewTier + 1) as SigilTier);
-    } else {
-      onChange(null);
-    }
-  };
-
-  return (
-    <div
-      className={`inline-flex flex-wrap items-center gap-1 p-1 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] ${className}`}
-      role="group"
-      aria-label="Profile level insignia preview"
-    >
-      <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)] px-1.5">
-        Insignia Preview
-      </span>
-      {SIGIL_TIERS.map((t) => {
-        const selected = previewTier === t;
-        return (
-          <button
-            key={t}
-            type="button"
-            onClick={() => {
-              playInterfaceSound('toggle');
-              onChange(t);
-            }}
-            aria-pressed={selected}
-            className={`sigil-tier-${t} min-h-[26px] px-2 font-mono text-[11px] font-semibold chamfer-xs border transition-colors cursor-pointer`}
-            style={
-              selected
-                ? {
-                    borderColor: 'var(--sigil-primary)',
-                    backgroundColor: 'var(--sigil-track)',
-                    color: 'var(--sigil-primary)',
-                  }
-                : {
-                    borderColor: 'transparent',
-                    color: 'var(--ink-secondary)',
-                  }
-            }
-          >
-            T{t}
-          </button>
-        );
-      })}
-      <button
-        type="button"
-        onClick={() => {
-          playInterfaceSound('toggle');
-          onChange(null);
-        }}
-        aria-pressed={previewTier === null}
-        className={`min-h-[26px] px-2 font-mono text-[11px] font-semibold chamfer-xs border transition-colors cursor-pointer ${
-          previewTier === null
-            ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
-            : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-        }`}
-      >
-        LIVE (T{liveTier})
-      </button>
-      <button
-        type="button"
-        onClick={cycleNext}
-        className="min-h-[26px] px-2 font-mono text-[10px] uppercase tracking-[0.08em] chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-elevated)] text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors cursor-pointer"
-      >
-        Cycle
-      </button>
-    </div>
-  );
-};

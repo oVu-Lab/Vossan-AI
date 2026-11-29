@@ -309,15 +309,6 @@ export const AppShell: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {data?.preferences.usingSampleData && (
-              <Link
-                to="/data"
-                className="hidden md:inline font-mono text-[11px] tracking-[0.06em] uppercase text-[var(--ink-muted)] hover:text-[var(--accent-primary)] whitespace-nowrap mr-1 transition-colors"
-              >
-                Sample Data
-              </Link>
-            )}
-
             <button
               type="button"
               onClick={toggleSound}

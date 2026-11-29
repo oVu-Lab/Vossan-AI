@@ -255,6 +255,7 @@ export class LocalAIRoutingService {
     capabilityId: AICapabilityId;
     complexityOverride?: TaskComplexity;
     preferStrongestVerified?: boolean;
+    preferFasterFallbackTier?: boolean;
     estimatedInputTokens: number;
     requiredCapabilities?: RequiredModelCapabilities;
     excludeModelIds?: ReadonlySet<string>;
@@ -287,7 +288,8 @@ export class LocalAIRoutingService {
         const decision = selectGeminiModelWeighted({
           capabilityId: params.capabilityId,
           complexityOverride: params.complexityOverride,
-          preferStrongestVerified: params.preferStrongestVerified,
+          preferStrongestVerified: params.preferFasterFallbackTier ? false : params.preferStrongestVerified,
+          preferFasterFallbackTier: params.preferFasterFallbackTier,
           estimatedInputTokens: safeTokens,
           requiredCapabilities: params.requiredCapabilities,
           pool: this.pool,
@@ -792,6 +794,7 @@ export class LocalAIRoutingService {
     estimatedInputTokens: number;
     requiredCapabilities?: RequiredModelCapabilities;
     preferStrongestVerifiedOverride?: boolean;
+    preferFasterFallbackTier?: boolean;
     excludeModelIds?: ReadonlySet<string>;
     signal?: AbortSignal;
   }): Promise<{
@@ -819,7 +822,10 @@ export class LocalAIRoutingService {
     const lease = await this.acquireGeminiRoute({
       capabilityId,
       complexityOverride: evaluation.complexity,
-      preferStrongestVerified: params.preferStrongestVerifiedOverride ?? evaluation.preferStrongestVerified,
+      preferStrongestVerified: params.preferFasterFallbackTier
+        ? false
+        : params.preferStrongestVerifiedOverride ?? evaluation.preferStrongestVerified,
+      preferFasterFallbackTier: params.preferFasterFallbackTier,
       estimatedInputTokens: params.estimatedInputTokens,
       requiredCapabilities: params.requiredCapabilities ?? { streaming: true },
       excludeModelIds: params.excludeModelIds,

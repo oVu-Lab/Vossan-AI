@@ -177,6 +177,7 @@ export interface AIStreamRequest {
   capabilityId: AICapabilityId;
   systemInstruction: string;
   messages: AIChatTurn[];
+  jsonMode?: boolean;
   signal?: AbortSignal;
   onDelta: (chunk: string) => void;
   /** Selected locally by LocalAIRoutingService — never set by individual UI features */

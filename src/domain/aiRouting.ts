@@ -10,6 +10,8 @@ import type {
   AIChatTurn,
   AICoachClassificationResult,
   AIErrorCategory,
+  CoachIntentCategory,
+  CoachResponseRequirement,
   AIErrorCode,
   AIImageAttachment,
   LocalModelHealthRecord,
@@ -472,6 +474,8 @@ export function selectGeminiModelWeighted(params: {
   capabilityId: AICapabilityId;
   complexityOverride?: TaskComplexity;
   preferStrongestVerified?: boolean;
+  /** True only during timeout/latency recovery fallback to prefer faster verified Flash Lite models */
+  preferFasterFallbackTier?: boolean;
   estimatedInputTokens: number;
   requiredCapabilities?: RequiredModelCapabilities;
   pool: readonly ResolvedGeminiModelRuntimeConfig[];
@@ -485,6 +489,7 @@ export function selectGeminiModelWeighted(params: {
     capabilityId,
     complexityOverride,
     preferStrongestVerified = false,
+    preferFasterFallbackTier = false,
     estimatedInputTokens,
     requiredCapabilities = {},
     pool,
@@ -557,7 +562,10 @@ export function selectGeminiModelWeighted(params: {
       }
     }
 
-    if (!isModelEligibleForComplexity(model, policy.complexity)) {
+    const allowFasterLiteRecovery =
+      preferFasterFallbackTier && model.modelClass === 'flash_lite' && model.verified;
+
+    if (!allowFasterLiteRecovery && !isModelEligibleForComplexity(model, policy.complexity)) {
       candidates.push({
         model,
         eligible: false,
@@ -675,11 +683,10 @@ export function selectGeminiModelWeighted(params: {
 
   const eligibleCandidates = candidates.filter((c) => c.eligible && c.weight > 0);
 
-  // For Light tasks: if at least one Flash Lite model is eligible, restrict primary weighted
-  // draw to the Flash Lite tier so scarce Flash RPD isn't consumed unnecessarily, keeping
-  // Flash models at the tail of the fallback chain only if all Lite models fail.
+  // For Light tasks or timeout/latency recovery fallback: if at least one Flash Lite model
+  // is eligible, restrict primary draw to the faster Flash Lite tier first.
   let weightedPool = eligibleCandidates;
-  if (policy.complexity === 'light') {
+  if (policy.complexity === 'light' || preferFasterFallbackTier) {
     const eligibleLite = eligibleCandidates.filter((c) => c.model.modelClass === 'flash_lite');
     if (eligibleLite.length > 0) {
       weightedPool = eligibleLite;
@@ -689,7 +696,20 @@ export function selectGeminiModelWeighted(params: {
   if (weightedPool.length > 0) {
     let chosen: EvaluatedModelCandidate;
 
-    if (preferStrongestVerified) {
+    if (preferFasterFallbackTier) {
+      // Deterministic preference for the healthiest, highest-generation verified Flash Lite model
+      const verifiedEligible = weightedPool.filter((c) => c.model.verified);
+      const rankedSource = verifiedEligible.length > 0 ? verifiedEligible : weightedPool;
+      const ranked = [...rankedSource].sort((a, b) => {
+        const aFailures = states[a.model.id]?.health.consecutiveFailures ?? 0;
+        const bFailures = states[b.model.id]?.health.consecutiveFailures ?? 0;
+        if (aFailures !== bFailures) return aFailures - bFailures;
+        if (b.model.generation !== a.model.generation) return b.model.generation - a.model.generation;
+        if (b.model.routingWeight !== a.model.routingWeight) return b.model.routingWeight - a.model.routingWeight;
+        return b.remainingCapacityScore - a.remainingCapacityScore;
+      });
+      chosen = ranked[0];
+    } else if (preferStrongestVerified) {
       const verifiedEligible = weightedPool.filter((c) => c.model.verified);
       const rankedSource = verifiedEligible.length > 0 ? verifiedEligible : weightedPool;
       const ranked = [...rankedSource].sort((a, b) => {
@@ -945,6 +965,8 @@ export interface Decision1CoachRoutingEvaluation {
   preferStrongestVerified: boolean;
   lowConfidenceFallback: boolean;
   overallConfidence: number;
+  intent?: CoachIntentCategory;
+  responseStyle?: CoachResponseRequirement;
   contextPlan: {
     includeHistory: boolean;
     maxHistoryTurns: number;
@@ -988,11 +1010,13 @@ export function evaluateDecision1Classification(
 
   const isLowConfidence =
     !Number.isFinite(overallConfidence) ||
+    intentConf < thresholds.minIntentConfidence ||
     complexityConf < thresholds.minComplexityConfidence ||
     capabilityConf < thresholds.minCapabilityConfidence;
 
   if (isLowConfidence) {
-    // Conservative handling under uncertainty: never aggressively downgrade; preserve full context
+    // Conservative handling under uncertainty: never aggressively downgrade;
+    // preserve core workspace context without triggering excessive cross-thread retrieval.
     const hasElevatedComplexitySignal =
       classification.complexity.level === 'complex' ||
       classification.complexity.score >= 1.15 ||
@@ -1010,10 +1034,10 @@ export function evaluateDecision1Classification(
         maxHistoryTurns: 12,
         includeGoalsAndHabits: true,
         includeMeridianRecords: true,
-        includeAdditionalRetrieval: true,
+        includeAdditionalRetrieval: false,
       },
       rationale:
-        'Decision 1 confidence below threshold; applying conservative model selection and preserving full context.',
+        'Decision 1 confidence below threshold; applying conservative model selection and core context without excessive retrieval.',
     };
   }
 
@@ -1073,11 +1097,14 @@ export function evaluateDecision1Classification(
     category === 'fitness_nutrition' ||
     category === 'detailed_analysis';
 
+  const responseStyleConf = classification.responseRequirement.confidence;
   return {
     complexity,
     preferStrongestVerified,
     lowConfidenceFallback: false,
     overallConfidence,
+    intent: category,
+    ...(responseStyleConf >= thresholds.minIntentConfidence ? { responseStyle: style } : {}),
     contextPlan: {
       includeHistory: true, // Always maintain normal continuity; trim count when history isn't needed
       maxHistoryTurns: includeAdditionalRetrieval ? 16 : includeHistory ? 12 : 4,

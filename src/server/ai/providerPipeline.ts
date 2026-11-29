@@ -2,7 +2,6 @@ import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import {
   AI_GOVERNANCE_CONFIG,
   GEMINI_DECISION_API_VERSION,
-  GEMINI_DECISION_MODEL_ID,
 } from '../../config/aiGovernanceConfig';
 import {
   AIError,
@@ -17,14 +16,17 @@ import {
   type AIImageAttachment,
   type AIResponse,
   type AIUsageMetadata,
-  type CoachComplexityLevel,
-  type CoachIntentCategory,
-  type CoachModelCapabilityTier,
-  type CoachResponseRequirement,
   type CustomDiscoveredModel,
   type CustomModelDiscoveryResult,
 } from '../../domain/aiContracts';
 import { estimateInputTokens } from '../../domain/aiRouting';
+import {
+  COACH_DECISION_QUESTIONS,
+  buildCoachDecisionRequest,
+  validateAndNormalizeDecisionResponse,
+} from '../../domain/geminiDecisions';
+
+export { COACH_DECISION_QUESTIONS, validateAndNormalizeDecisionResponse };
 import { redactSecrets, type ServerAISessionState } from './credentialVault';
 import {
   CustomProviderLimiter,
@@ -436,292 +438,7 @@ function createGeminiDecisionsClient(apiKey: string): DecisionsClientLike {
   }) as unknown as DecisionsClientLike;
 }
 
-const VALID_INTENT_CATEGORIES: ReadonlySet<CoachIntentCategory> = new Set([
-  'general_conversation',
-  'personal_development',
-  'goal_planning',
-  'habit_assistance',
-  'emotional_support',
-  'productivity_assistance',
-  'fitness_nutrition',
-  'follow_up',
-  'detailed_analysis',
-  'other',
-]);
-
-const VALID_RESPONSE_REQUIREMENTS: ReadonlySet<CoachResponseRequirement> = new Set([
-  'short_direct',
-  'conversational',
-  'structured_explanation',
-  'detailed_reasoning',
-  'multi_step_plan',
-]);
-
-const VALID_CAPABILITY_TIERS: ReadonlySet<CoachModelCapabilityTier> = new Set([
-  'lite_sufficient',
-  'flash_preferred',
-  'strong_reasoning',
-]);
-
-export const COACH_DECISION_QUESTIONS = {
-  intent: {
-    type: 'choice',
-    instructions: 'Classify the primary user intent for this Meridian AI Coach message.',
-    criteria: {
-      general_conversation: 'General check-in, casual greeting, or open-ended conversation.',
-      personal_development: 'Personal growth advice, mindset, motivation, or self-reflection guidance.',
-      goal_planning: 'Setting, reviewing, prioritizing, or breaking down personal goals and milestones.',
-      habit_assistance: 'Building, maintaining, troubleshooting, or adjusting daily habits and streaks.',
-      emotional_support: 'Processing stress, frustration, overwhelm, fatigue, or seeking calm encouragement.',
-      productivity_assistance: 'Managing tasks, focus blocks, schedules, time blocking, or daily workload.',
-      fitness_nutrition: 'Questions about workouts, movement, recovery, sleep, or nutrition habits.',
-      follow_up: 'Short follow-up, clarification, or refinement referencing the immediately preceding coach turn.',
-      detailed_analysis: 'Request for deep pattern analysis, multi-factor comparison, or comprehensive strategic planning.',
-      other: 'Anything outside the above coaching categories.',
-    },
-  },
-  complexity: {
-    type: 'score',
-    instructions: 'Rate the reasoning and synthesis complexity required to answer this AI Coach message accurately.',
-    criteria: [
-      'Simple: brief greeting, single-fact clarification, or straightforward quick answer.',
-      'Standard: practical personalized coaching, habit or task guidance, or routine planning.',
-      'Complex: multi-step strategic planning, deep pattern synthesis across records, or nuanced reasoning.',
-    ],
-  },
-  response_style: {
-    type: 'choice',
-    instructions: 'What response format best serves the user message?',
-    criteria: {
-      short_direct: 'Brief, direct 1-3 sentence answer or immediate clarification.',
-      conversational: 'Natural, supportive back-and-forth coaching dialogue.',
-      structured_explanation: 'Organized explanation using clear sections or concise bullet points.',
-      detailed_reasoning: 'Deep analytical reasoning weighing tradeoffs, patterns, and root causes.',
-      multi_step_plan: 'Actionable, sequenced multi-step plan with concrete next actions.',
-    },
-  },
-  capability_tier: {
-    type: 'choice',
-    instructions: 'What minimum Gemini generative model capability tier is required for a high-quality response?',
-    criteria: {
-      lite_sufficient: 'A fast lightweight Flash Lite model is sufficient without sacrificing quality.',
-      flash_preferred: 'A balanced standard Flash model is preferred for nuanced coaching context.',
-      strong_reasoning: 'A stronger Flash reasoning model is required for multi-step analysis or complex tradeoffs.',
-    },
-  },
-  needs_history: {
-    type: 'noul',
-    instructions: 'Does answering this message require previous conversation history from this thread?',
-    criteria: {
-      true_description: 'The message references earlier turns, uses unresolved pronouns, or continues an active thread.',
-      false_description: 'The message is self-contained and understandable without prior chat turns.',
-    },
-  },
-  needs_goals_habits: {
-    type: 'noul',
-    instructions: 'Does answering this message benefit from the user active goals and habits?',
-    criteria: {
-      true_description: 'The user asks about goals, habits, streaks, routines, consistency, or personal priorities.',
-      false_description: 'Active goals and habits are irrelevant to this message.',
-    },
-  },
-  needs_records: {
-    type: 'noul',
-    instructions: 'Does answering this message require reviewing the user recorded tasks, reflections, workouts, or meals?',
-    criteria: {
-      true_description: 'The user asks about today tasks, reflections, energy levels, workouts, nutrition logs, or recent records.',
-      false_description: 'Detailed Meridian activity records are unnecessary for this message.',
-    },
-  },
-  needs_retrieval: {
-    type: 'noul',
-    instructions: 'Does this message require broader multi-week context or additional historical retrieval across records?',
-    criteria: {
-      true_description: 'The user asks for longitudinal trends, multi-week comparisons, or broad historical synthesis.',
-      false_description: 'Recent or current summary context is sufficient.',
-    },
-  },
-} as const;
-
-function isUnitNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
-}
-
-function validateProbabilityMap(raw: unknown, label: string): Record<string, number> {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    throw new AIError('INVALID_RESPONSE', `Malformed Decision 1 probabilities for ${label}.`, true);
-  }
-  const entries = Object.entries(raw as Record<string, unknown>);
-  if (entries.length === 0) {
-    throw new AIError('INVALID_RESPONSE', `Empty Decision 1 probabilities for ${label}.`, true);
-  }
-  const out: Record<string, number> = {};
-  let sum = 0;
-  for (const [k, v] of entries) {
-    if (!isUnitNumber(v)) {
-      throw new AIError('INVALID_RESPONSE', `Invalid Decision 1 probability value for ${label}.${k}.`, true);
-    }
-    out[k] = v;
-    sum += v;
-  }
-  if (sum < 0.95 || sum > 1.05) {
-    throw new AIError('INVALID_RESPONSE', `Decision 1 probabilities for ${label} do not sum to 1.`, true);
-  }
-  return out;
-}
-
-function validateChoiceAnswer<T extends string>(
-  answers: Record<string, unknown>,
-  key: string,
-  allowed: ReadonlySet<T>,
-): { choice: T; confidence: number; probabilities: Record<string, number> } {
-  const ans = answers[key] as Record<string, unknown> | undefined;
-  if (!ans || typeof ans !== 'object' || ans.type !== 'choice') {
-    throw new AIError('INVALID_RESPONSE', `Decision 1 missing valid choice answer for ${key}.`, true);
-  }
-  if (typeof ans.choice !== 'string' || !allowed.has(ans.choice as T)) {
-    throw new AIError('INVALID_RESPONSE', `Decision 1 returned unrecognized choice "${String(ans.choice)}" for ${key}.`, true);
-  }
-  if (!isUnitNumber(ans.confidence)) {
-    throw new AIError('INVALID_RESPONSE', `Decision 1 returned invalid confidence for ${key}.`, true);
-  }
-  const probabilities = validateProbabilityMap(ans.probabilities, key);
-  return {
-    choice: ans.choice as T,
-    confidence: ans.confidence,
-    probabilities,
-  };
-}
-
-function validateScoreAnswer(
-  answers: Record<string, unknown>,
-  key: string,
-  maxIndex: number,
-): { level: CoachComplexityLevel; score: number; confidence: number; probabilities: Record<string, number> } {
-  const ans = answers[key] as Record<string, unknown> | undefined;
-  if (!ans || typeof ans !== 'object' || ans.type !== 'score') {
-    throw new AIError('INVALID_RESPONSE', `Decision 1 missing valid score answer for ${key}.`, true);
-  }
-  if (typeof ans.score !== 'number' || !Number.isFinite(ans.score) || ans.score < 0 || ans.score > maxIndex) {
-    throw new AIError('INVALID_RESPONSE', `Decision 1 returned out-of-range score for ${key}.`, true);
-  }
-  if (!isUnitNumber(ans.confidence)) {
-    throw new AIError('INVALID_RESPONSE', `Decision 1 returned invalid confidence for ${key}.`, true);
-  }
-  const probabilities = validateProbabilityMap(ans.probabilities, key);
-  const topIndex = Object.entries(probabilities).sort(([, a], [, b]) => b - a)[0]?.[0];
-
-  let level: CoachComplexityLevel = 'standard';
-  if (ans.score < 0.65 || (topIndex === '0' && ans.score <= 0.75)) {
-    level = 'simple';
-  } else if (ans.score >= 1.45 || (topIndex === '2' && ans.score >= 1.25)) {
-    level = 'complex';
-  }
-
-  return {
-    level,
-    score: ans.score,
-    confidence: ans.confidence,
-    probabilities,
-  };
-}
-
-function validateNoulAnswer(
-  answers: Record<string, unknown>,
-  key: string,
-): { value: boolean; probability: number; confidence: number } {
-  const ans = answers[key] as Record<string, unknown> | undefined;
-  if (!ans || typeof ans !== 'object' || ans.type !== 'noul') {
-    throw new AIError('INVALID_RESPONSE', `Decision 1 missing valid noul answer for ${key}.`, true);
-  }
-  if (!isUnitNumber(ans.noul) || !isUnitNumber(ans.confidence)) {
-    throw new AIError('INVALID_RESPONSE', `Decision 1 returned invalid probability/confidence for ${key}.`, true);
-  }
-  return {
-    value: ans.noul >= 0.5,
-    probability: ans.noul,
-    confidence: ans.confidence,
-  };
-}
-
-export function validateAndNormalizeDecisionResponse(
-  rawResult: unknown,
-  estimatedInputTokens: number,
-  latencyMs: number,
-): AICoachClassificationResult {
-  if (!rawResult || typeof rawResult !== 'object') {
-    throw new AIError('INVALID_RESPONSE', 'Decision 1 returned an empty response.', true);
-  }
-
-  const record = rawResult as {
-    answers?: Record<string, unknown>;
-    prompt_feedback?: unknown;
-    usageMetadata?: { promptTokenCount?: number };
-    usage?: { total_input_tokens?: number };
-  };
-
-  if (!record.answers || typeof record.answers !== 'object' || Array.isArray(record.answers)) {
-    throw new AIError(
-      'INVALID_RESPONSE',
-      'Decision 1 did not return classification answers.',
-      true,
-    );
-  }
-
-  const answers = record.answers;
-  const intent = validateChoiceAnswer(answers, 'intent', VALID_INTENT_CATEGORIES);
-  const complexity = validateScoreAnswer(answers, 'complexity', 2);
-  const responseStyle = validateChoiceAnswer(answers, 'response_style', VALID_RESPONSE_REQUIREMENTS);
-  const capabilityTier = validateChoiceAnswer(answers, 'capability_tier', VALID_CAPABILITY_TIERS);
-  const needsHistory = validateNoulAnswer(answers, 'needs_history');
-  const needsGoalsAndHabits = validateNoulAnswer(answers, 'needs_goals_habits');
-  const needsMeridianRecords = validateNoulAnswer(answers, 'needs_records');
-  const needsAdditionalRetrieval = validateNoulAnswer(answers, 'needs_retrieval');
-
-  const actualInputTokensRaw =
-    record.usageMetadata?.promptTokenCount ?? record.usage?.total_input_tokens;
-  const actualInputTokens =
-    typeof actualInputTokensRaw === 'number' && Number.isFinite(actualInputTokensRaw) && actualInputTokensRaw >= 0
-      ? actualInputTokensRaw
-      : undefined;
-
-  return {
-    modelId: GEMINI_DECISION_MODEL_ID,
-    latencyMs: Math.max(0, Math.round(latencyMs)),
-    intent: {
-      category: intent.choice,
-      confidence: intent.confidence,
-      probabilities: intent.probabilities,
-    },
-    complexity: {
-      level: complexity.level,
-      score: complexity.score,
-      confidence: complexity.confidence,
-      probabilities: complexity.probabilities,
-    },
-    responseRequirement: {
-      style: responseStyle.choice,
-      confidence: responseStyle.confidence,
-      probabilities: responseStyle.probabilities,
-    },
-    modelCapability: {
-      tier: capabilityTier.choice,
-      confidence: capabilityTier.confidence,
-      probabilities: capabilityTier.probabilities,
-    },
-    contextRequirements: {
-      needsHistory,
-      needsGoalsAndHabits,
-      needsMeridianRecords,
-      needsAdditionalRetrieval,
-    },
-    usage: {
-      estimatedInputTokens,
-      actualInputTokens,
-      totalOutputTokens: 0,
-    },
-  };
-}
+// Shared official Decisions API questions and strict validator live in `src/domain/geminiDecisions.ts`.
 
 function inferCustomModelCapabilities(raw: Record<string, unknown>, id: string): CustomDiscoveredModel {
   const lowerId = id.toLowerCase();
@@ -832,17 +549,7 @@ export class ServerAIProviderPipeline {
       );
     }
 
-    const compactPayload = {
-      currentMessage: params.request.currentMessage.trim().slice(0, 1_500),
-      compactHistory: (params.request.compactHistory ?? []).slice(-6).map((t) => ({
-        role: t.role,
-        summary: t.summary.slice(0, 200),
-      })),
-      contextOverview: params.request.contextOverview,
-      hasAttachment: Boolean(params.request.hasAttachment),
-    };
-
-    const serializedInput = JSON.stringify(compactPayload);
+    const { payload, serializedInput } = buildCoachDecisionRequest(params.request);
     const estimatedTokens = estimateInputTokens({
       systemInstruction: JSON.stringify(COACH_DECISION_QUESTIONS),
       prompt: serializedInput,
@@ -865,20 +572,7 @@ export class ServerAIProviderPipeline {
 
     try {
       const decisionsAi = this.createDecisionsClientFn(params.geminiApiKey);
-      const apiPromise = decisionsAi.decisions.create({
-        model: GEMINI_DECISION_MODEL_ID,
-        input: [
-          {
-            type: 'text',
-            text: `Classify this Meridian AI Coach turn.\n`,
-          },
-          {
-            type: 'text',
-            text: serializedInput,
-          },
-        ],
-        questions: COACH_DECISION_QUESTIONS,
-      });
+      const apiPromise = decisionsAi.decisions.create(payload as unknown as Record<string, unknown>);
 
       const timeoutPromise = new Promise<never>((_resolve, reject) => {
         timer = setTimeout(() => {

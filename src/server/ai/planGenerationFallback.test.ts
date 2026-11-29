@@ -309,7 +309,6 @@ class InMemoryPlanRepository implements MeridianRepository {
   async deleteChallenge() {}
   async unlockAchievements() {}
   async upsertProgressSnapshot() {}
-  async seedStarterSampleData() { return this.loadAll(); }
   async replaceAllData() { return this.loadAll(); }
   async resetAllData() { return this.loadAll(); }
 }

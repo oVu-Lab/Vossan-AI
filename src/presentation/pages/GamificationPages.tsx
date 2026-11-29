@@ -1,5 +1,4 @@
-import React, { useEffect, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import React, { useState } from 'react';
 import { Award, CheckCircle2, Flame, Lock, Plus, Trash2, Trophy } from 'lucide-react';
 import { toDateKey } from '../../domain/dates';
 import {
@@ -25,13 +24,6 @@ import {
   TextArea,
 } from '../design-system/primitives';
 import { ChamferPanel, HexBadge, SegmentedGauge } from '../design-system/hud';
-import { OrbitalSignalSigil } from '../design-system/OrbitalSignalSigil';
-import {
-  mapLevelToSigilTier,
-  ORBITAL_SIGIL_SPECS,
-  SIGIL_TIERS,
-  type SigilTier,
-} from '../design-system/orbitalSigilSpec';
 import { playInterfaceSound } from '../design-system/sound';
 
 /* -------------------------------------------------------------------------- */
@@ -194,7 +186,6 @@ export const ChallengesPage: React.FC = () => {
       <AdSlot
         placementId="challenges_banner"
         adapter={services.ads}
-        developerPreview={data.preferences.developerAdPreview}
       />
 
       <Dialog open={modalOpen} onClose={() => setModalOpen(false)} title="Create Custom Challenge">
@@ -246,21 +237,9 @@ export const AchievementsPage: React.FC = () => {
     updateProfile,
     pushToast,
   } = useApp();
-  const location = useLocation();
   const [catFilter, setCatFilter] = useState('all');
-  const [previewTier, setPreviewTier] = useState<SigilTier | null>(null);
-
-  // Ephemeral preview strictly resets to LIVE on route navigation
-  useEffect(() => {
-    setPreviewTier(null);
-  }, [location.pathname]);
 
   if (!data) return null;
-
-  const liveSigil = mapLevelToSigilTier(levelInfo.level);
-  const activeTier: SigilTier = previewTier ?? liveSigil.tier;
-  const activeSubTier: 0 | 1 = previewTier !== null ? 0 : liveSigil.subTier;
-  const activeSpec = ORBITAL_SIGIL_SPECS[activeTier];
 
   const unlockedMap = new Map(data.userAchievements.map((u) => [u.id, u.unlockedAt]));
   // Palettes unlock strictly on permanent committed level & permanently unlocked achievements
@@ -283,158 +262,7 @@ export const AchievementsPage: React.FC = () => {
       />
 
       {/* 4-Zone Experience Command Deck */}
-      <ExperienceCommandDeck
-        previewTier={previewTier}
-        onChangePreviewTier={setPreviewTier}
-      />
-
-      {/* Profile Level Insignia Showcase (144px Close-Up + All Sizes + 5-Tier Side-by-Side Comparison) */}
-      <ChamferPanel
-        chamfer="md"
-        className="p-4 sm:p-5 space-y-4"
-        data-testid="insignia-showcase"
-      >
-        <SectionHeader
-          title="Meridian Level Insignia Vault"
-          subtitle="Inspect all five progression tiers side by side at full motion fidelity—independent of current level. Hover T4 to engage compass bearing lock."
-        />
-
-        <div className="grid lg:grid-cols-12 gap-4 items-stretch">
-          {/* 144px Close-Up Inspection Stage + Multi-Size Scale Strip */}
-          <div
-            className={`sigil-tier-${activeTier} lg:col-span-5 p-4 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] flex flex-col justify-between gap-3`}
-            data-testid="insignia-closeup-stage"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                Close-Up Inspection ({activeSpec.code} · {activeSpec.levelRange})
-              </span>
-              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--sigil-primary)] font-semibold">
-                {activeSpec.theme.family}
-              </span>
-            </div>
-
-            <div className="flex flex-wrap sm:flex-nowrap items-center justify-around gap-4 py-1">
-              <div className="flex flex-col items-center gap-1.5">
-                <OrbitalSignalSigil
-                  size={144}
-                  tier={activeTier}
-                  subTier={activeSubTier}
-                  progressPercent={levelInfo.progressPercent}
-                  isPreview
-                />
-                <span className="font-mono text-[10px] text-[var(--sigil-primary)] font-semibold">
-                  144px Close-Up
-                </span>
-              </div>
-
-              <div className="flex flex-row sm:flex-col items-center justify-center gap-3">
-                <div className="flex items-center gap-2.5">
-                  <OrbitalSignalSigil
-                    size={64}
-                    tier={activeTier}
-                    subTier={activeSubTier}
-                    progressPercent={levelInfo.progressPercent}
-                    isPreview
-                  />
-                  <span className="font-mono text-[10px] text-[var(--ink-muted)] w-14">64px Card</span>
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <div className="w-16 flex justify-center">
-                    <OrbitalSignalSigil
-                      size={32}
-                      tier={activeTier}
-                      subTier={activeSubTier}
-                      progressPercent={levelInfo.progressPercent}
-                      isPreview
-                    />
-                  </div>
-                  <span className="font-mono text-[10px] text-[var(--ink-muted)] w-14">32px Mini</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-2.5 border-t border-[var(--border-subtle)] space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-display text-xs font-semibold text-[var(--ink-primary)] truncate">
-                  {activeSpec.totemName} · {activeSpec.meridianRanks.join(' / ')}
-                </p>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {[activeSpec.theme.primary, activeSpec.theme.bright, activeSpec.theme.pip, activeSpec.theme.deep].map(
-                    (hex, idx) => (
-                      <span
-                        key={`${activeTier}-${idx}`}
-                        title={hex}
-                        className="w-3 h-3 chamfer-xs border border-white/15"
-                        style={{ backgroundColor: hex }}
-                      />
-                    ),
-                  )}
-                </div>
-              </div>
-              <p className="font-mono text-[10px] text-[var(--ink-muted)] leading-relaxed">
-                Motion: {activeSpec.motion.summary}
-              </p>
-            </div>
-          </div>
-
-          {/* 5-Tier Side-by-Side Comparison Grid */}
-          <div
-            className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-5 gap-2.5"
-            data-testid="insignia-five-tier-grid"
-          >
-            {SIGIL_TIERS.map((t) => {
-              const spec = ORBITAL_SIGIL_SPECS[t];
-              const isSelected = activeTier === t;
-              const isLive = liveSigil.tier === t;
-              return (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => {
-                    playInterfaceSound('toggle');
-                    setPreviewTier(t);
-                  }}
-                  aria-pressed={isSelected}
-                  data-testid={`insignia-card-t${t}`}
-                  className={`sigil-tier-${t} p-2.5 chamfer-sm border text-center flex flex-col items-center justify-between gap-2 transition-colors cursor-pointer bg-[var(--surface-canvas)]`}
-                  style={{
-                    borderColor: isSelected ? 'var(--sigil-primary)' : 'var(--border-subtle)',
-                    backgroundColor: isSelected ? 'var(--sigil-track)' : 'var(--surface-canvas)',
-                  }}
-                >
-                  <div className="w-full flex items-center justify-between text-[9px] font-mono uppercase tracking-[0.1em]">
-                    <span className="font-semibold text-[var(--sigil-primary)]">{spec.code}</span>
-                    <span className="text-[var(--ink-muted)]">{spec.levelRange}</span>
-                  </div>
-                  <div className="py-1">
-                    <OrbitalSignalSigil
-                      size={96}
-                      tier={t}
-                      progressPercent={isLive ? levelInfo.progressPercent : 72}
-                      isPreview
-                    />
-                  </div>
-                  <div className="min-w-0 w-full space-y-0.5">
-                    <p className="font-display text-[11px] font-semibold text-[var(--ink-primary)] truncate">
-                      {spec.meridianRanks[0]}
-                    </p>
-                    <p className="text-[10px] text-[var(--ink-muted)] truncate">{spec.totemName}</p>
-                    <div className="flex items-center justify-center pt-1">
-                      <OrbitalSignalSigil
-                        size={32}
-                        tier={t}
-                        progressPercent={isLive ? levelInfo.progressPercent : 72}
-                        isPreview
-                      />
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </ChamferPanel>
+      <ExperienceCommandDeck />
 
       {/* Unlockable Signal Palettes */}
       <ChamferPanel chamfer="md" className="p-6 space-y-4">

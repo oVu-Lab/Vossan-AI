@@ -1,7 +1,5 @@
 import {
   AI_GOVERNANCE_CONFIG,
-  GEMINI_DECISION_API_VERSION,
-  GEMINI_DECISION_MODEL_ID,
   GEMINI_DECISION_MODEL_CONFIG,
   resolveGeminiModelPoolRuntime,
 } from '../../config/aiGovernanceConfig';
@@ -25,6 +23,17 @@ import {
   type CustomDiscoveredModel,
   type CustomModelDiscoveryResult,
 } from '../../domain/aiContracts';
+import { estimateInputTokens } from '../../domain/aiRouting';
+import {
+  COACH_DECISION_QUESTIONS,
+  GEMINI_DECISIONS_PATH,
+  buildCoachDecisionRequest,
+  parseGeminiDecisionsResponse,
+  validateAndNormalizeDecisionResponse,
+  validateGeminiDecisionsRequest,
+  type GeminiDecisionsApiRequest,
+  type GeminiDecisionsApiResponse,
+} from '../../domain/geminiDecisions';
 
 /**
  * L2 Infrastructure Adapter: Direct Browser-to-Provider AI (Free Local-First BYOK Path).
@@ -166,6 +175,15 @@ function normalizeDirectProviderError(
       false,
       undefined,
       { upstreamStatus: 404, errorOrigin: origin, requestId },
+    );
+  }
+  if (/HTTP 400|INVALID_ARGUMENT|invalid_request|prohibited_content|image_safety|content_blocked|\bsafety\b/i.test(raw)) {
+    return new AIError(
+      'INVALID_INPUT',
+      `${label} rejected the request as invalid: ${raw.slice(0, 220)}`,
+      false,
+      undefined,
+      { upstreamStatus: 400, errorOrigin: origin, requestId },
     );
   }
   if (/Failed to fetch|NetworkError|CORS|TypeError/i.test(raw)) {
@@ -592,7 +610,19 @@ export class DirectBrowserAIProvider implements AIProvider {
     };
   }
 
-  async classifyCoachTurn(request: AICoachClassificationRequest): Promise<AICoachClassificationResult> {
+  /**
+   * Direct browser-to-Google Gemini Decisions API (`POST /v1beta/decisions`).
+   * Validates `model`, `input`, and non-empty `questions` locally before network transmission,
+   * authenticates via `x-goog-api-key` header only, and parses typed `answers`,
+   * `probabilities`, `confidence`, `legend`, and `usage`.
+   */
+  async evaluateDecisions(
+    request: GeminiDecisionsApiRequest,
+    options?: { signal?: AbortSignal; timeoutMs?: number },
+  ): Promise<GeminiDecisionsApiResponse> {
+    // Validate locally BEFORE checking credentials or making any network request
+    const validated = validateGeminiDecisionsRequest(request);
+
     const cfg = this.readLocalConfig();
     if (cfg.provider === 'custom') {
       throw new AIError('CAPABILITY_UNSUPPORTED', 'Decision 1 classification applies only to Google Gemini.', false);
@@ -600,45 +630,52 @@ export class DirectBrowserAIProvider implements AIProvider {
     if (!cfg.geminiApiKey) {
       throw new AIError('UNCONFIGURED', 'Google Gemini API key is not configured locally.', false);
     }
+    if (options?.signal?.aborted) {
+      throw new AIError('CANCELLED', 'Decision evaluation cancelled.', false, undefined, { errorOrigin: 'client' });
+    }
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), GEMINI_DECISION_MODEL_CONFIG.timeoutMs);
+    const timeoutMs = options?.timeoutMs ?? GEMINI_DECISION_MODEL_CONFIG.timeoutMs;
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     const onAbort = () => controller.abort();
-    request.signal?.addEventListener('abort', onAbort, { once: true });
+    options?.signal?.addEventListener('abort', onAbort, { once: true });
 
-    const serialized = JSON.stringify({
-      currentMessage: request.currentMessage.trim().slice(0, 1_500),
-      compactHistory: (request.compactHistory ?? []).slice(-6),
-      contextOverview: request.contextOverview,
-      hasAttachment: Boolean(request.hasAttachment),
-    });
-
-    const start = Date.now();
     try {
-      const endpoint = `https://generativelanguage.googleapis.com/${GEMINI_DECISION_API_VERSION}/decisions`;
+      const endpoint = `https://generativelanguage.googleapis.com${GEMINI_DECISIONS_PATH}`;
       const res = await this.fetchImpl(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-goog-api-key': cfg.geminiApiKey,
         },
-        body: JSON.stringify({
-          model: GEMINI_DECISION_MODEL_ID,
-          input: [{ type: 'text', text: serialized }],
-        }),
+        body: JSON.stringify(validated),
         signal: controller.signal,
       });
 
       if (!res.ok) {
         const text = await res.text().catch(() => '');
+        if (res.status === 429) {
+          const daily = isDailyQuotaText(text);
+          throw new AIError(
+            daily ? 'QUOTA_EXHAUSTED' : 'RATE_LIMITED',
+            daily ? 'Gemini Decision 1 daily quota has been reached.' : 'Gemini Decision 1 rate limit reached.',
+            !daily,
+            parseRetryAfterMs(res.headers.get('retry-after')),
+            { upstreamStatus: 429, errorOrigin: 'gemini_upstream' },
+          );
+        }
         throw normalizeDirectProviderError(new Error(`HTTP ${res.status}: ${text}`), 'gemini', [cfg.geminiApiKey]);
       }
 
-      const raw = (await res.json()) as AICoachClassificationResult;
-      return { ...raw, latencyMs: Date.now() - start };
+      const rawJson = await res.json().catch(() => {
+        throw new AIError('INVALID_RESPONSE', 'Decisions API returned non-JSON response.', true, undefined, {
+          errorOrigin: 'gemini_upstream',
+        });
+      });
+      return parseGeminiDecisionsResponse(rawJson, validated.questions);
     } catch (err) {
       if (isAbortError(err)) {
-        if (request.signal?.aborted) {
+        if (options?.signal?.aborted) {
           throw new AIError('CANCELLED', 'Classification cancelled.', false, undefined, { errorOrigin: 'client' });
         }
         throw new AIError('TIMEOUT', 'Decision classification timed out.', true, undefined, {
@@ -649,8 +686,25 @@ export class DirectBrowserAIProvider implements AIProvider {
       throw normalizeDirectProviderError(err, 'gemini', [cfg.geminiApiKey]);
     } finally {
       clearTimeout(timer);
-      request.signal?.removeEventListener('abort', onAbort);
+      options?.signal?.removeEventListener('abort', onAbort);
     }
+  }
+
+  async classifyCoachTurn(request: AICoachClassificationRequest): Promise<AICoachClassificationResult> {
+    const { payload, serializedInput } = buildCoachDecisionRequest(request);
+    const estimatedTokens =
+      request.estimatedInputTokens ??
+      estimateInputTokens({
+        systemInstruction: JSON.stringify(COACH_DECISION_QUESTIONS),
+        prompt: serializedInput,
+      });
+
+    const start = Date.now();
+    const rawResponse = await this.evaluateDecisions(payload, {
+      signal: request.signal,
+      timeoutMs: GEMINI_DECISION_MODEL_CONFIG.timeoutMs,
+    });
+    return validateAndNormalizeDecisionResponse(rawResponse, estimatedTokens, Date.now() - start);
   }
 
   async generate(request: AIRequest): Promise<AIResponse> {
@@ -967,6 +1021,9 @@ export class DirectBrowserAIProvider implements AIProvider {
       }));
 
       const generationConfig: Record<string, unknown> = {};
+      if (request.jsonMode) {
+        generationConfig.responseMimeType = 'application/json';
+      }
       const isDialogue =
         request.capabilityId === 'onboarding_calibration_chat' ||
         request.capabilityId === 'social_roleplay_turn';
@@ -1020,22 +1077,53 @@ export class DirectBrowserAIProvider implements AIProvider {
       let usage: AIUsageMetadata | undefined;
 
       const processLine = (line: string) => {
+        if (controller.signal.aborted) return;
         const trimmed = line.trim();
         if (!trimmed.startsWith('data:')) return;
         const jsonText = trimmed.slice(5).trim();
         if (!jsonText || jsonText === '[DONE]') return;
         const parsed = JSON.parse(jsonText) as {
-          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+          promptFeedback?: { blockReason?: string; blockReasonMessage?: string };
+          candidates?: Array<{
+            finishReason?: string;
+            content?: { parts?: Array<{ text?: string }> };
+          }>;
           usageMetadata?: {
             promptTokenCount?: number;
             candidatesTokenCount?: number;
             totalTokenCount?: number;
           };
         };
+        const blockReason = parsed.promptFeedback?.blockReason;
+        if (blockReason && blockReason !== 'BLOCK_REASON_UNSPECIFIED') {
+          throw new AIError(
+            'INVALID_INPUT',
+            `Google Gemini blocked the request due to safety filters (${blockReason}).`,
+            false,
+            undefined,
+            { upstreamStatus: 400, errorOrigin: 'gemini_upstream' },
+          );
+        }
+        const finishReason = parsed.candidates?.[0]?.finishReason;
+        if (
+          finishReason === 'SAFETY' ||
+          finishReason === 'PROHIBITED_CONTENT' ||
+          finishReason === 'BLOCKLIST' ||
+          finishReason === 'SPII' ||
+          finishReason === 'IMAGE_SAFETY'
+        ) {
+          throw new AIError(
+            'INVALID_INPUT',
+            `Google Gemini blocked the response due to safety filters (${finishReason}).`,
+            false,
+            undefined,
+            { upstreamStatus: 400, errorOrigin: 'gemini_upstream' },
+          );
+        }
         const delta = (parsed.candidates?.[0]?.content?.parts ?? [])
           .map((p) => (typeof p.text === 'string' ? p.text : ''))
           .join('');
-        if (delta) {
+        if (delta && !controller.signal.aborted) {
           if (!firstVisibleSeen) {
             firstVisibleSeen = true;
             clearTimeout(firstEventTimer);
@@ -1156,7 +1244,12 @@ export class DirectBrowserAIProvider implements AIProvider {
       const res = await this.fetchImpl(`${urlCheck.normalized}/chat/completions`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ model, messages, stream: true }),
+        body: JSON.stringify({
+          model,
+          messages,
+          stream: true,
+          ...(request.jsonMode ? { response_format: { type: 'json_object' } } : {}),
+        }),
         signal: controller.signal,
       });
 
@@ -1178,6 +1271,7 @@ export class DirectBrowserAIProvider implements AIProvider {
         const lines = buffer.split('\n');
         buffer = lines.pop() ?? '';
         for (const rawLine of lines) {
+          if (controller.signal.aborted) break;
           const line = rawLine.trim();
           if (!line.startsWith('data:')) continue;
           const payload = line.slice(5).trim();
@@ -1187,7 +1281,7 @@ export class DirectBrowserAIProvider implements AIProvider {
               choices?: Array<{ delta?: { content?: string } }>;
             };
             const delta = parsed.choices?.[0]?.delta?.content ?? '';
-            if (delta) {
+            if (delta && !controller.signal.aborted) {
               if (!firstVisibleSeen) {
                 firstVisibleSeen = true;
                 clearTimeout(firstEventTimer);

@@ -178,7 +178,6 @@ export interface MeridianRepository {
   getDailyAffirmation(dateKey: string): Promise<DailyAffirmation | null>;
   saveDailyAffirmation(item: DailyAffirmation): Promise<void>;
 
-  seedStarterSampleData(): Promise<AppDataSnapshot>;
   replaceAllData(snapshot: Partial<AppDataSnapshot>): Promise<AppDataSnapshot>;
   resetAllData(): Promise<AppDataSnapshot>;
 }
@@ -356,6 +355,8 @@ export interface CoachActionServicePort {
     todayKey?: string;
     contextBudget?: PersonalContextBudgetConfig;
     onPhaseChange?: (phase: CoachTurnPhase) => void;
+    onDelta?: (visibleTextSoFar: string) => void;
+    onResetStream?: (info: { failedModel: string; reason: string }) => void;
     signal?: AbortSignal;
   }): Promise<CoachStructuredReplyResult>;
   executeConfirmedAction(

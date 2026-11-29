@@ -592,9 +592,8 @@ export const MarkdownView: React.FC<{ content: string; className?: string }> = (
 export const AdSlot: React.FC<{
   placementId: AdPlacementId;
   adapter: AdProviderAdapter;
-  developerPreview: boolean;
-}> = ({ placementId, adapter, developerPreview }) => {
-  if (!adapter.enabled && !developerPreview) {
+}> = ({ placementId, adapter }) => {
+  if (!adapter.enabled) {
     return null;
   }
 
@@ -603,10 +602,7 @@ export const AdSlot: React.FC<{
     <aside
       aria-label={meta.label}
       style={{ minHeight: meta.reservedHeightPx }}
-      className="mt-6 flex items-center justify-between px-4 py-3 chamfer-sm border border-dashed border-[var(--border-strong)] bg-[var(--surface-subtle)]/50 text-xs text-[var(--ink-muted)]"
-    >
-      <span>Reserved for future placement · {meta.label}</span>
-      <span className="font-mono tabular-nums">ADS_ENABLED=false</span>
-    </aside>
+      className="mt-6"
+    />
   );
 };

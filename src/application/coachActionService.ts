@@ -96,6 +96,86 @@ function formatConversationPrompt(
   return lines.join('\n');
 }
 
+/**
+ * Incrementally extracts and JSON-unescapes the visible `response.text` prose from a
+ * streaming structured Coach JSON envelope so the UI displays incremental prose tokens
+ * without ever leaking raw JSON syntax or incomplete escape sequences.
+ */
+export function extractStreamingCoachReplyText(rawJsonBuffer: string): string {
+  const match = /"response"\s*:\s*\{[\s\S]*?"text"\s*:\s*"/.exec(rawJsonBuffer);
+  if (!match) return '';
+  let i = match.index + match[0].length;
+  let out = '';
+  while (i < rawJsonBuffer.length) {
+    const ch = rawJsonBuffer[i];
+    if (ch === '"') {
+      break;
+    }
+    if (ch === '\\') {
+      if (i + 1 >= rawJsonBuffer.length) {
+        break;
+      }
+      const next = rawJsonBuffer[i + 1];
+      switch (next) {
+        case '"':
+          out += '"';
+          i += 2;
+          break;
+        case '\\':
+          out += '\\';
+          i += 2;
+          break;
+        case '/':
+          out += '/';
+          i += 2;
+          break;
+        case 'b':
+          out += '\b';
+          i += 2;
+          break;
+        case 'f':
+          out += '\f';
+          i += 2;
+          break;
+        case 'n':
+          out += '\n';
+          i += 2;
+          break;
+        case 'r':
+          out += '\r';
+          i += 2;
+          break;
+        case 't':
+          out += '\t';
+          i += 2;
+          break;
+        case 'u': {
+          if (i + 5 >= rawJsonBuffer.length) {
+            return out;
+          }
+          const hex = rawJsonBuffer.slice(i + 2, i + 6);
+          if (/^[0-9a-fA-F]{4}$/.test(hex)) {
+            out += String.fromCharCode(parseInt(hex, 16));
+            i += 6;
+          } else {
+            out += 'u';
+            i += 2;
+          }
+          break;
+        }
+        default:
+          out += next;
+          i += 2;
+          break;
+      }
+    } else {
+      out += ch;
+      i += 1;
+    }
+  }
+  return out;
+}
+
 function buildDeterministicIdempotencyKey(
   messageId: string,
   index: number,
@@ -136,6 +216,8 @@ export class CoachActionService {
     todayKey?: string;
     contextBudget?: PersonalContextBudgetConfig;
     onPhaseChange?: (phase: CoachTurnPhase) => void;
+    onDelta?: (visibleTextSoFar: string) => void;
+    onResetStream?: (info: { failedModel: string; reason: string }) => void;
     signal?: AbortSignal;
   }): Promise<CoachStructuredReplyResult> {
     const cleanMessage = params.userMessage.trim();
@@ -171,14 +253,31 @@ export class CoachActionService {
     let capturedContext: PersonalContextSelectionResult | null = null;
     let lastSystemInstruction = '';
     let lastPrompt = '';
+    let rawStreamBuffer = '';
+    let lastVisibleStreamText = '';
 
     const firstResponse = await this.aiService.generateCoachStructuredTurn({
       capabilityId: 'personal_coach_chat',
       classificationInput,
       messages: turnsWithLatest,
       onPhaseChange: params.onPhaseChange,
+      onResetStream: (info) => {
+        rawStreamBuffer = '';
+        lastVisibleStreamText = '';
+        params.onResetStream?.(info);
+      },
+      onDelta: params.onDelta
+        ? (chunk: string) => {
+            rawStreamBuffer += chunk;
+            const visible = extractStreamingCoachReplyText(rawStreamBuffer);
+            if (visible && visible !== lastVisibleStreamText) {
+              lastVisibleStreamText = visible;
+              params.onDelta!(visible);
+            }
+          }
+        : undefined,
       signal: params.signal,
-      buildSystemAndPrompt: (decisionContextPlan) => {
+      buildSystemAndPrompt: (decisionContextPlan, guidance) => {
         const selection = this.contextEngine.selectContextFromSnapshot(snapshot, {
           userMessage: cleanMessage,
           conversationId: params.conversationId,
@@ -193,6 +292,8 @@ export class CoachActionService {
           todayDateKey: todayKey,
           contextBlock: selection.contextBlock,
           calibrationPromptVersion: selection.calibrationReference.promptVersion,
+          responseStyle: guidance?.responseStyle,
+          intent: guidance?.intent,
         });
         lastPrompt = formatConversationPrompt(turnsWithLatest, decisionContextPlan.maxHistoryTurns);
         return {
