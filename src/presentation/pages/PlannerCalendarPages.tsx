@@ -31,7 +31,9 @@ import {
   Dialog,
   EmptyState,
   ErrorState,
+  InlineMarkdown,
   Input,
+  MarkdownView,
   PageHeader,
   ProgressRing,
   SectionHeader,
@@ -746,12 +748,12 @@ export const DailyPlannerPage: React.FC = () => {
 
           {aiDraft && (
             <div className="space-y-4 pt-3 border-t border-[var(--border-subtle)]">
-              <p className="text-sm text-[var(--ink-primary)]">{aiDraft.summary}</p>
+              <MarkdownView content={aiDraft.summary} />
               {aiDraft.conflictsOrNotes.length > 0 && (
                 <div className="p-3 chamfer-xs bg-[var(--state-warning-soft)] border border-[var(--state-warning)]/40 text-xs text-[var(--ink-primary)] space-y-1">
                   <p className="font-semibold">Scheduling Notes:</p>
                   {aiDraft.conflictsOrNotes.map((c, idx) => (
-                    <p key={idx}>• {c}</p>
+                    <p key={idx}>• <InlineMarkdown content={c} /></p>
                   ))}
                 </div>
               )}

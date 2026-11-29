@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import type { CalibrationResult } from '../../domain/calibrationSchemas';
 import type { DayBlock, MeridianModuleId } from '../../domain/types';
-import { Button } from '../design-system/primitives';
+import { Button, InlineMarkdown, MarkdownView } from '../design-system/primitives';
 import { playInterfaceSound } from '../design-system/sound';
 
 const MODULE_OPTIONS: ReadonlyArray<{ id: MeridianModuleId; label: string }> = [
@@ -155,7 +155,7 @@ export const CalibrationReviewView: React.FC<CalibrationReviewViewProps> = ({
         <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[var(--ink-primary)]">
           Your Tailored Meridian Workspace
         </h2>
-        <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">{plan.summary}</p>
+        <MarkdownView content={plan.summary} className="text-[var(--ink-secondary)]" />
       </div>
 
       {error && (
@@ -219,7 +219,7 @@ export const CalibrationReviewView: React.FC<CalibrationReviewViewProps> = ({
             {assumptions.map((item, idx) => (
               <li key={idx} className="flex items-start gap-2">
                 <span className="text-[var(--highlight-primary)] mt-0.5">•</span>
-                <span>{item}</span>
+                <InlineMarkdown content={item} />
               </li>
             ))}
           </ul>
@@ -260,13 +260,13 @@ export const CalibrationReviewView: React.FC<CalibrationReviewViewProps> = ({
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
-                <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{goal.description}</p>
+                <MarkdownView content={goal.description} compact className="text-[var(--ink-secondary)]" />
                 {goal.rationale && (
                   <p className="text-xs text-[var(--ink-secondary)] px-2.5 py-1.5 chamfer-xs bg-[var(--surface-elevated)] border-l-2 border-[var(--signal-cobalt)]">
                     <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--signal-cobalt)] mr-1.5">
                       Why suggested:
                     </span>
-                    {goal.rationale}
+                    <InlineMarkdown content={goal.rationale} />
                   </p>
                 )}
                 <p className="text-[11px] font-mono text-[var(--ink-muted)]">
@@ -338,13 +338,13 @@ export const CalibrationReviewView: React.FC<CalibrationReviewViewProps> = ({
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
-                <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{habit.description}</p>
+                <MarkdownView content={habit.description} compact className="text-[var(--ink-secondary)]" />
                 {habit.rationale && (
                   <p className="text-[11px] text-[var(--ink-secondary)] px-2 py-1.5 chamfer-xs bg-[var(--surface-elevated)] border-l-2 border-[var(--accent-primary)]">
                     <span className="font-mono text-[10px] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)] mr-1">
                       Why:
                     </span>
-                    {habit.rationale}
+                    <InlineMarkdown content={habit.rationale} />
                   </p>
                 )}
 
@@ -433,7 +433,7 @@ export const CalibrationReviewView: React.FC<CalibrationReviewViewProps> = ({
                     {item.rationale && (
                       <p className="text-[11px] text-[var(--ink-secondary)]">
                         <span className="font-mono uppercase text-[var(--highlight-primary)] mr-1">Why:</span>
-                        {item.rationale}
+                        <InlineMarkdown content={item.rationale} />
                       </p>
                     )}
                   </div>
@@ -493,7 +493,10 @@ export const CalibrationReviewView: React.FC<CalibrationReviewViewProps> = ({
           </div>
           <ul className="space-y-1 text-xs text-[var(--ink-secondary)]">
             {plan.recommendations.map((rec, idx) => (
-              <li key={idx}>• {rec}</li>
+              <li key={idx} className="flex items-start gap-2">
+                <span className="text-[var(--accent-primary)] mt-0.5">•</span>
+                <InlineMarkdown content={rec} />
+              </li>
             ))}
           </ul>
         </section>

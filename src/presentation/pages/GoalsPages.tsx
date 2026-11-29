@@ -23,6 +23,7 @@ import {
   EmptyState,
   ErrorState,
   Input,
+  MarkdownView,
   PageHeader,
   ProgressRing,
   SectionHeader,
@@ -571,7 +572,7 @@ export const GoalDetailPage: React.FC = () => {
         {aiError && <ErrorState message={aiError} onRetry={runAIBreakdown} />}
         {breakdown && !aiLoading && (
           <div className="space-y-5">
-            <p className="text-sm text-[var(--ink-primary)]">{breakdown.summary}</p>
+            <MarkdownView content={breakdown.summary} />
             <div>
               <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--ink-muted)] mb-2">Proposed Milestones</p>
               <div className="space-y-2">

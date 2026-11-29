@@ -901,7 +901,7 @@ export const AICoachPage: React.FC = () => {
                       Meridian Coach · Streaming
                     </span>
                     <div className="max-w-[88%] chamfer-sm px-4 py-3 bg-[var(--surface-canvas)] border border-[var(--accent-primary)]/50 border-l-2 border-l-[var(--accent-primary)] text-[var(--ink-primary)]">
-                      <MarkdownView content={streamingText} />
+                      <MarkdownView content={streamingText} streaming={!reducedMotion} />
                     </div>
                   </motion.article>
                 )}

@@ -32,7 +32,9 @@ import {
 import {
   Button,
   ErrorState,
+  InlineMarkdown,
   Input,
+  MarkdownView,
   PageHeader,
   SectionHeader,
   SegmentedTabs,
@@ -443,19 +445,19 @@ export const OutfitFeedbackPage: React.FC = () => {
                 <div className="grid sm:grid-cols-2 gap-3 text-xs">
                   <div className="p-3 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]">
                     <p className="font-mono text-[11px] uppercase text-[var(--ink-primary)] font-semibold">Color Coordination</p>
-                    <p className="text-[var(--ink-secondary)] mt-1">{entry.feedback.colorCoordination}</p>
+                    <MarkdownView content={entry.feedback.colorCoordination} compact className="text-[var(--ink-secondary)] mt-1" />
                   </div>
                   <div className="p-3 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]">
                     <p className="font-mono text-[11px] uppercase text-[var(--ink-primary)] font-semibold">Clothing Combinations</p>
-                    <p className="text-[var(--ink-secondary)] mt-1">{entry.feedback.combinations}</p>
+                    <MarkdownView content={entry.feedback.combinations} compact className="text-[var(--ink-secondary)] mt-1" />
                   </div>
                   <div className="p-3 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]">
                     <p className="font-mono text-[11px] uppercase text-[var(--ink-primary)] font-semibold">Context Suitability</p>
-                    <p className="text-[var(--ink-secondary)] mt-1">{entry.feedback.contextSuitability}</p>
+                    <MarkdownView content={entry.feedback.contextSuitability} compact className="text-[var(--ink-secondary)] mt-1" />
                   </div>
                   <div className="p-3 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]">
                     <p className="font-mono text-[11px] uppercase text-[var(--ink-primary)] font-semibold">Styling Consistency</p>
-                    <p className="text-[var(--ink-secondary)] mt-1">{entry.feedback.consistency}</p>
+                    <MarkdownView content={entry.feedback.consistency} compact className="text-[var(--ink-secondary)] mt-1" />
                   </div>
                 </div>
                 {entry.feedback.alternatives.length > 0 && (
@@ -463,7 +465,7 @@ export const OutfitFeedbackPage: React.FC = () => {
                     <p className="font-semibold text-[var(--ink-primary)] mb-1">Practical Alternatives:</p>
                     <ul className="list-disc pl-5 space-y-1">
                       {entry.feedback.alternatives.map((alt, i) => (
-                        <li key={i}>{alt}</li>
+                        <li key={i}><InlineMarkdown content={alt} /></li>
                       ))}
                     </ul>
                   </div>

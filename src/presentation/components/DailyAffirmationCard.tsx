@@ -6,7 +6,7 @@ import { toDateKey } from '../../domain/dates';
 import { useApp } from '../context/AppContext';
 import { ChamferPanel } from '../design-system/hud';
 import { useReducedMotionSafe } from '../design-system/motion';
-import { Button } from '../design-system/primitives';
+import { Button, InlineMarkdown } from '../design-system/primitives';
 import { playInterfaceSound } from '../design-system/sound';
 
 /**
@@ -92,13 +92,13 @@ export const DailyAffirmationCard: React.FC = () => {
               className="space-y-1"
             >
               <blockquote className="font-display text-sm sm:text-base font-semibold leading-snug text-[var(--ink-primary)]">
-                &ldquo;{affirmation.affirmation}&rdquo;
+                &ldquo;<InlineMarkdown content={affirmation.affirmation} />&rdquo;
               </blockquote>
               <p className="text-xs text-[var(--ink-secondary)]">
                 <span className="font-mono uppercase tracking-[0.1em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] mr-1.5">
                   Focus Cue:
                 </span>
-                {affirmation.focusCue}
+                <InlineMarkdown content={affirmation.focusCue} />
               </p>
             </motion.div>
           ) : (

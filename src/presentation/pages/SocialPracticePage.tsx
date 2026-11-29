@@ -6,7 +6,7 @@ import { AISocialFeedbackSchema } from '../../domain/schemas';
 import type { SocialSession } from '../../domain/types';
 import { useApp } from '../context/AppContext';
 import { PermissionExplainerDialog, queryNativePermissionState } from '../components/JustInTimeConsent';
-import { Button, ErrorState, PageHeader, SectionHeader, TextArea } from '../design-system/primitives';
+import { Button, ErrorState, InlineMarkdown, MarkdownView, PageHeader, SectionHeader, TextArea } from '../design-system/primitives';
 import { ChamferPanel } from '../design-system/hud';
 
 interface SpeechRecognitionLike {
@@ -362,14 +362,14 @@ export const SocialPracticePage: React.FC = () => {
                             : 'bg-[var(--surface-canvas)] border border-[var(--border-subtle)] border-l-2 border-l-[var(--accent-primary)] text-[var(--ink-primary)]'
                         }`}
                       >
-                        {m.content}
+                        {m.role === 'assistant' ? <MarkdownView content={m.content} /> : m.content}
                       </div>
                     </div>
                   ))}
                   {busy && streamingReply && (
                     <div className="flex justify-start">
                       <div className="max-w-[84%] chamfer-sm px-3.5 py-2 text-sm bg-[var(--surface-canvas)] border border-[var(--accent-primary)]/50">
-                        {streamingReply}
+                        <MarkdownView content={streamingReply} streaming />
                       </div>
                     </div>
                   )}
@@ -429,7 +429,7 @@ export const SocialPracticePage: React.FC = () => {
                       ].map((row) => (
                         <div key={row.label} className="p-2.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]">
                           <p className="font-mono text-[10px] uppercase text-[var(--ink-primary)] font-semibold">{row.label}</p>
-                          <p className="text-[var(--ink-secondary)] mt-1 leading-relaxed">{row.value}</p>
+                          <MarkdownView content={row.value} compact className="text-[var(--ink-secondary)] mt-1" />
                         </div>
                       ))}
                     </div>
@@ -438,7 +438,7 @@ export const SocialPracticePage: React.FC = () => {
                         <p className="font-semibold text-[var(--ink-primary)] mb-1">Practical Refinements:</p>
                         <ul className="list-disc pl-5 space-y-1">
                           {activeSession.feedback.improvements.map((imp, idx) => (
-                            <li key={idx}>{imp}</li>
+                            <li key={idx}><InlineMarkdown content={imp} /></li>
                           ))}
                         </ul>
                       </div>

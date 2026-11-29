@@ -507,84 +507,14 @@ export const SkeletonBlock: React.FC<{ className?: string }> = ({ className = 'h
 );
 
 /* -------------------------------------------------------------------------- */
-/* Safe Markdown Renderer (Zero dangerouslySetInnerHTML)                      */
+/* Safe Markdown Renderer (Re-exported from shared MarkdownView module)       */
 /* -------------------------------------------------------------------------- */
-function renderInlineFormatting(text: string): React.ReactNode[] {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
-  return parts.map((part, idx) => {
-    if (part.startsWith('**') && part.endsWith('**')) {
-      return (
-        <strong key={idx} className="font-semibold text-[var(--ink-primary)]">
-          {part.slice(2, -2)}
-        </strong>
-      );
-    }
-    if (part.startsWith('`') && part.endsWith('`')) {
-      return (
-        <code key={idx} className="font-mono text-xs px-1.5 py-0.5 border border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
-          {part.slice(1, -1)}
-        </code>
-      );
-    }
-    return <React.Fragment key={idx}>{part}</React.Fragment>;
-  });
-}
-
-export const MarkdownView: React.FC<{ content: string; className?: string }> = ({ content, className = '' }) => {
-  const lines = content.split('\n');
-  const blocks: React.ReactNode[] = [];
-  let listItems: string[] = [];
-
-  const flushList = (keyPrefix: number) => {
-    if (listItems.length > 0) {
-      blocks.push(
-        <ul key={`ul-${keyPrefix}`} className="list-disc pl-5 space-y-1.5 my-2">
-          {listItems.map((item, idx) => (
-            <li key={idx} className="text-sm leading-relaxed text-[var(--ink-primary)]">
-              {renderInlineFormatting(item)}
-            </li>
-          ))}
-        </ul>,
-      );
-      listItems = [];
-    }
-  };
-
-  lines.forEach((rawLine, idx) => {
-    const line = rawLine.trim();
-    if (!line) {
-      flushList(idx);
-      return;
-    }
-    if (line.startsWith('### ')) {
-      flushList(idx);
-      blocks.push(
-        <h4 key={`h4-${idx}`} className="font-display text-sm font-semibold text-[var(--ink-primary)] mt-3 mb-1">
-          {renderInlineFormatting(line.slice(4))}
-        </h4>,
-      );
-    } else if (line.startsWith('## ')) {
-      flushList(idx);
-      blocks.push(
-        <h3 key={`h3-${idx}`} className="font-display text-base font-semibold text-[var(--ink-primary)] mt-4 mb-1.5">
-          {renderInlineFormatting(line.slice(3))}
-        </h3>,
-      );
-    } else if (/^[-*•]\s+/.test(line) || /^\d+\.\s+/.test(line)) {
-      listItems.push(line.replace(/^([-*•]|\d+\.)\s+/, ''));
-    } else {
-      flushList(idx);
-      blocks.push(
-        <p key={`p-${idx}`} className="text-sm leading-relaxed text-[var(--ink-primary)] my-1.5">
-          {renderInlineFormatting(line)}
-        </p>,
-      );
-    }
-  });
-  flushList(lines.length + 1);
-
-  return <div className={className}>{blocks}</div>;
-};
+export {
+  InlineMarkdown,
+  MarkdownView,
+  sanitizeMarkdownUrl,
+  type MarkdownViewProps,
+} from './MarkdownView';
 
 /* -------------------------------------------------------------------------- */
 /* Future-Ready Isolated Ad Slot (ADS_ENABLED = false by default)             */

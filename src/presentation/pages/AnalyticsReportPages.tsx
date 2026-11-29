@@ -33,6 +33,7 @@ import {
   Button,
   EmptyState,
   ErrorState,
+  InlineMarkdown,
   PageHeader,
   ProgressRing,
   SectionHeader,
@@ -627,7 +628,7 @@ export const WeeklyReportPage: React.FC = () => {
                 <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)] mb-2">Recorded Achievements</h3>
                 <ul className="space-y-1.5 list-disc pl-5 text-sm text-[var(--ink-secondary)]">
                   {activeSnapshot.aiReview.recordedAchievements.map((item, idx) => (
-                    <li key={idx}>{item}</li>
+                    <li key={idx}><InlineMarkdown content={item} /></li>
                   ))}
                 </ul>
               </div>
@@ -636,7 +637,7 @@ export const WeeklyReportPage: React.FC = () => {
                   <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)] mb-2">Consistency Patterns</h3>
                   <ul className="space-y-1.5 list-disc pl-5 text-sm text-[var(--ink-secondary)]">
                     {activeSnapshot.aiReview.consistencyPatterns.map((item, idx) => (
-                      <li key={idx}>{item}</li>
+                      <li key={idx}><InlineMarkdown content={item} /></li>
                     ))}
                   </ul>
                 </div>
@@ -644,7 +645,7 @@ export const WeeklyReportPage: React.FC = () => {
                   <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)] mb-2">Potential Obstacles</h3>
                   <ul className="space-y-1.5 list-disc pl-5 text-sm text-[var(--ink-secondary)]">
                     {activeSnapshot.aiReview.potentialObstacles.map((item, idx) => (
-                      <li key={idx}>{item}</li>
+                      <li key={idx}><InlineMarkdown content={item} /></li>
                     ))}
                   </ul>
                 </div>
@@ -654,7 +655,7 @@ export const WeeklyReportPage: React.FC = () => {
                   <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)] mb-2">Practical Suggestions</h3>
                   <ul className="space-y-1.5 list-disc pl-5 text-sm text-[var(--ink-secondary)]">
                     {activeSnapshot.aiReview.practicalSuggestions.map((item, idx) => (
-                      <li key={idx}>{item}</li>
+                      <li key={idx}><InlineMarkdown content={item} /></li>
                     ))}
                   </ul>
                 </div>
@@ -662,7 +663,7 @@ export const WeeklyReportPage: React.FC = () => {
                   <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)] mb-2">Next Week Priorities</h3>
                   <ul className="space-y-1.5 list-disc pl-5 text-sm text-[var(--ink-secondary)]">
                     {activeSnapshot.aiReview.nextWeekPriorities.map((item, idx) => (
-                      <li key={idx}>{item}</li>
+                      <li key={idx}><InlineMarkdown content={item} /></li>
                     ))}
                   </ul>
                 </div>

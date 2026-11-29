@@ -19,7 +19,7 @@ import {
   normalizeCalibrationTopicId,
 } from '../../domain/calibrationPrompt';
 import type { CalibrationMessage, CalibrationSessionState } from '../../domain/types';
-import { Button } from '../design-system/primitives';
+import { Button, MarkdownView } from '../design-system/primitives';
 import { SegmentedGauge } from '../design-system/hud';
 import { useReducedMotionSafe } from '../design-system/motion';
 import { playInterfaceSound } from '../design-system/sound';
@@ -433,6 +433,8 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
                       </Button>
                     </div>
                   </div>
+                ) : isAssistant ? (
+                  <MarkdownView content={msg.content} />
                 ) : (
                   <p className="text-sm leading-relaxed whitespace-pre-wrap">{msg.content}</p>
                 )}
@@ -486,15 +488,7 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
                   Cancel
                 </button>
               </div>
-              <p className="text-sm leading-relaxed whitespace-pre-wrap text-[var(--ink-primary)]">
-                {streamingText}
-                {!reduced && (
-                  <span
-                    aria-hidden="true"
-                    className="inline-block w-[6px] h-[14px] ml-1 align-middle bg-[var(--accent-primary)]/80"
-                  />
-                )}
-              </p>
+              <MarkdownView content={streamingText} streaming={!reduced} />
             </div>
           </div>
         )}
