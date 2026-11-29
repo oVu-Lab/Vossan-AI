@@ -115,14 +115,17 @@ for (const absFile of files) {
     }
   }
 
-  if (/^src\/(domain|application|infrastructure|presentation|bootstrap)\//.test(fromRel)) {
+  if (
+    /^src\/(domain|application|infrastructure|presentation|bootstrap)\//.test(fromRel) &&
+    fromRel !== 'src/infrastructure/ai/directBrowserAIProvider.ts'
+  ) {
     const urlMatch = content.match(DIRECT_PROVIDER_URL_PATTERN);
     if (urlMatch) {
       violations.push({
         rule: 'no-direct-provider-urls-in-client',
         from: fromRel,
         to: urlMatch[0],
-        message: 'Client modules must use Meridian server proxy routes (/api/ai/*), never direct provider URLs.',
+        message: 'Direct provider URLs are permitted only inside src/infrastructure/ai/directBrowserAIProvider.ts (L2 Free BYOK adapter).',
       });
     }
   }

@@ -6,21 +6,42 @@ import { PersonalContextEngine } from '../application/personalContextEngine';
 import type { AppServices } from '../application/ports';
 import { XPService } from '../application/xpService';
 import { DexieLocalRoutingStore } from '../infrastructure/ai/dexieRoutingStore';
+import { DirectBrowserAIProvider } from '../infrastructure/ai/directBrowserAIProvider';
 import { HttpGeminiProvider } from '../infrastructure/ai/httpGeminiProvider';
 import { DexieMeridianRepository } from '../infrastructure/db/dexieRepository';
 import { WebPlatformCapabilityService } from '../infrastructure/platform/webPlatformAdapter';
-import { LocalOnlySyncEngine, LocalSocialAdapter } from '../infrastructure/social/localSocialAdapter';
+import {
+  LocalOnlyCapabilityBoundary,
+  LocalOnlySyncEngine,
+  LocalSocialAdapter,
+} from '../infrastructure/social/localSocialAdapter';
 import { BroadcastChannelXPSyncService } from '../infrastructure/sync/xpSyncService';
 import { DisabledAdProvider } from '../infrastructure/ads/adConfig';
 
 let singleton: AppServices | null = null;
 
+/**
+ * Composition root (L4 Bootstrap).
+ *
+ * Free Local-First Default:
+ * - Uses `DirectBrowserAIProvider` so Free BYOK users send AI requests directly
+ *   from their browser to Google Gemini (or their custom HTTPS provider) with
+ *   0 Meridian Worker requests and local-only key storage.
+ * - Preserves `HttpGeminiProvider` only when explicitly authorized via
+ *   `capabilities.getEvaluated().effectiveAiTransport === 'explicit_server_proxy'`.
+ * - Never silently falls back from direct browser provider to Meridian Workers.
+ */
 export function getAppContainer(): AppServices {
   if (!singleton) {
     const repository = new DexieMeridianRepository();
     const xpSync = new BroadcastChannelXPSyncService();
     const xpService = new XPService(repository, { syncService: xpSync });
-    const aiProvider = new HttpGeminiProvider();
+    const capabilities = new LocalOnlyCapabilityBoundary();
+    const evaluatedCaps = capabilities.getEvaluated();
+    const aiProvider =
+      evaluatedCaps.effectiveAiTransport === 'explicit_server_proxy'
+        ? new HttpGeminiProvider()
+        : new DirectBrowserAIProvider();
     const routingStore = new DexieLocalRoutingStore();
     const localRouter = new LocalAIRoutingService({ store: routingStore });
     const aiService = new AIService(aiProvider, localRouter);
@@ -50,6 +71,7 @@ export function getAppContainer(): AppServices {
       calibrationService,
       personalContextEngine,
       coachActionService,
+      capabilities,
       platform,
       social,
       sync,

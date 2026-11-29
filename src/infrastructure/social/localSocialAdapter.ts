@@ -1,3 +1,14 @@
+import {
+  assertCloudCapabilityAllowed,
+  CURRENT_RELEASE_CLOUD_AVAILABILITY,
+  DEFAULT_FREE_CAPABILITY_STATE,
+  evaluateProductCapabilities,
+  type CloudCapabilityId,
+  type CloudInfrastructureAvailability,
+  type EvaluatedProductCapabilities,
+  type ProductCapabilityBoundaryPort,
+  type ProductCapabilityState,
+} from '../../domain/entitlements';
 import type {
   FriendSummary,
   PublicProfileCard,
@@ -8,8 +19,8 @@ import type {
 } from '../../domain/socialContracts';
 
 /**
- * Local-first implementation of SocialService and SyncEngine.
- * Never fabricates remote friends or fake cloud synchronization.
+ * Local-first implementation of SocialService, SyncEngine, and ProductCapabilityBoundaryPort.
+ * Never fabricates remote friends, fake accounts, or fake cloud synchronization.
  */
 export class LocalSocialAdapter implements SocialService {
   readonly mode = 'local-only' as const;
@@ -63,5 +74,30 @@ export class LocalOnlySyncEngine implements SyncEngine {
 
   async syncNow(): Promise<SyncStatus> {
     return this.getStatus();
+  }
+}
+
+export class LocalOnlyCapabilityBoundary implements ProductCapabilityBoundaryPort {
+  private readonly state: ProductCapabilityState;
+  private readonly availability: CloudInfrastructureAvailability;
+
+  constructor(
+    state: ProductCapabilityState = DEFAULT_FREE_CAPABILITY_STATE,
+    availability: CloudInfrastructureAvailability = CURRENT_RELEASE_CLOUD_AVAILABILITY,
+  ) {
+    this.state = state;
+    this.availability = availability;
+  }
+
+  getState(): ProductCapabilityState {
+    return this.state;
+  }
+
+  getEvaluated(): EvaluatedProductCapabilities {
+    return evaluateProductCapabilities(this.state, this.availability);
+  }
+
+  assertAllowed(capability: CloudCapabilityId): void {
+    assertCloudCapabilityAllowed(capability, this.state, this.availability);
   }
 }

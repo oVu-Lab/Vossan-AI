@@ -1,0 +1,963 @@
+import {
+  validateGeminiApiKeyFormat,
+  type AICapabilityId,
+  type AIConfigSnapshot,
+  type AIProviderType,
+} from '../../domain/aiContracts';
+import {
+  buildClearSessionCookieHeader,
+  buildSessionCookieHeader,
+  evaluateCors,
+  extractSessionIdFromCookie,
+  getTrustedClientIp,
+  IDEMPOTENCY_HEADER_NAME,
+  maybeIssueCsrfHeader,
+  parseAllowedOrigins,
+  readBoundedJsonBody,
+  TURNSTILE_HEADER_NAME,
+  verifyCsrfAndOrigin,
+} from '../security/corsAndCsrf';
+import {
+  generateCorrelationId,
+  generateSessionId,
+  sha256Hex,
+} from '../security/cryptoUtils';
+import {
+  classifyEndpointCategory,
+  ENDPOINT_POLICY_REGISTRY,
+  type AbuseSignalType,
+  type EndpointCategory,
+} from '../security/policyRegistry';
+import {
+  ChatStreamRequestSchema,
+  CustomModelsRequestSchema,
+  DecisionRequestSchema,
+  DeleteKeyRequestSchema,
+  GenerateRequestSchema,
+  SaveConfigRequestSchema,
+  TestConnectionRequestSchema,
+  validateCalibrationPlanServerSide,
+  validateDailyPlanOutputServerSide,
+} from '../security/requestSchemas';
+import {
+  buildApiSecurityHeaders,
+  buildAppSecurityHeaders,
+  emitSafeAuditLog,
+  type StructuredAuditLog,
+} from '../security/securityHeaders';
+import { validateCustomProviderUrlSyntax } from '../security/ssrfGuard';
+import {
+  verifyTurnstileToken,
+  type TurnstileFailMode,
+} from '../security/turnstile';
+import {
+  normalizeWorkerProviderError,
+  WorkerAIGateway,
+} from './aiGateway';
+import { GlobalQuotaCoordinatorDO } from './globalQuotaCoordinatorDO';
+import {
+  buildDefaultAnonymousSnapshot,
+  SessionCoordinatorDO,
+  type BeginRequestResponse,
+  type ResolvedSessionCredentials,
+} from './sessionCoordinatorDO';
+import type {
+  DurableObjectStubLike,
+  ExecutionContextLike,
+  MeridianWorkerEnv,
+  WorkersRateLimitBinding,
+} from './types';
+
+export { SessionCoordinatorDO, GlobalQuotaCoordinatorDO };
+
+/**
+ * Meridian Minimal-Compute Cloudflare Workers Backend Entry Point (L2 Server).
+ *
+ * Compute & DO Optimization Invariants:
+ * - Zero DO RPCs & zero DO creations for cookie-less `GET /api/ai/health`, `GET /api/ai/config`,
+ *   and unauthenticated bot 404/403 rejections (eliminates DO-creation amplification).
+ * - Single read-only DO RPC (0 SQLite writes) for authenticated `GET /api/ai/health` & `/config`.
+ * - Single batched `begin-request` + `finish-request` DO lifecycle for AI endpoints.
+ * - `GlobalQuotaCoordinatorDO` invoked ONLY when sharing the server-default Gemini key or
+ *   custom-provider per-host concurrency; BYOK user keys run quota inside `SessionCoordinatorDO`
+ *   (0 Global DO RPCs).
+ */
+
+export interface MeridianWorkerHandlerOptions {
+  fetchImpl?: typeof fetch;
+  now?: () => number;
+  onAuditLog?: (line: string, level: 'info' | 'warn') => void;
+  timeouts?: {
+    generateTimeoutMs?: number;
+    complexGenerateTimeoutMs?: number;
+    streamFirstEventTimeoutMs?: number;
+    streamTotalTimeoutMs?: number;
+  };
+}
+
+function selectEdgeRateLimiter(
+  env: MeridianWorkerEnv,
+  category: EndpointCategory,
+): WorkersRateLimitBinding | undefined {
+  if (category === 'ai_connection_test' || category === 'custom_models' || category === 'unknown_api_route') {
+    return env.EDGE_AUTH_TEST_RATE_LIMITER ?? env.EDGE_API_RATE_LIMITER;
+  }
+  if (
+    category === 'ai_chat' ||
+    category === 'ai_streaming' ||
+    category === 'plan_generation' ||
+    category === 'calibration' ||
+    category === 'ai_provider_fallback' ||
+    category === 'ai_decision'
+  ) {
+    return env.EDGE_AI_RATE_LIMITER ?? env.EDGE_API_RATE_LIMITER;
+  }
+  return env.EDGE_API_RATE_LIMITER;
+}
+
+async function sessionDoFetch<T>(
+  stub: DurableObjectStubLike,
+  sessionHash: string,
+  path: string,
+  method: 'GET' | 'POST',
+  body?: unknown,
+): Promise<{ status: number; data: T }> {
+  const res = await stub.fetch(`https://session.internal${path}`, {
+    method,
+    headers: {
+      'x-meridian-session-hash': sessionHash,
+      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  return { status: res.status, data: (await res.json()) as T };
+}
+
+function formatHealthPayload(snap: AIConfigSnapshot) {
+  const configured = snap.provider === 'gemini' ? snap.gemini.configured : snap.custom.configured;
+  return {
+    provider: snap.provider,
+    configured,
+    connected: configured,
+    status: configured ? 'ready' : 'unconfigured',
+    model: snap.provider === 'gemini' ? 'auto' : snap.custom.selectedModel,
+    message: configured
+      ? snap.provider === 'gemini'
+        ? 'Google Gemini is ready with automatic model routing.'
+        : `Custom provider (${snap.custom.selectedModel}) is ready.`
+      : 'Open AI Setup to configure your AI provider.',
+  };
+}
+
+export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOptions = {}) {
+  const nowProvider = options.now ?? (() => Date.now());
+
+  return {
+    async fetch(
+      request: Request,
+      env: MeridianWorkerEnv,
+      ctx?: ExecutionContextLike,
+    ): Promise<Response> {
+      const startedAtMs = nowProvider();
+      const url = new URL(request.url);
+      const isHttps =
+        url.protocol === 'https:' ||
+        (request.headers.get('x-forwarded-proto') ?? '').toLowerCase().includes('https');
+      const environment = (env.ENVIRONMENT ?? 'development').toLowerCase();
+      const isLocalDev = environment === 'development' || environment === 'local' || environment === 'test';
+      const requestId = generateCorrelationId('cfw');
+
+      // 1. Non-API requests: serve static SPA assets with app security headers (0 DO calls)
+      if (!url.pathname.startsWith('/api/')) {
+        if (env.ASSETS) {
+          const assetRes = await env.ASSETS.fetch(request);
+          const nextHeaders = new Headers(assetRes.headers);
+          for (const [k, v] of Object.entries(buildAppSecurityHeaders(isHttps))) {
+            if (!nextHeaders.has(k)) nextHeaders.set(k, v);
+          }
+          return new Response(assetRes.body, {
+            status: assetRes.status,
+            statusText: assetRes.statusText,
+            headers: nextHeaders,
+          });
+        }
+        return new Response('Not Found', {
+          status: 404,
+          headers: buildApiSecurityHeaders(isHttps),
+        });
+      }
+
+      const apiHeaders = buildApiSecurityHeaders(isHttps);
+      const allowedOrigins = parseAllowedOrigins(env.ALLOWED_ORIGINS, environment);
+      const cors = evaluateCors(request, { allowedOrigins, allowCredentials: true });
+
+      const respondJson = (
+        status: number,
+        payload: unknown,
+        extraHeaders?: Record<string, string>,
+        auditMeta?: Partial<StructuredAuditLog>,
+      ): Response => {
+        const headers = new Headers({
+          ...apiHeaders,
+          ...cors.headers,
+          'Content-Type': 'application/json; charset=utf-8',
+          'X-Meridian-Request-Id': requestId,
+          ...(extraHeaders ?? {}),
+        });
+        emitSafeAuditLog(
+          {
+            scope: 'meridian_worker',
+            requestId,
+            route: url.pathname,
+            method: request.method.toUpperCase(),
+            status,
+            durationMs: Math.max(0, nowProvider() - startedAtMs),
+            ...auditMeta,
+          },
+          options.onAuditLog,
+        );
+        return new Response(JSON.stringify(payload), { status, headers });
+      };
+
+      const method = request.method.toUpperCase();
+      const pathname = url.pathname;
+
+      if (method === 'OPTIONS') {
+        if (!cors.allowed) {
+          return respondJson(403, { code: 'AUTH_ERROR', message: 'Origin not permitted.', retryable: false, requestId });
+        }
+        return new Response(null, {
+          status: 204,
+          headers: { ...apiHeaders, ...cors.headers, 'X-Meridian-Request-Id': requestId },
+        });
+      }
+
+      if (!cors.allowed) {
+        return respondJson(
+          403,
+          { code: 'AUTH_ERROR', message: 'Forbidden request origin.', retryable: false, requestId },
+          undefined,
+          { securityAction: 'rejected', errorCategory: 'cors_origin_rejected' },
+        );
+      }
+
+      const initialCategory = classifyEndpointCategory(method, pathname);
+      const clientIp = getTrustedClientIp(request, isLocalDev);
+
+      // Edge PoP-local Cloudflare Rate Limiting binding (0 DO calls; sheds floods early)
+      const edgeLimiter = selectEdgeRateLimiter(env, initialCategory);
+      if (edgeLimiter) {
+        const edgeRes = await edgeLimiter.limit({
+          key: `${clientIp}:${initialCategory}`,
+          delta: ENDPOINT_POLICY_REGISTRY[initialCategory].weight,
+        });
+        if (!edgeRes.success) {
+          return respondJson(
+            429,
+            {
+              code: 'RATE_LIMITED',
+              message: 'Too many requests from this network. Please slow down briefly.',
+              retryable: true,
+              retryAfterMs: 15_000,
+              requestId,
+            },
+            { 'Retry-After': '15' },
+            { rateLimitDecision: 'edge_limited', securityAction: 'throttle', errorCategory: 'edge_rate_limit' },
+          );
+        }
+      }
+
+      const existingSid = extractSessionIdFromCookie(request);
+
+      // Verify CSRF & Origin BEFORE touching any Durable Object
+      const csrfCheck = await verifyCsrfAndOrigin({
+        request,
+        sessionId: existingSid,
+        allowedOrigins,
+        csrfSigningSecret: env.CSRF_SIGNING_SECRET,
+        requireStrictCsrfToken: env.REQUIRE_STRICT_CSRF_TOKEN === 'true',
+      });
+      if (!csrfCheck.ok) {
+        // Record abuse ONLY if caller already holds a session DO (never create a DO for cookie-less bots!)
+        if (existingSid && env.SESSION_COORDINATOR) {
+          const hash = await sha256Hex(existingSid);
+          const stub = env.SESSION_COORDINATOR.get(env.SESSION_COORDINATOR.idFromName(hash));
+          await sessionDoFetch(stub, hash, '/session/record-abuse', 'POST', { signal: 'csrf_or_origin_violation' }).catch(() => {});
+        }
+        return respondJson(
+          403,
+          { code: 'AUTH_ERROR', message: 'Forbidden request origin or missing security header.', retryable: false, requestId },
+          undefined,
+          { securityAction: 'rejected', errorCategory: csrfCheck.reason },
+        );
+      }
+
+      const knownRoute =
+        (pathname === '/api/ai/health' && method === 'GET') ||
+        (pathname === '/api/ai/config' && (method === 'GET' || method === 'POST')) ||
+        (pathname === '/api/ai/config/key' && method === 'DELETE') ||
+        (pathname === '/api/ai/session/revoke' && method === 'POST') ||
+        (pathname === '/api/ai/custom/models' && method === 'POST') ||
+        (pathname === '/api/ai/test' && method === 'POST') ||
+        (pathname === '/api/ai/quota' && method === 'GET') ||
+        (pathname === '/api/ai/decision' && method === 'POST') ||
+        (pathname === '/api/ai/generate' && method === 'POST') ||
+        (pathname === '/api/ai/chat/stream' && method === 'POST');
+
+      if (!knownRoute) {
+        // Zero-DO rejection for cookie-less bot scans (eliminates DO-creation amplification!)
+        if (existingSid && env.SESSION_COORDINATOR) {
+          const hash = await sha256Hex(existingSid);
+          const stub = env.SESSION_COORDINATOR.get(env.SESSION_COORDINATOR.idFromName(hash));
+          await sessionDoFetch(stub, hash, '/session/record-abuse', 'POST', { signal: 'unknown_route_enumeration' }).catch(() => {});
+        }
+        return respondJson(
+          404,
+          { code: 'INVALID_INPUT', message: 'API endpoint not found.', retryable: false, requestId },
+          undefined,
+          { securityAction: 'rejected', errorCategory: 'unknown_route' },
+        );
+      }
+
+      // Issue session cookie + CSRF header if needed (does NOT create a DO until required!)
+      const sid = existingSid ?? generateSessionId();
+      const setCookieHeaders: Record<string, string> = !existingSid
+        ? { 'Set-Cookie': buildSessionCookieHeader(sid, request) }
+        : {};
+      const csrfHeaderValue = await maybeIssueCsrfHeader(sid, env.CSRF_SIGNING_SECRET);
+      if (csrfHeaderValue) {
+        setCookieHeaders['X-Meridian-CSRF-Token'] = csrfHeaderValue;
+      }
+
+      // ZERO-DO FAST PATH for cookie-less read-only GET /api/ai/health & GET /api/ai/config
+      if (!existingSid && method === 'GET' && (pathname === '/api/ai/health' || pathname === '/api/ai/config')) {
+        const snap = buildDefaultAnonymousSnapshot(env);
+        return respondJson(
+          200,
+          pathname === '/api/ai/health' ? formatHealthPayload(snap) : snap,
+          setCookieHeaders,
+          { provider: snap.provider, rateLimitDecision: 'allowed', securityAction: 'allow' },
+        );
+      }
+
+      if (!env.SESSION_COORDINATOR || !env.GLOBAL_QUOTA_COORDINATOR) {
+        return respondJson(500, {
+          code: 'SERVICE_UNAVAILABLE',
+          message: 'Server coordination bindings are not configured.',
+          retryable: true,
+          requestId,
+        });
+      }
+
+      const sessionHash = await sha256Hex(sid);
+      const sessionStub = env.SESSION_COORDINATOR.get(env.SESSION_COORDINATOR.idFromName(sessionHash));
+
+      // SINGLE-RPC READ-ONLY PATH for authenticated GET /api/ai/health & GET /api/ai/config (0 SQLite writes!)
+      if (method === 'GET' && (pathname === '/api/ai/health' || pathname === '/api/ai/config')) {
+        const { data } = await sessionDoFetch<{ snapshot: AIConfigSnapshot; revoked: boolean }>(
+          sessionStub,
+          sessionHash,
+          '/session/snapshot',
+          'GET',
+        );
+        return respondJson(
+          200,
+          pathname === '/api/ai/health' ? formatHealthPayload(data.snapshot) : data.snapshot,
+          setCookieHeaders,
+          { provider: data.snapshot.provider, rateLimitDecision: 'allowed', securityAction: 'allow' },
+        );
+      }
+
+      // Parse & bound JSON body for mutating endpoints BEFORE touching DOs
+      let rawBody: unknown = {};
+      if (method === 'POST' || (method === 'DELETE' && request.headers.get('content-type')?.includes('application/json'))) {
+        const bodyRes = await readBoundedJsonBody(request, ENDPOINT_POLICY_REGISTRY[initialCategory].maxBodyBytes);
+        if (!bodyRes.ok) {
+          if (existingSid) {
+            await sessionDoFetch(sessionStub, sessionHash, '/session/record-abuse', 'POST', {
+              signal: bodyRes.code === 'PAYLOAD_TOO_LARGE' ? 'oversized_payload' : 'invalid_request',
+            }).catch(() => {});
+          }
+          return respondJson(
+            bodyRes.status,
+            { code: bodyRes.code, message: bodyRes.message, retryable: false, requestId },
+            setCookieHeaders,
+            { securityAction: 'rejected', errorCategory: bodyRes.code.toLowerCase() },
+          );
+        }
+        rawBody = bodyRes.data;
+      }
+
+      const bodyObj = (rawBody && typeof rawBody === 'object' && !Array.isArray(rawBody)
+        ? (rawBody as Record<string, unknown>)
+        : {}) as Record<string, unknown>;
+      const category = classifyEndpointCategory(
+        method,
+        pathname,
+        typeof bodyObj.capabilityId === 'string' ? bodyObj.capabilityId : undefined,
+        Boolean(bodyObj.routedViaFallback),
+      );
+      const policy = ENDPOINT_POLICY_REGISTRY[category];
+
+      // Server-side Turnstile verification when required or token supplied
+      let turnstilePassed = false;
+      let degradedTurnstileMode = false;
+      const suppliedTurnstileToken =
+        request.headers.get(TURNSTILE_HEADER_NAME) ??
+        (typeof bodyObj.turnstileToken === 'string' ? bodyObj.turnstileToken : undefined);
+
+      if (env.TURNSTILE_ENABLED === 'true' && (policy.turnstilePolicy === 'required' || suppliedTurnstileToken)) {
+        const tsResult = await verifyTurnstileToken({
+          token: suppliedTurnstileToken,
+          secretKey: env.TURNSTILE_SECRET_KEY,
+          remoteIp: clientIp,
+          expectedHostname: env.TURNSTILE_EXPECTED_HOSTNAME || url.hostname,
+          expectedAction: policy.turnstileAction,
+          failMode: (env.TURNSTILE_FAIL_MODE as TurnstileFailMode) || 'closed',
+          nowMs: nowProvider(),
+          fetchImpl: options.fetchImpl,
+          checkAndMarkReplay: async (tokenHash) => {
+            const { data } = await sessionDoFetch<{ replayed: boolean }>(
+              sessionStub,
+              sessionHash,
+              '/session/turnstile-replay',
+              'POST',
+              { tokenHash },
+            );
+            return data;
+          },
+        });
+
+        if (!tsResult.ok) {
+          await sessionDoFetch(sessionStub, sessionHash, '/session/record-abuse', 'POST', {
+            signal: tsResult.reason === 'replayed_token' ? 'turnstile_replay' : 'turnstile_failure',
+          }).catch(() => {});
+          return respondJson(
+            403,
+            {
+              code: 'TURNSTILE_REQUIRED',
+              message:
+                tsResult.reason === 'missing_token'
+                  ? 'Human verification is required before completing this action.'
+                  : 'Verification challenge failed or expired. Please complete the challenge again.',
+              retryable: true,
+              requestId,
+            },
+            setCookieHeaders,
+            { securityAction: 'require_turnstile', errorCategory: tsResult.reason },
+          );
+        }
+        turnstilePassed = true;
+        degradedTurnstileMode = Boolean(tsResult.degradedBypass);
+      }
+
+      const needsCredentials =
+        pathname === '/api/ai/quota' ||
+        pathname === '/api/ai/custom/models' ||
+        pathname === '/api/ai/test' ||
+        pathname === '/api/ai/decision' ||
+        pathname === '/api/ai/generate' ||
+        pathname === '/api/ai/chat/stream';
+
+      const idempotencyKey =
+        pathname === '/api/ai/generate'
+          ? request.headers.get(IDEMPOTENCY_HEADER_NAME)?.trim() ||
+            (typeof bodyObj.idempotencyKey === 'string' ? bodyObj.idempotencyKey.trim() : undefined)
+          : undefined;
+
+      // SINGLE BATCHED DO RPC: admission + idempotency lookup + credential decryption
+      const beginRes = await sessionDoFetch<BeginRequestResponse>(
+        sessionStub,
+        sessionHash,
+        '/session/begin-request',
+        'POST',
+        {
+          category,
+          isFallbackRetry: Boolean(bodyObj.routedViaFallback),
+          isCalibrationTurn:
+            pathname === '/api/ai/chat/stream' && bodyObj.capabilityId === 'onboarding_calibration_chat',
+          turnstilePassed,
+          degradedTurnstileMode,
+          includeCredentials: needsCredentials,
+          idempotencyKey,
+        },
+      );
+      const begin = beginRes.data;
+
+      if (!begin.allowed) {
+        const extra: Record<string, string> = { ...setCookieHeaders };
+        if (begin.retryAfterMs) {
+          extra['Retry-After'] = String(Math.max(1, Math.ceil(begin.retryAfterMs / 1000)));
+        }
+        if (begin.securityAction === 'revoke') {
+          extra['Set-Cookie'] = buildClearSessionCookieHeader(request);
+        }
+        return respondJson(
+          begin.status ?? 429,
+          {
+            code: begin.code ?? 'RATE_LIMITED',
+            message: begin.message ?? 'Request blocked by security policy.',
+            retryable: begin.securityAction !== 'revoke',
+            ...(begin.retryAfterMs ? { retryAfterMs: begin.retryAfterMs } : {}),
+            requestId,
+          },
+          extra,
+          {
+            rateLimitDecision: begin.rateLimitDecision,
+            securityAction: begin.securityAction,
+            errorCategory: begin.code?.toLowerCase(),
+          },
+        );
+      }
+
+      // Immediate idempotency cache hit (1 DO RPC total, 0 upstream calls!)
+      if (begin.idempotencyHit) {
+        return respondJson(begin.idempotencyHit.status, begin.idempotencyHit.body, setCookieHeaders, {
+          rateLimitDecision: 'allowed',
+          securityAction: begin.securityAction,
+        });
+      }
+
+      let pendingFinish: {
+        leaseId?: string;
+        idempotencyStore?: { key: string; status: number; body: unknown };
+        abuseSignal?: AbuseSignalType;
+      } = { leaseId: begin.leaseId };
+
+      const flushFinish = async () => {
+        if (!pendingFinish.leaseId && !pendingFinish.idempotencyStore && !pendingFinish.abuseSignal) return;
+        const payload = pendingFinish;
+        pendingFinish = {};
+        await sessionDoFetch(sessionStub, sessionHash, '/session/finish-request', 'POST', payload).catch(() => {});
+      };
+
+      // Route BYOK user-key Gemini quotas inside SessionCoordinatorDO (0 Global DO RPCs!),
+      // and shared server-default key / custom host limits through GlobalQuotaCoordinatorDO.
+      const resolveQuotaStub = (credentials: ResolvedSessionCredentials): DurableObjectStubLike => {
+        if (credentials.provider === 'gemini' && credentials.hasUserGeminiKey) {
+          return sessionStub;
+        }
+        const shardName = credentials.provider === 'custom' ? 'custom:global' : 'gemini:server-default';
+        return env.GLOBAL_QUOTA_COORDINATOR!.get(env.GLOBAL_QUOTA_COORDINATOR!.idFromName(shardName));
+      };
+
+      try {
+        // POST /api/ai/config
+        if (pathname === '/api/ai/config' && method === 'POST') {
+          const parsed = SaveConfigRequestSchema.safeParse(rawBody);
+          if (!parsed.success) {
+            pendingFinish.abuseSignal = 'invalid_request';
+            return respondJson(
+              400,
+              { code: 'INVALID_INPUT', message: parsed.error.issues[0]?.message ?? 'Invalid configuration payload.', retryable: false, requestId },
+              setCookieHeaders,
+              { securityAction: 'rejected', errorCategory: 'schema_validation' },
+            );
+          }
+          const input = parsed.data;
+          const patch: Record<string, unknown> = {};
+          if (input.provider) patch.provider = input.provider;
+          if (input.geminiApiKey !== undefined) {
+            const check = validateGeminiApiKeyFormat(input.geminiApiKey);
+            if (!check.valid) {
+              return respondJson(400, { code: 'INVALID_INPUT', message: check.error, retryable: false, requestId }, setCookieHeaders);
+            }
+            patch.geminiApiKey = check.normalizedKey;
+          }
+          if (input.customBaseUrl !== undefined) {
+            const trimmed = input.customBaseUrl.trim();
+            if (trimmed.length > 0) {
+              const allowedHosts = (env.CUSTOM_PROVIDER_ALLOWED_HOSTS ?? '').split(',').map((h) => h.trim()).filter(Boolean);
+              const syntax = validateCustomProviderUrlSyntax(trimmed, { allowedHosts });
+              if (!syntax.valid || !syntax.normalizedBaseUrl) {
+                pendingFinish.abuseSignal = 'ssrf_attempt';
+                return respondJson(
+                  400,
+                  { code: 'INVALID_ENDPOINT', message: syntax.error ?? 'Invalid custom provider Base URL.', retryable: false, requestId },
+                  setCookieHeaders,
+                  { securityAction: 'rejected', errorCategory: 'ssrf_blocked' },
+                );
+              }
+              patch.customBaseUrl = syntax.normalizedBaseUrl;
+            } else {
+              patch.customBaseUrl = '';
+            }
+          }
+          if (input.customApiKey !== undefined && input.customApiKey.trim().length > 0) {
+            patch.customApiKey = input.customApiKey.trim();
+          }
+          if (input.customModel !== undefined) patch.customModel = input.customModel.trim();
+
+          const { data } = await sessionDoFetch<{ snapshot: AIConfigSnapshot }>(
+            sessionStub,
+            sessionHash,
+            '/session/update',
+            'POST',
+            patch,
+          );
+          return respondJson(200, data.snapshot, setCookieHeaders, {
+            provider: data.snapshot.provider,
+            rateLimitDecision: 'allowed',
+            securityAction: begin.securityAction,
+          });
+        }
+
+        // DELETE /api/ai/config/key
+        if (pathname === '/api/ai/config/key' && method === 'DELETE') {
+          const providerInput = (bodyObj.provider as string | undefined) ?? url.searchParams.get('provider') ?? undefined;
+          const parsed = DeleteKeyRequestSchema.safeParse({ provider: providerInput });
+          if (!parsed.success) {
+            return respondJson(400, { code: 'INVALID_INPUT', message: 'Provider must be "gemini" or "custom".', retryable: false, requestId }, setCookieHeaders);
+          }
+          const { data } = await sessionDoFetch<{ snapshot: AIConfigSnapshot }>(
+            sessionStub,
+            sessionHash,
+            '/session/clear-key',
+            'POST',
+            { provider: parsed.data.provider },
+          );
+          return respondJson(200, data.snapshot, setCookieHeaders, { provider: parsed.data.provider });
+        }
+
+        // POST /api/ai/session/revoke
+        if (pathname === '/api/ai/session/revoke' && method === 'POST') {
+          pendingFinish = {};
+          await sessionDoFetch(sessionStub, sessionHash, '/session/revoke', 'POST');
+          return respondJson(
+            200,
+            { revoked: true, requestId },
+            { ...setCookieHeaders, 'Set-Cookie': buildClearSessionCookieHeader(request) },
+            { securityAction: 'revoke' },
+          );
+        }
+
+        const credentials = begin.credentials!;
+        const quotaStub = resolveQuotaStub(credentials);
+        const gateway = new WorkerAIGateway({
+          env,
+          quotaStub,
+          fetchImpl: options.fetchImpl,
+          timeouts: options.timeouts,
+        });
+
+        // GET /api/ai/quota
+        if (pathname === '/api/ai/quota' && method === 'GET') {
+          const snapRes = await quotaStub.fetch(
+            `https://quota.internal/quota/snapshot?provider=${credentials.provider}`,
+            { method: 'GET' },
+          );
+          return respondJson(200, await snapRes.json(), setCookieHeaders, { provider: credentials.provider });
+        }
+
+        // POST /api/ai/custom/models
+        if (pathname === '/api/ai/custom/models' && method === 'POST') {
+          const parsed = CustomModelsRequestSchema.safeParse(rawBody);
+          if (!parsed.success) {
+            pendingFinish.abuseSignal = 'invalid_request';
+            return respondJson(400, { code: 'INVALID_INPUT', message: 'Invalid request body.', retryable: false, requestId }, setCookieHeaders);
+          }
+          const baseUrl = parsed.data.baseUrl?.trim() || credentials.customBaseUrl;
+          const apiKey = parsed.data.apiKey?.trim() || credentials.customApiKey;
+          if (!baseUrl) {
+            return respondJson(400, { code: 'INVALID_ENDPOINT', message: 'Enter a valid HTTPS Base URL before fetching models.', retryable: false, requestId }, setCookieHeaders);
+          }
+          try {
+            const discovery = await gateway.discoverCustomModels(baseUrl, apiKey);
+            const syntax = validateCustomProviderUrlSyntax(baseUrl);
+            await sessionDoFetch(sessionStub, sessionHash, '/session/update', 'POST', {
+              customBaseUrl: syntax.normalizedBaseUrl ?? credentials.customBaseUrl,
+              ...(parsed.data.apiKey?.trim() ? { customApiKey: parsed.data.apiKey.trim() } : {}),
+              discoveredModels: discovery.models,
+            });
+            return respondJson(200, discovery, setCookieHeaders, { provider: 'custom' });
+          } catch (err) {
+            const norm = normalizeWorkerProviderError(err, 'custom', [apiKey, credentials.customApiKey]);
+            if (norm.code === 'INVALID_ENDPOINT') pendingFinish.abuseSignal = 'ssrf_attempt';
+            else if (norm.code === 'AUTH_ERROR') pendingFinish.abuseSignal = 'provider_auth_failure';
+            return respondJson(norm.status, { ...norm, requestId }, setCookieHeaders, {
+              provider: 'custom',
+              errorCategory: norm.code.toLowerCase(),
+              upstreamStatus: norm.upstreamStatus,
+            });
+          }
+        }
+
+        // POST /api/ai/test
+        if (pathname === '/api/ai/test' && method === 'POST') {
+          const parsed = TestConnectionRequestSchema.safeParse(rawBody);
+          if (!parsed.success) {
+            pendingFinish.abuseSignal = 'invalid_request';
+            return respondJson(400, { code: 'INVALID_INPUT', message: 'Invalid connection test payload.', retryable: false, requestId }, setCookieHeaders);
+          }
+          const provider: AIProviderType = parsed.data.provider ?? credentials.provider;
+          if (provider === 'custom') {
+            const baseUrl = parsed.data.customBaseUrl?.trim() || credentials.customBaseUrl;
+            const apiKey = parsed.data.customApiKey?.trim() || credentials.customApiKey;
+            const model = parsed.data.customModel?.trim() || credentials.customModel;
+            const result = await gateway.testCustomConnection(baseUrl, apiKey, model);
+            if (!result.connected && result.status === 'auth_error') pendingFinish.abuseSignal = 'provider_auth_failure';
+            return respondJson(200, result, setCookieHeaders, { provider: 'custom', model: result.model });
+          }
+
+          let effectiveKey = credentials.geminiApiKey;
+          let submittedKey: string | null = null;
+          if (parsed.data.geminiApiKey !== undefined) {
+            const check = validateGeminiApiKeyFormat(parsed.data.geminiApiKey);
+            if (!check.valid) {
+              return respondJson(400, { code: 'INVALID_INPUT', message: check.error, retryable: false, requestId }, setCookieHeaders);
+            }
+            submittedKey = check.normalizedKey;
+            effectiveKey = submittedKey;
+          }
+          const result = await gateway.testGeminiConnection(effectiveKey);
+          if (result.connected) {
+            if (submittedKey) {
+              await sessionDoFetch(sessionStub, sessionHash, '/session/update', 'POST', { provider: 'gemini', geminiApiKey: submittedKey });
+            } else if (credentials.provider !== 'gemini') {
+              await sessionDoFetch(sessionStub, sessionHash, '/session/update', 'POST', { provider: 'gemini' });
+            }
+          } else if (result.status === 'auth_error') {
+            pendingFinish.abuseSignal = 'provider_auth_failure';
+          }
+          return respondJson(200, result, setCookieHeaders, { provider: 'gemini', model: result.model });
+        }
+
+        // POST /api/ai/decision
+        if (pathname === '/api/ai/decision' && method === 'POST') {
+          const parsed = DecisionRequestSchema.safeParse(rawBody);
+          if (!parsed.success) {
+            pendingFinish.abuseSignal = 'invalid_request';
+            return respondJson(400, { code: 'INVALID_INPUT', message: parsed.error.issues[0]?.message ?? 'Invalid decision payload.', retryable: false, requestId }, setCookieHeaders);
+          }
+          try {
+            const result = await gateway.classifyCoachTurn({
+              credentials,
+              request: {
+                currentMessage: parsed.data.currentMessage,
+                compactHistory: parsed.data.compactHistory ?? [],
+                contextOverview: {
+                  hasGoals: Boolean(parsed.data.contextOverview?.hasGoals),
+                  hasHabits: Boolean(parsed.data.contextOverview?.hasHabits),
+                  hasTasks: Boolean(parsed.data.contextOverview?.hasTasks),
+                  hasReflections: Boolean(parsed.data.contextOverview?.hasReflections),
+                  hasWorkouts: Boolean(parsed.data.contextOverview?.hasWorkouts),
+                  hasNutrition: Boolean(parsed.data.contextOverview?.hasNutrition),
+                  focusAreas: parsed.data.contextOverview?.focusAreas ?? [],
+                },
+                hasAttachment: Boolean(parsed.data.hasAttachment),
+              },
+            });
+            return respondJson(200, result, setCookieHeaders, { provider: credentials.provider, model: result.modelId });
+          } catch (err) {
+            const norm = normalizeWorkerProviderError(err, credentials.provider, [credentials.geminiApiKey, credentials.customApiKey]);
+            return respondJson(norm.status, { ...norm, requestId }, setCookieHeaders, {
+              provider: credentials.provider,
+              errorCategory: norm.code.toLowerCase(),
+              upstreamStatus: norm.upstreamStatus,
+            });
+          }
+        }
+
+        // POST /api/ai/generate
+        if (pathname === '/api/ai/generate' && method === 'POST') {
+          const parsed = GenerateRequestSchema.safeParse(rawBody);
+          if (!parsed.success) {
+            pendingFinish.abuseSignal = 'invalid_request';
+            return respondJson(
+              400,
+              { code: 'INVALID_INPUT', message: parsed.error.issues[0]?.message ?? 'Invalid generation request.', retryable: false, errorOrigin: 'meridian_server', requestId },
+              setCookieHeaders,
+              { securityAction: 'rejected', errorCategory: 'schema_validation' },
+            );
+          }
+
+          const input = parsed.data;
+          const capabilityId: AICapabilityId = input.capabilityId ?? 'short_summary';
+
+          try {
+            const response = await gateway.generate({
+              credentials,
+              capabilityId,
+              systemInstruction: input.systemInstruction ?? '',
+              prompt: input.prompt,
+              jsonMode: Boolean(input.jsonMode),
+              image: input.image,
+              requestedModel: input.selectedModel ?? undefined,
+              routedViaFallback: Boolean(input.routedViaFallback),
+              signal: request.signal,
+            });
+
+            if (input.validateStructuredOutput && input.jsonMode) {
+              if (capabilityId === 'onboarding_calibration_synthesis') {
+                const check = validateCalibrationPlanServerSide(response.text);
+                if (!check.valid) {
+                  return respondJson(
+                    502,
+                    { code: 'INVALID_RESPONSE', message: `Generated calibration plan failed server validation: ${check.issues[0]}`, retryable: true, errorOrigin: 'meridian_server', requestId },
+                    setCookieHeaders,
+                    { provider: credentials.provider, model: response.model, capabilityId, errorCategory: 'invalid_plan_output' },
+                  );
+                }
+              } else if (capabilityId === 'daily_plan_generator') {
+                const check = validateDailyPlanOutputServerSide(response.text);
+                if (!check.valid) {
+                  return respondJson(
+                    502,
+                    { code: 'INVALID_RESPONSE', message: `Generated daily plan failed server validation: ${check.issues[0]}`, retryable: true, errorOrigin: 'meridian_server', requestId },
+                    setCookieHeaders,
+                    { provider: credentials.provider, model: response.model, capabilityId, errorCategory: 'invalid_plan_output' },
+                  );
+                }
+              }
+            }
+
+            if (idempotencyKey) {
+              pendingFinish.idempotencyStore = { key: idempotencyKey, status: 200, body: response };
+            }
+
+            return respondJson(200, response, setCookieHeaders, {
+              provider: credentials.provider,
+              model: response.model,
+              capabilityId,
+              rateLimitDecision: 'allowed',
+              securityAction: begin.securityAction,
+              retryCount: (input.attemptNumber ?? 1) - 1,
+            });
+          } catch (err) {
+            const norm = normalizeWorkerProviderError(err, credentials.provider, [credentials.geminiApiKey, credentials.customApiKey]);
+            if (norm.code === 'AUTH_ERROR') pendingFinish.abuseSignal = 'provider_auth_failure';
+            const extra: Record<string, string> = { ...setCookieHeaders };
+            if (norm.retryAfterMs) extra['Retry-After'] = String(Math.max(1, Math.ceil(norm.retryAfterMs / 1000)));
+            return respondJson(norm.status, { ...norm, requestId }, extra, {
+              provider: credentials.provider,
+              model: input.selectedModel ?? undefined,
+              capabilityId,
+              errorCategory: norm.code.toLowerCase(),
+              upstreamStatus: norm.upstreamStatus,
+              cancelled: norm.code === 'CANCELLED',
+            });
+          }
+        }
+
+        // POST /api/ai/chat/stream
+        if (pathname === '/api/ai/chat/stream' && method === 'POST') {
+          const parsed = ChatStreamRequestSchema.safeParse(rawBody);
+          if (!parsed.success) {
+            pendingFinish.abuseSignal = 'invalid_request';
+            return respondJson(
+              400,
+              { code: 'INVALID_INPUT', message: parsed.error.issues[0]?.message ?? 'Invalid stream request.', retryable: false, requestId },
+              setCookieHeaders,
+              { securityAction: 'rejected', errorCategory: 'schema_validation' },
+            );
+          }
+
+          const input = parsed.data;
+          const capabilityId: AICapabilityId = input.capabilityId ?? 'personal_coach_chat';
+          const streamAbortController = new AbortController();
+          const onReqAbort = () => streamAbortController.abort();
+          request.signal.addEventListener('abort', onReqAbort, { once: true });
+
+          const encoder = new TextEncoder();
+          const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+          const writer = writable.getWriter();
+
+          const writeSse = async (payload: Record<string, unknown>) => {
+            if (streamAbortController.signal.aborted) return;
+            try {
+              await writer.write(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
+            } catch {
+              streamAbortController.abort();
+            }
+          };
+
+          const streamLeaseId = pendingFinish.leaseId;
+          pendingFinish = {};
+
+          const streamTask = (async () => {
+            let finalStatus = 200;
+            let finalModel = input.selectedModel ?? undefined;
+            let errorCategory: string | undefined;
+            try {
+              const result = await gateway.streamChat({
+                credentials,
+                capabilityId,
+                systemInstruction: input.systemInstruction ?? '',
+                messages: input.messages,
+                requestedModel: input.selectedModel ?? undefined,
+                routedViaFallback: Boolean(input.routedViaFallback),
+                signal: streamAbortController.signal,
+                onDelta: (delta) => {
+                  void writeSse({ type: 'delta', text: delta });
+                },
+              });
+              finalModel = result.model;
+              await writeSse({
+                type: 'done',
+                model: result.model,
+                provider: result.provider,
+                routedViaFallback: result.routedViaFallback,
+                usage: result.usage,
+              });
+            } catch (err) {
+              const norm = normalizeWorkerProviderError(err, credentials.provider, [credentials.geminiApiKey, credentials.customApiKey]);
+              finalStatus = norm.status;
+              errorCategory = norm.code.toLowerCase();
+              if (!streamAbortController.signal.aborted) {
+                await writeSse({ type: 'error', requestId, ...norm });
+              }
+            } finally {
+              request.signal.removeEventListener('abort', onReqAbort);
+              await writer.close().catch(() => {});
+              if (streamLeaseId) {
+                await sessionDoFetch(sessionStub, sessionHash, '/session/finish-request', 'POST', {
+                  leaseId: streamLeaseId,
+                }).catch(() => {});
+              }
+              emitSafeAuditLog(
+                {
+                  scope: 'meridian_worker',
+                  requestId,
+                  route: pathname,
+                  method: 'POST',
+                  status: finalStatus,
+                  durationMs: Math.max(0, nowProvider() - startedAtMs),
+                  provider: credentials.provider,
+                  model: finalModel,
+                  capabilityId,
+                  rateLimitDecision: 'allowed',
+                  securityAction: begin.securityAction,
+                  errorCategory,
+                  cancelled: streamAbortController.signal.aborted,
+                },
+                options.onAuditLog,
+              );
+            }
+          })();
+
+          if (ctx?.waitUntil) ctx.waitUntil(streamTask);
+
+          return new Response(readable, {
+            status: 200,
+            headers: {
+              ...apiHeaders,
+              ...cors.headers,
+              ...setCookieHeaders,
+              'Content-Type': 'text/event-stream; charset=utf-8',
+              'Cache-Control': 'no-cache, no-store, no-transform, private',
+              'X-Accel-Buffering': 'no',
+              'X-Meridian-Request-Id': requestId,
+            },
+          });
+        }
+
+        return respondJson(404, { code: 'INVALID_INPUT', message: 'Not found.', retryable: false, requestId }, setCookieHeaders);
+      } finally {
+        await flushFinish();
+      }
+    },
+  };
+}
+
+const defaultWorkerHandler = createMeridianWorkerHandler();
+export default defaultWorkerHandler;

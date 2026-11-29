@@ -117,7 +117,7 @@ export const WelcomePage: React.FC = () => {
                 Your Own AI Key
               </p>
               <p className="text-xs text-[var(--ink-secondary)] mt-1.5 leading-relaxed">
-                Connect Google Gemini or a Custom Provider securely in server memory—never saved in browser storage.
+                Store your Google Gemini or Custom Provider key locally on this device—sent directly to your provider, never uploaded to Meridian servers.
               </p>
             </div>
           </div>
@@ -951,7 +951,7 @@ export const OnboardingPage: React.FC = () => {
                 Connect Google Gemini
               </h1>
               <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
-                Meridian uses your Gemini API key through its local server proxy to power your Personal Calibration and AI Coach.
+                Meridian stores your Gemini API key locally on this device and sends requests directly to Google Gemini to power your Personal Calibration and AI Coach.
               </p>
             </div>
 
@@ -1058,7 +1058,7 @@ export const AISetupPage: React.FC = () => {
       <PageHeader
         kicker="AI Configuration"
         title="AI Setup"
-        subtitle="Connect your AI provider. Meridian routes requests securely through the server and handles model selection automatically for Google Gemini."
+        subtitle="Connect your AI provider. Requests go directly from your browser to Google Gemini or your custom HTTPS provider, with automatic local model routing for Gemini."
       />
 
       <ChamferPanel chamfer="lg" accentTop className="p-6 space-y-6">
@@ -1077,8 +1077,9 @@ export const AISetupPage: React.FC = () => {
           </h2>
         </div>
         <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-          API keys are kept strictly in server memory for your active session and are never saved in IndexedDB,
-          localStorage, or JSON data exports. Meridian only sends the workspace context you allow in Settings.
+          Free local-first API keys are stored locally in this browser on your device and sent directly to your chosen
+          provider — never uploaded to Meridian servers or included in JSON data exports. Browser-local storage is
+          accessible to this browser environment and is not equivalent to a hardware enclave or server-side secret vault.
         </p>
         <div className="flex items-center gap-2 text-xs text-[var(--ink-muted)] pt-1">
           <Cpu className="w-3.5 h-3.5 shrink-0" />

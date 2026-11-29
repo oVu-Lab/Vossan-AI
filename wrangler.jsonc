@@ -1,0 +1,99 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "meridian-ai",
+  "main": "src/server/cloudflare/worker.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "SESSION_COORDINATOR",
+        "class_name": "SessionCoordinatorDO"
+      },
+      {
+        "name": "GLOBAL_QUOTA_COORDINATOR",
+        "class_name": "GlobalQuotaCoordinatorDO"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "SessionCoordinatorDO",
+        "GlobalQuotaCoordinatorDO"
+      ]
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "EDGE_API_RATE_LIMITER",
+      "namespace_id": "1001",
+      "simple": {
+        "limit": 90,
+        "period": 60
+      }
+    },
+    {
+      "name": "EDGE_AI_RATE_LIMITER",
+      "namespace_id": "1002",
+      "simple": {
+        "limit": 45,
+        "period": 60
+      }
+    },
+    {
+      "name": "EDGE_AUTH_TEST_RATE_LIMITER",
+      "namespace_id": "1003",
+      "simple": {
+        "limit": 12,
+        "period": 60
+      }
+    }
+  ],
+  "vars": {
+    "ENVIRONMENT": "development",
+    "ALLOWED_ORIGINS": "http://localhost:3000,http://localhost:5173,http://localhost:8787",
+    "TURNSTILE_ENABLED": "false",
+    "TURNSTILE_FAIL_MODE": "closed",
+    "VERIFY_CUSTOM_DNS_VIA_DOH": "false",
+    "REQUIRE_STRICT_CSRF_TOKEN": "false"
+  },
+  "env": {
+    "preview": {
+      "name": "meridian-ai-preview",
+      "vars": {
+        "ENVIRONMENT": "preview",
+        "ALLOWED_ORIGINS": "https://preview.meridian.example",
+        "TURNSTILE_ENABLED": "true",
+        "TURNSTILE_FAIL_MODE": "closed",
+        "TURNSTILE_EXPECTED_HOSTNAME": "preview.meridian.example",
+        "VERIFY_CUSTOM_DNS_VIA_DOH": "true",
+        "REQUIRE_STRICT_CSRF_TOKEN": "false"
+      }
+    },
+    "production": {
+      "name": "meridian-ai-production",
+      "workers_dev": false,
+      "vars": {
+        "ENVIRONMENT": "production",
+        "ALLOWED_ORIGINS": "https://meridian.example",
+        "TURNSTILE_ENABLED": "true",
+        "TURNSTILE_FAIL_MODE": "closed",
+        "TURNSTILE_EXPECTED_HOSTNAME": "meridian.example",
+        "VERIFY_CUSTOM_DNS_VIA_DOH": "true",
+        "REQUIRE_STRICT_CSRF_TOKEN": "false"
+      }
+    }
+  }
+}

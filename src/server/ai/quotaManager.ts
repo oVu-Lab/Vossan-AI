@@ -90,6 +90,25 @@ export interface DecisionQuotaAcquireResult {
   retryAfterMs?: number;
 }
 
+export interface DurableModelQuotaSnapshot {
+  pacificDateKey: string;
+  dailyRequests: number;
+  dailyExhaustedDateKey: string | null;
+  dailyActualInputTokens: number;
+  dailyOutputTokens: number;
+  cooldownUntilMs: number;
+  disabledUntilMs: number;
+  disabledReason?: string;
+}
+
+export interface DurableQuotaState {
+  version: 1;
+  pacificDateKey: string;
+  models: Record<string, DurableModelQuotaSnapshot>;
+  decisionModel: DurableModelQuotaSnapshot;
+  updatedAtMs: number;
+}
+
 export class GeminiQuotaManager {
   private readonly pool: ResolvedGeminiModelRuntimeConfig[];
   private readonly poolById: Map<string, ResolvedGeminiModelRuntimeConfig>;
@@ -125,6 +144,83 @@ export class GeminiQuotaManager {
 
   getDecisionConfig(): ResolvedDecisionModelRuntimeConfig {
     return this.decisionConfig;
+  }
+
+  /**
+   * Exports strict durable quota state (RPD counters, Pacific date key, daily exhaustion,
+   * and active circuit-breaker lockouts) so Durable Objects can survive eviction/restart
+   * without losing daily quota enforcement.
+   * Ephemeral 60s RPM/TPM sliding timestamps are intentionally excluded.
+   */
+  exportDurableState(): DurableQuotaState {
+    const nowMs = this.nowProvider();
+    const models: Record<string, DurableModelQuotaSnapshot> = {};
+    for (const cfg of this.pool) {
+      const state = this.getSyncedState(cfg.id, nowMs);
+      models[cfg.id] = {
+        pacificDateKey: state.pacificDateKey,
+        dailyRequests: state.dailyRequests,
+        dailyExhaustedDateKey: state.dailyExhaustedDateKey,
+        dailyActualInputTokens: state.dailyActualInputTokens,
+        dailyOutputTokens: state.dailyOutputTokens,
+        cooldownUntilMs: state.cooldownUntilMs,
+        disabledUntilMs: state.health.disabledUntilMs,
+        disabledReason: state.health.disabledReason,
+      };
+    }
+    const dec = this.getSyncedDecisionState(nowMs);
+    return {
+      version: 1,
+      pacificDateKey: getPacificDateKey(nowMs),
+      models,
+      decisionModel: {
+        pacificDateKey: dec.pacificDateKey,
+        dailyRequests: dec.dailyRequests,
+        dailyExhaustedDateKey: dec.dailyExhaustedDateKey,
+        dailyActualInputTokens: dec.dailyActualInputTokens,
+        dailyOutputTokens: dec.dailyOutputTokens,
+        cooldownUntilMs: dec.cooldownUntilMs,
+        disabledUntilMs: dec.health.disabledUntilMs,
+        disabledReason: dec.health.disabledReason,
+      },
+      updatedAtMs: nowMs,
+    };
+  }
+
+  /**
+   * Restores strict durable quota state after a Durable Object cold start or eviction.
+   * Automatically rolls over daily counters if the stored Pacific date key is stale.
+   */
+  hydrateDurableState(snapshot: DurableQuotaState | null | undefined): void {
+    if (!snapshot || snapshot.version !== 1) return;
+    const nowMs = this.nowProvider();
+    for (const cfg of this.pool) {
+      const saved = snapshot.models?.[cfg.id];
+      if (!saved) continue;
+      const base = createInitialModelQuotaRecord(cfg.id, nowMs);
+      base.pacificDateKey = saved.pacificDateKey;
+      base.dailyRequests = Math.max(0, Math.floor(saved.dailyRequests || 0));
+      base.dailyExhaustedDateKey = saved.dailyExhaustedDateKey ?? null;
+      base.dailyActualInputTokens = Math.max(0, Math.floor(saved.dailyActualInputTokens || 0));
+      base.dailyOutputTokens = Math.max(0, Math.floor(saved.dailyOutputTokens || 0));
+      base.cooldownUntilMs = Math.max(0, Math.floor(saved.cooldownUntilMs || 0));
+      base.health.disabledUntilMs = Math.max(0, Math.floor(saved.disabledUntilMs || 0));
+      base.health.disabledReason = saved.disabledReason;
+      this.states.set(cfg.id, syncModelQuotaState(base, nowMs));
+    }
+    if (snapshot.decisionModel) {
+      const saved = snapshot.decisionModel;
+      const base = createInitialModelQuotaRecord(this.decisionConfig.id, nowMs);
+      base.pacificDateKey = saved.pacificDateKey;
+      base.dailyRequests = Math.max(0, Math.floor(saved.dailyRequests || 0));
+      base.dailyExhaustedDateKey = saved.dailyExhaustedDateKey ?? null;
+      base.dailyActualInputTokens = Math.max(0, Math.floor(saved.dailyActualInputTokens || 0));
+      base.dailyOutputTokens = Math.max(0, Math.floor(saved.dailyOutputTokens || 0));
+      base.cooldownUntilMs = Math.max(0, Math.floor(saved.cooldownUntilMs || 0));
+      base.health.disabledUntilMs = Math.max(0, Math.floor(saved.disabledUntilMs || 0));
+      base.health.disabledReason = saved.disabledReason;
+      this.decisionState = syncModelQuotaState(base, nowMs);
+    }
   }
 
   private getSyncedDecisionState(nowMs: number): LocalModelQuotaRecord {

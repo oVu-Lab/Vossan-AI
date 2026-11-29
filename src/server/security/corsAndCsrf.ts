@@ -1,0 +1,281 @@
+import { checkJsonNestingDepth } from './requestSchemas';
+import { createCsrfToken, verifyCsrfToken } from './cryptoUtils';
+import { RESOURCE_COST_LIMITS } from './policyRegistry';
+
+export const SESSION_COOKIE_NAME = 'meridian_ai_sid';
+export const CSRF_HEADER_NAME = 'x-meridian-csrf-token';
+export const AI_REQUEST_HEADER_NAME = 'x-meridian-ai-request';
+export const TURNSTILE_HEADER_NAME = 'x-meridian-turnstile-token';
+export const IDEMPOTENCY_HEADER_NAME = 'idempotency-key';
+
+export interface CorsConfig {
+  allowedOrigins: readonly string[];
+  allowCredentials: boolean;
+}
+
+export function parseAllowedOrigins(raw: string | undefined, environment: string): string[] {
+  const configured = (raw ?? '')
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
+  if (configured.length > 0) return configured;
+  if (environment === 'development' || environment === 'local') {
+    return ['http://localhost:3000', 'http://localhost:5173', 'http://localhost:8787'];
+  }
+  return [];
+}
+
+export function evaluateCors(
+  request: Request,
+  config: CorsConfig,
+): { allowed: boolean; origin: string | null; headers: Record<string, string> } {
+  const originHeader = request.headers.get('origin')?.trim() ?? null;
+  const requestOrigin = new URL(request.url).origin;
+
+  if (!originHeader) {
+    return { allowed: true, origin: null, headers: {} };
+  }
+
+  const normalizedOrigin = originHeader.replace(/\/+$/, '');
+  const isSameOrigin = normalizedOrigin.toLowerCase() === requestOrigin.toLowerCase();
+  const isExplicitlyAllowed = config.allowedOrigins.some(
+    (o) => o.toLowerCase() === normalizedOrigin.toLowerCase(),
+  );
+
+  if (!isSameOrigin && !isExplicitlyAllowed) {
+    return { allowed: false, origin: normalizedOrigin, headers: { Vary: 'Origin' } };
+  }
+
+  const headers: Record<string, string> = {
+    'Access-Control-Allow-Origin': normalizedOrigin,
+    Vary: 'Origin',
+    'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers':
+      'Content-Type, X-Meridian-AI-Request, X-Meridian-CSRF-Token, X-Meridian-Turnstile-Token, X-Meridian-Turn-Id, Idempotency-Key',
+    'Access-Control-Expose-Headers': 'X-Meridian-Request-Id, X-Meridian-CSRF-Token, Retry-After',
+    'Access-Control-Max-Age': '600',
+  };
+  if (config.allowCredentials) {
+    headers['Access-Control-Allow-Credentials'] = 'true';
+  }
+  return { allowed: true, origin: normalizedOrigin, headers };
+}
+
+export function getTrustedClientIp(request: Request, isLocalDev = false): string {
+  const cfIp = request.headers.get('cf-connecting-ip')?.trim();
+  if (cfIp && cfIp.length <= 64) return cfIp;
+  return isLocalDev ? 'local-dev' : 'unknown';
+}
+
+export function parseCookieHeader(cookieHeader: string | null): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!cookieHeader) return out;
+  for (const part of cookieHeader.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    if (key) {
+      try {
+        out[key] = decodeURIComponent(val);
+      } catch {
+        out[key] = val;
+      }
+    }
+  }
+  return out;
+}
+
+export function extractSessionIdFromCookie(request: Request): string | null {
+  const cookies = parseCookieHeader(request.headers.get('cookie'));
+  const sid = cookies[SESSION_COOKIE_NAME];
+  if (!sid || !/^[a-f0-9]{64}$/.test(sid)) return null;
+  return sid;
+}
+
+export function buildSessionCookieHeader(
+  sessionId: string,
+  request: Request,
+  ttlSeconds = Math.floor(RESOURCE_COST_LIMITS.sessionTtlMs / 1000),
+): string {
+  const url = new URL(request.url);
+  const isHttps =
+    url.protocol === 'https:' ||
+    (request.headers.get('x-forwarded-proto') ?? '').toLowerCase().includes('https');
+  const directives = [
+    `${SESSION_COOKIE_NAME}=${sessionId}`,
+    'Path=/api/ai',
+    'HttpOnly',
+    `Max-Age=${Math.max(0, Math.floor(ttlSeconds))}`,
+    'SameSite=Lax',
+  ];
+  if (isHttps) directives.push('Secure');
+  return directives.join('; ');
+}
+
+export function buildClearSessionCookieHeader(request: Request): string {
+  const url = new URL(request.url);
+  const isHttps =
+    url.protocol === 'https:' ||
+    (request.headers.get('x-forwarded-proto') ?? '').toLowerCase().includes('https');
+  const directives = [
+    `${SESSION_COOKIE_NAME}=`,
+    'Path=/api/ai',
+    'HttpOnly',
+    'Max-Age=0',
+    'SameSite=Lax',
+  ];
+  if (isHttps) directives.push('Secure');
+  return directives.join('; ');
+}
+
+export async function verifyCsrfAndOrigin(params: {
+  request: Request;
+  sessionId: string | null;
+  allowedOrigins: readonly string[];
+  csrfSigningSecret?: string;
+  requireStrictCsrfToken?: boolean;
+}): Promise<{ ok: boolean; reason?: string }> {
+  const { request, sessionId, allowedOrigins, csrfSigningSecret, requireStrictCsrfToken } = params;
+  const method = request.method.toUpperCase();
+  if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') {
+    return { ok: true };
+  }
+
+  const originHeader = request.headers.get('origin')?.trim();
+  const requestOrigin = new URL(request.url).origin;
+
+  if (originHeader) {
+    const normalized = originHeader.replace(/\/+$/, '').toLowerCase();
+    const sameOrigin = normalized === requestOrigin.toLowerCase();
+    const inAllowlist = allowedOrigins.some((o) => o.replace(/\/+$/, '').toLowerCase() === normalized);
+    if (!sameOrigin && !inAllowlist) {
+      return { ok: false, reason: 'origin_not_allowed' };
+    }
+  }
+
+  const fetchSite = request.headers.get('sec-fetch-site')?.toLowerCase();
+  if (fetchSite === 'cross-site' && !originHeader) {
+    return { ok: false, reason: 'cross_site_without_allowed_origin' };
+  }
+
+  const csrfToken = request.headers.get(CSRF_HEADER_NAME);
+  if (csrfToken && sessionId && csrfSigningSecret) {
+    const valid = await verifyCsrfToken(csrfToken, sessionId, csrfSigningSecret);
+    if (!valid) return { ok: false, reason: 'invalid_csrf_token' };
+    return { ok: true };
+  }
+
+  if (requireStrictCsrfToken) {
+    return { ok: false, reason: 'missing_csrf_token' };
+  }
+
+  if (request.headers.get(AI_REQUEST_HEADER_NAME) === '1' || originHeader) {
+    return { ok: true };
+  }
+
+  return { ok: false, reason: 'missing_origin_and_csrf_header' };
+}
+
+export async function maybeIssueCsrfHeader(
+  sessionId: string,
+  csrfSigningSecret?: string,
+): Promise<string | null> {
+  if (!csrfSigningSecret) return null;
+  return createCsrfToken(sessionId, csrfSigningSecret);
+}
+
+export async function readBoundedJsonBody(
+  request: Request,
+  maxBytes: number,
+  maxDepth = RESOURCE_COST_LIMITS.maxJsonDepth,
+): Promise<
+  | { ok: true; data: unknown; byteLength: number }
+  | { ok: false; status: number; code: 'INVALID_INPUT' | 'PAYLOAD_TOO_LARGE'; message: string }
+> {
+  const contentType = (request.headers.get('content-type') ?? '').toLowerCase();
+  if (!contentType.includes('application/json')) {
+    return {
+      ok: false,
+      status: 415,
+      code: 'INVALID_INPUT',
+      message: 'Content-Type must be application/json.',
+    };
+  }
+
+  const declaredLength = Number.parseInt(request.headers.get('content-length') ?? '', 10);
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+    return {
+      ok: false,
+      status: 413,
+      code: 'PAYLOAD_TOO_LARGE',
+      message: `Request body exceeds maximum allowed size (${maxBytes} bytes).`,
+    };
+  }
+
+  if (!request.body) {
+    return { ok: true, data: {}, byteLength: 0 };
+  }
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        totalBytes += value.byteLength;
+        if (totalBytes > maxBytes) {
+          await reader.cancel().catch(() => {});
+          return {
+            ok: false,
+            status: 413,
+            code: 'PAYLOAD_TOO_LARGE',
+            message: `Request body exceeds maximum allowed size (${maxBytes} bytes).`,
+          };
+        }
+        chunks.push(value);
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  if (totalBytes === 0) {
+    return { ok: true, data: {}, byteLength: 0 };
+  }
+
+  const merged = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  const rawText = new TextDecoder().decode(merged);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    return {
+      ok: false,
+      status: 400,
+      code: 'INVALID_INPUT',
+      message: 'Malformed JSON request body.',
+    };
+  }
+
+  if (!checkJsonNestingDepth(parsed, maxDepth)) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'INVALID_INPUT',
+      message: 'JSON payload exceeds maximum allowed nesting depth.',
+    };
+  }
+
+  return { ok: true, data: parsed, byteLength: totalBytes };
+}

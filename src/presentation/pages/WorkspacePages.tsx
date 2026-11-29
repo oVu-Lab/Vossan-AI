@@ -1191,7 +1191,7 @@ export const PrivacyPage: React.FC = () => {
             </h2>
           </div>
           <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-            AI features send only the information required for your active request through Meridian&apos;s server-side proxy (`/api/ai/*`) to your selected AI provider (Google Gemini by default, or your configured custom provider). For AI Coach conversations, message content and relevant conversation context (goals, habits, or records you enable) are processed remotely by Google&apos;s AI services for fast intent routing and response generation. API keys stay strictly in server memory and are never stored in browser storage or returned to frontend code.
+            For Free local-first users, AI requests go directly from your browser to your selected AI provider (Google Gemini by default, or your configured HTTPS custom provider) using your own API key stored locally on this device — bypassing Meridian servers completely. Browser-local key storage is accessible to this browser environment and is not equivalent to a server-side secret vault. For AI Coach conversations, only the relevant message context you enable is sent to your provider.
           </p>
           <p className="text-xs text-[var(--ink-muted)] pt-1">
             Before your first AI Coach send or image upload to any provider, Meridian asks for explicit confirmation.{' '}

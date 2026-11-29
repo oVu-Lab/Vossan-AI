@@ -4,6 +4,7 @@ import type { TargetedCoachingContextPlan } from './contextBuilders';
 import type { AdProviderAdapter } from '../domain/adContracts';
 import type { AIChatTurn, AICoachRoutingSummary } from '../domain/aiContracts';
 import type { CalibrationResult } from '../domain/calibrationSchemas';
+import type { ProductCapabilityBoundaryPort } from '../domain/entitlements';
 import type { PlatformCapabilityService } from '../domain/platformContracts';
 import type { SocialService, SyncEngine } from '../domain/socialContracts';
 import type { AIExperienceContext } from '../domain/aiXpContext';
@@ -548,6 +549,7 @@ export interface AppServices {
   calibrationService: CalibrationServicePort;
   personalContextEngine: PersonalContextEnginePort;
   coachActionService: CoachActionServicePort;
+  capabilities: ProductCapabilityBoundaryPort;
   platform: PlatformCapabilityService;
   social: SocialService;
   sync: SyncEngine;

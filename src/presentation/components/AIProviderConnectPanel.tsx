@@ -154,9 +154,9 @@ function getActionableConnectionHint(message: string, provider: AIProviderType):
  * ("API Key Setup") and Settings (`/ai-setup`).
  *
  * Security invariant:
- * - API keys live only in ephemeral React input state and are cleared immediately after saving
- *   to the server-side RAM vault via `/api/ai/config`.
- * - NEVER writes keys to IndexedDB or localStorage.
+ * - Free local-first API keys are persisted strictly in browser-local storage via DirectBrowserAIProvider,
+ *   sent directly to the selected provider via HTTP headers, never uploaded to Meridian Workers, and never
+ *   written to IndexedDB or JSON exports.
  */
 export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
   mode,
@@ -209,7 +209,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
       })
       .catch(() => {
         if (!active) return;
-        setFormError('Unable to load AI provider settings from the local server.');
+        setFormError('Unable to load local AI provider settings.');
       })
       .finally(() => {
         if (active) setLoadingConfig(false);
@@ -558,7 +558,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                   </label>
                   {geminiKeyStored ? (
                     <span className="font-mono text-[11px] text-[var(--state-success)]">
-                      Key active in server session
+                      Key saved locally on this device
                     </span>
                   ) : geminiEnvReady ? (
                     <span className="font-mono text-[11px] text-[var(--ink-muted)]">
@@ -586,7 +586,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                       }}
                       placeholder={
                         geminiKeyStored
-                          ? 'Saved in server session (paste a new key to replace)'
+                          ? 'Saved locally on this device (paste a new key to replace)'
                           : 'Paste your Gemini API key'
                       }
                       autoComplete="off"
@@ -624,7 +624,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                 ) : (
                   <p className="text-[11px] text-[var(--ink-muted)] flex items-center gap-1.5">
                     <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
-                    Kept in local server memory for this session only — never stored in browser storage.
+                    Stored locally on this device and sent directly to Google Gemini — never uploaded to Meridian servers. Browser storage is accessible to this browser environment.
                   </p>
                 )}
               </div>
@@ -774,7 +774,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                 API Key
               </label>
               {customKeyStored && (
-                <span className="font-mono text-[11px] text-[var(--state-success)]">Key saved on server</span>
+                <span className="font-mono text-[11px] text-[var(--state-success)]">Key saved locally</span>
               )}
             </div>
             <div className="flex items-center gap-2">
@@ -789,7 +789,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                   }}
                   placeholder={
                     customKeyStored
-                      ? 'Enter a new key to replace your saved session key'
+                      ? 'Enter a new key to replace your locally saved key'
                       : 'Paste your provider API key'
                   }
                   autoComplete="off"
