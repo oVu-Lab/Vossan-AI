@@ -154,7 +154,7 @@
         {
           "binding": "MERIDIAN_DB",
           "database_name": "meridian-premium-db",
-          "database_id": "REPLACE_WITH_PRODUCTION_D1_DATABASE_ID",
+          "database_id": "6150cc4c-c308-434a-b546-255d7c38be7d",
           "migrations_dir": "migrations"
         }
       ],

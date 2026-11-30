@@ -16,16 +16,17 @@ function loadRepoPagesWrangler(): Record<string, any> {
 }
 
 describe('Cloudflare Worker + Pages Preview Configuration Validator', () => {
-  it('1. Passes repository template in template mode while reporting remaining Production placeholders', () => {
+  it('1. Passes repository Production-first config with zero remaining Production placeholders', () => {
     const cfg = loadRepoWrangler();
-    const res = validateWranglerConfig(cfg, { mode: 'template' });
+    const res = validateWranglerConfig(cfg, { mode: 'strict-deploy' });
     assert.equal(res.ok, true, `Unexpected errors: ${res.errors.join('; ')}`);
-    assert.equal(res.deployReady, false);
-    assert.ok(res.placeholders.length >= 1);
+    assert.equal(res.deployReady, true);
+    assert.equal(res.placeholders.length, 0);
   });
 
-  it('2. Blocks repository template in strict-deploy mode when Production D1 UUID placeholder remains', () => {
+  it('2. Blocks strict-deploy mode when Production D1 UUID placeholder remains', () => {
     const cfg = loadRepoWrangler();
+    cfg.env.production.d1_databases[0].database_id = 'REPLACE_WITH_PRODUCTION_D1_DATABASE_ID';
     const res = validateWranglerConfig(cfg, { mode: 'strict-deploy' });
     assert.equal(res.ok, false);
     assert.equal(res.deployReady, false);
