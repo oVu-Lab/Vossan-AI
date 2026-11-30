@@ -1,5 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
+  "account_id": "0173b700012a7e135f199abc24629722",
   "name": "vossan-ai",
   "compatibility_date": "2026-11-01",
   "pages_build_output_dir": "./dist",

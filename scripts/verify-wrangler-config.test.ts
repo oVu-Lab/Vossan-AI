@@ -6,12 +6,12 @@ import { describe, it } from 'node:test';
 import { stripJsoncComments, validateWranglerConfig } from './verify-wrangler-config';
 
 function loadRepoWrangler(): Record<string, any> {
-  const raw = fs.readFileSync(path.join(process.cwd(), 'wrangler.jsonc'), 'utf8');
+  const raw = fs.readFileSync(path.join(process.cwd(), 'wrangler.worker.jsonc'), 'utf8');
   return JSON.parse(stripJsoncComments(raw)) as Record<string, any>;
 }
 
 function loadRepoPagesWrangler(): Record<string, any> {
-  const raw = fs.readFileSync(path.join(process.cwd(), 'wrangler.pages.jsonc'), 'utf8');
+  const raw = fs.readFileSync(path.join(process.cwd(), 'wrangler.jsonc'), 'utf8');
   return JSON.parse(stripJsoncComments(raw)) as Record<string, any>;
 }
 

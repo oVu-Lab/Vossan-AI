@@ -6,9 +6,9 @@ import { pathToFileURL } from 'node:url';
  * Local Cloudflare Worker + Pages Configuration Validator (Production-First).
  *
  * Validates:
- * - Backend Worker config (`wrangler.jsonc`): self-contained `env.production` (and `env.preview`)
- *   D1, Durable Objects + migrations, rate limits, `workers_dev: false`, environment isolation, secret hygiene.
- * - Cloudflare Pages config (`wrangler.pages.jsonc`): `vossan-ai` project name, `dist/` output,
+ * - Backend Worker config (`wrangler.worker.jsonc`): self-contained `env.production` (and `env.preview`)
+ *   account_id, D1, Durable Objects + migrations, rate limits, `workers_dev: false`, environment isolation, secret hygiene.
+ * - Cloudflare Pages config (`wrangler.jsonc` & `wrangler.pages.jsonc`): `vossan-ai` project name, `dist/` output,
  *   `MERIDIAN_API` Service Binding targeting `vossan-ai-production` (top-level & Production) and
  *   `vossan-ai-preview` (Preview), `public/_routes.json` (`include: ["/api/*"]`), `public/_headers`,
  *   and `functions/api/[[path]].ts`.
@@ -65,8 +65,10 @@ export function validateWranglerConfig(
   const publicHeadersPath = path.join(rootDir, 'public/_headers');
   const publicRoutesPath = path.join(rootDir, 'public/_routes.json');
   const pagesFunctionPath = path.join(rootDir, 'functions/api/[[path]].ts');
+  const rootPagesConfigPath = path.join(rootDir, 'wrangler.jsonc');
   const pagesConfigPath = path.join(rootDir, 'wrangler.pages.jsonc');
   const distDir = path.join(rootDir, 'dist');
+  const EXPECTED_ACCOUNT_ID = '0173b700012a7e135f199abc24629722';
 
   const errors: string[] = [];
   const placeholders: string[] = [];
@@ -74,13 +76,17 @@ export function validateWranglerConfig(
     if (!cond) errors.push(msg);
   };
 
-  // 1. Backend Worker entry point & no duplicate frontend hosting on Worker
+  // 1. Backend Worker entry point, account_id & no duplicate frontend hosting on Worker
+  check(
+    config.account_id === EXPECTED_ACCOUNT_ID,
+    `wrangler.worker.jsonc account_id must be ${EXPECTED_ACCOUNT_ID}`,
+  );
   check(
     config.main === 'src/server/cloudflare/worker.ts',
-    'wrangler.jsonc main must point to src/server/cloudflare/worker.ts',
+    'wrangler.worker.jsonc main must point to src/server/cloudflare/worker.ts',
   );
   check(fs.existsSync(workerEntry), 'Worker entry point src/server/cloudflare/worker.ts must exist');
-  check(!config.assets, 'wrangler.jsonc (backend API Worker) must not host frontend assets; Cloudflare Pages hosts dist/');
+  check(!config.assets, 'wrangler.worker.jsonc (backend API Worker) must not host frontend assets; Cloudflare Pages hosts dist/');
 
   // 2. Durable Object exports & migrations
   const workerSrc = fs.existsSync(workerEntry) ? fs.readFileSync(workerEntry, 'utf8') : '';
@@ -230,19 +236,21 @@ export function validateWranglerConfig(
 
   let pagesConfig: Record<string, any> | undefined = options.pagesConfig;
   if (!pagesConfig) {
-    check(fs.existsSync(pagesConfigPath), 'wrangler.pages.jsonc must exist for Cloudflare Pages frontend hosting');
-    if (fs.existsSync(pagesConfigPath)) {
-      pagesConfig = JSON.parse(stripJsoncComments(fs.readFileSync(pagesConfigPath, 'utf8'))) as Record<string, any>;
+    const activePagesPath = fs.existsSync(rootPagesConfigPath) ? rootPagesConfigPath : pagesConfigPath;
+    check(fs.existsSync(activePagesPath), 'wrangler.jsonc (Pages config) must exist for Cloudflare Pages frontend hosting');
+    if (fs.existsSync(activePagesPath)) {
+      pagesConfig = JSON.parse(stripJsoncComments(fs.readFileSync(activePagesPath, 'utf8'))) as Record<string, any>;
     }
   }
 
   let pagesProductionService: string | undefined;
   let pagesPreviewService: string | undefined;
   if (pagesConfig) {
-    check(pagesConfig.name === 'vossan-ai', 'wrangler.pages.jsonc name must be "vossan-ai"');
-    check(pagesConfig.pages_build_output_dir === './dist', 'wrangler.pages.jsonc pages_build_output_dir must be "./dist"');
-    check(!pagesConfig.d1_databases, 'wrangler.pages.jsonc must not duplicate D1 bindings (owned by backend Worker)');
-    check(!pagesConfig.durable_objects, 'wrangler.pages.jsonc must not duplicate Durable Object bindings (owned by backend Worker)');
+    check(pagesConfig.account_id === EXPECTED_ACCOUNT_ID, `Pages config account_id must be ${EXPECTED_ACCOUNT_ID}`);
+    check(pagesConfig.name === 'vossan-ai', 'Pages config name must be "vossan-ai"');
+    check(pagesConfig.pages_build_output_dir === './dist', 'Pages config pages_build_output_dir must be "./dist"');
+    check(!pagesConfig.d1_databases, 'Pages config must not duplicate D1 bindings (owned by backend Worker)');
+    check(!pagesConfig.durable_objects, 'Pages config must not duplicate Durable Object bindings (owned by backend Worker)');
 
     const pTopSvc = pagesConfig.services?.find((s: any) => s.binding === 'MERIDIAN_API');
     const pPrevSvc = pagesConfig.env?.preview?.services?.find((s: any) => s.binding === 'MERIDIAN_API');
@@ -251,15 +259,15 @@ export function validateWranglerConfig(
     pagesPreviewService = pPrevSvc?.service;
     check(
       pTopSvc?.service === production?.name,
-      `wrangler.pages.jsonc top-level MERIDIAN_API service must target Production Worker ("${production?.name}")`,
+      `Pages config top-level MERIDIAN_API service must target Production Worker ("${production?.name}")`,
     );
     check(
       pPrevSvc?.service === preview?.name,
-      `wrangler.pages.jsonc env.preview MERIDIAN_API service must target Preview Worker ("${preview?.name}")`,
+      `Pages config env.preview MERIDIAN_API service must target Preview Worker ("${preview?.name}")`,
     );
     check(
       pProdSvc?.service === production?.name,
-      `wrangler.pages.jsonc env.production MERIDIAN_API service must target Production Worker ("${production?.name}")`,
+      `Pages config env.production MERIDIAN_API service must target Production Worker ("${production?.name}")`,
     );
     check(
       Boolean(pPrevSvc?.service) && pPrevSvc?.service !== pProdSvc?.service,
@@ -357,7 +365,8 @@ const isDirectRun =
 if (isDirectRun) {
   const strict = process.argv.includes('--strict-deploy');
   const mode: ValidatorMode = strict ? 'strict-deploy' : 'template';
-  const wranglerPath = path.join(process.cwd(), 'wrangler.jsonc');
+  const workerPath = path.join(process.cwd(), 'wrangler.worker.jsonc');
+  const wranglerPath = fs.existsSync(workerPath) ? workerPath : path.join(process.cwd(), 'wrangler.jsonc');
   const raw = fs.readFileSync(wranglerPath, 'utf8');
   const parsed = JSON.parse(stripJsoncComments(raw)) as Record<string, any>;
   const result = validateWranglerConfig(parsed, { mode, rootDir: process.cwd() });
