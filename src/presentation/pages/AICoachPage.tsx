@@ -16,6 +16,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { AIError, type AICoachRoutingSummary } from '../../domain/aiContracts';
+import { formatUserFacingAIError } from '../../domain/aiErrorPresentation';
 import type { CoachTurnPhase } from '../../application/ports';
 import { toDateKey } from '../../domain/dates';
 import {
@@ -70,43 +71,43 @@ const PHASE_STEPS: ReadonlyArray<{
   {
     id: 'selecting_context',
     shortLabel: 'Context',
-    headline: 'Selecting Local Context',
-    detail: 'Reading relevant calibration, goals, habits, and plans within your privacy & token budget...',
+    headline: 'Reviewing Your Context',
+    detail: 'Gathering your relevant goals, habits, and plans...',
     progress: 22,
   },
   {
     id: 'classifying',
-    shortLabel: 'Decision 1',
-    headline: 'Classifying Request',
-    detail: 'Evaluating intent, complexity, and context scope via Decision 1 (or local fallback)...',
+    shortLabel: 'Understanding',
+    headline: 'Understanding Your Request',
+    detail: 'Reviewing your question to tailor the response...',
     progress: 45,
   },
   {
     id: 'generating',
-    shortLabel: 'Generate',
-    headline: 'Generating Response',
-    detail: 'Generating grounded coaching advice and structured action proposals...',
+    shortLabel: 'Writing',
+    headline: 'Preparing Response',
+    detail: 'Writing coaching advice and any suggested updates...',
     progress: 74,
   },
   {
     id: 'switching_model',
-    shortLabel: 'Faster Model',
-    headline: 'Switching to a faster model…',
-    detail: 'Previous model timed out — retrying with a faster Flash Lite model…',
+    shortLabel: 'Retrying',
+    headline: 'Optimizing Response',
+    detail: 'Taking a faster path to complete your response...',
     progress: 68,
   },
   {
     id: 'validating',
-    shortLabel: 'Validate',
-    headline: 'Validating Proposals',
-    detail: 'Checking strict JSON schema, workspace record IDs, and safety rules before preview...',
+    shortLabel: 'Checking',
+    headline: 'Checking Suggestions',
+    detail: 'Reviewing suggested updates before showing them to you...',
     progress: 94,
   },
   {
     id: 'correcting',
-    shortLabel: 'Correct',
-    headline: 'Correcting Format',
-    detail: 'Running single format-correction retry to guarantee strict schema compliance...',
+    shortLabel: 'Formatting',
+    headline: 'Formatting Response',
+    detail: 'Polishing your response for clarity...',
     progress: 86,
   },
 ];
@@ -115,25 +116,11 @@ function getPhaseMeta(phase: CoachTurnPhase | null) {
   return PHASE_STEPS.find((s) => s.id === phase) ?? PHASE_STEPS[0];
 }
 
-function formatRoutingBadge(routing: AICoachRoutingSummary | null, model: string | null): string {
+function formatRoutingBadge(routing: AICoachRoutingSummary | null): string {
   if (!routing) {
-    return model ? `Routed: ${model}` : 'Automatic routing';
+    return 'Ready';
   }
-  const activeModel = routing.selectedGenerativeModel || model || 'auto';
-  if (routing.decisionUsed) {
-    const suffix = routing.fallbackUsed
-      ? 'Decision 1 · Conservative'
-      : routing.decisionCached
-        ? 'Decision 1 · Cached'
-        : typeof routing.decisionLatencyMs === 'number'
-          ? `Decision 1 (${routing.decisionLatencyMs}ms)`
-          : 'Decision 1';
-    return `${activeModel} · ${suffix}`;
-  }
-  if (routing.fallbackUsed) {
-    return `${activeModel} · Local fallback`;
-  }
-  return `Routed: ${activeModel}`;
+  return 'Personalized';
 }
 
 export const AICoachPage: React.FC = () => {
@@ -331,14 +318,11 @@ export const AICoachPage: React.FC = () => {
         }
       }
     } catch (err) {
-      if (err instanceof AIError && err.code === 'CANCELLED') {
-        pushToast({ title: 'Coach response cancelled', description: 'No workspace actions were executed.', tone: 'info' });
+      const formatted = formatUserFacingAIError(err, { context: 'coach' });
+      if (formatted.isCancelled) {
+        pushToast({ title: 'Coach response cancelled', description: 'No workspace changes were made.', tone: 'info' });
       } else {
-        const baseMsg = err instanceof Error ? err.message : 'Unable to reach AI Coach.';
-        const suffix = /no changes were made|no workspace actions/i.test(baseMsg)
-          ? ''
-          : ' No workspace actions were executed — your conversation is preserved and you can retry safely.';
-        setLastError(`${baseMsg}${suffix}`);
+        setLastError(formatted.message);
       }
     } finally {
       setIsResponding(false);
@@ -706,7 +690,7 @@ export const AICoachPage: React.FC = () => {
             <span className="font-mono text-[11px] text-[var(--ink-muted)]" data-testid="coach-routing-status">
               {isResponding
                 ? `${getPhaseMeta(turnPhase).headline}...`
-                : formatRoutingBadge(lastRouting, lastRoutedModel)}
+                : formatRoutingBadge(lastRouting)}
             </span>
           </div>
 
@@ -725,7 +709,7 @@ export const AICoachPage: React.FC = () => {
                     <p className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--ink-muted)]">
                       Selected Local Context
                       {activeContextSummary.calibrationReused
-                        ? ` · Calibration v${activeContextSummary.calibrationPromptVersion ?? '1.0'} Reused`
+                        ? ' · Personal Calibration Applied'
                         : ''}
                     </p>
                     <p className="text-xs text-[var(--ink-primary)] leading-relaxed">
@@ -735,7 +719,7 @@ export const AICoachPage: React.FC = () => {
                     </p>
                     {activeContextSummary.summarizedCategories.length > 0 && (
                       <p className="text-[11px] text-[var(--ink-muted)]">
-                        Summarized to fit budget:{' '}
+                        Summarized to fit:{' '}
                         {activeContextSummary.summarizedCategories
                           .map((c) => CATEGORY_LABELS[c] ?? c)
                           .join(', ')}
@@ -749,24 +733,12 @@ export const AICoachPage: React.FC = () => {
                           .join(', ')}
                       </p>
                     )}
-                    {lastRouting && (
-                      <p className="font-mono text-[10px] text-[var(--ink-muted)] pt-0.5">
-                        Route:{' '}
-                        <span className="text-[var(--ink-secondary)]">
-                          {lastRouting.decisionUsed
-                            ? `Decision 1 (${lastRouting.intent?.replace(/_/g, ' ') ?? 'classified'}, ${lastRouting.classifiedComplexity ?? lastRouting.selectedComplexity})`
-                            : lastRouting.fallbackReason ?? 'Local fallback'}
-                        </span>
-                        {' → '}
-                        <span className="text-[var(--ink-primary)]">{lastRouting.selectedGenerativeModel}</span>
-                      </p>
-                    )}
                   </div>
                   <div className="sm:col-span-5 space-y-1.5">
                     <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)] tabular-nums">
-                      <span>Context Budget</span>
+                      <span>Context Usage</span>
                       <span className="text-[var(--ink-primary)]">
-                        ~{activeContextSummary.estimatedTokens} / {activeContextSummary.tokenBudget} tok
+                        {contextTokenPct}%
                       </span>
                     </div>
                     <SegmentedGauge

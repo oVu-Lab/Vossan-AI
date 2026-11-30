@@ -11,6 +11,7 @@ import {
 import { createInitialCalibrationSession } from '../../application/calibrationService';
 import { APP_CONFIG } from '../../config/appConfig';
 import { AIError, type AIHealthStatus } from '../../domain/aiContracts';
+import { formatUserFacingAIError } from '../../domain/aiErrorPresentation';
 import {
   CALIBRATION_TOPICS,
   evaluateCalibrationSufficiency,
@@ -410,12 +411,11 @@ export const OnboardingPage: React.FC = () => {
         const cancelled = err instanceof AIError && err.code === 'CANCELLED';
         setRequestCancelled(cancelled);
         setRetryAction('opening');
+        const formatted = formatUserFacingAIError(err, { context: 'calibration' });
         setConversationError(
           cancelled
             ? 'Opening request cancelled. Click Retry when you are ready to begin.'
-            : err instanceof Error
-              ? err.message
-              : 'Unable to start AI Personal Calibration. Please try again.',
+            : formatted.message,
         );
       } finally {
         if (activeRequestIdRef.current === requestId) {
@@ -466,12 +466,11 @@ export const OnboardingPage: React.FC = () => {
         const cancelled = err instanceof AIError && err.code === 'CANCELLED';
         setRequestCancelled(cancelled);
         setRetryAction('synthesis');
+        const formatted = formatUserFacingAIError(err, { context: 'plan' });
         setConversationError(
           cancelled
             ? 'Plan generation cancelled. Your conversation is preserved—click Retry when ready.'
-            : err instanceof Error
-              ? err.message
-              : 'Unable to synthesize your workspace plan. Please try again.',
+            : formatted.message,
         );
         syncPersistedSession().catch(() => {});
       } finally {
@@ -629,12 +628,11 @@ export const OnboardingPage: React.FC = () => {
       const cancelled = err instanceof AIError && err.code === 'CANCELLED';
       setRequestCancelled(cancelled);
       setRetryAction('reply');
+      const formatted = formatUserFacingAIError(err, { context: 'calibration' });
       setConversationError(
         cancelled
           ? 'Request cancelled. Your answer is saved—click Retry to get the next question.'
-          : err instanceof Error
-            ? err.message
-            : 'Unable to reach AI Coach. Your answer is saved—please retry.',
+          : formatted.message,
       );
     } finally {
       if (activeRequestIdRef.current === requestId) {
@@ -693,12 +691,11 @@ export const OnboardingPage: React.FC = () => {
       const cancelled = err instanceof AIError && err.code === 'CANCELLED';
       setRequestCancelled(cancelled);
       setRetryAction('reply');
+      const formatted = formatUserFacingAIError(err, { context: 'calibration' });
       setConversationError(
         cancelled
           ? 'Request cancelled. Your progress is saved—click Retry to continue.'
-          : err instanceof Error
-            ? err.message
-            : 'Unable to skip topic right now. Your progress is saved—please retry.',
+          : formatted.message,
       );
     } finally {
       if (activeRequestIdRef.current === requestId) {
@@ -756,12 +753,11 @@ export const OnboardingPage: React.FC = () => {
       const cancelled = err instanceof AIError && err.code === 'CANCELLED';
       setRequestCancelled(cancelled);
       setRetryAction('reply');
+      const formatted = formatUserFacingAIError(err, { context: 'calibration' });
       setConversationError(
         cancelled
           ? 'Revision request cancelled. Your updated answer is saved—click Retry to continue.'
-          : err instanceof Error
-            ? err.message
-            : 'Unable to revise answer right now. Your updated answer is saved—please retry.',
+          : formatted.message,
       );
     } finally {
       if (activeRequestIdRef.current === requestId) {
@@ -839,12 +835,11 @@ export const OnboardingPage: React.FC = () => {
       const cancelled = err instanceof AIError && err.code === 'CANCELLED';
       setRequestCancelled(cancelled);
       setRetryAction('synthesis');
+      const formatted = formatUserFacingAIError(err, { context: 'plan' });
       setConversationError(
         cancelled
           ? 'Plan generation cancelled. Your conversation is preserved—click Retry when ready.'
-          : err instanceof Error
-            ? err.message
-            : 'Unable to synthesize your workspace plan. Please try again.',
+          : formatted.message,
       );
     } finally {
       if (activeRequestIdRef.current === requestId) {
@@ -906,12 +901,11 @@ export const OnboardingPage: React.FC = () => {
       const cancelled = err instanceof AIError && err.code === 'CANCELLED';
       setRequestCancelled(cancelled);
       setRetryAction('reply');
+      const formatted = formatUserFacingAIError(err, { context: 'calibration' });
       setConversationError(
         cancelled
           ? 'Request cancelled. Your progress is preserved—click Retry to continue.'
-          : err instanceof Error
-            ? err.message
-            : 'Unable to reach AI Coach. Your progress is preserved—please retry.',
+          : formatted.message,
       );
     } finally {
       if (activeRequestIdRef.current === requestId) {

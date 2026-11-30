@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, MessageSquare, Mic, MicOff, Send, Sparkles, Trash2 } from 'lucide-react';
 import { PROMPT_TEMPLATES, SOCIAL_SCENARIOS } from '../../domain/aiContracts';
+import { formatUserFacingAIError } from '../../domain/aiErrorPresentation';
 import { getBrowserPermissionExplainer } from '../../domain/permissions';
 import { AISocialFeedbackSchema } from '../../domain/schemas';
 import type { SocialSession } from '../../domain/types';
@@ -215,7 +216,7 @@ export const SocialPracticePage: React.FC = () => {
       setActiveSession(withReply);
       await saveSocialSession(withReply, false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to get roleplay response.');
+      setError(formatUserFacingAIError(err, { context: 'general' }).message);
     } finally {
       setBusy(false);
       setStreamingReply('');
@@ -247,7 +248,7 @@ export const SocialPracticePage: React.FC = () => {
       await saveSocialSession(finished, true);
       pushToast({ title: 'Communication feedback generated', tone: 'success' });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to generate communication feedback.');
+      setError(formatUserFacingAIError(err, { context: 'general' }).message);
     } finally {
       setFeedbackLoading(false);
     }

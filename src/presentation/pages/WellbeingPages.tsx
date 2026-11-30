@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { APP_CONFIG } from '../../config/appConfig';
 import { PROMPT_TEMPLATES } from '../../domain/aiContracts';
+import { formatUserFacingAIError } from '../../domain/aiErrorPresentation';
 import { toDateKey } from '../../domain/dates';
 import {
   getBrowserPermissionExplainer,
@@ -341,7 +342,7 @@ export const OutfitFeedbackPage: React.FC = () => {
       setImagePayload(null);
       setDescription('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to evaluate outfit right now.');
+      setError(formatUserFacingAIError(err, { context: 'vision' }).message);
     } finally {
       setLoading(false);
     }

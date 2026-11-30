@@ -710,8 +710,8 @@ export const DataManagementPage: React.FC = () => {
       {/* Local Storage Inventory */}
       <ChamferPanel chamfer="lg" accentTop className="p-6">
         <SectionHeader
-          title="On-Device IndexedDB Inventory"
-          subtitle={`Schema v${APP_CONFIG.dbVersion} · Stored locally in your browser`}
+          title="On-Device Storage Inventory"
+          subtitle="Stored locally on your device"
         />
         <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2.5">
           {inventory.map((item) => (
@@ -759,7 +759,7 @@ export const DataManagementPage: React.FC = () => {
               </h2>
             </div>
             <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-              Restore from a Vossan AI backup file. Every file is validated against the Zod export schema and previewed with conflict-resolution options before writing.
+              Restore from a Vossan AI backup file. Every file is validated and previewed with conflict-resolution options before saving.
             </p>
           </div>
           <div>
@@ -792,7 +792,7 @@ export const DataManagementPage: React.FC = () => {
           ) : (
             <>
               <p className="text-sm text-[var(--ink-secondary)]">
-                Schema v{importPreview.schemaVersion} · Exported{' '}
+                Backup v{importPreview.schemaVersion} · Exported{' '}
                 {importPreview.exportedAt ? new Date(importPreview.exportedAt).toLocaleString() : 'Unknown'} ·{' '}
                 <span className="font-mono text-[var(--ink-primary)]">{importPreview.duplicateIdsCount ?? 0}</span> overlapping IDs detected.
               </p>
@@ -1113,7 +1113,7 @@ export const PrivacyPage: React.FC = () => {
             </h2>
           </div>
           <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-            Vossan AI contains zero third-party analytics scripts, zero behavioral tracking pixels, and zero active ad SDKs (`ADS_ENABLED=false`). You can export or permanently erase your local records at any moment.
+            Vossan AI contains zero third-party analytics scripts, zero behavioral tracking pixels, and zero active third-party ad SDKs in Free Local-First mode. You can export or permanently erase your local records at any moment.
           </p>
           <div className="pt-2">
             <Link to="/data">

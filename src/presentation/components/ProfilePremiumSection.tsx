@@ -40,7 +40,6 @@ export const ProfilePremiumSection: React.FC = () => {
     adClassification,
     adChecking,
     setPremiumModeEnabled,
-    setAdConsentGranted,
     updateSyncConsents,
     recheckAds,
     registerAccount,
@@ -361,22 +360,6 @@ export const ProfilePremiumSection: React.FC = () => {
                   disabled={!account}
                   checked={localState.multiDeviceSyncEnabled}
                   onChange={(e) => updateSyncConsents({ multiDeviceSyncEnabled: e.target.checked })}
-                  className="w-4 h-4 mt-1 accent-[var(--accent-primary)] cursor-pointer"
-                />
-              </label>
-
-              <label className="flex items-start justify-between gap-3 p-3.5 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] cursor-pointer">
-                <div>
-                  <p className="text-sm font-medium text-[var(--ink-primary)]">Allow Sponsored Ads (Preview)</p>
-                  <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-                    Supports Free Premium Preview with quiet, non-intrusive ad placements.
-                  </p>
-                </div>
-                <input
-                  type="checkbox"
-                  data-testid="toggle-ad-consent"
-                  checked={localState.adConsentGranted}
-                  onChange={(e) => setAdConsentGranted(e.target.checked)}
                   className="w-4 h-4 mt-1 accent-[var(--accent-primary)] cursor-pointer"
                 />
               </label>

@@ -193,7 +193,7 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
       await refreshData();
       pushToast({
         title: 'Multi-device sync complete',
-        description: `Pushed ${outcome.pushedCount}, pulled ${outcome.pulledCount} records.`,
+        description: `Synced ${outcome.pushedCount} local and ${outcome.pulledCount} cloud updates.`,
         tone: outcome.conflictCount > 0 ? 'info' : 'success',
       });
       return outcome;
@@ -296,7 +296,7 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
           title: enabled ? 'Premium Mode enabled (Free Preview)' : 'Returned to Free Local-First Mode',
           description: enabled
             ? 'Premium features are unlocked for preview. Cloud sync remains off until you opt in.'
-            : 'All local IndexedDB data is preserved and Premium background sync is stopped.',
+            : 'All local device data is preserved and Premium background sync is stopped.',
           tone: 'info',
         });
       } finally {
@@ -442,7 +442,7 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setLocalState(premiumService.getLocalState());
     pushToast({
       title: 'Cloud account deleted',
-      description: 'Sessions, devices, and cloud D1 records have been removed. Local IndexedDB data was kept.',
+      description: 'Sessions, devices, and cloud records have been removed. Local device data was kept.',
       tone: 'info',
     });
     return receipt;

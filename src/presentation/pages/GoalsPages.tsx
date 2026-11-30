@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { buildGoalPlanningContext } from '../../application/contextBuilders';
 import { PROMPT_TEMPLATES } from '../../domain/aiContracts';
+import { formatUserFacingAIError } from '../../domain/aiErrorPresentation';
 import { addDays, toDateKey } from '../../domain/dates';
 import { calculateGoalProgress } from '../../domain/goals';
 import { AIGoalBreakdownSchema, GoalCreateSchema } from '../../domain/schemas';
@@ -356,7 +357,7 @@ export const GoalDetailPage: React.FC = () => {
         reviewCheckpoints: res.reviewCheckpoints,
       });
     } catch (err) {
-      setAiError(err instanceof Error ? err.message : 'Unable to break down goal right now.');
+      setAiError(formatUserFacingAIError(err, { context: 'plan' }).message);
     } finally {
       setAiLoading(false);
     }

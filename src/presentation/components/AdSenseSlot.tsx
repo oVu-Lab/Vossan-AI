@@ -127,7 +127,7 @@ export const AdSenseSlot: React.FC<{
 
       {slotState === 'consent_unavailable' && (
         <div className="chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-4 py-3 text-xs text-[var(--ink-secondary)]">
-          Sponsored placements are paused because advertising consent is turned off in your Profile privacy settings.
+          Sponsored placements are currently paused.
         </div>
       )}
 

@@ -14,6 +14,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { PROMPT_TEMPLATES } from '../../domain/aiContracts';
+import { formatUserFacingAIError } from '../../domain/aiErrorPresentation';
 import {
   addDays,
   formatDisplayDate,
@@ -242,7 +243,7 @@ export const DailyPlannerPage: React.FC = () => {
         suggestedTasks: result.suggestedTasks.map((t) => ({ ...t, selected: true })),
       });
     } catch (err) {
-      setAiError(err instanceof Error ? err.message : 'Unable to generate daily plan.');
+      setAiError(formatUserFacingAIError(err, { context: 'plan' }).message);
     } finally {
       setAiLoading(false);
     }

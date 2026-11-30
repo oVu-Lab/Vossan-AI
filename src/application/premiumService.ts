@@ -92,6 +92,7 @@ export class PremiumService implements PremiumServicePort {
   setPremiumModeEnabled(enabled: boolean): PremiumLocalState {
     return this.store.saveState({
       premiumModeEnabled: enabled,
+      ...(enabled ? { adConsentGranted: true } : {}),
       updatedAtIso: new Date().toISOString(),
     });
   }

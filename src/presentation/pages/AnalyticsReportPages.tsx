@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { computeAnalyticsRange, getPresetRange } from '../../domain/analytics';
 import { addDays, formatDisplayDate, toDateKey } from '../../domain/dates';
+import { formatUserFacingAIError } from '../../domain/aiErrorPresentation';
 import { AIWeeklyReviewSchema } from '../../domain/schemas';
 import { buildProgressReviewContext } from '../../application/contextBuilders';
 import type { ProgressSnapshot } from '../../domain/types';
@@ -501,7 +502,7 @@ export const WeeklyReportPage: React.FC = () => {
       setSelectedSnapshotId(snapshot.id);
       pushToast({ title: 'Weekly review generated and saved locally', tone: 'success' });
     } catch (err) {
-      setAiError(err instanceof Error ? err.message : 'Unable to generate AI weekly review right now.');
+      setAiError(formatUserFacingAIError(err, { context: 'plan' }).message);
     } finally {
       setGenerating(false);
     }

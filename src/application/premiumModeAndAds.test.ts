@@ -171,6 +171,20 @@ describe('Meridian Premium Mode — Toggle Persistence, Free Mode Zero-Cloud, Ad
     assert.equal(previewExp.canRunMultiDeviceSync, false);
     assert.equal(previewExp.isStrictlyLocalFirst, true);
 
+    // Paid Premium tier: Premium features enabled, ZERO ads
+    const paidExp = evaluatePremiumExperience({
+      premiumModeEnabled: true,
+      hasPremiumEntitlement: true,
+      previewModeFreeForAll: true,
+      isAuthenticated: true,
+      multiDeviceSyncEnabled: true,
+      reflectionSyncConsent: false,
+      coachHistorySyncConsent: false,
+      adBlockRestricted: false,
+    });
+    assert.equal(paidExp.showPremiumFeatures, true);
+    assert.equal(paidExp.shouldShowAds, false);
+
     // Disabling Premium Mode hides Premium features & ads and keeps local data strictly local-first
     const freeExp = evaluatePremiumExperience({
       premiumModeEnabled: false,
@@ -186,6 +200,18 @@ describe('Meridian Premium Mode — Toggle Persistence, Free Mode Zero-Cloud, Ad
     assert.equal(freeExp.shouldShowAds, false);
     assert.equal(freeExp.canRunMultiDeviceSync, false);
     assert.equal(freeExp.isStrictlyLocalFirst, true);
+
+    // Enabling Free Premium via PremiumService automatically enables ad consent without prompting
+    const repo = { loadAll: async () => createStubSnapshot() } as unknown as MeridianRepository;
+    const svc = new PremiumService({
+      repository: repo,
+      backend: {} as unknown as PremiumBackendPort,
+      store: store2,
+    });
+    store2.saveState({ adConsentGranted: false, premiumModeEnabled: false });
+    const activated = svc.setPremiumModeEnabled(true);
+    assert.equal(activated.premiumModeEnabled, true);
+    assert.equal(activated.adConsentGranted, true);
   });
 
   it('2. Guarantees Free Mode performs ZERO backend API calls', async () => {

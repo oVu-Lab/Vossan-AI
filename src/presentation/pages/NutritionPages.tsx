@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Camera, Plus, Trash2, Upload, Utensils } from 'lucide-react';
 import { APP_CONFIG } from '../../config/appConfig';
 import { PROMPT_TEMPLATES } from '../../domain/aiContracts';
+import { formatUserFacingAIError } from '../../domain/aiErrorPresentation';
 import { toDateKey } from '../../domain/dates';
 import {
   hasValidDisclosureConsent,
@@ -256,7 +257,7 @@ export const FoodScannerPage: React.FC = () => {
       setCorrections(res.suggestedCorrections);
       setHasResult(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to analyze meal photo.');
+      setError(formatUserFacingAIError(err, { context: 'vision' }).message);
     } finally {
       setAnalyzing(false);
     }

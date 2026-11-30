@@ -172,6 +172,8 @@ describe('Meridian UI Rendering — Profile Premium Section & AdSense Free-Mode 
     assert.match(html, /Sync Reflections \(Private · Encrypted\)/);
     assert.match(html, /Sync AI Coach History \(Private · Encrypted\)/);
     assert.match(html, /adsense-slot-dashboard_footer/);
+    assert.doesNotMatch(html, /toggle-ad-consent/);
+    assert.doesNotMatch(html, /Allow Sponsored Ads/);
     assert.doesNotMatch(html, /VITE_ADSENSE_PUBLISHER_ID/);
   });
 });

@@ -20,6 +20,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { GOOGLE_AI_STUDIO_API_KEY_URL } from '../../config/aiGovernanceConfig';
+import { formatUserFacingAIError } from '../../domain/aiErrorPresentation';
 import {
   validateGeminiApiKeyFormat,
   type AIConfigSnapshot,
@@ -133,7 +134,7 @@ const StepBadge: React.FC<StepBadgeProps> = ({ step, done, active }) => (
 function getActionableConnectionHint(message: string, provider: AIProviderType): string {
   const lower = message.toLowerCase();
   if (lower.includes('verification') || lower.includes('turnstile')) {
-    return 'Complete the Cloudflare Turnstile verification check and click Test Connection again.';
+    return 'Complete the human verification check and click Test Connection again.';
   }
   if (lower.includes('spaces') || lower.includes('unsupported characters') || lower.includes('website url') || lower.includes('complete api key') || lower.includes('placeholder')) {
     return 'Copy only the API key string from Google AI Studio and paste it cleanly into Step 2.';
@@ -232,7 +233,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
       const updated = await services.aiService.saveConfig({ provider: next });
       setConfig(updated);
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Unable to switch AI provider.');
+      setFormError(formatUserFacingAIError(err, { context: 'connection' }).message);
     }
   };
 
@@ -254,7 +255,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
         tone: 'info',
       });
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Unable to remove API key.');
+      setFormError(formatUserFacingAIError(err, { context: 'connection' }).message);
     }
   };
 
@@ -300,8 +301,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
         }
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to fetch models from this endpoint.';
-      setFormError(msg);
+      setFormError(formatUserFacingAIError(err, { context: 'connection' }).message);
     } finally {
       setFetchingModels(false);
     }
@@ -323,7 +323,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
         setShowCustomKey(false);
       }
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Unable to save selected model.');
+      setFormError(formatUserFacingAIError(err, { context: 'connection' }).message);
     }
   };
 
@@ -405,7 +405,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
         });
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to test AI connection.';
+      const msg = formatUserFacingAIError(err, { context: 'connection' }).message;
       setFormError(msg);
       updateConnectionStatus({
         provider,
@@ -565,7 +565,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                     </span>
                   ) : geminiEnvReady ? (
                     <span className="font-mono text-[11px] text-[var(--ink-muted)]">
-                      Server default ready (or paste yours)
+                      Ready to test (or paste yours)
                     </span>
                   ) : hasValidTypedGeminiKey ? (
                     <span className="font-mono text-[11px] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
