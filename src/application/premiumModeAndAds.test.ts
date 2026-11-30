@@ -393,7 +393,12 @@ describe('Meridian Premium Mode — Toggle Persistence, Free Mode Zero-Cloud, Ad
     } as unknown as PremiumBackendPort;
 
     const repo = { loadAll: async () => createStubSnapshot() } as unknown as MeridianRepository;
-    const service = new PremiumService({ repository: repo, backend, store });
+    const service = new PremiumService({
+      repository: repo,
+      backend,
+      store,
+      crossDeviceE2eeKeySharingReady: true,
+    });
     const acct: AuthenticatedAccount = {
       userId: 'usr-1',
       accountIdHash: 'acct-hash-1',

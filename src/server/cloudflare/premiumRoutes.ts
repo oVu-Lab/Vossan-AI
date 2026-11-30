@@ -1,3 +1,8 @@
+import type {
+  DeviceWrappedKeyEnvelope,
+  E2eePublicKeyJwk,
+  RecoveryKeyBlob,
+} from '../../domain/e2eeContracts';
 import type { DevicePlatform, LeaderboardPeriod } from '../../domain/premiumContracts';
 import type { SyncPushBatchRequest } from '../../domain/syncContracts';
 import { readBoundedJsonBody } from '../security/corsAndCsrf';
@@ -5,6 +10,7 @@ import { ENDPOINT_POLICY_REGISTRY, type EndpointCategory } from '../security/pol
 import {
   buildAuthSessionCookieHeader,
   buildClearAuthCookieHeader,
+  checkAuthRateLimit,
   confirmEmailVerificationToken,
   confirmPasswordRecoveryToken,
   deleteCloudAccount,
@@ -12,14 +18,17 @@ import {
   getServerEntitlementSnapshot,
   isPreviewPremiumFreeForAll,
   listUserDevices,
+  listUserSessions,
   loginAccount,
   logoutSession,
   registerAccount,
   registerOrUpdateDevice,
   requestAuthActionToken,
+  revokeAllOtherSessions,
   revokeUserDevice,
   updatePublicProfileMetadata,
   validateAuthSession,
+  type EmailDeliveryProviderPort,
 } from './authService';
 import {
   createCommunityComment,
@@ -33,6 +42,15 @@ import {
   updateCommunityComment,
   updateCommunityPost,
 } from './communityService';
+import {
+  approveDeviceEnrollment,
+  bootstrapE2eeAccount,
+  getE2eeAccountState,
+  getE2eeRecoveryBlob,
+  recoverDeviceWithKeyProof,
+  requestDeviceEnrollment,
+  rotateAccountE2eeKeys,
+} from './e2eeService';
 import { queryLeaderboard } from './leaderboardService';
 import { getCloudSyncOverview, handleSyncPull, handleSyncPush } from './syncService';
 import type { MeridianWorkerEnv } from './types';
@@ -41,7 +59,8 @@ import type { MeridianWorkerEnv } from './types';
  * Premium Backend HTTP Route Dispatcher (L2 Server, Cloudflare Workers + D1 + UserSyncCoordinatorDO).
  *
  * Handles:
- * - `/api/auth/*` (register, login, logout, me, profile, devices, device revoke)
+ * - `/api/auth/*` (register, login, logout, me, profile, sessions, devices, device revoke, verify-email, recovery)
+ * - `/api/e2ee/*` (cross-device E2EE key bootstrap, state, enrollment, recovery, rotation)
  * - `/api/entitlements` (read-only server-verified entitlement status)
  * - `/api/account/export` & `DELETE /api/account`
  * - `/api/sync/push`, `/api/sync/pull`, `/api/sync/status`
@@ -55,6 +74,7 @@ import type { MeridianWorkerEnv } from './types';
 export function isPremiumApiRoute(pathname: string): boolean {
   return (
     pathname.startsWith('/api/auth/') ||
+    pathname.startsWith('/api/e2ee/') ||
     pathname === '/api/entitlements' ||
     pathname === '/api/account' ||
     pathname === '/api/account/export' ||
@@ -73,6 +93,8 @@ export interface PremiumRouteContext {
   category: EndpointCategory;
   requestId: string;
   nowMs: number;
+  clientIp?: string;
+  emailProvider?: EmailDeliveryProviderPort;
   respondJson: (status: number, payload: unknown, extraHeaders?: Record<string, string>) => Response;
 }
 
@@ -104,10 +126,35 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
     return { ok: true, data: obj };
   };
 
+  const clientIp = ctx.clientIp ?? 'unknown';
+  const enforceAuthRateLimit = async (
+    action: 'login' | 'register' | 'verify_email_request' | 'verify_email_confirm' | 'recovery_request' | 'recovery_confirm' | 'e2ee_recover',
+    subjectKey: string,
+  ): Promise<Response | null> => {
+    const rl = await checkAuthRateLimit({ db, action, subjectKey, nowMs });
+    if (!rl.allowed) {
+      const retrySec = Math.max(1, Math.ceil(rl.retryAfterMs / 1000));
+      return respondJson(
+        429,
+        {
+          code: 'RATE_LIMITED',
+          message: 'Too many authentication attempts. Please wait and try again.',
+          retryable: true,
+          retryAfterMs: rl.retryAfterMs,
+          requestId,
+        },
+        { 'Retry-After': String(retrySec) },
+      );
+    }
+    return null;
+  };
+
   /* ------------------------- Unauthenticated Auth Routes ------------------------- */
 
   // POST /api/auth/register
   if (pathname === '/api/auth/register' && method === 'POST') {
+    const rlRes = await enforceAuthRateLimit('register', `ip:${clientIp}`);
+    if (rlRes) return rlRes;
     const bodyRes = await parseBody();
     if (!bodyRes.ok) return bodyRes.response;
     const b = bodyRes.data;
@@ -142,9 +189,12 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
     const bodyRes = await parseBody();
     if (!bodyRes.ok) return bodyRes.response;
     const b = bodyRes.data;
+    const rawEmail = typeof b.email === 'string' ? b.email.trim().toLowerCase() : '';
+    const rlRes = await enforceAuthRateLimit('login', `ip:${clientIp}:email:${rawEmail}`);
+    if (rlRes) return rlRes;
     const login = await loginAccount({
       db,
-      email: typeof b.email === 'string' ? b.email : '',
+      email: rawEmail,
       password: typeof b.password === 'string' ? b.password : '',
       deviceId: typeof b.deviceId === 'string' ? b.deviceId : undefined,
       deviceLabel: typeof b.deviceLabel === 'string' ? b.deviceLabel : undefined,
@@ -169,16 +219,22 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
   if (pathname === '/api/auth/verify-email/request' && method === 'POST') {
     const bodyRes = await parseBody();
     if (!bodyRes.ok) return bodyRes.response;
+    const rawEmail = typeof bodyRes.data.email === 'string' ? bodyRes.data.email.trim().toLowerCase() : '';
+    const rlRes = await enforceAuthRateLimit('verify_email_request', `ip:${clientIp}:email:${rawEmail}`);
+    if (rlRes) return rlRes;
     const res = await requestAuthActionToken({
       db,
-      email: typeof bodyRes.data.email === 'string' ? bodyRes.data.email : '',
+      email: rawEmail,
       purpose: 'email_verification',
+      emailProvider: ctx.emailProvider,
       nowMs,
     });
     if (!res.ok) return respondJson(res.status, { code: res.code, message: res.message, retryable: false, requestId });
     return respondJson(200, { requested: true, expiresAtIso: res.expiresAtIso });
   }
   if (pathname === '/api/auth/verify-email/confirm' && method === 'POST') {
+    const rlRes = await enforceAuthRateLimit('verify_email_confirm', `ip:${clientIp}`);
+    if (rlRes) return rlRes;
     const bodyRes = await parseBody();
     if (!bodyRes.ok) return bodyRes.response;
     const res = await confirmEmailVerificationToken({
@@ -194,16 +250,22 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
   if (pathname === '/api/auth/recovery/request' && method === 'POST') {
     const bodyRes = await parseBody();
     if (!bodyRes.ok) return bodyRes.response;
+    const rawEmail = typeof bodyRes.data.email === 'string' ? bodyRes.data.email.trim().toLowerCase() : '';
+    const rlRes = await enforceAuthRateLimit('recovery_request', `ip:${clientIp}:email:${rawEmail}`);
+    if (rlRes) return rlRes;
     const res = await requestAuthActionToken({
       db,
-      email: typeof bodyRes.data.email === 'string' ? bodyRes.data.email : '',
+      email: rawEmail,
       purpose: 'password_recovery',
+      emailProvider: ctx.emailProvider,
       nowMs,
     });
     if (!res.ok) return respondJson(res.status, { code: res.code, message: res.message, retryable: false, requestId });
     return respondJson(200, { requested: true, expiresAtIso: res.expiresAtIso });
   }
   if (pathname === '/api/auth/recovery/confirm' && method === 'POST') {
+    const rlRes = await enforceAuthRateLimit('recovery_confirm', `ip:${clientIp}`);
+    if (rlRes) return rlRes;
     const bodyRes = await parseBody();
     if (!bodyRes.ok) return bodyRes.response;
     const res = await confirmPasswordRecoveryToken({
@@ -285,6 +347,24 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
     });
   }
 
+  // GET /api/auth/sessions
+  if (pathname === '/api/auth/sessions' && method === 'GET') {
+    const sessions = await listUserSessions(db, auth.user.userId, auth.sessionHash);
+    return respondJson(200, { sessions });
+  }
+
+  // POST /api/auth/sessions/revoke-all
+  if (pathname === '/api/auth/sessions/revoke-all' && method === 'POST') {
+    const res = await revokeAllOtherSessions({
+      db,
+      userId: auth.user.userId,
+      accountIdHash: auth.user.accountIdHash,
+      currentSessionHash: auth.sessionHash,
+      nowMs,
+    });
+    return respondJson(200, { revokedOtherSessions: res.revokedCount });
+  }
+
   // GET /api/auth/devices
   if (pathname === '/api/auth/devices' && method === 'GET') {
     const devices = await listUserDevices(db, auth.user.userId, auth.sessionDeviceId);
@@ -300,15 +380,23 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
     if (deviceId.length < 4 || deviceId.length > 64) {
       return respondJson(400, { code: 'INVALID_INPUT', message: 'deviceId must be 4-64 characters.', retryable: false, requestId });
     }
-    const device = await registerOrUpdateDevice({
-      db,
-      userId: auth.user.userId,
-      deviceId,
-      label: typeof b.label === 'string' ? b.label : 'Web Browser',
-      platform: (b.platform === 'pwa_desktop' || b.platform === 'pwa_mobile' ? b.platform : 'web') as DevicePlatform,
-      nowMs,
-    });
-    return respondJson(200, { device });
+    try {
+      const device = await registerOrUpdateDevice({
+        db,
+        userId: auth.user.userId,
+        deviceId,
+        label: typeof b.label === 'string' ? b.label : 'Web Browser',
+        platform: (b.platform === 'pwa_desktop' || b.platform === 'pwa_mobile' ? b.platform : 'web') as DevicePlatform,
+        nowMs,
+      });
+      return respondJson(200, { device });
+    } catch (err) {
+      const e = err as { status?: number; code?: string; message?: string };
+      if (e.code === 'DEVICE_REVOKED') {
+        return respondJson(403, { code: 'DEVICE_REVOKED', message: e.message ?? 'Device is revoked.', retryable: false, requestId });
+      }
+      throw err;
+    }
   }
 
   // POST /api/auth/devices/:deviceId/revoke
@@ -326,7 +414,149 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
     if (!res.revoked) {
       return respondJson(404, { code: 'NOT_FOUND', message: 'Device not found.', retryable: false, requestId });
     }
-    return respondJson(200, { revoked: true, deviceId: targetDeviceId });
+    return respondJson(200, {
+      revoked: true,
+      alreadyRevoked: Boolean(res.alreadyRevoked),
+      rotationRequired: Boolean(res.rotationRequired),
+      deviceId: targetDeviceId,
+    });
+  }
+
+  /* ------------------------- Cross-Device E2EE Key Lifecycle Routes ------------------------- */
+
+  const callingDeviceId = auth.sessionDeviceId ?? '';
+
+  // POST /api/e2ee/bootstrap
+  if (pathname === '/api/e2ee/bootstrap' && method === 'POST') {
+    const bodyRes = await parseBody();
+    if (!bodyRes.ok) return bodyRes.response;
+    const b = bodyRes.data;
+    const deviceId = typeof b.deviceId === 'string' && b.deviceId.trim() ? b.deviceId.trim() : callingDeviceId;
+    const res = await bootstrapE2eeAccount({
+      db,
+      user: auth.user,
+      deviceId,
+      publicKeyJwk: b.publicKeyJwk as E2eePublicKeyJwk,
+      publicKeyFingerprint: typeof b.publicKeyFingerprint === 'string' ? b.publicKeyFingerprint : '',
+      selfWrappedKey: b.selfWrappedKey as DeviceWrappedKeyEnvelope,
+      recoveryBlob: b.recoveryBlob as RecoveryKeyBlob,
+      recoveryVerifierHash: typeof b.recoveryVerifierHash === 'string' ? b.recoveryVerifierHash : '',
+      nowMs,
+    });
+    if (!res.ok) {
+      return respondJson(res.status, { code: res.code, message: res.message, ...(res.stateVersion !== undefined ? { stateVersion: res.stateVersion } : {}), retryable: false, requestId });
+    }
+    return respondJson(res.status, res.data);
+  }
+
+  // GET /api/e2ee/state
+  if (pathname === '/api/e2ee/state' && method === 'GET') {
+    const deviceId = url.searchParams.get('deviceId')?.trim() || callingDeviceId;
+    const res = await getE2eeAccountState({ db, user: auth.user, deviceId });
+    if (!res.ok) {
+      return respondJson(res.status, { code: res.code, message: res.message, retryable: false, requestId });
+    }
+    return respondJson(res.status, res.data);
+  }
+
+  // POST /api/e2ee/devices/enroll/request
+  if (pathname === '/api/e2ee/devices/enroll/request' && method === 'POST') {
+    const bodyRes = await parseBody();
+    if (!bodyRes.ok) return bodyRes.response;
+    const b = bodyRes.data;
+    const deviceId = typeof b.deviceId === 'string' && b.deviceId.trim() ? b.deviceId.trim() : callingDeviceId;
+    const res = await requestDeviceEnrollment({
+      db,
+      user: auth.user,
+      deviceId,
+      publicKeyJwk: b.publicKeyJwk as E2eePublicKeyJwk,
+      publicKeyFingerprint: typeof b.publicKeyFingerprint === 'string' ? b.publicKeyFingerprint : '',
+      nowMs,
+    });
+    if (!res.ok) {
+      return respondJson(res.status, { code: res.code, message: res.message, retryable: false, requestId });
+    }
+    return respondJson(res.status, res.data);
+  }
+
+  // POST /api/e2ee/devices/enroll/approve
+  if (pathname === '/api/e2ee/devices/enroll/approve' && method === 'POST') {
+    const bodyRes = await parseBody();
+    if (!bodyRes.ok) return bodyRes.response;
+    const b = bodyRes.data;
+    const approverDeviceId = typeof b.approverDeviceId === 'string' && b.approverDeviceId.trim() ? b.approverDeviceId.trim() : callingDeviceId;
+    const res = await approveDeviceEnrollment({
+      db,
+      user: auth.user,
+      approverDeviceId,
+      targetDeviceId: typeof b.targetDeviceId === 'string' ? b.targetDeviceId.trim() : '',
+      wrappedKey: b.wrappedKey as DeviceWrappedKeyEnvelope,
+      expectedStateVersion: typeof b.expectedStateVersion === 'number' ? b.expectedStateVersion : undefined,
+      nowMs,
+    });
+    if (!res.ok) {
+      return respondJson(res.status, { code: res.code, message: res.message, ...(res.stateVersion !== undefined ? { stateVersion: res.stateVersion } : {}), retryable: false, requestId });
+    }
+    return respondJson(res.status, res.data);
+  }
+
+  // GET /api/e2ee/recovery-blob
+  if (pathname === '/api/e2ee/recovery-blob' && method === 'GET') {
+    const deviceId = url.searchParams.get('deviceId')?.trim() || callingDeviceId;
+    const res = await getE2eeRecoveryBlob({ db, user: auth.user, deviceId });
+    if (!res.ok) {
+      return respondJson(res.status, { code: res.code, message: res.message, retryable: false, requestId });
+    }
+    return respondJson(res.status, res.data);
+  }
+
+  // POST /api/e2ee/devices/recover
+  if (pathname === '/api/e2ee/devices/recover' && method === 'POST') {
+    const rlRes = await enforceAuthRateLimit('e2ee_recover', `user:${auth.user.userId}`);
+    if (rlRes) return rlRes;
+    const bodyRes = await parseBody();
+    if (!bodyRes.ok) return bodyRes.response;
+    const b = bodyRes.data;
+    const deviceId = typeof b.deviceId === 'string' && b.deviceId.trim() ? b.deviceId.trim() : callingDeviceId;
+    const res = await recoverDeviceWithKeyProof({
+      db,
+      user: auth.user,
+      deviceId,
+      publicKeyJwk: b.publicKeyJwk as E2eePublicKeyJwk,
+      publicKeyFingerprint: typeof b.publicKeyFingerprint === 'string' ? b.publicKeyFingerprint : '',
+      selfWrappedKey: b.selfWrappedKey as DeviceWrappedKeyEnvelope,
+      recoveryVerifier: typeof b.recoveryVerifier === 'string' ? b.recoveryVerifier : '',
+      nowMs,
+    });
+    if (!res.ok) {
+      return respondJson(res.status, { code: res.code, message: res.message, retryable: false, requestId });
+    }
+    return respondJson(res.status, res.data);
+  }
+
+  // POST /api/e2ee/keys/rotate
+  if (pathname === '/api/e2ee/keys/rotate' && method === 'POST') {
+    const bodyRes = await parseBody();
+    if (!bodyRes.ok) return bodyRes.response;
+    const b = bodyRes.data;
+    const actorDeviceId = typeof b.actorDeviceId === 'string' && b.actorDeviceId.trim() ? b.actorDeviceId.trim() : callingDeviceId;
+    const res = await rotateAccountE2eeKeys({
+      db,
+      user: auth.user,
+      actorDeviceId,
+      expectedKeyVersion: typeof b.expectedKeyVersion === 'number' ? b.expectedKeyVersion : -1,
+      expectedStateVersion: typeof b.expectedStateVersion === 'number' ? b.expectedStateVersion : -1,
+      newKeyId: typeof b.newKeyId === 'string' ? b.newKeyId.trim() : '',
+      wrappedKeys: Array.isArray(b.wrappedKeys) ? (b.wrappedKeys as DeviceWrappedKeyEnvelope[]) : [],
+      recoveryBlob: b.recoveryBlob as RecoveryKeyBlob,
+      recoveryVerifierHash: typeof b.recoveryVerifierHash === 'string' ? b.recoveryVerifierHash : '',
+      rotationIdempotencyKey: typeof b.rotationIdempotencyKey === 'string' ? b.rotationIdempotencyKey.trim() : undefined,
+      nowMs,
+    });
+    if (!res.ok) {
+      return respondJson(res.status, { code: res.code, message: res.message, ...(res.stateVersion !== undefined ? { stateVersion: res.stateVersion } : {}), retryable: false, requestId });
+    }
+    return respondJson(res.status, res.data);
   }
 
   // GET /api/account/export
@@ -335,8 +565,23 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
     return respondJson(200, exported);
   }
 
-  // DELETE /api/account
+  // DELETE /api/account (requires explicit confirmation)
   if (pathname === '/api/account' && method === 'DELETE') {
+    const headerConfirmed = request.headers.get('x-meridian-confirm-delete') === 'true';
+    let bodyConfirmed = false;
+    if (!headerConfirmed && request.headers.get('content-type')?.includes('application/json')) {
+      const bodyRes = await parseBody();
+      if (!bodyRes.ok) return bodyRes.response;
+      bodyConfirmed = bodyRes.data.confirm === true;
+    }
+    if (!headerConfirmed && !bodyConfirmed) {
+      return respondJson(400, {
+        code: 'CONFIRMATION_REQUIRED',
+        message: 'Explicit confirmation ({ confirm: true }) is required to permanently delete your account.',
+        retryable: false,
+        requestId,
+      });
+    }
     const receipt = await deleteCloudAccount({
       db,
       syncCoordinator: env.USER_SYNC_COORDINATOR,
@@ -397,14 +642,22 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
       nowMs,
     });
     if (!pushRes.ok) {
-      return respondJson(pushRes.status, {
-        code: pushRes.code,
-        message: pushRes.message,
-        errors: pushRes.errors,
-        requiresCleanResync: pushRes.requiresCleanResync,
-        retryable: false,
-        requestId,
-      });
+      const extraHeaders = pushRes.retryAfterMs
+        ? { 'Retry-After': String(Math.max(1, Math.ceil(pushRes.retryAfterMs / 1000))) }
+        : undefined;
+      return respondJson(
+        pushRes.status,
+        {
+          code: pushRes.code,
+          message: pushRes.message,
+          errors: pushRes.errors,
+          requiresCleanResync: pushRes.requiresCleanResync,
+          retryable: Boolean(pushRes.retryable),
+          ...(pushRes.retryAfterMs ? { retryAfterMs: pushRes.retryAfterMs } : {}),
+          requestId,
+        },
+        extraHeaders,
+      );
     }
     return respondJson(200, pushRes.response);
   }

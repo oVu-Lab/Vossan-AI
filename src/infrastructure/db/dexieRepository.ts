@@ -652,6 +652,78 @@ export class DexieMeridianRepository implements MeridianRepository, XPLedgerRepo
     await meridianDb.daySessions.put(session);
   }
 
+  async applyPulledSyncBatch(batch: import('../../application/ports').PulledSyncBatchMutation): Promise<void> {
+    await meridianDb.transaction(
+      'rw',
+      [
+        meridianDb.goals,
+        meridianDb.milestones,
+        meridianDb.habits,
+        meridianDb.habitLogs,
+        meridianDb.tasks,
+        meridianDb.calendarEvents,
+        meridianDb.preferences,
+        meridianDb.focusSettings,
+        meridianDb.reflections,
+        meridianDb.conversations,
+        meridianDb.messages,
+        meridianDb.xpLedger,
+        meridianDb.daySessions,
+        meridianDb.profile,
+      ],
+      async () => {
+        if (batch.upserts.goals.length > 0) await meridianDb.goals.bulkPut(batch.upserts.goals);
+        if (batch.upserts.milestones.length > 0) await meridianDb.milestones.bulkPut(batch.upserts.milestones);
+        if (batch.upserts.habits.length > 0) await meridianDb.habits.bulkPut(batch.upserts.habits);
+        if (batch.upserts.habitLogs.length > 0) await meridianDb.habitLogs.bulkPut(batch.upserts.habitLogs);
+        if (batch.upserts.tasks.length > 0) await meridianDb.tasks.bulkPut(batch.upserts.tasks);
+        if (batch.upserts.calendarEvents.length > 0) await meridianDb.calendarEvents.bulkPut(batch.upserts.calendarEvents);
+        if (batch.upserts.preferences) await meridianDb.preferences.put(batch.upserts.preferences);
+        if (batch.upserts.focusSettings) await meridianDb.focusSettings.put(batch.upserts.focusSettings);
+        if (batch.upserts.reflections.length > 0) await meridianDb.reflections.bulkPut(batch.upserts.reflections);
+        if (batch.upserts.conversations.length > 0) await meridianDb.conversations.bulkPut(batch.upserts.conversations);
+        if (batch.upserts.messages.length > 0) await meridianDb.messages.bulkPut(batch.upserts.messages);
+
+        for (const id of batch.deletes.goalIds) {
+          await meridianDb.goals.delete(id);
+          await meridianDb.milestones.where('goalId').equals(id).delete();
+        }
+        if (batch.deletes.milestoneIds.length > 0) await meridianDb.milestones.bulkDelete(batch.deletes.milestoneIds);
+        for (const id of batch.deletes.habitIds) {
+          await meridianDb.habits.delete(id);
+          await meridianDb.habitLogs.where('habitId').equals(id).delete();
+        }
+        if (batch.deletes.habitLogIds.length > 0) await meridianDb.habitLogs.bulkDelete(batch.deletes.habitLogIds);
+        if (batch.deletes.taskIds.length > 0) await meridianDb.tasks.bulkDelete(batch.deletes.taskIds);
+        if (batch.deletes.calendarEventIds.length > 0) {
+          await meridianDb.calendarEvents.bulkDelete(batch.deletes.calendarEventIds);
+        }
+        if (batch.deletes.reflectionIds.length > 0) await meridianDb.reflections.bulkDelete(batch.deletes.reflectionIds);
+        for (const id of batch.deletes.conversationIds) {
+          await meridianDb.conversations.delete(id);
+          await meridianDb.messages.where('conversationId').equals(id).delete();
+        }
+
+        if (batch.mergedXpLedger && batch.mergedXpLedger.length > 0) {
+          await meridianDb.xpLedger.bulkPut(batch.mergedXpLedger);
+        }
+        if (batch.mergedDaySessions && batch.mergedDaySessions.length > 0) {
+          await meridianDb.daySessions.bulkPut(batch.mergedDaySessions);
+        }
+        if (typeof batch.authoritativeCommittedXp === 'number') {
+          const prof = await meridianDb.profile.get('primary');
+          if (prof && prof.xp !== batch.authoritativeCommittedXp) {
+            await meridianDb.profile.put({
+              ...prof,
+              xp: batch.authoritativeCommittedXp,
+              updatedAt: new Date().toISOString(),
+            });
+          }
+        }
+      },
+    );
+  }
+
   async replaceAllData(snapshot: Partial<AppDataSnapshot>): Promise<AppDataSnapshot> {
     await meridianDb.transaction('rw', meridianDb.tables, async () => {
       for (const table of meridianDb.tables) {

@@ -36,6 +36,15 @@ import type {
   XPRewardRecord,
   XPSystemMeta,
 } from '../../domain/types';
+import type { LocalSyncConflictEntry } from '../../domain/premiumContracts';
+import type {
+  DurableDeviceIdentityRecord,
+  DurableSyncCursorRecord,
+  SyncCrossTabLease,
+  SyncEntityVersionRecord,
+  SyncOutboxEntry,
+  XpIntegrityConflictEntry,
+} from '../../domain/syncEngineContracts';
 import { APP_CONFIG } from '../../config/appConfig';
 import { addDays, getDefaultTimezone, toDateKey } from '../../domain/dates';
 import { buildLegacyMigrationRecords } from '../../domain/xpLedger';
@@ -77,6 +86,14 @@ export class MeridianDatabase extends Dexie {
   xpLedger!: Table<XPRewardRecord, string>;
   daySessions!: Table<DaySessionRecord, string>;
   xpMeta!: Table<XPSystemMeta, string>;
+  // Premium Multi-Device Sync Engine durable tables (Schema v6; unused/empty for Free Local-First users)
+  syncOutbox!: Table<SyncOutboxEntry, string>;
+  syncEntityVersions!: Table<SyncEntityVersionRecord, string>;
+  syncConflicts!: Table<LocalSyncConflictEntry, string>;
+  syncXpConflicts!: Table<XpIntegrityConflictEntry, string>;
+  syncCursorState!: Table<DurableSyncCursorRecord, string>;
+  syncDevices!: Table<DurableDeviceIdentityRecord, string>;
+  syncLocks!: Table<SyncCrossTabLease, string>;
 
   constructor() {
     super(APP_CONFIG.dbName);
@@ -232,6 +249,18 @@ export class MeridianDatabase extends Dexie {
           });
         }
       });
+
+    // Schema v6: Non-destructive addition of durable Premium Multi-Device Sync tables.
+    // Remains completely empty for Free Local-First users; never touches existing v1-v5 data.
+    this.version(6).stores({
+      syncOutbox: 'mutationId, status, entityKey, syncEpoch, nextRetryAtMs, createdAtMs',
+      syncEntityVersions: 'entityKey, entityType, entityId, syncEpoch',
+      syncConflicts: 'id, entityType, entityId, detectedAtIso',
+      syncXpConflicts: 'id, idempotencyKey, acknowledged, detectedAtIso',
+      syncCursorState: 'id',
+      syncDevices: 'deviceId',
+      syncLocks: 'id, expiresAtMs',
+    });
   }
 }
 

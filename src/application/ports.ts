@@ -179,9 +179,39 @@ export interface MeridianRepository {
   saveDailyAffirmation(item: DailyAffirmation): Promise<void>;
   upsertXpLedgerRecord?(record: XPRewardRecord): Promise<void>;
   upsertDaySessionRecord?(session: DaySessionRecord): Promise<void>;
+  applyPulledSyncBatch?(batch: PulledSyncBatchMutation): Promise<void>;
 
   replaceAllData(snapshot: Partial<AppDataSnapshot>): Promise<AppDataSnapshot>;
   resetAllData(): Promise<AppDataSnapshot>;
+}
+
+export interface PulledSyncBatchMutation {
+  readonly upserts: {
+    readonly goals: Goal[];
+    readonly milestones: GoalMilestone[];
+    readonly habits: Habit[];
+    readonly habitLogs: HabitLog[];
+    readonly tasks: Task[];
+    readonly calendarEvents: CalendarEvent[];
+    readonly preferences: UserPreferences | null;
+    readonly focusSettings: FocusSettings | null;
+    readonly reflections: Reflection[];
+    readonly conversations: AIConversation[];
+    readonly messages: AIMessage[];
+  };
+  readonly deletes: {
+    readonly goalIds: string[];
+    readonly milestoneIds: string[];
+    readonly habitIds: string[];
+    readonly habitLogIds: string[];
+    readonly taskIds: string[];
+    readonly calendarEventIds: string[];
+    readonly reflectionIds: string[];
+    readonly conversationIds: string[];
+  };
+  readonly mergedXpLedger?: XPRewardRecord[];
+  readonly mergedDaySessions?: DaySessionRecord[];
+  readonly authoritativeCommittedXp?: number;
 }
 
 export type { LocalRoutingStore } from '../domain/aiContracts';
@@ -569,10 +599,85 @@ export interface PremiumLocalState {
   readonly syncCoachHistory: boolean;
   readonly deviceId: string;
   readonly deviceLabel: string;
+  readonly devicePlatform?: import('../domain/premiumContracts').DevicePlatform;
   readonly syncEpoch: number;
   readonly lastServerSeq: number;
   readonly lastSyncedAtIso: string | null;
   readonly updatedAtIso: string;
+}
+
+/**
+ * Durable IndexedDB-backed persistence port for Multi-Device Sync Engine (L1 Port).
+ * Free Local-First users NEVER invoke write methods on this port.
+ */
+export interface SyncStoragePort {
+  getAllOutboxEntries(): Promise<import('../domain/syncEngineContracts').SyncOutboxEntry[]>;
+  putOutboxEntries(entries: readonly import('../domain/syncEngineContracts').SyncOutboxEntry[]): Promise<void>;
+  deleteOutboxEntries(mutationIds: readonly string[]): Promise<void>;
+  clearOutbox(): Promise<void>;
+
+  getAllEntityVersions(): Promise<import('../domain/syncEngineContracts').SyncEntityVersionRecord[]>;
+  putEntityVersions(records: readonly import('../domain/syncEngineContracts').SyncEntityVersionRecord[]): Promise<void>;
+  deleteEntityVersions(entityKeys: readonly string[]): Promise<void>;
+  clearEntityVersions(): Promise<void>;
+
+  getConflicts(): Promise<import('../domain/premiumContracts').LocalSyncConflictEntry[]>;
+  putConflict(entry: import('../domain/premiumContracts').LocalSyncConflictEntry): Promise<void>;
+  deleteConflict(id: string): Promise<void>;
+  clearConflicts(): Promise<void>;
+
+  getXpConflicts(): Promise<import('../domain/syncEngineContracts').XpIntegrityConflictEntry[]>;
+  putXpConflicts(entries: readonly import('../domain/syncEngineContracts').XpIntegrityConflictEntry[]): Promise<void>;
+  acknowledgeXpConflict(id: string): Promise<void>;
+  clearXpConflicts(): Promise<void>;
+
+  getCursorState(): Promise<import('../domain/syncEngineContracts').DurableSyncCursorRecord | null>;
+  saveCursorState(cursor: import('../domain/syncEngineContracts').DurableSyncCursorRecord): Promise<void>;
+
+  getDeviceIdentity(): Promise<import('../domain/syncEngineContracts').DurableDeviceIdentityRecord | null>;
+  saveDeviceIdentity(device: import('../domain/syncEngineContracts').DurableDeviceIdentityRecord): Promise<void>;
+
+  acquireCrossTabLock(
+    ownerId: string,
+    ttlMs: number,
+    nowMs?: number,
+  ): Promise<{ acquired: boolean; fencingToken: number }>;
+  renewCrossTabLock(ownerId: string, fencingToken: number, ttlMs: number, nowMs?: number): Promise<boolean>;
+  isCrossTabLockHeld(ownerId: string, fencingToken: number, nowMs?: number): Promise<boolean>;
+  releaseCrossTabLock(ownerId: string, fencingToken?: number): Promise<void>;
+  saveCursorStateIfLockHeld(
+    cursor: import('../domain/syncEngineContracts').DurableSyncCursorRecord,
+    ownerId: string,
+    fencingToken: number,
+    nowMs?: number,
+  ): Promise<boolean>;
+  commitOutboxAndVersionsIfLockHeld(
+    params: {
+      putOutbox?: readonly import('../domain/syncEngineContracts').SyncOutboxEntry[];
+      deleteOutboxIds?: readonly string[];
+      putVersions?: readonly import('../domain/syncEngineContracts').SyncEntityVersionRecord[];
+      deleteVersionKeys?: readonly string[];
+    },
+    ownerId: string,
+    fencingToken: number,
+    nowMs?: number,
+  ): Promise<boolean>;
+  commitRecoveryTransitionIfLockHeld(
+    params: {
+      cursor: import('../domain/syncEngineContracts').DurableSyncCursorRecord;
+      putOutbox?: readonly import('../domain/syncEngineContracts').SyncOutboxEntry[];
+      deleteOutboxIds?: readonly string[];
+      putVersions?: readonly import('../domain/syncEngineContracts').SyncEntityVersionRecord[];
+      deleteVersionKeys?: readonly string[];
+      clearEntityVersions?: boolean;
+      putConflicts?: readonly import('../domain/premiumContracts').LocalSyncConflictEntry[];
+    },
+    ownerId: string,
+    fencingToken: number,
+    nowMs?: number,
+  ): Promise<boolean>;
+
+  clearAllSyncData(): Promise<void>;
 }
 
 export interface PremiumPreferencesStorePort {
@@ -724,11 +829,17 @@ export interface AdAvailabilityPort {
 
 export interface SyncRunOutcome {
   readonly pushedCount: number;
+  readonly replayedCount?: number;
   readonly pulledCount: number;
   readonly conflictCount: number;
+  readonly xpConflictCount?: number;
   readonly serverSeq: number;
   readonly syncEpoch: number;
   readonly syncedAtIso: string;
+  readonly recoveredViaCleanPull?: boolean;
+  readonly skippedBecauseLocked?: boolean;
+  readonly abortedBecauseLockLost?: boolean;
+  readonly haltedReason?: string;
 }
 
 export interface PremiumServicePort {
@@ -743,6 +854,14 @@ export interface PremiumServicePort {
   }): PremiumLocalState;
   getOutboxCount(): number;
   getUnresolvedConflicts(): import('../domain/premiumContracts').LocalSyncConflictEntry[];
+  getXpConflicts?(): import('../domain/syncEngineContracts').XpIntegrityConflictEntry[];
+  acknowledgeXpConflict?(conflictId: string): Promise<import('../domain/syncEngineContracts').XpIntegrityConflictEntry[]>;
+  getSyncUiStatus?(params?: {
+    authenticated?: boolean;
+    isOnline?: boolean;
+  }): import('../domain/syncEngineContracts').SyncUserFacingStatus;
+  subscribeSyncUiStatus?(listener: (status: import('../domain/syncEngineContracts').SyncUserFacingStatus) => void): () => void;
+  activateDeviceForSync?(account: import('../domain/premiumContracts').AuthenticatedAccount): Promise<import('../domain/premiumContracts').RegisteredDeviceInfo>;
   checkSession(): Promise<{
     authenticated: boolean;
     user: import('../domain/premiumContracts').AuthenticatedAccount | null;
@@ -784,12 +903,20 @@ export interface PremiumServicePort {
   revokeDevice(deviceId: string): Promise<void>;
   exportCloudAccount(): Promise<import('../domain/premiumContracts').CloudAccountExportPayload>;
   deleteCloudAccount(): Promise<import('../domain/premiumContracts').AccountDeletionResponse>;
-  runSyncNow(account: import('../domain/premiumContracts').AuthenticatedAccount): Promise<SyncRunOutcome>;
+  runSyncNow(
+    account: import('../domain/premiumContracts').AuthenticatedAccount,
+    options?: { manualResume?: boolean; pageSize?: number },
+  ): Promise<SyncRunOutcome>;
+  resumeRetryExhaustedSync?(
+    account: import('../domain/premiumContracts').AuthenticatedAccount,
+  ): Promise<SyncRunOutcome>;
   resolveManualConflict(
     account: import('../domain/premiumContracts').AuthenticatedAccount,
     conflictId: string,
     choice: 'keep_local' | 'keep_server',
+    customMergedPayload?: Record<string, unknown>,
   ): Promise<import('../domain/premiumContracts').LocalSyncConflictEntry[]>;
+  hydrateSyncState?(): Promise<void>;
   getLeaderboard(params: {
     period: import('../domain/premiumContracts').LeaderboardPeriod;
     page?: number;

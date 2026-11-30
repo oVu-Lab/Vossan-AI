@@ -11,6 +11,11 @@ import type {
   RegisteredDeviceInfo,
   ServerEntitlementSnapshot,
 } from '../../domain/premiumContracts';
+import {
+  deriveSyncUserFacingStatus,
+  type SyncUserFacingStatus,
+  type XpIntegrityConflictEntry,
+} from '../../domain/syncEngineContracts';
 import { useApp } from './AppContext';
 
 export interface PremiumContextValue {
@@ -28,8 +33,10 @@ export interface PremiumContextValue {
   devicesLoading: boolean;
   syncing: boolean;
   syncError: string | null;
+  syncUiStatus: SyncUserFacingStatus;
   outboxCount: number;
   conflicts: LocalSyncConflictEntry[];
+  xpConflicts: XpIntegrityConflictEntry[];
   adClassification: AdBlockClassification | null;
   adChecking: boolean;
 
@@ -53,7 +60,12 @@ export interface PremiumContextValue {
   refreshDevices: () => Promise<void>;
   revokeDevice: (deviceId: string) => Promise<void>;
   runSyncNow: () => Promise<SyncRunOutcome | null>;
-  resolveConflict: (conflictId: string, choice: 'keep_local' | 'keep_server') => Promise<void>;
+  resolveConflict: (
+    conflictId: string,
+    choice: 'keep_local' | 'keep_server',
+    customMergedPayload?: Record<string, unknown>,
+  ) => Promise<void>;
+  acknowledgeXpConflict: (conflictId: string) => Promise<void>;
   exportCloudAccount: () => Promise<CloudAccountExportPayload>;
   deleteCloudAccount: () => Promise<AccountDeletionResponse>;
 }
@@ -77,22 +89,77 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine !== false));
   const [outboxCount, setOutboxCount] = useState(() => premiumService.getOutboxCount());
   const [conflicts, setConflicts] = useState<LocalSyncConflictEntry[]>(() => premiumService.getUnresolvedConflicts());
+  const [xpConflicts, setXpConflicts] = useState<XpIntegrityConflictEntry[]>(
+    () => premiumService.getXpConflicts?.() ?? [],
+  );
+  const [engineUiStatus, setEngineUiStatus] = useState<SyncUserFacingStatus>(() =>
+    premiumService.getSyncUiStatus?.({ authenticated: false, isOnline: true }) ??
+    deriveSyncUserFacingStatus({
+      premiumModeEnabled: false,
+      authenticated: false,
+      multiDeviceSyncEnabled: false,
+      isOnline: true,
+      phase: 'idle',
+      deviceRevoked: false,
+      accountDeleted: false,
+      pendingUploadCount: 0,
+      terminalFailureCount: 0,
+      conflictCount: 0,
+      xpConflictCount: 0,
+      lastSyncedAtIso: null,
+      attentionMessage: null,
+    }),
+  );
 
   const [adClassification, setAdClassification] = useState<AdBlockClassification | null>(null);
   const [adChecking, setAdChecking] = useState(false);
 
   const bgSyncTimerRef = useRef<number | null>(null);
 
-  // Subscribe to cross-tab local preference synchronization
   useEffect(() => {
-    return premiumService.subscribeLocalState((next) => {
+    if (typeof window === 'undefined') return undefined;
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  // Subscribe to cross-tab local preference synchronization and sync engine status
+  useEffect(() => {
+    const unsubLocal = premiumService.subscribeLocalState((next) => {
       setLocalState(next);
       setOutboxCount(premiumService.getOutboxCount());
       setConflicts(premiumService.getUnresolvedConflicts());
+      setXpConflicts(premiumService.getXpConflicts?.() ?? []);
     });
+    const unsubStatus = premiumService.subscribeSyncUiStatus?.((nextStatus) => {
+      setEngineUiStatus(nextStatus);
+      setOutboxCount(premiumService.getOutboxCount());
+      setConflicts(premiumService.getUnresolvedConflicts());
+      setXpConflicts(premiumService.getXpConflicts?.() ?? []);
+    });
+    return () => {
+      unsubLocal();
+      unsubStatus?.();
+    };
   }, [premiumService]);
+
+  const syncUiStatus = useMemo<SyncUserFacingStatus>(() => {
+    if (premiumService.getSyncUiStatus) {
+      return premiumService.getSyncUiStatus({
+        authenticated: Boolean(account),
+        isOnline,
+      });
+    }
+    return engineUiStatus;
+  }, [premiumService, account, isOnline, localState, syncing, outboxCount, conflicts, xpConflicts, engineUiStatus]);
 
   // Free Mode Zero-Cloud Guarantee: Only check backend session when Premium Mode is enabled
   const loadSessionAndEntitlement = useCallback(async () => {
@@ -127,6 +194,11 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   useEffect(() => {
     if (localState.premiumModeEnabled) {
+      void premiumService.hydrateSyncState?.().then(() => {
+        setOutboxCount(premiumService.getOutboxCount());
+        setConflicts(premiumService.getUnresolvedConflicts());
+        setXpConflicts(premiumService.getXpConflicts?.() ?? []);
+      });
       void loadSessionAndEntitlement();
     } else {
       // Stop Premium background timers when disabled; do NOT destroy local data or revoke identity
@@ -136,7 +208,7 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
       setAdClassification(null);
     }
-  }, [localState.premiumModeEnabled, loadSessionAndEntitlement]);
+  }, [localState.premiumModeEnabled, loadSessionAndEntitlement, premiumService]);
 
   // Single privacy-respecting ad availability probe when Premium Mode is enabled (never in Free Mode)
   const recheckAds = useCallback(async (): Promise<AdBlockClassification | null> => {
@@ -186,27 +258,43 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setSyncing(true);
     setSyncError(null);
     try {
-      const outcome = await premiumService.runSyncNow(account);
+      const outcome = await premiumService.runSyncNow(account, { manualResume: true });
       setLocalState(premiumService.getLocalState());
       setOutboxCount(premiumService.getOutboxCount());
       setConflicts(premiumService.getUnresolvedConflicts());
-      await refreshData();
-      pushToast({
-        title: 'Multi-device sync complete',
-        description: `Synced ${outcome.pushedCount} local and ${outcome.pulledCount} cloud updates.`,
-        tone: outcome.conflictCount > 0 ? 'info' : 'success',
-      });
+      setXpConflicts(premiumService.getXpConflicts?.() ?? []);
+      if (outcome.haltedReason === 'DEVICE_REVOKED' || outcome.haltedReason === 'ACCOUNT_DELETED') {
+        setAccount(null);
+        setDevices([]);
+      } else {
+        await refreshData();
+        pushToast({
+          title: 'Multi-device sync complete',
+          description: `Synced ${outcome.pushedCount} local and ${outcome.pulledCount} cloud updates.`,
+          tone: outcome.conflictCount > 0 ? 'info' : 'success',
+        });
+      }
       return outcome;
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Sync failed. Pending changes remain queued locally.';
-      setSyncError(msg);
+    } catch {
+      const safeMsg =
+        premiumService.getSyncUiStatus?.({ authenticated: Boolean(account), isOnline })?.description ??
+        'Sync paused. Your changes remain safely saved on this device.';
+      setSyncError(safeMsg);
       setOutboxCount(premiumService.getOutboxCount());
-      pushToast({ title: 'Sync paused', description: msg, tone: 'error' });
+      pushToast({ title: 'Sync paused', description: safeMsg, tone: 'error' });
       return null;
     } finally {
       setSyncing(false);
     }
-  }, [account, localState.premiumModeEnabled, localState.multiDeviceSyncEnabled, premiumService, refreshData, pushToast]);
+  }, [
+    account,
+    isOnline,
+    localState.premiumModeEnabled,
+    localState.multiDeviceSyncEnabled,
+    premiumService,
+    refreshData,
+    pushToast,
+  ]);
 
   const autoSyncTimerRef = useRef<number | null>(null);
   const syncInFlightRef = useRef(false);
@@ -221,19 +309,26 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setLocalState(premiumService.getLocalState());
         setOutboxCount(premiumService.getOutboxCount());
         setConflicts(premiumService.getUnresolvedConflicts());
+        setXpConflicts(premiumService.getXpConflicts?.() ?? []);
         setSyncError(null);
-        if (outcome.pulledCount > 0) {
+        if (outcome.haltedReason === 'DEVICE_REVOKED' || outcome.haltedReason === 'ACCOUNT_DELETED') {
+          setAccount(null);
+          setDevices([]);
+        } else if (outcome.pulledCount > 0) {
           await refreshData();
         }
-      } catch (err) {
-        setSyncError(err instanceof Error ? err.message : 'Sync paused — changes stay safely queued on this device.');
+      } catch {
+        const safeMsg =
+          premiumService.getSyncUiStatus?.({ authenticated: true, isOnline })?.description ??
+          'Sync paused — changes stay safely saved on this device.';
+        setSyncError(safeMsg);
         setOutboxCount(premiumService.getOutboxCount());
       } finally {
         syncInFlightRef.current = false;
         setSyncing(false);
       }
     },
-    [premiumService, refreshData],
+    [isOnline, premiumService, refreshData],
   );
 
   // Initial & periodic background sync ONLY when Premium Mode + authenticated + explicit multiDeviceSyncEnabled
@@ -322,8 +417,11 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }) => {
       const next = premiumService.updateSyncConsents(patch);
       setLocalState(next);
+      if (patch.multiDeviceSyncEnabled && account && next.premiumModeEnabled) {
+        void premiumService.activateDeviceForSync?.(account).catch(() => {});
+      }
     },
-    [premiumService],
+    [account, premiumService],
   );
 
   const registerAccount = useCallback(
@@ -414,18 +512,31 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   const resolveConflict = useCallback(
-    async (conflictId: string, choice: 'keep_local' | 'keep_server') => {
+    async (
+      conflictId: string,
+      choice: 'keep_local' | 'keep_server',
+      customMergedPayload?: Record<string, unknown>,
+    ) => {
       if (!account) return;
-      const remaining = await premiumService.resolveManualConflict(account, conflictId, choice);
+      const remaining = await premiumService.resolveManualConflict(account, conflictId, choice, customMergedPayload);
       setConflicts(remaining);
+      setOutboxCount(premiumService.getOutboxCount());
       await refreshData();
       pushToast({
         title: 'Conflict resolved',
-        description: choice === 'keep_local' ? 'Kept your local version and synced it.' : 'Applied the server version locally.',
+        description: choice === 'keep_local' ? 'Kept your local version and queued sync.' : 'Applied the other device version locally.',
         tone: 'success',
       });
     },
     [account, premiumService, refreshData, pushToast],
+  );
+
+  const acknowledgeXpConflict = useCallback(
+    async (conflictId: string) => {
+      const updated = (await premiumService.acknowledgeXpConflict?.(conflictId)) ?? [];
+      setXpConflicts(updated);
+    },
+    [premiumService],
   );
 
   const exportCloudAccount = useCallback(async () => {
@@ -438,6 +549,7 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setEntitlement(null);
     setDevices([]);
     setConflicts([]);
+    setXpConflicts([]);
     setOutboxCount(0);
     setLocalState(premiumService.getLocalState());
     pushToast({
@@ -461,8 +573,10 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
     devicesLoading,
     syncing,
     syncError,
+    syncUiStatus,
     outboxCount,
     conflicts,
+    xpConflicts,
     adClassification,
     adChecking,
     setPremiumModeEnabled,
@@ -476,6 +590,7 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
     revokeDevice,
     runSyncNow,
     resolveConflict,
+    acknowledgeXpConflict,
     exportCloudAccount,
     deleteCloudAccount,
   };

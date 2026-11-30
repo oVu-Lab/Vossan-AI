@@ -689,8 +689,11 @@ describe('Meridian Premium Backend — D1 Migrations, Auth, Sync, DO, Leaderboar
     assert.equal(exp.res.status, 200);
     assert.equal((exp.json.account as { handle: string }).handle, 'author');
 
-    // Account deletion revokes sessions/devices, wipes D1 + DO, and blocks subsequent access
-    const delAcct = await apiReq(handler, env, 'DELETE', '/api/account', { cookie: u1.cookie });
+    // Account deletion requires explicit confirmation, revokes sessions/devices, wipes D1 + DO, and blocks subsequent access
+    const delAcct = await apiReq(handler, env, 'DELETE', '/api/account', {
+      cookie: u1.cookie,
+      body: { confirm: true },
+    });
     assert.equal(delAcct.res.status, 200);
     assert.equal(delAcct.json.status, 'deleted');
 

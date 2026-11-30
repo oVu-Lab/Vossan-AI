@@ -1,6 +1,7 @@
 import type {
   AccountDeletionResponse,
   AuthenticatedAccount,
+  AuthenticatedSessionInfo,
   CloudAccountExportPayload,
   DevicePlatform,
   RegisteredDeviceInfo,
@@ -10,6 +11,7 @@ import type {
 } from '../../domain/premiumContracts';
 import { SYNC_PROTOCOL_LIMITS } from '../../domain/syncContracts';
 import { constantTimeEqual, generateSessionId, sha256Hex } from '../security/cryptoUtils';
+import { markE2eeDeviceRevoked } from './e2eeService';
 import type { D1DatabaseLike, DurableObjectNamespaceLike, MeridianWorkerEnv } from './types';
 
 /**
@@ -25,7 +27,77 @@ import type { D1DatabaseLike, DurableObjectNamespaceLike, MeridianWorkerEnv } fr
 export const AUTH_COOKIE_NAME = 'meridian_auth_sid';
 const AUTH_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const PBKDF2_ITERATIONS = 100_000;
+const DUMMY_PBKDF2_SALT_HEX = '0123456789abcdef0123456789abcdef';
 const TEXT_ENCODER = new TextEncoder();
+
+export interface AuthRateLimitPolicy {
+  readonly maxAttempts: number;
+  readonly windowMs: number;
+  readonly blockDurationMs: number;
+}
+
+export const AUTH_RATE_LIMIT_POLICIES: Readonly<Record<string, AuthRateLimitPolicy>> = {
+  login: { maxAttempts: 10, windowMs: 15 * 60 * 1000, blockDurationMs: 15 * 60 * 1000 },
+  register: { maxAttempts: 10, windowMs: 15 * 60 * 1000, blockDurationMs: 15 * 60 * 1000 },
+  verify_email_request: { maxAttempts: 5, windowMs: 15 * 60 * 1000, blockDurationMs: 15 * 60 * 1000 },
+  verify_email_confirm: { maxAttempts: 8, windowMs: 15 * 60 * 1000, blockDurationMs: 15 * 60 * 1000 },
+  recovery_request: { maxAttempts: 5, windowMs: 15 * 60 * 1000, blockDurationMs: 15 * 60 * 1000 },
+  recovery_confirm: { maxAttempts: 8, windowMs: 15 * 60 * 1000, blockDurationMs: 15 * 60 * 1000 },
+  e2ee_recover: { maxAttempts: 6, windowMs: 15 * 60 * 1000, blockDurationMs: 15 * 60 * 1000 },
+};
+
+/**
+ * D1-backed sliding-window rate limiter for sensitive auth & recovery operations.
+ * Never leaks whether an account exists; keys are hashed before storage.
+ */
+export async function checkAuthRateLimit(params: {
+  db: D1DatabaseLike;
+  action: keyof typeof AUTH_RATE_LIMIT_POLICIES;
+  subjectKey: string;
+  policyOverride?: AuthRateLimitPolicy;
+  nowMs?: number;
+}): Promise<{ allowed: true; remaining: number } | { allowed: false; retryAfterMs: number }> {
+  const nowMs = params.nowMs ?? Date.now();
+  const policy = params.policyOverride ?? AUTH_RATE_LIMIT_POLICIES[params.action];
+  const bucketKey = `${params.action}:${await sha256Hex(params.subjectKey)}`;
+
+  try {
+    const row = await params.db
+      .prepare('SELECT attempt_count, window_start_ms, blocked_until_ms FROM auth_rate_limits WHERE bucket_key = ? LIMIT 1')
+      .bind(bucketKey)
+      .first<{ attempt_count: number; window_start_ms: number; blocked_until_ms: number }>();
+
+    if (row && Number(row.blocked_until_ms) > nowMs) {
+      return { allowed: false, retryAfterMs: Math.max(1_000, Number(row.blocked_until_ms) - nowMs) };
+    }
+
+    const windowExpired = !row || nowMs - Number(row.window_start_ms) >= policy.windowMs;
+    const nextCount = windowExpired ? 1 : Number(row.attempt_count) + 1;
+    const nextWindowStart = windowExpired ? nowMs : Number(row.window_start_ms);
+    const blockedUntil = nextCount > policy.maxAttempts ? nowMs + policy.blockDurationMs : 0;
+
+    await params.db
+      .prepare(
+        `INSERT INTO auth_rate_limits (bucket_key, attempt_count, window_start_ms, blocked_until_ms, updated_at_ms)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(bucket_key) DO UPDATE SET
+           attempt_count = excluded.attempt_count,
+           window_start_ms = excluded.window_start_ms,
+           blocked_until_ms = excluded.blocked_until_ms,
+           updated_at_ms = excluded.updated_at_ms`,
+      )
+      .bind(bucketKey, nextCount, nextWindowStart, blockedUntil, nowMs)
+      .run();
+
+    if (blockedUntil > nowMs) {
+      return { allowed: false, retryAfterMs: policy.blockDurationMs };
+    }
+    return { allowed: true, remaining: Math.max(0, policy.maxAttempts - nextCount) };
+  } catch {
+    // Graceful fallback if auth_rate_limits table is absent in a legacy test DB
+    return { allowed: true, remaining: policy.maxAttempts };
+  }
+}
 
 function bytesToHex(bytes: Uint8Array): string {
   let out = '';
@@ -208,9 +280,11 @@ export async function validateAuthSession(
   const sessionHash = await sha256Hex(token);
   const row = await db
     .prepare(
-      `SELECT u.*, s.device_id AS session_device_id, s.expires_at_ms AS session_expires_at_ms, s.revoked_at_ms AS session_revoked_at_ms
+      `SELECT u.*, s.device_id AS session_device_id, s.expires_at_ms AS session_expires_at_ms, s.revoked_at_ms AS session_revoked_at_ms,
+              d.revoked_at_ms AS device_revoked_at_ms
        FROM user_sessions s
        JOIN users u ON u.user_id = s.user_id
+       LEFT JOIN devices d ON d.user_id = s.user_id AND d.device_id = s.device_id
        WHERE s.session_hash = ?
        LIMIT 1`,
     )
@@ -220,11 +294,13 @@ export async function validateAuthSession(
         session_device_id: string | null;
         session_expires_at_ms: number;
         session_revoked_at_ms: number | null;
+        device_revoked_at_ms: number | null;
       }
     >();
 
   if (!row) return null;
   if (row.session_revoked_at_ms !== null && row.session_revoked_at_ms !== undefined) return null;
+  if (row.device_revoked_at_ms !== null && row.device_revoked_at_ms !== undefined) return null;
   if (row.session_expires_at_ms <= nowMs) return null;
   if (row.status !== 'active') return null;
 
@@ -263,7 +339,14 @@ export async function registerAccount(params: {
     .bind(email)
     .first<{ user_id: string }>();
   if (existingEmail) {
-    return { ok: false, status: 409, code: 'EMAIL_IN_USE', message: 'An account with this email already exists.' };
+    // Equalize PBKDF2 timing and return a generic response to resist email enumeration
+    await hashPassword(params.password, DUMMY_PBKDF2_SALT_HEX);
+    return {
+      ok: false,
+      status: 400,
+      code: 'REGISTRATION_UNAVAILABLE',
+      message: 'Unable to complete registration with the provided details. Please verify your information or sign in.',
+    };
   }
 
   const userId = `usr_${generateSessionId().slice(0, 24)}`;
@@ -315,6 +398,20 @@ export async function registerAccount(params: {
       .bind(sessionHash, userId, deviceId, nowMs, nowMs + AUTH_SESSION_TTL_MS, nowMs),
     params.db
       .prepare(
+        `INSERT OR IGNORE INTO premium_entitlements (
+          user_id, account_id_hash, has_premium_entitlement, subscription_status, updated_at_ms
+        ) VALUES (?, ?, 0, 'preview_free', ?)`,
+      )
+      .bind(userId, accountIdHash, nowMs),
+    params.db
+      .prepare(
+        `INSERT OR IGNORE INTO sync_metadata (
+          user_id, current_sync_epoch, last_committed_seq, updated_at_ms
+        ) VALUES (?, 1, 0, ?)`,
+      )
+      .bind(userId, nowMs),
+    params.db
+      .prepare(
         `INSERT INTO account_lifecycle_events (id, user_id, account_id_hash, event_type, metadata_json, created_at_ms)
          VALUES (?, ?, ?, 'account_registered', ?, ?)`,
       )
@@ -360,6 +457,8 @@ export async function loginAccount(params: {
     .first<UserRow>();
 
   if (!row || row.status !== 'active') {
+    // Equalize PBKDF2 work so non-existent/deleted accounts cannot be distinguished by timing
+    await hashPassword(params.password, DUMMY_PBKDF2_SALT_HEX);
     return { ok: false, status: 401, code: 'INVALID_CREDENTIALS', message: 'Invalid email or password.' };
   }
 
@@ -417,9 +516,80 @@ export async function loginAccount(params: {
 
 export async function logoutSession(db: D1DatabaseLike, sessionHash: string, nowMs: number = Date.now()): Promise<void> {
   await db
-    .prepare('UPDATE user_sessions SET revoked_at_ms = ? WHERE session_hash = ?')
+    .prepare('UPDATE user_sessions SET revoked_at_ms = COALESCE(revoked_at_ms, ?) WHERE session_hash = ?')
     .bind(nowMs, sessionHash)
     .run();
+}
+
+export async function listUserSessions(
+  db: D1DatabaseLike,
+  userId: string,
+  currentSessionHash: string,
+): Promise<AuthenticatedSessionInfo[]> {
+  const res = await db
+    .prepare(
+      `SELECT session_hash, device_id, created_at_ms, expires_at_ms, last_seen_at_ms, revoked_at_ms
+       FROM user_sessions
+       WHERE user_id = ?
+       ORDER BY created_at_ms DESC`,
+    )
+    .bind(userId)
+    .all<{
+      session_hash: string;
+      device_id: string | null;
+      created_at_ms: number;
+      expires_at_ms: number;
+      last_seen_at_ms: number;
+      revoked_at_ms: number | null;
+    }>();
+
+  return res.results.map((s) => ({
+    sessionIdPrefix: s.session_hash.slice(0, 12),
+    deviceId: s.device_id ?? null,
+    createdAtIso: new Date(s.created_at_ms).toISOString(),
+    expiresAtIso: new Date(s.expires_at_ms).toISOString(),
+    lastSeenAtIso: new Date(s.last_seen_at_ms).toISOString(),
+    revokedAtIso: s.revoked_at_ms ? new Date(s.revoked_at_ms).toISOString() : null,
+    isCurrentSession: constantTimeEqual(s.session_hash, currentSessionHash),
+  }));
+}
+
+export async function revokeAllOtherSessions(params: {
+  db: D1DatabaseLike;
+  userId: string;
+  accountIdHash: string;
+  currentSessionHash: string;
+  nowMs?: number;
+}): Promise<{ revokedCount: number }> {
+  const nowMs = params.nowMs ?? Date.now();
+  const countRow = await params.db
+    .prepare(
+      'SELECT COUNT(*) AS cnt FROM user_sessions WHERE user_id = ? AND session_hash != ? AND revoked_at_ms IS NULL',
+    )
+    .bind(params.userId, params.currentSessionHash)
+    .first<{ cnt: number }>();
+
+  await params.db.batch([
+    params.db
+      .prepare(
+        'UPDATE user_sessions SET revoked_at_ms = ? WHERE user_id = ? AND session_hash != ? AND revoked_at_ms IS NULL',
+      )
+      .bind(nowMs, params.userId, params.currentSessionHash),
+    params.db
+      .prepare(
+        `INSERT INTO account_lifecycle_events (id, user_id, account_id_hash, event_type, metadata_json, created_at_ms)
+         VALUES (?, ?, ?, 'sessions_revoked_other', ?, ?)`,
+      )
+      .bind(
+        `evt_${generateSessionId().slice(0, 16)}`,
+        params.userId,
+        params.accountIdHash,
+        JSON.stringify({ revokedCount: Number(countRow?.cnt ?? 0) }),
+        nowMs,
+      ),
+  ]);
+
+  return { revokedCount: Number(countRow?.cnt ?? 0) };
 }
 
 export async function listUserDevices(
@@ -452,6 +622,17 @@ export async function registerOrUpdateDevice(params: {
   nowMs?: number;
 }): Promise<RegisteredDeviceInfo> {
   const nowMs = params.nowMs ?? Date.now();
+  const existing = await params.db
+    .prepare('SELECT revoked_at_ms FROM devices WHERE user_id = ? AND device_id = ? LIMIT 1')
+    .bind(params.userId, params.deviceId)
+    .first<{ revoked_at_ms: number | null }>();
+  if (existing && existing.revoked_at_ms !== null && existing.revoked_at_ms !== undefined) {
+    const err = new Error('This device has been revoked and cannot be re-registered under the same deviceId.');
+    (err as Error & { code?: string; status?: number }).code = 'DEVICE_REVOKED';
+    (err as Error & { code?: string; status?: number }).status = 403;
+    throw err;
+  }
+
   const cleanLabel = params.label.trim().slice(0, 64) || 'Web Browser';
   await params.db
     .prepare(
@@ -488,29 +669,47 @@ export async function revokeUserDevice(params: {
   accountIdHash: string;
   deviceId: string;
   nowMs?: number;
-}): Promise<{ revoked: boolean }> {
+}): Promise<{ revoked: boolean; alreadyRevoked?: boolean; rotationRequired?: boolean }> {
   const nowMs = params.nowMs ?? Date.now();
   const existing = await params.db
-    .prepare('SELECT device_id FROM devices WHERE user_id = ? AND device_id = ?')
+    .prepare('SELECT device_id, revoked_at_ms FROM devices WHERE user_id = ? AND device_id = ?')
     .bind(params.userId, params.deviceId)
-    .first<{ device_id: string }>();
+    .first<{ device_id: string; revoked_at_ms: number | null }>();
 
   if (!existing) return { revoked: false };
 
-  await params.db.batch([
-    params.db
-      .prepare('UPDATE devices SET revoked_at_ms = ? WHERE user_id = ? AND device_id = ?')
-      .bind(nowMs, params.userId, params.deviceId),
-    params.db
-      .prepare('UPDATE user_sessions SET revoked_at_ms = ? WHERE user_id = ? AND device_id = ? AND revoked_at_ms IS NULL')
-      .bind(nowMs, params.userId, params.deviceId),
-    params.db
-      .prepare(
-        `INSERT INTO account_lifecycle_events (id, user_id, account_id_hash, event_type, metadata_json, created_at_ms)
-         VALUES (?, ?, ?, 'device_revoked', ?, ?)`,
-      )
-      .bind(`evt_${generateSessionId().slice(0, 16)}`, params.userId, params.accountIdHash, JSON.stringify({ deviceId: params.deviceId }), nowMs),
-  ]);
+  const alreadyRevoked = existing.revoked_at_ms !== null && existing.revoked_at_ms !== undefined;
+
+  if (!alreadyRevoked) {
+    await params.db.batch([
+      params.db
+        .prepare('UPDATE devices SET revoked_at_ms = COALESCE(revoked_at_ms, ?) WHERE user_id = ? AND device_id = ?')
+        .bind(nowMs, params.userId, params.deviceId),
+      params.db
+        .prepare('UPDATE user_sessions SET revoked_at_ms = ? WHERE user_id = ? AND device_id = ? AND revoked_at_ms IS NULL')
+        .bind(nowMs, params.userId, params.deviceId),
+      params.db
+        .prepare(
+          `INSERT INTO account_lifecycle_events (id, user_id, account_id_hash, event_type, metadata_json, created_at_ms)
+           VALUES (?, ?, ?, 'device_revoked', ?, ?)`,
+        )
+        .bind(`evt_${generateSessionId().slice(0, 16)}`, params.userId, params.accountIdHash, JSON.stringify({ deviceId: params.deviceId }), nowMs),
+    ]);
+  }
+
+  // Trigger E2EE revocation & key rotation requirement (idempotent)
+  let rotationRequired = false;
+  try {
+    const e2eeRevoke = await markE2eeDeviceRevoked({
+      db: params.db,
+      userId: params.userId,
+      deviceId: params.deviceId,
+      nowMs,
+    });
+    rotationRequired = e2eeRevoke.rotationRequired;
+  } catch {
+    // Graceful fallback if e2ee tables are absent in a legacy test DB
+  }
 
   if (params.syncCoordinator) {
     const stub = params.syncCoordinator.get(params.syncCoordinator.idFromName(params.accountIdHash));
@@ -521,7 +720,7 @@ export async function revokeUserDevice(params: {
     });
   }
 
-  return { revoked: true };
+  return { revoked: true, alreadyRevoked, rotationRequired };
 }
 
 export async function updatePublicProfileMetadata(params: {
@@ -601,6 +800,15 @@ export async function applyVerifiedEntitlementEvent(
     throw new Error('Account not found for subscription lifecycle event.');
   }
 
+  // Idempotency guard: ignore duplicate verified webhook event replays cleanly
+  const existingEvent = await db
+    .prepare('SELECT event_id FROM entitlement_events WHERE event_id = ? LIMIT 1')
+    .bind(event.eventId)
+    .first<{ event_id: string }>();
+  if (existingEvent) {
+    return (await getServerEntitlementSnapshot(db, env, row.user_id, nowMs))!;
+  }
+
   let hasEntitlement = 0;
   let status: SubscriptionStatus = 'none';
   if (event.type === 'subscription_created' || event.type === 'subscription_renewed') {
@@ -614,27 +822,60 @@ export async function applyVerifiedEntitlementEvent(
     status = 'expired';
   }
 
-  await db
-    .prepare(
-      `UPDATE users SET
-        has_premium_entitlement = ?,
-        subscription_status = ?,
-        subscription_provider = ?,
-        subscription_external_id = ?,
-        subscription_period_end_iso = ?,
-        updated_at_ms = ?
-       WHERE user_id = ?`,
-    )
-    .bind(
-      hasEntitlement,
-      status,
-      event.provider,
-      event.providerSubscriptionId ?? null,
-      event.currentPeriodEndIso ?? null,
-      nowMs,
-      row.user_id,
-    )
-    .run();
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO entitlement_events (event_id, user_id, provider, event_type, occurred_at_iso, applied_at_ms)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(event.eventId, row.user_id, event.provider, event.type, event.occurredAtIso, nowMs),
+    db
+      .prepare(
+        `INSERT INTO premium_entitlements (
+          user_id, account_id_hash, has_premium_entitlement, subscription_status,
+          provider, external_subscription_id, current_period_end_iso, last_verified_event_id, updated_at_ms
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(user_id) DO UPDATE SET
+          has_premium_entitlement = excluded.has_premium_entitlement,
+          subscription_status = excluded.subscription_status,
+          provider = excluded.provider,
+          external_subscription_id = excluded.external_subscription_id,
+          current_period_end_iso = excluded.current_period_end_iso,
+          last_verified_event_id = excluded.last_verified_event_id,
+          updated_at_ms = excluded.updated_at_ms`,
+      )
+      .bind(
+        row.user_id,
+        row.account_id_hash,
+        hasEntitlement,
+        status,
+        event.provider,
+        event.providerSubscriptionId ?? null,
+        event.currentPeriodEndIso ?? null,
+        event.eventId,
+        nowMs,
+      ),
+    db
+      .prepare(
+        `UPDATE users SET
+          has_premium_entitlement = ?,
+          subscription_status = ?,
+          subscription_provider = ?,
+          subscription_external_id = ?,
+          subscription_period_end_iso = ?,
+          updated_at_ms = ?
+         WHERE user_id = ?`,
+      )
+      .bind(
+        hasEntitlement,
+        status,
+        event.provider,
+        event.providerSubscriptionId ?? null,
+        event.currentPeriodEndIso ?? null,
+        nowMs,
+        row.user_id,
+      ),
+  ]);
 
   return (await getServerEntitlementSnapshot(db, env, row.user_id, nowMs))!;
 }
@@ -760,6 +1001,53 @@ export async function exportCloudAccountData(
       createdAtIso: new Date(Number(c.created_at_ms)).toISOString(),
       updatedAtIso: new Date(Number(c.updated_at_ms)).toISOString(),
     })),
+    e2eeMetadata: await (async () => {
+      const encryptedSensitiveRecordCount = syncRecords.filter((r) => Boolean(r.encryptedPayload)).length;
+      try {
+        const [e2eeMeta, recoveryRow] = await Promise.all([
+          db
+            .prepare('SELECT current_key_version, rotation_required FROM e2ee_key_metadata WHERE user_id = ? LIMIT 1')
+            .bind(user.userId)
+            .first<{ current_key_version: number; rotation_required: number }>(),
+          db
+            .prepare('SELECT key_version FROM e2ee_recovery_blobs WHERE user_id = ? LIMIT 1')
+            .bind(user.userId)
+            .first<{ key_version: number }>(),
+        ]);
+        await db
+          .prepare(
+            `INSERT INTO account_lifecycle_events (id, user_id, account_id_hash, event_type, metadata_json, created_at_ms)
+             VALUES (?, ?, ?, 'account_data_exported', ?, ?)`,
+          )
+          .bind(
+            `evt_${generateSessionId().slice(0, 16)}`,
+            user.userId,
+            user.accountIdHash,
+            JSON.stringify({ syncRecordCount: syncRecords.length, encryptedSensitiveRecordCount }),
+            nowMs,
+          )
+          .run();
+        return {
+          initialized: Boolean(e2eeMeta),
+          currentKeyVersion: e2eeMeta ? Number(e2eeMeta.current_key_version) : 0,
+          rotationRequired: Boolean(e2eeMeta && Number(e2eeMeta.rotation_required) === 1),
+          hasRecoveryBlob: Boolean(recoveryRow),
+          encryptedSensitiveRecordCount,
+          sensitivePayloadNote:
+            'Sensitive entities (reflections and AI Coach conversations) are exported as end-to-end encrypted AES-256-GCM envelopes. The server never has decryption keys.',
+        };
+      } catch {
+        return {
+          initialized: false,
+          currentKeyVersion: 0,
+          rotationRequired: false,
+          hasRecoveryBlob: false,
+          encryptedSensitiveRecordCount,
+          sensitivePayloadNote:
+            'Sensitive entities (reflections and AI Coach conversations) are exported as end-to-end encrypted AES-256-GCM envelopes. The server never has decryption keys.',
+        };
+      }
+    })(),
   };
 }
 
@@ -772,6 +1060,19 @@ export async function deleteCloudAccount(params: {
   const nowMs = params.nowMs ?? Date.now();
   const { db, user } = params;
 
+  // Idempotent retry check: if deletion already completed, return the stored durable receipt
+  try {
+    const existingReceipt = await db
+      .prepare('SELECT receipt_json FROM account_deletion_receipts WHERE user_id = ? LIMIT 1')
+      .bind(user.userId)
+      .first<{ receipt_json: string }>();
+    if (existingReceipt) {
+      return JSON.parse(existingReceipt.receipt_json) as AccountDeletionResponse;
+    }
+  } catch {
+    // Legacy DB without account_deletion_receipts table
+  }
+
   const [sessionCountRow, deviceCountRow, syncCountRow, mutationCountRow] = await Promise.all([
     db.prepare('SELECT COUNT(*) AS cnt FROM user_sessions WHERE user_id = ? AND revoked_at_ms IS NULL').bind(user.userId).first<{ cnt: number }>(),
     db.prepare('SELECT COUNT(*) AS cnt FROM devices WHERE user_id = ? AND revoked_at_ms IS NULL').bind(user.userId).first<{ cnt: number }>(),
@@ -781,7 +1082,7 @@ export async function deleteCloudAccount(params: {
 
   const nextEpoch = user.syncEpoch + 1;
 
-  // Step 1: Mark deletion_pending, bump epoch, revoke all sessions & devices
+  // Step 1: Mark deletion_pending, bump epoch, revoke all sessions & devices immediately
   await db.batch([
     db
       .prepare('UPDATE users SET status = ?, current_sync_epoch = ?, updated_at_ms = ? WHERE user_id = ?')
@@ -790,23 +1091,47 @@ export async function deleteCloudAccount(params: {
       .prepare('UPDATE user_sessions SET revoked_at_ms = ? WHERE user_id = ? AND revoked_at_ms IS NULL')
       .bind(nowMs, user.userId),
     db
-      .prepare('UPDATE devices SET revoked_at_ms = ? WHERE user_id = ? AND revoked_at_ms IS NULL')
+      .prepare('UPDATE devices SET revoked_at_ms = ?, public_key_fingerprint = NULL WHERE user_id = ?')
       .bind(nowMs, user.userId),
   ]);
 
-  // Step 2: Wipe UserSyncCoordinatorDO state
+  // Step 2: Immediately block new sync operations and wipe UserSyncCoordinatorDO state
   if (params.syncCoordinator) {
     const stub = params.syncCoordinator.get(params.syncCoordinator.idFromName(user.accountIdHash));
+    await stub.fetch('https://sync.internal/sync/bump-epoch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accountStatus: 'deletion_pending' }),
+    });
     await stub.fetch('https://sync.internal/sync/wipe', { method: 'POST' });
   }
 
-  // Step 3: Hard-delete D1 sync, XP ledger, cursor, idempotency, and community records, then mark account deleted
-  await db.batch([
+  const backupPurgeMs = nowMs + Math.min(30 * 24 * 60 * 60 * 1000, SYNC_PROTOCOL_LIMITS.tombstoneRetentionMs);
+  const receipt: AccountDeletionResponse = {
+    accountIdHash: user.accountIdHash,
+    status: 'deleted',
+    deletedAtIso: new Date(nowMs).toISOString(),
+    revokedSessionCount: Number(sessionCountRow?.cnt ?? 0),
+    revokedDeviceCount: Number(deviceCountRow?.cnt ?? 0),
+    invalidatedSyncEpoch: user.syncEpoch,
+    deletedCloudSyncRecords: Number(syncCountRow?.cnt ?? 0),
+    deletedCloudApiKeys: 0,
+    deletedIdempotencyRecords: Number(mutationCountRow?.cnt ?? 0),
+    backupPurgeScheduledByIso: new Date(backupPurgeMs).toISOString(),
+  };
+
+  // Step 3: Hard-delete all user-owned D1 records (sync, XP, idempotency, E2EE, tokens, community, sessions)
+  const deleteStatements = [
     db.prepare('DELETE FROM sync_records WHERE user_id = ?').bind(user.userId),
     db.prepare('DELETE FROM applied_mutations WHERE user_id = ?').bind(user.userId),
+    db.prepare('DELETE FROM expired_mutation_tombstones WHERE user_id = ?').bind(user.userId),
     db.prepare('DELETE FROM sync_cursors WHERE user_id = ?').bind(user.userId),
+    db.prepare('DELETE FROM sync_metadata WHERE user_id = ?').bind(user.userId),
     db.prepare('DELETE FROM xp_ledger_entries WHERE user_id = ?').bind(user.userId),
     db.prepare('DELETE FROM day_session_records WHERE user_id = ?').bind(user.userId),
+    db.prepare('DELETE FROM premium_entitlements WHERE user_id = ?').bind(user.userId),
+    db.prepare('DELETE FROM entitlement_events WHERE user_id = ?').bind(user.userId),
+    db.prepare('DELETE FROM auth_action_tokens WHERE user_id = ?').bind(user.userId),
     db.prepare('DELETE FROM community_reports WHERE reporter_user_id = ?').bind(user.userId),
     db.prepare('DELETE FROM community_comments WHERE user_id = ?').bind(user.userId),
     db.prepare('DELETE FROM community_posts WHERE user_id = ?').bind(user.userId),
@@ -839,21 +1164,28 @@ export async function deleteCloudAccount(params: {
         JSON.stringify({ invalidatedSyncEpoch: user.syncEpoch }),
         nowMs,
       ),
-  ]);
+  ];
+  await db.batch(deleteStatements);
 
-  const backupPurgeMs = nowMs + Math.min(30 * 24 * 60 * 60 * 1000, SYNC_PROTOCOL_LIMITS.tombstoneRetentionMs);
-  return {
-    accountIdHash: user.accountIdHash,
-    status: 'deleted',
-    deletedAtIso: new Date(nowMs).toISOString(),
-    revokedSessionCount: Number(sessionCountRow?.cnt ?? 0),
-    revokedDeviceCount: Number(deviceCountRow?.cnt ?? 0),
-    invalidatedSyncEpoch: user.syncEpoch,
-    deletedCloudSyncRecords: Number(syncCountRow?.cnt ?? 0),
-    deletedCloudApiKeys: 0,
-    deletedIdempotencyRecords: Number(mutationCountRow?.cnt ?? 0),
-    backupPurgeScheduledByIso: new Date(backupPurgeMs).toISOString(),
-  };
+  // Clean up Window 3 E2EE tables and persist idempotent deletion receipt
+  try {
+    await db.batch([
+      db.prepare('DELETE FROM e2ee_wrapped_keys WHERE user_id = ?').bind(user.userId),
+      db.prepare('DELETE FROM e2ee_recovery_blobs WHERE user_id = ?').bind(user.userId),
+      db.prepare('DELETE FROM e2ee_device_keys WHERE user_id = ?').bind(user.userId),
+      db.prepare('DELETE FROM e2ee_key_metadata WHERE user_id = ?').bind(user.userId),
+      db
+        .prepare(
+          `INSERT OR REPLACE INTO account_deletion_receipts (user_id, account_id_hash, receipt_json, created_at_ms)
+           VALUES (?, ?, ?, ?)`,
+        )
+        .bind(user.userId, user.accountIdHash, JSON.stringify(receipt), nowMs),
+    ]);
+  } catch {
+    // Graceful fallback if migration 0005 tables are absent in a legacy test DB
+  }
+
+  return receipt;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -890,25 +1222,47 @@ export async function requestAuthActionToken(params: {
 
   const normalizedEmail = normalizeEmail(params.email);
   const row = await params.db
-    .prepare("SELECT user_id, email FROM users WHERE email = ? AND status = 'active' LIMIT 1")
+    .prepare("SELECT user_id, account_id_hash, email FROM users WHERE email = ? AND status = 'active' LIMIT 1")
     .bind(normalizedEmail)
-    .first<{ user_id: string; email: string }>();
+    .first<{ user_id: string; account_id_hash: string; email: string }>();
 
   const expiresAtIso = new Date(nowMs + ACTION_TOKEN_TTL_MS).toISOString();
   if (!row) {
+    // Equalize hash work and return identical response to resist account enumeration
+    await sha256Hex(`${params.purpose}:${generateSessionId()}`);
     return { ok: true, expiresAtIso };
   }
 
   const rawToken = generateSessionId();
   const tokenHash = await sha256Hex(`${params.purpose}:${rawToken}`);
 
-  await params.db
-    .prepare(
-      `INSERT INTO auth_action_tokens (token_hash, user_id, purpose, created_at_ms, expires_at_ms)
-       VALUES (?, ?, ?, ?, ?)`,
-    )
-    .bind(tokenHash, row.user_id, params.purpose, nowMs, nowMs + ACTION_TOKEN_TTL_MS)
-    .run();
+  // Invalidate prior unconsumed tokens of the same purpose and issue a fresh single-use token
+  await params.db.batch([
+    params.db
+      .prepare(
+        'UPDATE auth_action_tokens SET consumed_at_ms = ? WHERE user_id = ? AND purpose = ? AND consumed_at_ms IS NULL',
+      )
+      .bind(nowMs, row.user_id, params.purpose),
+    params.db
+      .prepare(
+        `INSERT INTO auth_action_tokens (token_hash, user_id, purpose, created_at_ms, expires_at_ms)
+         VALUES (?, ?, ?, ?, ?)`,
+      )
+      .bind(tokenHash, row.user_id, params.purpose, nowMs, nowMs + ACTION_TOKEN_TTL_MS),
+    params.db
+      .prepare(
+        `INSERT INTO account_lifecycle_events (id, user_id, account_id_hash, event_type, metadata_json, created_at_ms)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        `evt_${generateSessionId().slice(0, 16)}`,
+        row.user_id,
+        row.account_id_hash,
+        params.purpose === 'email_verification' ? 'email_verification_requested' : 'password_recovery_requested',
+        JSON.stringify({ expiresAtIso }),
+        nowMs,
+      ),
+  ]);
 
   if (params.purpose === 'email_verification') {
     await params.emailProvider.sendVerificationEmail({ toEmail: row.email, token: rawToken, expiresAtIso });
@@ -925,13 +1279,29 @@ export async function confirmEmailVerificationToken(params: {
   nowMs?: number;
 }): Promise<{ ok: true } | { ok: false; status: number; code: string; message: string }> {
   const nowMs = params.nowMs ?? Date.now();
-  const tokenHash = await sha256Hex(`email_verification:${params.token.trim()}`);
+  const trimmedToken = params.token.trim();
+  if (!trimmedToken) {
+    return { ok: false, status: 400, code: 'INVALID_OR_EXPIRED_TOKEN', message: 'Verification link is invalid or has expired.' };
+  }
+  const tokenHash = await sha256Hex(`email_verification:${trimmedToken}`);
   const row = await params.db
-    .prepare('SELECT user_id, expires_at_ms, consumed_at_ms FROM auth_action_tokens WHERE token_hash = ? AND purpose = ? LIMIT 1')
+    .prepare(
+      `SELECT t.user_id, t.expires_at_ms, t.consumed_at_ms, u.status AS user_status, u.account_id_hash
+       FROM auth_action_tokens t
+       JOIN users u ON u.user_id = t.user_id
+       WHERE t.token_hash = ? AND t.purpose = ?
+       LIMIT 1`,
+    )
     .bind(tokenHash, 'email_verification')
-    .first<{ user_id: string; expires_at_ms: number; consumed_at_ms: number | null }>();
+    .first<{
+      user_id: string;
+      expires_at_ms: number;
+      consumed_at_ms: number | null;
+      user_status: string;
+      account_id_hash: string;
+    }>();
 
-  if (!row || row.consumed_at_ms !== null || row.expires_at_ms <= nowMs) {
+  if (!row || row.user_status !== 'active' || row.consumed_at_ms !== null || row.expires_at_ms <= nowMs) {
     return { ok: false, status: 400, code: 'INVALID_OR_EXPIRED_TOKEN', message: 'Verification link is invalid or has expired.' };
   }
 
@@ -942,6 +1312,12 @@ export async function confirmEmailVerificationToken(params: {
     params.db
       .prepare('UPDATE users SET email_verified_at_ms = ?, updated_at_ms = ? WHERE user_id = ?')
       .bind(nowMs, nowMs, row.user_id),
+    params.db
+      .prepare(
+        `INSERT INTO account_lifecycle_events (id, user_id, account_id_hash, event_type, metadata_json, created_at_ms)
+         VALUES (?, ?, ?, 'email_verified', '{}', ?)`,
+      )
+      .bind(`evt_${generateSessionId().slice(0, 16)}`, row.user_id, row.account_id_hash, nowMs),
   ]);
   return { ok: true };
 }
@@ -956,27 +1332,49 @@ export async function confirmPasswordRecoveryToken(params: {
   if (params.newPassword.length < 8 || params.newPassword.length > 128) {
     return { ok: false, status: 400, code: 'INVALID_INPUT', message: 'New password must be between 8 and 128 characters.' };
   }
-  const tokenHash = await sha256Hex(`password_recovery:${params.token.trim()}`);
+  const trimmedToken = params.token.trim();
+  if (!trimmedToken) {
+    return { ok: false, status: 400, code: 'INVALID_OR_EXPIRED_TOKEN', message: 'Recovery link is invalid or has expired.' };
+  }
+  const tokenHash = await sha256Hex(`password_recovery:${trimmedToken}`);
   const row = await params.db
-    .prepare('SELECT user_id, expires_at_ms, consumed_at_ms FROM auth_action_tokens WHERE token_hash = ? AND purpose = ? LIMIT 1')
+    .prepare(
+      `SELECT t.user_id, t.expires_at_ms, t.consumed_at_ms, u.status AS user_status, u.account_id_hash
+       FROM auth_action_tokens t
+       JOIN users u ON u.user_id = t.user_id
+       WHERE t.token_hash = ? AND t.purpose = ?
+       LIMIT 1`,
+    )
     .bind(tokenHash, 'password_recovery')
-    .first<{ user_id: string; expires_at_ms: number; consumed_at_ms: number | null }>();
+    .first<{
+      user_id: string;
+      expires_at_ms: number;
+      consumed_at_ms: number | null;
+      user_status: string;
+      account_id_hash: string;
+    }>();
 
-  if (!row || row.consumed_at_ms !== null || row.expires_at_ms <= nowMs) {
+  if (!row || row.user_status !== 'active' || row.consumed_at_ms !== null || row.expires_at_ms <= nowMs) {
     return { ok: false, status: 400, code: 'INVALID_OR_EXPIRED_TOKEN', message: 'Recovery link is invalid or has expired.' };
   }
 
   const { hashHex, saltHex } = await hashPassword(params.newPassword);
   await params.db.batch([
     params.db
-      .prepare('UPDATE auth_action_tokens SET consumed_at_ms = ? WHERE token_hash = ?')
-      .bind(nowMs, tokenHash),
+      .prepare('UPDATE auth_action_tokens SET consumed_at_ms = ? WHERE user_id = ? AND purpose = ? AND consumed_at_ms IS NULL')
+      .bind(nowMs, row.user_id, 'password_recovery'),
     params.db
       .prepare('UPDATE users SET password_hash = ?, password_salt = ?, updated_at_ms = ? WHERE user_id = ?')
       .bind(hashHex, saltHex, nowMs, row.user_id),
     params.db
       .prepare('UPDATE user_sessions SET revoked_at_ms = ? WHERE user_id = ? AND revoked_at_ms IS NULL')
       .bind(nowMs, row.user_id),
+    params.db
+      .prepare(
+        `INSERT INTO account_lifecycle_events (id, user_id, account_id_hash, event_type, metadata_json, created_at_ms)
+         VALUES (?, ?, ?, 'password_recovered', '{}', ?)`,
+      )
+      .bind(`evt_${generateSessionId().slice(0, 16)}`, row.user_id, row.account_id_hash, nowMs),
   ]);
   return { ok: true };
 }

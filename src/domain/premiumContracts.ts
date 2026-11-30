@@ -156,6 +156,8 @@ export interface SyncPushConflictItem {
 export interface SyncPushResponse {
   readonly accepted: readonly SyncPushAcceptedItem[];
   readonly duplicateMutationIds: readonly string[];
+  /** Deterministic metadata for already-applied duplicate mutations (backward-compatible extension) */
+  readonly replayed?: readonly SyncPushAcceptedItem[];
   readonly conflicts: readonly SyncPushConflictItem[];
   readonly cursor: SyncCursor;
   readonly syncEpoch: number;
@@ -183,6 +185,25 @@ export interface SyncStatusSummary {
   readonly lastError: string | null;
 }
 
+export interface AuthenticatedSessionInfo {
+  readonly sessionIdPrefix: string;
+  readonly deviceId: string | null;
+  readonly createdAtIso: string;
+  readonly expiresAtIso: string;
+  readonly lastSeenAtIso: string;
+  readonly revokedAtIso: string | null;
+  readonly isCurrentSession: boolean;
+}
+
+export interface CloudAccountExportE2eeMetadata {
+  readonly initialized: boolean;
+  readonly currentKeyVersion: number;
+  readonly rotationRequired: boolean;
+  readonly hasRecoveryBlob: boolean;
+  readonly encryptedSensitiveRecordCount: number;
+  readonly sensitivePayloadNote: string;
+}
+
 export interface CloudAccountExportPayload {
   readonly exportedAtIso: string;
   readonly account: AuthenticatedAccount;
@@ -192,6 +213,7 @@ export interface CloudAccountExportPayload {
   readonly daySessions: readonly DaySessionRecord[];
   readonly communityPosts: readonly CommunityPostRecord[];
   readonly communityComments: readonly CommunityCommentRecord[];
+  readonly e2eeMetadata?: CloudAccountExportE2eeMetadata;
 }
 
 export type AccountDeletionResponse = AccountDeletionReceipt;

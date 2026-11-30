@@ -54,6 +54,7 @@ import {
   normalizeWorkerProviderError,
   WorkerAIGateway,
 } from './aiGateway';
+import type { EmailDeliveryProviderPort } from './authService';
 import { GlobalQuotaCoordinatorDO } from './globalQuotaCoordinatorDO';
 import { handlePremiumApiRoute, isPremiumApiRoute } from './premiumRoutes';
 import {
@@ -89,6 +90,7 @@ export interface MeridianWorkerHandlerOptions {
   fetchImpl?: typeof fetch;
   now?: () => number;
   onAuditLog?: (line: string, level: 'info' | 'warn') => void;
+  emailProvider?: EmailDeliveryProviderPort;
   timeouts?: {
     generateTimeoutMs?: number;
     complexGenerateTimeoutMs?: number;
@@ -311,6 +313,8 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
           category: initialCategory,
           requestId,
           nowMs: nowProvider(),
+          clientIp,
+          emailProvider: options.emailProvider,
           respondJson: (status, payload, extraHeaders) =>
             respondJson(status, payload, extraHeaders, { rateLimitDecision: 'allowed', securityAction: 'allow' }),
         });
@@ -488,6 +492,19 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
           ? request.headers.get(IDEMPOTENCY_HEADER_NAME)?.trim() ||
             (typeof bodyObj.idempotencyKey === 'string' ? bodyObj.idempotencyKey.trim() : undefined)
           : undefined;
+      const idempotencyPayloadHash = idempotencyKey
+        ? await sha256Hex(
+            JSON.stringify({
+              sessionHash,
+              category,
+              capabilityId: bodyObj.capabilityId ?? 'short_summary',
+              prompt: bodyObj.prompt ?? '',
+              systemInstruction: bodyObj.systemInstruction ?? '',
+              jsonMode: Boolean(bodyObj.jsonMode),
+              selectedModel: bodyObj.selectedModel ?? null,
+            }),
+          )
+        : undefined;
 
       // SINGLE BATCHED DO RPC: admission + idempotency lookup + credential decryption
       const beginRes = await sessionDoFetch<BeginRequestResponse>(
@@ -504,6 +521,7 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
           degradedTurnstileMode,
           includeCredentials: needsCredentials,
           idempotencyKey,
+          idempotencyPayloadHash,
         },
       );
       const begin = beginRes.data;
@@ -516,12 +534,14 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
         if (begin.securityAction === 'revoke') {
           extra['Set-Cookie'] = buildClearSessionCookieHeader(request);
         }
+        const isRetryable =
+          begin.securityAction !== 'revoke' && begin.code !== 'IDEMPOTENCY_PAYLOAD_MISMATCH';
         return respondJson(
           begin.status ?? 429,
           {
             code: begin.code ?? 'RATE_LIMITED',
             message: begin.message ?? 'Request blocked by security policy.',
-            retryable: begin.securityAction !== 'revoke',
+            retryable: isRetryable,
             ...(begin.retryAfterMs ? { retryAfterMs: begin.retryAfterMs } : {}),
             requestId,
           },
@@ -544,12 +564,29 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
 
       let pendingFinish: {
         leaseId?: string;
-        idempotencyStore?: { key: string; status: number; body: unknown };
+        idempotencyStore?: {
+          key: string;
+          status: number;
+          body: unknown;
+          operation?: EndpointCategory;
+          payloadHash?: string;
+        };
+        clearInFlightIdempotencyKey?: string;
         abuseSignal?: AbuseSignalType;
-      } = { leaseId: begin.leaseId };
+      } = {
+        leaseId: begin.leaseId,
+        ...(idempotencyKey ? { clearInFlightIdempotencyKey: idempotencyKey } : {}),
+      };
 
       const flushFinish = async () => {
-        if (!pendingFinish.leaseId && !pendingFinish.idempotencyStore && !pendingFinish.abuseSignal) return;
+        if (
+          !pendingFinish.leaseId &&
+          !pendingFinish.idempotencyStore &&
+          !pendingFinish.clearInFlightIdempotencyKey &&
+          !pendingFinish.abuseSignal
+        ) {
+          return;
+        }
         const payload = pendingFinish;
         pendingFinish = {};
         await sessionDoFetch(sessionStub, sessionHash, '/session/finish-request', 'POST', payload).catch(() => {});
@@ -836,7 +873,14 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
             }
 
             if (idempotencyKey) {
-              pendingFinish.idempotencyStore = { key: idempotencyKey, status: 200, body: response };
+              pendingFinish.idempotencyStore = {
+                key: idempotencyKey,
+                status: 200,
+                body: response,
+                operation: category,
+                payloadHash: idempotencyPayloadHash,
+              };
+              delete pendingFinish.clearInFlightIdempotencyKey;
             }
 
             return respondJson(200, response, setCookieHeaders, {

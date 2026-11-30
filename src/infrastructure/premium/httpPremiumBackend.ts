@@ -31,14 +31,51 @@ export class PremiumApiError extends Error {
   readonly status: number;
   readonly code: string;
   readonly requiresCleanResync?: boolean;
+  readonly retryable?: boolean;
+  readonly retryAfterMs?: number;
+  readonly errors?: readonly string[];
 
-  constructor(status: number, code: string, message: string, requiresCleanResync?: boolean) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    options?:
+      | boolean
+      | {
+          requiresCleanResync?: boolean;
+          retryable?: boolean;
+          retryAfterMs?: number;
+          errors?: readonly string[];
+        },
+  ) {
     super(message);
     this.name = 'PremiumApiError';
     this.status = status;
     this.code = code;
-    this.requiresCleanResync = requiresCleanResync;
+    if (typeof options === 'boolean') {
+      this.requiresCleanResync = options;
+    } else if (options) {
+      this.requiresCleanResync = options.requiresCleanResync;
+      this.retryable = options.retryable;
+      this.retryAfterMs = options.retryAfterMs;
+      this.errors = options.errors;
+    }
   }
+}
+
+function parseRetryAfterHeaderMs(headerValue: string | null): number | undefined {
+  if (!headerValue) return undefined;
+  const trimmed = headerValue.trim();
+  const seconds = Number(trimmed);
+  if (Number.isFinite(seconds) && seconds > 0) {
+    return Math.round(seconds * 1_000);
+  }
+  const dateMs = Date.parse(trimmed);
+  if (!Number.isNaN(dateMs)) {
+    const delta = dateMs - Date.now();
+    return delta > 0 ? delta : 1_000;
+  }
+  return undefined;
 }
 
 export class HttpPremiumBackendAdapter implements PremiumBackendPort {
@@ -63,11 +100,21 @@ export class HttpPremiumBackendAdapter implements PremiumBackendPort {
 
     const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     if (!res.ok) {
+      const retryAfterFromHeader = parseRetryAfterHeaderMs(res.headers.get('Retry-After'));
+      const retryAfterFromBody =
+        typeof data.retryAfterMs === 'number' && Number.isFinite(data.retryAfterMs) && data.retryAfterMs > 0
+          ? data.retryAfterMs
+          : undefined;
       throw new PremiumApiError(
         res.status,
         typeof data.code === 'string' ? data.code : 'REQUEST_FAILED',
         typeof data.message === 'string' ? data.message : `Request failed (${res.status})`,
-        Boolean(data.requiresCleanResync),
+        {
+          requiresCleanResync: Boolean(data.requiresCleanResync),
+          retryable: Boolean(data.retryable),
+          retryAfterMs: retryAfterFromBody ?? retryAfterFromHeader,
+          errors: Array.isArray(data.errors) ? data.errors.map(String) : undefined,
+        },
       );
     }
     return data as T;
@@ -171,7 +218,10 @@ export class HttpPremiumBackendAdapter implements PremiumBackendPort {
   }
 
   async deleteCloudAccount(): Promise<AccountDeletionResponse> {
-    return this.requestJson<AccountDeletionResponse>('/api/account', { method: 'DELETE' });
+    return this.requestJson<AccountDeletionResponse>('/api/account', {
+      method: 'DELETE',
+      body: JSON.stringify({ confirm: true }),
+    });
   }
 
   async pushSyncBatch(batch: SyncPushBatchRequest): Promise<SyncPushResponse> {

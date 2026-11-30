@@ -1,6 +1,8 @@
 import type { PremiumLocalState, PremiumPreferencesStorePort } from '../../application/ports';
-import type { LocalSyncConflictEntry } from '../../domain/premiumContracts';
+import type { DevicePlatform, LocalSyncConflictEntry } from '../../domain/premiumContracts';
 import type { EncryptedSyncEnvelope, SyncMutationEnvelope } from '../../domain/syncContracts';
+import { buildSensitiveSyncAad } from '../../domain/syncEngineContracts';
+import type { E2eeKeyRing } from '../crypto/e2eeCrypto';
 
 /**
  * Local Storage & Cross-Tab Synchronization Store for Premium Mode Preferences,
@@ -8,6 +10,7 @@ import type { EncryptedSyncEnvelope, SyncMutationEnvelope } from '../../domain/s
  *
  * - Persists `premiumModeEnabled` locally so mode survives reload.
  * - Broadcasts preference changes across tabs via `BroadcastChannel` + `storage` event.
+ * - Keeps a single stable device identity across restarts and browser tabs.
  * - Never makes any network requests.
  */
 
@@ -61,6 +64,17 @@ function detectDeviceLabel(): string {
   return 'Web Browser';
 }
 
+function detectDevicePlatform(): DevicePlatform {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return 'web';
+  const isStandalone =
+    (typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches) ||
+    Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
+  if (!isStandalone) return 'web';
+  const ua = navigator.userAgent;
+  if (/iPhone|iPad|iPod|Android|Mobile/i.test(ua)) return 'pwa_mobile';
+  return 'pwa_desktop';
+}
+
 function createDefaultState(): PremiumLocalState {
   return {
     premiumModeEnabled: false,
@@ -70,6 +84,7 @@ function createDefaultState(): PremiumLocalState {
     syncCoachHistory: false,
     deviceId: generateDeviceId(),
     deviceLabel: detectDeviceLabel(),
+    devicePlatform: detectDevicePlatform(),
     syncEpoch: 1,
     lastServerSeq: 0,
     lastSyncedAtIso: null,
@@ -82,6 +97,7 @@ export class LocalPremiumPreferencesStore implements PremiumPreferencesStorePort
   private readonly listeners = new Set<(state: PremiumLocalState) => void>();
   private channel: BroadcastChannel | null = null;
   private memoryFallback = new Map<string, string>();
+  private e2eeKeyRing: E2eeKeyRing | null = null;
 
   constructor(storage?: StorageLike) {
     if (storage) {
@@ -154,6 +170,10 @@ export class LocalPremiumPreferencesStore implements PremiumPreferencesStorePort
           typeof parsed.deviceLabel === 'string' && parsed.deviceLabel.length > 0
             ? parsed.deviceLabel
             : defaults.deviceLabel,
+        devicePlatform:
+          parsed.devicePlatform === 'pwa_desktop' || parsed.devicePlatform === 'pwa_mobile' || parsed.devicePlatform === 'web'
+            ? parsed.devicePlatform
+            : defaults.devicePlatform,
         syncEpoch: typeof parsed.syncEpoch === 'number' && parsed.syncEpoch >= 1 ? parsed.syncEpoch : 1,
         lastServerSeq: typeof parsed.lastServerSeq === 'number' && parsed.lastServerSeq >= 0 ? parsed.lastServerSeq : 0,
         lastSyncedAtIso: typeof parsed.lastSyncedAtIso === 'string' ? parsed.lastSyncedAtIso : null,
@@ -258,6 +278,21 @@ export class LocalPremiumPreferencesStore implements PremiumPreferencesStorePort
     return { keyId: parsed.keyId, key };
   }
 
+  attachE2eeKeyRing(ring: E2eeKeyRing): void {
+    this.e2eeKeyRing = ring;
+  }
+
+  detachE2eeKeyRing(): void {
+    this.e2eeKeyRing?.wipe();
+    this.e2eeKeyRing = null;
+  }
+
+  hasActiveE2eeKeyRing(accountIdHash?: string): boolean {
+    if (!this.e2eeKeyRing) return false;
+    if (accountIdHash && this.e2eeKeyRing.accountIdHash !== accountIdHash) return false;
+    return this.e2eeKeyRing.getAvailableKeyVersions().length > 0;
+  }
+
   async encryptSensitivePayload(
     accountIdHash: string,
     entityType: 'reflection' | 'coach_conversation',
@@ -265,10 +300,18 @@ export class LocalPremiumPreferencesStore implements PremiumPreferencesStorePort
     syncEpoch: number,
     payload: Record<string, unknown>,
   ): Promise<EncryptedSyncEnvelope> {
+    if (this.e2eeKeyRing && this.e2eeKeyRing.accountIdHash === accountIdHash) {
+      return this.e2eeKeyRing.encryptSensitivePayload({
+        entityType,
+        entityId,
+        syncEpoch,
+        payload,
+      });
+    }
     const { keyId, key } = await this.getOrCreateSyncCryptoKey();
     const iv = new Uint8Array(12);
     crypto.getRandomValues(iv);
-    const aad = `v1:${accountIdHash}:${entityType}:${entityId}:${syncEpoch}`;
+    const aad = buildSensitiveSyncAad({ accountIdHash, entityType, entityId, syncEpoch });
     const plaintext = new TextEncoder().encode(JSON.stringify(payload));
     const ciphertext = await crypto.subtle.encrypt(
       { name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(aad) },
@@ -287,6 +330,13 @@ export class LocalPremiumPreferencesStore implements PremiumPreferencesStorePort
   }
 
   async decryptSensitivePayload(envelope: EncryptedSyncEnvelope): Promise<Record<string, unknown> | null> {
+    if (this.e2eeKeyRing) {
+      try {
+        return await this.e2eeKeyRing.decryptSensitivePayload(envelope);
+      } catch {
+        return null;
+      }
+    }
     try {
       const { key } = await this.getOrCreateSyncCryptoKey();
       const iv = base64ToBytes(envelope.ivBase64);
@@ -303,6 +353,8 @@ export class LocalPremiumPreferencesStore implements PremiumPreferencesStorePort
   }
 
   clearCloudSyncMetadata(): void {
+    this.detachE2eeKeyRing();
+    this.storage.removeItem(KEY_E2EE_MASTER);
     this.storage.removeItem(KEY_OUTBOX);
     this.storage.removeItem(KEY_CONFLICTS);
     this.storage.removeItem(KEY_ENTITY_SYNC_STATE);

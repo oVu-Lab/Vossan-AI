@@ -21,6 +21,7 @@ import {
   LocalSocialAdapter,
 } from '../infrastructure/social/localSocialAdapter';
 import { createTurnstileTokenProvider } from '../infrastructure/security/turnstileClient';
+import { DexieSyncStateStore } from '../infrastructure/sync/dexieSyncStore';
 import { BroadcastChannelXPSyncService } from '../infrastructure/sync/xpSyncService';
 
 let singleton: AppServices | null = null;
@@ -59,10 +60,12 @@ export function getAppContainer(): AppServices {
     const adAvailability = new WebAdAvailabilityService();
     const premiumStore = new LocalPremiumPreferencesStore();
     const premiumBackend = new HttpPremiumBackendAdapter();
+    const syncStorage = new DexieSyncStateStore();
     const premiumService = new PremiumService({
       repository,
       backend: premiumBackend,
       store: premiumStore,
+      syncStorage,
     });
 
     if (typeof window !== 'undefined') {

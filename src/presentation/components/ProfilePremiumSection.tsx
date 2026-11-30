@@ -35,8 +35,10 @@ export const ProfilePremiumSection: React.FC = () => {
     devicesLoading,
     syncing,
     syncError,
+    syncUiStatus,
     outboxCount,
     conflicts,
+    xpConflicts,
     adClassification,
     adChecking,
     setPremiumModeEnabled,
@@ -49,6 +51,7 @@ export const ProfilePremiumSection: React.FC = () => {
     revokeDevice,
     runSyncNow,
     resolveConflict,
+    acknowledgeXpConflict,
     exportCloudAccount,
     deleteCloudAccount,
   } = usePremium();
@@ -128,20 +131,17 @@ export const ProfilePremiumSection: React.FC = () => {
   };
 
   const formatSyncSubtitle = () => {
-    if (!account) {
-      return 'Sign in to an account above to enable automatic multi-device sync.';
+    if (syncUiStatus.state === 'active' && syncUiStatus.lastSyncedAtIso) {
+      const timeStr = new Date(syncUiStatus.lastSyncedAtIso).toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      return `${syncUiStatus.description} Last synced ${timeStr}${outboxCount > 0 ? ` · ${outboxCount} waiting` : ''}`;
     }
-    if (!localState.multiDeviceSyncEnabled) {
-      return 'Off — your data stays strictly on this device until you turn sync on.';
-    }
-    if (syncing) {
-      return 'Syncing your workspace across devices...';
-    }
-    if (localState.lastSyncedAtIso) {
-      return `Up to date · Last synced ${new Date(localState.lastSyncedAtIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${outboxCount > 0 ? ` · ${outboxCount} queued` : ''}`;
-    }
-    return 'Ready to sync across your signed-in devices.';
+    return syncUiStatus.description;
   };
+
+  const unacknowledgedXpConflicts = xpConflicts.filter((c) => !c.acknowledged);
 
   return (
     <div className="space-y-4" data-testid="profile-premium-section">
@@ -320,9 +320,17 @@ export const ProfilePremiumSection: React.FC = () => {
                   <CloudOff className="w-5 h-5 text-[var(--ink-muted)] shrink-0 mt-0.5" />
                 )}
                 <div>
-                  <h3 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
-                    Multi-Device Sync
-                  </h3>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
+                      Multi-Device Sync
+                    </h3>
+                    <span
+                      data-testid="sync-state-badge"
+                      className="px-2 py-0.5 chamfer-xs font-mono text-[10px] uppercase tracking-[0.1em] border border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)]"
+                    >
+                      {syncUiStatus.label}
+                    </span>
+                  </div>
                   <p className="text-xs text-[var(--ink-secondary)] mt-0.5" data-testid="sync-status-text">
                     {formatSyncSubtitle()}
                   </p>
@@ -364,43 +372,43 @@ export const ProfilePremiumSection: React.FC = () => {
                 />
               </label>
 
-              <label className="flex items-start justify-between gap-3 p-3.5 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] cursor-pointer">
+              <label className="flex items-start justify-between gap-3 p-3.5 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] opacity-75 cursor-not-allowed">
                 <div>
                   <p className="text-sm font-medium text-[var(--ink-primary)] flex items-center gap-1.5">
                     <Lock className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
                     Sync Reflections (Private · Encrypted)
                   </p>
                   <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-                    Off by default. Encrypted on your device before syncing.
+                    Off by default. Stays strictly on this device until cross-device encryption key setup is available.
                   </p>
                 </div>
                 <input
                   type="checkbox"
                   data-testid="toggle-reflection-sync"
-                  disabled={!account || !localState.multiDeviceSyncEnabled}
-                  checked={localState.syncReflections}
-                  onChange={(e) => updateSyncConsents({ syncReflections: e.target.checked })}
-                  className="w-4 h-4 mt-1 accent-[var(--accent-primary)] cursor-pointer"
+                  disabled
+                  checked={false}
+                  onChange={() => {}}
+                  className="w-4 h-4 mt-1 accent-[var(--accent-primary)] cursor-not-allowed"
                 />
               </label>
 
-              <label className="flex items-start justify-between gap-3 p-3.5 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] cursor-pointer">
+              <label className="flex items-start justify-between gap-3 p-3.5 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] opacity-75 cursor-not-allowed">
                 <div>
                   <p className="text-sm font-medium text-[var(--ink-primary)] flex items-center gap-1.5">
                     <Lock className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
                     Sync AI Coach History (Private · Encrypted)
                   </p>
                   <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-                    Off by default. Encrypted on your device before syncing.
+                    Off by default. Stays strictly on this device until cross-device encryption key setup is available.
                   </p>
                 </div>
                 <input
                   type="checkbox"
                   data-testid="toggle-coach-sync"
-                  disabled={!account || !localState.multiDeviceSyncEnabled}
-                  checked={localState.syncCoachHistory}
-                  onChange={(e) => updateSyncConsents({ syncCoachHistory: e.target.checked })}
-                  className="w-4 h-4 mt-1 accent-[var(--accent-primary)] cursor-pointer"
+                  disabled
+                  checked={false}
+                  onChange={() => {}}
+                  className="w-4 h-4 mt-1 accent-[var(--accent-primary)] cursor-not-allowed"
                 />
               </label>
             </div>
@@ -433,14 +441,17 @@ export const ProfilePremiumSection: React.FC = () => {
               </p>
               <div className="space-y-3">
                 {conflicts.map((c) => {
-                  const localTitle =
-                    typeof c.localPayload?.title === 'string'
+                  const isPrivateEncrypted = c.entityType === 'reflection' || c.entityType === 'coach_conversation';
+                  const localTitle = isPrivateEncrypted
+                    ? 'Saved version on this device (encrypted)'
+                    : typeof c.localPayload?.title === 'string'
                       ? c.localPayload.title
                       : typeof c.localPayload?.name === 'string'
                         ? c.localPayload.name
                         : c.entityType;
-                  const serverTitle =
-                    typeof c.serverRecord.payload?.title === 'string'
+                  const serverTitle = isPrivateEncrypted
+                    ? 'Saved version from another device (encrypted)'
+                    : typeof c.serverRecord.payload?.title === 'string'
                       ? c.serverRecord.payload.title
                       : typeof c.serverRecord.payload?.name === 'string'
                         ? c.serverRecord.payload.name
@@ -470,6 +481,40 @@ export const ProfilePremiumSection: React.FC = () => {
                     </div>
                   );
                 })}
+              </div>
+            </ChamferPanel>
+          )}
+
+          {/* XP Reward Reconciliation Notice (when cross-device reward conflicts occur) */}
+          {unacknowledgedXpConflicts.length > 0 && (
+            <ChamferPanel
+              chamfer="md"
+              className="p-5 space-y-3 border-l-2 border-l-[var(--state-warning)]"
+              data-testid="xp-conflicts-panel"
+            >
+              <div className="flex items-center gap-2 text-[var(--state-warning)]">
+                <AlertTriangle className="w-4 h-4" />
+                <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
+                  Progress Check ({unacknowledgedXpConflicts.length})
+                </h3>
+              </div>
+              <p className="text-xs text-[var(--ink-secondary)]">
+                We noticed a difference in recorded XP for the same activity across devices and kept the verified value automatically.
+              </p>
+              <div className="space-y-2">
+                {unacknowledgedXpConflicts.map((item) => (
+                  <div
+                    key={item.id}
+                    className="p-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] flex items-center justify-between gap-3 text-xs"
+                  >
+                    <span className="text-[var(--ink-primary)]">
+                      {item.conflict.keptRecord.label || 'Activity reward'} · Kept {item.conflict.keptRecord.xpAmount} XP
+                    </span>
+                    <Button size="sm" variant="secondary" onClick={() => void acknowledgeXpConflict(item.id)}>
+                      Dismiss
+                    </Button>
+                  </div>
+                ))}
               </div>
             </ChamferPanel>
           )}

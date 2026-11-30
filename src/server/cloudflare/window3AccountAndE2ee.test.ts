@@ -1,0 +1,810 @@
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { describe, it } from 'node:test';
+import { E2EE_CRYPTO_CONSTANTS, type DeviceWrappedKeyEnvelope, type RecoveryKeyBlob } from '../../domain/e2eeContracts';
+import {
+  E2eeKeyRing,
+  generateAccountMasterKey,
+  generateDeviceKeyPair,
+  generateRecoveryKey,
+  unwrapKeyBundleForDevice,
+  unwrapKeyBundleFromRecovery,
+} from '../../infrastructure/crypto/e2eeCrypto';
+import { LocalPremiumPreferencesStore } from '../../infrastructure/premium/localPremiumStore';
+import { PremiumService } from '../../application/premiumService';
+import type { EmailDeliveryProviderPort } from './authService';
+import { createMeridianWorkerHandler } from './worker';
+import type { MeridianWorkerEnv, WorkersRateLimitBinding } from './types';
+import { createInMemorySyncCoordinatorNamespace, LocalSqliteD1Database } from '../localD1Adapter';
+
+const MIGRATIONS_DIR = path.resolve(process.cwd(), 'migrations');
+
+function createWindow3TestEnv(options?: {
+  now?: () => number;
+  emailProvider?: EmailDeliveryProviderPort;
+}) {
+  const db = new LocalSqliteD1Database(':memory:');
+  const appliedMigrations = db.applyMigrationsDir(MIGRATIONS_DIR);
+  const syncDo = createInMemorySyncCoordinatorNamespace(options?.now ?? (() => Date.now()));
+
+  const counts = new Map<string, number>();
+  const edgeLimiter: WorkersRateLimitBinding = {
+    async limit({ key, delta = 1 }) {
+      const next = (counts.get(key) ?? 0) + delta;
+      counts.set(key, next);
+      return { success: next <= 500 };
+    },
+  };
+
+  const env: MeridianWorkerEnv = {
+    ENVIRONMENT: 'test',
+    ALLOWED_ORIGINS: 'https://vossan.test',
+    PREVIEW_PREMIUM_FREE_FOR_ALL: 'true',
+    MERIDIAN_DB: db,
+    USER_SYNC_COORDINATOR: syncDo,
+    EDGE_API_RATE_LIMITER: edgeLimiter,
+  };
+
+  const auditLines: string[] = [];
+  const handler = createMeridianWorkerHandler({
+    now: options?.now ?? (() => Date.now()),
+    emailProvider: options?.emailProvider,
+    onAuditLog: (line) => auditLines.push(line),
+  });
+  return { db, appliedMigrations, env, handler, auditLines };
+}
+
+function extractCookie(res: Response): string {
+  const setCookie = res.headers.get('set-cookie') ?? '';
+  return setCookie.split(';')[0] ?? '';
+}
+
+async function apiReq(
+  handler: ReturnType<typeof createMeridianWorkerHandler>,
+  env: MeridianWorkerEnv,
+  method: string,
+  pathname: string,
+  options?: { cookie?: string; body?: unknown; headers?: Record<string, string> },
+) {
+  const headers: Record<string, string> = {
+    Origin: 'https://vossan.test',
+    'X-Meridian-Requested-With': 'meridian-web',
+    ...(options?.headers ?? {}),
+  };
+  if (options?.cookie) headers.Cookie = options.cookie;
+  if (options?.body !== undefined) headers['Content-Type'] = 'application/json';
+
+  const req = new Request(`https://vossan.test${pathname}`, {
+    method,
+    headers,
+    body: options?.body !== undefined ? JSON.stringify(options.body) : undefined,
+  });
+  const res = await handler.fetch(req, env);
+  const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  return { res, json, cookie: extractCookie(res) };
+}
+
+describe('Window 3 — Cross-Device E2EE, Device Security, Auth Hardening, Privacy Export & Account Deletion', () => {
+  it('1. Applies migration 0005 cleanly and executes full cross-device E2EE lifecycle: bootstrap, enrollment, approval, revocation, rotation, concurrency & idempotency', async () => {
+    const nowMs = Date.parse('2026-11-30T14:00:00.000Z');
+    const { db, appliedMigrations, env, handler, auditLines } = createWindow3TestEnv({ now: () => nowMs });
+    assert.ok(appliedMigrations.includes('0005_window3_e2ee_and_account_hardening.sql'));
+
+    // Register primary device A
+    const regA = await apiReq(handler, env, 'POST', '/api/auth/register', {
+      body: {
+        email: 'e2ee@example.com',
+        password: 'StrongPassword123!',
+        displayName: 'E2EE User',
+        deviceId: 'dev-alpha-1',
+        deviceLabel: 'MacBook',
+        platform: 'web',
+      },
+    });
+    assert.equal(regA.res.status, 201);
+    const accountIdHash = (regA.json.user as { accountIdHash: string }).accountIdHash;
+
+    // Device A bootstraps E2EE v1 with real Web Crypto
+    const kpA = await generateDeviceKeyPair('dev-alpha-1');
+    const amkV1 = generateAccountMasterKey(1);
+    const ringA = await E2eeKeyRing.createFromKeyMaterials({ accountIdHash, currentKeyVersion: 1, keys: [amkV1] });
+    const recoveryKey = generateRecoveryKey();
+    const selfWrapA = await ringA.wrapForDevice({ targetDeviceId: 'dev-alpha-1', targetPublicKeyJwk: kpA.publicKeyJwk });
+    const recoveryBlobV1 = await ringA.wrapForRecovery({
+      recoveryKey,
+      iterations: E2EE_CRYPTO_CONSTANTS.pbkdf2MinIterations,
+    });
+    const verifierV1 = await ringA.deriveCurrentRecoveryVerifier();
+
+    const boot1 = await apiReq(handler, env, 'POST', '/api/e2ee/bootstrap', {
+      cookie: regA.cookie,
+      body: {
+        deviceId: 'dev-alpha-1',
+        publicKeyJwk: kpA.publicKeyJwk,
+        publicKeyFingerprint: kpA.publicKeyFingerprint,
+        selfWrappedKey: selfWrapA,
+        recoveryBlob: recoveryBlobV1,
+        recoveryVerifierHash: verifierV1.recoveryVerifierHash,
+      },
+    });
+    assert.equal(boot1.res.status, 201);
+    assert.equal(boot1.json.keyVersion, 1);
+
+    // Repeated bootstrap is idempotent
+    const bootReplay = await apiReq(handler, env, 'POST', '/api/e2ee/bootstrap', {
+      cookie: regA.cookie,
+      body: {
+        deviceId: 'dev-alpha-1',
+        publicKeyJwk: kpA.publicKeyJwk,
+        publicKeyFingerprint: kpA.publicKeyFingerprint,
+        selfWrappedKey: selfWrapA,
+        recoveryBlob: recoveryBlobV1,
+        recoveryVerifierHash: verifierV1.recoveryVerifierHash,
+      },
+    });
+    assert.equal(bootReplay.res.status, 200);
+    assert.equal(bootReplay.json.idempotentReplay, true);
+
+    // Device B signs in and requests enrollment (starts as pending_approval; cannot self-authorize)
+    const loginB = await apiReq(handler, env, 'POST', '/api/auth/login', {
+      body: {
+        email: 'e2ee@example.com',
+        password: 'StrongPassword123!',
+        deviceId: 'dev-beta-2',
+        deviceLabel: 'iPhone',
+        platform: 'pwa_mobile',
+      },
+    });
+    assert.equal(loginB.res.status, 200);
+    const kpB = await generateDeviceKeyPair('dev-beta-2');
+
+    const enrollReq = await apiReq(handler, env, 'POST', '/api/e2ee/devices/enroll/request', {
+      cookie: loginB.cookie,
+      body: {
+        deviceId: 'dev-beta-2',
+        publicKeyJwk: kpB.publicKeyJwk,
+        publicKeyFingerprint: kpB.publicKeyFingerprint,
+      },
+    });
+    assert.equal(enrollReq.res.status, 201);
+    assert.equal((enrollReq.json.device as { enrollmentStatus: string }).enrollmentStatus, 'pending_approval');
+
+    // Repeated enrollment request is idempotent
+    const enrollReqRepeat = await apiReq(handler, env, 'POST', '/api/e2ee/devices/enroll/request', {
+      cookie: loginB.cookie,
+      body: {
+        deviceId: 'dev-beta-2',
+        publicKeyJwk: kpB.publicKeyJwk,
+        publicKeyFingerprint: kpB.publicKeyFingerprint,
+      },
+    });
+    assert.equal(enrollReqRepeat.res.status, 200);
+    assert.equal(enrollReqRepeat.json.idempotentReplay, true);
+
+    // Unauthorized Device B CANNOT approve itself or obtain wrapped keys
+    const selfApproveAttempt = await apiReq(handler, env, 'POST', '/api/e2ee/devices/enroll/approve', {
+      cookie: loginB.cookie,
+      body: {
+        approverDeviceId: 'dev-beta-2',
+        targetDeviceId: 'dev-beta-2',
+        wrappedKey: selfWrapA,
+      },
+    });
+    assert.equal(selfApproveAttempt.res.status, 403);
+    assert.equal(selfApproveAttempt.json.code, 'APPROVER_NOT_AUTHORIZED');
+
+    const stateBUnauth = await apiReq(handler, env, 'GET', '/api/e2ee/state', { cookie: loginB.cookie });
+    assert.equal(stateBUnauth.res.status, 200);
+    assert.equal(stateBUnauth.json.deviceStatus, 'pending_approval');
+    assert.equal((stateBUnauth.json.wrappedKeys as unknown[]).length, 0);
+
+    // Device B CANNOT enroll via recovery with a forged/wrong verifier (and remains pending_approval, not partially authorized)
+    const badRecover = await apiReq(handler, env, 'POST', '/api/e2ee/devices/recover', {
+      cookie: loginB.cookie,
+      body: {
+        deviceId: 'dev-beta-2',
+        publicKeyJwk: kpB.publicKeyJwk,
+        publicKeyFingerprint: kpB.publicKeyFingerprint,
+        selfWrappedKey: selfWrapA,
+        recoveryVerifier: '0'.repeat(64),
+      },
+    });
+    assert.equal(badRecover.res.status, 403);
+    assert.equal(badRecover.json.code, 'INVALID_RECOVERY_PROOF');
+
+    // Authorized Device A inspects pending devices and approves Device B with wrapped AMK
+    const stateA = await apiReq(handler, env, 'GET', '/api/e2ee/state', { cookie: regA.cookie });
+    assert.equal(stateA.res.status, 200);
+    const stateVersionBeforeApprove = stateA.json.stateVersion as number;
+
+    const wrapForB = await ringA.wrapForDevice({ targetDeviceId: 'dev-beta-2', targetPublicKeyJwk: kpB.publicKeyJwk });
+    const approveB = await apiReq(handler, env, 'POST', '/api/e2ee/devices/enroll/approve', {
+      cookie: regA.cookie,
+      body: {
+        targetDeviceId: 'dev-beta-2',
+        wrappedKey: wrapForB,
+        expectedStateVersion: stateVersionBeforeApprove,
+      },
+    });
+    assert.equal(approveB.res.status, 200);
+    assert.equal((approveB.json.device as { enrollmentStatus: string }).enrollmentStatus, 'authorized');
+
+    // Repeated approval is idempotent
+    const approveBRepeat = await apiReq(handler, env, 'POST', '/api/e2ee/devices/enroll/approve', {
+      cookie: regA.cookie,
+      body: {
+        targetDeviceId: 'dev-beta-2',
+        wrappedKey: wrapForB,
+        expectedStateVersion: stateVersionBeforeApprove,
+      },
+    });
+    assert.equal(approveBRepeat.res.status, 200);
+    assert.equal(approveBRepeat.json.idempotentReplay, true);
+
+    // Device B fetches its wrapped key, unwraps AMK, and decrypts a reflection synced by Device A!
+    const stateBAuth = await apiReq(handler, env, 'GET', '/api/e2ee/state', { cookie: loginB.cookie });
+    assert.equal(stateBAuth.json.deviceStatus, 'authorized');
+    const wrappedForBFromServer = (stateBAuth.json.wrappedKeys as DeviceWrappedKeyEnvelope[])[0];
+    const unwrappedOnB = await unwrapKeyBundleForDevice({
+      envelope: wrappedForBFromServer,
+      accountIdHash,
+      deviceId: 'dev-beta-2',
+      devicePrivateKey: kpB.privateKey,
+    });
+    const ringB = await E2eeKeyRing.createFromKeyMaterials({
+      accountIdHash,
+      currentKeyVersion: unwrappedOnB.currentKeyVersion,
+      keys: unwrappedOnB.keys,
+    });
+
+    const encReflectionV1 = await ringA.encryptSensitivePayload({
+      entityType: 'reflection',
+      entityId: 'ref-secret-1',
+      syncEpoch: 1,
+      payload: { body: 'TOP_SECRET_JOURNAL_ENTRY_ALPHA' },
+    });
+    const pushRef = await apiReq(handler, env, 'POST', '/api/sync/push', {
+      cookie: regA.cookie,
+      body: {
+        deviceId: 'dev-alpha-1',
+        syncEpoch: 1,
+        cursor: { serverSeq: 0, syncEpoch: 1, updatedAtIso: new Date(nowMs).toISOString() },
+        mutations: [
+          {
+            mutationId: 'mut-enc-ref-1',
+            deviceId: 'dev-alpha-1',
+            syncEpoch: 1,
+            entityType: 'reflection',
+            entityId: 'ref-secret-1',
+            op: 'upsert',
+            baseVersion: 0,
+            clientUpdatedAtMs: nowMs,
+            encryptedPayload: encReflectionV1,
+          },
+        ],
+      },
+    });
+    assert.equal(pushRef.res.status, 200);
+
+    // Verify D1 stores ONLY ciphertext (zero plaintext in D1 or audit logs)
+    const d1Row = await db
+      .prepare('SELECT payload_json, encrypted_payload_json FROM sync_records WHERE entity_id = ?')
+      .bind('ref-secret-1')
+      .first<{ payload_json: string | null; encrypted_payload_json: string | null }>();
+    assert.equal(d1Row?.payload_json, null);
+    assert.ok(d1Row?.encrypted_payload_json && !d1Row.encrypted_payload_json.includes('TOP_SECRET_JOURNAL_ENTRY_ALPHA'));
+    assert.equal(auditLines.some((l) => l.includes('TOP_SECRET_JOURNAL_ENTRY_ALPHA') || l.includes(recoveryKey)), false);
+
+    // Device B pulls and decrypts reflection
+    const pullOnB = await apiReq(
+      handler,
+      env,
+      'GET',
+      '/api/sync/pull?deviceId=dev-beta-2&syncEpoch=1&afterServerSeq=0',
+      { cookie: loginB.cookie },
+    );
+    assert.equal(pullOnB.res.status, 200);
+    const pulledEnv = (pullOnB.json.changes as Array<{ encryptedPayload: typeof encReflectionV1 }>)[0].encryptedPayload;
+    const decOnB = await ringB.decryptSensitivePayload(pulledEnv);
+    assert.equal(decOnB.body, 'TOP_SECRET_JOURNAL_ENTRY_ALPHA');
+
+    // Device C enrolls as pending, then Device A revokes Device B -> triggers rotationRequired=true
+    const loginC = await apiReq(handler, env, 'POST', '/api/auth/login', {
+      body: { email: 'e2ee@example.com', password: 'StrongPassword123!', deviceId: 'dev-gamma-3', platform: 'web' },
+    });
+    const kpC = await generateDeviceKeyPair('dev-gamma-3');
+    await apiReq(handler, env, 'POST', '/api/e2ee/devices/enroll/request', {
+      cookie: loginC.cookie,
+      body: { deviceId: 'dev-gamma-3', publicKeyJwk: kpC.publicKeyJwk, publicKeyFingerprint: kpC.publicKeyFingerprint },
+    });
+
+    const revokeB = await apiReq(handler, env, 'POST', '/api/auth/devices/dev-beta-2/revoke', {
+      cookie: regA.cookie,
+      body: {},
+    });
+    assert.equal(revokeB.res.status, 200);
+    assert.equal(revokeB.json.rotationRequired, true);
+
+    // Repeated revocation is idempotent
+    const revokeBRepeat = await apiReq(handler, env, 'POST', '/api/auth/devices/dev-beta-2/revoke', {
+      cookie: regA.cookie,
+      body: {},
+    });
+    assert.equal(revokeBRepeat.res.status, 200);
+    assert.equal(revokeBRepeat.json.alreadyRevoked, true);
+
+    // Revoked device B cannot re-register or access E2EE state
+    const reregisterB = await apiReq(handler, env, 'POST', '/api/auth/devices', {
+      cookie: regA.cookie,
+      body: { deviceId: 'dev-beta-2', label: 'Hijack', platform: 'web' },
+    });
+    assert.equal(reregisterB.res.status, 403);
+    assert.equal(reregisterB.json.code, 'DEVICE_REVOKED');
+
+    // Concurrent enrollment approval while rotation_required=1 MUST be rejected (409 KEY_ROTATION_REQUIRED)
+    const stateAfterRevoke = await apiReq(handler, env, 'GET', '/api/e2ee/state', { cookie: regA.cookie });
+    assert.equal(stateAfterRevoke.json.rotationRequired, true);
+    const wrapForCStale = await ringA.wrapForDevice({ targetDeviceId: 'dev-gamma-3', targetPublicKeyJwk: kpC.publicKeyJwk });
+    const blockedApprove = await apiReq(handler, env, 'POST', '/api/e2ee/devices/enroll/approve', {
+      cookie: regA.cookie,
+      body: {
+        targetDeviceId: 'dev-gamma-3',
+        wrappedKey: wrapForCStale,
+        expectedStateVersion: stateAfterRevoke.json.stateVersion,
+      },
+    });
+    assert.equal(blockedApprove.res.status, 409);
+    assert.equal(blockedApprove.json.code, 'KEY_ROTATION_REQUIRED');
+
+    // Device A rotates to keyVersion 2
+    const amkV2 = await ringA.rotateToNextVersion();
+    const wrapA_v2 = await ringA.wrapForDevice({ targetDeviceId: 'dev-alpha-1', targetPublicKeyJwk: kpA.publicKeyJwk });
+    const wrapB_v2 = await ringA.wrapForDevice({ targetDeviceId: 'dev-beta-2', targetPublicKeyJwk: kpB.publicKeyJwk });
+    const recoveryBlobV2 = await ringA.wrapForRecovery({
+      recoveryKey,
+      iterations: E2EE_CRYPTO_CONSTANTS.pbkdf2MinIterations,
+    });
+    const verifierV2 = await ringA.deriveCurrentRecoveryVerifier();
+
+    // Rotation including revoked device B MUST be rejected!
+    const badRotate = await apiReq(handler, env, 'POST', '/api/e2ee/keys/rotate', {
+      cookie: regA.cookie,
+      body: {
+        expectedKeyVersion: 1,
+        expectedStateVersion: stateAfterRevoke.json.stateVersion,
+        newKeyId: amkV2.keyId,
+        wrappedKeys: [wrapA_v2, wrapB_v2],
+        recoveryBlob: recoveryBlobV2,
+        recoveryVerifierHash: verifierV2.recoveryVerifierHash,
+      },
+    });
+    assert.equal(badRotate.res.status, 400);
+    assert.equal(badRotate.json.code, 'REVOKED_DEVICE_INCLUDED');
+
+    // Rotation with stale expectedStateVersion MUST fail (concurrent conflict protection)
+    const staleRotate = await apiReq(handler, env, 'POST', '/api/e2ee/keys/rotate', {
+      cookie: regA.cookie,
+      body: {
+        expectedKeyVersion: 1,
+        expectedStateVersion: 1,
+        newKeyId: amkV2.keyId,
+        wrappedKeys: [wrapA_v2],
+        recoveryBlob: recoveryBlobV2,
+        recoveryVerifierHash: verifierV2.recoveryVerifierHash,
+      },
+    });
+    assert.equal(staleRotate.res.status, 409);
+    assert.equal(staleRotate.json.code, 'E2EE_STATE_CONFLICT');
+
+    // Valid rotation to v2 for active device A only
+    const goodRotate = await apiReq(handler, env, 'POST', '/api/e2ee/keys/rotate', {
+      cookie: regA.cookie,
+      body: {
+        expectedKeyVersion: 1,
+        expectedStateVersion: stateAfterRevoke.json.stateVersion,
+        newKeyId: amkV2.keyId,
+        wrappedKeys: [wrapA_v2],
+        recoveryBlob: recoveryBlobV2,
+        recoveryVerifierHash: verifierV2.recoveryVerifierHash,
+        rotationIdempotencyKey: 'rot-key-v2-1',
+      },
+    });
+    assert.equal(goodRotate.res.status, 200);
+    assert.equal(goodRotate.json.keyVersion, 2);
+    assert.equal(goodRotate.json.rotationRequired, false);
+
+    // Repeated rotation with same rotationIdempotencyKey is idempotent
+    const rotateReplay = await apiReq(handler, env, 'POST', '/api/e2ee/keys/rotate', {
+      cookie: regA.cookie,
+      body: {
+        expectedKeyVersion: 1,
+        expectedStateVersion: stateAfterRevoke.json.stateVersion,
+        newKeyId: amkV2.keyId,
+        wrappedKeys: [wrapA_v2],
+        recoveryBlob: recoveryBlobV2,
+        recoveryVerifierHash: verifierV2.recoveryVerifierHash,
+        rotationIdempotencyKey: 'rot-key-v2-1',
+      },
+    });
+    assert.equal(rotateReplay.res.status, 200);
+    assert.equal(rotateReplay.json.idempotentReplay, true);
+
+    // New record encrypted under v2 cannot be decrypted by revoked Device B
+    const encV2 = await ringA.encryptSensitivePayload({
+      entityType: 'reflection',
+      entityId: 'ref-post-revoke',
+      syncEpoch: 1,
+      payload: { body: 'POST_REVOCATION_SECRET' },
+    });
+    await assert.rejects(() => ringB.decryptSensitivePayload(encV2), /Missing E2EE SyncDataKey/i);
+
+    // Device C recovers via Recovery Key after device loss (with real recoveryVerifier proof)
+    const blobRes = await apiReq(handler, env, 'GET', '/api/e2ee/recovery-blob', { cookie: loginC.cookie });
+    assert.equal(blobRes.res.status, 200);
+    const recoveredOnC = await unwrapKeyBundleFromRecovery({
+      blob: blobRes.json.recoveryBlob as RecoveryKeyBlob,
+      accountIdHash,
+      recoveryKey,
+    });
+    const ringC = await E2eeKeyRing.createFromKeyMaterials({
+      accountIdHash,
+      currentKeyVersion: recoveredOnC.currentKeyVersion,
+      keys: recoveredOnC.keys,
+    });
+    const selfWrapC = await ringC.wrapForDevice({ targetDeviceId: 'dev-gamma-3', targetPublicKeyJwk: kpC.publicKeyJwk });
+    const verifierOnC = await ringC.deriveCurrentRecoveryVerifier();
+
+    const recoverC = await apiReq(handler, env, 'POST', '/api/e2ee/devices/recover', {
+      cookie: loginC.cookie,
+      body: {
+        deviceId: 'dev-gamma-3',
+        publicKeyJwk: kpC.publicKeyJwk,
+        publicKeyFingerprint: kpC.publicKeyFingerprint,
+        selfWrappedKey: selfWrapC,
+        recoveryVerifier: verifierOnC.recoveryVerifier,
+      },
+    });
+    assert.equal(recoverC.res.status, 200);
+    assert.equal((recoverC.json.device as { enrollmentStatus: string }).enrollmentStatus, 'authorized');
+
+    // Device C can decrypt BOTH legacy v1 AND post-rotation v2 records
+    assert.equal((await ringC.decryptSensitivePayload(encReflectionV1)).body, 'TOP_SECRET_JOURNAL_ENTRY_ALPHA');
+    assert.equal((await ringC.decryptSensitivePayload(encV2)).body, 'POST_REVOCATION_SECRET');
+
+    ringA.wipe();
+    ringB.wipe();
+    ringC.wipe();
+    db.close();
+  });
+
+  it('2. Hardens email verification, password recovery, session expiration/revocation, account enumeration resistance, and auth rate limits', async () => {
+    let nowMs = Date.parse('2026-11-30T15:00:00.000Z');
+    const sentEmails: Array<{ type: 'verify' | 'recover'; to: string; token: string }> = [];
+    const emailProvider: EmailDeliveryProviderPort = {
+      configured: true,
+      async sendVerificationEmail({ toEmail, token }) {
+        sentEmails.push({ type: 'verify', to: toEmail, token });
+      },
+      async sendPasswordRecoveryEmail({ toEmail, token }) {
+        sentEmails.push({ type: 'recover', to: toEmail, token });
+      },
+    };
+
+    const { db, env, handler } = createWindow3TestEnv({ now: () => nowMs, emailProvider });
+
+    // Register user
+    const reg = await apiReq(handler, env, 'POST', '/api/auth/register', {
+      body: { email: 'auth@example.com', password: 'InitialPassword123!', displayName: 'Auth User', deviceId: 'dev-1' },
+    });
+    assert.equal(reg.res.status, 201);
+
+    // Account enumeration resistance on duplicate register: generic 400 REGISTRATION_UNAVAILABLE
+    const dupReg = await apiReq(handler, env, 'POST', '/api/auth/register', {
+      body: { email: 'auth@example.com', password: 'OtherPassword123!', displayName: 'Attacker', deviceId: 'dev-x' },
+    });
+    assert.equal(dupReg.res.status, 400);
+    assert.equal(dupReg.json.code, 'REGISTRATION_UNAVAILABLE');
+    assert.ok(!String(dupReg.json.message).toLowerCase().includes('already exists'));
+
+    // Account enumeration resistance on login: identical error for unknown email vs wrong password
+    const loginUnknown = await apiReq(handler, env, 'POST', '/api/auth/login', {
+      body: { email: 'nobody@example.com', password: 'SomePassword123!' },
+    });
+    const loginWrongPw = await apiReq(handler, env, 'POST', '/api/auth/login', {
+      body: { email: 'auth@example.com', password: 'WrongPassword123!' },
+    });
+    assert.equal(loginUnknown.res.status, 401);
+    assert.equal(loginWrongPw.res.status, 401);
+    assert.equal(loginUnknown.json.code, loginWrongPw.json.code);
+    assert.equal(loginUnknown.json.message, loginWrongPw.json.message);
+
+    // Email verification: identical 200 response for unknown & known email, single-use token
+    const verUnknown = await apiReq(handler, env, 'POST', '/api/auth/verify-email/request', {
+      body: { email: 'nobody@example.com' },
+    });
+    const verKnown = await apiReq(handler, env, 'POST', '/api/auth/verify-email/request', {
+      body: { email: 'auth@example.com' },
+    });
+    assert.equal(verUnknown.res.status, 200);
+    assert.equal(verKnown.res.status, 200);
+    assert.equal(verUnknown.json.requested, true);
+    assert.equal(verKnown.json.requested, true);
+    assert.equal(sentEmails.length, 1);
+
+    const verifyToken = sentEmails[0].token;
+    const confirmVer = await apiReq(handler, env, 'POST', '/api/auth/verify-email/confirm', {
+      body: { token: verifyToken },
+    });
+    assert.equal(confirmVer.res.status, 200);
+    assert.equal(confirmVer.json.verified, true);
+
+    // Reusing consumed token fails
+    const reuseVer = await apiReq(handler, env, 'POST', '/api/auth/verify-email/confirm', {
+      body: { token: verifyToken },
+    });
+    assert.equal(reuseVer.res.status, 400);
+
+    // Multiple sessions: list sessions (no raw hashes leaked) and revoke all other sessions
+    const login2 = await apiReq(handler, env, 'POST', '/api/auth/login', {
+      body: { email: 'auth@example.com', password: 'InitialPassword123!', deviceId: 'dev-2' },
+    });
+    assert.equal(login2.res.status, 200);
+
+    const sessionsRes = await apiReq(handler, env, 'GET', '/api/auth/sessions', { cookie: reg.cookie });
+    assert.equal(sessionsRes.res.status, 200);
+    const sessions = sessionsRes.json.sessions as Array<Record<string, unknown>>;
+    assert.equal(sessions.length, 2);
+    assert.equal(sessions[0].sessionHash, undefined);
+
+    const revokeOther = await apiReq(handler, env, 'POST', '/api/auth/sessions/revoke-all', {
+      cookie: reg.cookie,
+      body: {},
+    });
+    assert.equal(revokeOther.res.status, 200);
+    assert.equal(revokeOther.json.revokedOtherSessions, 1);
+
+    // Session 2 is now revoked (401), Session 1 still valid (200)
+    assert.equal((await apiReq(handler, env, 'GET', '/api/auth/devices', { cookie: login2.cookie })).res.status, 401);
+    assert.equal((await apiReq(handler, env, 'GET', '/api/auth/devices', { cookie: reg.cookie })).res.status, 200);
+
+    // Password recovery revokes all active sessions and updates password
+    const recReq = await apiReq(handler, env, 'POST', '/api/auth/recovery/request', {
+      body: { email: 'auth@example.com' },
+    });
+    assert.equal(recReq.res.status, 200);
+    const recToken = sentEmails.find((e) => e.type === 'recover')!.token;
+
+    const recConfirm = await apiReq(handler, env, 'POST', '/api/auth/recovery/confirm', {
+      body: { token: recToken, newPassword: 'NewStrongPassword456!' },
+    });
+    assert.equal(recConfirm.res.status, 200);
+
+    // Old session revoked, old password fails, new password works
+    assert.equal((await apiReq(handler, env, 'GET', '/api/auth/devices', { cookie: reg.cookie })).res.status, 401);
+    assert.equal(
+      (await apiReq(handler, env, 'POST', '/api/auth/login', { body: { email: 'auth@example.com', password: 'InitialPassword123!' } })).res.status,
+      401,
+    );
+    const loginNewPw = await apiReq(handler, env, 'POST', '/api/auth/login', {
+      body: { email: 'auth@example.com', password: 'NewStrongPassword456!', deviceId: 'dev-3' },
+    });
+    assert.equal(loginNewPw.res.status, 200);
+
+    // Session expires cleanly after 30 days
+    nowMs += 31 * 24 * 60 * 60 * 1000;
+    assert.equal((await apiReq(handler, env, 'GET', '/api/auth/devices', { cookie: loginNewPw.cookie })).res.status, 401);
+
+    // Auth rate limit blocks brute-force login attempts with 429 + Retry-After
+    let hitRateLimit = false;
+    for (let i = 0; i < 12; i += 1) {
+      const attempt = await apiReq(handler, env, 'POST', '/api/auth/login', {
+        body: { email: 'victim@example.com', password: `Guess-${i}-1234` },
+      });
+      if (attempt.res.status === 429) {
+        hitRateLimit = true;
+        assert.equal(attempt.json.code, 'RATE_LIMITED');
+        assert.ok(Number(attempt.res.headers.get('retry-after')) >= 1);
+        break;
+      }
+    }
+    assert.equal(hitRateLimit, true, 'Expected 429 RATE_LIMITED after repeated failed login attempts');
+
+    db.close();
+  });
+
+  it('3. Enforces privacy export completeness/isolation, explicit deletion confirmation, DO/D1 cleanup, idempotent deletion retry, and stale credential rejection', async () => {
+    const nowMs = Date.parse('2026-11-30T16:00:00.000Z');
+    const { db, env, handler } = createWindow3TestEnv({ now: () => nowMs });
+
+    const u1 = await apiReq(handler, env, 'POST', '/api/auth/register', {
+      body: { email: 'privacy1@example.com', password: 'Password123!', displayName: 'Alice', deviceId: 'dev-p1' },
+    });
+    const u2 = await apiReq(handler, env, 'POST', '/api/auth/register', {
+      body: { email: 'privacy2@example.com', password: 'Password123!', displayName: 'Bob', deviceId: 'dev-p2' },
+    });
+
+    // Unauthenticated export rejected
+    assert.equal((await apiReq(handler, env, 'GET', '/api/account/export')).res.status, 401);
+
+    // Push data for both users
+    const acct1Hash = (u1.json.user as { accountIdHash: string }).accountIdHash;
+    const kp1 = await generateDeviceKeyPair('dev-p1');
+    const amk1 = generateAccountMasterKey(1);
+    const ring1 = await E2eeKeyRing.createFromKeyMaterials({ accountIdHash: acct1Hash, currentKeyVersion: 1, keys: [amk1] });
+    const recKey1 = generateRecoveryKey();
+    await apiReq(handler, env, 'POST', '/api/e2ee/bootstrap', {
+      cookie: u1.cookie,
+      body: {
+        deviceId: 'dev-p1',
+        publicKeyJwk: kp1.publicKeyJwk,
+        publicKeyFingerprint: kp1.publicKeyFingerprint,
+        selfWrappedKey: await ring1.wrapForDevice({ targetDeviceId: 'dev-p1', targetPublicKeyJwk: kp1.publicKeyJwk }),
+        recoveryBlob: await ring1.wrapForRecovery({ recoveryKey: recKey1, iterations: E2EE_CRYPTO_CONSTANTS.pbkdf2MinIterations }),
+        recoveryVerifierHash: (await ring1.deriveCurrentRecoveryVerifier()).recoveryVerifierHash,
+      },
+    });
+    const encRef1 = await ring1.encryptSensitivePayload({
+      entityType: 'reflection',
+      entityId: 'ref-p1',
+      syncEpoch: 1,
+      payload: { text: 'Alice private reflection' },
+    });
+
+    await apiReq(handler, env, 'POST', '/api/sync/push', {
+      cookie: u1.cookie,
+      body: {
+        deviceId: 'dev-p1',
+        syncEpoch: 1,
+        cursor: { serverSeq: 0, syncEpoch: 1, updatedAtIso: new Date(nowMs).toISOString() },
+        mutations: [
+          {
+            mutationId: 'm-u1-task',
+            deviceId: 'dev-p1',
+            syncEpoch: 1,
+            entityType: 'task',
+            entityId: 't-u1',
+            op: 'upsert',
+            baseVersion: 0,
+            clientUpdatedAtMs: nowMs,
+            payload: { id: 't-u1', title: 'Alice Task' },
+          },
+          {
+            mutationId: 'm-u1-ref',
+            deviceId: 'dev-p1',
+            syncEpoch: 1,
+            entityType: 'reflection',
+            entityId: 'ref-p1',
+            op: 'upsert',
+            baseVersion: 0,
+            clientUpdatedAtMs: nowMs,
+            encryptedPayload: encRef1,
+          },
+        ],
+      },
+    });
+    await apiReq(handler, env, 'POST', '/api/sync/push', {
+      cookie: u2.cookie,
+      body: {
+        deviceId: 'dev-p2',
+        syncEpoch: 1,
+        cursor: { serverSeq: 0, syncEpoch: 1, updatedAtIso: new Date(nowMs).toISOString() },
+        mutations: [
+          {
+            mutationId: 'm-u2-task',
+            deviceId: 'dev-p2',
+            syncEpoch: 1,
+            entityType: 'task',
+            entityId: 't-u2',
+            op: 'upsert',
+            baseVersion: 0,
+            clientUpdatedAtMs: nowMs,
+            payload: { id: 't-u2', title: 'Bob Secret Task' },
+          },
+        ],
+      },
+    });
+
+    // Export for u1 contains ONLY u1 data, encrypted reflection ciphertext, e2eeMetadata, and ZERO secrets or u2 data
+    const exp1 = await apiReq(handler, env, 'GET', '/api/account/export', { cookie: u1.cookie });
+    assert.equal(exp1.res.status, 200);
+    const expJsonStr = JSON.stringify(exp1.json);
+    assert.ok(expJsonStr.includes('Alice Task'));
+    assert.ok(!expJsonStr.includes('Bob Secret Task'));
+    assert.ok(!expJsonStr.includes('Alice private reflection'));
+    assert.ok(!expJsonStr.includes('password_hash'));
+    assert.ok(!expJsonStr.includes('recovery_verifier_hash'));
+    const e2eeMeta = exp1.json.e2eeMetadata as { initialized: boolean; currentKeyVersion: number; encryptedSensitiveRecordCount: number };
+    assert.equal(e2eeMeta.initialized, true);
+    assert.equal(e2eeMeta.currentKeyVersion, 1);
+    assert.equal(e2eeMeta.encryptedSensitiveRecordCount, 1);
+
+    // Export audit event recorded
+    const exportEvent = await db
+      .prepare("SELECT event_type FROM account_lifecycle_events WHERE user_id = ? AND event_type = 'account_data_exported'")
+      .bind((u1.json.user as { userId: string }).userId)
+      .first<{ event_type: string }>();
+    assert.equal(exportEvent?.event_type, 'account_data_exported');
+
+    // DELETE /api/account WITHOUT explicit confirmation MUST be rejected (400 CONFIRMATION_REQUIRED)
+    const unconfirmedDel = await apiReq(handler, env, 'DELETE', '/api/account', { cookie: u1.cookie });
+    assert.equal(unconfirmedDel.res.status, 400);
+    assert.equal(unconfirmedDel.json.code, 'CONFIRMATION_REQUIRED');
+
+    // DELETE /api/account WITH explicit confirmation succeeds and cleans up D1 + E2EE + DO
+    const confirmedDel = await apiReq(handler, env, 'DELETE', '/api/account', {
+      cookie: u1.cookie,
+      body: { confirm: true },
+    });
+    assert.equal(confirmedDel.res.status, 200);
+    assert.equal(confirmedDel.json.status, 'deleted');
+    assert.equal(confirmedDel.json.deletedCloudSyncRecords, 2);
+
+    const userId1 = (u1.json.user as { userId: string }).userId;
+    const e2eeLeft = await db.prepare('SELECT COUNT(*) AS cnt FROM e2ee_key_metadata WHERE user_id = ?').bind(userId1).first<{ cnt: number }>();
+    const wrapsLeft = await db.prepare('SELECT COUNT(*) AS cnt FROM e2ee_wrapped_keys WHERE user_id = ?').bind(userId1).first<{ cnt: number }>();
+    const syncLeft = await db.prepare('SELECT COUNT(*) AS cnt FROM sync_records WHERE user_id = ?').bind(userId1).first<{ cnt: number }>();
+    assert.equal(Number(e2eeLeft?.cnt ?? 0), 0);
+    assert.equal(Number(wrapsLeft?.cnt ?? 0), 0);
+    assert.equal(Number(syncLeft?.cnt ?? 0), 0);
+
+    // Stale session and login cannot restore access to deleted account
+    assert.equal((await apiReq(handler, env, 'GET', '/api/sync/status', { cookie: u1.cookie })).res.status, 401);
+    assert.equal(
+      (await apiReq(handler, env, 'POST', '/api/auth/login', { body: { email: 'privacy1@example.com', password: 'Password123!' } })).res.status,
+      401,
+    );
+
+    // Retryable idempotent account deletion returns exact stored receipt
+    const { deleteCloudAccount } = await import('./authService');
+    const retryReceipt = await deleteCloudAccount({
+      db,
+      syncCoordinator: env.USER_SYNC_COORDINATOR,
+      user: u1.json.user as Parameters<typeof deleteCloudAccount>[0]['user'],
+      nowMs: nowMs + 5000,
+    });
+    assert.equal(retryReceipt.status, 'deleted');
+    assert.equal(retryReceipt.deletedAtIso, confirmedDel.json.deletedAtIso);
+    assert.equal(retryReceipt.deletedCloudSyncRecords, 2);
+
+    // User 2's data remains completely untouched
+    const exp2 = await apiReq(handler, env, 'GET', '/api/account/export', { cookie: u2.cookie });
+    assert.equal(exp2.res.status, 200);
+    assert.ok(JSON.stringify(exp2.json).includes('Bob Secret Task'));
+
+    ring1.wipe();
+    db.close();
+  });
+
+  it('4. Preserves Sensitive Sync Gate default (false) and Local-First zero-network boundary', async () => {
+    const store = new LocalPremiumPreferencesStore();
+    let backendCalls = 0;
+    const mockBackend = new Proxy(
+      {},
+      {
+        get() {
+          return async () => {
+            backendCalls += 1;
+            throw new Error('Backend should never be called in Free Local-First mode');
+          };
+        },
+      },
+    ) as unknown as ConstructorParameters<typeof PremiumService>[0]['backend'];
+    const mockRepo = {} as ConstructorParameters<typeof PremiumService>[0]['repository'];
+
+    // Default PremiumService keeps crossDeviceE2eeKeySharingReady = false
+    const svc = new PremiumService({ repository: mockRepo, backend: mockBackend, store });
+    const updated = svc.updateSyncConsents({
+      multiDeviceSyncEnabled: true,
+      syncReflections: true,
+      syncCoachHistory: true,
+    });
+    assert.equal(updated.syncReflections, false, 'Sensitive reflection sync must stay disabled when gate is false');
+    assert.equal(updated.syncCoachHistory, false, 'Sensitive coach history sync must stay disabled when gate is false');
+
+    // Free Local-First user checkSession makes zero backend calls
+    svc.setPremiumModeEnabled(false);
+    const session = await svc.checkSession();
+    assert.equal(session.authenticated, false);
+    assert.equal(backendCalls, 0);
+  });
+});

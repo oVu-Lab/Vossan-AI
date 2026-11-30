@@ -86,6 +86,9 @@ interface TrackedByokLease {
 }
 
 interface IdempotencyEntry {
+  state?: 'in_flight' | 'completed';
+  operation?: EndpointCategory;
+  payloadHash?: string;
   status: number;
   body: unknown;
   expiresAtMs: number;
@@ -645,8 +648,67 @@ export class SessionCoordinatorDO {
           degradedTurnstileMode?: boolean;
           includeCredentials?: boolean;
           idempotencyKey?: string;
+          idempotencyPayloadHash?: string;
         };
         const record = await this.loadRecord(sessionHash);
+
+        // Check idempotency cache BEFORE admission/concurrency leases so replays & payload mismatches
+        // return deterministic results without burning rate limits or triggering concurrency_abuse.
+        if (body.idempotencyKey) {
+          const hit = record.idempotencyCache[body.idempotencyKey];
+          if (hit && hit.expiresAtMs > nowMs && !record.revoked) {
+            const opMismatch = Boolean(hit.operation && hit.operation !== body.category);
+            const hashMismatch = Boolean(
+              hit.payloadHash && body.idempotencyPayloadHash && hit.payloadHash !== body.idempotencyPayloadHash,
+            );
+            if (opMismatch || hashMismatch) {
+              return jsonResponse({
+                allowed: false,
+                status: 409,
+                code: 'IDEMPOTENCY_PAYLOAD_MISMATCH',
+                message: 'Idempotency-Key was already used with a different operation or request payload.',
+                trustTier: deriveSessionTrustTier(
+                  record.abuse,
+                  Boolean(record.encryptedGeminiKey || record.encryptedCustomKey),
+                  nowMs,
+                ),
+                securityAction: evaluateAbuseDefenseAction(record.abuse, nowMs),
+                requireTurnstile: false,
+                rateLimitDecision: 'allowed',
+              } satisfies BeginRequestResponse);
+            }
+            if (hit.state === 'in_flight') {
+              return jsonResponse({
+                allowed: false,
+                status: 409,
+                code: 'IDEMPOTENCY_IN_FLIGHT',
+                message: 'An identical request with this Idempotency-Key is currently in progress. Retry briefly.',
+                retryAfterMs: 1_500,
+                trustTier: deriveSessionTrustTier(
+                  record.abuse,
+                  Boolean(record.encryptedGeminiKey || record.encryptedCustomKey),
+                  nowMs,
+                ),
+                securityAction: evaluateAbuseDefenseAction(record.abuse, nowMs),
+                requireTurnstile: false,
+                rateLimitDecision: 'allowed',
+              } satisfies BeginRequestResponse);
+            }
+            return jsonResponse({
+              allowed: true,
+              trustTier: deriveSessionTrustTier(
+                record.abuse,
+                Boolean(record.encryptedGeminiKey || record.encryptedCustomKey),
+                nowMs,
+              ),
+              securityAction: evaluateAbuseDefenseAction(record.abuse, nowMs),
+              requireTurnstile: false,
+              rateLimitDecision: 'allowed',
+              idempotencyHit: { status: hit.status, body: hit.body },
+            } satisfies BeginRequestResponse);
+          }
+        }
+
         const { decision, durableChanged } = await this.evaluateAdmission(record, body, nowMs);
 
         if (!decision.allowed) {
@@ -656,19 +718,18 @@ export class SessionCoordinatorDO {
           return jsonResponse(decision satisfies BeginRequestResponse);
         }
 
-        // Check idempotency cache BEFORE persisting daily counter increment so replays don't burn RPD
+        // Mark idempotency key as in-flight (90s lease TTL) so concurrent duplicate requests cannot double-execute
         if (body.idempotencyKey) {
-          const hit = record.idempotencyCache[body.idempotencyKey];
-          if (hit && hit.expiresAtMs > nowMs) {
-            this.activeLeases = this.activeLeases.filter((l) => l.leaseId !== decision.leaseId);
-            const daily = record.dailyCounters[body.category];
-            if (daily && daily.dayCount > 0) daily.dayCount -= 1;
-            return jsonResponse({
-              ...decision,
-              leaseId: undefined,
-              idempotencyHit: { status: hit.status, body: hit.body },
-            } satisfies BeginRequestResponse);
-          }
+          const keys = Object.keys(record.idempotencyCache);
+          if (keys.length >= 25) delete record.idempotencyCache[keys[0]];
+          record.idempotencyCache[body.idempotencyKey] = {
+            state: 'in_flight',
+            operation: body.category,
+            payloadHash: body.idempotencyPayloadHash,
+            status: 0,
+            body: null,
+            expiresAtMs: nowMs + CONCURRENCY_LEASE_TTL_MS,
+          };
         }
 
         if (durableChanged) {
@@ -683,7 +744,14 @@ export class SessionCoordinatorDO {
       if (url.pathname === '/session/finish-request' && request.method === 'POST') {
         const body = (await request.json()) as {
           leaseId?: string;
-          idempotencyStore?: { key: string; status: number; body: unknown };
+          idempotencyStore?: {
+            key: string;
+            status: number;
+            body: unknown;
+            operation?: EndpointCategory;
+            payloadHash?: string;
+          };
+          clearInFlightIdempotencyKey?: string;
           abuseSignal?: AbuseSignalType;
         };
         if (body.leaseId) {
@@ -691,16 +759,30 @@ export class SessionCoordinatorDO {
         }
         let needPersist = false;
         let forceAlarm = false;
-        const record = body.idempotencyStore || body.abuseSignal ? await this.loadRecord(sessionHash) : null;
+        const record =
+          body.idempotencyStore || body.clearInFlightIdempotencyKey || body.abuseSignal
+            ? await this.loadRecord(sessionHash)
+            : null;
         if (record && body.idempotencyStore) {
           const keys = Object.keys(record.idempotencyCache);
-          if (keys.length >= 25) delete record.idempotencyCache[keys[0]];
+          if (keys.length >= 25 && !record.idempotencyCache[body.idempotencyStore.key]) {
+            delete record.idempotencyCache[keys[0]];
+          }
           record.idempotencyCache[body.idempotencyStore.key] = {
+            state: 'completed',
+            operation: body.idempotencyStore.operation,
+            payloadHash: body.idempotencyStore.payloadHash,
             status: body.idempotencyStore.status,
             body: body.idempotencyStore.body,
             expiresAtMs: nowMs + RESOURCE_COST_LIMITS.idempotencyTtlMs,
           };
           needPersist = true;
+        } else if (record && body.clearInFlightIdempotencyKey) {
+          const existing = record.idempotencyCache[body.clearInFlightIdempotencyKey];
+          if (existing && existing.state === 'in_flight') {
+            delete record.idempotencyCache[body.clearInFlightIdempotencyKey];
+            needPersist = true;
+          }
         }
         if (record && body.abuseSignal) {
           const { state: nextAbuse, action } = recordAbuseSignal(record.abuse, body.abuseSignal, nowMs);

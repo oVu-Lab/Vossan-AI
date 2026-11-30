@@ -380,7 +380,7 @@ export function classifyEndpointCategory(
     }
     return 'ai_chat';
   }
-  if (pathname.startsWith('/api/auth/')) {
+  if (pathname.startsWith('/api/auth/') || pathname.startsWith('/api/e2ee/')) {
     return m === 'GET' ? 'public_metadata' : 'auth_action';
   }
   if (pathname === '/api/entitlements') {
