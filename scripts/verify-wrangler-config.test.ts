@@ -16,30 +16,28 @@ function loadRepoPagesWrangler(): Record<string, any> {
 }
 
 describe('Cloudflare Worker + Pages Preview Configuration Validator', () => {
-  it('1. Passes repository template in template mode while reporting remaining placeholders', () => {
+  it('1. Passes repository template in template mode while reporting remaining Production placeholders', () => {
     const cfg = loadRepoWrangler();
     const res = validateWranglerConfig(cfg, { mode: 'template' });
     assert.equal(res.ok, true, `Unexpected errors: ${res.errors.join('; ')}`);
     assert.equal(res.deployReady, false);
-    assert.ok(res.placeholders.length >= 2);
+    assert.ok(res.placeholders.length >= 1);
   });
 
-  it('2. Blocks repository template in strict-deploy mode when placeholders remain', () => {
+  it('2. Blocks repository template in strict-deploy mode when Production D1 UUID placeholder remains', () => {
     const cfg = loadRepoWrangler();
     const res = validateWranglerConfig(cfg, { mode: 'strict-deploy' });
     assert.equal(res.ok, false);
     assert.equal(res.deployReady, false);
     assert.ok(res.errors.some((e) => e.includes('database_id')));
-    assert.ok(res.errors.some((e) => e.includes('ALLOWED_ORIGINS')));
   });
 
-  it('3. Passes strict-deploy mode when Preview D1 UUID and Pages Preview origin are filled in', () => {
+  it('3. Passes strict-deploy mode when Production D1 UUID and Pages Production origin are filled in', () => {
     const cfg = loadRepoWrangler();
-    const previewHost = ['preview', 'vossan-ai', 'pages', 'dev'].join('.');
     const prodPagesHost = ['vossan-ai', 'pages', 'dev'].join('.');
-    cfg.env.preview.d1_databases[0].database_id = crypto.randomUUID();
-    cfg.env.preview.vars.ALLOWED_ORIGINS = `https://${previewHost},https://${prodPagesHost}`;
-    cfg.env.preview.vars.TURNSTILE_EXPECTED_HOSTNAME = previewHost;
+    cfg.env.production.d1_databases[0].database_id = crypto.randomUUID();
+    cfg.env.production.vars.ALLOWED_ORIGINS = `https://${prodPagesHost}`;
+    cfg.env.production.vars.TURNSTILE_EXPECTED_HOSTNAME = prodPagesHost;
     const res = validateWranglerConfig(cfg, { mode: 'strict-deploy' });
     assert.equal(res.ok, true, `Expected pass, got errors: ${res.errors.join('; ')}`);
     assert.equal(res.deployReady, true);

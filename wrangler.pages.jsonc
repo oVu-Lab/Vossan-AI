@@ -6,7 +6,7 @@
   "services": [
     {
       "binding": "MERIDIAN_API",
-      "service": "vossan-ai-preview"
+      "service": "vossan-ai-production"
     }
   ],
   "env": {

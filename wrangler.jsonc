@@ -139,7 +139,7 @@
       "vars": {
         "ENVIRONMENT": "preview",
         "PREVIEW_PREMIUM_FREE_FOR_ALL": "true",
-        "ALLOWED_ORIGINS": "https://REPLACE_WITH_PREVIEW_BRANCH.vossan-ai.pages.dev,https://vossan-ai.pages.dev",
+        "ALLOWED_ORIGINS": "https://REPLACE_WITH_PREVIEW_BRANCH.vossan-ai.pages.dev",
         "TURNSTILE_ENABLED": "false",
         "TURNSTILE_FAIL_MODE": "closed",
         "TURNSTILE_EXPECTED_HOSTNAME": "REPLACE_WITH_PREVIEW_BRANCH.vossan-ai.pages.dev",
@@ -150,12 +150,62 @@
     "production": {
       "name": "vossan-ai-production",
       "workers_dev": false,
+      "d1_databases": [
+        {
+          "binding": "MERIDIAN_DB",
+          "database_name": "meridian-premium-db",
+          "database_id": "REPLACE_WITH_PRODUCTION_D1_DATABASE_ID",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "durable_objects": {
+        "bindings": [
+          {
+            "name": "SESSION_COORDINATOR",
+            "class_name": "SessionCoordinatorDO"
+          },
+          {
+            "name": "GLOBAL_QUOTA_COORDINATOR",
+            "class_name": "GlobalQuotaCoordinatorDO"
+          },
+          {
+            "name": "USER_SYNC_COORDINATOR",
+            "class_name": "UserSyncCoordinatorDO"
+          }
+        ]
+      },
+      "ratelimits": [
+        {
+          "name": "EDGE_API_RATE_LIMITER",
+          "namespace_id": "3001",
+          "simple": {
+            "limit": 90,
+            "period": 60
+          }
+        },
+        {
+          "name": "EDGE_AI_RATE_LIMITER",
+          "namespace_id": "3002",
+          "simple": {
+            "limit": 45,
+            "period": 60
+          }
+        },
+        {
+          "name": "EDGE_AUTH_TEST_RATE_LIMITER",
+          "namespace_id": "3003",
+          "simple": {
+            "limit": 12,
+            "period": 60
+          }
+        }
+      ],
       "vars": {
         "ENVIRONMENT": "production",
-        "ALLOWED_ORIGINS": "https://vossan.example",
+        "ALLOWED_ORIGINS": "https://vossan-ai.pages.dev",
         "TURNSTILE_ENABLED": "true",
         "TURNSTILE_FAIL_MODE": "closed",
-        "TURNSTILE_EXPECTED_HOSTNAME": "vossan.example",
+        "TURNSTILE_EXPECTED_HOSTNAME": "vossan-ai.pages.dev",
         "VERIFY_CUSTOM_DNS_VIA_DOH": "true",
         "REQUIRE_STRICT_CSRF_TOKEN": "false"
       }
