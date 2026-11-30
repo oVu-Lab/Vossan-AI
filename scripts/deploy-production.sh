@@ -119,7 +119,10 @@ if ! printf '%s' "$PAGES_LIST_OUT" | grep -q "$EXPECTED_PAGES_PROJECT"; then
 fi
 printf 'Verified Pages project: %s\n' "$EXPECTED_PAGES_PROJECT"
 
-WORKER_DEPLOYS_OUT="$(npx wrangler deployments list --name="$EXPECTED_WORKER_NAME" 2>&1)" || fail "Production Worker '$EXPECTED_WORKER_NAME' not found or inaccessible."
+if ! WORKER_DEPLOYS_OUT="$(npx wrangler deployments list -c "$WORKER_CONFIG" --env production 2>&1)"; then
+  printf '%s\n' "$WORKER_DEPLOYS_OUT" >&2
+  fail "Production Worker '$EXPECTED_WORKER_NAME' not found or inaccessible."
+fi
 printf 'Verified Worker: %s\n' "$EXPECTED_WORKER_NAME"
 
 # ------------------------------------------------------------------------------
@@ -127,20 +130,45 @@ printf 'Verified Worker: %s\n' "$EXPECTED_WORKER_NAME"
 # ------------------------------------------------------------------------------
 stage "4. Validating required Production Worker secret names"
 
-SECRET_LIST_OUT="$(npx wrangler secret list --name="$EXPECTED_WORKER_NAME" 2>&1)" || fail "Failed to list secrets for '$EXPECTED_WORKER_NAME'."
+set +e
+SECRET_LIST_OUT="$(npx wrangler secret list -c "$WORKER_CONFIG" --env production --format json 2>&1)"
+SECRET_LIST_EXIT=$?
+set -e
+
+if (( SECRET_LIST_EXIT != 0 )); then
+  printf '%s\n' "$SECRET_LIST_OUT" >&2
+  if printf '%s' "$SECRET_LIST_OUT" | grep -qiE 'CLOUDFLARE_API_TOKEN|not authenticated|Authentication error|wrangler login'; then
+    fail "Wrangler authentication/API error while listing secrets for '$EXPECTED_WORKER_NAME' (exit $SECRET_LIST_EXIT)."
+  fi
+  fail "Wrangler failed to list secrets for '$EXPECTED_WORKER_NAME' using '$WORKER_CONFIG' --env production (exit $SECRET_LIST_EXIT)."
+fi
+
+SECRET_NAMES_PARSED="$(node -e '
+  const raw = process.argv[1];
+  const match = raw.match(/\[[\s\S]*\]/);
+  if (!match) { process.exit(2); }
+  const arr = JSON.parse(match[0]);
+  if (!Array.isArray(arr)) { process.exit(2); }
+  const names = arr.map((item) => (item && typeof item.name === "string" ? item.name.trim() : "")).filter(Boolean);
+  process.stdout.write(names.join("\n"));
+' "$SECRET_LIST_OUT" 2>/dev/null)" || {
+  printf '%s\n' "$SECRET_LIST_OUT" >&2
+  fail "Unable to parse Wrangler secret list JSON for '$EXPECTED_WORKER_NAME'."
+}
 
 MISSING_WORKER_SECRETS=()
 for secret_name in TURNSTILE_SECRET_KEY SESSION_ENCRYPTION_KEY CSRF_SIGNING_SECRET; do
-  if ! printf '%s' "$SECRET_LIST_OUT" | grep -q "\"$secret_name\""; then
-    # Fallback for table output format
-    if ! printf '%s' "$SECRET_LIST_OUT" | grep -qw "$secret_name"; then
-      MISSING_WORKER_SECRETS+=("$secret_name")
-    fi
+  if ! printf '%s\n' "$SECRET_NAMES_PARSED" | grep -qx "$secret_name"; then
+    MISSING_WORKER_SECRETS+=("$secret_name")
   fi
 done
 
 if (( ${#MISSING_WORKER_SECRETS[@]} > 0 )); then
-  fail "Missing required secrets on Worker '$EXPECTED_WORKER_NAME': ${MISSING_WORKER_SECRETS[*]}. Set them with: npx wrangler secret put <NAME> -c $WORKER_CONFIG --env production"
+  printf 'Missing required secrets on %s:\n' "$EXPECTED_WORKER_NAME" >&2
+  for missing in "${MISSING_WORKER_SECRETS[@]}"; do
+    printf '  - %s  ->  npx wrangler secret put %s -c %s --env production\n' "$missing" "$missing" "$WORKER_CONFIG" >&2
+  done
+  fail "Missing required secrets on Worker '$EXPECTED_WORKER_NAME': ${MISSING_WORKER_SECRETS[*]}."
 fi
 printf 'Required Worker secret names present: TURNSTILE_SECRET_KEY, SESSION_ENCRYPTION_KEY, CSRF_SIGNING_SECRET\n'
 
@@ -263,8 +291,8 @@ npx wrangler deploy -c "$WORKER_CONFIG" --env production || fail "Worker deploym
 # ------------------------------------------------------------------------------
 stage "9. Verifying Worker deployment status and bindings"
 
-npx wrangler deployments list --name="$EXPECTED_WORKER_NAME" || fail "Failed to verify Worker deployments."
-npx wrangler versions list --name="$EXPECTED_WORKER_NAME" | head -n 20 || true
+npx wrangler deployments list -c "$WORKER_CONFIG" --env production || fail "Failed to verify Worker deployments."
+npx wrangler versions list -c "$WORKER_CONFIG" --env production | head -n 20 || true
 
 # ------------------------------------------------------------------------------
 # Stage 10: Push local main to origin/main (no force-push)
