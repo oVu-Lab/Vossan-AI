@@ -18,6 +18,7 @@
     "worker:config:check": "node --import tsx scripts/verify-wrangler-config.ts",
     "worker:config:check:deploy": "node --import tsx scripts/verify-wrangler-config.ts --strict-deploy",
     "pages:config:check": "node --import tsx scripts/verify-wrangler-config.ts",
+    "deploy:production": "bash scripts/deploy-production.sh",
     "test:real-ai": "tsx --test scripts/real-gemini-e2e.test.ts",
     "test:architecture": "tsx scripts/verify-dsm.ts"
   },

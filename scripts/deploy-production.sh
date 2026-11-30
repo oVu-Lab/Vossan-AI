@@ -1,0 +1,351 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Vossan AI — Production Cloudflare Deployment Script
+#
+# Deploys and verifies the existing Production infrastructure:
+# - Account: 0173b700012a7e135f199abc24629722 (Vossan Personal AI Tracker)
+# - D1:      meridian-premium-db (6150cc4c-c308-434a-b546-255d7c38be7d)
+# - Worker:  vossan-ai-production (via wrangler.worker.jsonc)
+# - Pages:   vossan-ai (vossan-ai.pages.dev via Git integration on main)
+#
+# Never creates duplicate resources, never touches Preview, never prints secrets,
+# and never force-pushes Git history.
+
+readonly EXPECTED_ACCOUNT_ID="0173b700012a7e135f199abc24629722"
+readonly EXPECTED_D1_NAME="meridian-premium-db"
+readonly EXPECTED_D1_UUID="6150cc4c-c308-434a-b546-255d7c38be7d"
+readonly EXPECTED_WORKER_NAME="vossan-ai-production"
+readonly EXPECTED_PAGES_PROJECT="vossan-ai"
+readonly EXPECTED_PAGES_URL="https://vossan-ai.pages.dev"
+readonly WORKER_CONFIG="wrangler.worker.jsonc"
+readonly PAGES_CONFIG="wrangler.jsonc"
+readonly EXPECTED_COMMIT_ANCESTOR="dfe1b6b"
+
+stage() {
+  printf '\n====================================================================\n'
+  printf '[STAGE] %s\n' "$1"
+  printf '====================================================================\n'
+}
+
+fail() {
+  printf '\n[ERROR] %s\n' "$1" >&2
+  exit 1
+}
+
+require_cmd() {
+  command -v "$1" >/dev/null 2>&1 || fail "Required command '$1' is not installed or not in PATH."
+}
+
+# ------------------------------------------------------------------------------
+# Stage 1: Verify repository path, Git branch, working tree, HEAD & remote state
+# ------------------------------------------------------------------------------
+stage "1. Verifying repository path, Git branch, working tree, and remote state"
+
+require_cmd git
+require_cmd node
+require_cmd npm
+require_cmd npx
+require_cmd curl
+
+REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || fail "Not inside a Git repository."
+cd "$REPO_ROOT"
+
+for required_file in \
+  "$WORKER_CONFIG" \
+  "$PAGES_CONFIG" \
+  "package.json" \
+  "functions/api/[[path]].ts" \
+  "migrations/0001_premium_initial_schema.sql" \
+  "migrations/0002_auth_recovery_and_verification.sql"; do
+  [[ -f "$required_file" ]] || fail "Required file '$required_file' is missing from $REPO_ROOT."
+done
+
+CURRENT_BRANCH="$(git rev-parse --abbrev-ref HEAD)"
+[[ "$CURRENT_BRANCH" == "main" ]] || fail "Current Git branch is '$CURRENT_BRANCH'; must be 'main'."
+
+if [[ -n "$(git status --porcelain)" ]]; then
+  fail "Working tree is not clean. Commit or stash changes before running Production deployment."
+fi
+
+LOCAL_HEAD="$(git rev-parse --short HEAD)"
+LOCAL_HEAD_FULL="$(git rev-parse HEAD)"
+
+if ! git merge-base --is-ancestor "$EXPECTED_COMMIT_ANCESTOR" HEAD 2>/dev/null; then
+  fail "Local HEAD ($LOCAL_HEAD) does not include required repair commit '$EXPECTED_COMMIT_ANCESTOR'."
+fi
+
+git fetch origin main --quiet || fail "Unable to fetch origin/main."
+REMOTE_HEAD_FULL="$(git rev-parse origin/main)"
+REMOTE_HEAD="$(git rev-parse --short origin/main)"
+
+if ! git merge-base --is-ancestor "$REMOTE_HEAD_FULL" "$LOCAL_HEAD_FULL" 2>/dev/null; then
+  fail "Local main ($LOCAL_HEAD) has diverged from origin/main ($REMOTE_HEAD). Reconcile without force-pushing."
+fi
+
+printf 'Repository: %s\n' "$REPO_ROOT"
+printf 'Branch:     %s (HEAD=%s, origin/main=%s)\n' "$CURRENT_BRANCH" "$LOCAL_HEAD" "$REMOTE_HEAD"
+
+# ------------------------------------------------------------------------------
+# Stage 2: Verify Wrangler authentication & exact Cloudflare account ID
+# ------------------------------------------------------------------------------
+stage "2. Verifying Wrangler authentication and Cloudflare account ID"
+
+if [[ -n "${CLOUDFLARE_ACCOUNT_ID:-}" && "${CLOUDFLARE_ACCOUNT_ID}" != "$EXPECTED_ACCOUNT_ID" ]]; then
+  fail "CLOUDFLARE_ACCOUNT_ID is set to '${CLOUDFLARE_ACCOUNT_ID}', expected '${EXPECTED_ACCOUNT_ID}'."
+fi
+export CLOUDFLARE_ACCOUNT_ID="$EXPECTED_ACCOUNT_ID"
+
+WHOAMI_OUTPUT="$(npx wrangler whoami 2>&1)" || fail "Wrangler is not authenticated. Run 'npx wrangler login' or export CLOUDFLARE_API_TOKEN."
+if ! printf '%s' "$WHOAMI_OUTPUT" | grep -q "$EXPECTED_ACCOUNT_ID"; then
+  fail "Authenticated Wrangler session does not have access to account ID $EXPECTED_ACCOUNT_ID."
+fi
+printf 'Authenticated to Cloudflare account %s.\n' "$EXPECTED_ACCOUNT_ID"
+
+# ------------------------------------------------------------------------------
+# Stage 3: Verify existing Production Pages project, Worker, and D1 database
+# ------------------------------------------------------------------------------
+stage "3. Verifying existing Production Cloudflare resources (no resource creation)"
+
+D1_LIST_OUT="$(npx wrangler d1 list 2>&1)" || fail "Failed to list Cloudflare D1 databases."
+if ! printf '%s' "$D1_LIST_OUT" | grep -q "$EXPECTED_D1_UUID"; then
+  fail "Production D1 database '$EXPECTED_D1_NAME' ($EXPECTED_D1_UUID) not found in account $EXPECTED_ACCOUNT_ID."
+fi
+printf 'Verified D1 database: %s (%s)\n' "$EXPECTED_D1_NAME" "$EXPECTED_D1_UUID"
+
+PAGES_LIST_OUT="$(npx wrangler pages project list 2>&1)" || fail "Failed to list Cloudflare Pages projects."
+if ! printf '%s' "$PAGES_LIST_OUT" | grep -q "$EXPECTED_PAGES_PROJECT"; then
+  fail "Production Pages project '$EXPECTED_PAGES_PROJECT' not found in account $EXPECTED_ACCOUNT_ID."
+fi
+printf 'Verified Pages project: %s\n' "$EXPECTED_PAGES_PROJECT"
+
+WORKER_DEPLOYS_OUT="$(npx wrangler deployments list --name="$EXPECTED_WORKER_NAME" 2>&1)" || fail "Production Worker '$EXPECTED_WORKER_NAME' not found or inaccessible."
+printf 'Verified Worker: %s\n' "$EXPECTED_WORKER_NAME"
+
+# ------------------------------------------------------------------------------
+# Stage 4: Validate required Worker secrets (names only — never print values)
+# ------------------------------------------------------------------------------
+stage "4. Validating required Production Worker secret names"
+
+SECRET_LIST_OUT="$(npx wrangler secret list --name="$EXPECTED_WORKER_NAME" 2>&1)" || fail "Failed to list secrets for '$EXPECTED_WORKER_NAME'."
+
+MISSING_WORKER_SECRETS=()
+for secret_name in TURNSTILE_SECRET_KEY SESSION_ENCRYPTION_KEY CSRF_SIGNING_SECRET; do
+  if ! printf '%s' "$SECRET_LIST_OUT" | grep -q "\"$secret_name\""; then
+    # Fallback for table output format
+    if ! printf '%s' "$SECRET_LIST_OUT" | grep -qw "$secret_name"; then
+      MISSING_WORKER_SECRETS+=("$secret_name")
+    fi
+  fi
+done
+
+if (( ${#MISSING_WORKER_SECRETS[@]} > 0 )); then
+  fail "Missing required secrets on Worker '$EXPECTED_WORKER_NAME': ${MISSING_WORKER_SECRETS[*]}. Set them with: npx wrangler secret put <NAME> -c $WORKER_CONFIG --env production"
+fi
+printf 'Required Worker secret names present: TURNSTILE_SECRET_KEY, SESSION_ENCRYPTION_KEY, CSRF_SIGNING_SECRET\n'
+
+# ------------------------------------------------------------------------------
+# Stage 5: Verify VITE_TURNSTILE_SITE_KEY for Pages Production build
+# ------------------------------------------------------------------------------
+stage "5. Verifying VITE_TURNSTILE_SITE_KEY for Pages Production build"
+
+PAGES_SITE_KEY_VERIFIED="false"
+
+if [[ -n "${CLOUDFLARE_API_TOKEN:-}" ]]; then
+  PAGES_API_JSON="$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+    "https://api.cloudflare.com/client/v4/accounts/${EXPECTED_ACCOUNT_ID}/pages/projects/${EXPECTED_PAGES_PROJECT}" 2>/dev/null)" || true
+  if [[ -n "$PAGES_API_JSON" ]]; then
+    HAS_SITE_KEY="$(node -e "
+      const data = JSON.parse(process.argv[1]);
+      const val = data?.result?.deployment_configs?.production?.env_vars?.VITE_TURNSTILE_SITE_KEY?.value;
+      process.stdout.write(typeof val === 'string' && val.trim().length > 0 ? 'yes' : 'no');
+    " "$PAGES_API_JSON" 2>/dev/null || echo "no")"
+    if [[ "$HAS_SITE_KEY" == "yes" ]]; then
+      PAGES_SITE_KEY_VERIFIED="true"
+    fi
+  fi
+fi
+
+if [[ "$PAGES_SITE_KEY_VERIFIED" != "true" ]]; then
+  PAGES_SECRETS_OUT="$(npx wrangler pages secret list --project-name="$EXPECTED_PAGES_PROJECT" 2>&1 || true)"
+  if printf '%s' "$PAGES_SECRETS_OUT" | grep -qw "VITE_TURNSTILE_SITE_KEY"; then
+    PAGES_SITE_KEY_VERIFIED="true"
+  fi
+fi
+
+if [[ "$PAGES_SITE_KEY_VERIFIED" != "true" && "${CONFIRM_PAGES_TURNSTILE_SITE_KEY:-}" == "true" ]]; then
+  PAGES_SITE_KEY_VERIFIED="true"
+  printf 'Confirmed via CONFIRM_PAGES_TURNSTILE_SITE_KEY=true that VITE_TURNSTILE_SITE_KEY is set in Pages Production.\n'
+fi
+
+if [[ "$PAGES_SITE_KEY_VERIFIED" != "true" ]]; then
+  cat >&2 <<'EOF'
+
+[ACTION REQUIRED] VITE_TURNSTILE_SITE_KEY is not verified on Pages Production.
+
+Before running Production deployment:
+1. Open Cloudflare Dashboard -> Workers & Pages -> vossan-ai -> Settings -> Environment variables -> Production.
+2. Add variable:
+     Name:  VITE_TURNSTILE_SITE_KEY
+     Value: <your Production Turnstile Site Key for vossan-ai.pages.dev>
+3. Also confirm Pages Build settings:
+     Build command:          npm run build
+     Build output directory: dist
+     Production branch:      main
+     Bindings (Production):  MERIDIAN_API -> Service: vossan-ai-production
+4. Re-run this script with CLOUDFLARE_API_TOKEN exported, or (if using `wrangler login` OAuth):
+     CONFIRM_PAGES_TURNSTILE_SITE_KEY=true npm run deploy:production
+
+EOF
+  exit 1
+fi
+printf 'Verified Pages Production Turnstile configuration.\n'
+
+# ------------------------------------------------------------------------------
+# Stage 6: Run local pre-deploy config & bundle checks, then apply D1 migrations
+# ------------------------------------------------------------------------------
+stage "6. Validating local config/bundle and applying Production D1 migrations"
+
+npm run worker:config:check
+npm run worker:bundle:check
+
+MIGRATIONS_LIST_BEFORE="$(npx wrangler d1 migrations list "$EXPECTED_D1_NAME" -c "$WORKER_CONFIG" --env production --remote 2>&1)" || fail "Failed to list remote D1 migrations."
+printf '%s\n' "$MIGRATIONS_LIST_BEFORE"
+
+if printf '%s' "$MIGRATIONS_LIST_BEFORE" | grep -qiE '0001_premium_initial_schema\.sql|0002_auth_recovery_and_verification\.sql'; then
+  printf 'Applying pending Production D1 migrations...\n'
+  npx wrangler d1 migrations apply "$EXPECTED_D1_NAME" -c "$WORKER_CONFIG" --env production --remote <<< "y" \
+    || fail "D1 migration application failed."
+else
+  printf 'All Production D1 migrations are already applied.\n'
+fi
+
+# ------------------------------------------------------------------------------
+# Stage 7: Verify resulting D1 schema and migration history
+# ------------------------------------------------------------------------------
+stage "7. Verifying Production D1 schema and migration history"
+
+D1_TABLES_OUT="$(npx wrangler d1 execute "$EXPECTED_D1_NAME" -c "$WORKER_CONFIG" --env production --remote \
+  --command "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;" 2>&1)" \
+  || fail "Failed to query Production D1 schema."
+
+REQUIRED_TABLES=(
+  users
+  user_sessions
+  devices
+  sync_records
+  applied_mutations
+  sync_cursors
+  xp_ledger_entries
+  day_session_records
+  community_posts
+  community_comments
+  community_reports
+  account_lifecycle_events
+  auth_action_tokens
+  d1_migrations
+)
+
+for tbl in "${REQUIRED_TABLES[@]}"; do
+  printf '%s' "$D1_TABLES_OUT" | grep -qw "$tbl" || fail "Expected D1 table '$tbl' missing after migrations."
+done
+printf 'Verified all %d required D1 tables exist in %s.\n' "${#REQUIRED_TABLES[@]}" "$EXPECTED_D1_NAME"
+
+# ------------------------------------------------------------------------------
+# Stage 8: Deploy Production Worker
+# ------------------------------------------------------------------------------
+stage "8. Deploying Production Worker ($EXPECTED_WORKER_NAME)"
+
+npx wrangler deploy -c "$WORKER_CONFIG" --env production || fail "Worker deployment failed."
+
+# ------------------------------------------------------------------------------
+# Stage 9: Verify Worker deployment status and required bindings
+# ------------------------------------------------------------------------------
+stage "9. Verifying Worker deployment status and bindings"
+
+npx wrangler deployments list --name="$EXPECTED_WORKER_NAME" || fail "Failed to verify Worker deployments."
+npx wrangler versions list --name="$EXPECTED_WORKER_NAME" | head -n 20 || true
+
+# ------------------------------------------------------------------------------
+# Stage 10: Push local main to origin/main (no force-push)
+# ------------------------------------------------------------------------------
+stage "10. Pushing main to origin/main"
+
+if [[ "$LOCAL_HEAD_FULL" == "$REMOTE_HEAD_FULL" ]]; then
+  printf 'origin/main is already at %s; no git push needed.\n' "$LOCAL_HEAD"
+else
+  git push origin main || fail "git push origin main failed."
+  printf 'Pushed %s to origin/main.\n' "$LOCAL_HEAD"
+fi
+
+# ------------------------------------------------------------------------------
+# Stage 11: Wait for Cloudflare Pages Git integration deployment
+# ------------------------------------------------------------------------------
+stage "11. Waiting for Cloudflare Pages Git integration deployment on main"
+
+PAGES_DEPLOYED="false"
+for attempt in $(seq 1 30); do
+  PAGES_DEPLOYS_OUT="$(npx wrangler pages deployment list --project-name="$EXPECTED_PAGES_PROJECT" 2>&1 || true)"
+  if printf '%s' "$PAGES_DEPLOYS_OUT" | grep -q "$LOCAL_HEAD"; then
+    if printf '%s' "$PAGES_DEPLOYS_OUT" | grep "$LOCAL_HEAD" | grep -qiE 'Success|Active'; then
+      PAGES_DEPLOYED="true"
+      printf 'Pages Production deployment for %s succeeded.\n' "$LOCAL_HEAD"
+      break
+    fi
+    if printf '%s' "$PAGES_DEPLOYS_OUT" | grep "$LOCAL_HEAD" | grep -qiE 'Failure|Failed|Error'; then
+      fail "Pages Production deployment for $LOCAL_HEAD failed. Check Cloudflare Pages build logs."
+    fi
+  fi
+  printf 'Waiting for Pages Git deployment of %s (attempt %d/30)...\n' "$LOCAL_HEAD" "$attempt"
+  sleep 10
+done
+
+if [[ "$PAGES_DEPLOYED" != "true" ]]; then
+  fail "Timed out waiting for Pages Git deployment of $LOCAL_HEAD. Check Cloudflare Dashboard -> Pages -> vossan-ai -> Deployments."
+fi
+
+# ------------------------------------------------------------------------------
+# Stage 12 & 13: Verify Pages website & run Production API/Auth/Turnstile smoke tests
+# ------------------------------------------------------------------------------
+stage "12. Verifying Production website and running API/Auth/Turnstile smoke tests"
+
+SITE_STATUS="$(curl -sS -o /dev/null -w '%{http_code}' "$EXPECTED_PAGES_URL/")"
+[[ "$SITE_STATUS" == "200" ]] || fail "Expected HTTP 200 from $EXPECTED_PAGES_URL/, got $SITE_STATUS."
+printf 'Frontend %s/ -> HTTP %s\n' "$EXPECTED_PAGES_URL" "$SITE_STATUS"
+
+HEALTH_RESP="$(curl -sS -w '\n%{http_code}' "$EXPECTED_PAGES_URL/api/ai/health")"
+HEALTH_CODE="${HEALTH_RESP##*$'\n'}"
+HEALTH_BODY="${HEALTH_RESP%$'\n'*}"
+[[ "$HEALTH_CODE" == "200" ]] || fail "Expected HTTP 200 from /api/ai/health, got $HEALTH_CODE ($HEALTH_BODY)."
+printf '%s' "$HEALTH_BODY" | grep -q '"provider"' || fail "/api/ai/health response missing expected JSON fields: $HEALTH_BODY"
+printf 'GET /api/ai/health -> HTTP %s\n' "$HEALTH_CODE"
+
+AUTH_ME_RESP="$(curl -sS -w '\n%{http_code}' "$EXPECTED_PAGES_URL/api/auth/me")"
+AUTH_ME_CODE="${AUTH_ME_RESP##*$'\n'}"
+AUTH_ME_BODY="${AUTH_ME_RESP%$'\n'*}"
+if [[ "$AUTH_ME_CODE" != "200" && "$AUTH_ME_CODE" != "401" ]]; then
+  fail "Unexpected HTTP $AUTH_ME_CODE from /api/auth/me (expected 200 unauthenticated or 401): $AUTH_ME_BODY"
+fi
+if printf '%s' "$AUTH_ME_BODY" | grep -qE 'BACKEND_SERVICE_UNBOUND|D1_NOT_CONFIGURED'; then
+  fail "/api/auth/me reported missing binding: $AUTH_ME_BODY"
+fi
+printf 'GET /api/auth/me -> HTTP %s (D1 & Service Binding healthy)\n' "$AUTH_ME_CODE"
+
+TS_RESP="$(curl -sS -w '\n%{http_code}' -X POST "$EXPECTED_PAGES_URL/api/ai/test" \
+  -H "Origin: $EXPECTED_PAGES_URL" \
+  -H "Content-Type: application/json" \
+  -H "X-Meridian-AI-Request: 1" \
+  -d '{"provider":"gemini"}')"
+TS_CODE="${TS_RESP##*$'\n'}"
+TS_BODY="${TS_RESP%$'\n'*}"
+[[ "$TS_CODE" == "403" ]] || fail "Expected HTTP 403 TURNSTILE_REQUIRED from unverified POST /api/ai/test, got $TS_CODE ($TS_BODY)."
+printf '%s' "$TS_BODY" | grep -q 'TURNSTILE_REQUIRED' || fail "Expected TURNSTILE_REQUIRED error code on POST /api/ai/test, got: $TS_BODY"
+printf 'POST /api/ai/test (without token) -> HTTP 403 TURNSTILE_REQUIRED (fail-closed verified)\n'
+
+printf '\n====================================================================\n'
+printf 'PRODUCTION DEPLOYMENT COMPLETE\n'
+printf '  URL:    %s\n' "$EXPECTED_PAGES_URL"
+printf '  Commit: %s\n' "$LOCAL_HEAD"
+printf '  Worker: %s\n' "$EXPECTED_WORKER_NAME"
+printf '  D1:     %s (%s)\n' "$EXPECTED_D1_NAME" "$EXPECTED_D1_UUID"
+printf '====================================================================\n'
