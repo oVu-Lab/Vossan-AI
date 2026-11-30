@@ -37,6 +37,109 @@ require_cmd() {
   command -v "$1" >/dev/null 2>&1 || fail "Required command '$1' is not installed or not in PATH."
 }
 
+usage() {
+  cat <<'EOF'
+Usage: bash scripts/deploy-production.sh [--smoke-only] [--help]
+
+Options:
+  --smoke-only  Skip Stages 1-11 and run only Stage 12 Production smoke tests.
+  -h, --help    Show this help message.
+EOF
+}
+
+SMOKE_ONLY="false"
+while (( $# > 0 )); do
+  case "$1" in
+    --smoke-only)
+      SMOKE_ONLY="true"
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      usage >&2
+      fail "Unknown option: $1"
+      ;;
+  esac
+  shift
+done
+
+resolve_curl_bin() {
+  if [[ -n "${VOSSAN_CURL_BIN:-}" ]]; then
+    printf '%s' "$VOSSAN_CURL_BIN"
+    return 0
+  fi
+  if [[ "$(uname -s 2>/dev/null || true)" == "Darwin" && -x "/usr/bin/curl" ]]; then
+    printf '%s' "/usr/bin/curl"
+    return 0
+  fi
+  command -v curl
+}
+
+resolve_ca_bundle() {
+  if [[ -n "${VOSSAN_CA_BUNDLE:-}" ]]; then
+    if [[ -r "$VOSSAN_CA_BUNDLE" && -s "$VOSSAN_CA_BUNDLE" ]]; then
+      printf '%s' "$VOSSAN_CA_BUNDLE"
+      return 0
+    fi
+    return 1
+  fi
+  local candidate
+  for candidate in \
+    /etc/ssl/cert.pem \
+    /opt/homebrew/etc/ca-certificates/cert.pem \
+    /usr/local/etc/ca-certificates/cert.pem \
+    /opt/homebrew/etc/openssl@3/cert.pem \
+    /usr/local/etc/openssl@3/cert.pem \
+    /etc/ssl/certs/ca-certificates.crt; do
+    if [[ -r "$candidate" && -s "$candidate" ]]; then
+      printf '%s' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+verified_curl() {
+  local curl_bin ca_bundle rc node_ca_bundle
+  curl_bin="$(resolve_curl_bin)" || fail "Required command 'curl' is not installed or not in PATH."
+  ca_bundle="$(resolve_ca_bundle || true)"
+
+  set +e
+  if [[ -n "$ca_bundle" ]]; then
+    env -u CURL_CA_BUNDLE -u SSL_CERT_FILE -u SSL_CERT_DIR "$curl_bin" --cacert "$ca_bundle" "$@"
+    rc=$?
+  else
+    "$curl_bin" "$@"
+    rc=$?
+  fi
+  set -e
+
+  if (( rc == 60 || rc == 77 )); then
+    if command -v node >/dev/null 2>&1; then
+      node_ca_bundle="$(mktemp "${TMPDIR:-/tmp}/vossan-ca-bundle.XXXXXX.pem")"
+      if node -e 'const fs = require("fs"), tls = require("tls"); fs.writeFileSync(process.argv[1], tls.rootCertificates.join("\n") + "\n");' "$node_ca_bundle" 2>/dev/null; then
+        set +e
+        env -u CURL_CA_BUNDLE -u SSL_CERT_FILE -u SSL_CERT_DIR "$curl_bin" --cacert "$node_ca_bundle" "$@"
+        rc=$?
+        set -e
+      fi
+      rm -f "$node_ca_bundle"
+    fi
+  fi
+
+  if (( rc == 60 || rc == 77 )); then
+    printf '\n[TLS DIAGNOSTIC] curl exited with code %d using %s (CA bundle: %s; env CURL_CA_BUNDLE=%s, SSL_CERT_FILE=%s).\n' \
+      "$rc" "$curl_bin" "${ca_bundle:-default}" "${CURL_CA_BUNDLE:-<unset>}" "${SSL_CERT_FILE:-<unset>}" >&2
+    printf '[TLS DIAGNOSTIC] Verify the endpoint chain independently:\n  openssl s_client -connect vossan-ai.pages.dev:443 -servername vossan-ai.pages.dev -showcerts </dev/null\n' >&2
+  fi
+
+  return "$rc"
+}
+
+if [[ "$SMOKE_ONLY" != "true" ]]; then
+
 # ------------------------------------------------------------------------------
 # Stage 1: Verify repository path, Git branch, working tree, HEAD & remote state
 # ------------------------------------------------------------------------------
@@ -180,7 +283,7 @@ stage "5. Verifying VITE_TURNSTILE_SITE_KEY for Pages Production build"
 PAGES_SITE_KEY_VERIFIED="false"
 
 if [[ -n "${CLOUDFLARE_API_TOKEN:-}" ]]; then
-  PAGES_API_JSON="$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+  PAGES_API_JSON="$(verified_curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
     "https://api.cloudflare.com/client/v4/accounts/${EXPECTED_ACCOUNT_ID}/pages/projects/${EXPECTED_PAGES_PROJECT}" 2>/dev/null)" || true
   if [[ -n "$PAGES_API_JSON" ]]; then
     HAS_SITE_KEY="$(node -e "
@@ -335,23 +438,27 @@ if [[ "$PAGES_DEPLOYED" != "true" ]]; then
   fail "Timed out waiting for Pages Git deployment of $LOCAL_HEAD. Check Cloudflare Dashboard -> Pages -> vossan-ai -> Deployments."
 fi
 
+fi # end if [[ "$SMOKE_ONLY" != "true" ]]
+
 # ------------------------------------------------------------------------------
 # Stage 12 & 13: Verify Pages website & run Production API/Auth/Turnstile smoke tests
 # ------------------------------------------------------------------------------
 stage "12. Verifying Production website and running API/Auth/Turnstile smoke tests"
 
-SITE_STATUS="$(curl -sS -o /dev/null -w '%{http_code}' "$EXPECTED_PAGES_URL/")"
+require_cmd curl
+
+SITE_STATUS="$(verified_curl -sS -o /dev/null -w '%{http_code}' "$EXPECTED_PAGES_URL/")"
 [[ "$SITE_STATUS" == "200" ]] || fail "Expected HTTP 200 from $EXPECTED_PAGES_URL/, got $SITE_STATUS."
 printf 'Frontend %s/ -> HTTP %s\n' "$EXPECTED_PAGES_URL" "$SITE_STATUS"
 
-HEALTH_RESP="$(curl -sS -w '\n%{http_code}' "$EXPECTED_PAGES_URL/api/ai/health")"
+HEALTH_RESP="$(verified_curl -sS -w '\n%{http_code}' "$EXPECTED_PAGES_URL/api/ai/health")"
 HEALTH_CODE="${HEALTH_RESP##*$'\n'}"
 HEALTH_BODY="${HEALTH_RESP%$'\n'*}"
 [[ "$HEALTH_CODE" == "200" ]] || fail "Expected HTTP 200 from /api/ai/health, got $HEALTH_CODE ($HEALTH_BODY)."
 printf '%s' "$HEALTH_BODY" | grep -q '"provider"' || fail "/api/ai/health response missing expected JSON fields: $HEALTH_BODY"
 printf 'GET /api/ai/health -> HTTP %s\n' "$HEALTH_CODE"
 
-AUTH_ME_RESP="$(curl -sS -w '\n%{http_code}' "$EXPECTED_PAGES_URL/api/auth/me")"
+AUTH_ME_RESP="$(verified_curl -sS -w '\n%{http_code}' "$EXPECTED_PAGES_URL/api/auth/me")"
 AUTH_ME_CODE="${AUTH_ME_RESP##*$'\n'}"
 AUTH_ME_BODY="${AUTH_ME_RESP%$'\n'*}"
 if [[ "$AUTH_ME_CODE" != "200" && "$AUTH_ME_CODE" != "401" ]]; then
@@ -362,7 +469,7 @@ if printf '%s' "$AUTH_ME_BODY" | grep -qE 'BACKEND_SERVICE_UNBOUND|D1_NOT_CONFIG
 fi
 printf 'GET /api/auth/me -> HTTP %s (D1 & Service Binding healthy)\n' "$AUTH_ME_CODE"
 
-TS_RESP="$(curl -sS -w '\n%{http_code}' -X POST "$EXPECTED_PAGES_URL/api/ai/test" \
+TS_RESP="$(verified_curl -sS -w '\n%{http_code}' -X POST "$EXPECTED_PAGES_URL/api/ai/test" \
   -H "Origin: $EXPECTED_PAGES_URL" \
   -H "Content-Type: application/json" \
   -H "X-Meridian-AI-Request: 1" \
@@ -374,9 +481,14 @@ printf '%s' "$TS_BODY" | grep -q 'TURNSTILE_REQUIRED' || fail "Expected TURNSTIL
 printf 'POST /api/ai/test (without token) -> HTTP 403 TURNSTILE_REQUIRED (fail-closed verified)\n'
 
 printf '\n====================================================================\n'
-printf 'PRODUCTION DEPLOYMENT COMPLETE\n'
-printf '  URL:    %s\n' "$EXPECTED_PAGES_URL"
-printf '  Commit: %s\n' "$LOCAL_HEAD"
-printf '  Worker: %s\n' "$EXPECTED_WORKER_NAME"
-printf '  D1:     %s (%s)\n' "$EXPECTED_D1_NAME" "$EXPECTED_D1_UUID"
+if [[ "$SMOKE_ONLY" == "true" ]]; then
+  printf 'PRODUCTION SMOKE TESTS COMPLETE\n'
+  printf '  URL:    %s\n' "$EXPECTED_PAGES_URL"
+else
+  printf 'PRODUCTION DEPLOYMENT COMPLETE\n'
+  printf '  URL:    %s\n' "$EXPECTED_PAGES_URL"
+  printf '  Commit: %s\n' "$LOCAL_HEAD"
+  printf '  Worker: %s\n' "$EXPECTED_WORKER_NAME"
+  printf '  D1:     %s (%s)\n' "$EXPECTED_D1_NAME" "$EXPECTED_D1_UUID"
+fi
 printf '====================================================================\n'
