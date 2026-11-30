@@ -132,6 +132,9 @@ const StepBadge: React.FC<StepBadgeProps> = ({ step, done, active }) => (
 
 function getActionableConnectionHint(message: string, provider: AIProviderType): string {
   const lower = message.toLowerCase();
+  if (lower.includes('verification') || lower.includes('turnstile')) {
+    return 'Complete the Cloudflare Turnstile verification check and click Test Connection again.';
+  }
   if (lower.includes('spaces') || lower.includes('unsupported characters') || lower.includes('website url') || lower.includes('complete api key') || lower.includes('placeholder')) {
     return 'Copy only the API key string from Google AI Studio and paste it cleanly into Step 2.';
   }

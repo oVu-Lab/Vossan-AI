@@ -112,6 +112,7 @@ export function normalizeProviderError(
       OFFLINE: 503,
       UNCONFIGURED: 412,
       AUTH_ERROR: 401,
+      TURNSTILE_REQUIRED: 403,
       RATE_LIMITED: 429,
       QUOTA_EXHAUSTED: 429,
       MODEL_UNAVAILABLE: 404,

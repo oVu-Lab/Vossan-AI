@@ -20,6 +20,7 @@ import {
   LocalOnlySyncEngine,
   LocalSocialAdapter,
 } from '../infrastructure/social/localSocialAdapter';
+import { createTurnstileTokenProvider } from '../infrastructure/security/turnstileClient';
 import { BroadcastChannelXPSyncService } from '../infrastructure/sync/xpSyncService';
 
 let singleton: AppServices | null = null;
@@ -41,7 +42,7 @@ export function getAppContainer(): AppServices {
     const evaluatedCaps = capabilities.getEvaluated();
     const aiProvider =
       evaluatedCaps.effectiveAiTransport === 'explicit_server_proxy'
-        ? new HttpGeminiProvider()
+        ? new HttpGeminiProvider({ turnstileTokenProvider: createTurnstileTokenProvider() })
         : new DirectBrowserAIProvider();
     const routingStore = new DexieLocalRoutingStore();
     const localRouter = new LocalAIRoutingService({ store: routingStore });

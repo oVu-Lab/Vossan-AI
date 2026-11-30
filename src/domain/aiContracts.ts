@@ -166,6 +166,8 @@ export interface AIRequest {
   primaryModel?: string;
   /** Short secret-free classification of why fallback was triggered */
   fallbackReason?: string;
+  /** Optional Cloudflare Turnstile verification token */
+  turnstileToken?: string;
 }
 
 export interface AIChatTurn {
@@ -186,6 +188,8 @@ export interface AIStreamRequest {
   routedViaFallback?: boolean;
   /** Conservative token estimate computed locally for server safety validation */
   estimatedInputTokens?: number;
+  /** Optional Cloudflare Turnstile verification token */
+  turnstileToken?: string;
 }
 
 export interface AIResponse {
@@ -485,6 +489,7 @@ export type AIErrorCode =
   | 'OFFLINE'
   | 'UNCONFIGURED'
   | 'AUTH_ERROR'
+  | 'TURNSTILE_REQUIRED'
   | 'RATE_LIMITED'
   | 'QUOTA_EXHAUSTED'
   | 'MODEL_UNAVAILABLE'
@@ -573,13 +578,14 @@ export interface AIProvider {
   getConfig(): Promise<AIConfigSnapshot>;
   saveConfig(input: AISaveConfigInput): Promise<AIConfigSnapshot>;
   clearUserKey(provider: AIProviderType): Promise<AIConfigSnapshot>;
-  fetchCustomModels(input?: { baseUrl?: string; apiKey?: string }): Promise<CustomModelDiscoveryResult>;
+  fetchCustomModels(input?: { baseUrl?: string; apiKey?: string; turnstileToken?: string }): Promise<CustomModelDiscoveryResult>;
   testConnection(input?: {
     provider?: AIProviderType;
     geminiApiKey?: string;
     customBaseUrl?: string;
     customApiKey?: string;
     customModel?: string;
+    turnstileToken?: string;
   }): Promise<AIHealthStatus>;
   getQuotaStatus(): Promise<AIQuotaStatus>;
   classifyCoachTurn?(request: AICoachClassificationRequest): Promise<AICoachClassificationResult>;

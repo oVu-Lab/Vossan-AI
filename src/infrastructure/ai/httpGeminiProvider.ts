@@ -17,6 +17,7 @@ import {
 } from '../../domain/aiContracts';
 import { GEMINI_DECISION_MODEL_CONFIG } from '../../config/aiGovernanceConfig';
 import { APP_CONFIG } from '../../config/appConfig';
+import type { TurnstileTokenProvider } from '../security/turnstileClient';
 
 /**
  * L2 Infrastructure Adapter for Meridian's Server-Side AI Proxy (/api/ai/*).
@@ -25,12 +26,17 @@ import { APP_CONFIG } from '../../config/appConfig';
  * - Client code never imports @google/genai and never calls external AI hosts directly.
  * - API keys are never persisted in localStorage, sessionStorage, IndexedDB, or URLs.
  * - Uses same-origin HttpOnly session cookies + X-Meridian-AI-Request CSRF header.
+ * - Submits Cloudflare Turnstile tokens via `X-Meridian-Turnstile-Token` (and body field)
+ *   for required (`/api/ai/test`) and adaptive-challenged endpoints, retrying at most once
+ *   on `403 TURNSTILE_REQUIRED` with a freshly executed token.
  */
 
 const JSON_HEADERS = {
   'Content-Type': 'application/json',
   'X-Meridian-AI-Request': '1',
 } as const;
+
+const TURNSTILE_HEADER = 'X-Meridian-Turnstile-Token';
 
 function parseRetryAfterHeaderMs(headerVal: string | null): number | undefined {
   if (!headerVal) return undefined;
@@ -70,7 +76,12 @@ async function parseErrorResponse(res: Response, fallbackMessage: string): Promi
   };
   const inferred = inferCodeFromHttpStatus(res.status);
   const code = body.code ?? inferred.code;
-  const retryable = typeof body.retryable === 'boolean' ? body.retryable : inferred.retryable;
+  const retryable =
+    typeof body.retryable === 'boolean'
+      ? body.retryable
+      : code === 'TURNSTILE_REQUIRED'
+        ? true
+        : inferred.retryable;
   const retryAfterMs =
     typeof body.retryAfterMs === 'number'
       ? body.retryAfterMs
@@ -104,6 +115,7 @@ export interface HttpGeminiProviderOptions {
   generateTimeoutMs?: number;
   streamTimeoutMs?: number;
   fetchImpl?: typeof fetch;
+  turnstileTokenProvider?: TurnstileTokenProvider;
 }
 
 function isAbortError(err: unknown): boolean {
@@ -118,16 +130,51 @@ export class HttpGeminiProvider implements AIProvider {
   private readonly generateTimeoutMs: number;
   private readonly streamTimeoutMs: number;
   private readonly fetchImpl: typeof fetch;
+  private readonly turnstileTokenProvider?: TurnstileTokenProvider;
 
   constructor(options: HttpGeminiProviderOptions = {}) {
     this.baseUrl = (options.baseUrl ?? '').replace(/\/+$/, '');
     this.generateTimeoutMs = options.generateTimeoutMs ?? APP_CONFIG.ai.requestTimeoutMs;
     this.streamTimeoutMs = options.streamTimeoutMs ?? 70_000;
     this.fetchImpl = options.fetchImpl ?? ((...args) => fetch(...args));
+    this.turnstileTokenProvider = options.turnstileTokenProvider;
   }
 
   private url(path: string): string {
     return `${this.baseUrl}${path}`;
+  }
+
+  private async resolveTurnstileToken(
+    action: string,
+    explicitToken?: string,
+    forceRefresh = false,
+  ): Promise<string | undefined> {
+    if (!forceRefresh && explicitToken && explicitToken.trim().length > 0) {
+      return explicitToken.trim();
+    }
+    if (!this.turnstileTokenProvider) {
+      return undefined;
+    }
+    try {
+      const token = await this.turnstileTokenProvider({ action, forceRefresh });
+      return token && token.trim().length > 0 ? token.trim() : undefined;
+    } catch (err) {
+      throw new AIError(
+        'TURNSTILE_REQUIRED',
+        err instanceof Error
+          ? err.message
+          : 'Human verification failed. Please retry.',
+        true,
+        undefined,
+        { errorOrigin: 'client' },
+      );
+    }
+  }
+
+  private buildJsonHeaders(turnstileToken?: string): Record<string, string> {
+    return turnstileToken
+      ? { ...JSON_HEADERS, [TURNSTILE_HEADER]: turnstileToken }
+      : { ...JSON_HEADERS };
   }
 
   async getConfig(): Promise<AIConfigSnapshot> {
@@ -167,13 +214,35 @@ export class HttpGeminiProvider implements AIProvider {
     return (await res.json()) as AIConfigSnapshot;
   }
 
-  async fetchCustomModels(input?: { baseUrl?: string; apiKey?: string }): Promise<CustomModelDiscoveryResult> {
-    const res = await this.fetchImpl(this.url('/api/ai/custom/models'), {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: JSON_HEADERS,
-      body: JSON.stringify(input ?? {}),
-    });
+  async fetchCustomModels(input?: {
+    baseUrl?: string;
+    apiKey?: string;
+    turnstileToken?: string;
+  }): Promise<CustomModelDiscoveryResult> {
+    const run = async (token?: string) =>
+      this.fetchImpl(this.url('/api/ai/custom/models'), {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: this.buildJsonHeaders(token),
+        body: JSON.stringify({
+          baseUrl: input?.baseUrl,
+          apiKey: input?.apiKey,
+          ...(token ? { turnstileToken: token } : {}),
+        }),
+      });
+
+    let token = input?.turnstileToken?.trim() || undefined;
+    let res = await run(token);
+    if (!res.ok && res.status === 403 && this.turnstileTokenProvider) {
+      const cloned = res.clone();
+      const errBody = (await cloned.json().catch(() => ({}))) as { code?: string };
+      if (errBody.code === 'TURNSTILE_REQUIRED') {
+        token = await this.resolveTurnstileToken('custom_models', undefined, true);
+        if (token) {
+          res = await run(token);
+        }
+      }
+    }
     if (!res.ok) {
       throw await parseErrorResponse(res, 'Unable to fetch models from custom provider.');
     }
@@ -186,19 +255,67 @@ export class HttpGeminiProvider implements AIProvider {
     customBaseUrl?: string;
     customApiKey?: string;
     customModel?: string;
+    turnstileToken?: string;
   }): Promise<AIHealthStatus> {
-    const res = await this.fetchImpl(this.url('/api/ai/test'), {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: JSON_HEADERS,
-      body: JSON.stringify(input ?? {}),
-    });
+    const payloadBase = {
+      ...(input?.provider ? { provider: input.provider } : {}),
+      ...(input?.geminiApiKey !== undefined ? { geminiApiKey: input.geminiApiKey } : {}),
+      ...(input?.customBaseUrl !== undefined ? { customBaseUrl: input.customBaseUrl } : {}),
+      ...(input?.customApiKey !== undefined ? { customApiKey: input.customApiKey } : {}),
+      ...(input?.customModel !== undefined ? { customModel: input.customModel } : {}),
+    };
+
+    const run = async (token?: string) =>
+      this.fetchImpl(this.url('/api/ai/test'), {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: this.buildJsonHeaders(token),
+        body: JSON.stringify({
+          ...payloadBase,
+          ...(token ? { turnstileToken: token } : {}),
+        }),
+      });
+
+    let token = await this.resolveTurnstileToken('ai_connection_test', input?.turnstileToken, false);
+    let res = await run(token);
+
+    if (!res.ok && res.status === 403 && this.turnstileTokenProvider) {
+      const cloned = res.clone();
+      const errBody = (await cloned.json().catch(() => ({}))) as { code?: string };
+      if (errBody.code === 'TURNSTILE_REQUIRED') {
+        token = await this.resolveTurnstileToken('ai_connection_test', undefined, true);
+        if (token) {
+          res = await run(token);
+        }
+      }
+    }
+
     const body = (await res.json().catch(() => ({}))) as Partial<AIHealthStatus> & {
       code?: AIErrorCode;
       message?: string;
+      retryable?: boolean;
+      requestId?: string;
     };
     if (!res.ok && !('connected' in body)) {
-      throw new AIError(body.code ?? 'AI_ERROR', body.message || 'Unable to test AI connection.', false);
+      const inferred = inferCodeFromHttpStatus(res.status);
+      const code = body.code ?? inferred.code;
+      const retryable =
+        typeof body.retryable === 'boolean'
+          ? body.retryable
+          : code === 'TURNSTILE_REQUIRED'
+            ? true
+            : inferred.retryable;
+      throw new AIError(
+        code,
+        body.message || 'Unable to test AI connection.',
+        retryable,
+        undefined,
+        {
+          upstreamStatus: res.status,
+          errorOrigin: 'meridian_server',
+          requestId: body.requestId,
+        },
+      );
     }
     return {
       provider: body.provider ?? input?.provider ?? 'gemini',
@@ -284,11 +401,18 @@ export class HttpGeminiProvider implements AIProvider {
     const onExternalAbort = () => controller.abort();
     request.signal?.addEventListener('abort', onExternalAbort, { once: true });
 
-    try {
-      const res = await this.fetchImpl(this.url('/api/ai/generate'), {
+    const action =
+      request.capabilityId === 'onboarding_calibration_synthesis' ||
+      request.capabilityId === 'daily_plan_generator' ||
+      request.capabilityId === 'goal_breakdown'
+        ? 'plan_generation'
+        : 'ai_generate';
+
+    const dispatchGenerate = (token?: string) =>
+      this.fetchImpl(this.url('/api/ai/generate'), {
         method: 'POST',
         credentials: 'same-origin',
-        headers: JSON_HEADERS,
+        headers: this.buildJsonHeaders(token),
         signal: controller.signal,
         body: JSON.stringify({
           capabilityId: request.capabilityId,
@@ -303,8 +427,24 @@ export class HttpGeminiProvider implements AIProvider {
           attemptNumber: request.attemptNumber,
           primaryModel: request.primaryModel,
           fallbackReason: request.fallbackReason,
+          ...(token ? { turnstileToken: token } : {}),
         }),
       });
+
+    try {
+      let token = request.turnstileToken?.trim() || undefined;
+      let res = await dispatchGenerate(token);
+
+      if (!res.ok && res.status === 403 && this.turnstileTokenProvider) {
+        const cloned = res.clone();
+        const errBody = (await cloned.json().catch(() => ({}))) as { code?: string };
+        if (errBody.code === 'TURNSTILE_REQUIRED') {
+          token = await this.resolveTurnstileToken(action, undefined, true);
+          if (token) {
+            res = await dispatchGenerate(token);
+          }
+        }
+      }
 
       if (!res.ok) {
         throw await parseErrorResponse(res, 'AI request failed.');
@@ -361,11 +501,14 @@ export class HttpGeminiProvider implements AIProvider {
 
     let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
 
-    try {
-      const res = await this.fetchImpl(this.url('/api/ai/chat/stream'), {
+    const action =
+      request.capabilityId === 'onboarding_calibration_chat' ? 'calibration' : 'ai_stream';
+
+    const dispatchStream = (token?: string) =>
+      this.fetchImpl(this.url('/api/ai/chat/stream'), {
         method: 'POST',
         credentials: 'same-origin',
-        headers: JSON_HEADERS,
+        headers: this.buildJsonHeaders(token),
         signal: controller.signal,
         body: JSON.stringify({
           capabilityId: request.capabilityId,
@@ -374,8 +517,24 @@ export class HttpGeminiProvider implements AIProvider {
           selectedModel: request.selectedModel,
           routedViaFallback: Boolean(request.routedViaFallback),
           estimatedInputTokens: request.estimatedInputTokens,
+          ...(token ? { turnstileToken: token } : {}),
         }),
       });
+
+    try {
+      let token = request.turnstileToken?.trim() || undefined;
+      let res = await dispatchStream(token);
+
+      if (!res.ok && res.status === 403 && this.turnstileTokenProvider) {
+        const cloned = res.clone();
+        const errBody = (await cloned.json().catch(() => ({}))) as { code?: string };
+        if (errBody.code === 'TURNSTILE_REQUIRED') {
+          token = await this.resolveTurnstileToken(action, undefined, true);
+          if (token) {
+            res = await dispatchStream(token);
+          }
+        }
+      }
 
       if (!res.ok) {
         throw await parseErrorResponse(res, 'Unable to start AI coaching stream.');
