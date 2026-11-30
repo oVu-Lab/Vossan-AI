@@ -261,7 +261,6 @@ export class AIService {
   }
 
   async clearUserKey(provider: AIProviderType): Promise<AIConfigSnapshot> {
-    this.assertOnline();
     const snapshot = await this.provider.clearUserKey(provider);
     this.providerHydrated = true;
     await this.localRouter.syncLocalProviderConfig(snapshot);

@@ -162,6 +162,27 @@ describe('Meridian Security Policy & Controls — Unit & Regression Tests', () =
       ).reason,
       'hostname_mismatch',
     );
+    const missingHostFetch: typeof fetch = async () =>
+      new Response(
+        JSON.stringify({
+          success: true,
+          challenge_ts: '2026-11-28T19:58:00.000Z',
+          action: 'ai_connection_test',
+        }),
+        { status: 200 },
+      );
+    assert.equal(
+      (
+        await verifyTurnstileToken({
+          token: 'ts-tok-2b',
+          secretKey: 'ts-key',
+          expectedHostname: 'meridian.example',
+          nowMs,
+          fetchImpl: missingHostFetch,
+        })
+      ).reason,
+      'hostname_mismatch',
+    );
     assert.equal(
       (
         await verifyTurnstileToken({

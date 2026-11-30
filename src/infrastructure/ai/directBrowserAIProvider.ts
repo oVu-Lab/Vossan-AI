@@ -334,10 +334,17 @@ export class DirectBrowserAIProvider implements AIProvider {
     };
   }
 
-  private pickTestGeminiModelId(): string {
+  private pickTestGeminiModelCandidates(): string[] {
     const pool = resolveGeminiModelPoolRuntime({});
-    const lite = pool.find((m) => m.enabled && m.modelClass === 'flash_lite');
-    return lite?.id ?? pool.find((m) => m.enabled)?.id ?? 'gemini-3.5-flash-lite';
+    const enabled = pool.filter((m) => m.enabled);
+    const lite = enabled.filter((m) => m.modelClass === 'flash_lite').map((m) => m.id);
+    const flash = enabled.filter((m) => m.modelClass !== 'flash_lite').map((m) => m.id);
+    const ordered = Array.from(new Set([...lite, ...flash]));
+    return ordered.length > 0 ? ordered.slice(0, 3) : ['gemini-3.5-flash-lite'];
+  }
+
+  private pickTestGeminiModelId(): string {
+    return this.pickTestGeminiModelCandidates()[0];
   }
 
   async getConfig(): Promise<AIConfigSnapshot> {
@@ -565,47 +572,76 @@ export class DirectBrowserAIProvider implements AIProvider {
       };
     }
 
-    const modelId = this.pickTestGeminiModelId();
+    const candidateModels = this.pickTestGeminiModelCandidates();
     const start = Date.now();
-    try {
-      const response = await this.executeGeminiGenerate(
-        {
-          capabilityId: 'short_summary',
-          systemInstruction: '',
-          prompt: 'Respond with the single word: ready',
-          selectedModel: modelId,
-        },
-        apiKey,
-        AI_GOVERNANCE_CONFIG.geminiTimeouts.testConnectionTimeoutMs,
-      );
-      const hasText = Boolean(response.text.trim());
-      if (hasText) {
-        cfg.provider = 'gemini';
-        cfg.geminiApiKey = apiKey;
-        this.writeLocalConfig(cfg);
+    let lastError: AIError | null = null;
+    let lastModelId = candidateModels[0];
+
+    for (const modelId of candidateModels) {
+      lastModelId = modelId;
+      try {
+        const response = await this.executeGeminiGenerate(
+          {
+            capabilityId: 'short_summary',
+            systemInstruction: '',
+            prompt: 'Respond with the single word: ready',
+            selectedModel: modelId,
+          },
+          apiKey,
+          AI_GOVERNANCE_CONFIG.geminiTimeouts.testConnectionTimeoutMs,
+        );
+        const hasText = Boolean(response.text.trim());
+        if (hasText) {
+          cfg.provider = 'gemini';
+          cfg.geminiApiKey = apiKey;
+          this.writeLocalConfig(cfg);
+          return {
+            provider: 'gemini',
+            configured: true,
+            connected: true,
+            status: 'connected',
+            model: response.model,
+            latencyMs: Date.now() - start,
+            message: 'Connected directly to Google Gemini from your browser.',
+          };
+        }
+        lastError = new AIError(
+          'INVALID_RESPONSE',
+          'Google Gemini returned an empty response. Please try testing again.',
+          true,
+          undefined,
+          { errorOrigin: 'gemini_upstream' },
+        );
+      } catch (err) {
+        const norm = normalizeDirectProviderError(err, 'gemini', [apiKey]);
+        lastError = norm;
+        const fallbackEligible =
+          norm.code === 'MODEL_UNAVAILABLE' ||
+          norm.code === 'SERVICE_UNAVAILABLE' ||
+          norm.code === 'TIMEOUT' ||
+          norm.code === 'RATE_LIMITED';
+        if (!fallbackEligible) {
+          return {
+            provider: 'gemini',
+            configured: true,
+            connected: false,
+            status: norm.code.toLowerCase(),
+            model: modelId,
+            message: norm.message,
+          };
+        }
       }
-      return {
-        provider: 'gemini',
-        configured: true,
-        connected: hasText,
-        status: hasText ? 'connected' : 'invalid_response',
-        model: response.model,
-        latencyMs: Date.now() - start,
-        message: hasText
-          ? 'Connected directly to Google Gemini from your browser.'
-          : 'Google Gemini returned an empty response. Please try testing again.',
-      };
-    } catch (err) {
-      const norm = normalizeDirectProviderError(err, 'gemini', [apiKey]);
-      return {
-        provider: 'gemini',
-        configured: true,
-        connected: false,
-        status: norm.code.toLowerCase(),
-        model: modelId,
-        message: norm.message,
-      };
     }
+
+    return {
+      provider: 'gemini',
+      configured: true,
+      connected: false,
+      status: lastError ? lastError.code.toLowerCase() : 'invalid_response',
+      model: lastModelId,
+      message:
+        lastError?.message ?? 'Google Gemini returned an empty response. Please try testing again.',
+    };
   }
 
   async getQuotaStatus(): Promise<AIQuotaStatus> {

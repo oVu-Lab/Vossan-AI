@@ -101,7 +101,13 @@ function selectEdgeRateLimiter(
   env: MeridianWorkerEnv,
   category: EndpointCategory,
 ): WorkersRateLimitBinding | undefined {
-  if (category === 'ai_connection_test' || category === 'custom_models' || category === 'unknown_api_route') {
+  if (
+    category === 'ai_connection_test' ||
+    category === 'custom_models' ||
+    category === 'unknown_api_route' ||
+    category === 'auth_action' ||
+    category === 'account_lifecycle'
+  ) {
     return env.EDGE_AUTH_TEST_RATE_LIMITER ?? env.EDGE_API_RATE_LIMITER;
   }
   if (

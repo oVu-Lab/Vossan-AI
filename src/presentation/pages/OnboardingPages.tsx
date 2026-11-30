@@ -307,19 +307,26 @@ export const OnboardingPage: React.FC = () => {
 
       if (existing && existing.stage !== 'complete') {
         const restoredStage = existing.stage === 'initializing' ? 'review' : existing.stage;
+        const draft = parseDraftPlan(existing.draftResultJson);
+        const safeStage = restoredStage === 'review' && !draft ? 'conversation' : restoredStage;
         const restored: CalibrationSessionState = {
           ...existing,
-          stage: restoredStage,
+          stage: safeStage,
         };
         setSession(restored);
         setNameInput(restored.displayName);
         setToneInput(restored.coachingTone);
-        const draft = parseDraftPlan(restored.draftResultJson);
         if (draft) {
           setReviewPlan(draft);
         }
-        if (restored.lastError) {
-          if (restoredStage === 'review') {
+        if (restoredStage === 'review' && !draft) {
+          setConversationError(
+            restored.lastError ||
+              'Your draft workspace plan could not be restored. Your calibration conversation is preserved—click Review Proposed Workspace to regenerate it.',
+          );
+          setRetryAction('synthesis');
+        } else if (restored.lastError) {
+          if (safeStage === 'review') {
             setReviewError(restored.lastError);
           } else {
             setConversationError(restored.lastError);

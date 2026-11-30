@@ -139,8 +139,8 @@ export async function verifyTurnstileToken(
       return { ok: false, reason: 'siteverify_rejected', errorCodes: codes };
     }
 
-    if (params.expectedHostname && data.hostname) {
-      if (data.hostname.toLowerCase() !== params.expectedHostname.toLowerCase()) {
+    if (params.expectedHostname) {
+      if (!data.hostname || data.hostname.toLowerCase() !== params.expectedHostname.toLowerCase()) {
         return {
           ok: false,
           reason: 'hostname_mismatch',

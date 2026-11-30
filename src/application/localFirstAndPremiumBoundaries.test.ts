@@ -192,6 +192,43 @@ describe('Meridian Phase 2 — Free Local-First & Direct Browser AI Provider Ver
     );
     assert.equal(calledUrls.length, 1);
   });
+
+  it('4. DirectBrowserAIProvider.testConnection falls back across enabled Gemini models on 503/404 and stops immediately on 401 auth errors', async () => {
+    const attemptedModels: string[] = [];
+    const fallbackFetch: typeof fetch = async (input) => {
+      const url = String(input);
+      const match = /\/models\/([^:]+):generateContent/.exec(url);
+      if (match) attemptedModels.push(decodeURIComponent(match[1]));
+      if (attemptedModels.length === 1) {
+        return new Response(JSON.stringify({ error: { message: 'Service unavailable' } }), { status: 503 });
+      }
+      return new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: 'ready' }] } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    };
+
+    const storage = createMockLocalStorage();
+    const provider = new DirectBrowserAIProvider({ storage, fetchImpl: fallbackFetch });
+    const res = await provider.testConnection({ provider: 'gemini', geminiApiKey: SYNTHETIC_GEMINI_KEY });
+    assert.equal(res.connected, true);
+    assert.equal(attemptedModels.length, 2);
+    assert.notEqual(attemptedModels[0], attemptedModels[1]);
+
+    // Auth failure (401) must NEVER retry secondary models
+    const authAttempts: string[] = [];
+    const authFailFetch: typeof fetch = async (input) => {
+      authAttempts.push(String(input));
+      return new Response(JSON.stringify({ error: { message: 'API_KEY_INVALID' } }), { status: 401 });
+    };
+    const authProvider = new DirectBrowserAIProvider({ storage: createMockLocalStorage(), fetchImpl: authFailFetch });
+    const authRes = await authProvider.testConnection({ provider: 'gemini', geminiApiKey: SYNTHETIC_GEMINI_KEY });
+    assert.equal(authRes.connected, false);
+    assert.equal(authRes.status, 'auth_error');
+    assert.equal(authAttempts.length, 1);
+  });
 });
 
 describe('Meridian Phase 2 — Independent Premium Cloud Capability Boundaries', () => {
