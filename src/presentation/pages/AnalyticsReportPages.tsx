@@ -480,7 +480,7 @@ export const WeeklyReportPage: React.FC = () => {
       const { data: review } = await services.aiService.generateStructured({
         capabilityId: 'weekly_progress_review',
         systemInstruction: [
-          'You are Meridian, a calm, grounded personal development reviewer.',
+          'You are Vossan AI, a calm, grounded personal development reviewer.',
           `Coaching tone: ${data.preferences.coachingTone}.`,
           'Clearly ground every insight strictly in the user-supplied Recorded Facts. Never invent metrics, workouts, or habits that are not present.',
           'Return JSON strictly matching the schema with concise, practical bullet points.',

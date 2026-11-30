@@ -331,7 +331,7 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
         }
       } catch (err) {
         if (active) {
-          setError(err instanceof Error ? err.message : 'Unable to open local Meridian storage.');
+          setError(err instanceof Error ? err.message : 'Unable to open local Vossan AI storage.');
         }
       } finally {
         if (active) setLoading(false);
@@ -892,7 +892,7 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
       if (result.applied) {
         playInterfaceSound('complete');
         pushToast({
-          title: 'Meridian Workspace Initialized',
+          title: 'Vossan AI Workspace Initialized',
           description: 'Your calibrated goals, habits, and daily anchors are ready.',
           tone: 'celebration',
         });

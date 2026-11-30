@@ -360,7 +360,7 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
         {displayedMessages.length === 0 && !isBusy && !error && (
           <div className="p-5 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-center space-y-2">
             <p className="text-sm text-[var(--ink-secondary)]">
-              Ready to begin your personal calibration with Meridian AI Coach.
+              Ready to begin your personal calibration with Vossan AI Coach.
             </p>
             {onRetry && (
               <Button size="sm" variant="secondary" onClick={onRetry}>
@@ -391,7 +391,7 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
               >
                 <div className="flex items-center justify-between gap-3">
                   <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-                    {isAssistant ? 'Meridian AI Coach' : session.displayName || 'You'}
+                    {isAssistant ? 'Vossan AI Coach' : session.displayName || 'You'}
                   </span>
                   {!isAssistant && !isBusy && !isEditing && (
                     <button
@@ -474,7 +474,7 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                    Meridian AI Coach
+                    Vossan AI Coach
                   </span>
                   <span aria-hidden="true" className="text-[10px] text-[var(--ink-muted)]">
                     ·
@@ -553,7 +553,7 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
               Enough context gathered for your starter workspace
             </p>
             <p className="text-xs text-[var(--ink-secondary)]">
-              Review and edit every proposed goal, habit, and plan before Meridian creates anything.
+              Review and edit every proposed goal, habit, and plan before Vossan AI creates anything.
             </p>
           </div>
           <Button
@@ -573,7 +573,7 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
         <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-end">
           <div className="flex-1">
             <label htmlFor="calibration-reply-input" className="sr-only">
-              Your response to Meridian AI Coach
+              Your response to Vossan AI Coach
             </label>
             <textarea
               ref={inputRef}

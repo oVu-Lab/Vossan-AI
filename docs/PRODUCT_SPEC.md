@@ -1,7 +1,7 @@
-# Meridian Product Specification
+# Vossan AI Product Specification
 
 ## Mission
-Meridian helps people turn everyday intentions into sustainable habits, clear plans, and measurable long-term growth—without paywalls, manipulative engagement loops, or invasive data collection.
+Vossan AI helps people turn everyday intentions into sustainable habits, clear plans, and measurable long-term growth—without paywalls, manipulative engagement loops, or invasive data collection.
 
 ## Core Principles
 1. **Free to Use**: All 30 screens, local tools, and analytics are accessible with zero paywalls.

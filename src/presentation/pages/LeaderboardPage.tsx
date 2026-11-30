@@ -45,7 +45,7 @@ export const LeaderboardPage: React.FC = () => {
         />
         <ChamferPanel chamfer="lg" className="p-6 space-y-3">
           <p className="text-sm text-[var(--ink-secondary)]">
-            Meridian is currently in Free Local-First Mode. Enable Premium Mode (free during preview) from your Profile page to participate in the verified XP Leaderboard.
+            Vossan AI is currently in Free Local-First Mode. Enable Premium Mode (free during preview) from your Profile page to participate in the verified XP Leaderboard.
           </p>
           <Link to="/profile">
             <Button>Go to Profile</Button>
@@ -67,7 +67,7 @@ export const LeaderboardPage: React.FC = () => {
         {!account ? (
           <ChamferPanel chamfer="lg" className="p-6 space-y-3">
             <p className="text-sm text-[var(--ink-secondary)]">
-              Sign in to a Meridian cloud account in your Profile and sync your committed XP ledger to appear on and view the cross-device Leaderboard.
+              Sign in to a Vossan AI cloud account in your Profile and sync your committed XP ledger to appear on and view the cross-device Leaderboard.
             </p>
             <Link to="/profile">
               <Button>Sign In on Profile</Button>

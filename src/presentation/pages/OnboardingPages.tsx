@@ -117,16 +117,16 @@ export const WelcomePage: React.FC = () => {
                 Your Own AI Key
               </p>
               <p className="text-xs text-[var(--ink-secondary)] mt-1.5 leading-relaxed">
-                Store your Google Gemini or Custom Provider key locally on this device—sent directly to your provider, never uploaded to Meridian servers.
+                Store your Google Gemini or Custom Provider key locally on this device—sent directly to your provider, never uploaded to Vossan AI servers.
               </p>
             </div>
           </div>
         </div>
 
-        {/* Meridian Hex-Core Alignment Schematic */}
+        {/* Vossan AI Hex-Core Alignment Schematic */}
         <div className="lg:col-span-5">
           <ChamferPanel chamfer="lg" brackets accentTop className="p-6 sm:p-8">
-            <svg viewBox="0 0 320 320" className="w-full h-auto" aria-label="Meridian daily alignment schematic">
+            <svg viewBox="0 0 320 320" className="w-full h-auto" aria-label="Vossan AI daily alignment schematic">
               <defs>
                 <linearGradient id="meridianCoreArc" x1="0%" y1="0%" x2="100%" y2="100%">
                   <stop offset="0%" stopColor="var(--accent-primary)" />
@@ -442,7 +442,7 @@ export const OnboardingPage: React.FC = () => {
       <div className="relative min-h-screen bg-[var(--surface-canvas)] text-[var(--ink-primary)] flex items-center justify-center p-6">
         <AmbientCommandBackdrop />
         <p className="relative z-10 font-mono text-xs uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-          Loading Meridian Calibration...
+          Loading Vossan AI Calibration...
         </p>
       </div>
     );
@@ -922,12 +922,12 @@ export const OnboardingPage: React.FC = () => {
                 Let&apos;s set up your personal coach
               </h1>
               <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-                Start with two essentials—your Meridian AI Coach will learn everything else through a short guided conversation.
+                Start with two essentials—your Vossan AI Coach will learn everything else through a short guided conversation.
               </p>
             </div>
 
             <Input
-              label="What should Meridian call you?"
+              label="What should Vossan AI call you?"
               placeholder="e.g., Maya"
               value={nameInput}
               onChange={(e) => setNameInput(e.target.value)}
@@ -1006,7 +1006,7 @@ export const OnboardingPage: React.FC = () => {
                 Connect Google Gemini
               </h1>
               <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
-                Meridian stores your Gemini API key locally on this device and sends requests directly to Google Gemini to power your Personal Calibration and AI Coach.
+                Vossan AI stores your Gemini API key locally on this device and sends requests directly to Google Gemini to power your Personal Calibration and AI Coach.
               </p>
             </div>
 
@@ -1134,7 +1134,7 @@ export const AISetupPage: React.FC = () => {
         </div>
         <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
           Free local-first API keys are stored locally in this browser on your device and sent directly to your chosen
-          provider — never uploaded to Meridian servers or included in JSON data exports. Browser-local storage is
+          provider — never uploaded to Vossan AI servers or included in JSON data exports. Browser-local storage is
           accessible to this browser environment and is not equivalent to a hardware enclave or server-side secret vault.
         </p>
         <div className="flex items-center gap-2 text-xs text-[var(--ink-muted)] pt-1">

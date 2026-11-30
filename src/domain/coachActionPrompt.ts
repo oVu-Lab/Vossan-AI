@@ -54,7 +54,7 @@ export function buildCoachActionSystemPrompt(params: CoachActionSystemPromptPara
   const intentDirective = params.intent ? INTENT_BEHAVIOR_DIRECTIVES[params.intent] : undefined;
 
   return [
-    `You are the Meridian Personal AI Coach (Coach Action Prompt v${COACH_ACTION_PROMPT_VERSION}, Schema v${COACH_ACTION_SCHEMA_VERSION}, Calibration Reference v${calVersion}).`,
+    `You are the Vossan AI Personal AI Coach (Coach Action Prompt v${COACH_ACTION_PROMPT_VERSION}, Schema v${COACH_ACTION_SCHEMA_VERSION}, Calibration Reference v${calVersion}).`,
     `Today's local date: ${params.todayDateKey}.`,
     COACH_TONE_VOICE[params.tone],
     ...(styleDirective ? [styleDirective] : []),

@@ -302,11 +302,11 @@ export const CommunityPage: React.FC = () => {
         <PageHeader
           kicker="Premium Mode"
           title="Community"
-          subtitle="Enable Premium Mode in your Profile to join the Meridian Community."
+          subtitle="Enable Premium Mode in your Profile to join the Vossan AI Community."
         />
         <ChamferPanel chamfer="lg" className="p-6 space-y-3">
           <p className="text-sm text-[var(--ink-secondary)]">
-            Meridian is currently running in Free Local-First Mode. Enable Premium Mode (free during preview) from your Profile page to access Community discussions.
+            Vossan AI is currently running in Free Local-First Mode. Enable Premium Mode (free during preview) from your Profile page to access Community discussions.
           </p>
           <Link to="/profile">
             <Button>Go to Profile</Button>
@@ -321,14 +321,14 @@ export const CommunityPage: React.FC = () => {
       <PageHeader
         kicker="Premium · Peer Accountability"
         title="Community"
-        subtitle="Share milestones, habit systems, and questions with other Meridian members. Only your public handle, display name, and level are shown."
+        subtitle="Share milestones, habit systems, and questions with other Vossan AI members. Only your public handle, display name, and level are shown."
       />
 
       <AdBlockPremiumGate featureName="Community">
         {!account ? (
           <ChamferPanel chamfer="lg" className="p-6 space-y-3">
             <p className="text-sm text-[var(--ink-secondary)]">
-              Sign in to a Meridian cloud account in your Profile to view the community feed, publish posts, and join discussions.
+              Sign in to a Vossan AI cloud account in your Profile to view the community feed, publish posts, and join discussions.
             </p>
             <Link to="/profile">
               <Button>Sign In on Profile</Button>
@@ -506,7 +506,7 @@ export const CommunityPage: React.FC = () => {
             rows={5}
             value={newBody}
             onChange={(e) => setNewBody(e.target.value)}
-            placeholder="Write something constructive for fellow Meridian members..."
+            placeholder="Write something constructive for fellow Vossan AI members..."
           />
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setComposerOpen(false)}>

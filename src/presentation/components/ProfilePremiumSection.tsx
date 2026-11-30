@@ -93,7 +93,7 @@ export const ProfilePremiumSection: React.FC = () => {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `meridian-account-${payload.account.handle}.json`;
+      a.download = `vossan-account-${payload.account.handle}.json`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -169,7 +169,7 @@ export const ProfilePremiumSection: React.FC = () => {
             <p className="text-sm text-[var(--ink-secondary)] leading-relaxed max-w-2xl">
               {localState.premiumModeEnabled
                 ? 'Multi-Device Sync, Leaderboard, and Community are unlocked free during the preview period. Cloud sync stays off until you explicitly turn it on.'
-                : 'Meridian is running privately on this device with zero cloud sync and zero ads. Turn on Premium Mode anytime for free during the preview period.'}
+                : 'Vossan AI is running privately on this device with zero cloud sync and zero ads. Turn on Premium Mode anytime for free during the preview period.'}
             </p>
           </div>
 
@@ -222,7 +222,7 @@ export const ProfilePremiumSection: React.FC = () => {
           {/* Account Authentication Card */}
           <ChamferPanel chamfer="lg" className="p-6 space-y-4">
             <SectionHeader
-              title="Meridian Account"
+              title="Vossan AI Account"
               subtitle="Optional cloud account for Multi-Device Sync, Leaderboard, and Community. Your local workspace works without an account."
             />
 
@@ -424,7 +424,7 @@ export const ProfilePremiumSection: React.FC = () => {
 
             {adClassification?.isAdBlockerDetected && (
               <div className="flex items-center justify-between gap-3 pt-2 border-t border-[var(--border-subtle)] text-xs text-[var(--state-warning)]">
-                <span>An ad blocker was detected. Allow ads on Meridian to unlock Leaderboard and Community.</span>
+                <span>An ad blocker was detected. Allow ads on Vossan AI to unlock Leaderboard and Community.</span>
                 <Button size="sm" variant="secondary" onClick={() => void recheckAds()} disabled={adChecking}>
                   {adChecking ? 'Checking...' : 'Recheck'}
                 </Button>
@@ -575,7 +575,7 @@ export const ProfilePremiumSection: React.FC = () => {
       <Dialog
         open={confirmDeleteOpen}
         onClose={() => setConfirmDeleteOpen(false)}
-        title="Delete Meridian Cloud Account?"
+        title="Delete Vossan AI Cloud Account?"
         description="This signs out all devices and permanently deletes your synced cloud records, leaderboard entries, and community posts/comments. Local data on this device will not be deleted."
         maxWidthClass="max-w-md"
       >

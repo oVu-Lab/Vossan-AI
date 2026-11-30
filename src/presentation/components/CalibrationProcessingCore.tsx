@@ -461,7 +461,7 @@ export const CalibrationProcessingCore: React.FC<CalibrationProcessingCoreProps>
           <div className="flex items-center justify-between gap-2 min-w-0">
             <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 overflow-hidden">
               <span className="font-mono text-[10px] uppercase tracking-[0.12em] sm:tracking-[0.14em] font-semibold text-[#0369A1] dark:text-[#67E8F9] truncate">
-                Meridian AI Coach
+                Vossan AI Coach
               </span>
               <span aria-hidden="true" className="hidden sm:inline text-[10px] text-[var(--ink-muted)] shrink-0">
                 ·

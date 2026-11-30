@@ -99,7 +99,7 @@ function getRewardExplanation(entry: XPRewardRecord): string {
     return `This reward is provisional for Day ${entry.sessionDayId}. It will be validated and committed permanently when the day closes. Uncompleting or deleting the underlying item before settlement reverses this pending XP.`;
   }
   if (entry.status === 'committed') {
-    return `This reward was permanently committed on ${formatShortTimestamp(entry.committedAt ?? entry.updatedAt)}. Committed XP is immutable and permanently counts toward your Meridian level and unlocks.`;
+    return `This reward was permanently committed on ${formatShortTimestamp(entry.committedAt ?? entry.updatedAt)}. Committed XP is immutable and permanently counts toward your Vossan AI level and unlocks.`;
   }
   return `This reward was reversed on ${formatShortTimestamp(entry.reversedAt ?? entry.updatedAt)} before commitment because the underlying item was uncompleted, reduced below target, removed, or no longer valid when Day ${entry.sessionDayId} settled.`;
 }

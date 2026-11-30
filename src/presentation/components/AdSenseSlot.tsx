@@ -115,7 +115,7 @@ export const AdSenseSlot: React.FC<{
                 Reserved Ad Space · Free Premium Preview
               </p>
               <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-                Light, non-intrusive ads keep Meridian Premium features free during the preview period.
+                Light, non-intrusive ads keep Vossan AI Premium features free during the preview period.
               </p>
             </div>
           </div>
@@ -148,7 +148,7 @@ export const AdSenseSlot: React.FC<{
       {slotState === 'ad_blocked' && (
         <div className="chamfer-sm border border-[var(--state-warning)]/60 bg-[var(--surface-canvas)] px-4 py-3 flex items-center gap-2.5 text-xs text-[var(--ink-secondary)]">
           <AlertTriangle className="w-4 h-4 text-[var(--state-warning)] shrink-0" />
-          <span>An ad blocker is preventing ads from loading. Allow ads on Meridian to support Free Premium Mode.</span>
+          <span>An ad blocker is preventing ads from loading. Allow ads on Vossan AI to support Free Premium Mode.</span>
         </div>
       )}
 
@@ -199,18 +199,18 @@ export const AdBlockPremiumGate: React.FC<{
           </h2>
           <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
             {adClassification?.message ??
-              'An ad blocker is preventing ads from loading on Meridian.'}
+              'An ad blocker is preventing ads from loading on Vossan AI.'}
           </p>
         </div>
       </div>
 
       <div className="chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-4 space-y-2 text-xs text-[var(--ink-secondary)]">
         <p className="font-mono uppercase tracking-[0.12em] text-[var(--ink-primary)]">
-          How to allow ads on Meridian
+          How to allow ads on Vossan AI
         </p>
         <ol className="list-decimal pl-5 space-y-1.5 leading-relaxed">
           <li>Open your browser&apos;s ad blocker or content-blocking extension menu.</li>
-          <li>Choose <strong>Pause on this site</strong> or add Meridian to your allowlist.</li>
+          <li>Choose <strong>Pause on this site</strong> or add Vossan AI to your allowlist.</li>
           <li>Click <strong>Recheck Ad Availability</strong> below to continue using {featureName}.</li>
         </ol>
         <p className="text-[var(--ink-muted)] pt-1">

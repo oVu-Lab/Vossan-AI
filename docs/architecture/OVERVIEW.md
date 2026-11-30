@@ -1,6 +1,6 @@
 # Architecture Overview
 
-Meridian follows a strict five-layer Clean / Hexagonal architecture governed by a Dependency Structure Matrix (DSM) and enforced automatically via `npm run test:architecture`.
+Vossan AI follows a strict five-layer Clean / Hexagonal architecture governed by a Dependency Structure Matrix (DSM) and enforced automatically via `npm run test:architecture`.
 
 ## Runtime Topology
 - **Client SPA + PWA (`src/`)**: React 19 + TypeScript + Tailwind CSS v4 + Vite + Dexie IndexedDB + `vite-plugin-pwa` Workbox service worker.

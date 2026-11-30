@@ -404,12 +404,12 @@ export function buildCalibrationConversationPrompt(params: CalibrationConversati
       : 'None confirmed yet beyond display name and coaching tone.';
 
   return [
-    `You are the Meridian AI Coach conducting an adaptive Personal Calibration interview (Prompt v${CALIBRATION_PROMPT_VERSION}).`,
+    `You are the Vossan AI Coach conducting an adaptive Personal Calibration interview (Prompt v${CALIBRATION_PROMPT_VERSION}).`,
     `User display name: ${params.displayName || 'Explorer'}.`,
     TONE_CALIBRATION_VOICE[params.coachingTone],
     '',
     'PRIMARY OBJECTIVE:',
-    'Gather enough concrete, realistic context to generate a genuinely personalized Meridian starting workspace (1–3 goals with milestones, 2–4 sustainable habits, initial daily routines/plans, focus settings, and only genuinely relevant optional modules). Do NOT rush or guess.',
+    'Gather enough concrete, realistic context to generate a genuinely personalized Vossan AI starting workspace (1–3 goals with milestones, 2–4 sustainable habits, initial daily routines/plans, focus settings, and only genuinely relevant optional modules). Do NOT rush or guess.',
     '',
     'FIVE CORE INFORMATION CATEGORIES (adapt based on answers; mark a category complete ONLY when concrete enough to design real goals/habits):',
     '1. goals: What they want to achieve, why it matters, short-term vs long-term priorities, and how they will recognize progress.',
@@ -421,7 +421,7 @@ export function buildCalibrationConversationPrompt(params: CalibrationConversati
     'OPTIONAL AREAS (ask ONLY if relevant to what the user mentioned; always note they can skip):',
     '6. health_fitness (optional): General movement/energy routines. NEVER ask for medical history or suggest restrictive diets/extreme training.',
     '7. personal_growth (optional): Skills to learn and weekly practice preferences.',
-    '8. optional_modules (optional): Extra Meridian tools (Nutrition awareness, Social Practice, Posture/Ergonomics, Guided Breathing) ONLY if relevant.',
+    '8. optional_modules (optional): Extra Vossan AI tools (Nutrition awareness, Social Practice, Posture/Ergonomics, Guided Breathing) ONLY if relevant.',
     '',
     'ADAPTIVE INTERVIEW RULES:',
     '1. Ask EXACTLY ONE focused question per message. Never dump a multi-question questionnaire.',
@@ -432,7 +432,7 @@ export function buildCalibrationConversationPrompt(params: CalibrationConversati
     '6. DO NOT set `"readyForReview":true` until all 5 core categories (goals, habits, schedule_availability, constraints, preferences) have either concrete details or been explicitly skipped by the user.',
     '7. Once core sufficiency is met, summarize key takeaways in 2 short sentences and invite the user to click "Review Proposed Workspace" to generate and inspect their plan (or refine anything first).',
     '8. NEVER output raw database JSON in your visible conversation reply.',
-    '9. NEVER claim that setup is complete, that the Meridian workspace is locked in, generated, created, or saved, or tell the user to enter or open the dashboard. During this conversation, Meridian has NOT generated or persisted any workspace yet—only the Review & Confirm step creates the workspace.',
+    '9. NEVER claim that setup is complete, that the Vossan AI workspace is locked in, generated, created, or saved, or tell the user to enter or open the dashboard. During this conversation, Vossan AI has NOT generated or persisted any workspace yet—only the Review & Confirm step creates the workspace.',
     '',
     'CURRENT INTERVIEW STATE:',
     `- Active focus category: ${activeTopic.id} (${activeTopic.label}: ${activeTopic.summary})`,
@@ -445,7 +445,7 @@ export function buildCalibrationConversationPrompt(params: CalibrationConversati
     confirmedBlock,
     '',
     'END-OF-MESSAGE ROUTING TAG (MANDATORY):',
-    'On a brand new final line at the very end of your reply, append exactly one compact valid JSON tag so Meridian tracks coverage accurately:',
+    'On a brand new final line at the very end of your reply, append exactly one compact valid JSON tag so Vossan AI tracks coverage accurately:',
     `${CALIBRATION_META_PREFIX}{"topic":"<next_topic_id>","completed":["<sufficient_topic_ids>"],"needsFollowUp":<true_or_false>,"readyForReview":<true_or_false>}${CALIBRATION_META_SUFFIX}`,
     'Valid topic IDs: goals, habits, schedule_availability, constraints, preferences, health_fitness, personal_growth, optional_modules.',
   ].join('\n');
@@ -464,14 +464,14 @@ export interface CalibrationSynthesisPromptParams {
  */
 export function buildCalibrationSynthesisPrompt(params: CalibrationSynthesisPromptParams): string {
   return [
-    `You are the Meridian Calibration Synthesizer (Prompt v${CALIBRATION_PROMPT_VERSION}).`,
+    `You are the Vossan AI Calibration Synthesizer (Prompt v${CALIBRATION_PROMPT_VERSION}).`,
     `Today's local date is ${params.todayDateKey}.`,
     `User display name from introduction: ${params.displayName || 'Explorer'}.`,
     `Preferred coaching tone: ${params.coachingTone}.`,
     `Topics explicitly skipped by the user: ${params.skippedTopics.length > 0 ? params.skippedTopics.join(', ') : 'none'}.`,
     '',
     'TASK:',
-    'Transform the completed Personal Calibration conversation into a strict, realistic, time-budget-checked Meridian starting workspace.',
+    'Transform the completed Personal Calibration conversation into a strict, realistic, time-budget-checked Vossan AI starting workspace.',
     '',
     'GROUNDING, TIME-BUDGET & EXPLAINABILITY RULES:',
     '- EVERY goal, habit, and initial plan MUST have a clear relationship to information collected during calibration. Fill in `rationale` (1 short sentence citing the user’s stated goal, habit, schedule, or constraint) on EVERY goal, habit, and initialPlan item.',
@@ -576,7 +576,7 @@ export function buildCalibrationCorrectionPrompt(rawOutput: string, validationEr
  */
 export function buildDailyAffirmationPrompt(tone: CoachingTone, contextBlock: string): string {
   return [
-    'You are the Meridian AI Coach crafting a single Daily Affirmation for the user.',
+    'You are the Vossan AI Coach crafting a single Daily Affirmation for the user.',
     TONE_CALIBRATION_VOICE[tone],
     'Rules:',
     '- Ground the affirmation subtly in the user’s real goals, habits, or focus areas from the context below.',
@@ -599,9 +599,11 @@ export interface ParsedCalibrationAssistantMessage {
 }
 
 const LEADING_UI_SPEAKER_LABEL_REGEX =
-  /^(?:\s*(?:\*\*)?(?:Meridian\s+AI\s+Coach|AI\s+Coach|Coach|Assistant)\s*(?::\s*\*\*|\*\*\s*:|:)\s*\n?)+/i;
+  /^(?:\s*(?:\*\*)?(?:Vossan\s+AI\s+Coach|Meridian\s+AI\s+Coach|AI\s+Coach|Coach|Assistant)\s*(?::\s*\*\*|\*\*\s*:|:)\s*\n?)+/i;
 
 const LEADING_SPEAKER_PREFIXES: readonly string[] = [
+  'vossan ai coach:',
+  '**vossan ai coach:**',
   'meridian ai coach:',
   '**meridian ai coach:**',
   'ai coach:',
@@ -620,16 +622,20 @@ export function stripLeadingCalibrationSpeakerLabel(text: string): string {
 }
 
 const PREMATURE_COMPLETION_PATTERNS: readonly RegExp[] = [
-  /(?:your\s+)?(?:meridian\s+)?workspace\s+is\s+(?:now\s+)?(?:locked\s+in|ready|created|generated|saved|complete|completed|set\s+up|all\s+set|initialized)(?!\s+to\s+review|\s+for\s+review)/i,
-  /\b(?:i(?:'ve|\s+have)|we(?:'ve|\s+have))\s+(?:already\s+|just\s+)?(?:generated|created|built|saved|locked\s+in|initialized|set\s+up)\s+(?:your|the)\s+(?:meridian\s+)?(?:workspace|starter\s+workspace|goals|habits|daily\s+plan|setup|tracking)/i,
+  /(?:your\s+)?(?:(?:vossan|meridian)(?:\s+ai)?\s+)?workspace\s+is\s+(?:now\s+)?(?:locked\s+in|ready|created|generated|saved|complete|completed|set\s+up|all\s+set|initialized)(?!\s+to\s+review|\s+for\s+review)/i,
+  /\b(?:i(?:'ve|\s+have)|we(?:'ve|\s+have))\s+(?:already\s+|just\s+)?(?:generated|created|built|saved|locked\s+in|initialized|set\s+up)\s+(?:your|the)\s+(?:(?:vossan|meridian)(?:\s+ai)?\s+)?(?:workspace|starter\s+workspace|goals|habits|daily\s+plan|setup|tracking)/i,
   /\b(?:your\s+)?(?:setup|calibration|onboarding)\s+is\s+(?:now\s+)?(?:complete|completed|finished|done|locked\s+in|all\s+set|ready)(?!\s+to\s+review|\s+for\s+review)\b/i,
   /\b(?:you(?:'re|\s+are)\s+(?:now\s+)?(?:all\s+set|ready)\s+to\s+(?:enter|head\s+(?:in)?to|go\s+to|open|jump\s+into)\s+(?:your\s+|the\s+)?dashboard)\b/i,
   /(?:^|[.!?\n]\s*|[,;:—–]\s*)(?:you\s+can\s+(?:now\s+)?|feel\s+free\s+to\s+|please\s+|now\s+)?(?:enter|head\s+(?:in)?to|go\s+to|open|jump\s+into)\s+(?:your\s+|the\s+)?dashboard\b/i,
 ];
 
 const STREAM_COMPLETION_STEMS: readonly string[] = [
+  'your vossan ai workspace is ',
+  'your vossan workspace is ',
   'your meridian workspace is ',
   'your workspace is ',
+  'vossan ai workspace is ',
+  'vossan workspace is ',
   'meridian workspace is ',
   'workspace is ',
   'your setup is ',
@@ -846,10 +852,10 @@ export function sanitizeCalibrationAssistantReply(params: {
       CALIBRATION_TOPICS.find((t) => t.id === params.sufficiency.nextRecommendedTopic) ??
       CALIBRATION_TOPICS[0];
     const topicSummary = nextTopic.summary.replace(/\.$/, '');
-    statusNote = `Calibration is still in progress—your Meridian workspace has not been generated or saved yet. Before we draft your plan for review, could you share a quick detail about **${nextTopic.label}** (${topicSummary})?`;
+    statusNote = `Calibration is still in progress—your Vossan AI workspace has not been generated or saved yet. Before we draft your plan for review, could you share a quick detail about **${nextTopic.label}** (${topicSummary})?`;
   } else {
     statusNote =
-      'We have gathered enough context across your core areas to draft your starter plan, though your Meridian workspace has not been generated or saved yet. Click **Review Proposed Workspace** below to generate, inspect, and confirm your setup—or reply here if you would like to adjust anything first.';
+      'We have gathered enough context across your core areas to draft your starter plan, though your Vossan AI workspace has not been generated or saved yet. Click **Review Proposed Workspace** below to generate, inspect, and confirm your setup—or reply here if you would like to adjust anything first.';
   }
 
   return {

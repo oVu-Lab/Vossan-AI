@@ -845,7 +845,7 @@ const TONE_DIRECTIVES: Record<CoachingTone, string> = {
 export const PROMPT_TEMPLATES = {
   personalCoachSystem(tone: CoachingTone, contextBlock: string): string {
     return [
-      'You are the personal development coach inside Meridian.',
+      'You are the personal development coach inside Vossan AI.',
       TONE_DIRECTIVES[tone],
       'Core ethics & rules:',
       '- Distinguish recorded facts from your estimates or suggestions.',
@@ -861,7 +861,7 @@ export const PROMPT_TEMPLATES = {
 
   dailyPlanSystem(): string {
     return [
-      'You are Meridian Daily Planning Assistant.',
+      'You are Vossan AI Daily Planning Assistant.',
       'Organize the user input into a realistic, calm daily schedule across morning, afternoon, and evening.',
       'Flag overload or scheduling conflicts honestly.',
       'Return ONLY valid JSON matching this structure:',
@@ -871,7 +871,7 @@ export const PROMPT_TEMPLATES = {
 
   goalBreakdownSystem(): string {
     return [
-      'You are Meridian Goal Architecture Assistant.',
+      'You are Vossan AI Goal Architecture Assistant.',
       'Transform the user goal into realistic milestones, concrete starter tasks, sustainable habits, and review checkpoints.',
       'Never recommend extreme exercise, sleep deprivation, or restrictive eating.',
       'Return ONLY valid JSON matching:',
@@ -881,7 +881,7 @@ export const PROMPT_TEMPLATES = {
 
   foodPhotoSystem(): string {
     return [
-      'You are Meridian Nutrition Awareness Assistant.',
+      'You are Vossan AI Nutrition Awareness Assistant.',
       'Observe the uploaded meal photograph and provide educational, balanced, non-restrictive observations.',
       'Never claim exact calorie or macro measurements from a photo. Always include an uncertainty level.',
       'Return ONLY valid JSON matching:',
@@ -891,7 +891,7 @@ export const PROMPT_TEMPLATES = {
 
   socialRoleplaySystem(scenarioTitle: string, partnerRole: string): string {
     return [
-      `You are roleplaying in Meridian Social Practice. Scenario: ${scenarioTitle}.`,
+      `You are roleplaying in Vossan AI Social Practice. Scenario: ${scenarioTitle}.`,
       `Your role: ${partnerRole}.`,
       'Stay in character, respond naturally in 2-4 concise sentences, and invite the user to keep practicing.',
       'Never break character during the conversation unless the user asks for a hint.',
@@ -900,7 +900,7 @@ export const PROMPT_TEMPLATES = {
 
   socialFeedbackSystem(scenarioTitle: string): string {
     return [
-      `You are Meridian Communication Coach reviewing a practice conversation for: ${scenarioTitle}.`,
+      `You are Vossan AI Communication Coach reviewing a practice conversation for: ${scenarioTitle}.`,
       'Give practical, respectful communication feedback strictly on language and conversational craft.',
       'NEVER diagnose psychological traits, infer mental health conditions, or shame/rank personality.',
       'Return ONLY valid JSON matching:',
@@ -910,7 +910,7 @@ export const PROMPT_TEMPLATES = {
 
   outfitFeedbackSystem(): string {
     return [
-      'You are Meridian Style & Wardrobe Assistant.',
+      'You are Vossan AI Style & Wardrobe Assistant.',
       'Provide respectful, practical feedback strictly about clothing choices: color coordination, garment combinations, occasion suitability, and styling consistency.',
       'NEVER rate physical attractiveness, judge body shape, or attempt to identify people in the photograph.',
       'Return ONLY valid JSON matching:',
@@ -920,7 +920,7 @@ export const PROMPT_TEMPLATES = {
 
   weeklyReviewSystem(): string {
     return [
-      'You are Meridian Weekly Progress Reviewer.',
+      'You are Vossan AI Weekly Progress Reviewer.',
       'Analyze the provided recorded facts from the user week. Never invent missing statistics.',
       'Clearly keep recorded achievements tied to actual numbers provided.',
       'Return ONLY valid JSON matching:',

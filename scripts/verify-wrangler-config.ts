@@ -3,15 +3,14 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 /**
- * Local Cloudflare Wrangler Configuration Validator.
+ * Local Cloudflare Worker + Pages Configuration Validator.
  *
- * Modes:
- * - `template` (default, `npm run worker:config:check`): validates structure, bindings,
- *   DO exports/migrations, asset config, secret hygiene, and Preview/Production isolation,
- *   while clearly reporting intentional placeholders that still must be filled before deploy.
- * - `strict-deploy` (`npm run worker:config:check:deploy` or `--strict-deploy`): fails with
- *   non-zero exit code if ANY placeholder remains (`REPLACE_WITH_*`, `.example`, invalid UUID)
- *   or if required `dist/` build artifacts (`index.html`, `sw.js`, `_headers`) are missing.
+ * Validates:
+ * - Backend Worker config (`wrangler.jsonc`): D1, Durable Objects + migrations, rate limits,
+ *   no primary `workers.dev` frontend hosting on Preview, Preview/Production isolation, secret hygiene.
+ * - Cloudflare Pages config (`wrangler.pages.jsonc`): `vossan-ai` project name, `dist/` output,
+ *   `MERIDIAN_API` Service Binding targeting `vossan-ai-preview` (Preview) and `vossan-ai-production`
+ *   (Production), `public/_routes.json` (`include: ["/api/*"]`), `public/_headers`, and `functions/api/[[path]].ts`.
  */
 
 export type ValidatorMode = 'template' | 'strict-deploy';
@@ -25,6 +24,8 @@ export interface WranglerValidationResult {
   summary: {
     previewName?: string;
     previewD1Name?: string;
+    pagesProjectName?: string;
+    pagesPreviewService?: string;
     doCount: number;
     rateLimitCount: number;
     sqlMigrations: string[];
@@ -51,13 +52,16 @@ function isPlaceholderValue(value: unknown): boolean {
 
 export function validateWranglerConfig(
   config: Record<string, any>,
-  options: { mode?: ValidatorMode; rootDir?: string } = {},
+  options: { mode?: ValidatorMode; rootDir?: string; pagesConfig?: Record<string, any> } = {},
 ): WranglerValidationResult {
   const mode: ValidatorMode = options.mode ?? 'template';
   const rootDir = options.rootDir ?? process.cwd();
   const workerEntry = path.join(rootDir, 'src/server/cloudflare/worker.ts');
   const migrationsDir = path.join(rootDir, 'migrations');
   const publicHeadersPath = path.join(rootDir, 'public/_headers');
+  const publicRoutesPath = path.join(rootDir, 'public/_routes.json');
+  const pagesFunctionPath = path.join(rootDir, 'functions/api/[[path]].ts');
+  const pagesConfigPath = path.join(rootDir, 'wrangler.pages.jsonc');
   const distDir = path.join(rootDir, 'dist');
 
   const errors: string[] = [];
@@ -66,26 +70,13 @@ export function validateWranglerConfig(
     if (!cond) errors.push(msg);
   };
 
-  // 1. Entry point & static assets
+  // 1. Backend Worker entry point & no duplicate frontend hosting on Preview workers.dev
   check(
     config.main === 'src/server/cloudflare/worker.ts',
     'wrangler.jsonc main must point to src/server/cloudflare/worker.ts',
   );
   check(fs.existsSync(workerEntry), 'Worker entry point src/server/cloudflare/worker.ts must exist');
-  check(config.assets?.directory === './dist', 'assets.directory must be "./dist"');
-  check(config.assets?.binding === 'ASSETS', 'assets.binding must be "ASSETS"');
-  check(
-    config.assets?.not_found_handling === 'single-page-application',
-    'assets.not_found_handling must be "single-page-application"',
-  );
-  check(
-    Array.isArray(config.assets?.run_worker_first) && config.assets.run_worker_first.includes('/api/*'),
-    'assets.run_worker_first must include "/api/*"',
-  );
-  check(
-    fs.existsSync(publicHeadersPath),
-    'public/_headers must exist so Cloudflare Static Assets serves CSP & PWA headers with 0 Worker invocations',
-  );
+  check(!config.assets, 'wrangler.jsonc (backend API Worker) must not host frontend assets; Cloudflare Pages hosts dist/');
 
   // 2. Durable Object exports & migrations
   const workerSrc = fs.existsSync(workerEntry) ? fs.readFileSync(workerEntry, 'utf8') : '';
@@ -103,7 +94,7 @@ export function validateWranglerConfig(
     check(declaredMigrations.includes(cls), `wrangler.jsonc migrations must declare new_sqlite_classes for ${cls}`);
   }
 
-  // 3. Preview environment completeness & isolation from Production
+  // 3. Backend Worker Preview environment completeness & isolation from Production
   const preview = config.env?.preview;
   const production = config.env?.production;
   check(Boolean(preview), 'wrangler.jsonc must define env.preview');
@@ -112,13 +103,16 @@ export function validateWranglerConfig(
     Boolean(preview?.name) && preview?.name !== production?.name && preview?.name !== config.name,
     'env.preview.name must be distinct from root and env.production.name',
   );
+  check(
+    preview?.workers_dev === false,
+    'env.preview.workers_dev must be false (frontend is hosted on *.pages.dev and calls Worker via Service Binding)',
+  );
   check(preview?.vars?.ENVIRONMENT === 'preview', 'env.preview.vars.ENVIRONMENT must be "preview"');
   check(
     preview?.vars?.PREVIEW_PREMIUM_FREE_FOR_ALL === 'true',
     'env.preview.vars.PREVIEW_PREMIUM_FREE_FOR_ALL must be "true"',
   );
 
-  // Non-inherited bindings MUST be explicitly declared in env.preview
   const previewD1 = preview?.d1_databases?.find((d: any) => d.binding === 'MERIDIAN_DB');
   const rootD1 = config.d1_databases?.find((d: any) => d.binding === 'MERIDIAN_DB');
   const prodD1 = production?.d1_databases?.find((d: any) => d.binding === 'MERIDIAN_DB');
@@ -129,24 +123,14 @@ export function validateWranglerConfig(
   );
   check(previewD1?.migrations_dir === 'migrations', 'env.preview MERIDIAN_DB must set migrations_dir: "migrations"');
 
-  // Overlap checks between Preview and Production/Root
   if (previewD1?.database_name && prodD1?.database_name) {
-    check(
-      previewD1.database_name !== prodD1.database_name,
-      'Preview and Production D1 database_name must not overlap',
-    );
+    check(previewD1.database_name !== prodD1.database_name, 'Preview and Production D1 database_name must not overlap');
   }
   if (previewD1?.database_id && prodD1?.database_id && !isPlaceholderValue(previewD1.database_id)) {
-    check(
-      previewD1.database_id !== prodD1.database_id,
-      'Preview and Production D1 database_id must not overlap',
-    );
+    check(previewD1.database_id !== prodD1.database_id, 'Preview and Production D1 database_id must not overlap');
   }
   if (previewD1?.database_id && rootD1?.database_id && !isPlaceholderValue(previewD1.database_id)) {
-    check(
-      previewD1.database_id !== rootD1.database_id,
-      'Preview and default/dev D1 database_id must not overlap',
-    );
+    check(previewD1.database_id !== rootD1.database_id, 'Preview and default/dev D1 database_id must not overlap');
   }
 
   const previewDoBindings: string[] = (preview?.durable_objects?.bindings ?? []).map((b: any) => b.name);
@@ -167,7 +151,6 @@ export function validateWranglerConfig(
     }
   }
 
-  // Origins overlap check
   const previewOrigins = String(preview?.vars?.ALLOWED_ORIGINS ?? '')
     .split(',')
     .map((s) => s.trim().toLowerCase())
@@ -182,7 +165,63 @@ export function validateWranglerConfig(
     }
   }
 
-  // 4. Placeholder & deploy-readiness checks
+  // 4. Cloudflare Pages configuration, _routes.json, _headers, and Service Binding proxy
+  check(fs.existsSync(publicHeadersPath), 'public/_headers must exist for Cloudflare Pages CSP & PWA headers');
+  check(fs.existsSync(publicRoutesPath), 'public/_routes.json must exist to restrict Pages Functions to /api/*');
+  check(fs.existsSync(pagesFunctionPath), 'functions/api/[[path]].ts Pages Function proxy must exist');
+
+  if (fs.existsSync(publicRoutesPath)) {
+    try {
+      const routesJson = JSON.parse(fs.readFileSync(publicRoutesPath, 'utf8')) as {
+        version?: number;
+        include?: string[];
+        exclude?: string[];
+      };
+      check(routesJson.version === 1, 'public/_routes.json version must be 1');
+      check(
+        Array.isArray(routesJson.include) &&
+          routesJson.include.length === 1 &&
+          routesJson.include[0] === '/api/*',
+        'public/_routes.json include must be strictly ["/api/*"] so static assets never invoke Functions',
+      );
+    } catch {
+      errors.push('public/_routes.json is not valid JSON');
+    }
+  }
+
+  let pagesConfig: Record<string, any> | undefined = options.pagesConfig;
+  if (!pagesConfig) {
+    check(fs.existsSync(pagesConfigPath), 'wrangler.pages.jsonc must exist for Cloudflare Pages frontend hosting');
+    if (fs.existsSync(pagesConfigPath)) {
+      pagesConfig = JSON.parse(stripJsoncComments(fs.readFileSync(pagesConfigPath, 'utf8'))) as Record<string, any>;
+    }
+  }
+
+  let pagesPreviewService: string | undefined;
+  if (pagesConfig) {
+    check(pagesConfig.name === 'vossan-ai', 'wrangler.pages.jsonc name must be "vossan-ai"');
+    check(pagesConfig.pages_build_output_dir === './dist', 'wrangler.pages.jsonc pages_build_output_dir must be "./dist"');
+    check(!pagesConfig.d1_databases, 'wrangler.pages.jsonc must not duplicate D1 bindings (owned by backend Worker)');
+    check(!pagesConfig.durable_objects, 'wrangler.pages.jsonc must not duplicate Durable Object bindings (owned by backend Worker)');
+
+    const pPrevSvc = pagesConfig.env?.preview?.services?.find((s: any) => s.binding === 'MERIDIAN_API');
+    const pProdSvc = pagesConfig.env?.production?.services?.find((s: any) => s.binding === 'MERIDIAN_API');
+    pagesPreviewService = pPrevSvc?.service;
+    check(
+      pPrevSvc?.service === preview?.name,
+      `wrangler.pages.jsonc env.preview MERIDIAN_API service must target Preview Worker ("${preview?.name}")`,
+    );
+    check(
+      pProdSvc?.service === production?.name,
+      `wrangler.pages.jsonc env.production MERIDIAN_API service must target Production Worker ("${production?.name}")`,
+    );
+    check(
+      Boolean(pPrevSvc?.service) && pPrevSvc?.service !== pProdSvc?.service,
+      'Pages Preview and Production MERIDIAN_API Service Bindings must not point to the same Worker',
+    );
+  }
+
+  // 5. Placeholder & deploy-readiness checks
   if (!previewD1 || isPlaceholderValue(previewD1.database_id) || !UUID_REGEX.test(String(previewD1.database_id))) {
     placeholders.push(
       `env.preview.d1_databases[0].database_id is not a real Cloudflare D1 UUID (current: "${previewD1?.database_id ?? ''}")`,
@@ -199,7 +238,7 @@ export function validateWranglerConfig(
     );
   }
 
-  // 5. Secret hygiene: never commit secret values into wrangler.jsonc vars
+  // 6. Secret hygiene
   const forbiddenVarKeys = [
     'GEMINI_API_KEY',
     'SESSION_ENCRYPTION_KEY',
@@ -217,7 +256,7 @@ export function validateWranglerConfig(
     }
   }
 
-  // 6. SQL migrations directory check (ordered)
+  // 7. SQL migrations directory check (ordered)
   const migrationFiles = fs.existsSync(migrationsDir)
     ? fs
         .readdirSync(migrationsDir)
@@ -231,12 +270,12 @@ export function validateWranglerConfig(
     'migrations/ must contain 0001_premium_initial_schema.sql followed by 0002_auth_recovery_and_verification.sql',
   );
 
-  // 7. Strict deploy mode requires built dist/ assets and zero remaining placeholders
+  // 8. Strict deploy mode requires built dist/ Pages artifacts and zero remaining placeholders
   if (mode === 'strict-deploy') {
     for (const p of placeholders) {
       errors.push(`DEPLOY BLOCKER: ${p}`);
     }
-    for (const rel of ['index.html', 'sw.js', 'manifest.webmanifest', '_headers']) {
+    for (const rel of ['index.html', 'sw.js', 'manifest.webmanifest', '_headers', '_routes.json']) {
       check(
         fs.existsSync(path.join(distDir, rel)),
         `DEPLOY BLOCKER: dist/${rel} is missing (run "npm run build" before deploying)`,
@@ -253,6 +292,8 @@ export function validateWranglerConfig(
     summary: {
       previewName: preview?.name,
       previewD1Name: previewD1?.database_name,
+      pagesProjectName: pagesConfig?.name,
+      pagesPreviewService,
       doCount: previewDoBindings.length,
       rateLimitCount: previewRateLimits.length,
       sqlMigrations: migrationFiles,
@@ -260,7 +301,6 @@ export function validateWranglerConfig(
   };
 }
 
-// CLI execution
 const isDirectRun =
   typeof process.argv[1] === 'string' &&
   import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
@@ -274,20 +314,20 @@ if (isDirectRun) {
   const result = validateWranglerConfig(parsed, { mode, rootDir: process.cwd() });
 
   if (!result.ok) {
-    console.error(`Wrangler Config Validation FAILED (mode=${mode}):`);
+    console.error(`Wrangler/Pages Config Validation FAILED (mode=${mode}):`);
     for (const err of result.errors) console.error(`  - ${err}`);
     process.exit(1);
   }
 
   if (result.placeholders.length > 0) {
     console.log(
-      `PASS (TEMPLATE MODE — not yet deploy-ready): wrangler.jsonc structure valid (preview=${result.summary.previewName}, d1=${result.summary.previewD1Name}, DOs=${result.summary.doCount}, rateLimits=${result.summary.rateLimitCount}, sqlMigrations=${result.summary.sqlMigrations.join(', ')}).`,
+      `PASS (TEMPLATE MODE — not yet deploy-ready): Worker + Pages config valid (pages=${result.summary.pagesProjectName}->${result.summary.pagesPreviewService}, d1=${result.summary.previewD1Name}, DOs=${result.summary.doCount}, rateLimits=${result.summary.rateLimitCount}, sqlMigrations=${result.summary.sqlMigrations.join(', ')}).`,
     );
     console.log(`Remaining manual placeholders (${result.placeholders.length}) — run "npm run worker:config:check:deploy" after filling:`);
     for (const p of result.placeholders) console.log(`  - ${p}`);
   } else {
     console.log(
-      `PASS (DEPLOY-READY): wrangler.jsonc validated (preview=${result.summary.previewName}, d1=${result.summary.previewD1Name}, DOs=${result.summary.doCount}, rateLimits=${result.summary.rateLimitCount}, sqlMigrations=${result.summary.sqlMigrations.join(', ')}).`,
+      `PASS (DEPLOY-READY): Worker + Pages config validated (pages=${result.summary.pagesProjectName}->${result.summary.pagesPreviewService}, d1=${result.summary.previewD1Name}, DOs=${result.summary.doCount}, rateLimits=${result.summary.rateLimitCount}, sqlMigrations=${result.summary.sqlMigrations.join(', ')}).`,
     );
   }
 }

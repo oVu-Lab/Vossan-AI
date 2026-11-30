@@ -1,6 +1,6 @@
-# Meridian — Comprehensive Bot, Scraper & Automated Abuse Defense
+# Vossan AI — Comprehensive Bot, Scraper & Automated Abuse Defense
 
-Meridian implements a **7-layer defense-in-depth architecture** designed to make automated abuse, API scraping, and AI cost amplification expensive and unreliable while keeping ordinary human usage frictionless.
+Vossan AI implements a **7-layer defense-in-depth architecture** designed to make automated abuse, API scraping, and AI cost amplification expensive and unreliable while keeping ordinary human usage frictionless.
 
 ## Layer 1 — Cloudflare Edge Protection (Dashboard Configuration Required)
 
@@ -51,7 +51,7 @@ Application code in a Worker **cannot** enable account-level or zone-level Cloud
 
 ## Layer 5 — Scraper & Data Extraction Defense
 
-- **Zero Private Data Exposure**: Meridian's private user data lives in browser IndexedDB, never exposed on public endpoints. All `/api/ai/*` endpoints are bound to HttpOnly session cookies and return zero cross-session records.
+- **Zero Private Data Exposure**: Vossan AI's private user data lives in browser IndexedDB, never exposed on public endpoints. All `/api/ai/*` endpoints are bound to HttpOnly session cookies and return zero cross-session records.
 - **Cache Isolation**: Every API response sets `Cache-Control: no-store, no-cache, must-revalidate, private` and `X-Robots-Tag: noindex, nofollow, noarchive` so personalized AI responses never enter shared CDN caches.
 - **Enumeration Defense**: Unknown `/api/*` routes return uniform `404` responses without leaking internal structure and increment the `unknown_route_enumeration` abuse signal.
 - **`public/robots.txt`**: Signals `Allow: /` and `Disallow: /api/` for well-behaved crawlers (explicitly documented as a policy signal, not a security boundary).

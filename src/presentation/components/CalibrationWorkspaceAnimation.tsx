@@ -110,7 +110,7 @@ export const CalibrationWorkspaceAnimation: React.FC<CalibrationWorkspaceAnimati
 
       <div className="space-y-1.5">
         <h2 className="font-display text-xl font-bold tracking-tight text-[var(--ink-primary)]">
-          {completed ? 'Meridian Workspace Initialized' : 'Initializing Your Meridian Workspace'}
+          {completed ? 'Vossan AI Workspace Initialized' : 'Initializing Your Vossan AI Workspace'}
         </h2>
         <p className="text-xs text-[var(--ink-secondary)]">
           {completed

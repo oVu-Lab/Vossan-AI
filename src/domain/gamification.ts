@@ -70,7 +70,7 @@ const LEVEL_TITLES = [
   'Steward',
   'Pathfinder',
   'Mentor',
-  'Meridian',
+  'Vossan',
 ];
 
 /**
@@ -295,7 +295,7 @@ export function validateChallengeSafety(title: string, description: string): { s
       return {
         safe: false,
         reason:
-          'Meridian supports sustainable habits and does not allow challenges involving sleep deprivation, restrictive fasting, or punitive exercise.',
+          'Vossan AI supports sustainable habits and does not allow challenges involving sleep deprivation, restrictive fasting, or punitive exercise.',
       };
     }
   }

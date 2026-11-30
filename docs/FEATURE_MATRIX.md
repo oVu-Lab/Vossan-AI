@@ -1,4 +1,4 @@
-# Meridian Feature Matrix
+# Vossan AI Feature Matrix
 
 | Module | Route(s) | Storage | AI Capability | Status |
 |---|---|---|---|---|

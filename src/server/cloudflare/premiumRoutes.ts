@@ -239,7 +239,7 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
   if (!auth) {
     return respondJson(401, {
       code: 'AUTH_REQUIRED',
-      message: 'Sign in to a Meridian account to access this Premium feature.',
+      message: 'Sign in to a Vossan AI account to access this Premium feature.',
       retryable: false,
       requestId,
     });

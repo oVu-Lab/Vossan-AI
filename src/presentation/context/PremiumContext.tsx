@@ -119,7 +119,7 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setDevices([]);
       }
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Unable to reach Meridian account service.');
+      setAuthError(err instanceof Error ? err.message : 'Unable to reach Vossan AI account service.');
     } finally {
       setAuthLoading(false);
     }
@@ -341,7 +341,7 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
         ]);
         if (entRes?.entitlement) setEntitlement(entRes.entitlement);
         setDevices(devList);
-        pushToast({ title: 'Meridian account created', description: `Signed in as @${res.user.handle}`, tone: 'success' });
+        pushToast({ title: 'Vossan AI account created', description: `Signed in as @${res.user.handle}`, tone: 'success' });
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Account registration failed.';
         setAuthError(msg);

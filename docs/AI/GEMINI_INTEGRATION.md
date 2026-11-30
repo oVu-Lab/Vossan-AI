@@ -1,6 +1,6 @@
 # AI Provider Architecture, Local-First Multi-Generation Routing & Quota Governance
 
-All AI calls pass through Meridian's server-side proxy routes in `server.ts` (`/api/ai/*`). API keys are **never** stored in browser storage (`IndexedDB`, `localStorage`, `sessionStorage`), URLs, logs, or API responses.
+All AI calls pass through Vossan AI's server-side proxy routes in `server.ts` (`/api/ai/*`). API keys are **never** stored in browser storage (`IndexedDB`, `localStorage`, `sessionStorage`), URLs, logs, or API responses.
 
 ## Supported Provider Modes
 1. **Google Gemini (Default)**
@@ -32,7 +32,7 @@ Conservative operating safety caps default to **80%** of supplied reference limi
   - **Complex tasks** (`weekly_progress_review` or explicit `complexityOverride: 'complex'`): strictly use Flash-class models across generations and **never downgrade to Flash Lite**.
 - **Persistent IndexedDB State & Multi-Tab Coordination**:
   - Schema v3 of `MeridianDatabase` adds `aiModelStates`, `aiRoutingHistory` (bounded to 200 entries), and `aiLocalConfig` (strictly non-secret metadata).
-  - `DexieLocalRoutingStore` coordinates simultaneous requests and multiple browser tabs via `navigator.locks.request('meridian-ai-router-lock', { mode: 'exclusive' })` (with in-process mutex fallback), Dexie `readwrite` transactions, and `BroadcastChannel('meridian-ai-router')`.
+  - `DexieLocalRoutingStore` coordinates simultaneous requests and multiple browser tabs via `navigator.locks.request('vossan-ai-router-lock', { mode: 'exclusive' })` (with in-process mutex fallback), Dexie `readwrite` transactions, and `BroadcastChannel('vossan-ai-router')`.
   - Daily RPD counters reset strictly at midnight Pacific Time (`America/Los_Angeles`, DST-safe).
 - **Model Health, Fallback & Recovery**:
   - Tracks per-model success count, auth errors, 404 errors, 429 errors, 5xx errors, rolling failure rate, and moving-average latency.
@@ -40,14 +40,14 @@ Conservative operating safety caps default to **80%** of supplied reference limi
   - On pre-response failure (429 / 404 / 5xx / 504 timeout), `AIService` reconciles local cooldown/health state and falls back cleanly to the next eligible model (never downgrading Complex tasks to Lite).
 
 ## AI Coach Dual-Model Routing (`gemini-decision-1` + Generative Pool)
-For free-form AI Coach conversations (`personal_coach_chat`), Meridian uses a local-first dual-model architecture while keeping all other capabilities on standard local complexity routing:
+For free-form AI Coach conversations (`personal_coach_chat`), Vossan AI uses a local-first dual-model architecture while keeping all other capabilities on standard local complexity routing:
 1. **Remote Fast Classification (`gemini-decision-1`, Gemini Decisions API `v1beta`)**:
    - The client builds a compact, non-PII classification payload (current message, recent compact turn summaries, and privacy-filtered boolean context overview) via `buildDecisionClassificationInput` and calls `POST /api/ai/decision`.
    - The server calls `ai.decisions.create` using `apiVersion: 'v1beta'` and bare `model: 'gemini-decision-1'` with a single batched request combining `choice` (`intent`, `response_style`, `capability_tier`), `score` (`complexity`), and `noul` (`needs_history`, `needs_goals_habits`, `needs_records`, `needs_retrieval`) questions (`totalOutputTokens: 0`).
    - Independent Decision 1 quota limits (default 80% caps: `24 RPM / 200,000 TPM / 400 RPD`, `4000ms` timeout) are tracked separately from Flash / Flash Lite counters, with identical-request TTL caching and in-flight deduplication in `AIService`.
 2. **Local-First Evaluation & Generative Structured Turn**:
    - `evaluateDecision1Classification` (`src/domain/aiRouting.ts`) evaluates Decision 1 probabilities and confidence thresholds locally on-device. Low confidence, timeouts, malformed payloads, or Decision 1 quota exhaustion trigger conservative local fallback without blocking the conversation and without pretending Decision 1 succeeded.
-   - `PersonalContextEngine` and `LocalAIRoutingService.acquireGeminiCoachRoute` slice conversation history, include only needed privacy-permitted Meridian modules, and dynamically select a verified generative model from `GEMINI_MODEL_POOL` (never hardcoding model IDs in UI/feature code and never downgrading complex reasoning to Flash Lite).
+   - `PersonalContextEngine` and `LocalAIRoutingService.acquireGeminiCoachRoute` slice conversation history, include only needed privacy-permitted Vossan AI modules, and dynamically select a verified generative model from `GEMINI_MODEL_POOL` (never hardcoding model IDs in UI/feature code and never downgrading complex reasoning to Flash Lite).
 
 ## Minimal Server-Side Final Safety Boundary (`src/server/ai/quotaManager.ts`, `src/server/ai/providerPipeline.ts`, `server.ts`)
 - Protects API credentials strictly in server RAM (`ServerCredentialVault`).

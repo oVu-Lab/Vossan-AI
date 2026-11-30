@@ -1,4 +1,4 @@
-# Meridian — Cloudflare Backend Architecture & DO Restart Audit
+# Vossan AI — Cloudflare Backend Architecture & DO Restart Audit
 
 > **Scope**: Documents the **actual implemented** Cloudflare Workers + Durable Objects layer (`src/server/cloudflare/*`), its role as a minimal trusted infrastructure layer, a complete `/api/*` endpoint audit, and the Phase 1 Durable Object in-memory state & restart audit.
 

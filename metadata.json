@@ -1,6 +1,6 @@
 {
-  "name": "Meridian",
-  "description": "A calm, local-first personal development platform combining AI personal coaching, habit tracking, daily planning, goals, workouts, focus, and personal analytics.",
+  "name": "Vossan AI",
+  "description": "Vossan AI is a calm, local-first Personal Operating System for personal growth, self-understanding, AI coaching, habit tracking, daily planning, and execution.",
   "requestFramePermissions": [
     "camera"
   ],

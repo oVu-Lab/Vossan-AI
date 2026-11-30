@@ -1,6 +1,6 @@
 # Dependency Rules
 
-Meridian enforces architectural boundaries automatically so feature additions cannot introduce circular references, leak provider secrets or infrastructure details into UI/business logic, or bypass centralized AI model routing and quota governance.
+Vossan AI enforces architectural boundaries automatically so feature additions cannot introduce circular references, leak provider secrets or infrastructure details into UI/business logic, or bypass centralized AI model routing and quota governance.
 
 ## Enforced Rules
 1. **`no-circular`**: Zero circular dependencies across all modules in `src/`.

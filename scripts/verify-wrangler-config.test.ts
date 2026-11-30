@@ -10,11 +10,16 @@ function loadRepoWrangler(): Record<string, any> {
   return JSON.parse(stripJsoncComments(raw)) as Record<string, any>;
 }
 
-describe('Cloudflare Wrangler Preview Configuration Validator', () => {
+function loadRepoPagesWrangler(): Record<string, any> {
+  const raw = fs.readFileSync(path.join(process.cwd(), 'wrangler.pages.jsonc'), 'utf8');
+  return JSON.parse(stripJsoncComments(raw)) as Record<string, any>;
+}
+
+describe('Cloudflare Worker + Pages Preview Configuration Validator', () => {
   it('1. Passes repository template in template mode while reporting remaining placeholders', () => {
     const cfg = loadRepoWrangler();
     const res = validateWranglerConfig(cfg, { mode: 'template' });
-    assert.equal(res.ok, true);
+    assert.equal(res.ok, true, `Unexpected errors: ${res.errors.join('; ')}`);
     assert.equal(res.deployReady, false);
     assert.ok(res.placeholders.length >= 2);
   });
@@ -28,38 +33,43 @@ describe('Cloudflare Wrangler Preview Configuration Validator', () => {
     assert.ok(res.errors.some((e) => e.includes('ALLOWED_ORIGINS')));
   });
 
-  it('3. Passes strict-deploy mode when Preview D1 UUID and Preview hostname are filled in', () => {
+  it('3. Passes strict-deploy mode when Preview D1 UUID and Pages Preview origin are filled in', () => {
     const cfg = loadRepoWrangler();
+    const previewHost = ['preview', 'vossan-ai', 'pages', 'dev'].join('.');
+    const prodPagesHost = ['vossan-ai', 'pages', 'dev'].join('.');
     cfg.env.preview.d1_databases[0].database_id = crypto.randomUUID();
-    cfg.env.preview.vars.ALLOWED_ORIGINS = 'https://preview.meridian-app.test';
-    cfg.env.preview.vars.TURNSTILE_EXPECTED_HOSTNAME = 'preview.meridian-app.test';
+    cfg.env.preview.vars.ALLOWED_ORIGINS = `https://${previewHost},https://${prodPagesHost}`;
+    cfg.env.preview.vars.TURNSTILE_EXPECTED_HOSTNAME = previewHost;
     const res = validateWranglerConfig(cfg, { mode: 'strict-deploy' });
     assert.equal(res.ok, true, `Expected pass, got errors: ${res.errors.join('; ')}`);
     assert.equal(res.deployReady, true);
     assert.equal(res.placeholders.length, 0);
   });
 
-  it('4. Detects missing Preview bindings, missing DO migrations, and invalid assets config', () => {
+  it('4. Detects missing Preview bindings, missing DO migrations, and misconfigured Pages Service Binding', () => {
     const cfg = loadRepoWrangler();
+    const pagesCfg = loadRepoPagesWrangler();
     cfg.env.preview.d1_databases = [];
     cfg.env.preview.durable_objects.bindings = [];
     cfg.migrations = [{ tag: 'v1', new_sqlite_classes: ['SessionCoordinatorDO'] }];
-    cfg.assets.run_worker_first = [];
-    const res = validateWranglerConfig(cfg, { mode: 'template' });
+    pagesCfg.env.preview.services = [{ binding: 'MERIDIAN_API', service: 'vossan-ai-production' }];
+    const res = validateWranglerConfig(cfg, { mode: 'template', pagesConfig: pagesCfg });
     assert.equal(res.ok, false);
     assert.ok(res.errors.some((e) => e.includes('MERIDIAN_DB')));
     assert.ok(res.errors.some((e) => e.includes('SESSION_COORDINATOR')));
     assert.ok(res.errors.some((e) => e.includes('UserSyncCoordinatorDO')));
-    assert.ok(res.errors.some((e) => e.includes('run_worker_first')));
+    assert.ok(res.errors.some((e) => e.includes('MERIDIAN_API')));
   });
 
-  it('5. Detects Preview/Production configuration overlap', () => {
+  it('5. Detects Preview/Production configuration overlap and workers.dev frontend exposure', () => {
     const cfg = loadRepoWrangler();
+    cfg.env.preview.workers_dev = true;
     cfg.env.preview.vars.ALLOWED_ORIGINS = cfg.env.production.vars.ALLOWED_ORIGINS;
     cfg.env.preview.ratelimits[0].namespace_id = cfg.ratelimits[0].namespace_id;
     cfg.env.preview.name = cfg.env.production.name;
     const res = validateWranglerConfig(cfg, { mode: 'template' });
     assert.equal(res.ok, false);
+    assert.ok(res.errors.some((e) => e.includes('workers_dev must be false')));
     assert.ok(res.errors.some((e) => e.includes('overlaps env.production ALLOWED_ORIGINS')));
     assert.ok(res.errors.some((e) => e.includes('overlaps root configuration')));
     assert.ok(res.errors.some((e) => e.includes('env.preview.name must be distinct')));

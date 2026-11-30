@@ -1,4 +1,4 @@
-# Meridian Crawler Policy Signal
+# Vossan AI Crawler Policy Signal
 # Note: robots.txt is an indexing preference only, NOT a security boundary.
 # All /api/* endpoints enforce server-side authentication, CORS/CSRF, rate limiting,
 # private Cache-Control: no-store, and X-Robots-Tag: noindex, nofollow, noarchive.

@@ -1,4 +1,4 @@
-# Meridian — Cloudflare Compute & Cost Model (Reconciled)
+# Vossan AI — Cloudflare Compute & Cost Model (Reconciled)
 
 > **Methodology**: This document strictly separates **Measured** values (reproduced from actual instrumented code paths in `src/server/cloudflare/workerBackend.test.ts` and `npm run worker:bundle:check`), **Calculated** values (derived via explicit arithmetic from measured per-request counts), and **Assumptions / Estimates** (production billing metrics such as real DO wall-clock duration that cannot be measured in mocked Node tests).
 >

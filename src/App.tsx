@@ -142,7 +142,7 @@ class AppErrorBoundary extends React.Component<
         <div className="min-h-screen flex items-center justify-center bg-[var(--surface-canvas)] p-6">
           <div className="max-w-md w-full space-y-4">
             <ErrorState
-              title="Meridian encountered an unexpected error"
+              title="Vossan AI encountered an unexpected error"
               message={this.state.message}
               onRetry={() => window.location.reload()}
             />
@@ -212,7 +212,7 @@ const RootRouter: React.FC = () => {
     return (
       <div className="min-h-screen bg-[var(--surface-canvas)] flex items-center justify-center p-6">
         <div className="max-w-md w-full">
-          <ErrorState title="Could not open local Meridian storage" message={error} onRetry={refreshData} />
+          <ErrorState title="Could not open local Vossan AI storage" message={error} onRetry={refreshData} />
         </div>
       </div>
     );

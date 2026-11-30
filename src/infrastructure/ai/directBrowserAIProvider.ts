@@ -190,7 +190,7 @@ function normalizeDirectProviderError(
     return new AIError(
       'SERVICE_UNAVAILABLE',
       provider === 'custom'
-        ? 'Direct browser request to your custom provider was blocked or failed (check HTTPS connectivity and provider CORS headers). Meridian does not silently proxy Free requests.'
+        ? 'Direct browser request to your custom provider was blocked or failed (check HTTPS connectivity and provider CORS headers). Vossan AI does not silently proxy Free requests.'
         : 'Unable to reach Google Gemini directly from your browser. Check your internet connection or browser network blockers.',
       true,
       undefined,

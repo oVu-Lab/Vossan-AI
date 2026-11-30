@@ -1,10 +1,10 @@
-# Meridian — Local-First Product & Architecture Specification
+# Vossan AI — Local-First Product & Architecture Specification
 
 ## 1. Core Local-First Principle
 
-Meridian is a **local application first**.
+Vossan AI is a **local application first**.
 
-- **Free Users**: No account required. All personal data, business logic, XP Ledger, Personal Context Engine, search, analytics, and data export/import run strictly in the browser using IndexedDB (Dexie). Normal local workflows generate **0 Meridian Worker (`/api/*`) requests**. AI requests using a Free user's own Google AI Studio API Key (including `AQ`-prefixed keys) go **directly from the browser to Google Gemini**, bypassing Meridian Workers completely.
+- **Free Users**: No account required. All personal data, business logic, XP Ledger, Personal Context Engine, search, analytics, and data export/import run strictly in the browser using IndexedDB (Dexie). Normal local workflows generate **0 Vossan AI Worker (`/api/*`) requests**. AI requests using a Free user's own Google AI Studio API Key (including `AQ`-prefixed keys) go **directly from the browser to Google Gemini**, bypassing Vossan AI Workers completely.
 - **Premium Users (Designed; Future Milestone)**: IndexedDB remains the primary execution store. Premium introduces two **independent, opt-in** cloud capabilities — **Cloud API Key Vault** and **Multi-Device Sync** — neither of which is automatically enabled by a Premium subscription.
 
 ---
@@ -30,12 +30,12 @@ Implemented in `src/infrastructure/ai/directBrowserAIProvider.ts` (L2 Infrastruc
    - Generation, SSE Streaming, and Decision 1 Classification go directly from the browser to Google's Generative Language API using the API key header (never in URLs, query strings, logs, or error messages).
    - Preserves standard and `AQ`-prefixed Gemini key support (`validateGeminiApiKeyFormat`), JSON mode, vision attachments, thinking levels, SSE streaming, cancellation (`AbortSignal`), timeouts, and error normalization with secret redaction.
 3. **Browser-Local Key Storage & Security Limitations**:
-   - Stored locally on the current device (`meridian.local.ai.config.v1`) and never uploaded to Meridian Workers, `SessionCoordinatorDO`, D1, KV, or R2.
+   - Stored locally on the current device (`meridian.local.ai.config.v1`) and never uploaded to Vossan AI Workers, `SessionCoordinatorDO`, D1, KV, or R2.
    - **Honest Security Limitation**: Browser-local storage is accessible to the device owner, browser DevTools, and browser extensions with site access. It is **not** equivalent to a hardware-backed enclave or server-side secret vault.
 4. **Provider CORS Behavior & Zero Silent Proxy Fallback**:
    - Google Gemini's Generative Language REST API supports browser CORS.
    - Custom OpenAI-compatible HTTPS endpoints require the user's chosen provider to return permissive CORS headers for direct browser access.
-   - If a direct browser request fails due to CORS or network restrictions, `DirectBrowserAIProvider` **never silently falls back to Meridian Workers**. It surfaces a clear `AIError` and preserves user control.
+   - If a direct browser request fails due to CORS or network restrictions, `DirectBrowserAIProvider` **never silently falls back to Vossan AI Workers**. It surfaces a clear `AIError` and preserves user control.
 5. **Preserved Server-Proxy Path**:
    - `src/infrastructure/ai/httpGeminiProvider.ts` remains intact for explicitly authorized server-proxy configurations (`effectiveAiTransport === 'explicit_server_proxy'`).
 

@@ -1,6 +1,6 @@
 # Data Model & Persistence
 
-Meridian stores all user records locally in IndexedDB via Dexie (`MeridianDatabase`, defined in `src/infrastructure/db/meridianDb.ts`).
+Vossan AI stores all user records locally in IndexedDB via Dexie (`MeridianDatabase`, defined in `src/infrastructure/db/meridianDb.ts`).
 
 ## Schema Versions
 - **Version 1**: Initial 23 tables covering profile, preferences, habits, habitLogs, goals, milestones, tasks, calendarEvents, exercises, workoutTemplates, workoutSessions, meals, focusSessions, distractions, focusSettings, reflections, conversations, messages, socialSessions, wellnessEntries, outfitEntries, breathingSessions, challenges, userAchievements, and progressSnapshots.

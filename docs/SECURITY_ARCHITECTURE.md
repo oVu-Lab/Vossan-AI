@@ -1,16 +1,16 @@
-# Meridian — Security Architecture & Cloud Key Vault Design
+# Vossan AI — Security Architecture & Cloud Key Vault Design
 
 ## 1. Two-Model API Key Security Architecture
 
-Meridian explicitly separates **Free Browser-Local BYOK** (implemented now) from **Server-Proxy Session Storage** (implemented for explicit proxy mode) and **Premium Cloud API Key Vault** (designed only; future milestone).
+Vossan AI explicitly separates **Free Browser-Local BYOK** (implemented now) from **Server-Proxy Session Storage** (implemented for explicit proxy mode) and **Premium Cloud API Key Vault** (designed only; future milestone).
 
 ### 1.1 Free Users — Browser-Local API Key Storage (Implemented)
 - **Storage**: Stored strictly on the user's current device (`localStorage` key `meridian.local.ai.config.v1` via `DirectBrowserAIProvider`).
 - **Network Path**: Sent directly from the browser to Google Gemini (`generativelanguage.googleapis.com`) via the `x-goog-api-key` HTTP header (or `Authorization: Bearer` to user's HTTPS custom provider).
 - **Hard Guarantees**:
-  - Never uploaded to Meridian Workers (`/api/*`), `SessionCoordinatorDO`, D1, KV, or R2.
+  - Never uploaded to Vossan AI Workers (`/api/*`), `SessionCoordinatorDO`, D1, KV, or R2.
   - Never placed in URLs, query strings, logs, analytics, or unredacted error messages.
-  - Never silently migrated to cloud storage or silently proxied through Meridian Workers.
+  - Never silently migrated to cloud storage or silently proxied through Vossan AI Workers.
 - **Honest Security Limitations**:
   - A browser-local API key is accessible to the device owner, browser DevTools, any same-origin script, and browser extensions with site permissions.
   - Browser storage is **not** equivalent to a hardware-backed enclave or a server-side secret vault. Users on shared or untrusted devices should clear their key after use.
@@ -35,7 +35,7 @@ Meridian explicitly separates **Free Browser-Local BYOK** (implemented now) from
 ### 2.2 Client-to-Cloud Encryption & Key Hierarchy
 1. **Encryption Algorithm**: Client-side **AES-256-GCM** using standard Web Crypto API (`crypto.subtle`) with a unique random 96-bit IV per encryption and bound AAD (`v1:<accountIdHash>:vault_key:<provider>:<keyVersion>`).
 2. **Key Hierarchy**:
-   - **Account Root Key (ARK)**: 256-bit random key generated on the user's first enrolled device; never sent in plaintext to Meridian servers.
+   - **Account Root Key (ARK)**: 256-bit random key generated on the user's first enrolled device; never sent in plaintext to Vossan AI servers.
    - **Vault Wrapping Key (VWK)**: Derived via `HKDF-SHA256(ARK, salt=accountIdHash, info="meridian-cloud-key-vault-v1")`.
    - **Device Keypair (ECDH P-256 / Web Crypto)**: Each enrolled device generates a non-extractable private key in IndexedDB (`CryptoKey`) and registers its public key to receive wrapped ARK material during device enrollment.
 3. **Upload Boundary**: Client encrypts the API key locally into a `CloudVaultKeyEnvelope` (`version`, `provider`, `algorithm`, `keyId`, `keyVersion`, `ivBase64`, `ciphertextBase64`, `aad`) before transmission. The server stores only ciphertext + non-secret metadata.

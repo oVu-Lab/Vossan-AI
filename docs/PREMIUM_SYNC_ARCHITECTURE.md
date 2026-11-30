@@ -1,4 +1,4 @@
-# Meridian — Future Premium Multi-Device Sync & E2EE Architecture
+# Vossan AI — Future Premium Multi-Device Sync & E2EE Architecture
 
 > **Status**: Complete Architectural Design & Independently Tested L0 Domain Contracts (`src/domain/syncContracts.ts`, `src/domain/entitlements.ts`, `src/domain/syncContracts.test.ts`). **Not yet implemented** — no account registration, D1 tables, `UserSyncCoordinatorDO`, or sync endpoints exist in this release.
 
@@ -17,14 +17,14 @@
 
 ### 2.1 Tradeoff Analysis: Server-Side Encryption vs. End-to-End Encryption
 
-| Dimension | Option A: Server-Side Encryption (Server Can Decrypt) | Option B: Client-Side E2EE (Selected for Meridian Sync) |
+| Dimension | Option A: Server-Side Encryption (Server Can Decrypt) | Option B: Client-Side E2EE (Selected for Vossan AI Sync) |
 |---|---|---|
-| Privacy Guarantee | Protects against raw disk leak only; server/operator/compromised Worker can read plaintext | **Ciphertext-only on server**: Meridian Workers and D1 cannot read encrypted entity payloads |
+| Privacy Guarantee | Protects against raw disk leak only; server/operator/compromised Worker can read plaintext | **Ciphertext-only on server**: Vossan AI Workers and D1 cannot read encrypted entity payloads |
 | Account Recovery | Easy password reset | **Requires enrolled device or user-held Recovery Key**; lost recovery material means permanent loss of encrypted cloud data |
-| Server-Side Search / Indexing | Possible | Not possible on encrypted payloads (not needed: Meridian searches locally in IndexedDB!) |
+| Server-Side Search / Indexing | Possible | Not possible on encrypted payloads (not needed: Vossan AI searches locally in IndexedDB!) |
 | Suitability for Reflections & Coach History | Unacceptable for intimate journals | **Mandatory** — zero plaintext reflections, Coach conversations, or Cloud API keys in D1 |
 
-**Honest Zero-Knowledge Scope**: Meridian's selected E2EE design provides **zero-knowledge confidentiality for encrypted entity payloads and Cloud Vault keys**, while **structural sync metadata remains visible to the server** (`accountIdHash`, `deviceId`, `entityType`, `entityId`, `version`, `serverSeq`, `syncEpoch`, `updatedAtMs`, `deletedAtMs`, payload byte size) to enforce routing, pagination, quotas, tombstones, and optimistic concurrency. We do **not** claim metadata zero-knowledge.
+**Honest Zero-Knowledge Scope**: Vossan AI's selected E2EE design provides **zero-knowledge confidentiality for encrypted entity payloads and Cloud Vault keys**, while **structural sync metadata remains visible to the server** (`accountIdHash`, `deviceId`, `entityType`, `entityId`, `version`, `serverSeq`, `syncEpoch`, `updatedAtMs`, `deletedAtMs`, payload byte size) to enforce routing, pagination, quotas, tombstones, and optimistic concurrency. We do **not** claim metadata zero-knowledge.
 
 ### 2.2 Cryptographic Primitives & Key Hierarchy (Standard Web Crypto API Only)
 - **Data Encryption**: **AES-256-GCM** (`crypto.subtle`), 96-bit random IV per mutation (never reused with the same key), 128-bit authentication tag, bound AAD: `v1:<accountIdHash>:<entityType>:<entityId>:<syncEpoch>`.
@@ -40,7 +40,7 @@
 - **New Device Joins**: Existing enrolled device verifies new device's public key fingerprint (QR/SAS) and uploads AMK wrapped to the new device's ECDH public key; OR user enters their Recovery Key locally to unwrap AMK.
 - **One Device Lost**: User revokes the lost device from any remaining device. Its session is invalidated, `deviceId` is added to `revokedDeviceIds`, and AMK is rotated (`keyVersion + 1`) so future data is unreadable by the lost device.
 - **All Devices Lost (Recovery Key Available)**: User signs in on a new device, enters Recovery Key locally to unwrap AMK, and pulls encrypted cloud data.
-- **All Devices Lost AND Recovery Key Lost**: **Encrypted cloud data (including reflections, Coach history, and vaulted API keys) is permanently unrecoverable.** Meridian cannot decrypt or reset it. The user may trigger a **Sync Epoch Reset** (`syncEpoch + 1`) to wipe unreadable cloud ciphertext and start fresh.
+- **All Devices Lost AND Recovery Key Lost**: **Encrypted cloud data (including reflections, Coach history, and vaulted API keys) is permanently unrecoverable.** Vossan AI cannot decrypt or reset it. The user may trigger a **Sync Epoch Reset** (`syncEpoch + 1`) to wipe unreadable cloud ciphertext and start fresh.
 - **Device Revoked**: Immediate session revocation + `DEVICE_REVOKED` response instructing the client to discard its outbox and wipe synced local state.
 - **Key Rotation**: Generates new `AMK_v(n+1)`, re-wraps for active non-revoked devices + Recovery Key, increments `keyVersion`, and re-encrypts new/updated records.
 

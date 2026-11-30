@@ -1,6 +1,6 @@
-# Meridian Documentation
+# Vossan AI Documentation
 
-Meridian is a free-to-use, local-first, responsive multi-platform Progressive Web App (PWA) for personal development—combining daily planning, habit tracking, long-horizon goals, focus sessions, sustainable movement, mindful nutrition, communication rehearsal, guided breathing, and grounded Gemini AI coaching.
+Vossan AI is a free-to-use, local-first, responsive multi-platform Progressive Web App (PWA) Personal Operating System for personal growth, self-understanding, decision-making, planning, and execution—combining daily planning, habit tracking, long-horizon goals, focus sessions, sustainable movement, mindful nutrition, communication rehearsal, guided breathing, and grounded Gemini AI coaching.
 
 ## Documentation Map
 

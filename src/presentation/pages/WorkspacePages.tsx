@@ -221,7 +221,7 @@ export const ProfilePage: React.FC = () => {
               label="Display Name"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              placeholder="How should Meridian address you?"
+              placeholder="How should Vossan AI address you?"
               maxLength={60}
             />
             <TextArea
@@ -368,7 +368,7 @@ export const SettingsPage: React.FC = () => {
       <PageHeader
         kicker="Workspace Preferences"
         title="Settings"
-        subtitle="Personalize Meridian's appearance, audio feedback, reminder cadence, and local workspace preferences."
+        subtitle="Personalize Vossan AI's appearance, audio feedback, reminder cadence, and local workspace preferences."
       />
 
       {/* Appearance & Unlockable Signal Palettes */}
@@ -657,7 +657,7 @@ export const DataManagementPage: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `meridian-backup-${toDateKey()}.json`;
+    link.download = `vossan-backup-${toDateKey()}.json`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -759,7 +759,7 @@ export const DataManagementPage: React.FC = () => {
               </h2>
             </div>
             <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-              Restore from a Meridian backup file. Every file is validated against the Zod export schema and previewed with conflict-resolution options before writing.
+              Restore from a Vossan AI backup file. Every file is validated against the Zod export schema and previewed with conflict-resolution options before writing.
             </p>
           </div>
           <div>
@@ -908,7 +908,7 @@ export const DataManagementPage: React.FC = () => {
       <Dialog
         open={confirmResetAll}
         onClose={() => setConfirmResetAll(false)}
-        title="Reset all local Meridian data?"
+        title="Reset all local Vossan AI data?"
         description="This permanently erases all local habits, logs, goals, workouts, meals, reflections, and progress from this browser."
         maxWidthClass="max-w-md"
       >
@@ -932,7 +932,7 @@ export const DataManagementPage: React.FC = () => {
 };
 
 /* -------------------------------------------------------------------------- */
-/* Screen 29: About Meridian                                                  */
+/* Screen 29: About Vossan AI                                                 */
 /* -------------------------------------------------------------------------- */
 export const AboutPage: React.FC = () => {
   const { services } = useApp();
@@ -973,7 +973,7 @@ export const AboutPage: React.FC = () => {
         id: 'blocker',
         label: 'OS-Level App / Site Blocking',
         status: raw.nativeAppBlockingAvailable ? 'supported' : 'web-limited',
-        note: 'Browsers cannot enforce system-wide app blocking; Meridian uses distraction logs and focus routines instead.',
+        note: 'Browsers cannot enforce system-wide app blocking; Vossan AI uses distraction logs and focus routines instead.',
       },
     ];
   }, [services]);
@@ -994,7 +994,7 @@ export const AboutPage: React.FC = () => {
           </h2>
         </div>
         <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-          Meridian brings daily planning, habit streaks, long-horizon goals, focus sessions, sustainable movement, mindful nutrition, communication rehearsal, and guided breathing into one cohesive workspace.
+          Vossan AI brings daily planning, habit streaks, long-horizon goals, focus sessions, sustainable movement, mindful nutrition, communication rehearsal, and guided breathing into one cohesive workspace.
         </p>
         <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
           Every feature is free to use without paywalls, dark patterns, manipulative notifications, or judgmental body/appearance scoring.
@@ -1071,7 +1071,7 @@ export const PrivacyPage: React.FC = () => {
             </h2>
           </div>
           <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-            Your habits, goals, tasks, reflections, workouts, meals, focus logs, and achievements are stored locally in your browser&apos;s IndexedDB database. Meridian does not require an account and never uploads your full database to a remote server.
+            Your habits, goals, tasks, reflections, workouts, meals, focus logs, and achievements are stored locally in your browser&apos;s IndexedDB database. Vossan AI does not require an account and never uploads your full database to a remote server.
           </p>
         </ChamferPanel>
 
@@ -1083,10 +1083,10 @@ export const PrivacyPage: React.FC = () => {
             </h2>
           </div>
           <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-            For Free local-first users, AI requests go directly from your browser to your selected AI provider (Google Gemini by default, or your configured HTTPS custom provider) using your own API key stored locally on this device — bypassing Meridian servers completely. Browser-local key storage is accessible to this browser environment and is not equivalent to a server-side secret vault. For AI Coach conversations, only the relevant message context you enable is sent to your provider.
+            For Free local-first users, AI requests go directly from your browser to your selected AI provider (Google Gemini by default, or your configured HTTPS custom provider) using your own API key stored locally on this device — bypassing Vossan AI servers completely. Browser-local key storage is accessible to this browser environment and is not equivalent to a server-side secret vault. For AI Coach conversations, only the relevant message context you enable is sent to your provider.
           </p>
           <p className="text-xs text-[var(--ink-muted)] pt-1">
-            Before your first AI Coach send or image upload to any provider, Meridian asks for explicit confirmation.{' '}
+            Before your first AI Coach send or image upload to any provider, Vossan AI asks for explicit confirmation.{' '}
             <Link to="/ai-setup" className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">
               Manage AI Setup
             </Link>
@@ -1113,7 +1113,7 @@ export const PrivacyPage: React.FC = () => {
             </h2>
           </div>
           <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-            Meridian contains zero third-party analytics scripts, zero behavioral tracking pixels, and zero active ad SDKs (`ADS_ENABLED=false`). You can export or permanently erase your local records at any moment.
+            Vossan AI contains zero third-party analytics scripts, zero behavioral tracking pixels, and zero active ad SDKs (`ADS_ENABLED=false`). You can export or permanently erase your local records at any moment.
           </p>
           <div className="pt-2">
             <Link to="/data">

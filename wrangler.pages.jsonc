@@ -1,0 +1,30 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "vossan-ai",
+  "compatibility_date": "2026-11-01",
+  "pages_build_output_dir": "./dist",
+  "services": [
+    {
+      "binding": "MERIDIAN_API",
+      "service": "vossan-ai-preview"
+    }
+  ],
+  "env": {
+    "preview": {
+      "services": [
+        {
+          "binding": "MERIDIAN_API",
+          "service": "vossan-ai-preview"
+        }
+      ]
+    },
+    "production": {
+      "services": [
+        {
+          "binding": "MERIDIAN_API",
+          "service": "vossan-ai-production"
+        }
+      ]
+    }
+  }
+}

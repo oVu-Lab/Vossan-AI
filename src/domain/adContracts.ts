@@ -112,7 +112,7 @@ export function classifyAdOutcome(evidence: AdBlockProbeEvidence): AdBlockClassi
       isAdBlockerDetected: true,
       shouldRestrictPremiumAdFeatures: true,
       message:
-        'An ad blocker appears to be preventing Meridian ads from loading. Free Premium Mode requires ads to be enabled on this site.',
+        'An ad blocker appears to be preventing Vossan AI ads from loading. Free Premium Mode requires ads to be enabled on this site.',
     };
   }
 

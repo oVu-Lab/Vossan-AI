@@ -305,7 +305,7 @@ export const AppShell: React.FC = () => {
             <Link to="/" className="lg:hidden flex items-center gap-2 whitespace-nowrap shrink-0">
               <MeridianMark className="w-6 h-6" />
               <span className="font-display text-sm font-bold tracking-[0.1em] uppercase">
-                {APP_CONFIG.name}
+                {APP_CONFIG.shortName}
               </span>
             </Link>
             <span className="hidden lg:inline font-mono text-xs tracking-[0.12em] uppercase text-[var(--ink-muted)] whitespace-nowrap">
@@ -424,7 +424,7 @@ export const AppShell: React.FC = () => {
             className="lg:hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-[3px] flex justify-end"
             role="dialog"
             aria-modal="true"
-            aria-label="All Meridian modules"
+            aria-label="All Vossan modules"
             onClick={(e) => {
               if (e.target === e.currentTarget) setMobileMenuOpen(false);
             }}
@@ -617,7 +617,7 @@ export const AppShell: React.FC = () => {
       </Dialog>
 
       {/* iOS Safari Install Guide */}
-      <Dialog open={iosGuideOpen} onClose={() => setIosGuideOpen(false)} title="Install Meridian on iOS" maxWidthClass="max-w-sm">
+      <Dialog open={iosGuideOpen} onClose={() => setIosGuideOpen(false)} title="Install Vossan AI on iOS" maxWidthClass="max-w-sm">
         <ol className="space-y-3 text-sm text-[var(--ink-secondary)] list-decimal pl-5">
           <li>
             Tap the <strong className="text-[var(--ink-primary)]">Share</strong> button in Safari&apos;s toolbar.
@@ -626,7 +626,7 @@ export const AppShell: React.FC = () => {
             Scroll down and choose <strong className="text-[var(--ink-primary)]">Add to Home Screen</strong>.
           </li>
           <li>
-            Tap <strong className="text-[var(--ink-primary)]">Add</strong> to launch Meridian in standalone mode.
+            Tap <strong className="text-[var(--ink-primary)]">Add</strong> to launch Vossan AI in standalone mode.
           </li>
         </ol>
         <div className="mt-5">

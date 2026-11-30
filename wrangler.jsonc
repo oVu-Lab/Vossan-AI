@@ -1,18 +1,12 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "meridian-ai",
+  "name": "vossan-ai",
   "main": "src/server/cloudflare/worker.ts",
   "compatibility_date": "2026-11-01",
   "workers_dev": true,
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1
-  },
-  "assets": {
-    "directory": "./dist",
-    "binding": "ASSETS",
-    "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
   },
   "d1_databases": [
     {
@@ -82,7 +76,7 @@
   "vars": {
     "ENVIRONMENT": "development",
     "PREVIEW_PREMIUM_FREE_FOR_ALL": "true",
-    "ALLOWED_ORIGINS": "http://localhost:3000,http://localhost:5173,http://localhost:8787",
+    "ALLOWED_ORIGINS": "http://localhost:3000,http://localhost:5173,http://localhost:8787,http://localhost:8788",
     "TURNSTILE_ENABLED": "false",
     "TURNSTILE_FAIL_MODE": "closed",
     "VERIFY_CUSTOM_DNS_VIA_DOH": "false",
@@ -90,13 +84,13 @@
   },
   "env": {
     "preview": {
-      "name": "meridian-ai-preview",
-      "workers_dev": true,
+      "name": "vossan-ai-preview",
+      "workers_dev": false,
       "d1_databases": [
         {
           "binding": "MERIDIAN_DB",
           "database_name": "meridian-premium-db-preview",
-          "database_id": "REPLACE_WITH_PREVIEW_D1_DATABASE_ID",
+          "database_id": "cb8c1309-8a9d-42e3-8937-7aaedc7131ca",
           "migrations_dir": "migrations"
         }
       ],
@@ -145,23 +139,23 @@
       "vars": {
         "ENVIRONMENT": "preview",
         "PREVIEW_PREMIUM_FREE_FOR_ALL": "true",
-        "ALLOWED_ORIGINS": "https://meridian-ai-preview.REPLACE_WITH_YOUR_SUBDOMAIN.workers.dev",
+        "ALLOWED_ORIGINS": "https://REPLACE_WITH_PREVIEW_BRANCH.vossan-ai.pages.dev,https://vossan-ai.pages.dev",
         "TURNSTILE_ENABLED": "false",
         "TURNSTILE_FAIL_MODE": "closed",
-        "TURNSTILE_EXPECTED_HOSTNAME": "meridian-ai-preview.REPLACE_WITH_YOUR_SUBDOMAIN.workers.dev",
+        "TURNSTILE_EXPECTED_HOSTNAME": "REPLACE_WITH_PREVIEW_BRANCH.vossan-ai.pages.dev",
         "VERIFY_CUSTOM_DNS_VIA_DOH": "true",
         "REQUIRE_STRICT_CSRF_TOKEN": "false"
       }
     },
     "production": {
-      "name": "meridian-ai-production",
+      "name": "vossan-ai-production",
       "workers_dev": false,
       "vars": {
         "ENVIRONMENT": "production",
-        "ALLOWED_ORIGINS": "https://meridian.example",
+        "ALLOWED_ORIGINS": "https://vossan.example",
         "TURNSTILE_ENABLED": "true",
         "TURNSTILE_FAIL_MODE": "closed",
-        "TURNSTILE_EXPECTED_HOSTNAME": "meridian.example",
+        "TURNSTILE_EXPECTED_HOSTNAME": "vossan.example",
         "VERIFY_CUSTOM_DNS_VIA_DOH": "true",
         "REQUIRE_STRICT_CSRF_TOKEN": "false"
       }

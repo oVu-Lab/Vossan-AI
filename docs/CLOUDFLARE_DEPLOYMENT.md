@@ -1,4 +1,4 @@
-# Meridian — Cloudflare Deployment & Operations Guide
+# Vossan AI — Cloudflare Deployment & Operations Guide
 
 ## 1. Environment Variable & Secret Inventory
 
@@ -11,7 +11,7 @@
 | `TURNSTILE_EXPECTED_HOSTNAME` | Worker env var | `wrangler.jsonc` (`vars`) | Yes when Turnstile enabled | Falls back to request URL hostname |
 | `VERIFY_CUSTOM_DNS_VIA_DOH` | Worker env var | `wrangler.jsonc` (`vars`) | Recommended (`true`) | Skips DoH resolution check when `false` |
 | `CUSTOM_PROVIDER_ALLOWED_HOSTS` | Worker env var | `wrangler.jsonc` (`vars`) | Optional | Allows any public HTTPS host passing SSRF guard |
-| `REQUIRE_STRICT_CSRF_TOKEN` | Worker env var | `wrangler.jsonc` (`vars`) | Optional (`false`) | Uses Origin + `X-Meridian-AI-Request: 1` |
+| `REQUIRE_STRICT_CSRF_TOKEN` | Worker env var | `wrangler.jsonc` (`vars`) | Optional (`false`) | Uses Origin + `X-Vossan AI-AI-Request: 1` |
 | `SESSION_ENCRYPTION_KEY` | **Cloudflare Secret** | `wrangler secret put` | **Mandatory** (>= 32 random bytes) | Throws error in preview/prod when encrypting keys |
 | `CSRF_SIGNING_SECRET` | **Cloudflare Secret** | `wrangler secret put` | **Mandatory** (>= 32 random bytes) | CSRF token header omitted |
 | `TURNSTILE_SECRET_KEY` | **Cloudflare Secret** | `wrangler secret put` | **Mandatory** if `TURNSTILE_ENABLED=true` | Rejects Turnstile verification (`not_configured`) |
@@ -63,7 +63,7 @@
 Deploying the Worker via Wrangler **does not** configure zone-level or account-level Cloudflare protections. Configure these manually in the Cloudflare Dashboard:
 
 1. **Custom Domain & Origin Isolation**:
-   - Attach your custom domain under **Workers & Pages → meridian-ai-production → Settings → Domains & Routes**.
+   - Attach your custom domain under **Workers & Pages → vossan-ai-production → Settings → Domains & Routes**.
    - Keep `workers_dev: false` in `env.production` so attackers cannot bypass zone WAF rules via `*.workers.dev`.
 2. **SSL/TLS**:
    - Set SSL/TLS encryption mode to **Full (strict)**, enable **Always Use HTTPS**, and enable **Minimum TLS Version 1.2**.
@@ -82,7 +82,7 @@ Deploying the Worker via Wrangler **does not** configure zone-level or account-l
 
 Verified against [Cloudflare Workers Limits](https://developers.cloudflare.com/workers/platform/limits/) and [Cloudflare Durable Objects Pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/):
 
-| Resource | Workers Free | Workers Paid ($5/mo min) | Meridian Safeguard |
+| Resource | Workers Free | Workers Paid ($5/mo min) | Vossan AI Safeguard |
 |---|---|---|---|
 | Worker Requests | 100,000 / day | Unlimited ($0.30/M after 10M) | Edge `ratelimits` sheds floods before DO |
 | Worker CPU Time | 10 ms / request | 30s default (up to 5 min) | Zero heavy CPU; native `fetch` streaming |

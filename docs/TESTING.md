@@ -1,6 +1,6 @@
 # Testing & Verification
 
-Meridian uses fast, deterministic Node unit tests (`node:test` via `tsx`), automated DSM architecture enforcement, TypeScript static checks, production build checks, and headless Chromium browser verification.
+Vossan AI uses fast, deterministic Node unit tests (`node:test` via `tsx`), automated DSM architecture enforcement, TypeScript static checks, production build checks, and headless Chromium browser verification.
 
 ## Automated Commands
 ```bash

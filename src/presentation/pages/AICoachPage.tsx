@@ -589,7 +589,7 @@ export const AICoachPage: React.FC = () => {
       <PageHeader
         kicker="Personal Context Engine · Structured Actions"
         title="AI Personal Coach"
-        subtitle="Coaching grounded in your calibration and local Meridian records. Workspace changes are proposed clearly and only saved when you confirm."
+        subtitle="Coaching grounded in your calibration and local Vossan AI records. Workspace changes are proposed clearly and only saved when you confirm."
         actions={
           <Button size="sm" onClick={startNewConversation}>
             <MessageSquarePlus className="w-4 h-4" />
@@ -688,7 +688,7 @@ export const AICoachPage: React.FC = () => {
           <div className="px-5 py-3 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <span className="font-mono text-[11px] tracking-[0.12em] uppercase text-[var(--ink-secondary)]">
-                Meridian Coach Channel
+                Vossan AI Coach Channel
               </span>
               {activeContextSummary && (
                 <button
@@ -809,7 +809,7 @@ export const AICoachPage: React.FC = () => {
                     className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
                   >
                     <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--ink-muted)] mb-1">
-                      {msg.role === 'user' ? data.profile.displayName : 'Meridian Coach'}
+                      {msg.role === 'user' ? data.profile.displayName : 'Vossan AI Coach'}
                     </span>
                     <div
                       className={`max-w-[88%] chamfer-sm px-4 py-3 ${
@@ -898,7 +898,7 @@ export const AICoachPage: React.FC = () => {
                   >
                     <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--accent-primary)] mb-1 flex items-center gap-1.5">
                       <Sparkles className="w-3 h-3" />
-                      Meridian Coach · Streaming
+                      Vossan AI Coach · Streaming
                     </span>
                     <div className="max-w-[88%] chamfer-sm px-4 py-3 bg-[var(--surface-canvas)] border border-[var(--accent-primary)]/50 border-l-2 border-l-[var(--accent-primary)] text-[var(--ink-primary)]">
                       <MarkdownView content={streamingText} streaming={!reducedMotion} />
@@ -926,7 +926,7 @@ export const AICoachPage: React.FC = () => {
                     >
                       <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--accent-primary)] mb-1 flex items-center gap-1.5">
                         <Sparkles className="w-3 h-3" />
-                        Meridian Coach · {activePhase.headline}
+                        Vossan AI Coach · {activePhase.headline}
                       </span>
                       <div className="w-full max-w-[88%] chamfer-sm px-4 py-3.5 bg-[var(--surface-canvas)] border border-[var(--accent-primary)]/50 border-l-2 border-l-[var(--accent-primary)] space-y-3">
                         <div className="grid grid-cols-4 gap-1.5">

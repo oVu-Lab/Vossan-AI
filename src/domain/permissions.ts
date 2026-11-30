@@ -137,21 +137,21 @@ export function getBrowserPermissionExplainer(kind: BrowserPermissionKind): {
     case 'camera':
       return {
         title: 'Allow camera access for posture mirror?',
-        body: 'Meridian uses your camera strictly on-device as a live alignment mirror. Video frames stay in your browser and are never stored or uploaded.',
+        body: 'Vossan AI uses your camera strictly on-device as a live alignment mirror. Video frames stay in your browser and are never stored or uploaded.',
         deniedFallback:
           'Camera access was not granted. You can continue using the manual ergonomic checklist anytime.',
       };
     case 'microphone':
       return {
         title: 'Allow microphone access for voice input?',
-        body: 'Meridian uses your microphone only while you actively dictate a practice response. You can switch back to typing at any time.',
+        body: 'Vossan AI uses your microphone only while you actively dictate a practice response. You can switch back to typing at any time.',
         deniedFallback:
           'Microphone access was not granted. You can continue typing your responses normally.',
       };
     case 'notifications':
       return {
         title: 'Allow browser reminders?',
-        body: 'Meridian uses browser notifications to deliver local habit, focus, and reflection reminders while the app is open.',
+        body: 'Vossan AI uses browser notifications to deliver local habit, focus, and reflection reminders while the app is open.',
         deniedFallback:
           'Notification permission was not granted. Your habits, planner, and focus timers continue working normally without alerts.',
       };

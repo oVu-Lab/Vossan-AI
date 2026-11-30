@@ -624,7 +624,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                 ) : (
                   <p className="text-[11px] text-[var(--ink-muted)] flex items-center gap-1.5">
                     <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
-                    Stored locally on this device and sent directly to Google Gemini — never uploaded to Meridian servers. Browser storage is accessible to this browser environment.
+                    Stored locally on this device and sent directly to Google Gemini — never uploaded to Vossan AI servers. Browser storage is accessible to this browser environment.
                   </p>
                 )}
               </div>

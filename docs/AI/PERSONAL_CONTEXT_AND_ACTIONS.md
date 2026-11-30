@@ -1,8 +1,8 @@
-# Meridian — Personal Context Engine & Structured AI Action Execution
+# Vossan AI — Personal Context Engine & Structured AI Action Execution
 
 ## Overview
 
-Meridian extends the existing **AI Personal Calibration** structured-output pipeline to power ongoing **AI Personal Coach** conversations and user-confirmed workspace updates. All context selection, validation, and database writes execute **locally** against IndexedDB via `MeridianRepository`.
+Vossan AI extends the existing **AI Personal Calibration** structured-output pipeline to power ongoing **AI Personal Coach** conversations and user-confirmed workspace updates. All context selection, validation, and database writes execute **locally** against IndexedDB via `MeridianRepository`.
 
 ---
 
@@ -13,7 +13,7 @@ To avoid inventing a parallel AI action architecture, the Coach Action pipeline 
 | Layer | Reused Artifact | How It Is Reused |
 | --- | --- | --- |
 | **L0 Domain** | `src/domain/calibrationSchemas.ts` | Generalized strict raw-JSON + Zod parsing into shared `parseStrictJsonWithSchema<T>()` and reused `ValidDateStringSchema`, `isValidCalendarDate`, and `SafeShortText` inside `src/domain/coachActionSchemas.ts`. |
-| **L0 Domain** | `src/domain/workspaceBuilders.ts` | Extracted `buildGoalRecord`, `buildMilestoneRecord`, `buildHabitRecord`, `buildTaskRecord`, `normalizeHabitSchedule`, `resolveGoalTargetDate`, `normalizeComparableTitle`, and `mergeFocusSettings` so both `CalibrationService` and `CoachActionService` produce identical normalized Meridian records. |
+| **L0 Domain** | `src/domain/workspaceBuilders.ts` | Extracted `buildGoalRecord`, `buildMilestoneRecord`, `buildHabitRecord`, `buildTaskRecord`, `normalizeHabitSchedule`, `resolveGoalTargetDate`, `normalizeComparableTitle`, and `mergeFocusSettings` so both `CalibrationService` and `CoachActionService` produce identical normalized Vossan AI records. |
 | **L0 Domain** | `src/domain/calibrationPrompt.ts` | Referenced `CALIBRATION_PROMPT_VERSION` inside `PersonalContextEngine` and `buildCoachActionSystemPrompt`, and mirrored Calibration's strict no-markdown-fence JSON rules and controlled single-retry correction prompt (`buildCoachActionCorrectionPrompt`). |
 | **L0 Domain** | `src/domain/aiRouting.ts` | Reused `estimateInputTokens` to calculate and strictly enforce Personal Context Engine token budgets. |
 | **L1 Application** | `src/application/aiService.ts` | Added `AIService.generateCoachStructuredTurn` reusing Decision 1 classification (`classifyCoachTurnWithCache` / `evaluateDecision1Classification`), Gemini model pool acquisition (`acquireGeminiCoachRoute`), `generateRawJson` single-retry pattern, custom provider routing, and fallback chain — while preserving `streamCoachConversation` untouched. |
@@ -70,6 +70,6 @@ Normal conversational replies return `"actions": []`. Raw JSON is never shown to
 
 - **Default mocked test suite (`npm test`)**: Runs `personalContextAndActions.test.ts`, `coachSafetyMatrix.test.ts` (all 16 safety/failure matrix scenarios + all 15 registered operations), `localRoutingService.test.ts`, `aiService.test.ts`, and `aiGovernance.test.ts` with zero external API calls.
 - **Opt-in controlled real Gemini E2E (`npm run test:real-ai`)**: Strictly guarded behind `MERIDIAN_RUN_REAL_AI_TESTS=1` (`scripts/real-gemini-e2e.test.ts`), capped at a strict request budget, using isolated fictional workspace fixtures (`Maya Lin`) and never logging API keys or private user data:
-  - Against a running local Meridian dev server: `MERIDIAN_RUN_REAL_AI_TESTS=1 MERIDIAN_REAL_AI_BASE_URL=http://127.0.0.1:3000 npm run test:real-ai`
+  - Against a running local Vossan AI dev server: `MERIDIAN_RUN_REAL_AI_TESTS=1 MERIDIAN_REAL_AI_BASE_URL=http://127.0.0.1:3000 npm run test:real-ai`
   - Or with a server env key directly: `MERIDIAN_RUN_REAL_AI_TESTS=1 GEMINI_API_KEY=... npm run test:real-ai`
 

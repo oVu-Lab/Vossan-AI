@@ -153,7 +153,7 @@ export const CalibrationReviewView: React.FC<CalibrationReviewViewProps> = ({
           Final Review · Edit &amp; Confirm Before Creating
         </p>
         <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[var(--ink-primary)]">
-          Your Tailored Meridian Workspace
+          Your Tailored Vossan AI Workspace
         </h2>
         <MarkdownView content={plan.summary} className="text-[var(--ink-secondary)]" />
       </div>
@@ -167,7 +167,7 @@ export const CalibrationReviewView: React.FC<CalibrationReviewViewProps> = ({
           <div className="space-y-0.5">
             <p className="font-medium text-[var(--ink-primary)]">Workspace creation failed</p>
             <p className="text-[var(--ink-secondary)] leading-relaxed">
-              {error} Your calibration plan is preserved—review or click Create My Meridian Workspace to retry.
+              {error} Your calibration plan is preserved—review or click Create My Vossan AI Workspace to retry.
             </p>
           </div>
         </div>
@@ -234,7 +234,7 @@ export const CalibrationReviewView: React.FC<CalibrationReviewViewProps> = ({
         </div>
         {plan.goals.length === 0 ? (
           <p className="text-xs text-[var(--ink-muted)] p-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
-            No goals included — you can add goals anytime after entering Meridian.
+            No goals included — you can add goals anytime after entering Vossan AI.
           </p>
         ) : (
           <div className="space-y-2.5">
@@ -599,7 +599,7 @@ export const CalibrationReviewView: React.FC<CalibrationReviewViewProps> = ({
         </Button>
         <Button type="button" size="lg" onClick={onConfirmCreate} disabled={creating}>
           <Rocket className="w-4 h-4" />
-          {creating ? 'Initializing Workspace...' : 'Create My Meridian Workspace'}
+          {creating ? 'Initializing Workspace...' : 'Create My Vossan AI Workspace'}
         </Button>
       </div>
     </div>

@@ -1,6 +1,6 @@
-# Meridian Design System
+# Vossan AI Design System
 
-Meridian uses a calm, high-contrast **Editorial Warmth** visual system defined via CSS custom properties in `src/index.css`.
+Vossan AI uses a calm, high-contrast **Editorial Warmth** visual system defined via CSS custom properties in `src/index.css`.
 
 ## Color Tokens
 - **Light Mode**: Warm parchment canvas (`#F7F5F0`), elevated crisp white cards (`#FFFFFF`), ink charcoal (`#1A1D1B`), forest pine accent (`#0F766E`), and warm amber highlight (`#B45309`).

@@ -14,9 +14,9 @@ export default defineConfig(() => {
         registerType: 'prompt',
         manifest: {
           id: '/',
-          name: 'Meridian — Personal Development Platform',
-          short_name: 'Meridian',
-          description: 'A calm, local-first personal development platform with AI coaching, habits, daily planning, goals, focus, workouts, and analytics.',
+          name: 'Vossan AI — Personal Operating System',
+          short_name: 'Vossan',
+          description: 'Vossan AI is a calm, local-first Personal Operating System for personal growth, self-understanding, AI coaching, habit tracking, daily planning, and execution.',
           theme_color: '#040812',
           background_color: '#020408',
           display: 'standalone',
