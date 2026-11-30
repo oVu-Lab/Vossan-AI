@@ -315,13 +315,16 @@ PAGES_DEPLOYED="false"
 for attempt in $(seq 1 30); do
   PAGES_DEPLOYS_OUT="$(npx wrangler pages deployment list --project-name="$EXPECTED_PAGES_PROJECT" 2>&1 || true)"
   if printf '%s' "$PAGES_DEPLOYS_OUT" | grep -q "$LOCAL_HEAD"; then
-    if printf '%s' "$PAGES_DEPLOYS_OUT" | grep "$LOCAL_HEAD" | grep -qiE 'Success|Active'; then
+    MATCH_LINE="$(printf '%s\n' "$PAGES_DEPLOYS_OUT" | grep "$LOCAL_HEAD" | head -n 1)"
+    if printf '%s' "$MATCH_LINE" | grep -qiE 'Failure|Failed|Error|Canceled'; then
+      fail "Pages Production deployment for $LOCAL_HEAD failed ($MATCH_LINE). Check Cloudflare Pages build logs."
+    fi
+    if printf '%s' "$MATCH_LINE" | grep -qiE 'Building|Initializing|Cloning|Deploying|Queued'; then
+      printf 'Pages deployment for %s is in progress...\n' "$LOCAL_HEAD"
+    elif printf '%s' "$MATCH_LINE" | grep -qiE 'Success|Active|just now|[0-9]+[[:space:]]+(second|minute|hour|day)s?[[:space:]]+ago'; then
       PAGES_DEPLOYED="true"
       printf 'Pages Production deployment for %s succeeded.\n' "$LOCAL_HEAD"
       break
-    fi
-    if printf '%s' "$PAGES_DEPLOYS_OUT" | grep "$LOCAL_HEAD" | grep -qiE 'Failure|Failed|Error'; then
-      fail "Pages Production deployment for $LOCAL_HEAD failed. Check Cloudflare Pages build logs."
     fi
   fi
   printf 'Waiting for Pages Git deployment of %s (attempt %d/30)...\n' "$LOCAL_HEAD" "$attempt"
