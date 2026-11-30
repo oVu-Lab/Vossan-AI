@@ -38,4 +38,11 @@ describe('Production Deployment Script (scripts/deploy-production.sh)', () => {
     assert.ok(src.includes('Wrangler authentication/API error while listing secrets'));
     assert.ok(src.includes('npx wrangler secret put %s -c %s --env production'));
   });
+
+  it('4. Stage 11 handles Wrangler relative timestamp statuses alongside Success/Active and checks failures first', () => {
+    const src = fs.readFileSync(SCRIPT_PATH, 'utf8');
+    assert.ok(src.includes('Failure|Failed|Error|Canceled'));
+    assert.ok(src.includes('Building|Initializing|Cloning|Deploying|Queued'));
+    assert.ok(src.includes('Success|Active|just now|'));
+  });
 });
