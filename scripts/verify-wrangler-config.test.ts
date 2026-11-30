@@ -52,12 +52,14 @@ describe('Cloudflare Worker + Pages Preview Configuration Validator', () => {
     cfg.env.preview.durable_objects.bindings = [];
     cfg.migrations = [{ tag: 'v1', new_sqlite_classes: ['SessionCoordinatorDO'] }];
     pagesCfg.env.preview.services = [{ binding: 'MERIDIAN_API', service: 'vossan-ai-production' }];
+    pagesCfg.account_id = '0173b700012a7e135f199abc24629722';
     const res = validateWranglerConfig(cfg, { mode: 'template', pagesConfig: pagesCfg });
     assert.equal(res.ok, false);
     assert.ok(res.errors.some((e) => e.includes('MERIDIAN_DB')));
     assert.ok(res.errors.some((e) => e.includes('SESSION_COORDINATOR')));
     assert.ok(res.errors.some((e) => e.includes('UserSyncCoordinatorDO')));
     assert.ok(res.errors.some((e) => e.includes('MERIDIAN_API')));
+    assert.ok(res.errors.some((e) => e.includes('account_id')));
   });
 
   it('5. Detects Preview/Production configuration overlap and workers.dev frontend exposure', () => {

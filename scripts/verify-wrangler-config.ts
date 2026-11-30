@@ -246,7 +246,7 @@ export function validateWranglerConfig(
   let pagesProductionService: string | undefined;
   let pagesPreviewService: string | undefined;
   if (pagesConfig) {
-    check(pagesConfig.account_id === EXPECTED_ACCOUNT_ID, `Pages config account_id must be ${EXPECTED_ACCOUNT_ID}`);
+    check(!('account_id' in pagesConfig), 'Pages config must not set account_id (unsupported by Cloudflare Pages Wrangler validation)');
     check(pagesConfig.name === 'vossan-ai', 'Pages config name must be "vossan-ai"');
     check(pagesConfig.pages_build_output_dir === './dist', 'Pages config pages_build_output_dir must be "./dist"');
     check(!pagesConfig.d1_databases, 'Pages config must not duplicate D1 bindings (owned by backend Worker)');
