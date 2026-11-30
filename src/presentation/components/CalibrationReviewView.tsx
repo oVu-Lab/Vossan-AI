@@ -15,6 +15,10 @@ import {
   Trash2,
   User,
 } from 'lucide-react';
+import {
+  CALIBRATION_TOPICS,
+  type CanonicalCalibrationTopicId,
+} from '../../domain/calibrationPrompt';
 import type { CalibrationResult } from '../../domain/calibrationSchemas';
 import type { DayBlock, MeridianModuleId } from '../../domain/types';
 import { Button, InlineMarkdown, MarkdownView } from '../design-system/primitives';
@@ -33,6 +37,8 @@ const MODULE_OPTIONS: ReadonlyArray<{ id: MeridianModuleId; label: string }> = [
 
 export interface CalibrationReviewViewProps {
   plan: CalibrationResult;
+  /** Optional Core Context areas not explicitly specified during calibration (marked clearly, editable). */
+  missingCoreTopics?: CanonicalCalibrationTopicId[];
   onChangePlan: (next: CalibrationResult) => void;
   onBackToConversation: () => void;
   onConfirmCreate: () => Promise<void>;
@@ -50,6 +56,7 @@ export interface CalibrationReviewViewProps {
  */
 export const CalibrationReviewView: React.FC<CalibrationReviewViewProps> = ({
   plan,
+  missingCoreTopics = [],
   onChangePlan,
   onBackToConversation,
   onConfirmCreate,
@@ -145,6 +152,35 @@ export const CalibrationReviewView: React.FC<CalibrationReviewViewProps> = ({
   }, 0);
   const availableWeekday = plan.profile.availableTimePerDayMinutes;
   const assumptions = plan.assumptions ?? [];
+  const missingTopicLabels = missingCoreTopics.map(
+    (id) => CALIBRATION_TOPICS.find((t) => t.id === id)?.label ?? id,
+  );
+
+  const updateProfileWeekdayMinutes = (rawValue: string) => {
+    const trimmed = rawValue.trim();
+    if (!trimmed) {
+      onChangePlan({
+        ...plan,
+        profile: { ...plan.profile, availableTimePerDayMinutes: null },
+      });
+      return;
+    }
+    const num = Math.round(Number(trimmed));
+    if (Number.isFinite(num) && num >= 15 && num <= 720) {
+      onChangePlan({
+        ...plan,
+        profile: { ...plan.profile, availableTimePerDayMinutes: num },
+      });
+    }
+  };
+
+  const updatePlanningStyle = (rawValue: string) => {
+    const nextVal = rawValue.trim();
+    onChangePlan({
+      ...plan,
+      profile: { ...plan.profile, planningStyle: nextVal ? nextVal : null },
+    });
+  };
 
   return (
     <div className="space-y-6">
@@ -173,6 +209,21 @@ export const CalibrationReviewView: React.FC<CalibrationReviewViewProps> = ({
         </div>
       )}
 
+      {/* Optional Missing Core Context Notice (never blocks Review; clearly editable) */}
+      {missingTopicLabels.length > 0 && (
+        <section className="p-3.5 chamfer-xs border border-[var(--accent-primary)]/40 bg-[var(--accent-soft)] text-xs flex items-start gap-2.5">
+          <Info className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-medium text-[var(--ink-primary)]">
+              Optional calibration details left unspecified: {missingTopicLabels.join(', ')}
+            </p>
+            <p className="text-[var(--ink-secondary)] leading-relaxed">
+              Nothing was invented for unspecified preferences. You can edit any field below now, create your workspace as-is, or go back to calibration to share more detail.
+            </p>
+          </div>
+        </section>
+      )}
+
       {/* Profile & Time Budget Summary */}
       <section className="p-4 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] space-y-3">
         <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.12em] text-[var(--ink-muted)]">
@@ -186,23 +237,41 @@ export const CalibrationReviewView: React.FC<CalibrationReviewViewProps> = ({
               {plan.profile.displayName || 'Explorer'} · {plan.profile.coachingTone}
             </p>
           </div>
-          <div>
-            <p className="text-[11px] font-mono text-[var(--ink-muted)]">Weekday Budget</p>
-            <p className="font-semibold font-mono tabular-nums text-[var(--ink-primary)] mt-0.5">
-              {availableWeekday ? `${availableWeekday} min/day` : 'Flexible'}
-            </p>
-          </div>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-mono text-[var(--ink-muted)]">Weekday Budget (min)</span>
+            <input
+              type="number"
+              min={15}
+              max={720}
+              placeholder="Unspecified"
+              aria-label="Weekday time budget in minutes"
+              value={availableWeekday ?? ''}
+              onChange={(e) => updateProfileWeekdayMinutes(e.target.value)}
+              className="w-full chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2 py-1 text-xs font-mono tabular-nums text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-mono text-[var(--ink-muted)]">Planning Style</span>
+            <select
+              aria-label="Planning style"
+              value={plan.profile.planningStyle ?? ''}
+              onChange={(e) => updatePlanningStyle(e.target.value)}
+              className="w-full chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2 py-1 text-xs text-[var(--ink-primary)]"
+            >
+              <option value="">Unspecified</option>
+              <option value="light">Light</option>
+              <option value="structured">Structured</option>
+              <option value="time-blocked">Time-blocked</option>
+            </select>
+          </label>
           <div>
             <p className="text-[11px] font-mono text-[var(--ink-muted)]">Proposed Load</p>
             <p className="font-semibold font-mono tabular-nums text-[var(--ink-primary)] mt-0.5">
               {Math.round(estimatedPlanMinutes)}m plans
               {estimatedHabitMinutes > 0 ? ` · ${Math.round(estimatedHabitMinutes)}m habits` : ''}
             </p>
-          </div>
-          <div>
-            <p className="text-[11px] font-mono text-[var(--ink-muted)]">Focus Areas</p>
-            <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-              {plan.profile.primaryFocusAreas.length > 0 ? plan.profile.primaryFocusAreas.join(' · ') : 'General'}
+            <p className="text-[11px] text-[var(--ink-secondary)] mt-0.5">
+              {plan.profile.primaryFocusAreas.length > 0 ? plan.profile.primaryFocusAreas.join(' · ') : 'Unspecified focus'}
             </p>
           </div>
         </div>

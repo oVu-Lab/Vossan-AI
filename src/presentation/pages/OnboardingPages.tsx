@@ -11,7 +11,11 @@ import {
 import { createInitialCalibrationSession } from '../../application/calibrationService';
 import { APP_CONFIG } from '../../config/appConfig';
 import { AIError, type AIHealthStatus } from '../../domain/aiContracts';
-import { CALIBRATION_TOPICS, normalizeCalibrationTopicId } from '../../domain/calibrationPrompt';
+import {
+  CALIBRATION_TOPICS,
+  evaluateCalibrationSufficiency,
+  normalizeCalibrationTopicId,
+} from '../../domain/calibrationPrompt';
 import { CalibrationResultSchema, type CalibrationResult } from '../../domain/calibrationSchemas';
 import type { CalibrationSessionState, CoachingTone } from '../../domain/types';
 import { AIProviderConnectPanel } from '../components/AIProviderConnectPanel';
@@ -269,6 +273,7 @@ export const OnboardingPage: React.FC = () => {
   const [reviewError, setReviewError] = useState<string | null>(null);
 
   const openingTriggeredRef = useRef(false);
+  const autoReviewTriggeredKeyRef = useRef<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const activeRequestIdRef = useRef(0);
   const activeActionRef = useRef<CalibrationRetryAction>(null);
@@ -425,6 +430,62 @@ export const OnboardingPage: React.FC = () => {
     [services, startManagedController],
   );
 
+  const runAutomaticReviewTransition = useCallback(
+    async (targetSession: CalibrationSessionState) => {
+      const { requestId, controller } = startManagedController('synthesis');
+
+      setIsSynthesizing(true);
+      setIsSwitchingModel(false);
+      setProcessingIntent('synthesis');
+      setProcessingActivationKey((k) => k + 1);
+      setPendingUserMessage(null);
+      setPendingRevision(null);
+      setConversationError(null);
+      setRequestCancelled(false);
+      setRetryAction(null);
+      setReviewError(null);
+
+      try {
+        const outcome = await services.calibrationService.completePendingReviewTransition({
+          session: targetSession,
+          signal: controller.signal,
+          onSwitchingModel: () => {
+            if (activeRequestIdRef.current === requestId) {
+              setIsSwitchingModel(true);
+            }
+          },
+        });
+        if (activeRequestIdRef.current !== requestId) return;
+        setSession(outcome.session);
+        if (outcome.transitioned && outcome.result) {
+          playInterfaceSound('complete');
+          setReviewPlan(outcome.result);
+        }
+      } catch (err) {
+        if (activeRequestIdRef.current !== requestId) return;
+        const cancelled = err instanceof AIError && err.code === 'CANCELLED';
+        setRequestCancelled(cancelled);
+        setRetryAction('synthesis');
+        setConversationError(
+          cancelled
+            ? 'Plan generation cancelled. Your conversation is preserved—click Retry when ready.'
+            : err instanceof Error
+              ? err.message
+              : 'Unable to synthesize your workspace plan. Please try again.',
+        );
+        syncPersistedSession().catch(() => {});
+      } finally {
+        if (activeRequestIdRef.current === requestId) {
+          activeActionRef.current = null;
+          setIsSynthesizing(false);
+          setIsSwitchingModel(false);
+          setProcessingIntent(null);
+        }
+      }
+    },
+    [services, startManagedController, syncPersistedSession],
+  );
+
   useEffect(() => {
     if (!hydrated || !session) return;
     if (session.stage === 'conversation' && session.messages.length === 0 && !openingTriggeredRef.current) {
@@ -432,6 +493,23 @@ export const OnboardingPage: React.FC = () => {
       beginConversationOpening(session);
     }
   }, [hydrated, session, beginConversationOpening]);
+
+  // Automatically transition to Review Proposed Workspace when a completed assistant response
+  // emitted `<VOSSAN_CALIBRATION_READY_FOR_REVIEW>` (including recovery after page refresh).
+  useEffect(() => {
+    if (!hydrated || !session) return;
+    if (
+      session.stage === 'conversation' &&
+      session.pendingReviewTransition &&
+      !isStreaming &&
+      !isSynthesizing
+    ) {
+      const transitionKey = `${session.initializationId}:${session.messages.length}`;
+      if (autoReviewTriggeredKeyRef.current === transitionKey) return;
+      autoReviewTriggeredKeyRef.current = transitionKey;
+      runAutomaticReviewTransition(session);
+    }
+  }, [hydrated, session, isStreaming, isSynthesizing, runAutomaticReviewTransition]);
 
   const stageMeta = useMemo(() => {
     const stage = session?.stage ?? 'intro';
@@ -1077,12 +1155,14 @@ export const OnboardingPage: React.FC = () => {
           <div className="pt-5">
             <CalibrationReviewView
               plan={reviewPlan}
+              missingCoreTopics={evaluateCalibrationSufficiency(session).missingCoreTopics}
               onChangePlan={handleUpdateReviewPlan}
               onBackToConversation={async () => {
                 playInterfaceSound('toggle');
                 const back = await services.calibrationService.saveSession({
                   ...session,
                   stage: 'conversation',
+                  pendingReviewTransition: false,
                 });
                 setSession(back);
               }}

@@ -231,6 +231,17 @@ export interface CalibrationServicePort {
     signal?: AbortSignal;
     onSwitchingModel?: (info: { failedModel?: string; reason?: string }) => void;
   }): Promise<{ result: CalibrationResult; session: CalibrationSessionState; retriedCorrection: boolean }>;
+  completePendingReviewTransition(params: {
+    session: CalibrationSessionState;
+    todayKey?: string;
+    signal?: AbortSignal;
+    onSwitchingModel?: (info: { failedModel?: string; reason?: string }) => void;
+  }): Promise<{
+    transitioned: boolean;
+    session: CalibrationSessionState;
+    result?: CalibrationResult;
+    retriedCorrection?: boolean;
+  }>;
   initializeWorkspaceFromCalibration(params: {
     session: CalibrationSessionState;
     plan: CalibrationResult;

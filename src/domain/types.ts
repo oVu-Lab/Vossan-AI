@@ -556,6 +556,12 @@ export interface CalibrationSessionState {
   confirmedFacts: string[];
   messages: CalibrationMessage[];
   readyForReview: boolean;
+  /**
+   * True when a completed assistant response in this active calibration session emitted
+   * the canonical `<VOSSAN_CALIBRATION_READY_FOR_REVIEW>` marker and essential synthesis
+   * context is present. Persisted so page refresh mid-transition resumes synthesis cleanly.
+   */
+  pendingReviewTransition?: boolean;
   draftResultJson: string | null;
   initializationId: string;
   initializationStatus: CalibrationInitStatus;

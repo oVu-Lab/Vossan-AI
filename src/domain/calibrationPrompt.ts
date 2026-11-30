@@ -8,7 +8,15 @@ import type { CalibrationSessionState, CoachingTone } from './types';
  * vagueness detection, and grounded workspace synthesis instructions.
  */
 
-export const CALIBRATION_PROMPT_VERSION = '2.0.0';
+export const CALIBRATION_PROMPT_VERSION = '2.1.0';
+
+/**
+ * Canonical machine-readable completion marker that the AI Coach emits as an
+ * exact standalone token on its own line in the final completed assistant
+ * response when enough grounded context exists to prepare a useful starter
+ * workspace for review. Never rendered in visible prose.
+ */
+export const CALIBRATION_READY_FOR_REVIEW_MARKER = '<VOSSAN_CALIBRATION_READY_FOR_REVIEW>';
 
 /**
  * Hidden lightweight metadata marker that the calibration coach appends on its
@@ -361,6 +369,48 @@ export function evaluateCalibrationSufficiency(
   };
 }
 
+export interface CalibrationEssentialContextReport {
+  /** True when at least one substantive non-skipped user reply exists for grounded synthesis. */
+  hasEssentialContext: boolean;
+  substantiveUserMessageCount: number;
+  missingOptionalCoreTopics: CanonicalCalibrationTopicId[];
+  recoveryQuestion: string | null;
+}
+
+/**
+ * Evaluates whether the active calibration session contains the genuinely essential
+ * user context required to synthesize a grounded starter workspace (separate from
+ * full 5-pillar Core Context completeness, which is informational/optional for draft review).
+ */
+export function evaluateCalibrationEssentialContext(
+  session: Pick<
+    CalibrationSessionState,
+    'completedTopics' | 'skippedTopics' | 'topicNeedsFollowUp' | 'messages' | 'currentTopicId'
+  >,
+): CalibrationEssentialContextReport {
+  const sufficiency = evaluateCalibrationSufficiency(session);
+  let substantiveUserMessageCount = 0;
+  for (const msg of session.messages) {
+    if (msg.role !== 'user' || msg.skippedTopic) continue;
+    if (!isCalibrationAnswerVague(msg.content)) {
+      substantiveUserMessageCount += 1;
+    }
+  }
+
+  const hasEssentialContext = substantiveUserMessageCount >= 1;
+  const nextTopic =
+    CALIBRATION_TOPICS.find((t) => t.id === sufficiency.nextRecommendedTopic) ?? CALIBRATION_TOPICS[0];
+
+  return {
+    hasEssentialContext,
+    substantiveUserMessageCount,
+    missingOptionalCoreTopics: sufficiency.missingCoreTopics,
+    recoveryQuestion: hasEssentialContext
+      ? null
+      : `Before I draft your starter workspace, I still need one concrete detail so I don't guess your setup. Could you share a specific answer about **${nextTopic.label}** (${nextTopic.summary.replace(/\.$/, '')})?`,
+  };
+}
+
 const TONE_CALIBRATION_VOICE: Record<CoachingTone, string> = {
   direct: 'Tone: Direct, calm, and practical. Concise sentences, clear questions, zero fluff.',
   warm: 'Tone: Warm, encouraging, and grounded. Supportive without empty hype or clichés.',
@@ -429,10 +479,13 @@ export function buildCalibrationConversationPrompt(params: CalibrationConversati
     '3. PROBE VAGUE OR CONTRADICTORY ANSWERS: If the user gives a vague answer (e.g., "be more productive", "study more", "not sure") or states a contradiction (e.g., 3 hours of daily goals with only 45 minutes free), ask a calm clarifying follow-up on the SAME topic and set `"needsFollowUp":true`.',
     '4. NEVER repeat a question about details already confirmed below — if the user answered multiple categories in one message, credit all covered categories in `"completed"` and move smoothly to the next uncovered core area.',
     '5. NEVER collect unnecessary personal, financial, or medical data.',
-    '6. DO NOT set `"readyForReview":true` until all 5 core categories (goals, habits, schedule_availability, constraints, preferences) have either concrete details or been explicitly skipped by the user.',
-    '7. Once core sufficiency is met, summarize key takeaways in 2 short sentences and invite the user to click "Review Proposed Workspace" to generate and inspect their plan (or refine anything first).',
-    '8. NEVER output raw database JSON in your visible conversation reply.',
-    '9. NEVER claim that setup is complete, that the Vossan AI workspace is locked in, generated, created, or saved, or tell the user to enter or open the dashboard. During this conversation, Vossan AI has NOT generated or persisted any workspace yet—only the Review & Confirm step creates the workspace.',
+    '6. EXPLICIT COMPLETION PROTOCOL:',
+    '   - Continue asking focused questions while important information is still missing.',
+    `   - ONLY when you have enough grounded user context to prepare a useful initial workspace draft, summarize the confirmed takeaways in 1–2 short sentences and emit the exact standalone marker \`${CALIBRATION_READY_FOR_REVIEW_MARKER}\` on its own line in your final completed response.`,
+    `   - Emit ${CALIBRATION_READY_FOR_REVIEW_MARKER} as an exact standalone token on its own line (never inside quotes, code blocks, or the middle of an ordinary question or incomplete response).`,
+    '   - NEVER fabricate user preferences or personal context to satisfy completion requirements; optional missing details can be left unspecified for the user to edit on the Review screen.',
+    '   - NEVER claim that the application has already entered Review, or that setup/workspace is complete, locked in, generated, created, or saved, and NEVER tell the user to enter or open the dashboard before the application confirms the transition.',
+    '7. NEVER output raw database JSON in your visible conversation reply.',
     '',
     'CURRENT INTERVIEW STATE:',
     `- Active focus category: ${activeTopic.id} (${activeTopic.label}: ${activeTopic.summary})`,
@@ -444,7 +497,8 @@ export function buildCalibrationConversationPrompt(params: CalibrationConversati
     '- Confirmed facts so far:',
     confirmedBlock,
     '',
-    'END-OF-MESSAGE ROUTING TAG (MANDATORY):',
+    'COMPLETION SIGNAL & ROUTING TAG (MANDATORY):',
+    `When ready for workspace review, place ${CALIBRATION_READY_FOR_REVIEW_MARKER} on its own standalone line before the routing tag.`,
     'On a brand new final line at the very end of your reply, append exactly one compact valid JSON tag so Vossan AI tracks coverage accurately:',
     `${CALIBRATION_META_PREFIX}{"topic":"<next_topic_id>","completed":["<sufficient_topic_ids>"],"needsFollowUp":<true_or_false>,"readyForReview":<true_or_false>}${CALIBRATION_META_SUFFIX}`,
     'Valid topic IDs: goals, habits, schedule_availability, constraints, preferences, health_fitness, personal_growth, optional_modules.',
@@ -476,10 +530,10 @@ export function buildCalibrationSynthesisPrompt(params: CalibrationSynthesisProm
     'GROUNDING, TIME-BUDGET & EXPLAINABILITY RULES:',
     '- EVERY goal, habit, and initial plan MUST have a clear relationship to information collected during calibration. Fill in `rationale` (1 short sentence citing the user’s stated goal, habit, schedule, or constraint) on EVERY goal, habit, and initialPlan item.',
     '- RESPECT AVAILABLE TIME: Sum the daily duration of all daily/weekday habits and initialPlans — it MUST fit comfortably inside the user’s stated weekday/weekend available time. Never invent arbitrary 2-hour targets for a busy user.',
-    '- List any defaults or assumptions you made (e.g., default session length or weekday schedule assumption) transparently in the `assumptions` array.',
+    '- List any defaults, assumptions, or unspecified optional Core Context areas transparently in the `assumptions` array so the user can review and edit them.',
     '- Keep the starter workspace focused and achievable: 1–3 goals (max 4), 2–4 sustainable habits (max 5), 1–4 initial routines/plans (max 6). Use [] when a category was skipped or not discussed.',
-    '- NEVER invent medical advice, restrictive diets, extreme workouts, or unstated personal details.',
-    '- Use null for unknown optional fields (`targetDate`, `dueDate`, `preferredTime`, `availableTimePerDayMinutes`, `weekendAvailableMinutes`, `planningStyle`, `bio`, `focusSettings`, `relatedGoalTempId`).',
+    '- NEVER invent user preferences, medical advice, restrictive diets, extreme workouts, or unstated personal details.',
+    '- Use null (or [] for arrays) for unknown or unspecified optional fields (`targetDate`, `dueDate`, `preferredTime`, `availableTimePerDayMinutes`, `weekendAvailableMinutes`, `planningStyle`, `bio`, `focusSettings`, `relatedGoalTempId`).',
     '- Target dates and milestone dueDates MUST be YYYY-MM-DD strictly on or after today when set, or null if not specified.',
     '- Output MUST be RAW JSON ONLY: NO markdown code fences (```), NO explanations, NO prose before or after the JSON object.',
     '- Do NOT add any extra keys outside the exact schema below.',
@@ -592,6 +646,7 @@ export function buildDailyAffirmationPrompt(tone: CoachingTone, contextBlock: st
 
 export interface ParsedCalibrationAssistantMessage {
   visibleText: string;
+  completionMarkerDetected: boolean;
   nextTopic?: CalibrationTopicId;
   completedTopics?: CalibrationTopicId[];
   needsFollowUp?: boolean;
@@ -828,6 +883,7 @@ export function filterStreamingCalibrationPreview(rawVisibleSoFar: string): stri
 export function sanitizeCalibrationAssistantReply(params: {
   visibleText: string;
   sufficiency: CalibrationSufficiencyReport;
+  completionMarkerAccepted?: boolean;
 }): { text: string; guardedPrematureCompletion: boolean } {
   if (!detectPrematureCompletionClaim(params.visibleText)) {
     return { text: params.visibleText, guardedPrematureCompletion: false };
@@ -847,7 +903,10 @@ export function sanitizeCalibrationAssistantReply(params: {
   const safePrefix = safeSegments.join('').replace(/\n{3,}/g, '\n\n').trim();
 
   let statusNote: string;
-  if (!params.sufficiency.isSufficient) {
+  if (params.completionMarkerAccepted) {
+    statusNote =
+      'Preparing your proposed Vossan AI workspace for review now—nothing has been saved yet until you inspect and confirm it.';
+  } else if (!params.sufficiency.isSufficient) {
     const nextTopic =
       CALIBRATION_TOPICS.find((t) => t.id === params.sufficiency.nextRecommendedTopic) ??
       CALIBRATION_TOPICS[0];
@@ -865,22 +924,114 @@ export function sanitizeCalibrationAssistantReply(params: {
 }
 
 /**
- * Strips the hidden routing metadata tag from an assistant message and extracts
- * safe validated progress hints while preserving newlines and Markdown.
+ * Deterministically detects and strips the canonical standalone completion marker
+ * `<VOSSAN_CALIBRATION_READY_FOR_REVIEW>` from a completed assistant response.
+ *
+ * Strict rules:
+ * - Matches ONLY when `<VOSSAN_CALIBRATION_READY_FOR_REVIEW>` appears as an exact
+ *   standalone token on its own line.
+ * - Ignores markers inside fenced code blocks, blockquotes (`> ...`), quotes
+ *   (`"..."`, `'...'`, `` `...` ``), inline prose, or partial/truncated tokens.
+ */
+export function extractCalibrationCompletionMarker(text: string): {
+  textWithoutMarker: string;
+  markerDetected: boolean;
+} {
+  const normalized = text.replace(/\r\n/g, '\n');
+  const lines = normalized.split('\n');
+  const keptLines: string[] = [];
+  let inFence = false;
+  let markerDetected = false;
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (/^(?:```|~~~)/.test(trimmed)) {
+      inFence = !inFence;
+      keptLines.push(line);
+      continue;
+    }
+    if (!inFence && trimmed === CALIBRATION_READY_FOR_REVIEW_MARKER) {
+      markerDetected = true;
+      continue;
+    }
+    keptLines.push(line);
+  }
+
+  const cleaned = keptLines
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
+  return {
+    textWithoutMarker: cleaned,
+    markerDetected,
+  };
+}
+
+/**
+ * Streaming helper that strips complete or partial trailing control tokens
+ * (`[[CALIBRATION_META:...]]` and `<VOSSAN_CALIBRATION_READY_FOR_REVIEW>`)
+ * from live streaming chunks so raw protocol tokens never flicker in the UI.
+ *
+ * Never triggers completion transitions during streaming.
+ */
+export function stripPartialCalibrationControlTokens(raw: string): string {
+  const normalized = raw.replace(/\r\n/g, '\n');
+
+  // 1. Strip complete or partial trailing [[CALIBRATION_META:...]] tag
+  let withoutMeta = normalized;
+  const metaIdx = withoutMeta.lastIndexOf(CALIBRATION_META_PREFIX);
+  if (metaIdx !== -1) {
+    withoutMeta = withoutMeta.slice(0, metaIdx).trimEnd();
+  } else {
+    const partialBracketIdx = withoutMeta.lastIndexOf('[[');
+    if (partialBracketIdx !== -1 && withoutMeta.length - partialBracketIdx < CALIBRATION_META_PREFIX.length) {
+      const tail = withoutMeta.slice(partialBracketIdx);
+      if (CALIBRATION_META_PREFIX.startsWith(tail)) {
+        withoutMeta = withoutMeta.slice(0, partialBracketIdx).trimEnd();
+      }
+    }
+  }
+
+  // 2. Strip any complete standalone completion marker lines
+  const { textWithoutMarker } = extractCalibrationCompletionMarker(withoutMeta);
+
+  // 3. Hold back a partial trailing `<VOSSAN_CALIBRATION_READY_FOR_REVIEW>` prefix on the final line
+  const lastNewline = textWithoutMarker.lastIndexOf('\n');
+  const beforeFinalLine = lastNewline === -1 ? '' : textWithoutMarker.slice(0, lastNewline);
+  const finalLine = lastNewline === -1 ? textWithoutMarker : textWithoutMarker.slice(lastNewline + 1);
+  const trimmedFinal = finalLine.trimStart();
+
+  if (
+    trimmedFinal.length > 0 &&
+    trimmedFinal.length < CALIBRATION_READY_FOR_REVIEW_MARKER.length &&
+    CALIBRATION_READY_FOR_REVIEW_MARKER.startsWith(trimmedFinal)
+  ) {
+    return beforeFinalLine.trimEnd();
+  }
+
+  return textWithoutMarker;
+}
+
+/**
+ * Strips the hidden routing metadata tag and standalone completion marker from a
+ * completed assistant message, returning clean visible text and deterministic signals.
  */
 export function parseCalibrationAssistantReply(rawText: string): ParsedCalibrationAssistantMessage {
   const normalizedRaw = rawText.replace(/\r\n/g, '\n');
   const startIdx = normalizedRaw.lastIndexOf(CALIBRATION_META_PREFIX);
+  const rawBeforeMeta = startIdx === -1 ? normalizedRaw : normalizedRaw.slice(0, startIdx);
+  const { textWithoutMarker, markerDetected } = extractCalibrationCompletionMarker(rawBeforeMeta);
+  const visibleText = stripLeadingCalibrationSpeakerLabel(textWithoutMarker);
+
   if (startIdx === -1) {
-    return { visibleText: stripLeadingCalibrationSpeakerLabel(normalizedRaw) };
+    return { visibleText, completionMarkerDetected: markerDetected };
   }
 
   const endIdx = normalizedRaw.indexOf(CALIBRATION_META_SUFFIX, startIdx + CALIBRATION_META_PREFIX.length);
-  const visibleText = stripLeadingCalibrationSpeakerLabel(normalizedRaw.slice(0, startIdx));
-
   if (endIdx === -1) {
     // Still streaming the metadata tag at the end — hide partial tag cleanly
-    return { visibleText };
+    return { visibleText, completionMarkerDetected: markerDetected };
   }
 
   const jsonPayload = normalizedRaw
@@ -908,12 +1059,13 @@ export function parseCalibrationAssistantReply(rawText: string): ParsedCalibrati
 
     return {
       visibleText,
+      completionMarkerDetected: markerDetected,
       nextTopic,
       completedTopics,
       needsFollowUp,
       readyForReview,
     };
   } catch {
-    return { visibleText };
+    return { visibleText, completionMarkerDetected: markerDetected };
   }
 }

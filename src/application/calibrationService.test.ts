@@ -26,12 +26,16 @@ import {
   CALIBRATION_META_PREFIX,
   CALIBRATION_META_SUFFIX,
   CALIBRATION_PROMPT_VERSION,
+  CALIBRATION_READY_FOR_REVIEW_MARKER,
   detectPrematureCompletionClaim,
+  evaluateCalibrationEssentialContext,
   evaluateCalibrationSufficiency,
+  extractCalibrationCompletionMarker,
   filterStreamingCalibrationPreview,
   isCalibrationAnswerVague,
   parseCalibrationAssistantReply,
   stripLeadingCalibrationSpeakerLabel,
+  stripPartialCalibrationControlTokens,
 } from '../domain/calibrationPrompt';
 import { DirectBrowserAIProvider, type LocalKeyStorageLike } from '../infrastructure/ai/directBrowserAIProvider';
 import {
@@ -1674,5 +1678,578 @@ describe('Regression: Streaming Premature Completion Prevention & Consistency', 
     assert.equal(detectPrematureCompletionClaim(persistedText), false);
     assert.equal(afterReply.stage, 'conversation');
     assert.equal(repo.profile.onboardingCompleted, false);
+  });
+});
+
+describe('Regression: Explicit Calibration Completion Marker & Review Transition', () => {
+  function createActiveConversationSession(): CalibrationSessionState {
+    const s = createInitialCalibrationSession('Alex', 'direct');
+    s.stage = 'conversation';
+    s.currentTopicId = 'constraints';
+    s.completedTopics = ['goals', 'schedule_availability'];
+    s.confirmedFacts = [
+      '[Goals] Build an AP Human Geography study system before the May exam.',
+      '[Schedule] 30-minute study window right after school on weekdays.',
+    ];
+    s.messages = [
+      {
+        id: 'ai-1',
+        role: 'assistant',
+        topicId: 'goals',
+        content: 'What is your top priority right now?',
+        createdAt: '2026-11-30T10:00:00.000Z',
+      },
+      {
+        id: 'u-1',
+        role: 'user',
+        topicId: 'goals',
+        content: 'Build an AP Human Geography study system before the May exam.',
+        createdAt: '2026-11-30T10:01:00.000Z',
+      },
+      {
+        id: 'ai-2',
+        role: 'assistant',
+        topicId: 'schedule_availability',
+        content: 'When is your most realistic study window each day?',
+        createdAt: '2026-11-30T10:02:00.000Z',
+      },
+      {
+        id: 'u-2',
+        role: 'user',
+        topicId: 'schedule_availability',
+        content: 'I have a 30-minute window right after school on weekdays.',
+        createdAt: '2026-11-30T10:03:00.000Z',
+      },
+      {
+        id: 'ai-3',
+        role: 'assistant',
+        topicId: 'constraints',
+        content: 'What distractions usually interrupt that 30-minute window?',
+        createdAt: '2026-11-30T10:04:00.000Z',
+      },
+    ];
+    return s;
+  }
+
+  it('1. Exact completion marker triggers Review after persisting reply, synthesizing, and passing Zod validation', async () => {
+    const repo = new InMemoryMeridianRepository();
+    const validJson = JSON.stringify(createValidCalibrationPayload());
+    const { provider, generateCalls } = createMockAIProvider({
+      providerType: 'gemini',
+      streamReplies: [
+        `We have your AP Human study goal, 30-minute window, and distraction plan captured for your draft workspace.\n${CALIBRATION_READY_FOR_REVIEW_MARKER}\n${CALIBRATION_META_PREFIX}{"topic":"optional_modules","completed":["goals","schedule_availability","constraints"],"needsFollowUp":false,"readyForReview":true}${CALIBRATION_META_SUFFIX}`,
+      ],
+      generateReplies: [validJson],
+    });
+
+    const calService = new CalibrationService(repo, new AIService(provider, new LocalAIRoutingService()));
+    const session = createActiveConversationSession();
+    await repo.saveCalibrationSession(session);
+
+    const afterReply = await calService.sendUserReply({
+      session,
+      userText: 'Main distractions are X (Twitter) and getting pulled into side coding projects.',
+    });
+
+    assert.equal(afterReply.pendingReviewTransition, true);
+    assert.equal(afterReply.readyForReview, true);
+    const lastMsg = afterReply.messages[afterReply.messages.length - 1];
+    assert.equal(lastMsg.role, 'assistant');
+    assert.equal(lastMsg.content.includes(CALIBRATION_READY_FOR_REVIEW_MARKER), false);
+
+    const transition = await calService.completePendingReviewTransition({
+      session: afterReply,
+      todayKey: '2026-11-30',
+    });
+    assert.equal(transition.transitioned, true);
+    assert.equal(transition.session.stage, 'review');
+    assert.equal(transition.session.pendingReviewTransition, false);
+    assert.ok(transition.result);
+    assert.equal(generateCalls.length, 1);
+    assert.equal(repo.calibrationSession?.stage, 'review');
+  });
+
+  it('2. Marker split across multiple streaming chunks is hidden during streaming and triggers Review once complete', async () => {
+    const repo = new InMemoryMeridianRepository();
+    const validJson = JSON.stringify(createValidCalibrationPayload());
+    const emittedPreviews: string[] = [];
+
+    const provider = new DirectBrowserAIProvider({
+      storage: createMemoryStorage(),
+      fetchImpl: async (input) => {
+        const url = String(input);
+        if (url.includes(':streamGenerateContent')) {
+          return buildGeminiSseOk([
+            'We have your AP Human study goal and 30-minute window captured.\n',
+            '<VOSSAN_',
+            'CALIBRATION_',
+            'READY_FOR_',
+            'REVIEW>',
+            `\n${CALIBRATION_META_PREFIX}{"topic":"optional_modules","completed":["goals","schedule_availability","constraints"],"needsFollowUp":false,"readyForReview":true}${CALIBRATION_META_SUFFIX}`,
+          ]);
+        }
+        return buildGeminiGenerateOk(validJson);
+      },
+    });
+    await provider.saveConfig({ provider: 'gemini', geminiApiKey: SYNTHETIC_BYOK_KEY });
+
+    const calService = new CalibrationService(repo, new AIService(provider, new LocalAIRoutingService({ rng: () => 0 })));
+    const session = createActiveConversationSession();
+    await repo.saveCalibrationSession(session);
+
+    const afterReply = await calService.sendUserReply({
+      session,
+      userText: 'X and coding projects pull me off track.',
+      onDelta: (preview) => emittedPreviews.push(preview),
+    });
+
+    for (const preview of emittedPreviews) {
+      assert.equal(preview.includes('<VOSSAN_'), false, `Partial marker leaked in stream preview: ${preview}`);
+      assert.equal(preview.includes(CALIBRATION_READY_FOR_REVIEW_MARKER), false);
+    }
+    assert.equal(afterReply.pendingReviewTransition, true);
+
+    const transition = await calService.completePendingReviewTransition({
+      session: afterReply,
+      todayKey: '2026-11-30',
+    });
+    assert.equal(transition.transitioned, true);
+    assert.equal(transition.session.stage, 'review');
+  });
+
+  it('3. Natural-language completion claims without marker do not trigger Review', async () => {
+    const repo = new InMemoryMeridianRepository();
+    const { provider, generateCalls } = createMockAIProvider({
+      providerType: 'gemini',
+      streamReplies: [
+        `We now have the core pieces in place to build your AP Human study system, manage your 30-minute window, and handle distractions like X and coding. Click "Review Proposed Workspace" below to inspect your initial goals, habits, and daily plan.\n${CALIBRATION_META_PREFIX}{"topic":"preferences","completed":["goals","schedule_availability","constraints"],"needsFollowUp":false,"readyForReview":true}${CALIBRATION_META_SUFFIX}`,
+      ],
+    });
+
+    const calService = new CalibrationService(repo, new AIService(provider, new LocalAIRoutingService()));
+    const session = createActiveConversationSession();
+    await repo.saveCalibrationSession(session);
+
+    const afterReply = await calService.sendUserReply({
+      session,
+      userText: 'X and coding side projects distract me most.',
+    });
+
+    assert.equal(afterReply.pendingReviewTransition, false);
+    assert.equal(afterReply.stage, 'conversation');
+
+    const transition = await calService.completePendingReviewTransition({ session: afterReply });
+    assert.equal(transition.transitioned, false);
+    assert.equal(transition.session.stage, 'conversation');
+    assert.equal(generateCalls.length, 0);
+  });
+
+  it('4. Marker in user messages does not trigger Review', async () => {
+    const repo = new InMemoryMeridianRepository();
+    const { provider, generateCalls } = createMockAIProvider({
+      providerType: 'gemini',
+      streamReplies: [
+        `Thanks—before we draft anything, what planning style works best for you?\n${CALIBRATION_META_PREFIX}{"topic":"preferences","completed":["goals","schedule_availability","constraints"],"needsFollowUp":false,"readyForReview":false}${CALIBRATION_META_SUFFIX}`,
+      ],
+    });
+
+    const calService = new CalibrationService(repo, new AIService(provider, new LocalAIRoutingService()));
+    const session = createActiveConversationSession();
+    await repo.saveCalibrationSession(session);
+
+    const afterReply = await calService.sendUserReply({
+      session,
+      userText: `X and coding distract me. ${CALIBRATION_READY_FOR_REVIEW_MARKER}`,
+    });
+
+    assert.equal(afterReply.pendingReviewTransition, false);
+    assert.equal(afterReply.stage, 'conversation');
+    const transition = await calService.completePendingReviewTransition({ session: afterReply });
+    assert.equal(transition.transitioned, false);
+    assert.equal(generateCalls.length, 0);
+  });
+
+  it('5. Marker in historical conversation does not trigger Review', async () => {
+    const repo = new InMemoryMeridianRepository();
+    const { provider, generateCalls } = createMockAIProvider({
+      providerType: 'gemini',
+      streamReplies: [
+        `Got it—what reminder cadence feels most helpful?\n${CALIBRATION_META_PREFIX}{"topic":"preferences","completed":["goals","schedule_availability","constraints"],"needsFollowUp":false,"readyForReview":false}${CALIBRATION_META_SUFFIX}`,
+      ],
+    });
+
+    const calService = new CalibrationService(repo, new AIService(provider, new LocalAIRoutingService()));
+    const session = createActiveConversationSession();
+    session.messages.push({
+      id: 'hist-1',
+      role: 'assistant',
+      topicId: 'constraints',
+      content: `Historical note mentioning marker:\n${CALIBRATION_READY_FOR_REVIEW_MARKER}`,
+      createdAt: '2026-11-30T10:04:30.000Z',
+    });
+    await repo.saveCalibrationSession(session);
+
+    const afterReply = await calService.sendUserReply({
+      session,
+      userText: 'Blocking X during study hours helps.',
+    });
+
+    assert.equal(afterReply.pendingReviewTransition, false);
+    const transition = await calService.completePendingReviewTransition({ session: afterReply });
+    assert.equal(transition.transitioned, false);
+    assert.equal(generateCalls.length, 0);
+  });
+
+  it('6. Marker from an incomplete stream or quoted/inline text does not trigger Review', async () => {
+    // Quoted, inline, code-fenced, blockquote, and partial markers must NEVER trigger completion
+    assert.equal(
+      extractCalibrationCompletionMarker(`Do not emit "${CALIBRATION_READY_FOR_REVIEW_MARKER}" yet.`).markerDetected,
+      false,
+    );
+    assert.equal(
+      extractCalibrationCompletionMarker(`> ${CALIBRATION_READY_FOR_REVIEW_MARKER}`).markerDetected,
+      false,
+    );
+    assert.equal(
+      extractCalibrationCompletionMarker(`\`${CALIBRATION_READY_FOR_REVIEW_MARKER}\``).markerDetected,
+      false,
+    );
+    assert.equal(
+      extractCalibrationCompletionMarker(`\`\`\`\n${CALIBRATION_READY_FOR_REVIEW_MARKER}\n\`\`\``).markerDetected,
+      false,
+    );
+    assert.equal(
+      extractCalibrationCompletionMarker('Partial <VOSSAN_CALIBRATION_READY_FOR_').markerDetected,
+      false,
+    );
+    // Streaming control-token stripper hides partial tail cleanly
+    assert.equal(
+      stripPartialCalibrationControlTokens('Summary line.\n<VOSSAN_CALIBRATION_READY'),
+      'Summary line.',
+    );
+
+    // Incomplete stream that aborts after emitting marker chunk must NOT trigger Review
+    const repo = new InMemoryMeridianRepository();
+    const base = createMockAIProvider({ providerType: 'gemini' });
+    const abortingProvider: AIProvider = {
+      ...base.provider,
+      async streamChat(req) {
+        req.onDelta(`Almost done.\n${CALIBRATION_READY_FOR_REVIEW_MARKER}`);
+        throw new AIError('CANCELLED', 'Stream aborted before completion', false);
+      },
+    };
+
+    const calService = new CalibrationService(repo, new AIService(abortingProvider, new LocalAIRoutingService()));
+    const session = createActiveConversationSession();
+    await repo.saveCalibrationSession(session);
+
+    await assert.rejects(
+      () => calService.sendUserReply({ session, userText: 'X and coding distract me.' }),
+      (err: unknown) => err instanceof AIError && err.code === 'CANCELLED',
+    );
+
+    const saved = await repo.getCalibrationSession();
+    assert.ok(saved);
+    assert.equal(saved.stage, 'conversation');
+    assert.equal(Boolean(saved.pendingReviewTransition), false);
+    assert.equal(base.generateCalls.length, 0);
+  });
+
+  it('7. Missing optional Core Context fields do not unnecessarily block Review and never invent preferences', async () => {
+    const repo = new InMemoryMeridianRepository();
+    const draftWithUnspecifiedOptional = createValidCalibrationPayload();
+    draftWithUnspecifiedOptional.profile.availableTimePerDayMinutes = 30;
+    draftWithUnspecifiedOptional.profile.weekendAvailableMinutes = null;
+    draftWithUnspecifiedOptional.profile.planningStyle = null;
+    draftWithUnspecifiedOptional.profile.bio = null;
+    draftWithUnspecifiedOptional.assumptions = [
+      'Planning style and weekend availability were left unspecified so you can customize them in Review.',
+    ];
+
+    const { provider } = createMockAIProvider({
+      providerType: 'gemini',
+      streamReplies: [
+        `We have enough grounded context to draft your AP Human study workspace.\n${CALIBRATION_READY_FOR_REVIEW_MARKER}\n${CALIBRATION_META_PREFIX}{"topic":"preferences","completed":["goals","schedule_availability","constraints"],"needsFollowUp":false,"readyForReview":true}${CALIBRATION_META_SUFFIX}`,
+      ],
+      generateReplies: [JSON.stringify(draftWithUnspecifiedOptional)],
+    });
+
+    const calService = new CalibrationService(repo, new AIService(provider, new LocalAIRoutingService()));
+    const session = createActiveConversationSession();
+    await repo.saveCalibrationSession(session);
+
+    const afterReply = await calService.sendUserReply({
+      session,
+      userText: 'Distractions are X and coding side projects.',
+    });
+
+    // Core Context completeness still honestly reports missing optional pillars (habits, preferences)
+    const suf = evaluateCalibrationSufficiency(afterReply);
+    assert.equal(suf.isSufficient, false);
+    assert.ok(suf.missingCoreTopics.includes('preferences'));
+    // Yet Review readiness IS unlocked by the explicit completion marker
+    assert.equal(afterReply.pendingReviewTransition, true);
+    assert.equal(afterReply.readyForReview, true);
+
+    const transition = await calService.completePendingReviewTransition({
+      session: afterReply,
+      todayKey: '2026-11-30',
+    });
+    assert.equal(transition.transitioned, true);
+    assert.equal(transition.session.stage, 'review');
+    assert.equal(transition.result?.profile.planningStyle, null);
+    assert.equal(transition.result?.profile.weekendAvailableMinutes, null);
+  });
+
+  it('8. Missing essential synthesis data produces a focused recovery path instead of entering Review', async () => {
+    const repo = new InMemoryMeridianRepository();
+    const { provider, generateCalls } = createMockAIProvider({
+      providerType: 'gemini',
+      streamReplies: [
+        `Let us review your workspace now.\n${CALIBRATION_READY_FOR_REVIEW_MARKER}\n${CALIBRATION_META_PREFIX}{"topic":"goals","completed":[],"needsFollowUp":false,"readyForReview":true}${CALIBRATION_META_SUFFIX}`,
+      ],
+    });
+
+    const calService = new CalibrationService(repo, new AIService(provider, new LocalAIRoutingService()));
+    const emptySession = createInitialCalibrationSession('Alex', 'direct');
+    emptySession.stage = 'conversation';
+    emptySession.messages = [
+      { id: 'ai-0', role: 'assistant', topicId: 'goals', content: 'What is your top goal?', createdAt: '2026-11-30T10:00:00.000Z' },
+    ];
+    await repo.saveCalibrationSession(emptySession);
+
+    // User gives only a vague answer -> essential synthesis context is still missing
+    const afterVague = await calService.sendUserReply({
+      session: emptySession,
+      userText: 'idk',
+    });
+
+    assert.equal(evaluateCalibrationEssentialContext(afterVague).hasEssentialContext, false);
+    assert.equal(afterVague.pendingReviewTransition, false);
+    assert.equal(afterVague.readyForReview, false);
+    assert.equal(afterVague.stage, 'conversation');
+    const replyText = afterVague.messages[afterVague.messages.length - 1].content;
+    assert.match(replyText, /need one concrete detail|specific answer/i);
+    assert.equal(generateCalls.length, 0);
+  });
+
+  it('9. Invalid synthesis output does not enter Review and preserves conversation', async () => {
+    const repo = new InMemoryMeridianRepository();
+    const { provider, generateCalls } = createMockAIProvider({
+      providerType: 'gemini',
+      streamReplies: [
+        `Ready to draft your workspace.\n${CALIBRATION_READY_FOR_REVIEW_MARKER}\n${CALIBRATION_META_PREFIX}{"topic":"optional_modules","completed":["goals","schedule_availability","constraints"],"needsFollowUp":false,"readyForReview":true}${CALIBRATION_META_SUFFIX}`,
+      ],
+      generateReplies: ['invalid-json-1', '{"schemaVersion":"1.0","invalid":true}'],
+    });
+
+    const calService = new CalibrationService(repo, new AIService(provider, new LocalAIRoutingService()));
+    const session = createActiveConversationSession();
+    await repo.saveCalibrationSession(session);
+
+    const afterReply = await calService.sendUserReply({
+      session,
+      userText: 'Distractions are X and coding side projects.',
+    });
+    assert.equal(afterReply.pendingReviewTransition, true);
+
+    await assert.rejects(
+      () => calService.completePendingReviewTransition({ session: afterReply, todayKey: '2026-11-30' }),
+      (err: unknown) => err instanceof AIError && err.code === 'INVALID_RESPONSE',
+    );
+
+    assert.equal(generateCalls.length, 2);
+    const saved = await repo.getCalibrationSession();
+    assert.ok(saved);
+    assert.equal(saved.stage, 'conversation');
+    assert.equal(saved.pendingReviewTransition, false);
+    assert.equal(saved.draftResultJson, null);
+    assert.ok(saved.lastError);
+    assert.equal(saved.messages.length, afterReply.messages.length);
+    assert.equal(repo.profile.onboardingCompleted, false);
+  });
+
+  it('10. Refresh during completion does not lose progress and resumes transition cleanly', async () => {
+    const repo = new InMemoryMeridianRepository();
+    const validJson = JSON.stringify(createValidCalibrationPayload());
+    const { provider, generateCalls } = createMockAIProvider({
+      providerType: 'gemini',
+      streamReplies: [
+        `We have enough context to draft your workspace.\n${CALIBRATION_READY_FOR_REVIEW_MARKER}\n${CALIBRATION_META_PREFIX}{"topic":"optional_modules","completed":["goals","schedule_availability","constraints"],"needsFollowUp":false,"readyForReview":true}${CALIBRATION_META_SUFFIX}`,
+      ],
+      generateReplies: [validJson],
+    });
+
+    const aiService = new AIService(provider, new LocalAIRoutingService());
+    const calService = new CalibrationService(repo, aiService);
+    const session = createActiveConversationSession();
+    await repo.saveCalibrationSession(session);
+
+    const afterReply = await calService.sendUserReply({
+      session,
+      userText: 'Distractions are X and coding side projects.',
+    });
+    assert.equal(afterReply.pendingReviewTransition, true);
+
+    // Simulate browser refresh BEFORE synthesis completes by constructing a fresh CalibrationService
+    const reloadedService = new CalibrationService(repo, aiService);
+    const reloadedSession = await reloadedService.loadSession();
+    assert.ok(reloadedSession);
+    assert.equal(reloadedSession.messages.length, afterReply.messages.length);
+    assert.equal(reloadedSession.pendingReviewTransition, true);
+
+    const resumed = await reloadedService.completePendingReviewTransition({
+      session: reloadedSession,
+      todayKey: '2026-11-30',
+    });
+    assert.equal(resumed.transitioned, true);
+    assert.equal(resumed.session.stage, 'review');
+    assert.equal(resumed.session.messages.length, afterReply.messages.length);
+    assert.equal(generateCalls.length, 1);
+  });
+
+  it('11. Duplicate completion signals do not run duplicate synthesis or initialize the workspace twice', async () => {
+    const repo = new InMemoryMeridianRepository();
+    const validJson = JSON.stringify(createValidCalibrationPayload());
+    const { provider, generateCalls } = createMockAIProvider({
+      providerType: 'gemini',
+      streamReplies: [
+        `We have enough context to draft your workspace.\n${CALIBRATION_READY_FOR_REVIEW_MARKER}\n${CALIBRATION_META_PREFIX}{"topic":"optional_modules","completed":["goals","schedule_availability","constraints"],"needsFollowUp":false,"readyForReview":true}${CALIBRATION_META_SUFFIX}`,
+      ],
+      generateReplies: [validJson],
+    });
+
+    const calService = new CalibrationService(repo, new AIService(provider, new LocalAIRoutingService()));
+    const session = createActiveConversationSession();
+    await repo.saveCalibrationSession(session);
+
+    const afterReply = await calService.sendUserReply({
+      session,
+      userText: 'Distractions are X and coding side projects.',
+    });
+
+    // Fire two concurrent transition requests + one sequential repeat after review
+    const [t1, t2] = await Promise.all([
+      calService.completePendingReviewTransition({ session: afterReply, todayKey: '2026-11-30' }),
+      calService.completePendingReviewTransition({ session: afterReply, todayKey: '2026-11-30' }),
+    ]);
+    const t3 = await calService.completePendingReviewTransition({ session: afterReply, todayKey: '2026-11-30' });
+
+    assert.equal(generateCalls.length, 1, 'Duplicate completion signals must not trigger duplicate synthesis');
+    assert.equal(t1.session.stage, 'review');
+    assert.equal(t2.session.stage, 'review');
+    assert.equal(t3.session.stage, 'review');
+
+    // Duplicate workspace initialization calls must remain strictly idempotent
+    const [init1, init2] = await Promise.all([
+      calService.initializeWorkspaceFromCalibration({ session: t1.session, plan: t1.result!, todayKey: '2026-11-30' }),
+      calService.initializeWorkspaceFromCalibration({ session: t1.session, plan: t1.result!, todayKey: '2026-11-30' }),
+    ]);
+    assert.equal(init1.snapshot.goals.length, 1);
+    assert.equal(init2.snapshot.goals.length, 1);
+    assert.equal(repo.goals.length, 1);
+    assert.equal(repo.habits.length, 2);
+  });
+
+  it('12. Finish Early & Review remains functional alongside explicit marker-based completion', async () => {
+    const repo = new InMemoryMeridianRepository();
+    const validJson = JSON.stringify(createValidCalibrationPayload());
+    const { provider, generateCalls } = createMockAIProvider({ generateReplies: [validJson] });
+    const calService = new CalibrationService(repo, new AIService(provider, new LocalAIRoutingService()));
+
+    const session = createActiveConversationSession();
+    session.completedTopics = ['goals', 'habits', 'schedule_availability'];
+    session.messages.push({
+      id: 'u-hab',
+      role: 'user',
+      topicId: 'habits',
+      content: 'Review flashcards for 20 minutes each afternoon.',
+      createdAt: '2026-11-30T10:05:00.000Z',
+    });
+
+    const suf = evaluateCalibrationSufficiency(session);
+    assert.equal(suf.canGenerateEarly, true);
+    assert.equal(suf.isSufficient, false);
+
+    const out = await calService.synthesizeCalibrationPlan({ session, todayKey: '2026-11-30' });
+    assert.equal(generateCalls.length, 1);
+    assert.equal(out.session.stage, 'review');
+    assert.ok(out.result);
+  });
+
+  it('13. Exact AP Human Geography failure pattern: natural language alone stays in conversation, while exact marker automatically transitions to Review Proposed Workspace', async () => {
+    const exactFailureProse =
+      'We now have the core pieces in place to build your AP Human study system, manage your 30-minute window, and handle distractions like X and coding. Click "Review Proposed Workspace" below to inspect your initial goals, habits, and daily plan.';
+
+    // Part A: Without the canonical marker, natural-language prose MUST NOT trigger Review
+    const repoA = new InMemoryMeridianRepository();
+    const mockA = createMockAIProvider({
+      providerType: 'gemini',
+      streamReplies: [
+        `${exactFailureProse}\n${CALIBRATION_META_PREFIX}{"topic":"preferences","completed":["goals","schedule_availability","constraints"],"needsFollowUp":false,"readyForReview":true}${CALIBRATION_META_SUFFIX}`,
+      ],
+    });
+    const serviceA = new CalibrationService(repoA, new AIService(mockA.provider, new LocalAIRoutingService()));
+    const sessionA = createActiveConversationSession();
+    await repoA.saveCalibrationSession(sessionA);
+
+    const replyA = await serviceA.sendUserReply({
+      session: sessionA,
+      userText: 'Distractions are X and coding side projects.',
+    });
+    assert.equal(replyA.pendingReviewTransition, false);
+    const transA = await serviceA.completePendingReviewTransition({ session: replyA });
+    assert.equal(transA.transitioned, false);
+    assert.equal(transA.session.stage, 'conversation');
+    assert.equal(mockA.generateCalls.length, 0);
+
+    // Part B: With the canonical standalone marker, even with optional Core Context fields missing,
+    // the application deterministically synthesizes and opens Review Proposed Workspace automatically
+    const repoB = new InMemoryMeridianRepository();
+    const apHumanPlan = createValidCalibrationPayload();
+    apHumanPlan.summary = 'Starter AP Human Geography study workspace tailored to your 30-minute window.';
+    apHumanPlan.profile.availableTimePerDayMinutes = 30;
+    apHumanPlan.profile.planningStyle = null;
+    apHumanPlan.goals[0].title = 'Master AP Human Geography Units';
+    apHumanPlan.focusSettings = {
+      preferredSessionMinutes: 25,
+      breakMinutes: 5,
+      dailyGoalMinutes: 30,
+      distractingSites: ['x.com'],
+      focusRoutineSteps: ['Close coding IDE', 'Mute X notifications'],
+    };
+
+    const mockB = createMockAIProvider({
+      providerType: 'gemini',
+      streamReplies: [
+        `${exactFailureProse}\n${CALIBRATION_READY_FOR_REVIEW_MARKER}\n${CALIBRATION_META_PREFIX}{"topic":"optional_modules","completed":["goals","schedule_availability","constraints"],"needsFollowUp":false,"readyForReview":true}${CALIBRATION_META_SUFFIX}`,
+      ],
+      generateReplies: [JSON.stringify(apHumanPlan)],
+    });
+    const serviceB = new CalibrationService(repoB, new AIService(mockB.provider, new LocalAIRoutingService()));
+    const sessionB = createActiveConversationSession();
+    await repoB.saveCalibrationSession(sessionB);
+
+    const replyB = await serviceB.sendUserReply({
+      session: sessionB,
+      userText: 'Distractions are X and coding side projects.',
+    });
+    assert.equal(replyB.pendingReviewTransition, true);
+    assert.equal(replyB.readyForReview, true);
+    assert.equal(
+      replyB.messages[replyB.messages.length - 1].content.includes(CALIBRATION_READY_FOR_REVIEW_MARKER),
+      false,
+    );
+
+    const transB = await serviceB.completePendingReviewTransition({
+      session: replyB,
+      todayKey: '2026-11-30',
+    });
+    assert.equal(transB.transitioned, true);
+    assert.equal(transB.session.stage, 'review');
+    assert.equal(transB.result?.goals[0].title, 'Master AP Human Geography Units');
+    assert.equal(transB.result?.profile.availableTimePerDayMinutes, 30);
+    assert.equal(transB.result?.profile.planningStyle, null);
+    assert.equal(mockB.generateCalls.length, 1);
   });
 });

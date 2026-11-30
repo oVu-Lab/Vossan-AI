@@ -4,15 +4,16 @@ import {
   buildCalibrationCorrectionPrompt,
   buildCalibrationSynthesisPrompt,
   buildDailyAffirmationPrompt,
-  CALIBRATION_META_PREFIX,
   CALIBRATION_PROMPT_VERSION,
   CALIBRATION_TOPICS,
+  evaluateCalibrationEssentialContext,
   evaluateCalibrationSufficiency,
   filterStreamingCalibrationPreview,
   isCalibrationAnswerVague,
   normalizeCalibrationTopicId,
   parseCalibrationAssistantReply,
   sanitizeCalibrationAssistantReply,
+  stripPartialCalibrationControlTokens,
   type CalibrationTopicId,
 } from '../domain/calibrationPrompt';
 import {
@@ -87,6 +88,7 @@ export function createInitialCalibrationSession(
     confirmedFacts: [],
     messages: [],
     readyForReview: false,
+    pendingReviewTransition: false,
     draftResultJson: null,
     initializationId: createUniqueInitId(nowMs),
     initializationStatus: 'idle',
@@ -117,21 +119,8 @@ function getNextTopicId(
   return CALIBRATION_TOPICS[CALIBRATION_TOPICS.length - 1].id;
 }
 
-function stripPartialMetaTag(raw: string): string {
-  const idx = raw.lastIndexOf(CALIBRATION_META_PREFIX);
-  if (idx !== -1) {
-    return raw.slice(0, idx).trimEnd();
-  }
-  // Also guard partial opening brackets like "[[CALIBRATION" at the very tail during streaming
-  const partialIdx = raw.lastIndexOf('[[');
-  if (partialIdx !== -1 && raw.length - partialIdx < 24) {
-    const tail = raw.slice(partialIdx);
-    if (CALIBRATION_META_PREFIX.startsWith(tail)) {
-      return raw.slice(0, partialIdx).trimEnd();
-    }
-  }
-  return raw;
-}
+// Control-token streaming stripping (meta tags + completion marker) is handled
+// deterministically in L0 Domain via `stripPartialCalibrationControlTokens`.
 
 function extractConfirmedFact(topicId: string, userText: string): string {
   const canon = normalizeCalibrationTopicId(topicId);
@@ -462,7 +451,9 @@ export class CalibrationService implements CalibrationServicePort {
       },
       onDelta: (chunk) => {
         rawAccumulated += chunk;
-        params.onDelta?.(filterStreamingCalibrationPreview(stripPartialMetaTag(rawAccumulated)));
+        params.onDelta?.(
+          filterStreamingCalibrationPreview(stripPartialCalibrationControlTokens(rawAccumulated)),
+        );
       },
     });
 
@@ -548,9 +539,27 @@ export class CalibrationService implements CalibrationServicePort {
       },
       onDelta: (chunk) => {
         rawAccumulated += chunk;
-        params.onDelta?.(filterStreamingCalibrationPreview(stripPartialMetaTag(rawAccumulated)));
+        params.onDelta?.(
+          filterStreamingCalibrationPreview(stripPartialCalibrationControlTokens(rawAccumulated)),
+        );
       },
     });
+
+    if (params.signal?.aborted) {
+      throw new AIError('CANCELLED', 'Calibration response was interrupted before completion.', false, undefined, {
+        errorOrigin: 'client',
+      });
+    }
+
+    // Verify the completed response still belongs to the active calibration session
+    const persistedBeforeCommit = await this.repository.getCalibrationSession();
+    const belongsToActiveSession =
+      params.session.stage === 'conversation' &&
+      params.session.initializationStatus !== 'completed' &&
+      (!persistedBeforeCommit ||
+        (persistedBeforeCommit.initializationId === params.session.initializationId &&
+          persistedBeforeCommit.stage === 'conversation' &&
+          persistedBeforeCommit.initializationStatus !== 'completed'));
 
     const parsed = parseCalibrationAssistantReply(response.text || rawAccumulated);
     if (!parsed.visibleText.trim()) {
@@ -593,14 +602,37 @@ export class CalibrationService implements CalibrationServicePort {
     };
 
     const postSufficiency = evaluateCalibrationSufficiency(candidateSessionForEval);
-    // Application owns Calibration readiness & completion: never trust natural-language completion claims
-    const readyForReview = Boolean(postSufficiency.isSufficient);
+    const essentialContext = evaluateCalibrationEssentialContext(candidateSessionForEval);
+
+    // Application owns Calibration readiness & completion:
+    // - Natural-language claims NEVER trigger Review.
+    // - Explicit standalone `<VOSSAN_CALIBRATION_READY_FOR_REVIEW>` in a completed assistant
+    //   response for the active session triggers Review once essential synthesis context exists,
+    //   even if optional Core Context fields remain unspecified.
+    const completionMarkerAccepted =
+      belongsToActiveSession &&
+      parsed.completionMarkerDetected &&
+      essentialContext.hasEssentialContext;
+    const missingEssentialOnMarker =
+      belongsToActiveSession &&
+      parsed.completionMarkerDetected &&
+      !essentialContext.hasEssentialContext;
+
+    const readyForReview = Boolean(postSufficiency.isSufficient || completionMarkerAccepted);
     const guardedReply = sanitizeCalibrationAssistantReply({
       visibleText: parsed.visibleText,
       sufficiency: postSufficiency,
+      completionMarkerAccepted,
     });
+
+    let finalAssistantText = guardedReply.text;
+    if (missingEssentialOnMarker && essentialContext.recoveryQuestion) {
+      finalAssistantText = essentialContext.recoveryQuestion;
+    }
+
     const effectiveTopic =
-      guardedReply.guardedPrematureCompletion && !postSufficiency.isSufficient
+      (guardedReply.guardedPrematureCompletion && !postSufficiency.isSufficient && !completionMarkerAccepted) ||
+      missingEssentialOnMarker
         ? postSufficiency.nextRecommendedTopic
         : resolvedTopic;
 
@@ -608,7 +640,7 @@ export class CalibrationService implements CalibrationServicePort {
     const assistantMsg: CalibrationMessage = {
       id: createMessageId('cal-ai', replyMs),
       role: 'assistant',
-      content: guardedReply.text,
+      content: finalAssistantText,
       topicId: effectiveTopic,
       createdAt: new Date(replyMs).toISOString(),
     };
@@ -621,12 +653,15 @@ export class CalibrationService implements CalibrationServicePort {
       topicNeedsFollowUp: mergedFollowUps,
       messages: [...messagesWithUser, assistantMsg],
       readyForReview,
+      pendingReviewTransition: completionMarkerAccepted,
       lastError: null,
       pausedAt: null,
       updatedAt: new Date(replyMs).toISOString(),
     };
 
-    await this.repository.saveCalibrationSession(finalSession);
+    if (belongsToActiveSession) {
+      await this.repository.saveCalibrationSession(finalSession);
+    }
     return finalSession;
   }
 
@@ -848,6 +883,7 @@ export class CalibrationService implements CalibrationServicePort {
       confirmedFacts: recomputedFacts,
       messages: keptMessages,
       readyForReview: false,
+      pendingReviewTransition: false,
       draftResultJson: null,
       lastError: null,
     };
@@ -887,6 +923,71 @@ export class CalibrationService implements CalibrationServicePort {
         this.inFlightSynthesisByInitId.delete(initId);
       }
     }
+  }
+
+  /**
+   * Application-owned state transition executed after a completed assistant response
+   * emitted `<VOSSAN_CALIBRATION_READY_FOR_REVIEW>` (including recovery after page refresh).
+   *
+   * - Verifies the session is active and has `pendingReviewTransition === true`.
+   * - Deduplicates concurrent synthesis requests via `synthesizeCalibrationPlan`.
+   * - Returns idempotently if Review draft already exists or workspace is already initialized.
+   * - Transitions to `stage: 'review'` ONLY after strict Zod validation succeeds.
+   */
+  async completePendingReviewTransition(params: {
+    session: CalibrationSessionState;
+    todayKey?: string;
+    signal?: AbortSignal;
+    onSwitchingModel?: (info: { failedModel?: string; reason?: string }) => void;
+  }): Promise<{
+    transitioned: boolean;
+    session: CalibrationSessionState;
+    result?: CalibrationResult;
+    retriedCorrection?: boolean;
+  }> {
+    const persisted = await this.repository.getCalibrationSession();
+    if (persisted && persisted.initializationId !== params.session.initializationId) {
+      return { transitioned: false, session: persisted };
+    }
+
+    const effectiveSession =
+      persisted && persisted.initializationId === params.session.initializationId
+        ? persisted
+        : params.session;
+
+    if (effectiveSession.stage === 'complete' || effectiveSession.initializationStatus === 'completed') {
+      return { transitioned: false, session: effectiveSession };
+    }
+
+    if (effectiveSession.stage === 'review' && effectiveSession.draftResultJson) {
+      const parsedDraft = parseCalibrationJsonStrict(effectiveSession.draftResultJson);
+      if (parsedDraft.ok && parsedDraft.data) {
+        return {
+          transitioned: true,
+          session: effectiveSession,
+          result: parsedDraft.data,
+          retriedCorrection: false,
+        };
+      }
+    }
+
+    if (!effectiveSession.pendingReviewTransition) {
+      return { transitioned: false, session: effectiveSession };
+    }
+
+    const synthesized = await this.synthesizeCalibrationPlan({
+      session: effectiveSession,
+      todayKey: params.todayKey,
+      signal: params.signal,
+      onSwitchingModel: params.onSwitchingModel,
+    });
+
+    return {
+      transitioned: true,
+      session: synthesized.session,
+      result: synthesized.result,
+      retriedCorrection: synthesized.retriedCorrection,
+    };
   }
 
   private async runCalibrationPlanSynthesis(params: {
@@ -943,6 +1044,7 @@ export class CalibrationService implements CalibrationServicePort {
         const msg = err instanceof Error ? err.message : 'Unable to generate your workspace plan.';
         await this.saveSession({
           ...params.session,
+          pendingReviewTransition: false,
           lastError: msg,
         });
       }
@@ -954,6 +1056,7 @@ export class CalibrationService implements CalibrationServicePort {
       const updatedSession = await this.saveSession({
         ...params.session,
         stage: 'review',
+        pendingReviewTransition: false,
         draftResultJson: JSON.stringify(firstCheck.data),
         lastError: null,
       });
@@ -999,6 +1102,7 @@ export class CalibrationService implements CalibrationServicePort {
         const msg = err instanceof Error ? err.message : 'Unable to validate your workspace plan.';
         await this.saveSession({
           ...params.session,
+          pendingReviewTransition: false,
           lastError: msg,
         });
       }
@@ -1010,16 +1114,19 @@ export class CalibrationService implements CalibrationServicePort {
       const updatedSession = await this.saveSession({
         ...params.session,
         stage: 'review',
+        pendingReviewTransition: false,
         draftResultJson: JSON.stringify(secondCheck.data),
         lastError: null,
       });
       return { result: secondCheck.data, session: updatedSession, retriedCorrection: true };
     }
 
-    // Both attempts failed: preserve conversation & surface clear retryable error
+    // Both attempts failed: preserve conversation & surface clear retryable error (never enter Review)
     const errMsg = `Could not validate the generated setup plan (${secondCheck.errorSummary ?? 'malformed JSON'}). Your calibration conversation is preserved—please try generating again.`;
     await this.saveSession({
       ...params.session,
+      stage: 'conversation',
+      pendingReviewTransition: false,
       lastError: errMsg,
     });
     throw new AIError('INVALID_RESPONSE', errMsg, true);
