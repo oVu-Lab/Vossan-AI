@@ -2,10 +2,11 @@
 
 ## 1. Core Local-First Principle
 
-Vossan AI is a **local application first**.
+Vossan AI is a **local application first**, paired with an intentional **Free Premium (ad-supported)** and **Paid Premium (ad-free)** monetization model.
 
-- **Free Users**: No account required. All personal data, business logic, XP Ledger, Personal Context Engine, search, analytics, and data export/import run strictly in the browser using IndexedDB (Dexie). Normal local workflows generate **0 Vossan AI Worker (`/api/*`) requests**. AI requests using a Free user's own Google AI Studio API Key (including `AQ`-prefixed keys) go **directly from the browser to Google Gemini**, bypassing Vossan AI Workers completely.
-- **Premium Users (Designed; Future Milestone)**: IndexedDB remains the primary execution store. Premium introduces two **independent, opt-in** cloud capabilities — **Cloud API Key Vault** and **Multi-Device Sync** — neither of which is automatically enabled by a Premium subscription.
+- **Free Local-First Mode (Default)**: No account required. All personal data, business logic, XP Ledger, Personal Context Engine, search, analytics, and data export/import run strictly in the browser using IndexedDB (Dexie). Normal local workflows generate **0 Vossan AI Worker (`/api/*`) requests** and **0 ads**. AI requests using a user's own Google AI Studio API Key (including `AQ`-prefixed keys) go **directly from the browser to Google Gemini**, bypassing Vossan AI Workers completely.
+- **Free Premium (Ad-Supported — Implemented & Production Default via `PREVIEW_PREMIUM_FREE_FOR_ALL=true`)**: IndexedDB remains the primary execution store. Opting into Premium Mode unlocks **Multi-Device Sync** (explicit opt-in), **Leaderboard**, and **Community** at no cost, supported by designated ad placeholders and AdBlock detection (Google AdSense will be integrated later). `hasPremiumEntitlement` is **not** required for core Free Premium access.
+- **Paid Premium (Future Ad-Free Upgrade)**: Includes all Free Premium features and suppresses advertisements (`shouldShowAds = showPremiumFeatures && !hasPremiumEntitlement`). Payment purchases an ad-free experience independently of core feature access. Cloud API Key Vault remains a separate future opt-in capability.
 
 ---
 
@@ -57,12 +58,14 @@ Implemented in pure L0 domain module `src/domain/entitlements.ts` and exposed vi
 - 100% Local-First IndexedDB (Dexie) persistence for all personal data, XP Ledger, Personal Context Engine, AI Coach history, Calibration, Analytics, and JSON export/import.
 - Direct browser-to-provider AI for Free BYOK users (`DirectBrowserAIProvider`) with zero `/api/*` calls.
 - Independent L0 capability boundaries (`src/domain/entitlements.ts`) and L0 sync/encryption/deletion contracts (`src/domain/syncContracts.ts`).
-- Hardened Cloudflare Worker + Durable Objects backend (`worker.ts`, `sessionCoordinatorDO.ts`, `globalQuotaCoordinatorDO.ts`) for explicitly authorized server-proxy deployments.
+- **Free Premium (ad-supported, `PREVIEW_PREMIUM_FREE_FOR_ALL=true`)**: Opt-in account registration/login (`/api/auth/*`), Cloudflare D1 sync tables (`meridian-premium-db`), `UserSyncCoordinatorDO`, Multi-Device Sync (`/api/sync/*`), Leaderboard (`/api/leaderboard`), Community (`/api/community/*`), designated ad placeholders (`AdSenseSlot`), and AdBlock detection/guidance (`AdBlockPremiumGate`).
+- Hardened Cloudflare Worker + Durable Objects backend (`worker.ts`, `sessionCoordinatorDO.ts`, `globalQuotaCoordinatorDO.ts`, `userSyncCoordinatorDO.ts`).
 
-### Designed but Not Implemented
-- User account registration, login, and subscription billing/entitlement verification.
-- Production Premium Cloud API Key Vault service and client-side Web Crypto E2EE key-wrapping UI.
-- Production Cloudflare D1 sync tables, `UserSyncCoordinatorDO`, and `/api/sync/*` or `/api/account/*` endpoints.
+### Designed / Deferred Future Integrations
+- **Paid Premium (Ad-Free Upgrade)**: Payment provider & webhook billing to grant `hasPremiumEntitlement=true` solely for ad suppression (`shouldShowAds = showPremiumFeatures && !hasPremiumEntitlement`), without gating core Free Premium features.
+- **Google AdSense Live Integration**: Live publisher/slot IDs (`VITE_ADSENSE_PUBLISHER_ID` and slot vars) to replace the current Free Premium ad placeholders when ready.
+- **Cloud API Key Vault**: Optional client-side Web Crypto E2EE API key vault service (strictly independent of Multi-Device Sync).
+- **Transactional Email Delivery**: External email provider for `/api/auth/verify-email/*` and `/api/auth/recovery/*`.
 
 ### External Configuration Required
 - Cloudflare Workers Paid account, custom domain routing, `ALLOWED_ORIGINS`, Turnstile keys, `SESSION_ENCRYPTION_KEY`, `CSRF_SIGNING_SECRET`, and Cloudflare Billing spending caps (only if deploying the optional Worker API layer; Free Local-First SPA can be served strictly via Cloudflare Static Assets).

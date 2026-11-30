@@ -10,7 +10,21 @@ Vossan AI helps people turn everyday intentions into sustainable habits, clear p
 4. **Ethical & Non-Judgmental**: No punitive streak messaging (includes Streak Shields and Pause), no body/attractiveness ratings, no extreme fasting or sleep-deprivation challenges, and explicit separation of Recorded Facts from AI commentary.
 5. **Honest Platform Boundaries**: Web/PWA capabilities are reported transparently without faking OS-level site blockers or remote multi-user sync.
 
-## Screen Catalog (30 Screens)
+## Monetization & Product Tiers
+
+Vossan AI intentionally separates **local-first privacy**, **core Premium features**, and **advertising suppression**:
+
+1. **Free Local-First Mode (Default)**: Zero account required, zero Worker `/api/*` calls, zero ads, IndexedDB primary storage, direct browser-to-provider BYOK Gemini AI.
+2. **Free Premium (Ad-Supported, Production Default via `PREVIEW_PREMIUM_FREE_FOR_ALL=true`)**:
+   - Opt-in Premium Mode in Profile with free access to **Multi-Device Sync**, **Leaderboard**, and **Community**.
+   - Non-intrusive ad placeholders displayed in designated slots (`AdSenseSlot`) until Google AdSense is integrated.
+   - Privacy-respecting AdBlock detection and user-facing AdBlock guidance (`AdBlockPremiumGate`), without blocking essential account, export, deletion, or privacy controls.
+   - `hasPremiumEntitlement` is **not** a prerequisite for core Free Premium functionality.
+3. **Paid Premium (Future Ad-Free Upgrade)**:
+   - Includes all Free Premium functionality and removes advertisements (`shouldShowAds = showPremiumFeatures && !hasPremiumEntitlement`).
+   - Payment purchases an ad-free experience rather than gating core Premium features.
+
+## Screen Catalog (32 Screens)
 1. Welcome (`/welcome`)
 2. Guided Onboarding (`/onboarding`)
 3. AI Setup & Diagnostics (`/ai-setup`)
@@ -36,8 +50,10 @@ Vossan AI helps people turn everyday intentions into sustainable habits, clear p
 23. Achievements (`/achievements`)
 24. Progress Analytics (`/analytics`)
 25. Weekly Report (`/reports/weekly`)
-26. User Profile (`/profile`)
+26. User Profile & Premium Controls (`/profile`)
 27. Settings (`/settings`)
 28. Data Management (`/data`)
 29. About (`/about`)
 30. Privacy Information (`/privacy`)
+31. Leaderboard (`/leaderboard`, Free Premium)
+32. Community (`/community`, Free Premium)

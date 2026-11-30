@@ -19,3 +19,7 @@
 | Challenges & Achievements | `/challenges`, `/achievements` | `challenges`, `userAchievements`, `profile` | Safety guardrail validation (pure domain) | Implemented |
 | Analytics & Weekly Report | `/analytics`, `/reports/weekly` | `progressSnapshots` + computed metrics | Structured AI Weekly Progress Review | Implemented |
 | Workspace, Backup & Privacy | `/profile`, `/settings`, `/data`, `/about`, `/privacy` | Full IndexedDB snapshot export/import | Context privacy toggles | Implemented |
+| Free Premium Account & Multi-Device Sync | `/profile` (`/api/auth/*`, `/api/sync/*`) | IndexedDB + Cloudflare D1 + `UserSyncCoordinatorDO` | None (opt-in sync; E2EE for sensitive data) | Implemented (Free Premium) |
+| Leaderboard | `/leaderboard` (`/api/leaderboard`) | Cloudflare D1 verified XP ledger | None | Implemented (Free Premium, ad-supported) |
+| Community | `/community` (`/api/community/*`) | Cloudflare D1 posts, comments, reports | None | Implemented (Free Premium, ad-supported) |
+| Ad Placeholders & AdBlock Detection | Designated slots (`AdSenseSlot`, `AdBlockPremiumGate`) | Local ad consent preference | None (Google AdSense integration deferred; Paid Premium removes ads) | Implemented (Placeholders + Detection) |

@@ -1,15 +1,16 @@
-# Vossan AI — Future Premium Multi-Device Sync & E2EE Architecture
+# Vossan AI — Premium Multi-Device Sync & E2EE Architecture
 
-> **Status**: Complete Architectural Design & Independently Tested L0 Domain Contracts (`src/domain/syncContracts.ts`, `src/domain/entitlements.ts`, `src/domain/syncContracts.test.ts`). **Not yet implemented** — no account registration, D1 tables, `UserSyncCoordinatorDO`, or sync endpoints exist in this release.
+> **Status**: L0 Domain Contracts (`src/domain/syncContracts.ts`, `src/domain/entitlements.ts`), Cloudflare D1 schema (`migrations/0001_premium_initial_schema.sql`, `migrations/0002_auth_recovery_and_verification.sql`), `UserSyncCoordinatorDO`, and `/api/auth/*`, `/api/sync/*`, `/api/leaderboard`, and `/api/community/*` routes are **implemented and live in Production under the Free Premium (ad-supported) model** (`PREVIEW_PREMIUM_FREE_FOR_ALL=true`). **Paid Premium** (`hasPremiumEntitlement=true`) is designed to suppress advertisements independently of core Free Premium access; payment billing, transactional email delivery, Google AdSense credentials, and Cloud API Key Vault remain future integrations.
 
 ## 1. Product Model & Independent Capability Boundaries
 
-| Capability | Free (`free_local_only`) | Premium — Cloud Off | Premium — Sync Only | Premium — Both |
-|---|---|---|---|---|
-| Primary Store | IndexedDB (Dexie) | IndexedDB (Dexie) | IndexedDB (Dexie) | IndexedDB (Dexie) |
-| Sync Outbox Created? | **Never** | **Never** | Yes (core allowlist) | Yes (core allowlist) |
-| Cloud API Key Vault | Unavailable | Off | Off (local keys) | Optional opt-in |
-| Sensitive Entities (`reflection`, `coach_conversation`) | Local only | Local only | **Explicit opt-in + E2EE mandatory** | **Explicit opt-in + E2EE mandatory** |
+| Capability | Free Local-First (Default) | Free Premium (Ad-Supported) | Paid Premium (Future Ad-Free) |
+|---|---|---|---|
+| Primary Store | IndexedDB (Dexie) | IndexedDB (Dexie) | IndexedDB (Dexie) |
+| Multi-Device Sync, Leaderboard, Community | Off (0 Worker calls) | **Free access** (Sync remains explicit opt-in) | **Included** (Sync remains explicit opt-in) |
+| Advertising | **None** | **Ad placeholders + AdBlock detection** (AdSense later) | **Ad-free** (`!hasPremiumEntitlement` suppresses ads) |
+| Cloud API Key Vault | Unavailable | Future opt-in | Future opt-in |
+| Sensitive Entities (`reflection`, `coach_conversation`) | Local only | **Explicit opt-in + E2EE mandatory** | **Explicit opt-in + E2EE mandatory** |
 
 ---
 
