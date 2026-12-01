@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import type { AddressInfo } from 'node:net';
 import { describe, it } from 'node:test';
 import express from 'express';
 import { createAIApiRouter, type AIGenerateDiagnosticEvent } from '../../../server';
+import { createInMemoryFetch } from './testHttpBoundary';
 import { AIService } from '../../application/aiService';
 import {
   CalibrationService,
@@ -391,11 +391,8 @@ async function createEndToEndHarness(options: {
   });
   app.use('/api/ai', aiRouter);
 
-  const server = await new Promise<import('http').Server>((resolve) => {
-    const srv = app.listen(0, '127.0.0.1', () => resolve(srv));
-  });
-  const port = (server.address() as AddressInfo).port;
-  const baseUrl = `http://127.0.0.1:${port}`;
+  const { fetchImpl: localFetch, address, close: closeServer } = createInMemoryFetch(app);
+  const baseUrl = `http://127.0.0.1:${address.port}`;
 
   // Simple cookie jar so HttpOnly meridian_ai_sid cookie persists across requests
   let cookieHeader = '';
@@ -404,7 +401,7 @@ async function createEndToEndHarness(options: {
     if (cookieHeader) {
       headers.set('cookie', cookieHeader);
     }
-    const res = await fetch(input, { ...init, headers });
+    const res = await localFetch(input, { ...init, headers });
     const setCookie = res.headers.get('set-cookie');
     if (setCookie) {
       cookieHeader = setCookie.split(';')[0];
@@ -443,11 +440,7 @@ async function createEndToEndHarness(options: {
     repository,
     clientDiagnostics,
     serverDiagnostics,
-    close: () =>
-      new Promise<void>((resolve, reject) => {
-        server.closeAllConnections?.();
-        server.close((err) => (err ? reject(err) : resolve()));
-      }),
+    close: closeServer,
   };
 }
 

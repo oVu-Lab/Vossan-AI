@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import http from 'node:http';
 import express from 'express';
 import {
   GEMINI_MODEL_POOL,
@@ -43,6 +42,7 @@ import {
   redactSecrets,
 } from './credentialVault';
 import { createAIApiRouter } from '../../../server';
+import { createInMemoryFetch } from './testHttpBoundary';
 
 /* -------------------------------------------------------------------------- */
 /* 1. Multi-Generation Task Classification & Domain Routing Tests             */
@@ -385,15 +385,12 @@ test('Express /api/ai routes enforce CSRF, HttpOnly cookies, secret isolation, a
   const { router } = createAIApiRouter();
   app.use('/api/ai', router);
 
-  const server = http.createServer(app);
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const addr = server.address();
-  assert.ok(addr && typeof addr !== 'string');
+  const { fetchImpl: localFetch, address: addr, close: closeServer } = createInMemoryFetch(app);
   const base = `http://127.0.0.1:${addr.port}`;
 
   try {
     // 1. CSRF rejection
-    const csrfRes = await fetch(`${base}/api/ai/config`, {
+    const csrfRes = await localFetch(`${base}/api/ai/config`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ provider: 'gemini', geminiApiKey: 'AIzaSyFakeKey1234567890' }),
@@ -402,7 +399,7 @@ test('Express /api/ai routes enforce CSRF, HttpOnly cookies, secret isolation, a
 
     // 2. Saving key sets HttpOnly cookie & never echoes key
     const secretKey = 'AIzaSyVeryPrivateUserKey1234567890';
-    const saveRes = await fetch(`${base}/api/ai/config`, {
+    const saveRes = await localFetch(`${base}/api/ai/config`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -421,7 +418,7 @@ test('Express /api/ai routes enforce CSRF, HttpOnly cookies, secret isolation, a
     const cookieHeader = setCookie.split(';')[0];
 
     // 3. Unauthorized/disabled model ID sent to /api/ai/generate is rejected cleanly with 404 MODEL_UNAVAILABLE
-    const badModelRes = await fetch(`${base}/api/ai/generate`, {
+    const badModelRes = await localFetch(`${base}/api/ai/generate`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -439,7 +436,7 @@ test('Express /api/ai routes enforce CSRF, HttpOnly cookies, secret isolation, a
     assert.equal(badModelJson.code, 'MODEL_UNAVAILABLE');
 
     // 4. /api/ai/quota exposes all 7 configured models
-    const quotaRes = await fetch(`${base}/api/ai/quota`, {
+    const quotaRes = await localFetch(`${base}/api/ai/quota`, {
       headers: { Cookie: cookieHeader },
     });
     assert.equal(quotaRes.status, 200);
@@ -448,7 +445,7 @@ test('Express /api/ai routes enforce CSRF, HttpOnly cookies, secret isolation, a
     assert.equal(quotaJson.models['gemini-3-flash-preview'].enabled, false);
 
     // 5. Invalid custom provider URL rejected with 400 INVALID_ENDPOINT
-    const badUrlRes = await fetch(`${base}/api/ai/config`, {
+    const badUrlRes = await localFetch(`${base}/api/ai/config`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -465,7 +462,7 @@ test('Express /api/ai routes enforce CSRF, HttpOnly cookies, secret isolation, a
     assert.equal(badJson.code, 'INVALID_ENDPOINT');
 
     // 6. Clearing key succeeds
-    const clearRes = await fetch(`${base}/api/ai/config/key?provider=gemini`, {
+    const clearRes = await localFetch(`${base}/api/ai/config/key?provider=gemini`, {
       method: 'DELETE',
       headers: {
         'X-Meridian-AI-Request': '1',
@@ -476,7 +473,7 @@ test('Express /api/ai routes enforce CSRF, HttpOnly cookies, secret isolation, a
     const clearJson = await clearRes.json();
     assert.equal(clearJson.gemini.hasUserKey, false);
   } finally {
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await closeServer();
   }
 });
 
@@ -838,15 +835,12 @@ test('Express POST /api/ai/decision enforces CSRF, validates payloads, handles D
   });
   app.use('/api/ai', router);
 
-  const server = http.createServer(app);
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const addr = server.address();
-  assert.ok(addr && typeof addr !== 'string');
+  const { fetchImpl: localFetch, address: addr, close: closeServer } = createInMemoryFetch(app);
   const base = `http://127.0.0.1:${addr.port}`;
 
   try {
     // Save session key
-    const cfgRes = await fetch(`${base}/api/ai/config`, {
+    const cfgRes = await localFetch(`${base}/api/ai/config`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1' },
       body: JSON.stringify({ provider: 'gemini', geminiApiKey: 'AIzaSyDecisionRouteTest123456' }),
@@ -855,7 +849,7 @@ test('Express POST /api/ai/decision enforces CSRF, validates payloads, handles D
 
     // 1. Valid Decision 1 request
     const t0 = performance.now();
-    const okRes = await fetch(`${base}/api/ai/decision`, {
+    const okRes = await localFetch(`${base}/api/ai/decision`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1', Cookie: cookie },
       body: JSON.stringify({
@@ -881,7 +875,7 @@ test('Express POST /api/ai/decision enforces CSRF, validates payloads, handles D
 
     // 2. Malformed upstream Decisions API response -> 502 INVALID_RESPONSE (never fabricated!)
     behavior = 'malformed';
-    const malRes = await fetch(`${base}/api/ai/decision`, {
+    const malRes = await localFetch(`${base}/api/ai/decision`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1', Cookie: cookie },
       body: JSON.stringify({ currentMessage: 'Test malformed' }),
@@ -892,7 +886,7 @@ test('Express POST /api/ai/decision enforces CSRF, validates payloads, handles D
 
     // 3. Timeout -> 504 TIMEOUT
     behavior = 'timeout';
-    const toRes = await fetch(`${base}/api/ai/decision`, {
+    const toRes = await localFetch(`${base}/api/ai/decision`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1', Cookie: cookie },
       body: JSON.stringify({ currentMessage: 'Test timeout' }),
@@ -902,7 +896,7 @@ test('Express POST /api/ai/decision enforces CSRF, validates payloads, handles D
     assert.equal(toJson.code, 'TIMEOUT');
 
     // 4. Empty message -> 400 INVALID_INPUT
-    const badInputRes = await fetch(`${base}/api/ai/decision`, {
+    const badInputRes = await localFetch(`${base}/api/ai/decision`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1', Cookie: cookie },
       body: JSON.stringify({ currentMessage: '   ' }),
@@ -910,14 +904,14 @@ test('Express POST /api/ai/decision enforces CSRF, validates payloads, handles D
     assert.equal(badInputRes.status, 400);
 
     // 5. /api/ai/quota includes independent decisionModel telemetry while keeping models strictly generative
-    const quotaRes = await fetch(`${base}/api/ai/quota`, { headers: { Cookie: cookie } });
+    const quotaRes = await localFetch(`${base}/api/ai/quota`, { headers: { Cookie: cookie } });
     assert.equal(quotaRes.status, 200);
     const quotaJson = await quotaRes.json();
     assert.equal(Object.keys(quotaJson.models).length, GEMINI_MODEL_POOL.length);
     assert.equal(quotaJson.decisionModel.modelId, 'gemini-decision-1');
     assert.ok(quotaJson.decisionModel.rpdUsed >= 1);
   } finally {
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await closeServer();
   }
 });
 
@@ -1052,15 +1046,12 @@ test('Express POST /api/ai/chat/stream forwards multi-chunk SSE events cleanly a
   });
   app.use('/api/ai', router);
 
-  const server = http.createServer(app);
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const addr = server.address();
-  assert.ok(addr && typeof addr !== 'string');
+  const { fetchImpl: localFetch, address: addr, close: closeServer } = createInMemoryFetch(app);
   const base = `http://127.0.0.1:${addr.port}`;
 
   try {
     // Save session key so cookie is set
-    const cfgRes = await fetch(`${base}/api/ai/config`, {
+    const cfgRes = await localFetch(`${base}/api/ai/config`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1' },
       body: JSON.stringify({ provider: 'gemini', geminiApiKey: fakeApiKey }),
@@ -1070,7 +1061,7 @@ test('Express POST /api/ai/chat/stream forwards multi-chunk SSE events cleanly a
     assert.ok(cookie);
 
     const postStream = (extraBody: Record<string, unknown> = {}, signal?: AbortSignal) =>
-      fetch(`${base}/api/ai/chat/stream`, {
+      localFetch(`${base}/api/ai/chat/stream`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1198,7 +1189,7 @@ test('Express POST /api/ai/chat/stream forwards multi-chunk SSE events cleanly a
     assert.ok(diagnostics.some((d) => d.stage === 'client_stream_closed'));
   } finally {
     releaseAbortWaiter();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await closeServer();
   }
 });
 
@@ -1389,14 +1380,11 @@ test('POST /api/ai/chat/stream executes pre-stream Gemini connection ping and di
   });
   app.use('/api/ai', router);
 
-  const server = http.createServer(app);
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const addr = server.address();
-  assert.ok(addr && typeof addr !== 'string');
+  const { fetchImpl: localFetch, address: addr, close: closeServer } = createInMemoryFetch(app);
   const base = `http://127.0.0.1:${addr.port}`;
 
   try {
-    const cfgRes = await fetch(`${base}/api/ai/config`, {
+    const cfgRes = await localFetch(`${base}/api/ai/config`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1' },
       body: JSON.stringify({ provider: 'gemini', geminiApiKey: fakeApiKey }),
@@ -1407,7 +1395,7 @@ test('POST /api/ai/chat/stream executes pre-stream Gemini connection ping and di
 
     const targetModelId = GEMINI_MODEL_POOL[0].id;
     const postStream = () =>
-      fetch(`${base}/api/ai/chat/stream`, {
+      localFetch(`${base}/api/ai/chat/stream`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1495,7 +1483,7 @@ test('POST /api/ai/chat/stream executes pre-stream Gemini connection ping and di
     assert.equal(streamErrDiag?.phase, 'stream');
     assert.equal(streamErrDiag?.errorCategory, 'provider_error');
   } finally {
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await closeServer();
   }
 });
 
@@ -1733,16 +1721,13 @@ test('Express /api/ai/config and /api/ai/test accept AQ and AIza keys, reject ma
   });
   app.use('/api/ai', router);
 
-  const server = http.createServer(app);
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const addr = server.address();
-  assert.ok(addr && typeof addr !== 'string');
+  const { fetchImpl: localFetch, address: addr, close: closeServer } = createInMemoryFetch(app);
   const base = `http://127.0.0.1:${addr.port}`;
 
   try {
     // 1. Empty / whitespace / malformed keys rejected with 400 INVALID_INPUT before contacting provider
     for (const badKey of ['', '   ', 'AQ.has spaces inside', 'https://aistudio.google.com/apikey', 'short']) {
-      const cfgRes = await fetch(`${base}/api/ai/config`, {
+      const cfgRes = await localFetch(`${base}/api/ai/config`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1' },
         body: JSON.stringify({ provider: 'gemini', geminiApiKey: badKey }),
@@ -1751,7 +1736,7 @@ test('Express /api/ai/config and /api/ai/test accept AQ and AIza keys, reject ma
       const cfgBody = (await cfgRes.json()) as { code?: string };
       assert.equal(cfgBody.code, 'INVALID_INPUT');
 
-      const testRes = await fetch(`${base}/api/ai/test`, {
+      const testRes = await localFetch(`${base}/api/ai/test`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1' },
         body: JSON.stringify({ provider: 'gemini', geminiApiKey: badKey }),
@@ -1765,7 +1750,7 @@ test('Express /api/ai/config and /api/ai/test accept AQ and AIza keys, reject ma
     // 2. Invalid AQ-prefixed key passes format check, hits provider verification, fails with connected=false, never leaks key, and is NOT stored
     const aqInvalidKey = 'AQ.Ab8RN6InvalidKeyForVerificationTest12345';
     providerMode = 'reject_invalid_key';
-    const invalidAqRes = await fetch(`${base}/api/ai/test`, {
+    const invalidAqRes = await localFetch(`${base}/api/ai/test`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1' },
       body: JSON.stringify({ provider: 'gemini', geminiApiKey: aqInvalidKey }),
@@ -1781,13 +1766,13 @@ test('Express /api/ai/config and /api/ai/test accept AQ and AIza keys, reject ma
 
     // Verify invalid key was NOT saved into server session RAM
     const configAfterInvalid = (await (
-      await fetch(`${base}/api/ai/config`, { headers: { Cookie: cookieHeader } })
+      await localFetch(`${base}/api/ai/config`, { headers: { Cookie: cookieHeader } })
     ).json()) as { gemini: { hasUserKey: boolean } };
     assert.equal(configAfterInvalid.gemini.hasUserKey, false, 'Failed key must not be persisted in session');
 
     // 3. Empty response from provider must not report connected=true
     providerMode = 'empty_response';
-    const emptyRes = await fetch(`${base}/api/ai/test`, {
+    const emptyRes = await localFetch(`${base}/api/ai/test`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1', Cookie: cookieHeader },
       body: JSON.stringify({ provider: 'gemini', geminiApiKey: aqInvalidKey }),
@@ -1798,7 +1783,7 @@ test('Express /api/ai/config and /api/ai/test accept AQ and AIza keys, reject ma
 
     // 4. Network failure produces clear actionable error and keeps connected=false
     providerMode = 'network_failure';
-    const netRes = await fetch(`${base}/api/ai/test`, {
+    const netRes = await localFetch(`${base}/api/ai/test`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1', Cookie: cookieHeader },
       body: JSON.stringify({ provider: 'gemini', geminiApiKey: aqInvalidKey }),
@@ -1811,7 +1796,7 @@ test('Express /api/ai/config and /api/ai/test accept AQ and AIza keys, reject ma
     // 5. Verified AQ-prefixed key succeeds, stores in server RAM, and never echoes raw key
     const aqValidKey = 'AQ.Ab8RN6VerifiedWorkingKey9876543210';
     providerMode = 'succeed';
-    const okAqRes = await fetch(`${base}/api/ai/test`, {
+    const okAqRes = await localFetch(`${base}/api/ai/test`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1', Cookie: cookieHeader },
       body: JSON.stringify({ provider: 'gemini', geminiApiKey: aqValidKey }),
@@ -1825,14 +1810,14 @@ test('Express /api/ai/config and /api/ai/test accept AQ and AIza keys, reject ma
     assert.equal(receivedKeys[receivedKeys.length - 1], aqValidKey);
 
     const configAfterValid = (await (
-      await fetch(`${base}/api/ai/config`, { headers: { Cookie: cookieHeader } })
+      await localFetch(`${base}/api/ai/config`, { headers: { Cookie: cookieHeader } })
     ).json()) as { gemini: { hasUserKey: boolean; configured: boolean } };
     assert.equal(configAfterValid.gemini.hasUserKey, true);
     assert.equal(configAfterValid.gemini.configured, true);
 
     // 6. Legacy AIza-prefixed key remains fully supported
     const legacyValidKey = 'AIzaSyVerifiedLegacyKey1234567890abcd';
-    const okLegacyRes = await fetch(`${base}/api/ai/test`, {
+    const okLegacyRes = await localFetch(`${base}/api/ai/test`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1', Cookie: cookieHeader },
       body: JSON.stringify({ provider: 'gemini', geminiApiKey: legacyValidKey }),
@@ -1843,7 +1828,7 @@ test('Express /api/ai/config and /api/ai/test accept AQ and AIza keys, reject ma
     assert.equal(okLegacyBody.status, 'connected');
     assert.equal(receivedKeys[receivedKeys.length - 1], legacyValidKey);
   } finally {
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await closeServer();
   }
 });
 

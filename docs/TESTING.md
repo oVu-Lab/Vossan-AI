@@ -23,3 +23,4 @@ npm run build
 3. `src/domain/gamification.test.ts` — Monotonic XP/level curve, XP action caps, achievement unlock evaluation without duplicates, and challenge safety guardrails.
 4. `src/application/dataPortability.test.ts` — Defensive secret stripping on export, invalid JSON rejection, duplicate ID detection, and merge/replace conflict resolution.
 5. `src/application/aiService.test.ts` — Fenced JSON extraction, Zod validation errors, zero-retry enforcement on `AUTH_ERROR`, and controlled privacy context filtering.
+6. `src/infrastructure/ai/aiDisclosureRegression.test.ts` — Provider/version-scoped third-party AI consent, zero-network denial paths, custom-provider isolation, connection-test/model-discovery gating, and direct/proxy path enforcement.

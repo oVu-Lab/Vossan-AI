@@ -1,0 +1,131 @@
+# AdSense Enablement Runbook
+
+> Status: **core implementation present; configuration pending; activation disabled.**
+> This runbook describes the current source behavior only. It does not authorize public release or live advertising. No valid publisher ID, slot IDs, or credentials are committed.
+
+## 1. What is implemented
+
+The existing Free Premium advertising path is composed of:
+
+- `src/domain/adContracts.ts` — ad placement and failure-state contracts.
+- `src/config/appConfig.ts` — `APP_CONFIG.ads.enabled`, currently hardcoded to `false`.
+- `src/infrastructure/ads/adConfig.ts` — `ADS_ENABLED = APP_CONFIG.ads.enabled`, placement metadata, and `DisabledAdProvider`.
+- `src/infrastructure/ads/adSenseRuntime.ts` — environment configuration, validation, consent gate, script loader, ad-block/failure classification, and `WebAdAvailabilityService`.
+- `src/presentation/components/AdSenseSlot.tsx` — the `<ins class="adsbygoogle">` slot and the `AdBlockPremiumGate` guidance UI.
+- `src/bootstrap/container.ts` — wires `DisabledAdProvider` and `WebAdAvailabilityService` into `AppServices`.
+- `src/presentation/context/PremiumContext.tsx` — ad-block checks, consent setter, and entitlement-derived `experience.shouldShowAds`.
+- `src/infrastructure/premium/localPremiumStore.ts` — persists tri-state ad consent locally.
+
+The five configured placement IDs are:
+
+| Placement ID | UI location | Reserved height |
+|---|---|---:|
+| `dashboard_footer` | Dashboard footer | 90 px |
+| `analytics_sidebar` | Analytics view | 96 px |
+| `challenges_banner` | Challenges view | 90 px |
+| `leaderboard_banner` | Leaderboard view | 90 px |
+| `community_feed_banner` | Community feed | 90 px |
+
+## 2. Configuration variables actually consumed by source
+
+Vite reads these as **build-time client variables**. `import.meta.env.*` values are inlined into the frontend bundle at build time; changing any `VITE_ADSENSE_*` value requires a **new frontend build and redeploy** of the static assets. They are not runtime server configuration.
+
+| Variable | Required for activation | Validation in source | Notes |
+|---|---|---|---|
+| `VITE_ADSENSE_PUBLISHER_ID` | Yes | `^ca-pub-\d{10,20}$` | Used as the AdSense `data-ad-client` and in the script URL `?client=...`. |
+| `VITE_ADSENSE_SLOT_DASHBOARD_FOOTER` | No | `^\d{6,16}$` | Slot for `dashboard_footer`. |
+| `VITE_ADSENSE_SLOT_ANALYTICS_SIDEBAR` | No | `^\d{6,16}$` | Slot for `analytics_sidebar`. |
+| `VITE_ADSENSE_SLOT_CHALLENGES_BANNER` | No | `^\d{6,16}$` | Slot for `challenges_banner`. |
+| `VITE_ADSENSE_SLOT_LEADERBOARD_BANNER` | No | `^\d{6,16}$` | Slot for `leaderboard_banner`. |
+| `VITE_ADSENSE_SLOT_COMMUNITY_FEED_BANNER` | No | `^\d{6,16}$` | Slot for `community_feed_banner`. |
+| `VITE_ADSENSE_TEST_MODE` | No | Exact string `true` | Read by `readAdSenseEnvConfig()`. When true, rendered slots receive `data-adtest="on"`. **Documentation defect:** this variable is consumed by source but was not present in `.env.example` before this runbook; do not use it in production. |
+
+There is **no source consumption** of `VITE_ADSENSE_ENABLED` or `VITE_ADSENSE_ADS_ENABLED`. Do not create or configure those names. There is no runtime `ADS_ENABLED=...` environment override.
+
+### Feature-flag behavior
+
+`src/infrastructure/ads/adConfig.ts` exports `ADS_ENABLED = APP_CONFIG.ads.enabled`. `src/config/appConfig.ts` currently sets `ads.enabled = false`. That is a **build-time source constant**, not an environment variable. Changing it requires a source edit, review, rebuild, and redeploy.
+
+The `AdSenseSlot` component itself does not check `ADS_ENABLED` directly. It gates rendering on `experience.shouldShowAds`, which is derived from Premium Mode, preview mode, and paid entitlement. The runtime `WebAdAvailabilityService` still requires valid environment configuration and explicit consent before loading the AdSense script.
+
+## 3. Configuration requirements before activation
+
+1. **Google AdSense account and site**
+   - Create/use an approved Google AdSense account.
+   - Add and verify the production site in AdSense.
+   - Complete any AdSense-required policy reviews for the live site.
+   - Follow Google’s current `ads.txt` instruction for the publisher account; if required, publish the authorized `ads.txt` at the site root (`https://<host>/ads.txt`). No `ads.txt` file exists in this repository at the time of writing, and no publisher-specific line can be invented here.
+
+2. **Publisher ID**
+   - Obtain the real publisher ID from Google AdSense.
+   - Set `VITE_ADSENSE_PUBLISHER_ID` to that value at build time.
+   - Invalid or missing values are ignored and resolve to `null`, so the system fails closed.
+
+3. **Ad slots**
+   - Create ad units in AdSense for the placements intended to be active.
+   - Set the corresponding `VITE_ADSENSE_SLOT_*` variables with the real numeric slot IDs.
+   - Each invalid or missing slot ID is omitted from configuration. If no slots are valid, advertising does not load.
+
+4. **Legal/consent review**
+   - Advertising consent must be reviewed for the intended launch regions.
+   - The product-level privacy policy and consent copy must describe Google AdSense, browser request metadata, ad interaction data, and consent withdrawal.
+   - This runbook is not legal advice and does not claim compliance.
+
+## 4. Consent behavior
+
+Advertising consent is independent of premium entitlement and independent of third-party AI disclosure consent.
+
+- Stored state is tri-state: `unknown`, `granted`, or `denied` (`PremiumLocalState.adConsentState`).
+- Default is `unknown`; `unknown` and `denied` both block advertising.
+- Enabling Premium Mode never grants ad consent.
+- `PremiumService.setAdConsentGranted(true)` writes `granted`, a timestamp, and `adConsentGranted: true`.
+- `PremiumService.setAdConsentGranted(false)` writes `denied` and `adConsentGranted: false`.
+- The script loader `ensureAdSenseScriptLoaded()` returns `failed` without touching `document` unless `consentGranted === true`.
+- `WebAdAvailabilityService.probeAvailability()` returns `consent_unavailable` before network probing when consent is not granted.
+- Consent persists in `localStorage` under `meridian_premium_state_v1` and is synchronized across tabs through existing `BroadcastChannel`/`storage` listeners.
+
+To withdraw advertising consent in the product, use the Profile privacy controls or the “Allow sponsored ads (optional)” toggle in Premium settings. Future advertising activity is blocked; already-sent requests cannot be recalled.
+
+## 5. Product isolation
+
+| Profile | Advertising | Premium features | Source behavior |
+|---|---|---|---|
+| Free Local-First | Never | No | `experience.shouldShowAds === false`; `AdSenseSlot` returns `null`. |
+| Free Premium | Only with valid configuration and explicit consent | Yes | `shouldShowAds` is true when Premium Mode is active and no verified paid entitlement exists; slot/component checks still require consent and config. |
+| Paid Premium | Never | Yes | Verified `hasPremiumEntitlement` makes `shouldShowAds === false`; `AdSenseSlot` returns `null`. |
+
+Advertising eligibility and paid entitlement are independent. `hasPremiumEntitlement` is not used to grant ads; it only suppresses ads for paid users.
+
+## 6. Ad loading failures and AdBlock behavior
+
+- `canLoadAdSense()` requires `consentGranted === true`, a valid publisher ID, and at least one valid slot.
+- `ensureAdSenseScriptLoaded()` injects the official script from `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=<publisher>` with `data-meridian-adsense="true"`.
+- A module-level `cachedScriptPromise` prevents duplicate script injection during one page lifetime.
+- Script `onerror` clears the cache and resolves `failed`; the app continues to function.
+- Ad-block classification requires corroborating evidence. Missing config, missing consent, offline state, no-fill, and generic script failures are not reported as ad-blocker detection.
+- When ad blocking is detected, `AdBlockPremiumGate` can restrict Leaderboard/Community with guidance, but core profile, data, export, deletion, and privacy controls remain accessible.
+- The slot observes `data-ad-status`; `filled` becomes `loaded`, `unfilled` becomes `no_fill`.
+- Reserved heights are applied to reduce layout shift; no fake ads or fabricated production impressions are generated.
+
+## 7. How to disable advertising immediately
+
+There are three levels:
+
+1. **User level:** Withdraw ad consent in Profile/Privacy. Future script/network activity is blocked on that device.
+2. **Build configuration level:** Leave/clear all `VITE_ADSENSE_*` values. Invalid or missing publisher/slot IDs fail closed and require a frontend rebuild/redeploy to change.
+3. **Source kill switch:** Set `APP_CONFIG.ads.enabled` back to `false` in `src/config/appConfig.ts`, then rebuild and redeploy. This is the authoritative `ADS_ENABLED` flag.
+
+Because Vite variables are build-time values, clearing them at runtime is not possible; a new build is required.
+
+## 8. Manual verification checklist before any live activation
+
+- Build the exact candidate frontend with the intended `VITE_ADSENSE_*` values.
+- With Free Local-First active: verify no `adsbygoogle.js` request, no `<ins class="adsbygoogle">`, no ad network requests, no ad initialization, and no ad slots.
+- With Free Premium active but consent `unknown`/`denied`: verify no script and no ad network requests; confirm the paused placeholder appears.
+- With Free Premium active and consent `granted`: verify only eligible configured slots render with the real publisher ID and slot IDs.
+- With Paid Premium active: verify no script, no ad slots, no ad network requests, and no ad initialization.
+- Withdraw consent and reload: verify advertising resources do not load afterward.
+- Switch profiles/routes and revisit pages: verify only one AdSense script is injected.
+- Invalid publisher ID, invalid slot ID, offline state, script failure, and no-fill: verify the app remains usable and no endless retry loop appears.
+
+Browser E2E has not been executed in this documentation-only phase. Do not claim live verification until it has been run on the exact candidate build.

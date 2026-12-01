@@ -16,6 +16,10 @@ Depending on feature and `aiPrivacy` toggles: display name, goals, habits, tasks
 
 `ThirdPartyAIDisclosureGate` is consulted immediately before provider network I/O. Consent is scoped to provider identity + purpose (`coach_conversation`, `image_analysis`, `audio_analysis`). Missing/invalid/revoked consent throws `THIRD_PARTY_AI_DISCLOSURE_REQUIRED` before the request. Microphone permission is not third-party consent.
 
+The current disclosure version is **`THIRD_PARTY_DISCLOSURE_VERSION = 1`** (`src/domain/permissions.ts`). Every consent record stores `disclosureVersion`. Missing, outdated, or future-version records are rejected by `hasValidDisclosureConsent`, so a material disclosure-text change requires bumping the constant and renewed user consent before any gated transmission. Provider identity is derived from the selected provider and, for custom providers, the normalized custom host. Gemini consent does not authorize a custom endpoint, and consent for one custom host does not authorize another custom host.
+
+Gated paths include direct and proxy generation, streaming, classification/decision evaluation, connection tests, and custom model discovery. The server proxy still applies independent CSRF, origin, Turnstile, rate-limit, provider-configuration, model-allowlist, and input-schema controls; client disclosure consent is not duplicated into server-side consent records.
+
 ## Gemini Live / audio
 
 `src/infrastructure/ai/geminiLiveClient.ts` is not present in the working tree, and it does not appear in the repository's all-object Git history (`git rev-list --all --objects`). No WebSocket, `wss://`, `bidiGenerateContent`, or equivalent real-time provider path was found in current source. A missing file alone is not treated as proof; the conclusion is based on current source search plus full Git object history. If a real-time path is added later, it must gate the first audio/text transmission with `audio_analysis` disclosure and must not treat microphone permission as consent.

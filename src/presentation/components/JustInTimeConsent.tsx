@@ -112,7 +112,7 @@ export const ThirdPartyAIDisclosureDialog: React.FC<ThirdPartyAIDisclosureDialog
           <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">{copy.body}</p>
         </div>
         <p className="text-xs text-[var(--ink-muted)] leading-relaxed">
-          We will remember your choice for this provider and only ask again if you switch AI providers or use a different media type.
+          We will remember your choice for this provider and purpose, and ask again if you switch AI providers, use a different media type, or the disclosure version changes.
         </p>
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="secondary" onClick={onCancel}>

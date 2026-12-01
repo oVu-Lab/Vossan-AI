@@ -31,6 +31,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { Button, Input } from '../design-system/primitives';
 import { playInterfaceSound } from '../design-system/sound';
+import { ThirdPartyDisclosureRequiredError } from '../../domain/permissions';
 
 export interface AIProviderConnectPanelProps {
   mode: 'onboarding' | 'settings';
@@ -192,6 +193,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
   const [testing, setTesting] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<AIHealthStatus | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [disclosureRequired, setDisclosureRequired] = useState(false);
 
   const updateConnectionStatus = (next: AIHealthStatus | null) => {
     setConnectionStatus(next);
@@ -261,6 +263,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
 
   const handleFetchCustomModels = async () => {
     setFormError(null);
+    setDisclosureRequired(false);
     setDiscoveryMessage(null);
     const trimmedUrl = customBaseUrl.trim();
     if (!trimmedUrl) {
@@ -301,6 +304,11 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
         }
       }
     } catch (err) {
+      if (err instanceof ThirdPartyDisclosureRequiredError) {
+        setDisclosureRequired(true);
+        setFormError('AI data-sharing consent is required before this provider request can be sent. Review the disclosure dialog, then retry manually.');
+        return;
+      }
       setFormError(formatUserFacingAIError(err, { context: 'connection' }).message);
     } finally {
       setFetchingModels(false);
@@ -329,6 +337,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
 
   const handleTestConnection = async () => {
     setFormError(null);
+    setDisclosureRequired(false);
 
     let normalizedGeminiKey: string | undefined;
     if (provider === 'gemini') {
@@ -405,6 +414,18 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
         });
       }
     } catch (err) {
+      if (err instanceof ThirdPartyDisclosureRequiredError) {
+        setDisclosureRequired(true);
+        setFormError('AI data-sharing consent is required before this provider request can be sent. Review the disclosure dialog, then retry manually.');
+        updateConnectionStatus({
+          provider,
+          configured: false,
+          connected: false,
+          status: 'error',
+          message: 'Waiting for AI data-sharing consent. No provider request was sent.',
+        });
+        return;
+      }
       const msg = formatUserFacingAIError(err, { context: 'connection' }).message;
       setFormError(msg);
       updateConnectionStatus({
@@ -679,6 +700,19 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
               </Button>
             </div>
 
+            {disclosureRequired && (
+              <div
+                role="alert"
+                data-testid="ai-disclosure-required"
+                className="ml-0 sm:ml-10 p-3 chamfer-xs border border-[var(--accent-primary)]/50 bg-[var(--accent-soft)] text-xs text-[var(--ink-primary)]"
+              >
+                <p className="font-semibold">AI data-sharing disclosure required</p>
+                <p className="text-[var(--ink-secondary)] leading-relaxed mt-1">
+                  No request was sent. Review the disclosure dialog, choose Continue to accept or Cancel to decline, then retry this action manually.
+                </p>
+              </div>
+            )}
+
             {/* Inline Status Feedback */}
             {(formError || connectionStatus) && (
               <div
@@ -897,6 +931,19 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
               </Button>
             )}
           </div>
+
+          {disclosureRequired && (
+            <div
+              role="alert"
+              data-testid="ai-disclosure-required"
+              className="p-3 chamfer-xs border border-[var(--accent-primary)]/50 bg-[var(--accent-soft)] text-xs text-[var(--ink-primary)]"
+            >
+              <p className="font-semibold">AI data-sharing disclosure required</p>
+              <p className="text-[var(--ink-secondary)] leading-relaxed mt-1">
+                No request was sent. Review the disclosure dialog, choose Continue to accept or Cancel to decline, then retry this action manually.
+              </p>
+            </div>
+          )}
 
           {(formError || connectionStatus) && (
             <div

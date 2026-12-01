@@ -68,6 +68,7 @@ export interface UserPreferences {
       providerKey: string;
       purpose: 'image_analysis' | 'audio_analysis' | 'coach_conversation';
       consentedAt: string;
+      disclosureVersion: number;
     }
   >;
   notifications: NotificationPreference;

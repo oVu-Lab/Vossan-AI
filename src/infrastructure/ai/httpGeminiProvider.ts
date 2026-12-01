@@ -153,13 +153,22 @@ export class HttpGeminiProvider implements AIProvider {
   private async assertDisclosureAllowed(
     capabilityId: AICapabilityId,
     purpose?: ThirdPartyDisclosurePurpose,
+    providerIdentity?: { provider: AIProviderType; customBaseUrl?: string; customSelectedModel?: string },
   ): Promise<void> {
     if (!this.disclosureGate) return;
-    const snapshot = this.lastConfigSnapshot;
+    // In HTTP proxy mode, the browser transmits to Meridian's Gemini proxy. The proxy may
+    // forward to Google or to a user-configured custom endpoint; we gate on that known
+    // provider identity. The local provider instance exposes full config; for HTTP mode
+    // we conservatively treat Gemini as the default when not configured locally.
     const identity =
-      snapshot?.provider === 'custom'
-        ? { provider: 'custom' as const, customBaseUrl: snapshot.custom.baseUrl }
-        : { provider: 'gemini' as const };
+      providerIdentity ??
+      (this.lastConfigSnapshot?.provider === 'custom'
+        ? {
+            provider: 'custom' as const,
+            customBaseUrl: this.lastConfigSnapshot.custom?.baseUrl,
+            customSelectedModel: this.lastConfigSnapshot.custom?.selectedModel,
+          }
+        : { provider: 'gemini' as const });
     this.disclosureGate.assertAllowed(
       identity,
       purpose ?? resolveDisclosurePurposeForCapability(capabilityId),
@@ -251,6 +260,11 @@ export class HttpGeminiProvider implements AIProvider {
     apiKey?: string;
     turnstileToken?: string;
   }): Promise<CustomModelDiscoveryResult> {
+    await this.assertDisclosureAllowed('short_summary', 'coach_conversation', {
+      provider: 'custom',
+      customBaseUrl: input?.baseUrl ?? this.lastConfigSnapshot?.custom?.baseUrl,
+      customSelectedModel: this.lastConfigSnapshot?.custom?.selectedModel,
+    });
     const run = async (token?: string) =>
       this.fetchImpl(this.url('/api/ai/custom/models'), {
         method: 'POST',
@@ -289,6 +303,12 @@ export class HttpGeminiProvider implements AIProvider {
     customModel?: string;
     turnstileToken?: string;
   }): Promise<AIHealthStatus> {
+    const targetProvider = input?.provider ?? this.lastConfigSnapshot?.provider ?? 'gemini';
+    await this.assertDisclosureAllowed('short_summary', 'coach_conversation', {
+      provider: targetProvider,
+      customBaseUrl: input?.customBaseUrl ?? this.lastConfigSnapshot?.custom?.baseUrl,
+      customSelectedModel: input?.customModel ?? this.lastConfigSnapshot?.custom?.selectedModel,
+    });
     const payloadBase = {
       ...(input?.provider ? { provider: input.provider } : {}),
       ...(input?.geminiApiKey !== undefined ? { geminiApiKey: input.geminiApiKey } : {}),

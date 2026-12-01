@@ -295,13 +295,15 @@ export class DirectBrowserAIProvider implements AIProvider {
   private assertDisclosureAllowed(
     capabilityId: AICapabilityId,
     purpose?: ThirdPartyDisclosurePurpose,
+    providerIdentity?: { provider: AIProviderType; customBaseUrl?: string },
   ): void {
     if (!this.disclosureGate) return;
     const cfg = this.readLocalConfig();
-    const identity: { provider: AIProviderType; customBaseUrl?: string } =
-      cfg.provider === 'custom'
-        ? { provider: 'custom', customBaseUrl: cfg.customBaseUrl }
-        : { provider: 'gemini' };
+    const identity =
+      providerIdentity ??
+      (cfg.provider === 'custom'
+        ? { provider: 'custom' as const, customBaseUrl: cfg.customBaseUrl }
+        : { provider: 'gemini' as const });
     this.disclosureGate.assertAllowed(
       identity,
       purpose ?? resolveDisclosurePurposeForCapability(capabilityId),
@@ -428,6 +430,10 @@ export class DirectBrowserAIProvider implements AIProvider {
 
   async fetchCustomModels(input?: { baseUrl?: string; apiKey?: string }): Promise<CustomModelDiscoveryResult> {
     const cfg = this.readLocalConfig();
+    this.assertDisclosureAllowed('short_summary', 'coach_conversation', {
+      provider: 'custom',
+      customBaseUrl: input?.baseUrl?.trim() || cfg.customBaseUrl,
+    });
     const rawUrl = input?.baseUrl?.trim() || cfg.customBaseUrl;
     const apiKey = input?.apiKey?.trim() || cfg.customApiKey;
     const urlCheck = validateDirectCustomUrl(rawUrl);
@@ -525,6 +531,10 @@ export class DirectBrowserAIProvider implements AIProvider {
   }): Promise<AIHealthStatus> {
     const cfg = this.readLocalConfig();
     const provider: AIProviderType = input?.provider ?? cfg.provider;
+    this.assertDisclosureAllowed('short_summary', 'coach_conversation', {
+      provider,
+      customBaseUrl: input?.customBaseUrl?.trim() || cfg.customBaseUrl,
+    });
 
     if (provider === 'custom') {
       const baseUrl = input?.customBaseUrl?.trim() || cfg.customBaseUrl;

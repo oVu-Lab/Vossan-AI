@@ -1,6 +1,15 @@
 import type { AICapabilityId, AIProviderType } from './aiContracts';
 
 /**
+ * Current third-party AI disclosure copy/document version.
+ *
+ * Consent records must carry this version. When the disclosure text materially changes,
+ * bumping this value makes previously stored consents invalid until the user re-reads and
+ * reconfirms the new disclosure.
+ */
+export const THIRD_PARTY_DISCLOSURE_VERSION = 1 as const;
+
+/**
  * Just-In-Time Browser Permissions & Third-Party AI Disclosure Domain Logic (L0).
  *
  * Explicitly separates two distinct concepts:
@@ -30,6 +39,7 @@ export interface ThirdPartyDisclosureRecord {
   providerKey: string;
   purpose: ThirdPartyDisclosurePurpose;
   consentedAt: string;
+  disclosureVersion: number;
 }
 
 export type ThirdPartyDisclosureMap = Record<string, ThirdPartyDisclosureRecord>;
@@ -76,7 +86,13 @@ export function hasValidDisclosureConsent(
   const providerKey = buildProviderIdentityKey(providerInput);
   const key = buildDisclosureStorageKey(providerKey, purpose);
   const entry = records[key];
-  return Boolean(entry && entry.providerKey === providerKey && entry.purpose === purpose && entry.consentedAt);
+  return Boolean(
+    entry &&
+      entry.providerKey === providerKey &&
+      entry.purpose === purpose &&
+      entry.consentedAt &&
+      entry.disclosureVersion === THIRD_PARTY_DISCLOSURE_VERSION,
+  );
 }
 
 export function recordDisclosureConsent(
@@ -93,6 +109,7 @@ export function recordDisclosureConsent(
       providerKey,
       purpose,
       consentedAt: nowIso,
+      disclosureVersion: THIRD_PARTY_DISCLOSURE_VERSION,
     },
   };
 }
