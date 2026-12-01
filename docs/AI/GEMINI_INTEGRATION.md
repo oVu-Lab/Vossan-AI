@@ -1,8 +1,17 @@
 # AI Provider Architecture, Local-First Multi-Generation Routing & Quota Governance
 
-All AI calls pass through Vossan AI's server-side proxy routes in `server.ts` (`/api/ai/*`). API keys are **never** stored in browser storage (`IndexedDB`, `localStorage`, `sessionStorage`), URLs, logs, or API responses.
+## AI Request Paths & API Key Storage
 
-## Supported Provider Modes
+Vossan AI has two AI request paths. **The default is direct browser-to-provider** (`src/infrastructure/ai/directBrowserAIProvider.ts`); the server-side proxy below is an explicit, opt-in configuration.
+
+1. **Direct Browser-to-Provider (default, Free Local-First BYOK)** — requests go from the browser straight to Google Gemini (`generativelanguage.googleapis.com`) or the user's configured HTTPS custom provider, bypassing Vossan AI Workers entirely. The user's key is stored in browser `localStorage` on the current device under `meridian.local.ai.config.v1`. It is **not** hard-coded into client bundles, **not** transmitted to Vossan AI backend services, and is sent only to the configured external provider. Browser-local storage is accessible to the device owner, DevTools, and extensions with site access, and is **not** equivalent to hardware-backed key storage. If a direct request fails (CORS, network), the client surfaces an error and **never** silently falls back to the proxy.
+2. **Server-Side Proxy (explicit opt-in)** — all AI calls pass through Vossan AI's server-side proxy routes in `server.ts` (`/api/ai/*`). On this path, API keys are **never** stored in browser storage (`IndexedDB`, `localStorage`, `sessionStorage`), URLs, logs, or API responses.
+
+### Third-Party Disclosure Boundary
+
+All external AI generation/streaming/classification paths are gated by `ThirdPartyAIDisclosureGate` at the transmission boundary, not only in UI components. Consent is remembered per provider identity and purpose (`coach_conversation`, `image_analysis`, `audio_analysis`). Missing, invalid, or revoked consent throws `THIRD_PARTY_AI_DISCLOSURE_REQUIRED` before any provider network request. Context-selection toggles limit categories but do not guarantee complete PII removal; the disclosure copy states this explicitly. `src/infrastructure/ai/geminiLiveClient.ts` is absent from the working tree and from full Git object history, and no WebSocket/real-time Gemini path is reachable. Browser speech recognition used for dictation is documented as an alternate browser/OS audio-processing path; its transcript still passes through the AI disclosure gate before provider transmission. If a real-time path is added later it must use the `audio_analysis` gate before its first audio or text transmission.
+
+## Supported Provider Modes (Server-Proxy Path)
 1. **Google Gemini (Default)**
    - Uses a user-entered Gemini API key stored strictly in server memory (`ServerCredentialVault`, bound to a 256-bit `HttpOnly` session cookie) or falls back to `process.env.GEMINI_API_KEY` when configured on the server.
    - Model selection is 100% automatic and application-controlled across multiple Gemini generations; no manual Gemini model selector is exposed in the UI.

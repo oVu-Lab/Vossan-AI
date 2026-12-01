@@ -77,7 +77,9 @@ function detectDevicePlatform(): DevicePlatform {
 function createDefaultState(): PremiumLocalState {
   return {
     premiumModeEnabled: false,
-    adConsentGranted: true,
+    adConsentState: 'unknown',
+    adConsentDecidedAtIso: null,
+    adConsentGranted: false,
     multiDeviceSyncEnabled: false,
     syncReflections: false,
     syncCoachHistory: false,
@@ -156,9 +158,21 @@ export class LocalPremiumPreferencesStore implements PremiumPreferencesStorePort
     try {
       const parsed = JSON.parse(raw) as Partial<PremiumLocalState>;
       const defaults = createDefaultState();
+      const parsedState =
+        parsed.adConsentState === 'granted' || parsed.adConsentState === 'denied'
+          ? parsed.adConsentState
+          : undefined;
+      const hasExplicitDecision =
+        typeof parsed.adConsentDecidedAtIso === 'string' && parsed.adConsentDecidedAtIso.length > 0;
+      // Legacy `adConsentGranted: true` without an explicit decision timestamp was the
+      // old implicit default and is NOT valid consent. Treat it as unknown/denied.
+      const adConsentState: 'unknown' | 'granted' | 'denied' =
+        parsedState ?? (parsed.adConsentGranted === true && hasExplicitDecision ? 'granted' : 'unknown');
       return {
         premiumModeEnabled: Boolean(parsed.premiumModeEnabled),
-        adConsentGranted: parsed.adConsentGranted !== undefined ? Boolean(parsed.adConsentGranted) : true,
+        adConsentState,
+        adConsentDecidedAtIso: hasExplicitDecision ? parsed.adConsentDecidedAtIso! : null,
+        adConsentGranted: adConsentState === 'granted',
         multiDeviceSyncEnabled: Boolean(parsed.multiDeviceSyncEnabled),
         syncReflections: Boolean(parsed.syncReflections),
         syncCoachHistory: Boolean(parsed.syncCoachHistory),
@@ -188,9 +202,20 @@ export class LocalPremiumPreferencesStore implements PremiumPreferencesStorePort
 
   saveState(patch: Partial<PremiumLocalState>): PremiumLocalState {
     const current = this.loadState();
+    const explicitConsentChange =
+      patch.adConsentState !== undefined || patch.adConsentGranted !== undefined;
+    const nextAdConsentState: 'unknown' | 'granted' | 'denied' = explicitConsentChange
+      ? patch.adConsentState ??
+        (patch.adConsentGranted === true ? 'granted' : patch.adConsentGranted === false ? 'denied' : 'unknown')
+      : current.adConsentState ?? (current.adConsentGranted ? 'granted' : 'unknown');
     const next: PremiumLocalState = {
       ...current,
       ...patch,
+      adConsentState: nextAdConsentState,
+      adConsentDecidedAtIso: explicitConsentChange
+        ? patch.adConsentDecidedAtIso ?? new Date().toISOString()
+        : current.adConsentDecidedAtIso ?? null,
+      adConsentGranted: nextAdConsentState === 'granted',
       updatedAtIso: patch.updatedAtIso ?? new Date().toISOString(),
     };
     this.storage.setItem(KEY_STATE, JSON.stringify(next));

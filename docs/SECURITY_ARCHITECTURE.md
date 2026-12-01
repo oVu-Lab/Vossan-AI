@@ -25,7 +25,7 @@ Vossan AI explicitly separates **Free Browser-Local BYOK** (implemented now) fro
 
 ## 2. Premium Cloud API Key Vault — Architecture Design (Not Yet Implemented)
 
-> **Status**: Design & L0 Contract (`CloudVaultKeyEnvelope` in `src/domain/syncContracts.ts`, capability gate `cloud_api_key_vault` in `src/domain/entitlements.ts`). **Not implemented** — no account registration, D1 vault table, or cloud upload endpoints exist in this release.
+> **Status**: Design & L0 Contract (`CloudVaultKeyEnvelope` in `src/domain/syncContracts.ts`, capability gate `cloud_api_key_vault` in `src/domain/entitlements.ts`). **The Cloud API Key Vault itself is not implemented** — no D1 vault table or cloud vault upload endpoints exist. Account registration and D1/DO sync are implemented in source and configured in `wrangler.worker.jsonc`; deployed runtime is **NOT VERIFIED**.
 
 ### 2.1 Core Principles
 - **Strictly Independent of Multi-Device Sync**: A Premium user can enable Cloud Key Vault without enabling Multi-Device Sync, or enable Multi-Device Sync while keeping API keys strictly local on each device.

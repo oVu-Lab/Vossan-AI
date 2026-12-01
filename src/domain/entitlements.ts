@@ -9,9 +9,10 @@
  * - Cloud API Key Vault and Multi-Device Sync are strictly independent capabilities.
  * - Sensitive data sync (Reflections, AI Coach conversations) requires explicit opt-in
  *   even when Multi-Device Sync is enabled.
- * - Because account registration, Cloud Key Vault, and D1 Sync infrastructure are future
- *   milestones (not implemented in this release), infrastructure availability flags default
- *   to `false` so no fake authentication or placeholder cloud services can be invoked.
+ * - Account registration, D1 sync, and E2EE device/key infrastructure are implemented in
+ *   source and wired in the repository's Cloudflare Worker configuration. Deployed runtime
+ *   state is intentionally NOT asserted by this pure domain module; only source/configuration
+ *   availability is represented here. Cloud API Key Vault remains unimplemented.
  */
 
 import type { ProductSyncTier, SyncPrivacyOptIn } from './syncContracts';
@@ -83,14 +84,19 @@ export const DEFAULT_FREE_CAPABILITY_STATE: Readonly<ProductCapabilityState> = {
 };
 
 /**
- * Current release infrastructure availability:
- * Account registration, Cloud API Key Vault, and D1 Multi-Device Sync are designed-only
- * and intentionally NOT implemented in this release.
+ * Source/configuration availability for the current release.
+ *
+ * - Account registration, D1 sync, and E2EE are implemented in source and configured in
+ *   `wrangler.worker.jsonc` (production + preview bindings). Whether a given deployment is
+ *   live is NOT VERIFIED by this module.
+ * - Cloud API Key Vault is not implemented and remains unavailable.
+ * - The explicit server AI proxy path is implemented in the Worker/Express backends, but the
+ *   current client composition root still selects direct browser-to-provider AI by default.
  */
 export const CURRENT_RELEASE_CLOUD_AVAILABILITY: Readonly<CloudInfrastructureAvailability> = {
   cloudKeyVaultServiceAvailable: false,
-  multiDeviceSyncServiceAvailable: false,
-  explicitServerProxyAvailable: false,
+  multiDeviceSyncServiceAvailable: true,
+  explicitServerProxyAvailable: true,
 };
 
 export class CapabilityDeniedError extends Error {

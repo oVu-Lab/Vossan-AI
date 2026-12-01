@@ -343,6 +343,18 @@ export interface AccountDeletionReceipt {
   readonly accountIdHash: string;
   readonly status: 'deleted';
   readonly deletedAtIso: string;
+  /** True only after this request revoked sessions/devices and invalidated the sync epoch. */
+  readonly revocationCompletedAtIso: string;
+  /** Timestamp when the authenticated user requested deletion. */
+  readonly userDataDeletionRequestedAtIso: string;
+  /** Timestamp when the synchronous D1 hard-delete batch completed; null if not completed. */
+  readonly physicalD1DeletionCompletedAtIso: string | null;
+  /** Explicit deletion state; never implies backup purge completion. */
+  readonly deletionState: 'completed_pending_backup';
+  /** True while Cloudflare point-in-time recovery backups may still contain residual data. */
+  readonly backupOrDelayedCleanupPending: boolean;
+  /** Local IndexedDB workspace data is intentionally preserved on this device. */
+  readonly localWorkspacePreserved: boolean;
   readonly revokedSessionCount: number;
   readonly revokedDeviceCount: number;
   readonly invalidatedSyncEpoch: number;

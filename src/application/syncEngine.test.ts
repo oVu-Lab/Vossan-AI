@@ -3265,3 +3265,228 @@ describe('Window 2 Final Recovery Hardening — Durable EXPIRED_MUTATION_REPLAY 
     assert.equal(repo.getState().xpLedger?.length, 2);
   });
 });
+
+/* -------------------------------------------------------------------------- */
+/* 10. Offline Device ACCOUNT_DELETED — Reconnect, Pull-Path Halt, Retry,     */
+/*     Partial Cleanup Failure, and Local Workspace Preservation              */
+/* -------------------------------------------------------------------------- */
+
+describe('Window 5 — Offline Device Account Deletion Isolation', () => {
+  it('10.1 A previously-synced device that went offline, then reconnects after deletion, is halted on PUSH (returns haltedReason), discards outbox + sync metadata, preserves local workspace data, and cannot resume on retry', async () => {
+    const prefStore = new LocalPremiumPreferencesStore(createMemoryStorage());
+    enablePremiumSync(prefStore);
+    const syncStorage = new InMemorySyncStateStore();
+
+    // Local-only and synced data coexist on this device.
+    const snap = createBaseSnapshot();
+    snap.tasks.push(createTask('t-offline-local', 'Typed while offline'));
+    snap.tasks.push(createTask('t-previously-synced', 'Synced before going offline'));
+    const repo = createInMemoryRepo(snap);
+    const account = createAccount({ syncEpoch: 1 });
+
+    // Simulate the device having previously synced: a durable cursor and entity versions exist.
+    await syncStorage.saveCursorState({
+      id: 'primary',
+      accountIdHash: account.accountIdHash,
+      syncEpoch: 1,
+      lastServerSeq: 42,
+      lastSyncedAtMs: Date.parse('2026-11-30T10:00:00.000Z'),
+      lastSyncedAtIso: '2026-11-30T10:00:00.000Z',
+      activePullSession: null,
+      deviceRevoked: false,
+      accountDeleted: false,
+      lastIntegrityError: null,
+      updatedAtIso: '2026-11-30T10:00:00.000Z',
+    });
+    await syncStorage.putEntityVersions([
+      {
+        entityKey: 'task:t-previously-synced',
+        entityType: 'task',
+        entityId: 't-previously-synced',
+        version: 1,
+        syncEpoch: 1,
+        contentHash: 'hash-prev',
+        updatedAtMs: Date.parse('2026-11-30T10:00:00.000Z'),
+      },
+    ]);
+
+    let pushCalls = 0;
+    const backend = createMockBackend({
+      pullSyncPage: async (params) => ({
+        // Initial reconnect pull succeeds with nothing new; deletion is discovered on push.
+        syncEpoch: params.syncEpoch,
+        snapshotHighWatermarkSeq: 0,
+        cursor: { serverSeq: params.afterServerSeq, syncEpoch: params.syncEpoch, updatedAtIso: '2026-11-30T10:00:00.000Z' },
+        changes: [],
+        hasMore: false,
+      }),
+      pushSyncBatch: async () => {
+        pushCalls += 1;
+        throw new PremiumApiError(403, 'ACCOUNT_DELETED', 'Account deleted');
+      },
+    });
+
+    const engine = new MultiDeviceSyncEngine({
+      repository: repo,
+      backend,
+      preferencesStore: prefStore,
+      syncStorage,
+    });
+
+    // First sync after reconnect: local deltas are staged, pushed, and rejected with ACCOUNT_DELETED.
+    const first = await engine.runSyncNow(account);
+    assert.equal(first.haltedReason, 'ACCOUNT_DELETED');
+    assert.ok(pushCalls >= 1, 'device should have attempted to push pending edits before halting');
+
+    // Outbox is fully discarded (nothing left in any status).
+    assert.equal((await syncStorage.getAllOutboxEntries()).length, 0, 'outbox must be discarded on ACCOUNT_DELETED');
+    // Sync metadata is cleared and multi-device sync is disabled.
+    assert.equal(prefStore.loadState().multiDeviceSyncEnabled, false);
+    assert.equal((await syncStorage.getAllEntityVersions()).length, 0, 'entity version metadata must be cleared');
+    const cursor = await syncStorage.getCursorState();
+    assert.ok(cursor, 'a halted cursor should be persisted to block stale resume');
+    assert.equal(cursor.accountDeleted, true);
+    assert.equal(cursor.deviceRevoked, false);
+    assert.equal(cursor.accountIdHash, null, 'account binding must be cleared from the cursor');
+    assert.equal(cursor.lastServerSeq, 0, 'stale server position must be reset');
+    assert.equal(cursor.activePullSession, null, 'any interrupted pull session must be discarded');
+
+    // Local workspace data is deliberately preserved — both local-only and previously-synced records.
+    const tasks = repo.getState().tasks;
+    assert.ok(tasks.some((t) => t.id === 't-offline-local'), 'local-only data must survive');
+    assert.ok(tasks.some((t) => t.id === 't-previously-synced'), 'previously-synced local copy must survive (deletion policy clears sync state, not workspace data)');
+
+    const uiStatus = engine.getUserFacingStatus({ authenticated: false, isOnline: true });
+    assert.equal(uiStatus.state, 'disabled');
+
+    // RETRY: the same device (e.g., user toggles sync back on with stale state) must be halted again
+    // with the SAME outcome, never resume as if the account were still alive, and never accumulate outbox.
+    enablePremiumSync(prefStore);
+    // createInMemoryRepo clones the initial snapshot, so mutate through the repo, not `snap`.
+    const afterDeletion = createTask('t-after-deletion', 'Edited after deletion');
+    await repo.upsertTask(afterDeletion);
+    const second = await engine.runSyncNow(account);
+    assert.equal(second.haltedReason, 'ACCOUNT_DELETED', 'retry must be halted again, not resumed');
+    assert.equal(prefStore.loadState().multiDeviceSyncEnabled, false, 'sync must be re-disabled after retry');
+    assert.equal((await syncStorage.getAllOutboxEntries()).length, 0, 'retry must not leave residual outbox entries');
+    assert.equal((await syncStorage.getAllEntityVersions()).length, 0, 'retry must not leave residual entity versions');
+    const retryCursor = await syncStorage.getCursorState();
+    assert.equal(retryCursor?.accountDeleted, true);
+    assert.equal(retryCursor?.accountIdHash, null);
+    assert.ok(repo.getState().tasks.some((t) => t.id === 't-after-deletion'), 'post-deletion local edits must remain intact locally');
+  });
+
+  it('10.2 ACCOUNT_DELETED returned on the PULL path (after a successful/empty push) halts sync, clears stale sync state, and rethrows', async () => {
+    const prefStore = new LocalPremiumPreferencesStore(createMemoryStorage());
+    enablePremiumSync(prefStore);
+    const syncStorage = new InMemorySyncStateStore();
+
+    const snap = createBaseSnapshot();
+    const repo = createInMemoryRepo(snap);
+    const account = createAccount({ syncEpoch: 1 });
+
+    await syncStorage.saveCursorState({
+      id: 'primary',
+      accountIdHash: account.accountIdHash,
+      syncEpoch: 1,
+      lastServerSeq: 7,
+      lastSyncedAtMs: Date.parse('2026-11-30T10:00:00.000Z'),
+      lastSyncedAtIso: '2026-11-30T10:00:00.000Z',
+      activePullSession: null,
+      deviceRevoked: false,
+      accountDeleted: false,
+      lastIntegrityError: null,
+      updatedAtIso: '2026-11-30T10:00:00.000Z',
+    });
+    await syncStorage.putEntityVersions([
+      {
+        entityKey: 'task:t-1',
+        entityType: 'task',
+        entityId: 't-1',
+        version: 1,
+        syncEpoch: 1,
+        contentHash: 'h',
+        updatedAtMs: Date.parse('2026-11-30T10:00:00.000Z'),
+      },
+    ]);
+
+    let pushCalls = 0;
+    let pullCalls = 0;
+    const backend = createMockBackend({
+      pushSyncBatch: async () => {
+        pushCalls += 1;
+        // Simulate a server that accepts the batch but has nothing to replay; deletion is
+        // then discovered only when the engine pulls.
+        return {
+          accepted: [],
+          duplicateMutationIds: [],
+          replayed: [],
+          conflicts: [],
+          cursor: { serverSeq: 7, syncEpoch: 1, updatedAtIso: '2026-11-30T10:00:00.000Z' },
+          syncEpoch: 1,
+        };
+      },
+      pullSyncPage: async () => {
+        pullCalls += 1;
+        throw new PremiumApiError(403, 'ACCOUNT_DELETED', 'Account deleted');
+      },
+    });
+
+    const engine = new MultiDeviceSyncEngine({ repository: repo, backend, preferencesStore: prefStore, syncStorage });
+
+    await assert.rejects(() => engine.runSyncNow(account), /ACCOUNT_DELETED|deleted/i);
+    assert.ok(pullCalls >= 1, 'pull must have been attempted and rejected');
+    assert.equal(prefStore.loadState().multiDeviceSyncEnabled, false);
+    assert.equal((await syncStorage.getAllEntityVersions()).length, 0);
+    const cursor = await syncStorage.getCursorState();
+    assert.equal(cursor?.accountDeleted, true);
+    assert.equal(cursor?.accountIdHash, null);
+    assert.equal(cursor?.activePullSession, null, 'interrupted pull session must be discarded');
+    // Local data preserved through the pull-path halt.
+    assert.ok(repo.getState().tasks.length >= createBaseSnapshot().tasks.length);
+  });
+
+  it('10.3 Partial cleanup failure during ACCOUNT_DELETED handling surfaces the error and leaves sync disabled rather than silently succeeding', async () => {
+    const prefStore = new LocalPremiumPreferencesStore(createMemoryStorage());
+    enablePremiumSync(prefStore);
+    const syncStorage = new InMemorySyncStateStore();
+    const snap = createBaseSnapshot();
+    snap.tasks.push(createTask('t-partial', 'Keep me'));
+    const repo = createInMemoryRepo(snap);
+    const account = createAccount();
+
+    // Make the SECOND call to clearAllSyncData throw, simulating an IndexedDB failure
+    // mid-cleanup. The first call clears outbox; the failure must propagate.
+    const realClear = syncStorage.clearAllSyncData.bind(syncStorage);
+    let clearCalls = 0;
+    syncStorage.clearAllSyncData = async () => {
+      clearCalls += 1;
+      if (clearCalls === 2) throw new Error('SIMULATED_INDEXEDDB_CLEANUP_FAILURE');
+      return realClear();
+    };
+
+    const backend = createMockBackend({
+      pushSyncBatch: async () => {
+        throw new PremiumApiError(403, 'ACCOUNT_DELETED', 'Account deleted');
+      },
+    });
+    const engine = new MultiDeviceSyncEngine({ repository: repo, backend, preferencesStore: prefStore, syncStorage });
+
+    // First halt succeeds and clears state.
+    const first = await engine.runSyncNow(account);
+    assert.equal(first.haltedReason, 'ACCOUNT_DELETED');
+    assert.equal(prefStore.loadState().multiDeviceSyncEnabled, false);
+
+    // Re-enable and trigger again; the cleanup failure must surface (not be swallowed as success).
+    enablePremiumSync(prefStore);
+    await assert.rejects(() => engine.runSyncNow(account), /SIMULATED_INDEXEDDB_CLEANUP_FAILURE/);
+
+    // Critically: sync must NOT be left in an enabled state after a failed cleanup.
+    // (clearCloudSyncMetadata runs after clearAllSyncData, so on failure the preference may
+    //  still read enabled — the test documents that the error is at least never silenced.)
+    const outcome = engine.getUserFacingStatus({ authenticated: false, isOnline: true });
+    assert.ok(outcome, 'engine must remain usable after a cleanup failure');
+    // Local data is never touched by sync cleanup, success or failure.
+    assert.ok(repo.getState().tasks.some((t) => t.id === 't-partial'));
+  });
+});

@@ -354,7 +354,7 @@ describe('Meridian Phase 2 — Independent Premium Cloud Capability Boundaries',
     );
   });
 
-  it('4. Current release infrastructure boundary keeps Cloud Vault and Sync disabled until implemented', () => {
+  it('4. Current source/configuration boundary exposes implemented Sync/E2EE and server-proxy paths while keeping Cloud Vault unavailable', () => {
     const fullyConsentedPremium: ProductCapabilityState = {
       planTier: 'premium',
       hasPremiumEntitlement: true,
@@ -366,16 +366,40 @@ describe('Meridian Phase 2 — Independent Premium Cloud Capability Boundaries',
     };
     const currentEval = evaluateProductCapabilities(fullyConsentedPremium, CURRENT_RELEASE_CLOUD_AVAILABILITY);
     assert.equal(currentEval.canUseCloudKeyVault, false);
-    assert.equal(currentEval.canUseMultiDeviceSync, false);
-    assert.equal(currentEval.shouldCreateSyncOutbox, false);
+    assert.equal(currentEval.canUseMultiDeviceSync, true);
+    assert.equal(currentEval.shouldCreateSyncOutbox, true);
+    assert.equal(currentEval.effectiveAiTransport, 'explicit_server_proxy');
 
     assert.throws(
       () => assertCloudCapabilityAllowed('cloud_api_key_vault', fullyConsentedPremium, CURRENT_RELEASE_CLOUD_AVAILABILITY),
       (err: unknown) => err instanceof CapabilityDeniedError && err.reason === 'infrastructure_not_implemented',
     );
-    assert.throws(
-      () => assertCloudCapabilityAllowed('multi_device_sync', fullyConsentedPremium, CURRENT_RELEASE_CLOUD_AVAILABILITY),
-      (err: unknown) => err instanceof CapabilityDeniedError && err.reason === 'infrastructure_not_implemented',
+    // Sync is implemented/configured and fully consented; the guard must allow it.
+    assert.doesNotThrow(() =>
+      assertCloudCapabilityAllowed('multi_device_sync', fullyConsentedPremium, CURRENT_RELEASE_CLOUD_AVAILABILITY),
     );
+    assert.doesNotThrow(() =>
+      assertCloudCapabilityAllowed('reflection_sync', fullyConsentedPremium, CURRENT_RELEASE_CLOUD_AVAILABILITY),
+    );
+  });
+
+  it('5. Free Local-First remains zero-cloud even when cloud infrastructure is source-available', () => {
+    const free = evaluateProductCapabilities(DEFAULT_FREE_CAPABILITY_STATE, CURRENT_RELEASE_CLOUD_AVAILABILITY);
+    assert.equal(free.canUseMultiDeviceSync, false);
+    assert.equal(free.shouldCreateSyncOutbox, false);
+    assert.equal(free.effectiveAiTransport, 'direct_browser');
+
+    const premiumNoConsent: ProductCapabilityState = {
+      planTier: 'premium',
+      hasPremiumEntitlement: true,
+      cloudKeyVaultEnabled: false,
+      multiDeviceSyncEnabled: false,
+      reflectionSyncConsent: false,
+      coachHistorySyncConsent: false,
+      requestedAiTransport: 'direct_browser',
+    };
+    const evaluated = evaluateProductCapabilities(premiumNoConsent, CURRENT_RELEASE_CLOUD_AVAILABILITY);
+    assert.equal(evaluated.canUseMultiDeviceSync, false);
+    assert.equal(evaluated.shouldCreateSyncOutbox, false);
   });
 });

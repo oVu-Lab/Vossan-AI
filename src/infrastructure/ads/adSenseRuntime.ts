@@ -64,10 +64,29 @@ export function readAdSenseEnvConfig(consentGranted: boolean): AdSenseSlotConfig
   };
 }
 
+/**
+ * Pure gate used before any ad script or network request. Ads require an explicit
+ * granted consent, a valid publisher id, and at least one valid slot.
+ */
+export function canLoadAdSense(config: AdSenseSlotConfig): boolean {
+  return (
+    config.consentGranted === true &&
+    isValidPublisherId(config.publisherId) &&
+    Object.keys(config.slots).length > 0
+  );
+}
+
 let cachedScriptPromise: Promise<'loaded' | 'failed'> | null = null;
 
-export function ensureAdSenseScriptLoaded(publisherId: string): Promise<'loaded' | 'failed'> {
-  if (typeof document === 'undefined' || !isValidPublisherId(publisherId)) {
+export function ensureAdSenseScriptLoaded(
+  publisherId: string,
+  consentGranted: boolean,
+): Promise<'loaded' | 'failed'> {
+  if (
+    typeof document === 'undefined' ||
+    !consentGranted ||
+    !isValidPublisherId(publisherId)
+  ) {
     return Promise.resolve('failed');
   }
   if (cachedScriptPromise) return cachedScriptPromise;
@@ -134,6 +153,19 @@ export class WebAdAvailabilityService implements AdAvailabilityPort {
       });
     }
 
+    if (!canLoadAdSense(config)) {
+      return classifyAdOutcome({
+        isOnline,
+        configValid,
+        consentGranted: config.consentGranted,
+        scriptLoadFailed: false,
+        networkProbeSucceeded: false,
+        adResourceBlocked: false,
+        baitElementHidden: false,
+        slotUnfilled: false,
+      });
+    }
+
     // Single lightweight non-invasive DOM check (no fingerprinting, no polling)
     let baitElementHidden = false;
     if (typeof document !== 'undefined' && document.body) {
@@ -154,7 +186,7 @@ export class WebAdAvailabilityService implements AdAvailabilityPort {
       }
     }
 
-    const scriptStatus = await ensureAdSenseScriptLoaded(config.publisherId!);
+    const scriptStatus = await ensureAdSenseScriptLoaded(config.publisherId!, config.consentGranted);
     const scriptLoadFailed = scriptStatus === 'failed';
 
     let networkProbeSucceeded = false;
@@ -182,7 +214,7 @@ export class WebAdAvailabilityService implements AdAvailabilityPort {
     return classifyAdOutcome({
       isOnline,
       configValid: true,
-      consentGranted: true,
+      consentGranted: config.consentGranted,
       scriptLoadFailed,
       networkProbeSucceeded,
       adResourceBlocked,

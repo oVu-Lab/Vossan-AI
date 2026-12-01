@@ -765,6 +765,12 @@ describe('Window 3 — Cross-Device E2EE, Device Security, Auth Hardening, Priva
     assert.equal(retryReceipt.status, 'deleted');
     assert.equal(retryReceipt.deletedAtIso, confirmedDel.json.deletedAtIso);
     assert.equal(retryReceipt.deletedCloudSyncRecords, 2);
+    assert.equal(retryReceipt.deletionState, 'completed_pending_backup');
+    assert.equal(retryReceipt.backupOrDelayedCleanupPending, true);
+    assert.equal(retryReceipt.localWorkspacePreserved, true);
+    assert.ok(retryReceipt.revocationCompletedAtIso);
+    assert.ok(retryReceipt.userDataDeletionRequestedAtIso);
+    assert.ok(retryReceipt.physicalD1DeletionCompletedAtIso);
 
     // User 2's data remains completely untouched
     const exp2 = await apiReq(handler, env, 'GET', '/api/account/export', { cookie: u2.cookie });
@@ -998,7 +1004,310 @@ describe('Window 3 — Cross-Device E2EE, Device Security, Auth Hardening, Priva
     db.close();
   });
 
-  it('7. Scrubs residual identifying device labels on account deletion while preserving non-identifying revocation tombstones and idempotency', async () => {
+  it('7. Rejects plaintext sensitive-entity pushes at the /api/sync/push boundary and never persists plaintext to D1', async () => {
+    const nowMs = Date.parse('2026-11-30T17:00:00.000Z');
+    const { db, env, handler, auditLines } = createWindow3TestEnv({ now: () => nowMs });
+
+    const reg = await apiReq(handler, env, 'POST', '/api/auth/register', {
+      body: { email: 'plain@example.com', password: '{{SECRET_qe3m7abc}}', displayName: 'Plain Guard', deviceId: 'dev-pg' },
+    });
+    assert.equal(reg.res.status, 201);
+    const cookie = reg.cookie;
+    const userRowId = (reg.json.user as { userId: string }).userId;
+
+    const secretText = 'PLAINTEXT_REFLECTION_MUST_NEVER_REACH_D1_424242';
+
+    // 1) Plaintext reflection upsert → rejected by validateSyncBatch BEFORE any D1 write.
+    const plainRef = await apiReq(handler, env, 'POST', '/api/sync/push', {
+      cookie,
+      body: {
+        deviceId: 'dev-pg',
+        syncEpoch: 1,
+        cursor: { serverSeq: 0, syncEpoch: 1, updatedAtIso: new Date(nowMs).toISOString() },
+        mutations: [
+          {
+            mutationId: 'm-plain-ref',
+            deviceId: 'dev-pg',
+            syncEpoch: 1,
+            entityType: 'reflection',
+            entityId: 'ref-plain',
+            op: 'upsert',
+            baseVersion: 0,
+            clientUpdatedAtMs: nowMs,
+            payload: { id: 'ref-plain', content: secretText },
+          },
+        ],
+      },
+    });
+    assert.equal(plainRef.res.status, 400, `plaintext reflection must be rejected (got ${plainRef.res.status})`);
+    assert.equal(plainRef.json.code, 'INVALID_SYNC_BATCH');
+    assert.ok(
+      JSON.stringify(plainRef.json).includes('Plaintext payload is forbidden'),
+      'rejection should explain the plaintext boundary',
+    );
+    assert.equal(JSON.stringify(plainRef.json).includes(secretText), false, 'error response must not echo plaintext');
+
+    // 2) Plaintext coach_conversation upsert → also rejected (both sensitive types are guarded).
+    const plainCoach = await apiReq(handler, env, 'POST', '/api/sync/push', {
+      cookie,
+      body: {
+        deviceId: 'dev-pg',
+        syncEpoch: 1,
+        cursor: { serverSeq: 0, syncEpoch: 1, updatedAtIso: new Date(nowMs).toISOString() },
+        mutations: [
+          {
+            mutationId: 'm-plain-coach',
+            deviceId: 'dev-pg',
+            syncEpoch: 1,
+            entityType: 'coach_conversation',
+            entityId: 'conv-plain',
+            op: 'upsert',
+            baseVersion: 0,
+            clientUpdatedAtMs: nowMs,
+            payload: { id: 'conv-plain', title: secretText },
+          },
+        ],
+      },
+    });
+    assert.equal(plainCoach.res.status, 400);
+    assert.equal(plainCoach.json.code, 'INVALID_SYNC_BATCH');
+
+    // 3) A sensitive upsert with NO payload and NO encryptedPayload is also rejected (cannot smuggle an empty envelope).
+    const emptyEnv = await apiReq(handler, env, 'POST', '/api/sync/push', {
+      cookie,
+      body: {
+        deviceId: 'dev-pg',
+        syncEpoch: 1,
+        cursor: { serverSeq: 0, syncEpoch: 1, updatedAtIso: new Date(nowMs).toISOString() },
+        mutations: [
+          {
+            mutationId: 'm-empty-env',
+            deviceId: 'dev-pg',
+            syncEpoch: 1,
+            entityType: 'reflection',
+            entityId: 'ref-empty',
+            op: 'upsert',
+            baseVersion: 0,
+            clientUpdatedAtMs: nowMs,
+          },
+        ],
+      },
+    });
+    assert.equal(emptyEnv.res.status, 400);
+    assert.equal(emptyEnv.json.code, 'INVALID_SYNC_BATCH');
+
+    // Nothing was written to D1 for any rejected mutation, and no plaintext landed anywhere.
+    const rows = await db
+      .prepare('SELECT entity_type, entity_id, payload_json, encrypted_payload_json FROM sync_records WHERE user_id = ?')
+      .bind(userRowId)
+      .all<{ entity_type: string; entity_id: string; payload_json: string | null; encrypted_payload_json: string | null }>();
+    assert.equal(rows.results.length, 0, 'rejected mutations must not be persisted');
+    const mutationRows = await db
+      .prepare('SELECT COUNT(*) AS cnt FROM applied_mutations WHERE user_id = ?')
+      .bind(userRowId)
+      .first<{ cnt: number }>();
+    assert.equal(Number(mutationRows?.cnt ?? 0), 0);
+
+    // 4) Valid encrypted reflection IS accepted; D1 stores ciphertext only and payload_json is NULL.
+    const acctHash = (reg.json.user as { accountIdHash: string }).accountIdHash;
+    const kp = await generateDeviceKeyPair('dev-pg');
+    const amk = generateAccountMasterKey(1);
+    const ring = await E2eeKeyRing.createFromKeyMaterials({ accountIdHash: acctHash, currentKeyVersion: 1, keys: [amk] });
+    const recKey = generateRecoveryKey();
+    const boot = await apiReq(handler, env, 'POST', '/api/e2ee/bootstrap', {
+      cookie,
+      body: {
+        deviceId: 'dev-pg',
+        publicKeyJwk: kp.publicKeyJwk,
+        publicKeyFingerprint: kp.publicKeyFingerprint,
+        selfWrappedKey: await ring.wrapForDevice({ targetDeviceId: 'dev-pg', targetPublicKeyJwk: kp.publicKeyJwk }),
+        recoveryBlob: await ring.wrapForRecovery({ recoveryKey: recKey, iterations: E2EE_CRYPTO_CONSTANTS.pbkdf2MinIterations }),
+        recoveryVerifierHash: (await ring.deriveCurrentRecoveryVerifier()).recoveryVerifierHash,
+      },
+    });
+    assert.equal(boot.res.status, 201, `e2ee bootstrap failed: ${JSON.stringify(boot.json)}`);
+
+    const encrypted = await ring.encryptSensitivePayload({
+      entityType: 'reflection',
+      entityId: 'ref-enc',
+      syncEpoch: 1,
+      payload: { id: 'ref-enc', content: secretText },
+    });
+    const encPush = await apiReq(handler, env, 'POST', '/api/sync/push', {
+      cookie,
+      body: {
+        deviceId: 'dev-pg',
+        syncEpoch: 1,
+        cursor: { serverSeq: 0, syncEpoch: 1, updatedAtIso: new Date(nowMs).toISOString() },
+        mutations: [
+          {
+            mutationId: 'm-enc-ref',
+            deviceId: 'dev-pg',
+            syncEpoch: 1,
+            entityType: 'reflection',
+            entityId: 'ref-enc',
+            op: 'upsert',
+            baseVersion: 0,
+            clientUpdatedAtMs: nowMs,
+            encryptedPayload: encrypted,
+          },
+        ],
+      },
+    });
+    assert.equal(encPush.res.status, 200, `encrypted push failed: ${JSON.stringify(encPush.json)}`);
+    assert.equal(Array.isArray(encPush.json.accepted) ? encPush.json.accepted.length : 0, 1);
+
+    const stored = await db
+      .prepare('SELECT payload_json, encrypted_payload_json FROM sync_records WHERE user_id = ? AND entity_id = ?')
+      .bind(userRowId, 'ref-enc')
+      .first<{ payload_json: string | null; encrypted_payload_json: string | null }>();
+    assert.ok(stored, 'encrypted reflection should be persisted');
+    assert.equal(stored.payload_json, null, 'sensitive entity must have NULL plaintext column even when encrypted');
+    assert.ok(stored.encrypted_payload_json, 'encrypted envelope must be persisted');
+    assert.equal(stored.encrypted_payload_json.includes(secretText), false, 'ciphertext column must not contain plaintext');
+
+    // 5) Plaintext never appears in any D1 table content, export, or audit log for this user.
+    const allSync = await db
+      .prepare('SELECT payload_json, encrypted_payload_json FROM sync_records WHERE user_id = ?')
+      .bind(userRowId)
+      .all<{ payload_json: string | null; encrypted_payload_json: string | null }>();
+    assert.equal(JSON.stringify(allSync.results).includes(secretText), false);
+    const exp = await apiReq(handler, env, 'GET', '/api/account/export', { cookie });
+    assert.equal(JSON.stringify(exp.json).includes(secretText), false, 'export must not expose sensitive plaintext');
+    assert.equal(auditLines.some((l) => l.includes(secretText)), false, 'audit log must not expose sensitive plaintext');
+
+    ring.wipe();
+    db.close();
+  });
+
+  it('8. Account deletion D1 failure after revocation never yields or persists a misleading "deleted" receipt', async () => {
+    const nowMs = Date.parse('2026-11-30T19:00:00.000Z');
+    const { db, env, handler } = createWindow3TestEnv({ now: () => nowMs });
+
+    const reg = await apiReq(handler, env, 'POST', '/api/auth/register', {
+      body: { email: 'faildel@example.com', password: '{{SECRET_qe3m7abc}}', displayName: 'Fail Del', deviceId: 'dev-fd' },
+    });
+    assert.equal(reg.res.status, 201);
+    const user = reg.json.user as import('../../domain/premiumContracts').AuthenticatedAccount;
+
+    // Seed data so the pre-delete counts are non-trivial.
+    await apiReq(handler, env, 'POST', '/api/sync/push', {
+      cookie: reg.cookie,
+      body: {
+        deviceId: 'dev-fd',
+        syncEpoch: 1,
+        cursor: { serverSeq: 0, syncEpoch: 1, updatedAtIso: new Date(nowMs).toISOString() },
+        mutations: [
+          {
+            mutationId: 'm-fd-task',
+            deviceId: 'dev-fd',
+            syncEpoch: 1,
+            entityType: 'task',
+            entityId: 't-fd',
+            op: 'upsert',
+            baseVersion: 0,
+            clientUpdatedAtMs: nowMs,
+            payload: { id: 't-fd', title: 'seed' },
+          },
+        ],
+      },
+    });
+
+    // Wrap D1 so the *second* batch (the hard-delete batch) throws, simulating a D1 outage
+    // after revocation succeeded. The first batch (revoke) and the DO wipe run normally.
+    const realDb = db;
+    let batchCalls = 0;
+    let failingDbCalls = 0;
+    const failingDb = {
+      prepare: (q: string) => realDb.prepare(q),
+      exec: (q: string) => realDb.exec(q),
+      async batch(statements: unknown[]) {
+        batchCalls += 1;
+        if (batchCalls === 2) {
+          failingDbCalls += 1;
+          throw new Error('SIMULATED_D1_OUTAGE_DURING_HARD_DELETE');
+        }
+        return realDb.batch(statements as never);
+      },
+    } as unknown as typeof realDb;
+
+    const { deleteCloudAccount } = await import('./authService');
+    await assert.rejects(
+      () =>
+        deleteCloudAccount({
+          db: failingDb,
+          syncCoordinator: env.USER_SYNC_COORDINATOR,
+          user,
+          nowMs,
+        }),
+      /SIMULATED_D1_OUTAGE_DURING_HARD_DELETE/,
+      'deletion must surface the D1 failure rather than swallowing it',
+    );
+    assert.equal(failingDbCalls, 1, 'the hard-delete batch should have been the one that failed');
+
+    // No receipt was persisted → no caller can be told "deleted".
+    const receiptRow = await realDb
+      .prepare('SELECT COUNT(*) AS cnt FROM account_deletion_receipts WHERE user_id = ?')
+      .bind(user.userId)
+      .first<{ cnt: number }>();
+    assert.equal(Number(receiptRow?.cnt ?? 0), 0, 'no deletion receipt may be persisted when the hard-delete fails');
+
+    // The user row must NOT be marked deleted; it stays deletion_pending so a retry can complete.
+    const userRow = await realDb
+      .prepare('SELECT status, email FROM users WHERE user_id = ?')
+      .bind(user.userId)
+      .first<{ status: string; email: string }>();
+    assert.ok(userRow);
+    assert.equal(userRow.status, 'deletion_pending');
+    assert.equal(userRow.email, 'faildel@example.com', 'identifying email must not be scrubbed until deletion actually completes');
+
+    // Because the batch was atomic, the seed data is still present (nothing half-deleted).
+    const seedLeft = await realDb
+      .prepare('SELECT COUNT(*) AS cnt FROM sync_records WHERE user_id = ?')
+      .bind(user.userId)
+      .first<{ cnt: number }>();
+    assert.equal(Number(seedLeft?.cnt ?? 0), 1, 'failed hard-delete batch must roll back, not partially delete');
+
+    // Sessions and devices WERE revoked by the first batch — that is correct and safe (fail-closed).
+    const activeSessions = await realDb
+      .prepare('SELECT COUNT(*) AS cnt FROM user_sessions WHERE user_id = ? AND revoked_at_ms IS NULL')
+      .bind(user.userId)
+      .first<{ cnt: number }>();
+    assert.equal(Number(activeSessions?.cnt ?? 0), 0, 'sessions should be revoked even when the later batch fails');
+
+    // Retrying with a healthy DB completes the deletion and yields the real receipt.
+    const retry = await deleteCloudAccount({
+      db: realDb,
+      syncCoordinator: env.USER_SYNC_COORDINATOR,
+      user,
+      nowMs: nowMs + 1000,
+    });
+    assert.equal(retry.status, 'deleted');
+    assert.equal(retry.deletedCloudSyncRecords, 1);
+    const finalReceipt = await realDb
+      .prepare('SELECT COUNT(*) AS cnt FROM account_deletion_receipts WHERE user_id = ?')
+      .bind(user.userId)
+      .first<{ cnt: number }>();
+    assert.equal(Number(finalReceipt?.cnt ?? 0), 1);
+    const finalUser = await realDb
+      .prepare('SELECT status, email, password_hash FROM users WHERE user_id = ?')
+      .bind(user.userId)
+      .first<{ status: string; email: string; password_hash: string }>();
+    assert.equal(finalUser?.status, 'deleted');
+    assert.equal(finalUser?.email.includes('faildel@example.com'), false);
+    assert.equal(finalUser?.password_hash, '');
+
+    // Receipt represents a backup purge DEADLINE, not a completed purge.
+    const purgeDeadline = Date.parse(retry.backupPurgeScheduledByIso);
+    assert.equal(Number.isFinite(purgeDeadline), true);
+    assert.equal(purgeDeadline, nowMs + 1000 + 30 * 24 * 60 * 60 * 1000, 'deadline = deletedAt + min(30d, tombstoneRetention)');
+    assert.ok(!('backupPurgeCompletedAtIso' in retry), 'receipt must not claim a completed backup purge');
+    assert.ok(!('backupPurged' in retry), 'receipt must not claim a completed backup purge');
+
+    db.close();
+  });
+
+  it('9. Scrubs residual identifying device labels on account deletion while preserving non-identifying revocation tombstones and idempotency', async () => {
     const nowMs = Date.parse('2026-11-30T18:30:00.000Z');
     const { db, env, handler } = createWindow3TestEnv({ now: () => nowMs });
 
@@ -1021,6 +1330,10 @@ describe('Window 3 — Cross-Device E2EE, Device Security, Auth Hardening, Priva
     });
     assert.equal(delRes.res.status, 200);
     assert.equal(delRes.json.status, 'deleted');
+    assert.equal(delRes.json.deletionState, 'completed_pending_backup');
+    assert.equal(delRes.json.backupOrDelayedCleanupPending, true);
+    assert.equal(delRes.json.localWorkspacePreserved, true);
+    assert.ok(delRes.json.physicalD1DeletionCompletedAtIso);
 
     // Verify identifying device label, fingerprint, and last_sync_at_ms are scrubbed while tombstone remains
     const devRow = await db
@@ -1056,6 +1369,141 @@ describe('Window 3 — Cross-Device E2EE, Device Security, Auth Hardening, Priva
       nowMs: nowMs + 5_000,
     });
     assert.equal(retryReceipt.deletedAtIso, delRes.json.deletedAtIso);
+
+    db.close();
+  });
+
+  it('10. Boundedly prunes expired account lifecycle audit rows while retaining recent security evidence', async () => {
+    const nowMs = Date.parse('2026-12-01T18:00:00.000Z');
+    const { db } = createWindow3TestEnv({ now: () => nowMs });
+    const oldMs = nowMs - 91 * 24 * 60 * 60 * 1000;
+    const recentMs = nowMs - 24 * 60 * 60 * 1000;
+
+    const insertEvent = (id: string, createdAtMs: number) =>
+      db
+        .prepare(
+          `INSERT INTO account_lifecycle_events (id, user_id, account_id_hash, event_type, metadata_json, created_at_ms)
+           VALUES (?, ?, ?, 'test_event', '{}', ?)`,
+        )
+        .bind(id, 'user-gc', 'hash-gc', createdAtMs)
+        .run();
+
+    await insertEvent('evt-old-1', oldMs);
+    await insertEvent('evt-old-2', oldMs + 1);
+    await insertEvent('evt-old-3', oldMs + 2);
+    await insertEvent('evt-recent-1', recentMs);
+
+    const { pruneExpiredAccountLifecycleEvents, ACCOUNT_LIFECYCLE_RETENTION_MS } = await import('./authService');
+    assert.equal(ACCOUNT_LIFECYCLE_RETENTION_MS, 90 * 24 * 60 * 60 * 1000);
+
+    const first = await pruneExpiredAccountLifecycleEvents({
+      db,
+      nowMs,
+      batchLimit: 2,
+      force: true,
+    });
+    assert.equal(first.ran, true);
+    assert.equal(first.deletedCount, 2);
+
+    const second = await pruneExpiredAccountLifecycleEvents({
+      db,
+      nowMs,
+      batchLimit: 2,
+      force: true,
+    });
+    assert.equal(second.deletedCount, 1);
+
+    const third = await pruneExpiredAccountLifecycleEvents({
+      db,
+      nowMs,
+      batchLimit: 2,
+      force: true,
+    });
+    assert.equal(third.deletedCount, 0);
+
+    const remaining = await db
+      .prepare('SELECT id FROM account_lifecycle_events ORDER BY created_at_ms ASC')
+      .all<{ id: string }>();
+    assert.deepEqual(
+      (remaining.results ?? []).map((r) => r.id),
+      ['evt-recent-1'],
+    );
+
+    db.close();
+  });
+
+  it('11. Boundedly prunes expired deleted-account tombstones and receipts while retaining active accounts', async () => {
+    const nowMs = Date.parse('2026-12-01T18:00:00.000Z');
+    const { db } = createWindow3TestEnv({ now: () => nowMs });
+    const oldDeletedMs = nowMs - 366 * 24 * 60 * 60 * 1000;
+    const recentDeletedMs = nowMs - 30 * 24 * 60 * 60 * 1000;
+
+    const insertUser = (
+      userId: string,
+      status: string,
+      deletedAtMs: number | null,
+    ) =>
+      db
+        .prepare(
+          `INSERT INTO users (
+            user_id, account_id_hash, email, password_hash, password_salt, display_name, handle,
+            status, current_sync_epoch, has_premium_entitlement, subscription_status,
+            created_at_ms, updated_at_ms, deleted_at_ms
+          ) VALUES (?, ?, ?, '', '', ?, ?, ?, 1, 0, 'preview_free', ?, ?, ?)`,
+        )
+        .bind(
+          userId,
+          `hash-${userId}`,
+          `${userId}@example.com`,
+          userId,
+          userId,
+          status,
+          nowMs,
+          nowMs,
+          deletedAtMs,
+        )
+        .run();
+    const insertReceipt = (userId: string) =>
+      db
+        .prepare(
+          `INSERT INTO account_deletion_receipts (user_id, account_id_hash, receipt_json, created_at_ms)
+           VALUES (?, ?, '{}', ?)`,
+        )
+        .bind(userId, `hash-${userId}`, nowMs)
+        .run();
+
+    await insertUser('u-old', 'deleted', oldDeletedMs);
+    await insertReceipt('u-old');
+    await insertUser('u-recent', 'deleted', recentDeletedMs);
+    await insertReceipt('u-recent');
+    await insertUser('u-active', 'active', null);
+
+    const { pruneDeletedAccountTombstones, DELETED_ACCOUNT_TOMBSTONE_RETENTION_MS } = await import('./authService');
+    assert.equal(DELETED_ACCOUNT_TOMBSTONE_RETENTION_MS, 365 * 24 * 60 * 60 * 1000);
+
+    const pruned = await pruneDeletedAccountTombstones({
+      db,
+      nowMs,
+      batchLimit: 1,
+      force: true,
+    });
+    assert.equal(pruned.ran, true);
+    assert.equal(pruned.deletedCount, 1);
+
+    const users = await db
+      .prepare('SELECT user_id FROM users ORDER BY user_id ASC')
+      .all<{ user_id: string }>();
+    assert.deepEqual(
+      (users.results ?? []).map((r) => r.user_id),
+      ['u-active', 'u-recent'],
+    );
+    const receipts = await db
+      .prepare('SELECT user_id FROM account_deletion_receipts ORDER BY user_id ASC')
+      .all<{ user_id: string }>();
+    assert.deepEqual(
+      (receipts.results ?? []).map((r) => r.user_id),
+      ['u-recent'],
+    );
 
     db.close();
   });

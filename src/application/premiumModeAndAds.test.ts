@@ -3,6 +3,11 @@ import { describe, it } from 'node:test';
 import { classifyAdOutcome } from '../domain/adContracts';
 import { evaluatePremiumExperience } from '../domain/entitlements';
 import type { AuthenticatedAccount } from '../domain/premiumContracts';
+import {
+  canLoadAdSense,
+  ensureAdSenseScriptLoaded,
+  WebAdAvailabilityService,
+} from '../infrastructure/ads/adSenseRuntime';
 import { LocalPremiumPreferencesStore, type StorageLike } from '../infrastructure/premium/localPremiumStore';
 import type { AppDataSnapshot, MeridianRepository, PremiumBackendPort } from './ports';
 import { PremiumService } from './premiumService';
@@ -201,7 +206,7 @@ describe('Meridian Premium Mode — Toggle Persistence, Free Mode Zero-Cloud, Ad
     assert.equal(freeExp.canRunMultiDeviceSync, false);
     assert.equal(freeExp.isStrictlyLocalFirst, true);
 
-    // Enabling Free Premium via PremiumService automatically enables ad consent without prompting
+    // Enabling Free Premium via PremiumService must NEVER grant advertising consent.
     const repo = { loadAll: async () => createStubSnapshot() } as unknown as MeridianRepository;
     const svc = new PremiumService({
       repository: repo,
@@ -211,7 +216,111 @@ describe('Meridian Premium Mode — Toggle Persistence, Free Mode Zero-Cloud, Ad
     store2.saveState({ adConsentGranted: false, premiumModeEnabled: false });
     const activated = svc.setPremiumModeEnabled(true);
     assert.equal(activated.premiumModeEnabled, true);
-    assert.equal(activated.adConsentGranted, true);
+    assert.equal(activated.adConsentGranted, false);
+    assert.equal(activated.adConsentState, 'denied');
+  });
+
+  it('1b. Advertising consent defaults to unknown/denied, requires an explicit grant, and cannot load scripts before consent', async () => {
+    const storage = createMemoryStorage();
+    const store = new LocalPremiumPreferencesStore(storage);
+    const initial = store.loadState();
+    assert.equal(initial.adConsentGranted, false);
+    assert.equal(initial.adConsentState, 'unknown');
+
+    // Legacy implicit true without a decision timestamp must not become valid consent.
+    const legacy = createMemoryStorage();
+    legacy.setItem(
+      'meridian_premium_state_v1',
+      JSON.stringify({ premiumModeEnabled: true, adConsentGranted: true }),
+    );
+    const legacyStore = new LocalPremiumPreferencesStore(legacy);
+    const legacyState = legacyStore.loadState();
+    assert.equal(legacyState.adConsentGranted, false);
+    assert.equal(legacyState.adConsentState, 'unknown');
+
+    // Explicit grant persists as granted with a decision timestamp.
+    const repo = { loadAll: async () => createStubSnapshot() } as unknown as MeridianRepository;
+    const svc = new PremiumService({
+      repository: repo,
+      backend: {} as unknown as PremiumBackendPort,
+      store,
+    });
+    const granted = svc.setAdConsentGranted(true);
+    assert.equal(granted.adConsentGranted, true);
+    assert.equal(granted.adConsentState, 'granted');
+    assert.ok(granted.adConsentDecidedAtIso);
+
+    // Explicit denial also persists and remains non-granted.
+    const denied = svc.setAdConsentGranted(false);
+    assert.equal(denied.adConsentGranted, false);
+    assert.equal(denied.adConsentState, 'denied');
+
+    // Denied consent cannot pass the script/network gate.
+    assert.equal(
+      canLoadAdSense({
+        publisherId: 'ca-pub-1234567890123456',
+        slots: { dashboard_footer: '1234567' },
+        consentGranted: false,
+      }),
+      false,
+    );
+    assert.equal(
+      canLoadAdSense({
+        publisherId: 'ca-pub-1234567890123456',
+        slots: { dashboard_footer: '1234567' },
+        consentGranted: true,
+      }),
+      true,
+    );
+
+    // Denied/unknown consent short-circuits before any fetch or script load.
+    let fetchCalls = 0;
+    const adService = new WebAdAvailabilityService({
+      fetchImpl: async () => {
+        fetchCalls += 1;
+        return new Response('', { status: 200 });
+      },
+      overrideConfig: (consentGranted) => ({
+        publisherId: 'ca-pub-1234567890123456',
+        slots: { dashboard_footer: '1234567' },
+        consentGranted,
+      }),
+    });
+    const noConsentResult = await adService.probeAvailability({
+      consentGranted: false,
+      placementId: 'dashboard_footer',
+    });
+    assert.equal(noConsentResult.status, 'consent_unavailable');
+    assert.equal(noConsentResult.shouldRestrictPremiumAdFeatures, false);
+    assert.equal(fetchCalls, 0, 'no advertising request may be made without consent');
+
+    // Even a direct call to the exported script loader cannot inject a script without consent.
+    const globalWithDom = globalThis as unknown as {
+      document?: unknown;
+      window?: unknown;
+    };
+    const originalDocument = globalWithDom.document;
+    const originalWindow = globalWithDom.window;
+    let appendedScripts = 0;
+    globalWithDom.document = {
+      head: {
+        appendChild: () => {
+          appendedScripts += 1;
+        },
+      },
+      querySelector: () => null,
+    } as unknown as Document;
+    globalWithDom.window = {} as unknown as Window & typeof globalThis;
+    try {
+      const scriptResult = await ensureAdSenseScriptLoaded('ca-pub-1234567890123456', false);
+      assert.equal(scriptResult, 'failed');
+      assert.equal(appendedScripts, 0, 'ad script must not be injected without explicit consent');
+    } finally {
+      if (originalDocument === undefined) delete globalWithDom.document;
+      else globalWithDom.document = originalDocument;
+      if (originalWindow === undefined) delete globalWithDom.window;
+      else globalWithDom.window = originalWindow;
+    }
   });
 
   it('2. Guarantees Free Mode performs ZERO backend API calls', async () => {

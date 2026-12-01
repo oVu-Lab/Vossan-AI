@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -51,6 +51,12 @@ import {
   useReducedMotionSafe,
 } from '../design-system/motion';
 import { playInterfaceSound, useSoundSettings } from '../design-system/sound';
+import { ThirdPartyAIDisclosureDialog } from '../components/JustInTimeConsent';
+import {
+  recordDisclosureConsent,
+  type ProviderIdentityInput,
+  type ThirdPartyDisclosurePurpose,
+} from '../../domain/permissions';
 
 interface NavGroup {
   label: string;
@@ -138,7 +144,19 @@ const PREMIUM_NAV_GROUP: NavGroup = {
 };
 
 export const AppShell: React.FC = () => {
-  const { data, levelInfo, xpSummary, ascensionTriggerId, toasts, dismissToast, levelUpBanner, dismissLevelUp, setTheme } = useApp();
+  const {
+    data,
+    levelInfo,
+    xpSummary,
+    ascensionTriggerId,
+    toasts,
+    dismissToast,
+    levelUpBanner,
+    dismissLevelUp,
+    setTheme,
+    updatePreferences,
+    pushToast,
+  } = useApp();
   const { experience } = usePremium();
   const visibleNavGroups = experience.showPremiumFeatures ? [...NAV_GROUPS, PREMIUM_NAV_GROUP] : NAV_GROUPS;
   const liveSigil = mapLevelToSigilTier(levelInfo.level);
@@ -149,7 +167,41 @@ export const AppShell: React.FC = () => {
   const reducedMotion = useReducedMotionSafe();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [iosGuideOpen, setIosGuideOpen] = useState(false);
+  const [pendingAiDisclosure, setPendingAiDisclosure] = useState<{
+    provider: ProviderIdentityInput;
+    purpose: ThirdPartyDisclosurePurpose;
+  } | null>(null);
   const location = useLocation();
+
+  useEffect(() => {
+    const onRequired = (event: Event) => {
+      const detail = (event as CustomEvent).detail as
+        | { provider: ProviderIdentityInput; purpose: ThirdPartyDisclosurePurpose }
+        | undefined;
+      if (detail?.provider && detail?.purpose) {
+        setPendingAiDisclosure(detail);
+      }
+    };
+    window.addEventListener('vossan:ai-disclosure-required', onRequired);
+    return () => window.removeEventListener('vossan:ai-disclosure-required', onRequired);
+  }, []);
+
+  const confirmAiDisclosure = async () => {
+    if (!pendingAiDisclosure || !data) return;
+    await updatePreferences({
+      aiDisclosures: recordDisclosureConsent(
+        data.preferences.aiDisclosures,
+        pendingAiDisclosure.provider,
+        pendingAiDisclosure.purpose,
+      ),
+    });
+    setPendingAiDisclosure(null);
+    pushToast({
+      title: 'AI data sharing acknowledged',
+      description: 'You can now retry the AI action. You can withdraw consent by clearing AI disclosures in Settings.',
+      tone: 'info',
+    });
+  };
 
   const currentTheme = data?.preferences.theme ?? 'dark';
   const toggleTheme = () => {
@@ -635,6 +687,14 @@ export const AppShell: React.FC = () => {
           </Button>
         </div>
       </Dialog>
+
+      <ThirdPartyAIDisclosureDialog
+        open={Boolean(pendingAiDisclosure)}
+        provider={pendingAiDisclosure?.provider ?? { provider: 'gemini' }}
+        purpose={pendingAiDisclosure?.purpose ?? 'coach_conversation'}
+        onCancel={() => setPendingAiDisclosure(null)}
+        onConfirm={() => void confirmAiDisclosure()}
+      />
     </div>
   );
 };

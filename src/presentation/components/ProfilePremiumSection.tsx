@@ -40,6 +40,7 @@ export const ProfilePremiumSection: React.FC = () => {
     passwordRecoveryState,
     passwordRecoveryMessage,
     setPremiumModeEnabled,
+    setAdConsentGranted,
     updateSyncConsents,
     recheckAds,
     registerAccount,
@@ -207,6 +208,34 @@ export const ProfilePremiumSection: React.FC = () => {
             {isPaidPremium ? 'Ad-Free Active' : 'Paid Plans Coming Later'}
           </span>
         </div>
+
+        {/* Advertising consent is a separate, optional choice. Premium Mode never grants it. */}
+        {localState.premiumModeEnabled && !isPaidPremium && (
+          <label
+            data-testid="toggle-ad-consent"
+            className="chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-4 flex items-start gap-3 cursor-pointer"
+          >
+            <input
+              type="checkbox"
+              checked={localState.adConsentGranted}
+              onChange={(e) => {
+                playInterfaceSound('toggle');
+                setAdConsentGranted(e.target.checked);
+              }}
+              className="mt-0.5 accent-[var(--accent-primary)]"
+            />
+            <span className="space-y-1">
+              <span className="block text-xs font-semibold text-[var(--ink-primary)]">
+                Allow sponsored ads (optional)
+              </span>
+              <span className="block text-xs text-[var(--ink-secondary)] leading-relaxed">
+                Ads are off by default and live AdSense is currently disabled. If advertising is enabled later, this
+                choice controls whether ad scripts and ad network requests may load. Enabling Premium Mode does not
+                grant this consent.
+              </span>
+            </span>
+          </label>
+        )}
       </ChamferPanel>
 
       {/* 2. Premium Account, Multi-Device Sync, E2EE, Devices, Sessions, Conflicts & Privacy */}

@@ -248,8 +248,8 @@ describe('Meridian UI Rendering — Profile Premium Section, E2EE Panel & AdSens
     assert.match(html, /data-testid="toggle-reflection-sync" disabled=""/);
     assert.match(html, /data-testid="toggle-coach-sync" disabled=""/);
     assert.match(html, /adsense-slot-dashboard_footer/);
-    assert.doesNotMatch(html, /toggle-ad-consent/);
-    assert.doesNotMatch(html, /Allow Sponsored Ads/);
+    assert.match(html, /toggle-ad-consent/);
+    assert.match(html, /Allow sponsored ads \(optional\)/);
     assert.doesNotMatch(html, /VITE_ADSENSE_PUBLISHER_ID/);
     assert.doesNotMatch(html, /Durable Object|MERIDIAN_DB|D1/);
   });

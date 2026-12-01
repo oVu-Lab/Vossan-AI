@@ -593,6 +593,14 @@ export interface XPServicePort {
 
 export interface PremiumLocalState {
   readonly premiumModeEnabled: boolean;
+  /**
+   * Tri-state advertising consent. `unknown` means no explicit choice has been made
+   * and must be treated as denied for script/network activity. `granted` is only set
+   * by an explicit user action. `denied` records an explicit refusal.
+   */
+  readonly adConsentState?: 'unknown' | 'granted' | 'denied';
+  /** Timestamp of the explicit advertising-consent decision, when one exists. */
+  readonly adConsentDecidedAtIso?: string | null;
   readonly adConsentGranted: boolean;
   readonly multiDeviceSyncEnabled: boolean;
   readonly syncReflections: boolean;
@@ -1040,6 +1048,20 @@ export interface AdAvailabilityPort {
   }): Promise<import('../domain/adContracts').AdBlockClassification>;
 }
 
+export interface ThirdPartyAIDisclosureGatePort {
+  setConsentRecords(
+    records: import('../domain/permissions').ThirdPartyDisclosureMap | undefined,
+  ): void;
+  isAllowed(
+    provider: import('../domain/permissions').ProviderIdentityInput,
+    purpose: import('../domain/permissions').ThirdPartyDisclosurePurpose,
+  ): boolean;
+  assertAllowed(
+    provider: import('../domain/permissions').ProviderIdentityInput,
+    purpose: import('../domain/permissions').ThirdPartyDisclosurePurpose,
+  ): void;
+}
+
 export interface SyncRunOutcome {
   readonly pushedCount: number;
   readonly replayedCount?: number;
@@ -1200,6 +1222,8 @@ export interface AppServices {
   sync: SyncEngine;
   ads: AdProviderAdapter;
   adAvailability: AdAvailabilityPort;
+  /** Optional transmission-boundary disclosure gate; wired by the composition root. */
+  aiDisclosureGate?: ThirdPartyAIDisclosureGatePort;
   premiumService: PremiumServicePort;
   e2eeService?: E2eeClientServicePort;
 }

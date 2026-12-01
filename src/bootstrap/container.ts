@@ -1,4 +1,5 @@
 import { AIService } from '../application/aiService';
+import { ThirdPartyAIDisclosureGate } from '../application/aiDisclosureGate';
 import { CalibrationService } from '../application/calibrationService';
 import { CoachActionService } from '../application/coachActionService';
 import { E2eeClientService } from '../application/e2eeClientService';
@@ -43,10 +44,14 @@ export function getAppContainer(): AppServices {
     const xpService = new XPService(repository, { syncService: xpSync });
     const capabilities = new LocalOnlyCapabilityBoundary();
     const evaluatedCaps = capabilities.getEvaluated();
+    const aiDisclosureGate = new ThirdPartyAIDisclosureGate();
     const aiProvider =
       evaluatedCaps.effectiveAiTransport === 'explicit_server_proxy'
-        ? new HttpGeminiProvider({ turnstileTokenProvider: createTurnstileTokenProvider() })
-        : new DirectBrowserAIProvider();
+        ? new HttpGeminiProvider({
+            turnstileTokenProvider: createTurnstileTokenProvider(),
+            disclosureGate: aiDisclosureGate,
+          })
+        : new DirectBrowserAIProvider({ disclosureGate: aiDisclosureGate });
     const routingStore = new DexieLocalRoutingStore();
     const localRouter = new LocalAIRoutingService({ store: routingStore });
     const aiService = new AIService(aiProvider, localRouter);
@@ -101,6 +106,7 @@ export function getAppContainer(): AppServices {
       sync,
       ads,
       adAvailability,
+      aiDisclosureGate,
       premiumService,
       e2eeService,
     };

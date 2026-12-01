@@ -2,6 +2,7 @@ import {
   AIError,
   type AICoachClassificationRequest,
   type AICoachClassificationResult,
+  type AICapabilityId,
   type AIConfigSnapshot,
   type AIErrorCode,
   type AIErrorOrigin,
@@ -18,6 +19,11 @@ import {
 import { GEMINI_DECISION_MODEL_CONFIG } from '../../config/aiGovernanceConfig';
 import { APP_CONFIG } from '../../config/appConfig';
 import type { TurnstileTokenProvider } from '../security/turnstileClient';
+import {
+  resolveDisclosurePurposeForCapability,
+  type ThirdPartyDisclosurePurpose,
+} from '../../domain/permissions';
+import type { ThirdPartyAIDisclosureGatePort } from '../../application/ports';
 
 /**
  * L2 Infrastructure Adapter for Meridian's Server-Side AI Proxy (/api/ai/*).
@@ -116,6 +122,7 @@ export interface HttpGeminiProviderOptions {
   streamTimeoutMs?: number;
   fetchImpl?: typeof fetch;
   turnstileTokenProvider?: TurnstileTokenProvider;
+  disclosureGate?: ThirdPartyAIDisclosureGatePort;
 }
 
 function isAbortError(err: unknown): boolean {
@@ -131,6 +138,8 @@ export class HttpGeminiProvider implements AIProvider {
   private readonly streamTimeoutMs: number;
   private readonly fetchImpl: typeof fetch;
   private readonly turnstileTokenProvider?: TurnstileTokenProvider;
+  private readonly disclosureGate?: ThirdPartyAIDisclosureGatePort;
+  private lastConfigSnapshot?: AIConfigSnapshot;
 
   constructor(options: HttpGeminiProviderOptions = {}) {
     this.baseUrl = (options.baseUrl ?? '').replace(/\/+$/, '');
@@ -138,6 +147,23 @@ export class HttpGeminiProvider implements AIProvider {
     this.streamTimeoutMs = options.streamTimeoutMs ?? 70_000;
     this.fetchImpl = options.fetchImpl ?? ((...args) => fetch(...args));
     this.turnstileTokenProvider = options.turnstileTokenProvider;
+    this.disclosureGate = options.disclosureGate;
+  }
+
+  private async assertDisclosureAllowed(
+    capabilityId: AICapabilityId,
+    purpose?: ThirdPartyDisclosurePurpose,
+  ): Promise<void> {
+    if (!this.disclosureGate) return;
+    const snapshot = this.lastConfigSnapshot;
+    const identity =
+      snapshot?.provider === 'custom'
+        ? { provider: 'custom' as const, customBaseUrl: snapshot.custom.baseUrl }
+        : { provider: 'gemini' as const };
+    this.disclosureGate.assertAllowed(
+      identity,
+      purpose ?? resolveDisclosurePurposeForCapability(capabilityId),
+    );
   }
 
   private url(path: string): string {
@@ -185,7 +211,9 @@ export class HttpGeminiProvider implements AIProvider {
     if (!res.ok) {
       throw await parseErrorResponse(res, 'Unable to load AI provider status.');
     }
-    return (await res.json()) as AIConfigSnapshot;
+    const snapshot = (await res.json()) as AIConfigSnapshot;
+    this.lastConfigSnapshot = snapshot;
+    return snapshot;
   }
 
   async saveConfig(input: AISaveConfigInput): Promise<AIConfigSnapshot> {
@@ -198,7 +226,9 @@ export class HttpGeminiProvider implements AIProvider {
     if (!res.ok) {
       throw await parseErrorResponse(res, 'Unable to save AI provider configuration.');
     }
-    return (await res.json()) as AIConfigSnapshot;
+    const snapshot = (await res.json()) as AIConfigSnapshot;
+    this.lastConfigSnapshot = snapshot;
+    return snapshot;
   }
 
   async clearUserKey(provider: AIProviderType): Promise<AIConfigSnapshot> {
@@ -211,7 +241,9 @@ export class HttpGeminiProvider implements AIProvider {
     if (!res.ok) {
       throw await parseErrorResponse(res, 'Unable to clear saved API key.');
     }
-    return (await res.json()) as AIConfigSnapshot;
+    const snapshot = (await res.json()) as AIConfigSnapshot;
+    this.lastConfigSnapshot = snapshot;
+    return snapshot;
   }
 
   async fetchCustomModels(input?: {
@@ -340,6 +372,7 @@ export class HttpGeminiProvider implements AIProvider {
   }
 
   async classifyCoachTurn(request: AICoachClassificationRequest): Promise<AICoachClassificationResult> {
+    await this.assertDisclosureAllowed('personal_coach_chat', 'coach_conversation');
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), GEMINI_DECISION_MODEL_CONFIG.timeoutMs + 500);
     const onExternalAbort = () => controller.abort();
@@ -384,6 +417,7 @@ export class HttpGeminiProvider implements AIProvider {
   }
 
   async generate(request: AIRequest): Promise<AIResponse> {
+    await this.assertDisclosureAllowed(request.capabilityId);
     if (request.signal?.aborted) {
       throw new AIError('CANCELLED', 'Generation stopped by user.', false, undefined, {
         errorOrigin: 'client',
@@ -489,6 +523,7 @@ export class HttpGeminiProvider implements AIProvider {
   }
 
   async streamChat(request: AIStreamRequest): Promise<AIResponse> {
+    await this.assertDisclosureAllowed(request.capabilityId);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.streamTimeoutMs);
     const onExternalAbort = () => controller.abort();

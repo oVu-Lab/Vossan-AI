@@ -1,6 +1,6 @@
 # Vossan AI — Premium Multi-Device Sync & E2EE Architecture
 
-> **Status**: L0 Domain Contracts (`src/domain/syncContracts.ts`, `src/domain/entitlements.ts`), Cloudflare D1 schema (`migrations/0001_premium_initial_schema.sql`, `migrations/0002_auth_recovery_and_verification.sql`), `UserSyncCoordinatorDO`, and `/api/auth/*`, `/api/sync/*`, `/api/leaderboard`, and `/api/community/*` routes are **implemented and live in Production under the Free Premium (ad-supported) model** (`PREVIEW_PREMIUM_FREE_FOR_ALL=true`). **Paid Premium** (`hasPremiumEntitlement=true`) is designed to suppress advertisements independently of core Free Premium access; payment billing, transactional email delivery, Google AdSense credentials, and Cloud API Key Vault remain future integrations.
+> **Status**: L0 Domain Contracts (`src/domain/syncContracts.ts`, `src/domain/entitlements.ts`), Cloudflare D1 schema (`migrations/0001_premium_initial_schema.sql`, `migrations/0002_auth_recovery_and_verification.sql`), `UserSyncCoordinatorDO`, and `/api/auth/*`, `/api/sync/*`, `/api/leaderboard`, and `/api/community/*` routes are **implemented in source and configured in `wrangler.worker.jsonc`** under the Free Premium model (`PREVIEW_PREMIUM_FREE_FOR_ALL=true`). **Deployed production runtime is NOT VERIFIED by this document.** **Paid Premium** (`hasPremiumEntitlement=true`) is designed to suppress advertisements independently of core Free Premium access; payment billing, transactional email delivery, Google AdSense credentials, and Cloud API Key Vault remain future integrations.
 
 ## 1. Product Model & Independent Capability Boundaries
 
@@ -11,6 +11,26 @@
 | Advertising | **None** | **Ad placeholders + AdBlock detection** (AdSense later) | **Ad-free** (`!hasPremiumEntitlement` suppresses ads) |
 | Cloud API Key Vault | Unavailable | Future opt-in | Future opt-in |
 | Sensitive Entities (`reflection`, `coach_conversation`) | Local only | **Explicit opt-in + E2EE mandatory** | **Explicit opt-in + E2EE mandatory** |
+
+### 1.1 Verified Implementation Status
+
+Each row below was checked against the current source on `main`. "Implemented" means a code path exists **and** is exercised by an automated test; it is not a claim about Production runtime state, which this document does not verify.
+
+| Capability | Status | Evidence |
+|---|---|---|
+| Account registration / login / logout / session validation (`/api/auth/*`) | **Implemented** | `authService.ts`, `premiumRoutes.ts`; `window3AccountAndE2ee.test.ts`, `premiumBackend.test.ts` |
+| Email verification & password recovery | **Implemented, unavailable by default** | `EmailDeliveryProviderPort` exists; `emailProvider` is unconfigured and requests return `503 EMAIL_DELIVERY_NOT_CONFIGURED` (§4) |
+| Multi-Device Sync (`/api/sync/*`) + `UserSyncCoordinatorDO` | **Implemented in source + Worker config; deployed runtime NOT VERIFIED** | `syncService.ts`, `userSyncCoordinatorDO.ts`; `premiumBackend.test.ts §3`, `syncEngine.test.ts` |
+| E2EE for sensitive entities (`reflection`, `coach_conversation`) | **Implemented** | `e2eeCrypto.ts`, `e2eeService.ts`; `e2eeCrypto.test.ts`, `syncEngine.test.ts §6.1/§8.4`, `window4Integration.test.ts` |
+| Device enrollment, approval (SAS), revocation, key rotation | **Implemented** | `e2eeService.ts`; `window3AccountAndE2ee.test.ts §1`, `window4Integration.test.ts §2` |
+| Account export (`GET /api/account/export`) | **Implemented** | `authService.ts#exportCloudAccountData`; `window3AccountAndE2ee.test.ts §3` |
+| Account deletion (`DELETE /api/account`) + receipt | **Implemented** | `authService.ts#deleteCloudAccount`; `window3AccountAndE2ee.test.ts §3/§7/§8/§9` |
+| Leaderboard & Community | **Implemented** | `leaderboardService.ts`, `communityService.ts`; `premiumBackend.test.ts §4/§5` |
+| Ad placeholders + AdBlock detection | **Implemented** | `AdSenseSlot.tsx`, `adContracts.ts`; `premiumModeAndAds.test.ts` |
+| Paid Premium (payment provider, webhooks, entitlement grant) | **Deferred — not implemented** | `PaymentProviderPort` is a type only; no provider is wired and `hasPremiumEntitlement` is never set by a client toggle |
+| Live Google AdSense | **Deferred — not implemented** | `VITE_ADSENSE_*` unset; `APP_CONFIG.ads.enabled = false`; no ad script loads |
+| Cloud API Key Vault | **Deferred — not implemented** | `cloudKeyVaultServiceAvailable: false`; `CapabilityDeniedError` |
+| Transactional email delivery | **Deferred — not implemented** | Port defined, no provider bound (§4) |
 
 ---
 
@@ -77,13 +97,38 @@ Because D1 and `UserSyncCoordinatorDO` do not share one atomic distributed trans
 - **XP Ledger** (`xp_ledger_entry`): `append_only_idempotent` — immutable once committed (keyed by deterministic `idempotencyKey`); never syncs raw mutable `profile.xp`.
 - **Structured Entities** (`task`, `habit`, `habit_log`, `milestone`, `calendar_event`, `preferences`, `focus_settings`): deterministic `server_wins` on version conflict (client rebases and retries cleanly).
 
-### 3.5 Complete Account Deletion & Old-Device Isolation Workflow
+### 3.5 Account Deletion & Old-Device Isolation Workflow
+
+Deletion is **synchronous for D1 and `UserSyncCoordinatorDO`** and **asynchronous only for Cloudflare point-in-time recovery backups**. The two must not be conflated.
+
 1. Mark account `status = 'deletion_pending'` and increment `currentSyncEpoch` immediately.
-2. Revoke all active sessions and add all registered `deviceId`s to `revokedDeviceIds`.
-3. Reject all incoming pushes/pulls/outbox mutations with `ACCOUNT_DELETED`.
-4. Hard-delete D1 sync records, tombstones, `cloud_api_keys` ciphertext, and `applied_mutations` idempotency rows; execute `UserSyncCoordinatorDO.storage.deleteAll()`.
-5. Transition account to `status = 'deleted'` and return a verifiable `AccountDeletionReceipt` (including backup purge schedule, e.g., <= 30 days for point-in-time D1 recovery snapshots).
-6. Any offline device that reconnects later receives `ACCOUNT_DELETED`, discards its outbox, wipes synced local state, and **cannot** recreate the deleted account.
+2. Revoke all active sessions and all registered devices in one D1 batch. Device rows are kept as **non-identifying tombstones** (label → `'Deleted Device'`, `public_key_fingerprint` → `NULL`, `last_sync_at_ms` → `NULL`, `revoked_at_ms` set).
+3. Bump the sync epoch in `UserSyncCoordinatorDO` and call `/sync/wipe` (`storage.deleteAll()`), immediately blocking further pushes/pulls.
+4. Hard-delete all user-owned D1 rows: `sync_records`, `applied_mutations`, `expired_mutation_tombstones`, `sync_cursors`, `sync_metadata`, `xp_ledger_entries`, `day_session_records`, `premium_entitlements`, `entitlement_events`, `auth_action_tokens`, `community_*`, `user_sessions`; then all `e2ee_*` tables in a second batch.
+5. Transition the `users` row to `status = 'deleted'` with email, handle, display name, and password hash **irreversibly replaced** (not merely flagged), and persist an idempotent `account_deletion_receipts` row.
+6. Return `AccountDeletionReceipt`. Retrying deletion returns the **exact stored receipt**, never a second deletion.
+
+#### What the receipt does and does not prove
+
+| Field | Meaning |
+|---|---|
+| `status: 'deleted'`, `deletedAtIso` | D1 rows and DO state were deleted in this request. Verified by test. |
+| `revokedSessionCount`, `revokedDeviceCount`, `deletedCloudSyncRecords`, `deletedIdempotencyRecords` | Counts captured **before** the hard-delete. Verified by test. |
+| `invalidatedSyncEpoch` | The epoch that was invalidated; stale devices are rejected with `STALE_SYNC_EPOCH` / `ACCOUNT_DELETED`. |
+| `deletedCloudApiKeys` | Always `0` — the Cloud API Key Vault is not implemented and no `cloud_api_keys` table exists in any migration. |
+| `backupPurgeScheduledByIso` | A **deadline** (`deletedAt + min(30 days, tombstoneRetentionMs)`), **not** proof that backups were purged. |
+| `revocationCompletedAtIso`, `userDataDeletionRequestedAtIso` | Session/device revocation and the authenticated deletion request timestamp. |
+| `physicalD1DeletionCompletedAtIso` | Set only after the synchronous D1 hard-delete batch succeeds; `null` if it did not complete. |
+| `deletionState: 'completed_pending_backup'`, `backupOrDelayedCleanupPending` | Explicitly states that the application-level deletion completed while Cloudflare backup/delayed cleanup remains pending. |
+| `localWorkspacePreserved` | Local IndexedDB workspace data is intentionally not erased by cloud account deletion. |
+
+**Backup retention — actual behavior.** Cloudflare D1 point-in-time recovery is a platform feature outside the application's control. The application **schedules** no purge job and **verifies** no purge. Until Cloudflare's own recovery window elapses, residual ciphertext and structural metadata may exist in platform backups. There is currently no code that confirms physical deletion from those backups; the receipt must not be read as evidence that it occurred.
+
+**Lifecycle audit retention.** `account_lifecycle_events` are retained for a proposed 90 days (`ACCOUNT_LIFECYCLE_RETENTION_MS`) and then deleted in bounded, idempotent batches by `pruneExpiredAccountLifecycleEvents`. `account_deletion_receipts` and deleted `users` tombstones are retained separately for a proposed 365 days (`DELETED_ACCOUNT_TOMBSTONE_RETENTION_MS`) and then removed by `pruneDeletedAccountTombstones`. Both periods require legal/business approval.
+
+#### Offline device behavior
+
+An offline device that reconnects and attempts to push or pull receives `403 ACCOUNT_DELETED`. The client (`MultiDeviceSyncEngine`) then halts sync, **discards the entire sync outbox** (all pending / in-flight / retry-exhausted entries), clears local sync state (outbox, entity versions, conflicts, cursor), and disables multi-device sync. **Local IndexedDB workspace data (tasks, habits, reflections, etc.) is deliberately preserved** — the deletion policy removes *sync* state, not the user's local-only data. Stale credentials are rejected because the session row is hard-deleted, and the account cannot be re-logged-into or reactivated because the password hash is wiped.
 
 ---
 

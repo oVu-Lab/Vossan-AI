@@ -54,6 +54,18 @@ export const AUTH_RATE_LIMIT_GC_INTERVAL_MS = 60 * 60 * 1000; // 1 hour durable 
 export const AUTH_RATE_LIMIT_GC_BATCH_LIMIT = 200;
 const AUTH_RATE_LIMIT_GC_CHECKPOINT_KEY = '__meta__:gc_checkpoint';
 
+/**
+ * Proposed retention for account lifecycle audit rows. This period is an engineering
+ * default pending legal/business approval; it is intentionally conservative and bounded.
+ * Deletion receipts are stored separately and are not purged by this cleanup.
+ */
+export const ACCOUNT_LIFECYCLE_RETENTION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days (proposed)
+export const ACCOUNT_LIFECYCLE_GC_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
+export const ACCOUNT_LIFECYCLE_GC_BATCH_LIMIT = 200;
+export const DELETED_ACCOUNT_TOMBSTONE_RETENTION_MS = 365 * 24 * 60 * 60 * 1000; // 365 days (proposed)
+export const DELETED_ACCOUNT_GC_BATCH_LIMIT = 100;
+const warmAccountLifecycleGcByDb = new WeakMap<D1DatabaseLike, number>();
+
 // Per-DB warm-isolate cache avoids even the 1-row checkpoint read within the 1h interval,
 // while falling back to the durable D1 checkpoint row immediately after any Worker restart.
 const warmAuthRateLimitGcByDb = new WeakMap<D1DatabaseLike, number>();
@@ -126,6 +138,96 @@ export async function pruneExpiredAuthRateLimits(params: {
     return { ran: true, deletedCount: Number(results[0]?.meta?.changes ?? 0) };
   } catch {
     // Non-fatal: never interfere with auth requests or legacy DBs lacking auth_rate_limits
+    return { ran: false, deletedCount: 0 };
+  }
+}
+
+/**
+ * Bounded, idempotent cleanup for expired account lifecycle audit rows.
+ * - Deletes at most `batchLimit` rows per run (default 200).
+ * - Throttled to once per 24h on warm isolates unless `force` is set.
+ * - Never touches account_deletion_receipts, users, or sync records.
+ */
+export async function pruneExpiredAccountLifecycleEvents(params: {
+  db: D1DatabaseLike;
+  nowMs?: number;
+  batchLimit?: number;
+  retentionMs?: number;
+  force?: boolean;
+}): Promise<{ ran: boolean; deletedCount: number }> {
+  const nowMs = params.nowMs ?? Date.now();
+  const batchLimit = Math.max(1, Math.min(params.batchLimit ?? ACCOUNT_LIFECYCLE_GC_BATCH_LIMIT, 500));
+  const retentionMs = Math.max(0, params.retentionMs ?? ACCOUNT_LIFECYCLE_RETENTION_MS);
+
+  if (!params.force) {
+    const lastAt = warmAccountLifecycleGcByDb.get(params.db);
+    if (lastAt !== undefined && nowMs >= lastAt && nowMs - lastAt < ACCOUNT_LIFECYCLE_GC_INTERVAL_MS) {
+      return { ran: false, deletedCount: 0 };
+    }
+  }
+
+  try {
+    const cutoffMs = nowMs - retentionMs;
+    const result = await params.db
+      .prepare(
+        `DELETE FROM account_lifecycle_events
+         WHERE id IN (
+           SELECT id FROM account_lifecycle_events
+           WHERE created_at_ms <= ?
+           ORDER BY created_at_ms ASC
+           LIMIT ?
+         )`,
+      )
+      .bind(cutoffMs, batchLimit)
+      .run();
+    warmAccountLifecycleGcByDb.set(params.db, nowMs);
+    const changes = Number((result as { meta?: { changes?: number } }).meta?.changes ?? 0);
+    return { ran: true, deletedCount: changes };
+  } catch {
+    // Legacy/test DB without account_lifecycle_events; never block auth or account routes.
+    return { ran: false, deletedCount: 0 };
+  }
+}
+
+/**
+ * Bounded cleanup for deleted-account tombstones and their deletion receipts.
+ * Retains non-identifying evidence for a proposed 365 days, then removes the
+ * `users` row (devices/community rows cascade) and its receipt.
+ * Requires legal/business approval before treating the period as final.
+ */
+export async function pruneDeletedAccountTombstones(params: {
+  db: D1DatabaseLike;
+  nowMs?: number;
+  batchLimit?: number;
+  retentionMs?: number;
+  force?: boolean;
+}): Promise<{ ran: boolean; deletedCount: number }> {
+  const nowMs = params.nowMs ?? Date.now();
+  const batchLimit = Math.max(1, Math.min(params.batchLimit ?? DELETED_ACCOUNT_GC_BATCH_LIMIT, 500));
+  const retentionMs = Math.max(0, params.retentionMs ?? DELETED_ACCOUNT_TOMBSTONE_RETENTION_MS);
+  if (!params.force) {
+    const lastAt = warmAccountLifecycleGcByDb.get(params.db);
+    if (lastAt !== undefined && nowMs >= lastAt && nowMs - lastAt < ACCOUNT_LIFECYCLE_GC_INTERVAL_MS) {
+      return { ran: false, deletedCount: 0 };
+    }
+  }
+  try {
+    const cutoffMs = nowMs - retentionMs;
+    const selectDeletedUsers = `SELECT user_id FROM users
+      WHERE status = 'deleted' AND deleted_at_ms IS NOT NULL AND deleted_at_ms <= ?
+      ORDER BY deleted_at_ms ASC LIMIT ?`;
+    const results = await params.db.batch([
+      params.db
+        .prepare(`DELETE FROM account_deletion_receipts WHERE user_id IN (${selectDeletedUsers})`)
+        .bind(cutoffMs, batchLimit),
+      params.db
+        .prepare(`DELETE FROM users WHERE user_id IN (${selectDeletedUsers})`)
+        .bind(cutoffMs, batchLimit),
+    ]);
+    warmAccountLifecycleGcByDb.set(params.db, nowMs);
+    const changes = Number((results[1] as { meta?: { changes?: number } }).meta?.changes ?? 0);
+    return { ran: true, deletedCount: changes };
+  } catch {
     return { ran: false, deletedCount: 0 };
   }
 }
@@ -1211,6 +1313,12 @@ export async function deleteCloudAccount(params: {
     accountIdHash: user.accountIdHash,
     status: 'deleted',
     deletedAtIso: new Date(nowMs).toISOString(),
+    revocationCompletedAtIso: new Date(nowMs).toISOString(),
+    userDataDeletionRequestedAtIso: new Date(nowMs).toISOString(),
+    physicalD1DeletionCompletedAtIso: new Date(nowMs).toISOString(),
+    deletionState: 'completed_pending_backup',
+    backupOrDelayedCleanupPending: true,
+    localWorkspacePreserved: true,
     revokedSessionCount: Number(sessionCountRow?.cnt ?? 0),
     revokedDeviceCount: Number(deviceCountRow?.cnt ?? 0),
     invalidatedSyncEpoch: user.syncEpoch,
@@ -1219,6 +1327,27 @@ export async function deleteCloudAccount(params: {
     deletedIdempotencyRecords: Number(mutationCountRow?.cnt ?? 0),
     backupPurgeScheduledByIso: new Date(backupPurgeMs).toISOString(),
   };
+
+  // Detect optional Window 3 tables so legacy databases can still complete deletion.
+  const tableExists = async (name: string): Promise<boolean> => {
+    try {
+      const row = await db
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ? LIMIT 1")
+        .bind(name)
+        .first<{ name: string }>();
+      return Boolean(row);
+    } catch {
+      return false;
+    }
+  };
+  const [hasE2eeWrapped, hasE2eeRecovery, hasE2eeDeviceKeys, hasE2eeMetadata, hasDeletionReceipts] =
+    await Promise.all([
+      tableExists('e2ee_wrapped_keys'),
+      tableExists('e2ee_recovery_blobs'),
+      tableExists('e2ee_device_keys'),
+      tableExists('e2ee_key_metadata'),
+      tableExists('account_deletion_receipts'),
+    ]);
 
   // Step 3: Hard-delete all user-owned D1 records (sync, XP, idempotency, E2EE, tokens, community, sessions)
   const deleteStatements = [
@@ -1265,25 +1394,30 @@ export async function deleteCloudAccount(params: {
         nowMs,
       ),
   ];
-  await db.batch(deleteStatements);
 
-  // Clean up Window 3 E2EE tables and persist idempotent deletion receipt
-  try {
-    await db.batch([
-      db.prepare('DELETE FROM e2ee_wrapped_keys WHERE user_id = ?').bind(user.userId),
-      db.prepare('DELETE FROM e2ee_recovery_blobs WHERE user_id = ?').bind(user.userId),
-      db.prepare('DELETE FROM e2ee_device_keys WHERE user_id = ?').bind(user.userId),
-      db.prepare('DELETE FROM e2ee_key_metadata WHERE user_id = ?').bind(user.userId),
+  if (hasE2eeWrapped) {
+    deleteStatements.push(db.prepare('DELETE FROM e2ee_wrapped_keys WHERE user_id = ?').bind(user.userId));
+  }
+  if (hasE2eeRecovery) {
+    deleteStatements.push(db.prepare('DELETE FROM e2ee_recovery_blobs WHERE user_id = ?').bind(user.userId));
+  }
+  if (hasE2eeDeviceKeys) {
+    deleteStatements.push(db.prepare('DELETE FROM e2ee_device_keys WHERE user_id = ?').bind(user.userId));
+  }
+  if (hasE2eeMetadata) {
+    deleteStatements.push(db.prepare('DELETE FROM e2ee_key_metadata WHERE user_id = ?').bind(user.userId));
+  }
+  if (hasDeletionReceipts) {
+    deleteStatements.push(
       db
         .prepare(
           `INSERT OR REPLACE INTO account_deletion_receipts (user_id, account_id_hash, receipt_json, created_at_ms)
            VALUES (?, ?, ?, ?)`,
         )
         .bind(user.userId, user.accountIdHash, JSON.stringify(receipt), nowMs),
-    ]);
-  } catch {
-    // Graceful fallback if migration 0005 tables are absent in a legacy test DB
+    );
   }
+  await db.batch(deleteStatements);
 
   return receipt;
 }

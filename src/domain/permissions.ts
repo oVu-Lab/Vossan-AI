@@ -1,4 +1,4 @@
-import type { AIProviderType } from './aiContracts';
+import type { AICapabilityId, AIProviderType } from './aiContracts';
 
 /**
  * Just-In-Time Browser Permissions & Third-Party AI Disclosure Domain Logic (L0).
@@ -14,6 +14,17 @@ import type { AIProviderType } from './aiContracts';
 export type BrowserPermissionKind = 'camera' | 'microphone' | 'notifications';
 
 export type ThirdPartyDisclosurePurpose = 'image_analysis' | 'audio_analysis' | 'coach_conversation';
+
+export class ThirdPartyDisclosureRequiredError extends Error {
+  readonly code = 'THIRD_PARTY_AI_DISCLOSURE_REQUIRED' as const;
+
+  constructor(providerLabel: string, purpose: ThirdPartyDisclosurePurpose) {
+    super(
+      `Explicit disclosure consent is required before sending ${purpose.replace('_', ' ')} content to ${providerLabel}.`,
+    );
+    this.name = 'ThirdPartyDisclosureRequiredError';
+  }
+}
 
 export interface ThirdPartyDisclosureRecord {
   providerKey: string;
@@ -86,6 +97,51 @@ export function recordDisclosureConsent(
   };
 }
 
+/**
+ * Withdraws consent for one provider/purpose pair. Withdrawal is immediate for future
+ * transmissions; it does not attempt to recall data already sent to the provider.
+ */
+export function revokeDisclosureConsent(
+  records: ThirdPartyDisclosureMap | undefined,
+  providerInput: ProviderIdentityInput,
+  purpose: ThirdPartyDisclosurePurpose,
+): ThirdPartyDisclosureMap {
+  const providerKey = buildProviderIdentityKey(providerInput);
+  const key = buildDisclosureStorageKey(providerKey, purpose);
+  const next = { ...(records ?? {}) };
+  delete next[key];
+  return next;
+}
+
+/**
+ * Maps every external AI capability to the disclosure purpose shown to the user.
+ * Image/vision capabilities are image analysis; all other external capabilities use the
+ * coach/workspace conversation copy. Audio-specific capabilities will use audio_analysis
+ * when an audio transmission path is introduced.
+ */
+export function resolveDisclosurePurposeForCapability(
+  capabilityId: AICapabilityId,
+): ThirdPartyDisclosurePurpose {
+  if (capabilityId === 'food_photo_analysis' || capabilityId === 'outfit_feedback') {
+    return 'image_analysis';
+  }
+  return 'coach_conversation';
+}
+
+/**
+ * Transmission-boundary guard. Callers MUST invoke this immediately before a network
+ * request that sends user content to a third-party provider.
+ */
+export function assertThirdPartyDisclosureAllowed(
+  records: ThirdPartyDisclosureMap | undefined,
+  providerInput: ProviderIdentityInput,
+  purpose: ThirdPartyDisclosurePurpose,
+): void {
+  if (!hasValidDisclosureConsent(records, providerInput, purpose)) {
+    throw new ThirdPartyDisclosureRequiredError(describeProviderForDisclosure(providerInput), purpose);
+  }
+}
+
 export function describeProviderForDisclosure(input: ProviderIdentityInput): string {
   if (input.provider === 'gemini') {
     return 'Google Gemini';
@@ -112,19 +168,19 @@ export function getThirdPartyDisclosureCopy(
       title: `Send AI Coach messages to ${providerLabel}?`,
       body:
         input.provider === 'gemini'
-          ? `Your AI Coach message content, relevant conversation context (plus any enabled goals, habits, or records, and any uploaded images or documents when applicable) are processed remotely by Google's AI services (including fast intent routing and response generation) under Google's privacy policies. Do not submit sensitive personal information. Continue?`
-          : `Your AI Coach message content, relevant conversation context (plus any enabled goals, habits, or records, and any uploaded images or documents when applicable) will be sent to ${providerLabel} under its privacy policies. Do not submit sensitive personal information. Continue?`,
+          ? `Your AI message content, relevant conversation history, and any enabled workspace context (goals, habits, or records, plus any other enabled tasks, reflections, workouts, nutrition, or planning notes) are processed remotely by Google's AI services (including intent routing and response generation) under Google's privacy policies. Context toggles limit which categories are included, but they do not guarantee complete removal of personal information. Do not submit sensitive personal information you do not want processed by Google. Continue?`
+          : `Your AI message content, relevant conversation history, and any enabled workspace context (goals, habits, or records, plus any other enabled tasks, reflections, workouts, nutrition, or planning notes) will be sent to ${providerLabel} under its privacy policies. Context toggles limit which categories are included, but they do not guarantee complete removal of personal information. Continue?`,
     };
   }
   if (purpose === 'audio_analysis') {
     return {
       title: 'Send audio to AI provider?',
-      body: `This audio will be sent to ${providerLabel} for processing under its privacy policies. Do not submit sensitive personal information. Continue?`,
+      body: `This audio recording will be sent to ${providerLabel} for processing under its privacy policies. Microphone permission alone is not consent to share audio with a third party. Context toggles do not guarantee complete removal of personal information. Continue?`,
     };
   }
   return {
     title: 'Send image to AI provider?',
-    body: `This image will be sent to ${providerLabel} for analysis. Your provider processes this data under its own privacy policies. Continue?`,
+    body: `This image and any accompanying prompt will be sent to ${providerLabel} for analysis. Your provider processes this data under its own privacy policies. Context toggles do not guarantee complete removal of personal information. Continue?`,
   };
 }
 
@@ -144,7 +200,7 @@ export function getBrowserPermissionExplainer(kind: BrowserPermissionKind): {
     case 'microphone':
       return {
         title: 'Allow microphone access for voice input?',
-        body: 'Vossan AI uses your microphone only while you actively dictate a practice response. You can switch back to typing at any time.',
+        body: 'Vossan AI uses your microphone only while you actively dictate a practice response. Your browser or operating system may use its own speech-recognition service to convert audio to text; that processing is outside Vossan AI’s control. Microphone permission is not consent to send the resulting text to an AI provider — the separate AI disclosure is required before transmission. You can switch back to typing at any time.',
         deniedFallback:
           'Microphone access was not granted. You can continue typing your responses normally.',
       };

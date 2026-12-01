@@ -18,7 +18,14 @@ import {
   getThirdPartyDisclosureCopy,
   hasValidDisclosureConsent,
   recordDisclosureConsent,
+  resolveDisclosurePurposeForCapability,
+  revokeDisclosureConsent,
+  ThirdPartyDisclosureRequiredError,
 } from '../../domain/permissions';
+import { getBrowserPermissionExplainer } from '../../domain/permissions';
+import { ThirdPartyAIDisclosureGate } from '../../application/aiDisclosureGate';
+import { DirectBrowserAIProvider } from '../../infrastructure/ai/directBrowserAIProvider';
+import { HttpGeminiProvider } from '../../infrastructure/ai/httpGeminiProvider';
 import {
   CustomProviderLimiter,
   GeminiQuotaManager,
@@ -507,9 +514,154 @@ test('third-party AI disclosure consent is remembered per provider and purpose, 
   assert.match(coachCopy.body, /message content/i);
   assert.match(coachCopy.body, /goals, habits, or records/i);
   assert.match(coachCopy.body, /Google's AI services/i);
+  const audioCopy = getThirdPartyDisclosureCopy(gemini, 'audio_analysis');
+  assert.match(audioCopy.body, /Microphone permission alone is not consent/i);
+  const microphoneCopy = getBrowserPermissionExplainer('microphone');
+  assert.match(microphoneCopy.body, /browser or operating system/i);
+  assert.match(microphoneCopy.body, /not consent to send the resulting text/i);
   const afterCoach = recordDisclosureConsent(afterGemini, gemini, 'coach_conversation', '2026-11-27T12:10:00Z');
   assert.equal(hasValidDisclosureConsent(afterCoach, gemini, 'coach_conversation'), true);
   assert.equal(hasValidDisclosureConsent(afterCoach, customA, 'coach_conversation'), false);
+});
+
+test('transmission-boundary disclosure gate blocks missing/revoked consent before any provider network request', async () => {
+  const gate = new ThirdPartyAIDisclosureGate();
+  const storageMap = new Map<string, string>();
+  const storage = {
+    getItem: (k: string) => storageMap.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      storageMap.set(k, v);
+    },
+    removeItem: (k: string) => {
+      storageMap.delete(k);
+    },
+  };
+  let fetchCalls = 0;
+  const provider = new DirectBrowserAIProvider({
+    storage,
+    fetchImpl: async () => {
+      fetchCalls += 1;
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    },
+    disclosureGate: gate,
+  });
+
+  await provider.saveConfig({ provider: 'gemini', geminiApiKey: 'AIzaSyTestKey1234567890' });
+
+  await assert.rejects(
+    () =>
+      provider.generate({
+        capabilityId: 'daily_affirmation',
+        systemInstruction: '',
+        prompt: 'Summarize my day',
+      }),
+    (err: unknown) => err instanceof ThirdPartyDisclosureRequiredError,
+  );
+  assert.equal(fetchCalls, 0, 'no provider request may occur before disclosure consent');
+
+  const records = recordDisclosureConsent(undefined, { provider: 'gemini' }, 'coach_conversation');
+  gate.setConsentRecords(records);
+  assert.equal(gate.isAllowed({ provider: 'gemini' }, 'coach_conversation'), true);
+
+  // Revocation is immediate at the transmission boundary.
+  gate.setConsentRecords(revokeDisclosureConsent(records, { provider: 'gemini' }, 'coach_conversation'));
+  await assert.rejects(
+    () =>
+      provider.generate({
+        capabilityId: 'daily_affirmation',
+        systemInstruction: '',
+        prompt: 'Summarize my day',
+      }),
+    (err: unknown) => err instanceof ThirdPartyDisclosureRequiredError,
+  );
+  assert.equal(fetchCalls, 0, 'revoked consent must block the next transmission');
+
+  // Image capabilities map to image_analysis, not coach_conversation.
+  assert.equal(resolveDisclosurePurposeForCapability('food_photo_analysis'), 'image_analysis');
+  assert.equal(resolveDisclosurePurposeForCapability('outfit_feedback'), 'image_analysis');
+  assert.equal(resolveDisclosurePurposeForCapability('daily_plan_generator'), 'coach_conversation');
+
+  // Custom provider identity is separate: Gemini consent must not authorize a custom endpoint.
+  await provider.saveConfig({
+    provider: 'custom',
+    customBaseUrl: 'https://api.example.com/v1',
+    customApiKey: '{{SECRET_b6zq2m4n}}',
+    customModel: 'example-model',
+  });
+  await assert.rejects(
+    () =>
+      provider.generate({
+        capabilityId: 'daily_affirmation',
+        systemInstruction: '',
+        prompt: 'Summarize my day',
+      }),
+    (err: unknown) => err instanceof ThirdPartyDisclosureRequiredError,
+  );
+  assert.equal(fetchCalls, 0, 'custom provider requests also require provider-scoped disclosure consent');
+
+  // Secondary/public Decision API helper must not bypass the gate.
+  await assert.rejects(
+    () => provider.evaluateDecisions({} as never),
+    (err: unknown) => err instanceof ThirdPartyDisclosureRequiredError,
+  );
+  assert.equal(fetchCalls, 0, 'Decision API helper must also enforce disclosure before network I/O');
+});
+
+test('server-proxy disclosure identity is provider-scoped for custom providers', async () => {
+  const gate = new ThirdPartyAIDisclosureGate();
+  const calls: string[] = [];
+  const provider = new HttpGeminiProvider({
+    fetchImpl: async (input) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.endsWith('/api/ai/config')) {
+        return new Response(
+          JSON.stringify({
+            provider: 'custom',
+            gemini: { hasUserKey: false, hasServerDefaultKey: false, configured: false },
+            custom: {
+              baseUrl: 'https://api.example.com/v1',
+              hasApiKey: true,
+              selectedModel: 'example-model',
+              discoveredModels: [],
+              configured: true,
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response(JSON.stringify({ text: 'ok', model: 'example-model' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    },
+    disclosureGate: gate,
+  });
+
+  await provider.getConfig();
+  gate.setConsentRecords(
+    recordDisclosureConsent(undefined, { provider: 'gemini' }, 'coach_conversation'),
+  );
+  await assert.rejects(
+    () =>
+      provider.generate({
+        capabilityId: 'daily_affirmation',
+        systemInstruction: '',
+        prompt: 'Summarize my day',
+      }),
+    (err: unknown) => err instanceof ThirdPartyDisclosureRequiredError,
+  );
+  assert.equal(calls.some((url) => url.includes('/api/ai/generate')), false);
+  assert.equal(
+    gate.isAllowed(
+      { provider: 'custom', customBaseUrl: 'https://api.example.com/v1' },
+      'coach_conversation',
+    ),
+    false,
+  );
 });
 
 /* -------------------------------------------------------------------------- */
@@ -774,7 +926,6 @@ test('Express POST /api/ai/decision enforces CSRF, validates payloads, handles D
 /* -------------------------------------------------------------------------- */
 
 import { type AIStreamDiagnosticEvent } from '../../../server';
-import { HttpGeminiProvider } from '../../infrastructure/ai/httpGeminiProvider';
 import { AIError } from '../../domain/aiContracts';
 
 function parseSseFrames(raw: string): Array<Record<string, unknown>> {

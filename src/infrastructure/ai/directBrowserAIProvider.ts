@@ -9,6 +9,7 @@ import {
   validateGeminiApiKeyFormat,
   type AICoachClassificationRequest,
   type AICoachClassificationResult,
+  type AICapabilityId,
   type AIConfigSnapshot,
   type AIErrorCode,
   type AIHealthStatus,
@@ -34,6 +35,11 @@ import {
   type GeminiDecisionsApiRequest,
   type GeminiDecisionsApiResponse,
 } from '../../domain/geminiDecisions';
+import {
+  resolveDisclosurePurposeForCapability,
+  type ThirdPartyDisclosurePurpose,
+} from '../../domain/permissions';
+import type { ThirdPartyAIDisclosureGatePort } from '../../application/ports';
 
 /**
  * L2 Infrastructure Adapter: Direct Browser-to-Provider AI (Free Local-First BYOK Path).
@@ -263,6 +269,8 @@ export interface DirectBrowserAIProviderOptions {
   generateTimeoutMs?: number;
   streamFirstEventTimeoutMs?: number;
   streamTotalTimeoutMs?: number;
+  /** Optional transmission-boundary disclosure gate wired by the composition root. */
+  disclosureGate?: ThirdPartyAIDisclosureGatePort;
 }
 
 export class DirectBrowserAIProvider implements AIProvider {
@@ -271,6 +279,7 @@ export class DirectBrowserAIProvider implements AIProvider {
   private readonly generateTimeoutMs: number;
   private readonly streamFirstEventTimeoutMs: number;
   private readonly streamTotalTimeoutMs: number;
+  private readonly disclosureGate?: ThirdPartyAIDisclosureGatePort;
 
   constructor(options: DirectBrowserAIProviderOptions = {}) {
     this.storage = options.storage ?? resolveDefaultStorage();
@@ -280,6 +289,23 @@ export class DirectBrowserAIProvider implements AIProvider {
       options.streamFirstEventTimeoutMs ?? AI_GOVERNANCE_CONFIG.geminiTimeouts.streamFirstEventTimeoutMs;
     this.streamTotalTimeoutMs =
       options.streamTotalTimeoutMs ?? AI_GOVERNANCE_CONFIG.geminiTimeouts.streamTotalTimeoutMs;
+    this.disclosureGate = options.disclosureGate;
+  }
+
+  private assertDisclosureAllowed(
+    capabilityId: AICapabilityId,
+    purpose?: ThirdPartyDisclosurePurpose,
+  ): void {
+    if (!this.disclosureGate) return;
+    const cfg = this.readLocalConfig();
+    const identity: { provider: AIProviderType; customBaseUrl?: string } =
+      cfg.provider === 'custom'
+        ? { provider: 'custom', customBaseUrl: cfg.customBaseUrl }
+        : { provider: 'gemini' };
+    this.disclosureGate.assertAllowed(
+      identity,
+      purpose ?? resolveDisclosurePurposeForCapability(capabilityId),
+    );
   }
 
   private readLocalConfig(): PersistedLocalAIConfig {
@@ -663,6 +689,7 @@ export class DirectBrowserAIProvider implements AIProvider {
     request: GeminiDecisionsApiRequest,
     options?: { signal?: AbortSignal; timeoutMs?: number },
   ): Promise<GeminiDecisionsApiResponse> {
+    this.assertDisclosureAllowed('personal_coach_chat', 'coach_conversation');
     // Validate locally BEFORE checking credentials or making any network request
     const validated = validateGeminiDecisionsRequest(request);
 
@@ -734,6 +761,7 @@ export class DirectBrowserAIProvider implements AIProvider {
   }
 
   async classifyCoachTurn(request: AICoachClassificationRequest): Promise<AICoachClassificationResult> {
+    this.assertDisclosureAllowed('personal_coach_chat', 'coach_conversation');
     const { payload, serializedInput } = buildCoachDecisionRequest(request);
     const estimatedTokens =
       request.estimatedInputTokens ??
@@ -757,6 +785,7 @@ export class DirectBrowserAIProvider implements AIProvider {
         requestId: request.requestId,
       });
     }
+    this.assertDisclosureAllowed(request.capabilityId);
 
     const cfg = this.readLocalConfig();
     if (cfg.provider === 'custom') {
@@ -788,6 +817,7 @@ export class DirectBrowserAIProvider implements AIProvider {
     apiKey: string,
     timeoutOverrideMs?: number,
   ): Promise<AIResponse> {
+    this.assertDisclosureAllowed(request.capabilityId);
     const modelId = request.selectedModel?.trim() || this.pickTestGeminiModelId();
     const pool = resolveGeminiModelPoolRuntime({});
     const modelCfg = pool.find((m) => m.id === modelId);
@@ -947,6 +977,7 @@ export class DirectBrowserAIProvider implements AIProvider {
     apiKey: string | undefined,
     modelOverride?: string,
   ): Promise<AIResponse> {
+    this.assertDisclosureAllowed(request.capabilityId);
     const urlCheck = validateDirectCustomUrl(baseUrl);
     if (!urlCheck.valid || !urlCheck.normalized) {
       throw new AIError('INVALID_ENDPOINT', urlCheck.error ?? 'Invalid custom provider Base URL.', false);
@@ -1043,6 +1074,7 @@ export class DirectBrowserAIProvider implements AIProvider {
     if (request.signal?.aborted) {
       throw new AIError('CANCELLED', 'Response generation stopped.', false, undefined, { errorOrigin: 'client' });
     }
+    this.assertDisclosureAllowed(request.capabilityId);
 
     const cfg = this.readLocalConfig();
     if (cfg.provider === 'custom') {
@@ -1067,6 +1099,7 @@ export class DirectBrowserAIProvider implements AIProvider {
   }
 
   private async executeGeminiStream(request: AIStreamRequest, apiKey: string): Promise<AIResponse> {
+    this.assertDisclosureAllowed(request.capabilityId);
     const modelId = request.selectedModel?.trim() || this.pickTestGeminiModelId();
     const pool = resolveGeminiModelPoolRuntime({});
     const modelCfg = pool.find((m) => m.id === modelId);
@@ -1279,6 +1312,7 @@ export class DirectBrowserAIProvider implements AIProvider {
     apiKey: string | undefined,
     model: string,
   ): Promise<AIResponse> {
+    this.assertDisclosureAllowed(request.capabilityId);
     const urlCheck = validateDirectCustomUrl(baseUrl);
     if (!urlCheck.valid || !urlCheck.normalized) {
       throw new AIError('INVALID_ENDPOINT', urlCheck.error ?? 'Invalid custom provider Base URL.', false);

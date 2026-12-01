@@ -32,6 +32,7 @@ import {
 } from '../../application/dataPortability';
 import { COMMON_TIMEZONES, getDefaultTimezone, toDateKey } from '../../domain/dates';
 import { useApp } from '../context/AppContext';
+import { usePremium } from '../context/PremiumContext';
 import { PermissionExplainerDialog, queryNativePermissionState } from '../components/JustInTimeConsent';
 import { ProfilePremiumSection } from '../components/ProfilePremiumSection';
 import {
@@ -1054,6 +1055,8 @@ export const AboutPage: React.FC = () => {
 /* Screen 30: Privacy Information                                             */
 /* -------------------------------------------------------------------------- */
 export const PrivacyPage: React.FC = () => {
+  const { data, updatePreferences, pushToast } = useApp();
+  const { localState, setAdConsentGranted } = usePremium();
   return (
     <div className="space-y-5">
       <PageHeader
@@ -1122,6 +1125,51 @@ export const PrivacyPage: React.FC = () => {
               </Button>
             </Link>
           </div>
+        </ChamferPanel>
+
+        <ChamferPanel chamfer="md" className="p-6 space-y-2.5">
+          <div className="flex items-center gap-2 text-[var(--accent-primary)]">
+            <Shield className="w-5 h-5 shrink-0" />
+            <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
+              5. Consent Withdrawal
+            </h2>
+          </div>
+          <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
+            Withdrawing AI data-sharing consent blocks future third-party AI transmissions. It does not recall data
+            already processed by a provider. Advertising consent is separate from Premium Mode and can be withdrawn
+            at any time.
+          </p>
+          <div className="flex flex-wrap gap-2 pt-1">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={async () => {
+                await updatePreferences({ aiDisclosures: {} });
+                pushToast({
+                  title: 'AI data-sharing consent withdrawn',
+                  description: 'Future AI actions will ask again before sending data to a third-party provider.',
+                  tone: 'info',
+                });
+              }}
+            >
+              Withdraw AI consent
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!localState.adConsentGranted}
+              onClick={() => {
+                setAdConsentGranted(false);
+                pushToast({ title: 'Advertising consent withdrawn', tone: 'info' });
+              }}
+            >
+              Withdraw ad consent
+            </Button>
+          </div>
+          <p className="text-xs text-[var(--ink-muted)]">
+            Current AI disclosure records: {Object.keys(data?.preferences.aiDisclosures ?? {}).length}. Advertising
+            consent: {localState.adConsentState ?? (localState.adConsentGranted ? 'granted' : 'unknown')}.
+          </p>
         </ChamferPanel>
       </div>
     </div>

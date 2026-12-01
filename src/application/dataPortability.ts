@@ -25,17 +25,55 @@ export interface ImportPreviewSummary {
 }
 
 /**
- * Strips any accidental secret-like keys defensively before export.
+ * Strips any accidental secret-like values defensively before export.
+ *
+ * Two independent layers, applied at EVERY nesting depth (objects and arrays):
+ *
+ * 1. Key-name denylist — drops the whole property when its name looks credential-like.
+ *    Covers: apiKey / api_key / X-Api-Key, secret, clientSecret, token, sessionToken,
+ *    password, passphrase, authorization, cookie, privateKey, privateKeyJwk, jwk,
+ *    recoveryKey, recoveryCode, wrappedKey, amk, masterKey, keyMaterial, credentials, and vault.
+ *    Bare single-letter names (`d`, `k`) are intentionally NOT in the denylist because they
+ *    are common data keys; raw JWK material is instead caught by shape detection below.
+ *
+ * 2. Shape detection — a JWK private-key object ({ kty, d }) or symmetric JWK ({ kty, k })
+ *    is raw key material regardless of what property name it sits under.
+ *
+ * Legitimate sibling data is always preserved; only the credential-bearing property
+ * (or the JWK object itself) is removed. This is defense-in-depth: the typed domain
+ * (`src/domain/types.ts` SECURITY INVARIANT) currently has no credential fields, and
+ * BYOK keys live in `localStorage`, outside the export snapshot. This guards against
+ * future regressions and accidental embedding via free-form metadata.
  */
+const SECRET_KEY_NAME_REGEX =
+  /api[-_]?key|secret|token|password|passphrase|authorization|cookie|private[-_]?key|jwk|recovery[-_]?(key|code|blob)|wrapped[-_]?key|master[-_]?key|key[-_]?material|credentials|vault|^amk$/i;
+
+function isPrivateKeyJwk(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const obj = value as Record<string, unknown>;
+  return typeof obj.kty === 'string' && (typeof obj.d === 'string' || typeof obj.k === 'string');
+}
+
 function sanitizeRecord<T>(value: T): T {
   if (!value || typeof value !== 'object') return value;
-  if (Array.isArray(value)) return value.map((item) => sanitizeRecord(item)) as unknown as T;
+  if (Array.isArray(value)) {
+    return value
+      .filter((item) => !isPrivateKeyJwk(item))
+      .map((item) => sanitizeRecord(item)) as unknown as T;
+  }
+  if (isPrivateKeyJwk(value)) {
+    // Raw asymmetric/symmetric key material — drop the entire object.
+    return undefined as unknown as T;
+  }
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-    if (/api[-_]?key|secret|token|password|passphrase/i.test(k)) {
+    if (SECRET_KEY_NAME_REGEX.test(k)) {
       continue;
     }
-    out[k] = sanitizeRecord(v);
+    const sanitizedChild = sanitizeRecord(v);
+    if (sanitizedChild !== undefined) {
+      out[k] = sanitizedChild;
+    }
   }
   return out as T;
 }

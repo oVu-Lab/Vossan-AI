@@ -21,6 +21,8 @@ import {
   listUserSessions,
   loginAccount,
   logoutSession,
+  pruneExpiredAccountLifecycleEvents,
+  pruneDeletedAccountTombstones,
   registerAccount,
   registerOrUpdateDevice,
   requestAuthActionToken,
@@ -110,6 +112,11 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
       requestId,
     });
   }
+
+  // Opportunistic, bounded, idempotent cleanup of expired account lifecycle audit rows.
+  // This never blocks the current auth/account/sync request.
+  void pruneExpiredAccountLifecycleEvents({ db, nowMs }).catch(() => {});
+  void pruneDeletedAccountTombstones({ db, nowMs }).catch(() => {});
 
   const parseBody = async (): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; response: Response }> => {
     const res = await readBoundedJsonBody(request, ENDPOINT_POLICY_REGISTRY[category].maxBodyBytes);

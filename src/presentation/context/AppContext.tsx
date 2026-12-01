@@ -183,6 +183,10 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
     setActiveDayClockKey(getDateKeyInTimezone(new Date(), tz));
   }, [services]);
 
+  useEffect(() => {
+    services.aiDisclosureGate?.setConsentRecords(data?.preferences.aiDisclosures);
+  }, [services, data?.preferences.aiDisclosures]);
+
   /**
    * Coalesced single-flight authoritative reload from IndexedDB.
    * Ensures rapid cross-tab events from a single settlement (e.g., XP_DAY_SETTLED +
@@ -475,6 +479,9 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
         ...patch,
         updatedAt: new Date().toISOString(),
       };
+      if (patch.aiDisclosures !== undefined) {
+        services.aiDisclosureGate?.setConsentRecords(patch.aiDisclosures);
+      }
       await services.repository.savePreferences(nextPrefs);
       if (patch.timeZone && patch.timeZone !== snap.preferences.timeZone) {
         const reconciled = await services.xpService.reconcileSessions();
