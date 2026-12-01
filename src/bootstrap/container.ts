@@ -1,6 +1,7 @@
 import { AIService } from '../application/aiService';
 import { CalibrationService } from '../application/calibrationService';
 import { CoachActionService } from '../application/coachActionService';
+import { E2eeClientService } from '../application/e2eeClientService';
 import { LocalAIRoutingService } from '../application/localRoutingService';
 import { PersonalContextEngine } from '../application/personalContextEngine';
 import type { AppServices } from '../application/ports';
@@ -11,6 +12,7 @@ import { WebAdAvailabilityService } from '../infrastructure/ads/adSenseRuntime';
 import { DexieLocalRoutingStore } from '../infrastructure/ai/dexieRoutingStore';
 import { DirectBrowserAIProvider } from '../infrastructure/ai/directBrowserAIProvider';
 import { HttpGeminiProvider } from '../infrastructure/ai/httpGeminiProvider';
+import { DexieE2eeKeyStore, WebCryptoE2eeAdapter } from '../infrastructure/crypto/dexieE2eeKeyStore';
 import { DexieMeridianRepository } from '../infrastructure/db/dexieRepository';
 import { WebPlatformCapabilityService } from '../infrastructure/platform/webPlatformAdapter';
 import { HttpPremiumBackendAdapter } from '../infrastructure/premium/httpPremiumBackend';
@@ -61,11 +63,20 @@ export function getAppContainer(): AppServices {
     const premiumStore = new LocalPremiumPreferencesStore();
     const premiumBackend = new HttpPremiumBackendAdapter();
     const syncStorage = new DexieSyncStateStore();
+    const e2eeKeyStore = new DexieE2eeKeyStore();
+    const e2eeCrypto = new WebCryptoE2eeAdapter();
+    const e2eeService = new E2eeClientService({
+      backend: premiumBackend,
+      cryptoPort: e2eeCrypto,
+      keyStorage: e2eeKeyStore,
+      preferencesStore: premiumStore,
+    });
     const premiumService = new PremiumService({
       repository,
       backend: premiumBackend,
       store: premiumStore,
       syncStorage,
+      isSensitiveSyncReady: () => e2eeService.isSensitiveSyncReady(),
     });
 
     if (typeof window !== 'undefined') {
@@ -91,6 +102,7 @@ export function getAppContainer(): AppServices {
       ads,
       adAvailability,
       premiumService,
+      e2eeService,
     };
   }
   return singleton;

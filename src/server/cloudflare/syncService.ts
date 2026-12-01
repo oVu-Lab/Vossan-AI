@@ -193,12 +193,21 @@ async function loadAccountDeviceEligibility(params: {
   return { ok: true };
 }
 
+function isOptimisticVersionRaceError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  return (
+    /UNIQUE constraint failed:\s*sync_records/i.test(msg) ||
+    /NOT NULL constraint failed:\s*applied_mutations\.server_seq/i.test(msg)
+  );
+}
+
 export async function handleSyncPush(params: {
   db: D1DatabaseLike;
   syncCoordinator: DurableObjectNamespaceLike;
   user: AuthenticatedAccount;
   batch: SyncPushBatchRequest;
   nowMs?: number;
+  _versionRaceRetryDepth?: number;
 }): Promise<
   | { ok: true; response: SyncPushResponse }
   | {
@@ -632,50 +641,88 @@ export async function handleSyncPush(params: {
       ...(!isDelete && m.encryptedPayload !== undefined ? { encryptedPayload: m.encryptedPayload } : {}),
     });
 
+    // Atomic optimistic-concurrency entity write:
+    // - For new entities (no currentServer), strict INSERT throws UNIQUE constraint failed if a
+    //   concurrent writer already created the row, rolling back the entire D1 batch.
+    // - For existing entities, conditional UPDATE matches WHERE version = expectedVersion; if a
+    //   concurrent writer already advanced version, UPDATE affects 0 rows AND the immediately
+    //   following applied_mutations INSERT's scalar subquery returns NULL into NOT NULL server_seq,
+    //   atomically aborting and rolling back the ENTIRE D1 batch transaction.
+    const entityWriteStmt = !currentServer
+      ? db
+          .prepare(
+            `INSERT INTO sync_records (
+              user_id, entity_type, entity_id, version, server_seq, sync_epoch,
+              payload_json, encrypted_payload_json, updated_at_ms, deleted_at_ms
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(
+            user.userId,
+            m.entityType,
+            m.entityId,
+            nextVersion,
+            allocatedSeq,
+            user.syncEpoch,
+            payloadJson,
+            encryptedPayloadJson,
+            nowMs,
+            deletedAtMs,
+          )
+      : db
+          .prepare(
+            `UPDATE sync_records SET
+              version = ?,
+              server_seq = ?,
+              sync_epoch = ?,
+              payload_json = ?,
+              encrypted_payload_json = ?,
+              updated_at_ms = ?,
+              deleted_at_ms = ?
+            WHERE user_id = ? AND entity_type = ? AND entity_id = ? AND version = ?`,
+          )
+          .bind(
+            nextVersion,
+            allocatedSeq,
+            user.syncEpoch,
+            payloadJson,
+            encryptedPayloadJson,
+            nowMs,
+            deletedAtMs,
+            user.userId,
+            m.entityType,
+            m.entityId,
+            currentServer.version,
+          );
+
     d1Statements.push(
-      db
-        .prepare(
-          `INSERT INTO sync_records (
-            user_id, entity_type, entity_id, version, server_seq, sync_epoch,
-            payload_json, encrypted_payload_json, updated_at_ms, deleted_at_ms
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          ON CONFLICT(user_id, entity_type, entity_id) DO UPDATE SET
-            version = excluded.version,
-            server_seq = excluded.server_seq,
-            sync_epoch = excluded.sync_epoch,
-            payload_json = excluded.payload_json,
-            encrypted_payload_json = excluded.encrypted_payload_json,
-            updated_at_ms = excluded.updated_at_ms,
-            deleted_at_ms = excluded.deleted_at_ms
-          WHERE sync_records.version = ?`,
-        )
-        .bind(
-          user.userId,
-          m.entityType,
-          m.entityId,
-          nextVersion,
-          allocatedSeq,
-          user.syncEpoch,
-          payloadJson,
-          encryptedPayloadJson,
-          nowMs,
-          deletedAtMs,
-          currentServer?.version ?? 0,
-        ),
-      // Strict INSERT (not OR IGNORE) so a racing duplicate mutationId aborts the entire D1 batch atomically
+      entityWriteStmt,
+      // Atomic verification guard + strict INSERT: server_seq is resolved from sync_records
+      // at the exact (allocatedSeq, nextVersion) written above; if the conditional UPDATE
+      // affected 0 rows, the subquery yields NULL -> NOT NULL constraint aborts the whole D1 batch.
       db
         .prepare(
           `INSERT INTO applied_mutations (
             user_id, mutation_id, device_id, sync_epoch, server_seq, entity_type, entity_id,
             applied_at_ms, operation_type, payload_hash, resulting_version, expires_at_ms
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          ) VALUES (
+            ?, ?, ?, ?,
+            (SELECT sr.server_seq FROM sync_records sr
+             WHERE sr.user_id = ? AND sr.entity_type = ? AND sr.entity_id = ?
+               AND sr.sync_epoch = ? AND sr.server_seq = ? AND sr.version = ?),
+            ?, ?, ?, ?, ?, ?, ?
+          )`,
         )
         .bind(
           user.userId,
           m.mutationId,
           batch.deviceId,
           user.syncEpoch,
+          user.userId,
+          m.entityType,
+          m.entityId,
+          user.syncEpoch,
           allocatedSeq,
+          nextVersion,
           m.entityType,
           m.entityId,
           nowMs,
@@ -763,6 +810,16 @@ export async function handleSyncPush(params: {
         .filter((m) => allocationByMutationId.get(m.mutationId)?.status === 'allocated')
         .map((m) => m.mutationId),
     }).catch(() => {});
+
+    // If a concurrent same-entity write won the optimistic version check between SELECT and
+    // db.batch(), the D1 batch rolled back atomically with zero committed rows. Re-evaluate
+    // once against the newly committed D1 state so conflicts are returned deterministically.
+    if (isOptimisticVersionRaceError(err) && (params._versionRaceRetryDepth ?? 0) < 1) {
+      return handleSyncPush({
+        ...params,
+        _versionRaceRetryDepth: (params._versionRaceRetryDepth ?? 0) + 1,
+      });
+    }
     throw err;
   }
 }

@@ -91,6 +91,7 @@ export interface AuthenticatedAccount {
   readonly userId: string;
   readonly accountIdHash: string;
   readonly email: string;
+  readonly emailVerifiedAtIso?: string | null;
   readonly displayName: string;
   readonly handle: string;
   readonly publicBio: string;
@@ -101,6 +102,21 @@ export interface AuthenticatedAccount {
   readonly subscriptionStatus: SubscriptionStatus;
   readonly createdAtIso: string;
 }
+
+export interface DeviceRevokeResponse {
+  readonly revoked: boolean;
+  readonly alreadyRevoked?: boolean;
+  readonly rotationRequired?: boolean;
+  readonly deviceId: string;
+}
+
+export type EmailDeliveryUiState =
+  | 'idle'
+  | 'requested'
+  | 'pending'
+  | 'verified'
+  | 'recovery_requested'
+  | 'unavailable';
 
 /**
  * Explicitly controlled public profile fields.

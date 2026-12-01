@@ -1,7 +1,15 @@
 import type { PremiumBackendPort } from '../../application/ports';
 import type {
+  DeviceWrappedKeyEnvelope,
+  E2eeAccountStateResponse,
+  E2eeDeviceRecord,
+  E2eePublicKeyJwk,
+  RecoveryKeyBlob,
+} from '../../domain/e2eeContracts';
+import type {
   AccountDeletionResponse,
   AuthenticatedAccount,
+  AuthenticatedSessionInfo,
   CloudAccountExportPayload,
   CommunityCommentRecord,
   CommunityFeedResponse,
@@ -10,6 +18,7 @@ import type {
   CommunityPostRecord,
   CommunityReportReason,
   DevicePlatform,
+  DeviceRevokeResponse,
   LeaderboardPageResponse,
   LeaderboardPeriod,
   PublicCommunityProfile,
@@ -189,6 +198,48 @@ export class HttpPremiumBackendAdapter implements PremiumBackendPort {
     }>('/api/entitlements', { method: 'GET' });
   }
 
+  async listSessions(): Promise<AuthenticatedSessionInfo[]> {
+    const res = await this.requestJson<{ sessions: AuthenticatedSessionInfo[] }>('/api/auth/sessions', {
+      method: 'GET',
+    });
+    return res.sessions;
+  }
+
+  async revokeAllOtherSessions(): Promise<{ revokedOtherSessions: number }> {
+    return this.requestJson<{ revokedOtherSessions: number }>('/api/auth/sessions/revoke-all', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  }
+
+  async requestEmailVerification(email: string): Promise<{ requested: boolean; expiresAtIso: string }> {
+    return this.requestJson<{ requested: boolean; expiresAtIso: string }>('/api/auth/verify-email/request', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+  }
+
+  async confirmEmailVerification(token: string): Promise<{ verified: boolean }> {
+    return this.requestJson<{ verified: boolean }>('/api/auth/verify-email/confirm', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    });
+  }
+
+  async requestPasswordRecovery(email: string): Promise<{ requested: boolean; expiresAtIso: string }> {
+    return this.requestJson<{ requested: boolean; expiresAtIso: string }>('/api/auth/recovery/request', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+  }
+
+  async confirmPasswordRecovery(params: { token: string; newPassword: string }): Promise<{ passwordReset: boolean }> {
+    return this.requestJson<{ passwordReset: boolean }>('/api/auth/recovery/confirm', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    });
+  }
+
   async listDevices(): Promise<RegisteredDeviceInfo[]> {
     const res = await this.requestJson<{ devices: RegisteredDeviceInfo[] }>('/api/auth/devices', { method: 'GET' });
     return res.devices;
@@ -206,10 +257,125 @@ export class HttpPremiumBackendAdapter implements PremiumBackendPort {
     return res.device;
   }
 
-  async revokeDevice(deviceId: string): Promise<void> {
-    await this.requestJson(`/api/auth/devices/${encodeURIComponent(deviceId)}/revoke`, {
+  async revokeDevice(deviceId: string): Promise<DeviceRevokeResponse> {
+    return this.requestJson<DeviceRevokeResponse>(`/api/auth/devices/${encodeURIComponent(deviceId)}/revoke`, {
       method: 'POST',
       body: JSON.stringify({}),
+    });
+  }
+
+  async bootstrapE2ee(params: {
+    deviceId: string;
+    publicKeyJwk: E2eePublicKeyJwk;
+    publicKeyFingerprint: string;
+    selfWrappedKey: DeviceWrappedKeyEnvelope;
+    recoveryBlob: RecoveryKeyBlob;
+    recoveryVerifierHash: string;
+  }) {
+    return this.requestJson<{
+      initialized: boolean;
+      keyVersion: number;
+      keyId: string;
+      stateVersion: number;
+      idempotentReplay: boolean;
+    }>('/api/e2ee/bootstrap', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    });
+  }
+
+  async getE2eeState(deviceId?: string): Promise<E2eeAccountStateResponse> {
+    const qs = deviceId ? `?${new URLSearchParams({ deviceId }).toString()}` : '';
+    return this.requestJson<E2eeAccountStateResponse>(`/api/e2ee/state${qs}`, { method: 'GET' });
+  }
+
+  async requestE2eeDeviceEnrollment(params: {
+    deviceId: string;
+    publicKeyJwk: E2eePublicKeyJwk;
+    publicKeyFingerprint: string;
+  }): Promise<{ device: E2eeDeviceRecord; idempotentReplay: boolean }> {
+    return this.requestJson<{ device: E2eeDeviceRecord; idempotentReplay: boolean }>('/api/e2ee/devices/enroll/request', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    });
+  }
+
+  async approveE2eeDeviceEnrollment(params: {
+    approverDeviceId: string;
+    targetDeviceId: string;
+    wrappedKey: DeviceWrappedKeyEnvelope;
+    expectedStateVersion?: number;
+  }): Promise<{ device: E2eeDeviceRecord; stateVersion: number; idempotentReplay: boolean }> {
+    return this.requestJson<{ device: E2eeDeviceRecord; stateVersion: number; idempotentReplay: boolean }>(
+      '/api/e2ee/devices/enroll/approve',
+      {
+        method: 'POST',
+        body: JSON.stringify(params),
+      },
+    );
+  }
+
+  async getE2eeRecoveryBlob(deviceId?: string): Promise<{
+    recoveryBlob: RecoveryKeyBlob;
+    currentKeyVersion: number;
+    stateVersion: number;
+  }> {
+    const qs = deviceId ? `?${new URLSearchParams({ deviceId }).toString()}` : '';
+    return this.requestJson<{
+      recoveryBlob: RecoveryKeyBlob;
+      currentKeyVersion: number;
+      stateVersion: number;
+    }>(`/api/e2ee/recovery-blob${qs}`, { method: 'GET' });
+  }
+
+  async recoverE2eeDevice(params: {
+    deviceId: string;
+    publicKeyJwk: E2eePublicKeyJwk;
+    publicKeyFingerprint: string;
+    selfWrappedKey: DeviceWrappedKeyEnvelope;
+    recoveryVerifier: string;
+  }): Promise<{
+    device: E2eeDeviceRecord;
+    keyVersion: number;
+    stateVersion: number;
+    idempotentReplay: boolean;
+  }> {
+    return this.requestJson<{
+      device: E2eeDeviceRecord;
+      keyVersion: number;
+      stateVersion: number;
+      idempotentReplay: boolean;
+    }>('/api/e2ee/devices/recover', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    });
+  }
+
+  async rotateE2eeKeys(params: {
+    actorDeviceId: string;
+    expectedKeyVersion: number;
+    expectedStateVersion: number;
+    newKeyId: string;
+    wrappedKeys: readonly DeviceWrappedKeyEnvelope[];
+    recoveryBlob: RecoveryKeyBlob;
+    recoveryVerifierHash: string;
+    rotationIdempotencyKey?: string;
+  }): Promise<{
+    keyVersion: number;
+    keyId: string;
+    stateVersion: number;
+    rotationRequired: boolean;
+    idempotentReplay: boolean;
+  }> {
+    return this.requestJson<{
+      keyVersion: number;
+      keyId: string;
+      stateVersion: number;
+      rotationRequired: boolean;
+      idempotentReplay: boolean;
+    }>('/api/e2ee/keys/rotate', {
+      method: 'POST',
+      body: JSON.stringify(params),
     });
   }
 

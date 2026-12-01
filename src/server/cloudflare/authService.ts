@@ -46,6 +46,90 @@ export const AUTH_RATE_LIMIT_POLICIES: Readonly<Record<string, AuthRateLimitPoli
   e2ee_recover: { maxAttempts: 6, windowMs: 15 * 60 * 1000, blockDurationMs: 15 * 60 * 1000 },
 };
 
+// Max active policy window (15m) + max block duration (15m) = 30m.
+// Retain rows for 60m (2x worst-case active lifetime) and guard DELETE on blocked_until_ms <= nowMs
+// so cleanup can NEVER reset an active rate-limit window or active block.
+export const AUTH_RATE_LIMIT_RETENTION_MS = 60 * 60 * 1000; // 1 hour
+export const AUTH_RATE_LIMIT_GC_INTERVAL_MS = 60 * 60 * 1000; // 1 hour durable throttle
+export const AUTH_RATE_LIMIT_GC_BATCH_LIMIT = 200;
+const AUTH_RATE_LIMIT_GC_CHECKPOINT_KEY = '__meta__:gc_checkpoint';
+
+// Per-DB warm-isolate cache avoids even the 1-row checkpoint read within the 1h interval,
+// while falling back to the durable D1 checkpoint row immediately after any Worker restart.
+const warmAuthRateLimitGcByDb = new WeakMap<D1DatabaseLike, number>();
+
+/**
+ * Bounded, restart-safe cleanup for expired `auth_rate_limits` rows.
+ * - Throttled to at most once per hour using a durable checkpoint row in `auth_rate_limits`.
+ * - Deletes at most `batchLimit` (default 200) expired rows per run.
+ * - Never deletes any row with an active window or active block (`blocked_until_ms > nowMs`).
+ */
+export async function pruneExpiredAuthRateLimits(params: {
+  db: D1DatabaseLike;
+  nowMs?: number;
+  batchLimit?: number;
+  retentionMs?: number;
+  force?: boolean;
+}): Promise<{ ran: boolean; deletedCount: number }> {
+  const nowMs = params.nowMs ?? Date.now();
+  const batchLimit = Math.max(1, Math.min(params.batchLimit ?? AUTH_RATE_LIMIT_GC_BATCH_LIMIT, 500));
+  const retentionMs = Math.max(AUTH_RATE_LIMIT_RETENTION_MS, params.retentionMs ?? AUTH_RATE_LIMIT_RETENTION_MS);
+
+  if (!params.force) {
+    const warmLastAt = warmAuthRateLimitGcByDb.get(params.db);
+    if (warmLastAt !== undefined && nowMs >= warmLastAt && nowMs - warmLastAt < AUTH_RATE_LIMIT_GC_INTERVAL_MS) {
+      return { ran: false, deletedCount: 0 };
+    }
+  }
+
+  try {
+    if (!params.force) {
+      const checkpoint = await params.db
+        .prepare('SELECT updated_at_ms FROM auth_rate_limits WHERE bucket_key = ? LIMIT 1')
+        .bind(AUTH_RATE_LIMIT_GC_CHECKPOINT_KEY)
+        .first<{ updated_at_ms: number }>();
+      if (checkpoint) {
+        const lastGcAt = Number(checkpoint.updated_at_ms);
+        if (nowMs >= lastGcAt && nowMs - lastGcAt < AUTH_RATE_LIMIT_GC_INTERVAL_MS) {
+          warmAuthRateLimitGcByDb.set(params.db, lastGcAt);
+          return { ran: false, deletedCount: 0 };
+        }
+      }
+    }
+
+    const cutoffMs = nowMs - retentionMs;
+    const results = await params.db.batch([
+      params.db
+        .prepare(
+          `DELETE FROM auth_rate_limits
+           WHERE bucket_key IN (
+             SELECT bucket_key FROM auth_rate_limits
+             WHERE bucket_key != ?
+               AND updated_at_ms <= ?
+               AND blocked_until_ms <= ?
+               AND window_start_ms <= ?
+             ORDER BY updated_at_ms ASC
+             LIMIT ?
+           )`,
+        )
+        .bind(AUTH_RATE_LIMIT_GC_CHECKPOINT_KEY, cutoffMs, nowMs, cutoffMs, batchLimit),
+      params.db
+        .prepare(
+          `INSERT INTO auth_rate_limits (bucket_key, attempt_count, window_start_ms, blocked_until_ms, updated_at_ms)
+           VALUES (?, 0, 0, 0, ?)
+           ON CONFLICT(bucket_key) DO UPDATE SET updated_at_ms = excluded.updated_at_ms`,
+        )
+        .bind(AUTH_RATE_LIMIT_GC_CHECKPOINT_KEY, nowMs),
+    ]);
+
+    warmAuthRateLimitGcByDb.set(params.db, nowMs);
+    return { ran: true, deletedCount: Number(results[0]?.meta?.changes ?? 0) };
+  } catch {
+    // Non-fatal: never interfere with auth requests or legacy DBs lacking auth_rate_limits
+    return { ran: false, deletedCount: 0 };
+  }
+}
+
 /**
  * D1-backed sliding-window rate limiter for sensitive auth & recovery operations.
  * Never leaks whether an account exists; keys are hashed before storage.
@@ -68,6 +152,7 @@ export async function checkAuthRateLimit(params: {
       .first<{ attempt_count: number; window_start_ms: number; blocked_until_ms: number }>();
 
     if (row && Number(row.blocked_until_ms) > nowMs) {
+      await pruneExpiredAuthRateLimits({ db: params.db, nowMs }).catch(() => {});
       return { allowed: false, retryAfterMs: Math.max(1_000, Number(row.blocked_until_ms) - nowMs) };
     }
 
@@ -88,6 +173,9 @@ export async function checkAuthRateLimit(params: {
       )
       .bind(bucketKey, nextCount, nextWindowStart, blockedUntil, nowMs)
       .run();
+
+    // Opportunistic, hourly-throttled bounded GC (0 extra reads/writes on warm isolates within 1h)
+    await pruneExpiredAuthRateLimits({ db: params.db, nowMs }).catch(() => {});
 
     if (blockedUntil > nowMs) {
       return { allowed: false, retryAfterMs: policy.blockDurationMs };
@@ -195,6 +283,7 @@ interface UserRow {
   user_id: string;
   account_id_hash: string;
   email: string;
+  email_verified_at_ms?: number | null;
   password_hash: string;
   password_salt: string;
   display_name: string;
@@ -236,6 +325,10 @@ function rowToAuthenticatedAccount(row: UserRow): AuthenticatedAccount {
     userId: row.user_id,
     accountIdHash: row.account_id_hash,
     email: row.email,
+    emailVerifiedAtIso:
+      row.email_verified_at_ms !== null && row.email_verified_at_ms !== undefined
+        ? new Date(Number(row.email_verified_at_ms)).toISOString()
+        : null,
     displayName: row.display_name,
     handle: row.handle,
     publicBio: row.public_bio ?? '',
@@ -1091,7 +1184,14 @@ export async function deleteCloudAccount(params: {
       .prepare('UPDATE user_sessions SET revoked_at_ms = ? WHERE user_id = ? AND revoked_at_ms IS NULL')
       .bind(nowMs, user.userId),
     db
-      .prepare('UPDATE devices SET revoked_at_ms = ?, public_key_fingerprint = NULL WHERE user_id = ?')
+      .prepare(
+        `UPDATE devices
+         SET revoked_at_ms = COALESCE(revoked_at_ms, ?),
+             label = 'Deleted Device',
+             public_key_fingerprint = NULL,
+             last_sync_at_ms = NULL
+         WHERE user_id = ?`,
+      )
       .bind(nowMs, user.userId),
   ]);
 

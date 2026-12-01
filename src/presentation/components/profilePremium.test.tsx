@@ -6,6 +6,8 @@ import { MemoryRouter } from 'react-router-dom';
 import type {
   AdAvailabilityPort,
   AppServices,
+  E2eeClientServicePort,
+  E2eeClientStatusSnapshot,
   MeridianRepository,
   PremiumBackendPort,
   PremiumLocalState,
@@ -13,6 +15,7 @@ import type {
 } from '../../application/ports';
 import { PremiumService } from '../../application/premiumService';
 import { classifyAdOutcome, type AdPlacementId, type AdProviderAdapter } from '../../domain/adContracts';
+import { evaluateSensitiveSyncReadiness } from '../../domain/e2eeContracts';
 import type { LocalSyncConflictEntry } from '../../domain/premiumContracts';
 import type { SyncMutationEnvelope } from '../../domain/syncContracts';
 import { AppProvider } from '../context/AppContext';
@@ -75,11 +78,79 @@ function createStubStore(premiumModeEnabled: boolean): PremiumPreferencesStorePo
   };
 }
 
-function createTestServices(premiumModeEnabled: boolean): AppServices {
+function createStubE2eeService(snapshot?: Partial<E2eeClientStatusSnapshot>): E2eeClientServicePort {
+  const status: E2eeClientStatusSnapshot = {
+    loading: false,
+    compatibility: {
+      supported: true,
+      webCryptoAvailable: true,
+      algorithms: { ecdhP256: true, hkdfSha256: true, pbkdf2Sha256: true, aes256Gcm: true, sha256: true },
+      limitations: [],
+    },
+    serverState: null,
+    localDeviceFingerprint: null,
+    localDeviceSas: null,
+    deviceKeypairPersisted: false,
+    unlockedKeyVersions: [],
+    readiness: evaluateSensitiveSyncReadiness({
+      webCryptoSupported: true,
+      deviceKeypairPersisted: false,
+      accountInitialized: false,
+      hasRecoveryBlob: false,
+      deviceStatus: 'unregistered',
+      currentKeyVersion: 0,
+      hasCurrentKeyVersionUnlocked: false,
+      rotationRequired: false,
+    }),
+    ...snapshot,
+  };
+  return {
+    getStatus: () => status,
+    subscribe: () => () => {},
+    isSensitiveSyncReady: () => status.readiness.ready,
+    refreshState: async () => status,
+    prepareInitialEnrollment: async () => ({
+      recoveryKey: 'VOSN-AAAA',
+      deviceFingerprint: 'a'.repeat(64),
+      deviceSas: 'AAAA · AAAA · AAAA · AAAA · AAAA · AAAA',
+    }),
+    completeInitialEnrollment: async () => status,
+    requestDeviceEnrollment: async () => ({
+      device: {
+        deviceId: 'dev_ui_test_1',
+        publicKeyJwk: { kty: 'EC', crv: 'P-256', x: 'a'.repeat(43), y: 'b'.repeat(43) },
+        publicKeyFingerprint: 'a'.repeat(64),
+        enrollmentStatus: 'pending_approval',
+        authorizedByDeviceId: null,
+        authorizedAtIso: null,
+        revokedAtIso: null,
+        createdAtIso: '2026-11-30T12:00:00.000Z',
+      },
+      deviceSas: 'AAAA · AAAA · AAAA · AAAA · AAAA · AAAA',
+      status,
+    }),
+    approvePendingDevice: async () => status,
+    recoverWithRecoveryKey: async () => status,
+    prepareKeyRotationRecoveryKey: () => 'VOSN-BBBB',
+    rotateAccountKeys: async () => status,
+    clearInMemoryState: async () => {},
+  };
+}
+
+function createTestServices(
+  premiumModeEnabled: boolean,
+  options?: { e2eeSnapshot?: Partial<E2eeClientStatusSnapshot> },
+): AppServices {
   const store = createStubStore(premiumModeEnabled);
   const backend = {} as unknown as PremiumBackendPort;
   const repository = {} as unknown as MeridianRepository;
-  const premiumService = new PremiumService({ repository, backend, store });
+  const e2eeService = createStubE2eeService(options?.e2eeSnapshot);
+  const premiumService = new PremiumService({
+    repository,
+    backend,
+    store,
+    isSensitiveSyncReady: () => e2eeService.isSensitiveSyncReady(),
+  });
 
   const ads: AdProviderAdapter = {
     enabled: false,
@@ -126,10 +197,11 @@ function createTestServices(premiumModeEnabled: boolean): AppServices {
     ads,
     adAvailability,
     premiumService,
+    e2eeService,
   };
 }
 
-describe('Meridian UI Rendering — Profile Premium Section & AdSense Free-Mode Isolation', () => {
+describe('Meridian UI Rendering — Profile Premium Section, E2EE Panel & AdSense Free-Mode Isolation', () => {
   it('1. Renders ProfilePremiumSection in Free Mode with subscription placeholder and zero ads', () => {
     const services = createTestServices(false);
     const html = renderToStaticMarkup(
@@ -151,9 +223,10 @@ describe('Meridian UI Rendering — Profile Premium Section & AdSense Free-Mode 
     assert.doesNotMatch(html, /preview_free/);
     assert.doesNotMatch(html, /adsense-slot-dashboard_footer/);
     assert.doesNotMatch(html, /Automatic Multi-Device Sync/);
+    assert.doesNotMatch(html, /Durable Object|MERIDIAN_DB|D1/);
   });
 
-  it('2. Renders ProfilePremiumSection and clean user-facing Ad Placeholder in Premium Preview Mode', () => {
+  it('2. Renders ProfilePremiumSection, E2EE Panel (gated off by default), and clean user-facing Ad Placeholder in Premium Preview Mode', () => {
     const services = createTestServices(true);
     const html = renderToStaticMarkup(
       <MemoryRouter>
@@ -169,11 +242,15 @@ describe('Meridian UI Rendering — Profile Premium Section & AdSense Free-Mode 
     assert.match(html, /Premium Mode · Free Preview/);
     assert.match(html, /Switch to Free Mode/);
     assert.match(html, /Automatic Multi-Device Sync/);
+    assert.match(html, /End-to-End Encrypted Private Sync/);
     assert.match(html, /Sync Reflections \(Private · Encrypted\)/);
     assert.match(html, /Sync AI Coach History \(Private · Encrypted\)/);
+    assert.match(html, /data-testid="toggle-reflection-sync" disabled=""/);
+    assert.match(html, /data-testid="toggle-coach-sync" disabled=""/);
     assert.match(html, /adsense-slot-dashboard_footer/);
     assert.doesNotMatch(html, /toggle-ad-consent/);
     assert.doesNotMatch(html, /Allow Sponsored Ads/);
     assert.doesNotMatch(html, /VITE_ADSENSE_PUBLISHER_ID/);
+    assert.doesNotMatch(html, /Durable Object|MERIDIAN_DB|D1/);
   });
 });

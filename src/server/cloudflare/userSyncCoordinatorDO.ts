@@ -432,6 +432,33 @@ export class UserSyncCoordinatorDO {
               );
             }
           }
+
+          // Serialize concurrent in-flight writes targeting the same (entityType, entityId)
+          // across different mutationIds so two devices cannot race through SELECT -> D1 batch.
+          if (item.entityType && item.entityId) {
+            const conflictingInFlight = st.reservations.find(
+              (r) =>
+                r.mutationId !== item.mutationId &&
+                (r.phase === 'allocated' || r.phase === 'd1_committed') &&
+                r.entityType === item.entityType &&
+                r.entityId === item.entityId,
+            );
+            if (conflictingInFlight) {
+              return jsonResponse(
+                {
+                  allowed: false,
+                  code: 'MUTATION_IN_FLIGHT',
+                  mutationId: item.mutationId,
+                  retryable: true,
+                  retryAfterMs: 1_000,
+                  staleInFlightMutationIds: this.getStaleInFlightMutationIds(st, nowMs),
+                  message: `Another mutation for "${item.entityType}:${item.entityId}" is currently in progress. Retry briefly.`,
+                  syncEpoch: st.syncEpoch,
+                },
+                409,
+              );
+            }
+          }
         }
 
         // Phase 2: Commit allocations atomically

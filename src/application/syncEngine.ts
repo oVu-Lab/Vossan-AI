@@ -205,11 +205,13 @@ export interface MultiDeviceSyncEngineOptions {
   baseRetryDelayMs?: number;
   isOnline?: () => boolean;
   /**
-   * Window 3 owns cross-device E2EE key enrollment, wrapping, recovery, and rotation.
-   * Defaults to `false` in Window 2 so sensitive entities (`reflection`, `coach_conversation`)
-   * remain strictly local and cannot silently activate cross-device sync.
+   * Window 3/4 cross-device E2EE key enrollment, wrapping, recovery, and rotation gate.
+   * Defaults to `false` so sensitive entities (`reflection`, `coach_conversation`)
+   * remain strictly local until all E2EE prerequisites are verified.
    */
   crossDeviceE2eeKeySharingReady?: boolean;
+  /** Dynamic prerequisite check wired to E2eeClientService in Window 4 */
+  isSensitiveSyncReady?: () => boolean;
 }
 
 export class MultiDeviceSyncEngine {
@@ -224,6 +226,7 @@ export class MultiDeviceSyncEngine {
   private readonly baseRetryDelayMs: number;
   private readonly isOnlineFn: () => boolean;
   private readonly crossDeviceE2eeKeySharingReady: boolean;
+  private readonly isSensitiveSyncReadyFn?: () => boolean;
 
   private phase: 'idle' | 'connecting' | 'uploading' | 'downloading' = 'idle';
   private attentionMessage: string | null = null;
@@ -248,6 +251,14 @@ export class MultiDeviceSyncEngine {
       options.isOnline ??
       (() => (typeof navigator === 'undefined' ? true : navigator.onLine !== false));
     this.crossDeviceE2eeKeySharingReady = options.crossDeviceE2eeKeySharingReady === true;
+    this.isSensitiveSyncReadyFn = options.isSensitiveSyncReady;
+  }
+
+  private isSensitiveSyncGateSatisfied(): boolean {
+    if (this.isSensitiveSyncReadyFn) {
+      return this.isSensitiveSyncReadyFn();
+    }
+    return this.crossDeviceE2eeKeySharingReady;
   }
 
   /* ------------------------------------------------------------------------ */
@@ -566,9 +577,10 @@ export class MultiDeviceSyncEngine {
     const nowMs = this.now();
     const device = await this.getOrPersistDeviceIdentity();
     const data = snapshot ?? (await this.repository.loadAll());
+    const sensitiveReady = this.isSensitiveSyncGateSatisfied();
     const optIn: SyncPrivacyOptIn = {
-      syncReflections: this.crossDeviceE2eeKeySharingReady && state.syncReflections,
-      syncCoachHistory: this.crossDeviceE2eeKeySharingReady && state.syncCoachHistory,
+      syncReflections: sensitiveReady && state.syncReflections,
+      syncCoachHistory: sensitiveReady && state.syncCoachHistory,
     };
 
     const [existingOutbox, versionRecords, unresolvedConflicts] = await Promise.all([
@@ -1090,7 +1102,10 @@ export class MultiDeviceSyncEngine {
         );
 
         if (serverWinsToApply.length > 0) {
-          await this.applyServerRecordsPage(serverWinsToApply, account.syncEpoch, { fencingToken });
+          await this.applyServerRecordsPage(serverWinsToApply, account.syncEpoch, {
+            fencingToken,
+            accountIdHash: account.accountIdHash,
+          });
         }
 
         this.cachedOutbox = await this.syncStorage.getAllOutboxEntries();
@@ -1410,7 +1425,16 @@ export class MultiDeviceSyncEngine {
 
       let serverPayload: Record<string, unknown> | null = pulledServer.payload ?? null;
       if (isPlaintextPayloadForbidden(preserved.entityType) && pulledServer.encryptedPayload) {
-        serverPayload = await this.preferencesStore.decryptSensitivePayload(pulledServer.encryptedPayload);
+        const expectedAad = buildSensitiveSyncAad({
+          accountIdHash: account.accountIdHash,
+          entityType: preserved.entityType as 'reflection' | 'coach_conversation',
+          entityId: preserved.entityId,
+          syncEpoch: pulledServer.syncEpoch ?? account.syncEpoch,
+        });
+        serverPayload = await this.preferencesStore.decryptSensitivePayload(
+          pulledServer.encryptedPayload,
+          expectedAad,
+        );
       }
       const serverHash = serverPayload ? stableHash(serverPayload) : null;
 
@@ -1475,7 +1499,10 @@ export class MultiDeviceSyncEngine {
     }
 
     if (tombstonesToApply.length > 0) {
-      await this.applyServerRecordsPage(tombstonesToApply, account.syncEpoch, { fencingToken });
+      await this.applyServerRecordsPage(tombstonesToApply, account.syncEpoch, {
+        fencingToken,
+        accountIdHash: account.accountIdHash,
+      });
     }
 
     const clearedCursor: DurableSyncCursorRecord = {
@@ -1514,6 +1541,7 @@ export class MultiDeviceSyncEngine {
     syncEpoch: number,
     options?: {
       fencingToken?: number;
+      accountIdHash?: string;
       protectedEntityKeys?: ReadonlySet<string>;
       captureKeys?: ReadonlySet<string>;
       capturedServerRecords?: Map<string, ServerSyncRecord>;
@@ -1593,7 +1621,15 @@ export class MultiDeviceSyncEngine {
       if (isPlaintextPayloadForbidden(rec.entityType)) {
         // Sensitive entities MUST be decrypted from encryptedPayload (never trust plaintext)
         if (!rec.encryptedPayload) continue;
-        payload = await this.preferencesStore.decryptSensitivePayload(rec.encryptedPayload);
+        const expectedAad = options?.accountIdHash
+          ? buildSensitiveSyncAad({
+              accountIdHash: options.accountIdHash,
+              entityType: rec.entityType as 'reflection' | 'coach_conversation',
+              entityId: rec.entityId,
+              syncEpoch: rec.syncEpoch ?? syncEpoch,
+            })
+          : undefined;
+        payload = await this.preferencesStore.decryptSensitivePayload(rec.encryptedPayload, expectedAad);
       }
       if (!payload) continue;
 
@@ -1830,6 +1866,7 @@ export class MultiDeviceSyncEngine {
 
         const applied = await this.applyServerRecordsPage(pullRes.changes, effectiveCursor.syncEpoch, {
           fencingToken: options?.fencingToken,
+          accountIdHash: account.accountIdHash,
           protectedEntityKeys: protectedEntityKeys.size > 0 ? protectedEntityKeys : undefined,
           captureKeys: captureKeys.size > 0 ? captureKeys : undefined,
           capturedServerRecords: captureKeys.size > 0 ? capturedServerRecords : undefined,
@@ -2088,6 +2125,20 @@ export class MultiDeviceSyncEngine {
           pushedCount += recoveryPush.pushedCount;
           replayedCount += recoveryPush.replayedCount;
           latestSeq = Math.max(latestSeq, recoveryPush.latestSeq);
+          if (recoveryPush.haltedReason === 'DEVICE_REVOKED' || recoveryPush.haltedReason === 'ACCOUNT_DELETED') {
+            return {
+              pushedCount,
+              replayedCount,
+              pulledCount,
+              conflictCount: this.cachedConflicts.length,
+              xpConflictCount,
+              serverSeq: 0,
+              syncEpoch: activeAccount.syncEpoch,
+              syncedAtIso: nowIso,
+              recoveredViaCleanPull,
+              haltedReason: recoveryPush.haltedReason,
+            };
+          }
         }
       } else {
         // 4. Pull any remaining changes from other devices
@@ -2198,7 +2249,9 @@ export class MultiDeviceSyncEngine {
 
     if (choice === 'keep_server') {
       await this.syncStorage.deleteConflict(conflictId);
-      await this.applyServerRecordsPage([target.serverRecord], account.syncEpoch);
+      await this.applyServerRecordsPage([target.serverRecord], account.syncEpoch, {
+        accountIdHash: account.accountIdHash,
+      });
     } else {
       let resolvedPayload: Record<string, unknown> | null = customMergedPayload ?? target.localPayload;
       if (!resolvedPayload) {
@@ -2212,6 +2265,16 @@ export class MultiDeviceSyncEngine {
         let encryptedPayload: SyncOutboxEntry['encryptedPayload'];
 
         if (isPlaintextPayloadForbidden(target.entityType)) {
+          const localState = this.preferencesStore.loadState();
+          const optIn: SyncPrivacyOptIn = {
+            syncReflections: this.isSensitiveSyncGateSatisfied() && localState.syncReflections,
+            syncCoachHistory: this.isSensitiveSyncGateSatisfied() && localState.syncCoachHistory,
+          };
+          if (!isEntityAllowedForSync(target.entityType, optIn)) {
+            throw new Error(
+              'Sensitive encrypted sync prerequisites are not satisfied or opt-in is disabled. Complete E2EE setup or key rotation before syncing this item.',
+            );
+          }
           const sensitiveType = target.entityType as 'reflection' | 'coach_conversation';
           const expectedAad = buildSensitiveSyncAad({
             accountIdHash: account.accountIdHash,
@@ -2248,6 +2311,7 @@ export class MultiDeviceSyncEngine {
               },
             ],
             account.syncEpoch,
+            { accountIdHash: account.accountIdHash },
           );
         }
 

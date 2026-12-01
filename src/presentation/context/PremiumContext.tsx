@@ -1,12 +1,19 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import type { PremiumLocalState } from '../../application/ports';
+import type { E2eeClientStatusSnapshot, PremiumLocalState } from '../../application/ports';
 import type { SyncRunOutcome } from '../../application/premiumService';
 import type { AdBlockClassification } from '../../domain/adContracts';
+import {
+  evaluateSensitiveSyncReadiness,
+  type E2eeDeviceRecord,
+} from '../../domain/e2eeContracts';
 import { evaluatePremiumExperience, type EvaluatedPremiumExperience } from '../../domain/entitlements';
 import type {
   AccountDeletionResponse,
   AuthenticatedAccount,
+  AuthenticatedSessionInfo,
   CloudAccountExportPayload,
+  DeviceRevokeResponse,
+  EmailDeliveryUiState,
   LocalSyncConflictEntry,
   RegisteredDeviceInfo,
   ServerEntitlementSnapshot,
@@ -17,6 +24,82 @@ import {
   type XpIntegrityConflictEntry,
 } from '../../domain/syncEngineContracts';
 import { useApp } from './AppContext';
+
+const ACCOUNT_BROADCAST_CHANNEL = 'vossan-account-state-v1';
+
+function createFallbackE2eeStatus(): E2eeClientStatusSnapshot {
+  return {
+    loading: false,
+    compatibility: null,
+    serverState: null,
+    localDeviceFingerprint: null,
+    localDeviceSas: null,
+    deviceKeypairPersisted: false,
+    unlockedKeyVersions: [],
+    readiness: evaluateSensitiveSyncReadiness({
+      webCryptoSupported: false,
+      deviceKeypairPersisted: false,
+      accountInitialized: false,
+      hasRecoveryBlob: false,
+      deviceStatus: 'unregistered',
+      currentKeyVersion: 0,
+      hasCurrentKeyVersionUnlocked: false,
+      rotationRequired: false,
+    }),
+  };
+}
+
+/**
+ * Converts backend or runtime errors into plain consumer language without
+ * exposing internal infrastructure details, error codes, or cryptographic diagnostics.
+ */
+export function toSafeConsumerMessage(err: unknown, fallback: string): string {
+  const code = (err as { code?: string } | null)?.code;
+  const status = (err as { status?: number } | null)?.status;
+
+  if (code === 'EMAIL_DELIVERY_NOT_CONFIGURED') {
+    return 'Email delivery is not configured in this environment yet.';
+  }
+  if (code === 'AUTH_REQUIRED' || status === 401) {
+    return 'Your session has expired. Please sign in again to continue.';
+  }
+  if (code === 'DEVICE_REVOKED') {
+    return 'This device has been revoked from your account. Your local data remains safe on this device.';
+  }
+  if (code === 'RATE_LIMITED' || status === 429) {
+    return 'Too many attempts in a short time. Please wait a few minutes and try again.';
+  }
+  if (code === 'E2EE_STATE_CONFLICT') {
+    return 'Your encryption key state changed on another device. We refreshed your status — please try again.';
+  }
+  if (code === 'KEY_ROTATION_REQUIRED') {
+    return 'A device was recently revoked. Rotate your encryption key before approving new devices.';
+  }
+  if (code === 'INVALID_RECOVERY_PROOF') {
+    return 'That Recovery Key could not be verified for this account. Please check each character and try again.';
+  }
+  if (code === 'INVALID_OR_EXPIRED_TOKEN') {
+    return 'That code is invalid or has expired. Please request a new one.';
+  }
+  if (code === 'INVALID_CREDENTIALS') {
+    return 'Incorrect email or password. Please check your details and try again.';
+  }
+  if (code === 'E2EE_ALREADY_INITIALIZED') {
+    return 'Encrypted sync is already set up on this account. Approve this device from an existing device or restore with your Recovery Key.';
+  }
+  if (code === 'D1_NOT_CONFIGURED' || code === 'SYNC_COORDINATOR_UNAVAILABLE' || status === 503) {
+    return 'Account services are temporarily unavailable. Your local workspace continues working normally.';
+  }
+
+  if (err instanceof Error && err.message) {
+    // Strip any accidental technical/infrastructure phrasing
+    if (/\b(D1|Durable Object|SQLite|MERIDIAN_DB|UserSyncCoordinatorDO|stack|ECONNREFUSED)\b/i.test(err.message)) {
+      return fallback;
+    }
+    return err.message;
+  }
+  return fallback;
+}
 
 export interface PremiumContextValue {
   localState: PremiumLocalState;
@@ -31,6 +114,14 @@ export interface PremiumContextValue {
   modeBusy: boolean;
   devices: RegisteredDeviceInfo[];
   devicesLoading: boolean;
+  sessions: AuthenticatedSessionInfo[];
+  sessionsLoading: boolean;
+  emailVerificationState: EmailDeliveryUiState;
+  emailVerificationMessage: string | null;
+  passwordRecoveryState: EmailDeliveryUiState;
+  passwordRecoveryMessage: string | null;
+  e2eeStatus: E2eeClientStatusSnapshot;
+  e2eeError: string | null;
   syncing: boolean;
   syncError: string | null;
   syncUiStatus: SyncUserFacingStatus;
@@ -58,7 +149,24 @@ export interface PremiumContextValue {
   loginAccount: (params: { email: string; password: string }) => Promise<void>;
   logoutAccount: () => Promise<void>;
   refreshDevices: () => Promise<void>;
-  revokeDevice: (deviceId: string) => Promise<void>;
+  revokeDevice: (deviceId: string) => Promise<DeviceRevokeResponse | void>;
+  refreshSessions: () => Promise<void>;
+  revokeAllOtherSessions: () => Promise<number>;
+  requestEmailVerification: () => Promise<void>;
+  confirmEmailVerification: (token: string) => Promise<void>;
+  requestPasswordRecovery: (email: string) => Promise<void>;
+  confirmPasswordRecovery: (params: { token: string; newPassword: string }) => Promise<void>;
+  resetPasswordRecoveryState: () => void;
+
+  refreshE2eeState: () => Promise<void>;
+  prepareE2eeEnrollment: () => Promise<{ recoveryKey: string; deviceFingerprint: string; deviceSas: string }>;
+  completeE2eeEnrollment: (params: { recoveryKey: string; userConfirmedSaved: boolean }) => Promise<void>;
+  requestE2eeDeviceEnrollment: () => Promise<{ deviceSas: string }>;
+  approveE2eePendingDevice: (targetDevice: E2eeDeviceRecord) => Promise<void>;
+  recoverE2eeWithRecoveryKey: (recoveryKey: string) => Promise<void>;
+  prepareE2eeRotationRecoveryKey: () => string;
+  rotateE2eeKeys: (params: { recoveryKey: string; userConfirmedSaved: boolean }) => Promise<void>;
+
   runSyncNow: () => Promise<SyncRunOutcome | null>;
   resolveConflict: (
     conflictId: string,
@@ -75,6 +183,7 @@ const PremiumContext = createContext<PremiumContextValue | null>(null);
 export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { services, data, refreshData, pushToast } = useApp();
   const premiumService = services.premiumService;
+  const e2eeService = services.e2eeService;
 
   const [localState, setLocalState] = useState<PremiumLocalState>(() => premiumService.getLocalState());
   const [account, setAccount] = useState<AuthenticatedAccount | null>(null);
@@ -86,6 +195,18 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const [devices, setDevices] = useState<RegisteredDeviceInfo[]>([]);
   const [devicesLoading, setDevicesLoading] = useState(false);
+  const [sessions, setSessions] = useState<AuthenticatedSessionInfo[]>([]);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+
+  const [emailVerificationState, setEmailVerificationState] = useState<EmailDeliveryUiState>('idle');
+  const [emailVerificationMessage, setEmailVerificationMessage] = useState<string | null>(null);
+  const [passwordRecoveryState, setPasswordRecoveryState] = useState<EmailDeliveryUiState>('idle');
+  const [passwordRecoveryMessage, setPasswordRecoveryMessage] = useState<string | null>(null);
+
+  const [e2eeStatus, setE2eeStatus] = useState<E2eeClientStatusSnapshot>(
+    () => e2eeService?.getStatus() ?? createFallbackE2eeStatus(),
+  );
+  const [e2eeError, setE2eeError] = useState<string | null>(null);
 
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -118,6 +239,33 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [adChecking, setAdChecking] = useState(false);
 
   const bgSyncTimerRef = useRef<number | null>(null);
+  const accountChannelRef = useRef<BroadcastChannel | null>(null);
+
+  const broadcastAccountChange = useCallback((reason: string) => {
+    try {
+      accountChannelRef.current?.postMessage({ type: 'ACCOUNT_STATE_CHANGED', reason, at: Date.now() });
+    } catch {
+      // ignore channel closed errors
+    }
+  }, []);
+
+  const handleAuthExpiration = useCallback(
+    (err: unknown): boolean => {
+      const code = (err as { code?: string } | null)?.code;
+      const status = (err as { status?: number } | null)?.status;
+      if (status === 401 || code === 'AUTH_REQUIRED' || code === 'DEVICE_REVOKED' || code === 'ACCOUNT_DELETED') {
+        setAccount(null);
+        setEntitlement(null);
+        setDevices([]);
+        setSessions([]);
+        void e2eeService?.clearInMemoryState();
+        setAuthError(toSafeConsumerMessage(err, 'Your session expired. Please sign in again.'));
+        return true;
+      }
+      return false;
+    },
+    [e2eeService],
+  );
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
@@ -131,7 +279,7 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
     };
   }, []);
 
-  // Subscribe to cross-tab local preference synchronization and sync engine status
+  // Subscribe to local preference sync, sync engine status, and E2EE status
   useEffect(() => {
     const unsubLocal = premiumService.subscribeLocalState((next) => {
       setLocalState(next);
@@ -145,11 +293,15 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setConflicts(premiumService.getUnresolvedConflicts());
       setXpConflicts(premiumService.getXpConflicts?.() ?? []);
     });
+    const unsubE2ee = e2eeService?.subscribe((nextE2ee) => {
+      setE2eeStatus(nextE2ee);
+    });
     return () => {
       unsubLocal();
       unsubStatus?.();
+      unsubE2ee?.();
     };
-  }, [premiumService]);
+  }, [premiumService, e2eeService]);
 
   const syncUiStatus = useMemo<SyncUserFacingStatus>(() => {
     if (premiumService.getSyncUiStatus) {
@@ -174,23 +326,55 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const session = await premiumService.checkSession();
       setPreviewModeFreeForAll(session.previewModeFreeForAll);
       setAccount(session.authenticated ? session.user : null);
-      if (session.authenticated) {
-        const [entRes, devList] = await Promise.all([
+      if (session.authenticated && session.user) {
+        setEmailVerificationState(session.user.emailVerifiedAtIso ? 'verified' : 'idle');
+        const activeDeviceId = session.deviceId || premiumService.getLocalState().deviceId;
+        const [entRes, devList, sessList] = await Promise.all([
           premiumService.getEntitlements().catch(() => null),
           premiumService.listDevices().catch(() => []),
+          premiumService.listSessions?.().catch(() => []) ?? Promise.resolve([]),
         ]);
         if (entRes?.entitlement) setEntitlement(entRes.entitlement);
         setDevices(devList);
+        setSessions(sessList);
+        if (e2eeService) {
+          await e2eeService.refreshState(session.user, activeDeviceId).catch((err) => {
+            setE2eeError(toSafeConsumerMessage(err, 'Unable to load encryption status right now.'));
+          });
+        }
       } else {
         setEntitlement(null);
         setDevices([]);
+        setSessions([]);
+        setEmailVerificationState('idle');
+        await e2eeService?.clearInMemoryState();
       }
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Unable to reach Vossan AI account service.');
+      setAuthError(toSafeConsumerMessage(err, 'Unable to reach Vossan AI account service right now.'));
     } finally {
       setAuthLoading(false);
     }
-  }, [localState.premiumModeEnabled, premiumService]);
+  }, [localState.premiumModeEnabled, premiumService, e2eeService]);
+
+  // Cross-tab account state consistency via BroadcastChannel
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return undefined;
+    try {
+      const ch = new BroadcastChannel(ACCOUNT_BROADCAST_CHANNEL);
+      accountChannelRef.current = ch;
+      ch.onmessage = () => {
+        if (premiumService.getLocalState().premiumModeEnabled) {
+          void loadSessionAndEntitlement();
+        }
+      };
+      return () => {
+        ch.close();
+        accountChannelRef.current = null;
+      };
+    } catch {
+      return undefined;
+    }
+  }, [loadSessionAndEntitlement, premiumService]);
 
   useEffect(() => {
     if (localState.premiumModeEnabled) {
@@ -207,8 +391,9 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
         bgSyncTimerRef.current = null;
       }
       setAdClassification(null);
+      void e2eeService?.clearInMemoryState();
     }
-  }, [localState.premiumModeEnabled, loadSessionAndEntitlement, premiumService]);
+  }, [localState.premiumModeEnabled, loadSessionAndEntitlement, premiumService, e2eeService]);
 
   // Single privacy-respecting ad availability probe when Premium Mode is enabled (never in Free Mode)
   const recheckAds = useCallback(async (): Promise<AdBlockClassification | null> => {
@@ -236,6 +421,8 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   }, [localState.premiumModeEnabled, localState.adConsentGranted, entitlement?.hasPremiumEntitlement, recheckAds]);
 
+  const sensitiveReady = Boolean(e2eeStatus.readiness.ready && (premiumService.isSensitiveSyncReady?.() ?? false));
+
   const experience = useMemo(
     () =>
       evaluatePremiumExperience({
@@ -244,11 +431,11 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
         previewModeFreeForAll,
         isAuthenticated: Boolean(account),
         multiDeviceSyncEnabled: localState.multiDeviceSyncEnabled,
-        reflectionSyncConsent: localState.syncReflections,
-        coachHistorySyncConsent: localState.syncCoachHistory,
+        reflectionSyncConsent: sensitiveReady && localState.syncReflections,
+        coachHistorySyncConsent: sensitiveReady && localState.syncCoachHistory,
         adBlockRestricted: Boolean(adClassification?.shouldRestrictPremiumAdFeatures),
       }),
-    [localState, entitlement, account, previewModeFreeForAll, adClassification],
+    [localState, entitlement, account, previewModeFreeForAll, adClassification, sensitiveReady],
   );
 
   const runSyncNow = useCallback(async (): Promise<SyncRunOutcome | null> => {
@@ -266,6 +453,9 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (outcome.haltedReason === 'DEVICE_REVOKED' || outcome.haltedReason === 'ACCOUNT_DELETED') {
         setAccount(null);
         setDevices([]);
+        setSessions([]);
+        await e2eeService?.clearInMemoryState();
+        broadcastAccountChange(outcome.haltedReason);
       } else {
         await refreshData();
         pushToast({
@@ -275,7 +465,8 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
         });
       }
       return outcome;
-    } catch {
+    } catch (err) {
+      handleAuthExpiration(err);
       const safeMsg =
         premiumService.getSyncUiStatus?.({ authenticated: Boolean(account), isOnline })?.description ??
         'Sync paused. Your changes remain safely saved on this device.';
@@ -292,8 +483,11 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
     localState.premiumModeEnabled,
     localState.multiDeviceSyncEnabled,
     premiumService,
+    e2eeService,
     refreshData,
     pushToast,
+    broadcastAccountChange,
+    handleAuthExpiration,
   ]);
 
   const autoSyncTimerRef = useRef<number | null>(null);
@@ -314,10 +508,14 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
         if (outcome.haltedReason === 'DEVICE_REVOKED' || outcome.haltedReason === 'ACCOUNT_DELETED') {
           setAccount(null);
           setDevices([]);
+          setSessions([]);
+          await e2eeService?.clearInMemoryState();
+          broadcastAccountChange(outcome.haltedReason);
         } else if (outcome.pulledCount > 0) {
           await refreshData();
         }
-      } catch {
+      } catch (err) {
+        handleAuthExpiration(err);
         const safeMsg =
           premiumService.getSyncUiStatus?.({ authenticated: true, isOnline })?.description ??
           'Sync paused — changes stay safely saved on this device.';
@@ -328,7 +526,7 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setSyncing(false);
       }
     },
-    [isOnline, premiumService, refreshData],
+    [isOnline, premiumService, e2eeService, refreshData, broadcastAccountChange, handleAuthExpiration],
   );
 
   // Initial & periodic background sync ONLY when Premium Mode + authenticated + explicit multiDeviceSyncEnabled
@@ -387,6 +585,7 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
       try {
         const next = premiumService.setPremiumModeEnabled(enabled);
         setLocalState(next);
+        broadcastAccountChange(enabled ? 'premium_enabled' : 'premium_disabled');
         pushToast({
           title: enabled ? 'Premium Mode enabled (Free Preview)' : 'Returned to Free Local-First Mode',
           description: enabled
@@ -398,7 +597,7 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setModeBusy(false);
       }
     },
-    [premiumService, pushToast],
+    [premiumService, pushToast, broadcastAccountChange],
   );
 
   const setAdConsentGranted = useCallback(
@@ -418,10 +617,12 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const next = premiumService.updateSyncConsents(patch);
       setLocalState(next);
       if (patch.multiDeviceSyncEnabled && account && next.premiumModeEnabled) {
-        void premiumService.activateDeviceForSync?.(account).catch(() => {});
+        void premiumService.activateDeviceForSync?.(account).catch((err) => {
+          handleAuthExpiration(err);
+        });
       }
     },
-    [account, premiumService],
+    [account, premiumService, handleAuthExpiration],
   );
 
   const registerAccount = useCallback(
@@ -433,22 +634,29 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setAccount(res.user);
         setPreviewModeFreeForAll(res.previewModeFreeForAll);
         setLocalState(premiumService.getLocalState());
-        const [entRes, devList] = await Promise.all([
+        setEmailVerificationState(res.user.emailVerifiedAtIso ? 'verified' : 'idle');
+        const [entRes, devList, sessList] = await Promise.all([
           premiumService.getEntitlements().catch(() => null),
           premiumService.listDevices().catch(() => []),
+          premiumService.listSessions?.().catch(() => []) ?? Promise.resolve([]),
         ]);
         if (entRes?.entitlement) setEntitlement(entRes.entitlement);
         setDevices(devList);
+        setSessions(sessList);
+        if (e2eeService) {
+          await e2eeService.refreshState(res.user, res.deviceId).catch(() => {});
+        }
+        broadcastAccountChange('registered');
         pushToast({ title: 'Vossan AI account created', description: `Signed in as @${res.user.handle}`, tone: 'success' });
       } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Account registration failed.';
+        const msg = toSafeConsumerMessage(err, 'Account registration could not be completed. Please check your details.');
         setAuthError(msg);
-        throw err;
+        throw new Error(msg);
       } finally {
         setAuthLoading(false);
       }
     },
-    [premiumService, pushToast],
+    [premiumService, e2eeService, pushToast, broadcastAccountChange],
   );
 
   const loginAccount = useCallback(
@@ -460,22 +668,29 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setAccount(res.user);
         setPreviewModeFreeForAll(res.previewModeFreeForAll);
         setLocalState(premiumService.getLocalState());
-        const [entRes, devList] = await Promise.all([
+        setEmailVerificationState(res.user.emailVerifiedAtIso ? 'verified' : 'idle');
+        const [entRes, devList, sessList] = await Promise.all([
           premiumService.getEntitlements().catch(() => null),
           premiumService.listDevices().catch(() => []),
+          premiumService.listSessions?.().catch(() => []) ?? Promise.resolve([]),
         ]);
         if (entRes?.entitlement) setEntitlement(entRes.entitlement);
         setDevices(devList);
+        setSessions(sessList);
+        if (e2eeService) {
+          await e2eeService.refreshState(res.user, res.deviceId).catch(() => {});
+        }
+        broadcastAccountChange('logged_in');
         pushToast({ title: 'Signed in', description: `Welcome back, ${res.user.displayName}`, tone: 'success' });
       } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Sign in failed.';
+        const msg = toSafeConsumerMessage(err, 'Sign in failed. Please check your email and password.');
         setAuthError(msg);
-        throw err;
+        throw new Error(msg);
       } finally {
         setAuthLoading(false);
       }
     },
-    [premiumService, pushToast],
+    [premiumService, e2eeService, pushToast, broadcastAccountChange],
   );
 
   const logoutAccount = useCallback(async () => {
@@ -485,30 +700,351 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setAccount(null);
       setEntitlement(null);
       setDevices([]);
+      setSessions([]);
+      setEmailVerificationState('idle');
+      setEmailVerificationMessage(null);
+      setE2eeError(null);
+      await e2eeService?.clearInMemoryState();
       setLocalState(premiumService.getLocalState());
+      broadcastAccountChange('logged_out');
       pushToast({ title: 'Signed out', description: 'Local data remains on this device.', tone: 'info' });
     } finally {
       setAuthLoading(false);
     }
-  }, [premiumService, pushToast]);
+  }, [premiumService, e2eeService, pushToast, broadcastAccountChange]);
 
   const refreshDevices = useCallback(async () => {
     if (!account) return;
     setDevicesLoading(true);
     try {
       setDevices(await premiumService.listDevices());
+    } catch (err) {
+      handleAuthExpiration(err);
     } finally {
       setDevicesLoading(false);
     }
-  }, [account, premiumService]);
+  }, [account, premiumService, handleAuthExpiration]);
+
+  const refreshSessions = useCallback(async () => {
+    if (!account || !premiumService.listSessions) return;
+    setSessionsLoading(true);
+    try {
+      setSessions(await premiumService.listSessions());
+    } catch (err) {
+      handleAuthExpiration(err);
+    } finally {
+      setSessionsLoading(false);
+    }
+  }, [account, premiumService, handleAuthExpiration]);
+
+  const revokeAllOtherSessions = useCallback(async (): Promise<number> => {
+    if (!account || !premiumService.revokeAllOtherSessions) return 0;
+    setSessionsLoading(true);
+    try {
+      const res = await premiumService.revokeAllOtherSessions();
+      await refreshSessions();
+      broadcastAccountChange('sessions_revoked_all');
+      pushToast({
+        title: 'Other sessions signed out',
+        description:
+          res.revokedOtherSessions > 0
+            ? `Signed out ${res.revokedOtherSessions} other active session${res.revokedOtherSessions === 1 ? '' : 's'}.`
+            : 'No other active sessions were signed in.',
+        tone: 'info',
+      });
+      return res.revokedOtherSessions;
+    } catch (err) {
+      handleAuthExpiration(err);
+      const msg = toSafeConsumerMessage(err, 'Unable to sign out other sessions right now.');
+      pushToast({ title: 'Session update failed', description: msg, tone: 'error' });
+      throw new Error(msg);
+    } finally {
+      setSessionsLoading(false);
+    }
+  }, [account, premiumService, refreshSessions, broadcastAccountChange, pushToast, handleAuthExpiration]);
 
   const revokeDevice = useCallback(
-    async (deviceId: string) => {
-      await premiumService.revokeDevice(deviceId);
-      await refreshDevices();
-      pushToast({ title: 'Device revoked', description: 'That device can no longer sync with your account.', tone: 'info' });
+    async (deviceId: string): Promise<DeviceRevokeResponse | void> => {
+      try {
+        const res = await premiumService.revokeDevice(deviceId);
+        const isSelf = premiumService.getLocalState().deviceId === deviceId;
+        if (isSelf) {
+          setAccount(null);
+          setDevices([]);
+          setSessions([]);
+          await e2eeService?.clearInMemoryState({ deleteLocalDeviceKey: true, deviceId });
+          broadcastAccountChange('self_device_revoked');
+          pushToast({
+            title: 'This device was disconnected',
+            description: 'Your local data remains safe on this device.',
+            tone: 'info',
+          });
+        } else {
+          await Promise.all([refreshDevices(), refreshSessions()]);
+          if (account && e2eeService) {
+            await e2eeService.refreshState(account, premiumService.getLocalState().deviceId).catch(() => {});
+          }
+          broadcastAccountChange('device_revoked');
+          pushToast({
+            title: 'Device revoked',
+            description: res?.rotationRequired
+              ? 'That device can no longer sync. Rotate your encryption key next to protect future updates.'
+              : 'That device can no longer sync with your account.',
+            tone: 'info',
+          });
+        }
+        return res;
+      } catch (err) {
+        handleAuthExpiration(err);
+        const msg = toSafeConsumerMessage(err, 'Could not revoke that device right now.');
+        pushToast({ title: 'Device revocation failed', description: msg, tone: 'error' });
+        throw new Error(msg);
+      }
     },
-    [premiumService, refreshDevices, pushToast],
+    [account, premiumService, e2eeService, refreshDevices, refreshSessions, broadcastAccountChange, pushToast, handleAuthExpiration],
+  );
+
+  const requestEmailVerification = useCallback(async () => {
+    if (!account || !premiumService.requestEmailVerification) return;
+    setEmailVerificationState('pending');
+    setEmailVerificationMessage(null);
+    try {
+      await premiumService.requestEmailVerification(account.email);
+      setEmailVerificationState('requested');
+      setEmailVerificationMessage('Verification email sent. Check your inbox and enter the verification code below.');
+      pushToast({ title: 'Verification email requested', tone: 'success' });
+    } catch (err) {
+      const code = (err as { code?: string } | null)?.code;
+      if (code === 'EMAIL_DELIVERY_NOT_CONFIGURED') {
+        setEmailVerificationState('unavailable');
+        setEmailVerificationMessage(
+          'Email delivery is not configured in this environment yet. Verification emails will be available once an email provider is connected.',
+        );
+      } else {
+        setEmailVerificationState('idle');
+        setEmailVerificationMessage(toSafeConsumerMessage(err, 'Could not request a verification email right now.'));
+      }
+    }
+  }, [account, premiumService, pushToast]);
+
+  const confirmEmailVerification = useCallback(
+    async (token: string) => {
+      if (!premiumService.confirmEmailVerification) return;
+      setEmailVerificationState('pending');
+      setEmailVerificationMessage(null);
+      try {
+        await premiumService.confirmEmailVerification(token);
+        setEmailVerificationState('verified');
+        setEmailVerificationMessage('Your email address is verified.');
+        await loadSessionAndEntitlement();
+        pushToast({ title: 'Email verified', tone: 'success' });
+      } catch (err) {
+        setEmailVerificationState('requested');
+        setEmailVerificationMessage(toSafeConsumerMessage(err, 'That verification code is invalid or expired.'));
+        throw new Error(toSafeConsumerMessage(err, 'That verification code is invalid or expired.'));
+      }
+    },
+    [premiumService, loadSessionAndEntitlement, pushToast],
+  );
+
+  const requestPasswordRecovery = useCallback(
+    async (emailAddr: string) => {
+      if (!premiumService.requestPasswordRecovery) return;
+      setPasswordRecoveryState('pending');
+      setPasswordRecoveryMessage(null);
+      try {
+        await premiumService.requestPasswordRecovery(emailAddr);
+        setPasswordRecoveryState('recovery_requested');
+        setPasswordRecoveryMessage(
+          'If an account exists for that email, a password recovery message has been sent. Enter the code below with your new password.',
+        );
+      } catch (err) {
+        const code = (err as { code?: string } | null)?.code;
+        if (code === 'EMAIL_DELIVERY_NOT_CONFIGURED') {
+          setPasswordRecoveryState('unavailable');
+          setPasswordRecoveryMessage(
+            'Password recovery emails are unavailable because email delivery is not configured in this environment yet.',
+          );
+        } else {
+          setPasswordRecoveryState('idle');
+          setPasswordRecoveryMessage(toSafeConsumerMessage(err, 'Unable to start password recovery right now.'));
+        }
+      }
+    },
+    [premiumService],
+  );
+
+  const confirmPasswordRecovery = useCallback(
+    async (params: { token: string; newPassword: string }) => {
+      if (!premiumService.confirmPasswordRecovery) return;
+      setPasswordRecoveryState('pending');
+      setPasswordRecoveryMessage(null);
+      try {
+        await premiumService.confirmPasswordRecovery(params);
+        setPasswordRecoveryState('verified');
+        setPasswordRecoveryMessage('Password updated. All previous sessions were signed out — you can sign in now.');
+        pushToast({ title: 'Password updated', description: 'Please sign in with your new password.', tone: 'success' });
+      } catch (err) {
+        const msg = toSafeConsumerMessage(err, 'Could not reset password. Check your recovery code and try again.');
+        setPasswordRecoveryState('recovery_requested');
+        setPasswordRecoveryMessage(msg);
+        throw new Error(msg);
+      }
+    },
+    [premiumService, pushToast],
+  );
+
+  const resetPasswordRecoveryState = useCallback(() => {
+    setPasswordRecoveryState('idle');
+    setPasswordRecoveryMessage(null);
+  }, []);
+
+  /* ------------------------- E2EE Enrollment, Approval, Recovery & Rotation ------------------------- */
+
+  const refreshE2eeState = useCallback(async () => {
+    if (!account || !e2eeService) return;
+    setE2eeError(null);
+    try {
+      await e2eeService.refreshState(account, premiumService.getLocalState().deviceId);
+    } catch (err) {
+      if (!handleAuthExpiration(err)) {
+        setE2eeError(toSafeConsumerMessage(err, 'Unable to refresh encryption status right now.'));
+      }
+    }
+  }, [account, e2eeService, premiumService, handleAuthExpiration]);
+
+  const prepareE2eeEnrollment = useCallback(async () => {
+    if (!account || !e2eeService) {
+      throw new Error('Sign in to set up encrypted sync.');
+    }
+    setE2eeError(null);
+    return e2eeService.prepareInitialEnrollment(account, premiumService.getLocalState().deviceId);
+  }, [account, e2eeService, premiumService]);
+
+  const completeE2eeEnrollment = useCallback(
+    async (params: { recoveryKey: string; userConfirmedSaved: boolean }) => {
+      if (!account || !e2eeService) throw new Error('Sign in to finish encrypted sync setup.');
+      setE2eeError(null);
+      try {
+        await e2eeService.completeInitialEnrollment({
+          account,
+          deviceId: premiumService.getLocalState().deviceId,
+          recoveryKey: params.recoveryKey,
+          userConfirmedSaved: params.userConfirmedSaved,
+        });
+        broadcastAccountChange('e2ee_enrolled');
+        pushToast({
+          title: 'Encrypted sync enabled',
+          description: 'This device is now authorized for end-to-end encrypted sync.',
+          tone: 'success',
+        });
+      } catch (err) {
+        const msg = toSafeConsumerMessage(err, 'Could not complete encrypted sync setup.');
+        setE2eeError(msg);
+        throw new Error(msg);
+      }
+    },
+    [account, e2eeService, premiumService, broadcastAccountChange, pushToast],
+  );
+
+  const requestE2eeDeviceEnrollment = useCallback(async () => {
+    if (!account || !e2eeService) throw new Error('Sign in to request device approval.');
+    setE2eeError(null);
+    try {
+      const res = await e2eeService.requestDeviceEnrollment(account, premiumService.getLocalState().deviceId);
+      broadcastAccountChange('e2ee_enrollment_requested');
+      pushToast({
+        title: 'Approval requested',
+        description: 'Verify the short code on an already authorized device to finish setup.',
+        tone: 'info',
+      });
+      return { deviceSas: res.deviceSas };
+    } catch (err) {
+      const msg = toSafeConsumerMessage(err, 'Could not request approval for this device.');
+      setE2eeError(msg);
+      throw new Error(msg);
+    }
+  }, [account, e2eeService, premiumService, broadcastAccountChange, pushToast]);
+
+  const approveE2eePendingDevice = useCallback(
+    async (targetDevice: E2eeDeviceRecord) => {
+      if (!account || !e2eeService) throw new Error('Sign in to approve devices.');
+      setE2eeError(null);
+      try {
+        await e2eeService.approvePendingDevice({
+          account,
+          approverDeviceId: premiumService.getLocalState().deviceId,
+          targetDevice,
+        });
+        broadcastAccountChange('e2ee_device_approved');
+        pushToast({
+          title: 'Device approved',
+          description: 'That device can now decrypt your end-to-end encrypted sync data.',
+          tone: 'success',
+        });
+      } catch (err) {
+        const msg = toSafeConsumerMessage(err, 'Could not approve that device right now.');
+        setE2eeError(msg);
+        throw new Error(msg);
+      }
+    },
+    [account, e2eeService, premiumService, broadcastAccountChange, pushToast],
+  );
+
+  const recoverE2eeWithRecoveryKey = useCallback(
+    async (recoveryKey: string) => {
+      if (!account || !e2eeService) throw new Error('Sign in to recover encrypted sync.');
+      setE2eeError(null);
+      try {
+        await e2eeService.recoverWithRecoveryKey({
+          account,
+          deviceId: premiumService.getLocalState().deviceId,
+          recoveryKey,
+        });
+        broadcastAccountChange('e2ee_recovered');
+        pushToast({
+          title: 'Encrypted sync restored',
+          description: 'This device is now authorized using your Recovery Key.',
+          tone: 'success',
+        });
+      } catch (err) {
+        const msg = toSafeConsumerMessage(err, 'Recovery could not be completed. Please check your Recovery Key.');
+        setE2eeError(msg);
+        throw new Error(msg);
+      }
+    },
+    [account, e2eeService, premiumService, broadcastAccountChange, pushToast],
+  );
+
+  const prepareE2eeRotationRecoveryKey = useCallback(() => {
+    if (!e2eeService) throw new Error('Encryption service is unavailable.');
+    return e2eeService.prepareKeyRotationRecoveryKey();
+  }, [e2eeService]);
+
+  const rotateE2eeKeys = useCallback(
+    async (params: { recoveryKey: string; userConfirmedSaved: boolean }) => {
+      if (!account || !e2eeService) throw new Error('Sign in to rotate encryption keys.');
+      setE2eeError(null);
+      try {
+        await e2eeService.rotateAccountKeys({
+          account,
+          actorDeviceId: premiumService.getLocalState().deviceId,
+          recoveryKey: params.recoveryKey,
+          userConfirmedSaved: params.userConfirmedSaved,
+        });
+        broadcastAccountChange('e2ee_rotated');
+        pushToast({
+          title: 'Encryption key rotated',
+          description: 'Active devices now use the updated key version.',
+          tone: 'success',
+        });
+      } catch (err) {
+        const msg = toSafeConsumerMessage(err, 'Could not rotate the encryption key right now.');
+        setE2eeError(msg);
+        throw new Error(msg);
+      }
+    },
+    [account, e2eeService, premiumService, broadcastAccountChange, pushToast],
   );
 
   const resolveConflict = useCallback(
@@ -548,17 +1084,22 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setAccount(null);
     setEntitlement(null);
     setDevices([]);
+    setSessions([]);
     setConflicts([]);
     setXpConflicts([]);
     setOutboxCount(0);
+    setEmailVerificationState('idle');
+    setEmailVerificationMessage(null);
+    await e2eeService?.clearInMemoryState({ deleteLocalDeviceKey: true });
     setLocalState(premiumService.getLocalState());
+    broadcastAccountChange('account_deleted');
     pushToast({
       title: 'Cloud account deleted',
       description: 'Sessions, devices, and cloud records have been removed. Local device data was kept.',
       tone: 'info',
     });
     return receipt;
-  }, [premiumService, pushToast]);
+  }, [premiumService, e2eeService, pushToast, broadcastAccountChange]);
 
   const value: PremiumContextValue = {
     localState,
@@ -571,6 +1112,14 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
     modeBusy,
     devices,
     devicesLoading,
+    sessions,
+    sessionsLoading,
+    emailVerificationState,
+    emailVerificationMessage,
+    passwordRecoveryState,
+    passwordRecoveryMessage,
+    e2eeStatus,
+    e2eeError,
     syncing,
     syncError,
     syncUiStatus,
@@ -588,6 +1137,21 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
     logoutAccount,
     refreshDevices,
     revokeDevice,
+    refreshSessions,
+    revokeAllOtherSessions,
+    requestEmailVerification,
+    confirmEmailVerification,
+    requestPasswordRecovery,
+    confirmPasswordRecovery,
+    resetPasswordRecoveryState,
+    refreshE2eeState,
+    prepareE2eeEnrollment,
+    completeE2eeEnrollment,
+    requestE2eeDeviceEnrollment,
+    approveE2eePendingDevice,
+    recoverE2eeWithRecoveryKey,
+    prepareE2eeRotationRecoveryKey,
+    rotateE2eeKeys,
     runSyncNow,
     resolveConflict,
     acknowledgeXpConflict,

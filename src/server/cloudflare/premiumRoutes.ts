@@ -425,13 +425,32 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
   /* ------------------------- Cross-Device E2EE Key Lifecycle Routes ------------------------- */
 
   const callingDeviceId = auth.sessionDeviceId ?? '';
+  const resolveBoundDeviceId = (
+    requestedDeviceId: unknown,
+  ): { ok: true; deviceId: string } | { ok: false; response: Response } => {
+    const trimmed = typeof requestedDeviceId === 'string' ? requestedDeviceId.trim() : '';
+    if (auth.sessionDeviceId && trimmed && trimmed !== auth.sessionDeviceId) {
+      return {
+        ok: false,
+        response: respondJson(403, {
+          code: 'DEVICE_SESSION_MISMATCH',
+          message: 'Requested deviceId does not match the authenticated device session.',
+          retryable: false,
+          requestId,
+        }),
+      };
+    }
+    return { ok: true, deviceId: auth.sessionDeviceId || trimmed || callingDeviceId };
+  };
 
   // POST /api/e2ee/bootstrap
   if (pathname === '/api/e2ee/bootstrap' && method === 'POST') {
     const bodyRes = await parseBody();
     if (!bodyRes.ok) return bodyRes.response;
     const b = bodyRes.data;
-    const deviceId = typeof b.deviceId === 'string' && b.deviceId.trim() ? b.deviceId.trim() : callingDeviceId;
+    const bound = resolveBoundDeviceId(b.deviceId);
+    if (!bound.ok) return bound.response;
+    const deviceId = bound.deviceId;
     const res = await bootstrapE2eeAccount({
       db,
       user: auth.user,
@@ -451,7 +470,9 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
 
   // GET /api/e2ee/state
   if (pathname === '/api/e2ee/state' && method === 'GET') {
-    const deviceId = url.searchParams.get('deviceId')?.trim() || callingDeviceId;
+    const bound = resolveBoundDeviceId(url.searchParams.get('deviceId'));
+    if (!bound.ok) return bound.response;
+    const deviceId = bound.deviceId;
     const res = await getE2eeAccountState({ db, user: auth.user, deviceId });
     if (!res.ok) {
       return respondJson(res.status, { code: res.code, message: res.message, retryable: false, requestId });
@@ -464,7 +485,9 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
     const bodyRes = await parseBody();
     if (!bodyRes.ok) return bodyRes.response;
     const b = bodyRes.data;
-    const deviceId = typeof b.deviceId === 'string' && b.deviceId.trim() ? b.deviceId.trim() : callingDeviceId;
+    const bound = resolveBoundDeviceId(b.deviceId);
+    if (!bound.ok) return bound.response;
+    const deviceId = bound.deviceId;
     const res = await requestDeviceEnrollment({
       db,
       user: auth.user,
@@ -484,7 +507,9 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
     const bodyRes = await parseBody();
     if (!bodyRes.ok) return bodyRes.response;
     const b = bodyRes.data;
-    const approverDeviceId = typeof b.approverDeviceId === 'string' && b.approverDeviceId.trim() ? b.approverDeviceId.trim() : callingDeviceId;
+    const bound = resolveBoundDeviceId(b.approverDeviceId);
+    if (!bound.ok) return bound.response;
+    const approverDeviceId = bound.deviceId;
     const res = await approveDeviceEnrollment({
       db,
       user: auth.user,
@@ -502,7 +527,9 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
 
   // GET /api/e2ee/recovery-blob
   if (pathname === '/api/e2ee/recovery-blob' && method === 'GET') {
-    const deviceId = url.searchParams.get('deviceId')?.trim() || callingDeviceId;
+    const bound = resolveBoundDeviceId(url.searchParams.get('deviceId'));
+    if (!bound.ok) return bound.response;
+    const deviceId = bound.deviceId;
     const res = await getE2eeRecoveryBlob({ db, user: auth.user, deviceId });
     if (!res.ok) {
       return respondJson(res.status, { code: res.code, message: res.message, retryable: false, requestId });
@@ -517,7 +544,9 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
     const bodyRes = await parseBody();
     if (!bodyRes.ok) return bodyRes.response;
     const b = bodyRes.data;
-    const deviceId = typeof b.deviceId === 'string' && b.deviceId.trim() ? b.deviceId.trim() : callingDeviceId;
+    const bound = resolveBoundDeviceId(b.deviceId);
+    if (!bound.ok) return bound.response;
+    const deviceId = bound.deviceId;
     const res = await recoverDeviceWithKeyProof({
       db,
       user: auth.user,
@@ -539,7 +568,9 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
     const bodyRes = await parseBody();
     if (!bodyRes.ok) return bodyRes.response;
     const b = bodyRes.data;
-    const actorDeviceId = typeof b.actorDeviceId === 'string' && b.actorDeviceId.trim() ? b.actorDeviceId.trim() : callingDeviceId;
+    const bound = resolveBoundDeviceId(b.actorDeviceId);
+    if (!bound.ok) return bound.response;
+    const actorDeviceId = bound.deviceId;
     const res = await rotateAccountE2eeKeys({
       db,
       user: auth.user,
@@ -634,11 +665,27 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
         requestId,
       });
     }
+    const boundPushDevice = resolveBoundDeviceId(batch.deviceId);
+    if (!boundPushDevice.ok) {
+      const revokedRow = await db
+        .prepare('SELECT revoked_at_ms FROM devices WHERE user_id = ? AND device_id = ? LIMIT 1')
+        .bind(auth.user.userId, batch.deviceId.trim())
+        .first<{ revoked_at_ms: number | null }>();
+      if (revokedRow && revokedRow.revoked_at_ms !== null && revokedRow.revoked_at_ms !== undefined) {
+        return respondJson(403, {
+          code: 'DEVICE_REVOKED',
+          message: 'This device has been revoked and can no longer synchronize.',
+          retryable: false,
+          requestId,
+        });
+      }
+      return boundPushDevice.response;
+    }
     const pushRes = await handleSyncPush({
       db,
       syncCoordinator: env.USER_SYNC_COORDINATOR,
       user: auth.user,
-      batch,
+      batch: { ...batch, deviceId: boundPushDevice.deviceId },
       nowMs,
     });
     if (!pushRes.ok) {
@@ -672,7 +719,27 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
         requestId,
       });
     }
-    const deviceId = url.searchParams.get('deviceId')?.trim() || auth.sessionDeviceId || '';
+    const rawPullDeviceId = url.searchParams.get('deviceId');
+    const boundPullDevice = resolveBoundDeviceId(rawPullDeviceId);
+    if (!boundPullDevice.ok) {
+      const trimmedPull = rawPullDeviceId?.trim() ?? '';
+      const revokedRow = trimmedPull
+        ? await db
+            .prepare('SELECT revoked_at_ms FROM devices WHERE user_id = ? AND device_id = ? LIMIT 1')
+            .bind(auth.user.userId, trimmedPull)
+            .first<{ revoked_at_ms: number | null }>()
+        : null;
+      if (revokedRow && revokedRow.revoked_at_ms !== null && revokedRow.revoked_at_ms !== undefined) {
+        return respondJson(403, {
+          code: 'DEVICE_REVOKED',
+          message: 'This device has been revoked and can no longer synchronize.',
+          retryable: false,
+          requestId,
+        });
+      }
+      return boundPullDevice.response;
+    }
+    const deviceId = boundPullDevice.deviceId;
     const syncEpoch = Number(url.searchParams.get('syncEpoch') ?? auth.user.syncEpoch);
     const afterServerSeq = Number(url.searchParams.get('afterServerSeq') ?? 0);
     const snapshotHighWatermarkParam = url.searchParams.get('snapshotHighWatermarkSeq');

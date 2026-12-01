@@ -94,6 +94,8 @@ export class MeridianDatabase extends Dexie {
   syncCursorState!: Table<DurableSyncCursorRecord, string>;
   syncDevices!: Table<DurableDeviceIdentityRecord, string>;
   syncLocks!: Table<SyncCrossTabLease, string>;
+  // Cross-Device E2EE non-extractable device CryptoKey pairs (Schema v7; unused/empty for Free Local-First users)
+  e2eeDeviceKeys!: Table<import('../../application/ports').PersistedDeviceKeyPairRecord, string>;
 
   constructor() {
     super(APP_CONFIG.dbName);
@@ -260,6 +262,12 @@ export class MeridianDatabase extends Dexie {
       syncCursorState: 'id',
       syncDevices: 'deviceId',
       syncLocks: 'id, expiresAtMs',
+    });
+
+    // Schema v7: Non-destructive addition of E2EE device keypair store (non-extractable CryptoKey pairs).
+    // Remains completely empty for Free Local-First users; never stores Recovery Keys or plaintext AMKs.
+    this.version(7).stores({
+      e2eeDeviceKeys: 'deviceId, accountIdHash',
     });
   }
 }

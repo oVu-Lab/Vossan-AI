@@ -84,3 +84,16 @@ Because D1 and `UserSyncCoordinatorDO` do not share one atomic distributed trans
 4. Hard-delete D1 sync records, tombstones, `cloud_api_keys` ciphertext, and `applied_mutations` idempotency rows; execute `UserSyncCoordinatorDO.storage.deleteAll()`.
 5. Transition account to `status = 'deleted'` and return a verifiable `AccountDeletionReceipt` (including backup purge schedule, e.g., <= 30 days for point-in-time D1 recovery snapshots).
 6. Any offline device that reconnects later receives `ACCOUNT_DELETED`, discards its outbox, wipes synced local state, and **cannot** recreate the deleted account.
+
+---
+
+## 4. Transactional Email Delivery Configuration (Operator-Only Boundary)
+
+Window 3 defines `EmailDeliveryProviderPort` (`src/server/cloudflare/authService.ts`) for email verification (`/api/auth/verify-email/request`, `/api/auth/verify-email/confirm`) and password recovery (`/api/auth/recovery/request`, `/api/auth/recovery/confirm`).
+
+- **Default State**: `emailProvider` is unconfigured (`configured: false`). Requests return `503 EMAIL_DELIVERY_NOT_CONFIGURED` so the UI honestly displays an unavailable state without fabricating delivery.
+- **Operator Setup (When Ready)**:
+  1. Implement `EmailDeliveryProviderPort` server-side in the Cloudflare Worker (`sendVerificationEmail` and `sendPasswordRecoveryEmail`) targeting a transactional email provider (e.g., Resend, Postmark, SES, or MailChannels).
+  2. Configure provider API credentials exclusively as Cloudflare Worker secrets (`wrangler secret put ... --config wrangler.worker.jsonc --env production`) — **never** expose email provider credentials in `VITE_*` browser variables or client bundles.
+  3. Inject the configured `emailProvider` into `handlePremiumApiRoute` / Worker request context.
+  4. Verify SPF/DKIM/DMARC records for the sending domain before enabling in Production.

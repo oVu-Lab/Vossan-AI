@@ -395,3 +395,115 @@ export function parseRecoveryKeyToBytes(formatted: string): Uint8Array {
   }
   return bytes;
 }
+
+/* -------------------------------------------------------------------------- */
+/* Short Authentication String (SAS) & Sensitive Sync Prerequisite Gate       */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Derives a human-verifiable Short Authentication String (SAS) from a hex SHA-256
+ * public key fingerprint for out-of-band new device verification.
+ * Uses the first 24 hex characters formatted as six 4-char uppercase groups (96 bits).
+ */
+export function formatShortAuthString(publicKeyFingerprint: string): string {
+  const cleaned = publicKeyFingerprint.trim().replace(/[^a-fA-F0-9]/g, '').toUpperCase();
+  if (cleaned.length < 24) {
+    return cleaned || 'UNAVAILABLE';
+  }
+  const prefix = cleaned.slice(0, 24);
+  const groups: string[] = [];
+  for (let i = 0; i < prefix.length; i += 4) {
+    groups.push(prefix.slice(i, i + 4));
+  }
+  return groups.join(' · ');
+}
+
+export type SensitiveSyncPrerequisiteId =
+  | 'web_crypto_supported'
+  | 'device_keypair_persisted'
+  | 'account_e2ee_initialized'
+  | 'recovery_key_enrolled'
+  | 'device_authorized'
+  | 'key_version_available'
+  | 'rotation_not_required';
+
+export interface SensitiveSyncReadinessInput {
+  readonly webCryptoSupported: boolean;
+  readonly deviceKeypairPersisted: boolean;
+  readonly accountInitialized: boolean;
+  readonly hasRecoveryBlob: boolean;
+  readonly deviceStatus: E2eeDeviceEnrollmentStatus | 'unregistered';
+  readonly currentKeyVersion: number;
+  readonly hasCurrentKeyVersionUnlocked: boolean;
+  readonly rotationRequired: boolean;
+}
+
+export interface SensitiveSyncReadinessResult {
+  readonly ready: boolean;
+  readonly missingPrerequisites: readonly SensitiveSyncPrerequisiteId[];
+  readonly userSummary: string;
+}
+
+/**
+ * Evaluates all required cryptographic and authorization prerequisites before
+ * enabling cross-device sensitive sync (`reflection`, `coach_conversation`).
+ * Never weakens Window 3 gates: every single prerequisite must hold.
+ */
+export function evaluateSensitiveSyncReadiness(
+  input: SensitiveSyncReadinessInput,
+): SensitiveSyncReadinessResult {
+  const missing: SensitiveSyncPrerequisiteId[] = [];
+
+  if (!input.webCryptoSupported) {
+    missing.push('web_crypto_supported');
+  }
+  if (!input.deviceKeypairPersisted) {
+    missing.push('device_keypair_persisted');
+  }
+  if (!input.accountInitialized || input.currentKeyVersion < 1) {
+    missing.push('account_e2ee_initialized');
+  }
+  if (!input.hasRecoveryBlob) {
+    missing.push('recovery_key_enrolled');
+  }
+  if (input.deviceStatus !== 'authorized') {
+    missing.push('device_authorized');
+  }
+  if (!input.hasCurrentKeyVersionUnlocked) {
+    missing.push('key_version_available');
+  }
+  if (input.rotationRequired) {
+    missing.push('rotation_not_required');
+  }
+
+  if (missing.length === 0) {
+    return {
+      ready: true,
+      missingPrerequisites: [],
+      userSummary: 'End-to-end encryption is active on this device. You can opt in to sync private reflections and AI Coach history.',
+    };
+  }
+
+  let userSummary = 'Set up end-to-end encryption to sync private reflections and AI Coach history.';
+  if (!input.webCryptoSupported) {
+    userSummary = 'This browser environment does not support the encryption features required for private sync.';
+  } else if (input.rotationRequired) {
+    userSummary = 'A device was recently revoked. Rotate your encryption key before syncing private reflections or AI Coach history.';
+  } else if (input.deviceStatus === 'revoked') {
+    userSummary = 'This device has been revoked and cannot sync private encrypted data.';
+  } else if (input.accountInitialized && input.deviceStatus === 'pending_approval') {
+    userSummary = 'Waiting for approval from an already authorized device, or restore access using your Recovery Key.';
+  } else if (input.accountInitialized && input.deviceStatus !== 'authorized') {
+    userSummary = 'Approve this device from an existing device or enter your Recovery Key to unlock private encrypted sync.';
+  } else if (!input.accountInitialized) {
+    userSummary = 'Create your encrypted sync key and save your Recovery Key to unlock private reflections and AI Coach sync.';
+  } else if (!input.deviceKeypairPersisted || !input.hasCurrentKeyVersionUnlocked) {
+    userSummary = 'This device does not currently have the latest encryption key unlocked. Restore with your Recovery Key or request approval.';
+  }
+
+  return {
+    ready: false,
+    missingPrerequisites: missing,
+    userSummary,
+  };
+}

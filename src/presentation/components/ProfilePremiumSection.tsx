@@ -5,24 +5,22 @@ import {
   Cloud,
   CloudOff,
   CreditCard,
-  Download,
-  Laptop,
-  Lock,
+  KeyRound,
   LogOut,
   RefreshCw,
-  Shield,
   Sparkles,
-  Trash2,
   UserPlus,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { usePremium } from '../context/PremiumContext';
 import { ChamferPanel } from '../design-system/hud';
-import { Button, Dialog, Input, SectionHeader, SegmentedTabs } from '../design-system/primitives';
+import { Button, Input, SectionHeader, SegmentedTabs } from '../design-system/primitives';
 import { playInterfaceSound } from '../design-system/sound';
+import { AccountSecurityPanel } from './AccountSecurityPanel';
+import { E2eeSyncPanel } from './E2eeSyncPanel';
 
 export const ProfilePremiumSection: React.FC = () => {
-  const { data, pushToast } = useApp();
+  const { data } = useApp();
   const {
     localState,
     experience,
@@ -31,8 +29,6 @@ export const ProfilePremiumSection: React.FC = () => {
     authLoading,
     authError,
     modeBusy,
-    devices,
-    devicesLoading,
     syncing,
     syncError,
     syncUiStatus,
@@ -41,19 +37,20 @@ export const ProfilePremiumSection: React.FC = () => {
     xpConflicts,
     adClassification,
     adChecking,
+    passwordRecoveryState,
+    passwordRecoveryMessage,
     setPremiumModeEnabled,
     updateSyncConsents,
     recheckAds,
     registerAccount,
     loginAccount,
     logoutAccount,
-    refreshDevices,
-    revokeDevice,
+    requestPasswordRecovery,
+    confirmPasswordRecovery,
+    resetPasswordRecoveryState,
     runSyncNow,
     resolveConflict,
     acknowledgeXpConflict,
-    exportCloudAccount,
-    deleteCloudAccount,
   } = usePremium();
 
   const [authTab, setAuthTab] = useState<'login' | 'register'>('register');
@@ -62,10 +59,12 @@ export const ProfilePremiumSection: React.FC = () => {
   const [handle, setHandle] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
 
-  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
-  const [deleteConfirmText, setDeleteConfirmText] = useState('');
-  const [deletingAccount, setDeletingAccount] = useState(false);
-  const [exportingCloud, setExportingCloud] = useState(false);
+  // Password recovery entry point (on Sign In tab)
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [recoveryEmail, setRecoveryEmail] = useState('');
+  const [recoveryToken, setRecoveryToken] = useState('');
+  const [recoveryNewPassword, setRecoveryNewPassword] = useState('');
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,46 +86,32 @@ export const ProfilePremiumSection: React.FC = () => {
     }
   };
 
-  const handleExportCloud = async () => {
-    setExportingCloud(true);
+  const handleRequestPasswordRecovery = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!recoveryEmail.trim()) return;
+    setRecoveryBusy(true);
     try {
-      const payload = await exportCloudAccount();
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `vossan-account-${payload.account.handle}.json`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-      pushToast({ title: 'Cloud account backup downloaded', tone: 'success' });
-    } catch (err) {
-      pushToast({
-        title: 'Cloud export failed',
-        description: err instanceof Error ? err.message : 'Please try again.',
-        tone: 'error',
-      });
+      await requestPasswordRecovery(recoveryEmail.trim());
     } finally {
-      setExportingCloud(false);
+      setRecoveryBusy(false);
     }
   };
 
-  const handleDeleteCloudAccount = async () => {
-    if (deleteConfirmText.trim().toUpperCase() !== 'DELETE') return;
-    setDeletingAccount(true);
+  const handleConfirmPasswordRecovery = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!recoveryToken.trim() || recoveryNewPassword.length < 8) return;
+    setRecoveryBusy(true);
     try {
-      await deleteCloudAccount();
-      setConfirmDeleteOpen(false);
-      setDeleteConfirmText('');
-    } catch (err) {
-      pushToast({
-        title: 'Account deletion failed',
-        description: err instanceof Error ? err.message : 'Please try again.',
-        tone: 'error',
+      await confirmPasswordRecovery({
+        token: recoveryToken.trim(),
+        newPassword: recoveryNewPassword,
       });
+      setRecoveryToken('');
+      setRecoveryNewPassword('');
+    } catch {
+      // Safe message shown via passwordRecoveryMessage
     } finally {
-      setDeletingAccount(false);
+      setRecoveryBusy(false);
     }
   };
 
@@ -142,6 +127,13 @@ export const ProfilePremiumSection: React.FC = () => {
   };
 
   const unacknowledgedXpConflicts = xpConflicts.filter((c) => !c.acknowledged);
+  const isPaidPremium = Boolean(entitlement?.hasPremiumEntitlement ?? account?.hasPremiumEntitlement);
+
+  const tierBadgeLabel = !localState.premiumModeEnabled
+    ? 'Free Mode · Local-First'
+    : isPaidPremium
+      ? 'Paid Premium · Ad-Free'
+      : 'Premium Mode · Free Preview';
 
   return (
     <div className="space-y-4" data-testid="profile-premium-section">
@@ -162,12 +154,14 @@ export const ProfilePremiumSection: React.FC = () => {
                     : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-[var(--ink-muted)]'
                 }`}
               >
-                {localState.premiumModeEnabled ? 'Premium Mode · Free Preview' : 'Free Mode · Local-First'}
+                {tierBadgeLabel}
               </span>
             </div>
             <p className="text-sm text-[var(--ink-secondary)] leading-relaxed max-w-2xl">
               {localState.premiumModeEnabled
-                ? 'Multi-Device Sync, Leaderboard, and Community are unlocked free during the preview period. Cloud sync stays off until you explicitly turn it on.'
+                ? isPaidPremium
+                  ? 'Paid Premium is active with an ad-free experience. Multi-Device Sync remains under your explicit control.'
+                  : 'Multi-Device Sync, Leaderboard, and Community are unlocked free during the preview period. Cloud sync stays off until you explicitly turn it on.'
                 : 'Vossan AI is running privately on this device with zero cloud sync and zero ads. Turn on Premium Mode anytime for free during the preview period.'}
             </p>
           </div>
@@ -203,22 +197,22 @@ export const ProfilePremiumSection: React.FC = () => {
               <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
                 No payment is required and no payment details are collected during the preview period. Current plan status:{' '}
                 <strong className="text-[var(--ink-primary)]">
-                  {entitlement?.hasPremiumEntitlement ? 'Active Paid Subscription' : 'Free Preview (No Paid Plan)'}
+                  {isPaidPremium ? 'Active Paid Subscription' : 'Free Preview (No Paid Plan)'}
                 </strong>
                 .
               </p>
             </div>
           </div>
           <span className="font-mono text-[10px] uppercase tracking-[0.12em] px-2.5 py-1 chamfer-xs border border-[var(--border-subtle)] text-[var(--ink-muted)] whitespace-nowrap self-start sm:self-center">
-            Paid Plans Coming Later
+            {isPaidPremium ? 'Ad-Free Active' : 'Paid Plans Coming Later'}
           </span>
         </div>
       </ChamferPanel>
 
-      {/* 2. Premium Account, Multi-Device Sync, Devices, Conflicts & Privacy (when Premium Mode is enabled) */}
+      {/* 2. Premium Account, Multi-Device Sync, E2EE, Devices, Sessions, Conflicts & Privacy */}
       {localState.premiumModeEnabled && (
         <div className="space-y-4">
-          {/* Account Authentication Card */}
+          {/* Account Overview / Authentication Card */}
           <ChamferPanel chamfer="lg" className="p-6 space-y-4">
             <SectionHeader
               title="Vossan AI Account"
@@ -226,7 +220,10 @@ export const ProfilePremiumSection: React.FC = () => {
             />
 
             {authError && (
-              <div className="chamfer-xs border border-[var(--state-danger)]/60 bg-[var(--surface-canvas)] px-3.5 py-2.5 text-xs text-[var(--state-danger)]">
+              <div
+                role="alert"
+                className="chamfer-xs border border-[var(--state-danger)]/60 bg-[var(--surface-canvas)] px-3.5 py-2.5 text-xs text-[var(--state-danger)]"
+              >
                 {authError}
               </div>
             )}
@@ -234,12 +231,14 @@ export const ProfilePremiumSection: React.FC = () => {
             {account ? (
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-4">
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <CheckCircle2 className="w-4 h-4 text-[var(--state-success)]" />
                     <span className="text-sm font-semibold text-[var(--ink-primary)]">{account.displayName}</span>
                     <span className="font-mono text-xs text-[var(--accent-primary)]">@{account.handle}</span>
                   </div>
-                  <p className="text-xs text-[var(--ink-secondary)]">{account.email}</p>
+                  <p className="text-xs text-[var(--ink-secondary)]">
+                    {account.email} · Joined {new Date(account.createdAtIso).toLocaleDateString()}
+                  </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button variant="secondary" size="sm" onClick={() => void logoutAccount()} disabled={authLoading}>
@@ -247,6 +246,89 @@ export const ProfilePremiumSection: React.FC = () => {
                     Sign Out
                   </Button>
                 </div>
+              </div>
+            ) : recoveryMode ? (
+              <div className="space-y-4" data-testid="password-recovery-panel">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <KeyRound className="w-4 h-4 text-[var(--accent-primary)]" />
+                    <p className="text-sm font-semibold text-[var(--ink-primary)]">Reset Your Password</p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setRecoveryMode(false);
+                      resetPasswordRecoveryState();
+                    }}
+                  >
+                    Back to Sign In
+                  </Button>
+                </div>
+
+                {passwordRecoveryMessage && (
+                  <div
+                    role="status"
+                    data-testid="password-recovery-status"
+                    className={`chamfer-xs border px-3.5 py-2.5 text-xs ${
+                      passwordRecoveryState === 'unavailable'
+                        ? 'border-[var(--state-warning)]/60 text-[var(--state-warning)]'
+                        : passwordRecoveryState === 'verified'
+                          ? 'border-[var(--state-success)]/60 text-[var(--state-success)]'
+                          : 'border-[var(--border-subtle)] text-[var(--ink-secondary)]'
+                    } bg-[var(--surface-canvas)]`}
+                  >
+                    {passwordRecoveryMessage}
+                  </div>
+                )}
+
+                {passwordRecoveryState !== 'recovery_requested' ? (
+                  <form onSubmit={handleRequestPasswordRecovery} className="flex flex-col sm:flex-row gap-3">
+                    <div className="flex-1">
+                      <Input
+                        label="Account Email"
+                        type="email"
+                        required
+                        value={recoveryEmail}
+                        onChange={(e) => setRecoveryEmail(e.target.value)}
+                        placeholder="you@example.com"
+                      />
+                    </div>
+                    <div className="self-end">
+                      <Button
+                        type="submit"
+                        disabled={recoveryBusy || !recoveryEmail.trim()}
+                        data-testid="request-password-recovery-button"
+                      >
+                        {recoveryBusy ? 'Requesting...' : 'Send Recovery Email'}
+                      </Button>
+                    </div>
+                  </form>
+                ) : (
+                  <form onSubmit={handleConfirmPasswordRecovery} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <Input
+                      label="Recovery Code"
+                      required
+                      value={recoveryToken}
+                      onChange={(e) => setRecoveryToken(e.target.value)}
+                      placeholder="Paste code from email"
+                    />
+                    <Input
+                      label="New Password (8+ characters)"
+                      type="password"
+                      required
+                      minLength={8}
+                      value={recoveryNewPassword}
+                      onChange={(e) => setRecoveryNewPassword(e.target.value)}
+                      placeholder="••••••••"
+                    />
+                    <div className="sm:col-span-2 flex justify-end">
+                      <Button type="submit" disabled={recoveryBusy}>
+                        {recoveryBusy ? 'Updating...' : 'Update Password'}
+                      </Button>
+                    </div>
+                  </form>
+                )}
               </div>
             ) : (
               <div className="space-y-4">
@@ -290,16 +372,31 @@ export const ProfilePremiumSection: React.FC = () => {
                       maxLength={28}
                     />
                   )}
-                  <div className="sm:col-span-2 flex items-center justify-between gap-3 pt-1">
-                    {formError ? (
-                      <span className="text-xs text-[var(--state-danger)]" role="alert">
-                        {formError}
-                      </span>
-                    ) : (
-                      <span className="text-xs text-[var(--ink-muted)]">
-                        Your data stays stored locally on your device even when signed in.
-                      </span>
-                    )}
+                  <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <div className="flex flex-col gap-1">
+                      {formError ? (
+                        <span className="text-xs text-[var(--state-danger)]" role="alert">
+                          {formError}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-[var(--ink-muted)]">
+                          Your data stays stored locally on your device even when signed in.
+                        </span>
+                      )}
+                      {authTab === 'login' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRecoveryEmail(email);
+                            setRecoveryMode(true);
+                          }}
+                          data-testid="forgot-password-button"
+                          className="text-xs text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline text-left cursor-pointer w-fit"
+                        >
+                          Forgot password?
+                        </button>
+                      )}
+                    </div>
                     <Button type="submit" disabled={authLoading}>
                       <UserPlus className="w-4 h-4" />
                       {authLoading ? 'Working...' : authTab === 'register' ? 'Create Account' : 'Sign In'}
@@ -310,7 +407,7 @@ export const ProfilePremiumSection: React.FC = () => {
             )}
           </ChamferPanel>
 
-          {/* Multi-Device Sync & Separate Sensitive Consent Controls */}
+          {/* Multi-Device Sync Status & Core Sync Toggle */}
           <ChamferPanel chamfer="lg" className="p-6 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start gap-2.5">
@@ -344,76 +441,37 @@ export const ProfilePremiumSection: React.FC = () => {
                 data-testid="sync-now-button"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
-                {syncing ? 'Syncing...' : 'Sync Now'}
+                {syncing ? 'Syncing...' : syncUiStatus.requiresAction ? 'Resume Sync' : 'Sync Now'}
               </Button>
             </div>
 
             {syncError && (
-              <div className="chamfer-xs border border-[var(--state-danger)]/60 bg-[var(--surface-canvas)] px-3.5 py-2.5 text-xs text-[var(--state-danger)]">
+              <div
+                role="alert"
+                className="chamfer-xs border border-[var(--state-danger)]/60 bg-[var(--surface-canvas)] px-3.5 py-2.5 text-xs text-[var(--state-danger)]"
+              >
                 {syncError}
               </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <label className="flex items-start justify-between gap-3 p-3.5 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] cursor-pointer">
-                <div>
-                  <p className="text-sm font-medium text-[var(--ink-primary)]">Automatic Multi-Device Sync</p>
-                  <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-                    Keeps your goals, milestones, habits, tasks, calendar, preferences, focus settings, and XP progress synced automatically.
-                  </p>
-                </div>
-                <input
-                  type="checkbox"
-                  data-testid="toggle-multidevice-sync"
-                  disabled={!account}
-                  checked={localState.multiDeviceSyncEnabled}
-                  onChange={(e) => updateSyncConsents({ multiDeviceSyncEnabled: e.target.checked })}
-                  className="w-4 h-4 mt-1 accent-[var(--accent-primary)] cursor-pointer"
-                />
-              </label>
+            <label className="flex items-start justify-between gap-3 p-3.5 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] cursor-pointer">
+              <div>
+                <p className="text-sm font-medium text-[var(--ink-primary)]">Automatic Multi-Device Sync</p>
+                <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
+                  Keeps your goals, milestones, habits, tasks, calendar, preferences, focus settings, and XP progress synced automatically.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                data-testid="toggle-multidevice-sync"
+                disabled={!account}
+                checked={localState.multiDeviceSyncEnabled}
+                onChange={(e) => updateSyncConsents({ multiDeviceSyncEnabled: e.target.checked })}
+                className="w-4 h-4 mt-1 accent-[var(--accent-primary)] cursor-pointer"
+              />
+            </label>
 
-              <label className="flex items-start justify-between gap-3 p-3.5 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] opacity-75 cursor-not-allowed">
-                <div>
-                  <p className="text-sm font-medium text-[var(--ink-primary)] flex items-center gap-1.5">
-                    <Lock className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                    Sync Reflections (Private · Encrypted)
-                  </p>
-                  <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-                    Off by default. Stays strictly on this device until cross-device encryption key setup is available.
-                  </p>
-                </div>
-                <input
-                  type="checkbox"
-                  data-testid="toggle-reflection-sync"
-                  disabled
-                  checked={false}
-                  onChange={() => {}}
-                  className="w-4 h-4 mt-1 accent-[var(--accent-primary)] cursor-not-allowed"
-                />
-              </label>
-
-              <label className="flex items-start justify-between gap-3 p-3.5 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] opacity-75 cursor-not-allowed">
-                <div>
-                  <p className="text-sm font-medium text-[var(--ink-primary)] flex items-center gap-1.5">
-                    <Lock className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                    Sync AI Coach History (Private · Encrypted)
-                  </p>
-                  <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-                    Off by default. Stays strictly on this device until cross-device encryption key setup is available.
-                  </p>
-                </div>
-                <input
-                  type="checkbox"
-                  data-testid="toggle-coach-sync"
-                  disabled
-                  checked={false}
-                  onChange={() => {}}
-                  className="w-4 h-4 mt-1 accent-[var(--accent-primary)] cursor-not-allowed"
-                />
-              </label>
-            </div>
-
-            {adClassification?.isAdBlockerDetected && (
+            {adClassification?.isAdBlockerDetected && !isPaidPremium && (
               <div className="flex items-center justify-between gap-3 pt-2 border-t border-[var(--border-subtle)] text-xs text-[var(--state-warning)]">
                 <span>An ad blocker was detected. Allow ads on Vossan AI to unlock Leaderboard and Community.</span>
                 <Button size="sm" variant="secondary" onClick={() => void recheckAds()} disabled={adChecking}>
@@ -422,6 +480,9 @@ export const ProfilePremiumSection: React.FC = () => {
               </div>
             )}
           </ChamferPanel>
+
+          {/* End-to-End Encrypted Private Sync (Enrollment, Device Approval, Recovery, Rotation & Sensitive Gate) */}
+          <E2eeSyncPanel />
 
           {/* Manual Conflict Resolution UI */}
           {conflicts.length > 0 && (
@@ -518,116 +579,11 @@ export const ProfilePremiumSection: React.FC = () => {
               </div>
             </ChamferPanel>
           )}
-
-          {/* Registered Device Management */}
-          {account && (
-            <ChamferPanel chamfer="md" className="p-6 space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Laptop className="w-4 h-4 text-[var(--accent-primary)]" />
-                  <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
-                    Signed-In Devices ({devices.length})
-                  </h3>
-                </div>
-                <Button size="sm" variant="ghost" onClick={() => void refreshDevices()} disabled={devicesLoading}>
-                  Refresh
-                </Button>
-              </div>
-              {devices.length === 0 ? (
-                <p className="text-xs text-[var(--ink-muted)]">No devices connected yet.</p>
-              ) : (
-                <div className="space-y-2">
-                  {devices.map((d) => (
-                    <div
-                      key={d.deviceId}
-                      data-testid={`device-row-${d.deviceId}`}
-                      className="p-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
-                    >
-                      <div>
-                        <p className="font-medium text-[var(--ink-primary)]">
-                          {d.label}{' '}
-                          {d.isCurrentDevice && (
-                            <span className="font-mono text-[10px] uppercase text-[var(--accent-primary)] ml-1">
-                              (This device)
-                            </span>
-                          )}
-                          {d.revokedAtIso && (
-                            <span className="font-mono text-[10px] uppercase text-[var(--state-danger)] ml-1">
-                              (Revoked)
-                            </span>
-                          )}
-                        </p>
-                        <p className="text-[var(--ink-muted)] text-[11px]">
-                          Last synced: {d.lastSyncAtIso ? new Date(d.lastSyncAtIso).toLocaleString() : 'Not yet synced'}
-                        </p>
-                      </div>
-                      {!d.revokedAtIso && (
-                        <Button size="sm" variant="danger" onClick={() => void revokeDevice(d.deviceId)}>
-                          Revoke Access
-                        </Button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </ChamferPanel>
-          )}
         </div>
       )}
 
-      {/* 3. Always-Accessible Cloud Account Export & Deletion */}
-      {account && (
-        <ChamferPanel chamfer="md" className="p-6 space-y-3 border-l-2 border-l-[var(--state-danger)]">
-          <div className="flex items-center gap-2">
-            <Shield className="w-4 h-4 text-[var(--accent-primary)]" />
-            <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
-              Account Data &amp; Deletion
-            </h3>
-          </div>
-          <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-            Download a copy of your cloud account data or permanently delete your cloud account. Deleting your cloud account signs out all devices and clears cloud records while keeping your local device data intact.
-          </p>
-          <div className="flex flex-wrap gap-3 pt-1">
-            <Button size="sm" variant="secondary" onClick={() => void handleExportCloud()} disabled={exportingCloud}>
-              <Download className="w-3.5 h-3.5" />
-              {exportingCloud ? 'Exporting...' : 'Export Cloud Data (.json)'}
-            </Button>
-            <Button size="sm" variant="danger" onClick={() => setConfirmDeleteOpen(true)}>
-              <Trash2 className="w-3.5 h-3.5" />
-              Delete Cloud Account
-            </Button>
-          </div>
-        </ChamferPanel>
-      )}
-
-      <Dialog
-        open={confirmDeleteOpen}
-        onClose={() => setConfirmDeleteOpen(false)}
-        title="Delete Vossan AI Cloud Account?"
-        description="This signs out all devices and permanently deletes your synced cloud records, leaderboard entries, and community posts/comments. Local data on this device will not be deleted."
-        maxWidthClass="max-w-md"
-      >
-        <div className="space-y-4">
-          <Input
-            label="Type DELETE to confirm"
-            value={deleteConfirmText}
-            onChange={(e) => setDeleteConfirmText(e.target.value)}
-            placeholder="DELETE"
-          />
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setConfirmDeleteOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              disabled={deleteConfirmText.trim().toUpperCase() !== 'DELETE' || deletingAccount}
-              onClick={() => void handleDeleteCloudAccount()}
-            >
-              {deletingAccount ? 'Deleting...' : 'Delete Cloud Account'}
-            </Button>
-          </div>
-        </div>
-      </Dialog>
+      {/* 3. Always-Accessible Account Security, Email Verification, Devices, Sessions, Export & Deletion */}
+      <AccountSecurityPanel />
     </div>
   );
 };

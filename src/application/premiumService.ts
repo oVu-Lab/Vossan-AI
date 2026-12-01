@@ -1,6 +1,7 @@
 import type {
   AccountDeletionResponse,
   AuthenticatedAccount,
+  AuthenticatedSessionInfo,
   CloudAccountExportPayload,
   CommunityCommentRecord,
   CommunityFeedResponse,
@@ -9,6 +10,7 @@ import type {
   CommunityPostRecord,
   CommunityReportReason,
   DevicePlatform,
+  DeviceRevokeResponse,
   LeaderboardPageResponse,
   LeaderboardPeriod,
   LocalSyncConflictEntry,
@@ -178,6 +180,7 @@ export class PremiumService implements PremiumServicePort {
   private readonly store: PremiumPreferencesStorePort;
   private readonly syncEngine: MultiDeviceSyncEngine;
   private readonly crossDeviceE2eeKeySharingReady: boolean;
+  private readonly isSensitiveSyncReadyFn?: () => boolean;
 
   constructor(deps: {
     repository: MeridianRepository;
@@ -185,12 +188,15 @@ export class PremiumService implements PremiumServicePort {
     store: PremiumPreferencesStorePort;
     syncStorage?: SyncStoragePort;
     now?: () => number;
-    /** Window 3 owns cross-device E2EE key sharing; defaults to false in Window 2 */
+    /** Defaults to false until all E2EE enrollment & authorization prerequisites are verified */
     crossDeviceE2eeKeySharingReady?: boolean;
+    /** Dynamic prerequisite gate wired to E2eeClientService in Window 4 */
+    isSensitiveSyncReady?: () => boolean;
   }) {
     this.backend = deps.backend;
     this.store = deps.store;
     this.crossDeviceE2eeKeySharingReady = deps.crossDeviceE2eeKeySharingReady === true;
+    this.isSensitiveSyncReadyFn = deps.isSensitiveSyncReady;
     this.syncEngine = new MultiDeviceSyncEngine({
       repository: deps.repository,
       backend: deps.backend,
@@ -198,7 +204,15 @@ export class PremiumService implements PremiumServicePort {
       syncStorage: deps.syncStorage ?? createFallbackSyncStorage(),
       now: deps.now,
       crossDeviceE2eeKeySharingReady: this.crossDeviceE2eeKeySharingReady,
+      isSensitiveSyncReady: this.isSensitiveSyncReadyFn,
     });
+  }
+
+  isSensitiveSyncReady(): boolean {
+    if (this.isSensitiveSyncReadyFn) {
+      return this.isSensitiveSyncReadyFn();
+    }
+    return this.crossDeviceE2eeKeySharingReady;
   }
 
   getLocalState(): PremiumLocalState {
@@ -229,7 +243,8 @@ export class PremiumService implements PremiumServicePort {
     syncReflections?: boolean;
     syncCoachHistory?: boolean;
   }): PremiumLocalState {
-    const sanitizedPatch = this.crossDeviceE2eeKeySharingReady
+    const sensitiveReady = this.isSensitiveSyncReady();
+    const sanitizedPatch = sensitiveReady
       ? patch
       : {
           ...patch,
@@ -340,10 +355,7 @@ export class PremiumService implements PremiumServicePort {
 
   async logoutAccount(): Promise<void> {
     await this.backend.logout();
-    this.store.saveState({
-      multiDeviceSyncEnabled: false,
-      updatedAtIso: new Date().toISOString(),
-    });
+    await this.syncEngine.clearSyncStateForSignOutOrDeletion();
   }
 
   async syncPublicProfileMetadata(patch: {
@@ -362,16 +374,57 @@ export class PremiumService implements PremiumServicePort {
     return this.backend.getEntitlements();
   }
 
+  async listSessions(): Promise<AuthenticatedSessionInfo[]> {
+    if (!this.backend.listSessions) return [];
+    return this.backend.listSessions();
+  }
+
+  async revokeAllOtherSessions(): Promise<{ revokedOtherSessions: number }> {
+    if (!this.backend.revokeAllOtherSessions) {
+      throw new Error('Session management is not available right now.');
+    }
+    return this.backend.revokeAllOtherSessions();
+  }
+
+  async requestEmailVerification(email: string): Promise<{ requested: boolean; expiresAtIso: string }> {
+    if (!this.backend.requestEmailVerification) {
+      throw new Error('Email verification is not available right now.');
+    }
+    return this.backend.requestEmailVerification(email);
+  }
+
+  async confirmEmailVerification(token: string): Promise<{ verified: boolean }> {
+    if (!this.backend.confirmEmailVerification) {
+      throw new Error('Email verification is not available right now.');
+    }
+    return this.backend.confirmEmailVerification(token);
+  }
+
+  async requestPasswordRecovery(email: string): Promise<{ requested: boolean; expiresAtIso: string }> {
+    if (!this.backend.requestPasswordRecovery) {
+      throw new Error('Password recovery is not available right now.');
+    }
+    return this.backend.requestPasswordRecovery(email);
+  }
+
+  async confirmPasswordRecovery(params: { token: string; newPassword: string }): Promise<{ passwordReset: boolean }> {
+    if (!this.backend.confirmPasswordRecovery) {
+      throw new Error('Password recovery is not available right now.');
+    }
+    return this.backend.confirmPasswordRecovery(params);
+  }
+
   async listDevices(): Promise<RegisteredDeviceInfo[]> {
     return this.backend.listDevices();
   }
 
-  async revokeDevice(deviceId: string): Promise<void> {
-    await this.backend.revokeDevice(deviceId);
+  async revokeDevice(deviceId: string): Promise<DeviceRevokeResponse | void> {
+    const res = await this.backend.revokeDevice(deviceId);
     const localState = this.store.loadState();
     if (localState.deviceId === deviceId) {
       await this.syncEngine.clearSyncStateForSignOutOrDeletion({ deviceRevoked: true });
     }
+    return res;
   }
 
   async exportCloudAccount(): Promise<CloudAccountExportPayload> {

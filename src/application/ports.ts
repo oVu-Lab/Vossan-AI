@@ -680,6 +680,135 @@ export interface SyncStoragePort {
   clearAllSyncData(): Promise<void>;
 }
 
+export interface PersistedDeviceKeyPairRecord {
+  readonly deviceId: string;
+  readonly accountIdHash: string;
+  readonly privateKey: CryptoKey;
+  readonly publicKey: CryptoKey;
+  readonly publicKeyJwk: import('../domain/e2eeContracts').E2eePublicKeyJwk;
+  readonly publicKeyFingerprint: string;
+  readonly createdAtIso: string;
+}
+
+export interface E2eeKeyStoragePort {
+  getDeviceKeyPair(deviceId: string): Promise<PersistedDeviceKeyPairRecord | null>;
+  saveDeviceKeyPair(record: PersistedDeviceKeyPairRecord): Promise<void>;
+  deleteDeviceKeyPair(deviceId: string): Promise<void>;
+  clearAllDeviceKeyPairs(): Promise<void>;
+}
+
+export interface E2eeKeyRingHandle {
+  readonly accountIdHash: string;
+  readonly currentKeyVersion: number;
+  readonly currentKeyId: string;
+  getAvailableKeyVersions(): number[];
+  deriveCurrentRecoveryVerifier(): Promise<{ recoveryVerifier: string; recoveryVerifierHash: string }>;
+  rotateToNextVersion(): Promise<{ keyVersion: number; keyId: string }>;
+  wrapForDevice(params: {
+    targetDeviceId: string;
+    targetPublicKeyJwk: import('../domain/e2eeContracts').E2eePublicKeyJwk;
+  }): Promise<import('../domain/e2eeContracts').DeviceWrappedKeyEnvelope>;
+  wrapForRecovery(params: {
+    recoveryKey: string;
+    iterations?: number;
+  }): Promise<import('../domain/e2eeContracts').RecoveryKeyBlob>;
+  encryptSensitivePayload(params: {
+    entityType: 'reflection' | 'coach_conversation';
+    entityId: string;
+    syncEpoch: number;
+    payload: Record<string, unknown>;
+  }): Promise<import('../domain/syncContracts').EncryptedSyncEnvelope>;
+  decryptSensitivePayload(
+    envelope: import('../domain/syncContracts').EncryptedSyncEnvelope,
+    expectedAad?: string,
+  ): Promise<Record<string, unknown>>;
+  wipe(): void;
+}
+
+export interface E2eeCryptoPort {
+  checkSupport(): Promise<import('../domain/e2eeContracts').E2eeBrowserCompatibilityReport>;
+  generateDeviceKeyPair(deviceId: string): Promise<{
+    deviceId: string;
+    privateKey: CryptoKey;
+    publicKey: CryptoKey;
+    publicKeyJwk: import('../domain/e2eeContracts').E2eePublicKeyJwk;
+    publicKeyFingerprint: string;
+  }>;
+  generateRecoveryKey(): string;
+  createInitialKeyRing(accountIdHash: string): Promise<E2eeKeyRingHandle>;
+  unwrapKeyRingForDevice(params: {
+    envelope: import('../domain/e2eeContracts').DeviceWrappedKeyEnvelope;
+    accountIdHash: string;
+    deviceId: string;
+    devicePrivateKey: CryptoKey;
+    expectedKeyVersion?: number;
+  }): Promise<E2eeKeyRingHandle>;
+  unwrapKeyRingFromRecovery(params: {
+    blob: import('../domain/e2eeContracts').RecoveryKeyBlob;
+    accountIdHash: string;
+    recoveryKey: string;
+    expectedKeyVersion?: number;
+  }): Promise<E2eeKeyRingHandle>;
+}
+
+export interface E2eeClientStatusSnapshot {
+  readonly loading: boolean;
+  readonly compatibility: import('../domain/e2eeContracts').E2eeBrowserCompatibilityReport | null;
+  readonly serverState: import('../domain/e2eeContracts').E2eeAccountStateResponse | null;
+  readonly localDeviceFingerprint: string | null;
+  readonly localDeviceSas: string | null;
+  readonly deviceKeypairPersisted: boolean;
+  readonly unlockedKeyVersions: readonly number[];
+  readonly readiness: import('../domain/e2eeContracts').SensitiveSyncReadinessResult;
+}
+
+export interface E2eeClientServicePort {
+  getStatus(): E2eeClientStatusSnapshot;
+  subscribe(listener: (status: E2eeClientStatusSnapshot) => void): () => void;
+  isSensitiveSyncReady(): boolean;
+  refreshState(
+    account: import('../domain/premiumContracts').AuthenticatedAccount,
+    deviceId: string,
+  ): Promise<E2eeClientStatusSnapshot>;
+  prepareInitialEnrollment(
+    account: import('../domain/premiumContracts').AuthenticatedAccount,
+    deviceId: string,
+  ): Promise<{ recoveryKey: string; deviceFingerprint: string; deviceSas: string }>;
+  completeInitialEnrollment(params: {
+    account: import('../domain/premiumContracts').AuthenticatedAccount;
+    deviceId: string;
+    recoveryKey: string;
+    userConfirmedSaved: boolean;
+  }): Promise<E2eeClientStatusSnapshot>;
+  requestDeviceEnrollment(
+    account: import('../domain/premiumContracts').AuthenticatedAccount,
+    deviceId: string,
+  ): Promise<{
+    device: import('../domain/e2eeContracts').E2eeDeviceRecord;
+    deviceSas: string;
+    status: E2eeClientStatusSnapshot;
+  }>;
+  approvePendingDevice(params: {
+    account: import('../domain/premiumContracts').AuthenticatedAccount;
+    approverDeviceId: string;
+    targetDevice: import('../domain/e2eeContracts').E2eeDeviceRecord;
+  }): Promise<E2eeClientStatusSnapshot>;
+  recoverWithRecoveryKey(params: {
+    account: import('../domain/premiumContracts').AuthenticatedAccount;
+    deviceId: string;
+    recoveryKey: string;
+  }): Promise<E2eeClientStatusSnapshot>;
+  prepareKeyRotationRecoveryKey(): string;
+  rotateAccountKeys(params: {
+    account: import('../domain/premiumContracts').AuthenticatedAccount;
+    actorDeviceId: string;
+    recoveryKey: string;
+    userConfirmedSaved: boolean;
+    rotationIdempotencyKey?: string;
+  }): Promise<E2eeClientStatusSnapshot>;
+  clearInMemoryState(options?: { deleteLocalDeviceKey?: boolean; deviceId?: string }): Promise<void>;
+}
+
 export interface PremiumPreferencesStorePort {
   loadState(): PremiumLocalState;
   saveState(patch: Partial<PremiumLocalState>): PremiumLocalState;
@@ -690,6 +819,10 @@ export interface PremiumPreferencesStorePort {
   saveConflicts(items: import('../domain/premiumContracts').LocalSyncConflictEntry[]): void;
   loadEntitySyncState(): Record<string, { version: number; hash: string }>;
   saveEntitySyncState(map: Record<string, { version: number; hash: string }>): void;
+  attachE2eeKeyRing?(ring: E2eeKeyRingHandle): void;
+  detachE2eeKeyRing?(): void;
+  hasActiveE2eeKeyRing?(accountIdHash?: string): boolean;
+  setRequireE2eeKeyRing?(required: boolean): void;
   encryptSensitivePayload(
     accountIdHash: string,
     entityType: 'reflection' | 'coach_conversation',
@@ -699,6 +832,7 @@ export interface PremiumPreferencesStorePort {
   ): Promise<import('../domain/syncContracts').EncryptedSyncEnvelope>;
   decryptSensitivePayload(
     envelope: import('../domain/syncContracts').EncryptedSyncEnvelope,
+    expectedAad?: string,
   ): Promise<Record<string, unknown> | null>;
   clearCloudSyncMetadata(): void;
 }
@@ -745,15 +879,94 @@ export interface PremiumBackendPort {
     paymentIntegrationStatus: string;
     note: string;
   }>;
+  listSessions?(): Promise<import('../domain/premiumContracts').AuthenticatedSessionInfo[]>;
+  revokeAllOtherSessions?(): Promise<{ revokedOtherSessions: number }>;
+  requestEmailVerification?(email: string): Promise<{ requested: boolean; expiresAtIso: string }>;
+  confirmEmailVerification?(token: string): Promise<{ verified: boolean }>;
+  requestPasswordRecovery?(email: string): Promise<{ requested: boolean; expiresAtIso: string }>;
+  confirmPasswordRecovery?(params: {
+    token: string;
+    newPassword: string;
+  }): Promise<{ passwordReset: boolean }>;
   listDevices(): Promise<import('../domain/premiumContracts').RegisteredDeviceInfo[]>;
   registerDevice(params: {
     deviceId: string;
     label: string;
     platform: import('../domain/premiumContracts').DevicePlatform;
   }): Promise<import('../domain/premiumContracts').RegisteredDeviceInfo>;
-  revokeDevice(deviceId: string): Promise<void>;
+  revokeDevice(
+    deviceId: string,
+  ): Promise<import('../domain/premiumContracts').DeviceRevokeResponse | void>;
   exportCloudAccount(): Promise<import('../domain/premiumContracts').CloudAccountExportPayload>;
   deleteCloudAccount(): Promise<import('../domain/premiumContracts').AccountDeletionResponse>;
+
+  // Cross-Device E2EE Key Lifecycle (Window 3)
+  bootstrapE2ee?(params: {
+    deviceId: string;
+    publicKeyJwk: import('../domain/e2eeContracts').E2eePublicKeyJwk;
+    publicKeyFingerprint: string;
+    selfWrappedKey: import('../domain/e2eeContracts').DeviceWrappedKeyEnvelope;
+    recoveryBlob: import('../domain/e2eeContracts').RecoveryKeyBlob;
+    recoveryVerifierHash: string;
+  }): Promise<{
+    initialized: boolean;
+    keyVersion: number;
+    keyId: string;
+    stateVersion: number;
+    idempotentReplay: boolean;
+  }>;
+  getE2eeState?(deviceId?: string): Promise<import('../domain/e2eeContracts').E2eeAccountStateResponse>;
+  requestE2eeDeviceEnrollment?(params: {
+    deviceId: string;
+    publicKeyJwk: import('../domain/e2eeContracts').E2eePublicKeyJwk;
+    publicKeyFingerprint: string;
+  }): Promise<{
+    device: import('../domain/e2eeContracts').E2eeDeviceRecord;
+    idempotentReplay: boolean;
+  }>;
+  approveE2eeDeviceEnrollment?(params: {
+    approverDeviceId: string;
+    targetDeviceId: string;
+    wrappedKey: import('../domain/e2eeContracts').DeviceWrappedKeyEnvelope;
+    expectedStateVersion?: number;
+  }): Promise<{
+    device: import('../domain/e2eeContracts').E2eeDeviceRecord;
+    stateVersion: number;
+    idempotentReplay: boolean;
+  }>;
+  getE2eeRecoveryBlob?(deviceId?: string): Promise<{
+    recoveryBlob: import('../domain/e2eeContracts').RecoveryKeyBlob;
+    currentKeyVersion: number;
+    stateVersion: number;
+  }>;
+  recoverE2eeDevice?(params: {
+    deviceId: string;
+    publicKeyJwk: import('../domain/e2eeContracts').E2eePublicKeyJwk;
+    publicKeyFingerprint: string;
+    selfWrappedKey: import('../domain/e2eeContracts').DeviceWrappedKeyEnvelope;
+    recoveryVerifier: string;
+  }): Promise<{
+    device: import('../domain/e2eeContracts').E2eeDeviceRecord;
+    keyVersion: number;
+    stateVersion: number;
+    idempotentReplay: boolean;
+  }>;
+  rotateE2eeKeys?(params: {
+    actorDeviceId: string;
+    expectedKeyVersion: number;
+    expectedStateVersion: number;
+    newKeyId: string;
+    wrappedKeys: readonly import('../domain/e2eeContracts').DeviceWrappedKeyEnvelope[];
+    recoveryBlob: import('../domain/e2eeContracts').RecoveryKeyBlob;
+    recoveryVerifierHash: string;
+    rotationIdempotencyKey?: string;
+  }): Promise<{
+    keyVersion: number;
+    keyId: string;
+    stateVersion: number;
+    rotationRequired: boolean;
+    idempotentReplay: boolean;
+  }>;
 
   pushSyncBatch(
     batch: import('../domain/syncContracts').SyncPushBatchRequest,
@@ -852,6 +1065,7 @@ export interface PremiumServicePort {
     syncReflections?: boolean;
     syncCoachHistory?: boolean;
   }): PremiumLocalState;
+  isSensitiveSyncReady?(): boolean;
   getOutboxCount(): number;
   getUnresolvedConflicts(): import('../domain/premiumContracts').LocalSyncConflictEntry[];
   getXpConflicts?(): import('../domain/syncEngineContracts').XpIntegrityConflictEntry[];
@@ -899,8 +1113,19 @@ export interface PremiumServicePort {
     paymentIntegrationStatus: string;
     note: string;
   }>;
+  listSessions?(): Promise<import('../domain/premiumContracts').AuthenticatedSessionInfo[]>;
+  revokeAllOtherSessions?(): Promise<{ revokedOtherSessions: number }>;
+  requestEmailVerification?(email: string): Promise<{ requested: boolean; expiresAtIso: string }>;
+  confirmEmailVerification?(token: string): Promise<{ verified: boolean }>;
+  requestPasswordRecovery?(email: string): Promise<{ requested: boolean; expiresAtIso: string }>;
+  confirmPasswordRecovery?(params: {
+    token: string;
+    newPassword: string;
+  }): Promise<{ passwordReset: boolean }>;
   listDevices(): Promise<import('../domain/premiumContracts').RegisteredDeviceInfo[]>;
-  revokeDevice(deviceId: string): Promise<void>;
+  revokeDevice(
+    deviceId: string,
+  ): Promise<import('../domain/premiumContracts').DeviceRevokeResponse | void>;
   exportCloudAccount(): Promise<import('../domain/premiumContracts').CloudAccountExportPayload>;
   deleteCloudAccount(): Promise<import('../domain/premiumContracts').AccountDeletionResponse>;
   runSyncNow(
@@ -976,6 +1201,7 @@ export interface AppServices {
   ads: AdProviderAdapter;
   adAvailability: AdAvailabilityPort;
   premiumService: PremiumServicePort;
+  e2eeService?: E2eeClientServicePort;
 }
 
 

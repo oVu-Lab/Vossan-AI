@@ -807,4 +807,256 @@ describe('Window 3 — Cross-Device E2EE, Device Security, Auth Hardening, Priva
     assert.equal(session.authenticated, false);
     assert.equal(backendCalls, 0);
   });
+
+  it('5. Blocks cross-device impersonation: pending device session cannot spoof authorized deviceId on E2EE or sync routes', async () => {
+    const nowMs = Date.parse('2026-11-30T17:00:00.000Z');
+    const { db, env, handler } = createWindow3TestEnv({ now: () => nowMs });
+
+    const regA = await apiReq(handler, env, 'POST', '/api/auth/register', {
+      body: {
+        email: 'impersonate@example.com',
+        password: 'StrongPassword123!',
+        displayName: 'Owner',
+        deviceId: 'dev-auth-a',
+        platform: 'web',
+      },
+    });
+    assert.equal(regA.res.status, 201);
+    const accountIdHash = (regA.json.user as { accountIdHash: string }).accountIdHash;
+
+    const kpA = await generateDeviceKeyPair('dev-auth-a');
+    const amkV1 = generateAccountMasterKey(1);
+    const ringA = await E2eeKeyRing.createFromKeyMaterials({ accountIdHash, currentKeyVersion: 1, keys: [amkV1] });
+    const recoveryKey = generateRecoveryKey();
+    const selfWrapA = await ringA.wrapForDevice({ targetDeviceId: 'dev-auth-a', targetPublicKeyJwk: kpA.publicKeyJwk });
+    const recoveryBlobV1 = await ringA.wrapForRecovery({
+      recoveryKey,
+      iterations: E2EE_CRYPTO_CONSTANTS.pbkdf2MinIterations,
+    });
+    const verifierV1 = await ringA.deriveCurrentRecoveryVerifier();
+
+    const boot = await apiReq(handler, env, 'POST', '/api/e2ee/bootstrap', {
+      cookie: regA.cookie,
+      body: {
+        deviceId: 'dev-auth-a',
+        publicKeyJwk: kpA.publicKeyJwk,
+        publicKeyFingerprint: kpA.publicKeyFingerprint,
+        selfWrappedKey: selfWrapA,
+        recoveryBlob: recoveryBlobV1,
+        recoveryVerifierHash: verifierV1.recoveryVerifierHash,
+      },
+    });
+    assert.equal(boot.res.status, 201);
+
+    // Pending Device B logs in and requests enrollment
+    const loginB = await apiReq(handler, env, 'POST', '/api/auth/login', {
+      body: {
+        email: 'impersonate@example.com',
+        password: 'StrongPassword123!',
+        deviceId: 'dev-pending-b',
+        platform: 'web',
+      },
+    });
+    assert.equal(loginB.res.status, 200);
+    const kpB = await generateDeviceKeyPair('dev-pending-b');
+    const reqB = await apiReq(handler, env, 'POST', '/api/e2ee/devices/enroll/request', {
+      cookie: loginB.cookie,
+      body: {
+        deviceId: 'dev-pending-b',
+        publicKeyJwk: kpB.publicKeyJwk,
+        publicKeyFingerprint: kpB.publicKeyFingerprint,
+      },
+    });
+    assert.equal(reqB.res.status, 201);
+
+    // Attack 1: Pending Device B tries to read authorized Device A's E2EE state
+    const spoofState = await apiReq(handler, env, 'GET', '/api/e2ee/state?deviceId=dev-auth-a', {
+      cookie: loginB.cookie,
+    });
+    assert.equal(spoofState.res.status, 403);
+    assert.equal(spoofState.json.code, 'DEVICE_SESSION_MISMATCH');
+
+    // Attack 2: Pending Device B tries to self-approve by spoofing approverDeviceId='dev-auth-a'
+    const fakeWrap = await ringA.wrapForDevice({ targetDeviceId: 'dev-pending-b', targetPublicKeyJwk: kpB.publicKeyJwk });
+    const spoofApprove = await apiReq(handler, env, 'POST', '/api/e2ee/devices/enroll/approve', {
+      cookie: loginB.cookie,
+      body: {
+        approverDeviceId: 'dev-auth-a',
+        targetDeviceId: 'dev-pending-b',
+        wrappedKey: fakeWrap,
+        expectedStateVersion: 1,
+      },
+    });
+    assert.equal(spoofApprove.res.status, 403);
+    assert.equal(spoofApprove.json.code, 'DEVICE_SESSION_MISMATCH');
+
+    // Attack 3: Pending Device B tries to hijack key rotation by spoofing actorDeviceId='dev-auth-a'
+    const spoofRotate = await apiReq(handler, env, 'POST', '/api/e2ee/keys/rotate', {
+      cookie: loginB.cookie,
+      body: {
+        actorDeviceId: 'dev-auth-a',
+        expectedKeyVersion: 1,
+        expectedStateVersion: 1,
+        newKeyId: 'amk-v2-hijack',
+        wrappedKeys: [selfWrapA],
+        recoveryBlob: recoveryBlobV1,
+        recoveryVerifierHash: verifierV1.recoveryVerifierHash,
+      },
+    });
+    assert.equal(spoofRotate.res.status, 403);
+    assert.equal(spoofRotate.json.code, 'DEVICE_SESSION_MISMATCH');
+
+    // Attack 4: Pending Device B tries to push/pull sync mutations spoofing deviceId='dev-auth-a'
+    const spoofPush = await apiReq(handler, env, 'POST', '/api/sync/push', {
+      cookie: loginB.cookie,
+      body: {
+        deviceId: 'dev-auth-a',
+        syncEpoch: 1,
+        cursor: { serverSeq: 0, syncEpoch: 1, updatedAtIso: new Date(nowMs).toISOString() },
+        mutations: [],
+      },
+    });
+    assert.equal(spoofPush.res.status, 403);
+    assert.equal(spoofPush.json.code, 'DEVICE_SESSION_MISMATCH');
+
+    const spoofPull = await apiReq(
+      handler,
+      env,
+      'GET',
+      '/api/sync/pull?deviceId=dev-auth-a&syncEpoch=1&afterServerSeq=0',
+      { cookie: loginB.cookie },
+    );
+    assert.equal(spoofPull.res.status, 403);
+    assert.equal(spoofPull.json.code, 'DEVICE_SESSION_MISMATCH');
+
+    ringA.wipe();
+    db.close();
+  });
+
+  it('6. Bounds auth_rate_limits storage via restart-safe hourly cleanup while preserving active windows and active blocks', async () => {
+    const t0 = Date.parse('2026-11-30T18:00:00.000Z');
+    const { db } = createWindow3TestEnv({ now: () => t0 });
+    const { pruneExpiredAuthRateLimits, AUTH_RATE_LIMIT_RETENTION_MS } = await import('./authService');
+
+    const insertRow = (key: string, count: number, windowStart: number, blockedUntil: number, updatedAt: number) => {
+      db.raw
+        .prepare(
+          `INSERT INTO auth_rate_limits (bucket_key, attempt_count, window_start_ms, blocked_until_ms, updated_at_ms)
+           VALUES (?, ?, ?, ?, ?)`,
+        )
+        .run(key, count, windowStart, blockedUntil, updatedAt);
+    };
+
+    // 3 safely expired rows (> 60m old, not blocked)
+    insertRow('login:expired-1', 3, t0 - 3 * 3600_000, 0, t0 - 3 * 3600_000);
+    insertRow('login:expired-2', 5, t0 - 2 * 3600_000, t0 - 3600_000, t0 - 2 * 3600_000);
+    insertRow('login:expired-3', 2, t0 - AUTH_RATE_LIMIT_RETENTION_MS - 1_000, 0, t0 - AUTH_RATE_LIMIT_RETENTION_MS - 1_000);
+
+    // 1 boundary row still inside 60m retention (30m old -> must NOT be deleted)
+    insertRow('login:within-retention', 4, t0 - 30 * 60_000, 0, t0 - 30 * 60_000);
+
+    // 1 active window row (5m old -> must NOT be deleted)
+    insertRow('login:active-window', 8, t0 - 5 * 60_000, 0, t0 - 5 * 60_000);
+
+    // 1 actively blocked row (even if updated_at_ms is old, blocked_until_ms > nowMs -> must NOT be deleted)
+    insertRow('login:active-block', 11, t0 - 2 * 3600_000, t0 + 10 * 60_000, t0 - 2 * 3600_000);
+
+    // First bounded run (batchLimit=2) deletes oldest 2 expired rows and writes durable checkpoint
+    const run1 = await pruneExpiredAuthRateLimits({ db, nowMs: t0, batchLimit: 2 });
+    assert.equal(run1.ran, true);
+    assert.equal(run1.deletedCount, 2);
+
+    // Immediate repeat within 1 hour is throttled (0 writes)
+    const throttled = await pruneExpiredAuthRateLimits({ db, nowMs: t0 + 10 * 60_000, batchLimit: 2 });
+    assert.equal(throttled.ran, false);
+    assert.equal(throttled.deletedCount, 0);
+
+    // After 61 minutes, durable checkpoint allows next bounded cleanup run to delete remaining expired row
+    const run2 = await pruneExpiredAuthRateLimits({ db, nowMs: t0 + 61 * 60_000, batchLimit: 10 });
+    assert.equal(run2.ran, true);
+    // At t0 + 61m: expired-3 (now >2h old), within-retention (now 91m old), active-window (now 66m old), active-block (block expired 51m ago, updated >3h ago) are all >60m & unblocked!
+    assert.ok(run2.deletedCount >= 1);
+
+    // Verify active rows created at t0 + 60m remain untouched when cleanup runs at t0 + 61m + 61m? Test explicit active preservation right at t0:
+    const tFresh = t0 + 200 * 60_000;
+    insertRow('login:fresh-active', 9, tFresh - 2 * 60_000, 0, tFresh - 2 * 60_000);
+    insertRow('login:fresh-blocked', 11, tFresh - 20 * 60_000, tFresh + 12 * 60_000, tFresh - 20 * 60_000);
+    const run3 = await pruneExpiredAuthRateLimits({ db, nowMs: tFresh, batchLimit: 200 });
+    assert.equal(run3.ran, true);
+
+    const remainingKeys = (
+      await db.prepare('SELECT bucket_key FROM auth_rate_limits').all<{ bucket_key: string }>()
+    ).results.map((r) => r.bucket_key);
+    assert.ok(remainingKeys.includes('login:fresh-active'), 'Active window must be preserved');
+    assert.ok(remainingKeys.includes('login:fresh-blocked'), 'Active block must be preserved');
+
+    // Repeated forced cleanup when nothing is expired stays idempotent
+    const repeatClean = await pruneExpiredAuthRateLimits({ db, nowMs: tFresh, force: true });
+    assert.equal(repeatClean.ran, true);
+    assert.equal(repeatClean.deletedCount, 0);
+
+    db.close();
+  });
+
+  it('7. Scrubs residual identifying device labels on account deletion while preserving non-identifying revocation tombstones and idempotency', async () => {
+    const nowMs = Date.parse('2026-11-30T18:30:00.000Z');
+    const { db, env, handler } = createWindow3TestEnv({ now: () => nowMs });
+
+    const reg = await apiReq(handler, env, 'POST', '/api/auth/register', {
+      body: {
+        email: 'scrubdev@example.com',
+        password: 'StrongPassword123!',
+        displayName: 'Scrub User',
+        deviceId: 'dev-scrub-1',
+        deviceLabel: "Julian's Personal MacBook Pro",
+        platform: 'web',
+      },
+    });
+    assert.equal(reg.res.status, 201);
+    const user = reg.json.user as import('../../domain/premiumContracts').AuthenticatedAccount;
+
+    const delRes = await apiReq(handler, env, 'DELETE', '/api/account', {
+      cookie: reg.cookie,
+      body: { confirm: true },
+    });
+    assert.equal(delRes.res.status, 200);
+    assert.equal(delRes.json.status, 'deleted');
+
+    // Verify identifying device label, fingerprint, and last_sync_at_ms are scrubbed while tombstone remains
+    const devRow = await db
+      .prepare('SELECT device_id, label, public_key_fingerprint, last_sync_at_ms, revoked_at_ms FROM devices WHERE user_id = ?')
+      .bind(user.userId)
+      .first<{
+        device_id: string;
+        label: string;
+        public_key_fingerprint: string | null;
+        last_sync_at_ms: number | null;
+        revoked_at_ms: number | null;
+      }>();
+    assert.ok(devRow, 'Non-identifying device tombstone should remain for referential & revocation integrity');
+    assert.equal(devRow.label, 'Deleted Device');
+    assert.equal(devRow.public_key_fingerprint, null);
+    assert.equal(devRow.last_sync_at_ms, null);
+    assert.ok(devRow.revoked_at_ms !== null);
+
+    // Verify audit events & deletion receipt remain intact and contain no identifying device label
+    const receiptRow = await db
+      .prepare('SELECT receipt_json FROM account_deletion_receipts WHERE user_id = ?')
+      .bind(user.userId)
+      .first<{ receipt_json: string }>();
+    assert.ok(receiptRow);
+    assert.equal(receiptRow.receipt_json.includes("Julian's Personal MacBook Pro"), false);
+
+    // Repeated deletion remains idempotent
+    const { deleteCloudAccount } = await import('./authService');
+    const retryReceipt = await deleteCloudAccount({
+      db,
+      syncCoordinator: env.USER_SYNC_COORDINATOR,
+      user,
+      nowMs: nowMs + 5_000,
+    });
+    assert.equal(retryReceipt.deletedAtIso, delRes.json.deletedAtIso);
+
+    db.close();
+  });
 });

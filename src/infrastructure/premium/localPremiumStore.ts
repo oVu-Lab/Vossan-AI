@@ -1,8 +1,7 @@
-import type { PremiumLocalState, PremiumPreferencesStorePort } from '../../application/ports';
+import type { E2eeKeyRingHandle, PremiumLocalState, PremiumPreferencesStorePort } from '../../application/ports';
 import type { DevicePlatform, LocalSyncConflictEntry } from '../../domain/premiumContracts';
 import type { EncryptedSyncEnvelope, SyncMutationEnvelope } from '../../domain/syncContracts';
 import { buildSensitiveSyncAad } from '../../domain/syncEngineContracts';
-import type { E2eeKeyRing } from '../crypto/e2eeCrypto';
 
 /**
  * Local Storage & Cross-Tab Synchronization Store for Premium Mode Preferences,
@@ -97,7 +96,8 @@ export class LocalPremiumPreferencesStore implements PremiumPreferencesStorePort
   private readonly listeners = new Set<(state: PremiumLocalState) => void>();
   private channel: BroadcastChannel | null = null;
   private memoryFallback = new Map<string, string>();
-  private e2eeKeyRing: E2eeKeyRing | null = null;
+  private e2eeKeyRing: E2eeKeyRingHandle | null = null;
+  private requireE2eeKeyRing = false;
 
   constructor(storage?: StorageLike) {
     if (storage) {
@@ -278,7 +278,7 @@ export class LocalPremiumPreferencesStore implements PremiumPreferencesStorePort
     return { keyId: parsed.keyId, key };
   }
 
-  attachE2eeKeyRing(ring: E2eeKeyRing): void {
+  attachE2eeKeyRing(ring: E2eeKeyRingHandle): void {
     this.e2eeKeyRing = ring;
   }
 
@@ -291,6 +291,10 @@ export class LocalPremiumPreferencesStore implements PremiumPreferencesStorePort
     if (!this.e2eeKeyRing) return false;
     if (accountIdHash && this.e2eeKeyRing.accountIdHash !== accountIdHash) return false;
     return this.e2eeKeyRing.getAvailableKeyVersions().length > 0;
+  }
+
+  setRequireE2eeKeyRing(required: boolean): void {
+    this.requireE2eeKeyRing = required;
   }
 
   async encryptSensitivePayload(
@@ -307,6 +311,9 @@ export class LocalPremiumPreferencesStore implements PremiumPreferencesStorePort
         syncEpoch,
         payload,
       });
+    }
+    if (this.requireE2eeKeyRing) {
+      throw new Error('Cross-device E2EE key ring is not unlocked for this account.');
     }
     const { keyId, key } = await this.getOrCreateSyncCryptoKey();
     const iv = new Uint8Array(12);
@@ -329,20 +336,33 @@ export class LocalPremiumPreferencesStore implements PremiumPreferencesStorePort
     };
   }
 
-  async decryptSensitivePayload(envelope: EncryptedSyncEnvelope): Promise<Record<string, unknown> | null> {
+  async decryptSensitivePayload(
+    envelope: EncryptedSyncEnvelope,
+    expectedAad?: string,
+  ): Promise<Record<string, unknown> | null> {
     if (this.e2eeKeyRing) {
       try {
-        return await this.e2eeKeyRing.decryptSensitivePayload(envelope);
+        return await this.e2eeKeyRing.decryptSensitivePayload(envelope, expectedAad);
       } catch {
         return null;
       }
+    }
+    if (this.requireE2eeKeyRing) {
+      return null;
+    }
+    if (expectedAad !== undefined && envelope.aad !== expectedAad) {
+      return null;
     }
     try {
       const { key } = await this.getOrCreateSyncCryptoKey();
       const iv = base64ToBytes(envelope.ivBase64);
       const ct = base64ToBytes(envelope.ciphertextBase64);
       const plaintext = await crypto.subtle.decrypt(
-        { name: 'AES-GCM', iv: iv as BufferSource, additionalData: new TextEncoder().encode(envelope.aad) },
+        {
+          name: 'AES-GCM',
+          iv: iv as BufferSource,
+          additionalData: new TextEncoder().encode(expectedAad ?? envelope.aad),
+        },
         key,
         ct as BufferSource,
       );

@@ -1241,4 +1241,182 @@ describe('Window 1 — Worker, D1, Durable Objects, Idempotency & XP Ledger Inte
     assert.equal(forgedRes.decision, 'rejected_invalid');
     assert.equal(forgedRes.merged?.xpAmount, 25);
   });
+
+  it('AUDIT-4: Prevents same-entity concurrent sync write race across different mutationIds (DO serialization + atomic D1 batch guard + deterministic conflict)', async () => {
+    const t0 = Date.parse('2026-11-30T18:00:00.000Z');
+    const { db, env, worker } = createHarness({ now: () => t0 });
+
+    const regA = await apiJson(worker, env, 'POST', '/api/auth/register', {
+      body: { email: 'race@example.com', password: 'StrongPassword123!', displayName: 'RaceUser', deviceId: 'dev-race-a' },
+    });
+    assert.equal(regA.res.status, 201);
+    const user = regA.json.user as import('../../domain/premiumContracts').AuthenticatedAccount;
+
+    const loginB = await apiJson(worker, env, 'POST', '/api/auth/login', {
+      body: { email: 'race@example.com', password: 'StrongPassword123!', deviceId: 'dev-race-b' },
+    });
+    assert.equal(loginB.res.status, 200);
+
+    // Part A: Concurrent same-entity creation at baseVersion=0 via Promise.all
+    const [resA, resB] = await Promise.all([
+      apiJson(worker, env, 'POST', '/api/sync/push', {
+        cookie: regA.cookie,
+        body: {
+          deviceId: 'dev-race-a',
+          syncEpoch: 1,
+          cursor: { serverSeq: 0, syncEpoch: 1, updatedAtIso: new Date(t0).toISOString() },
+          mutations: [
+            {
+              mutationId: 'mut-race-create-a',
+              deviceId: 'dev-race-a',
+              syncEpoch: 1,
+              entityType: 'task',
+              entityId: 'task-race-1',
+              op: 'upsert',
+              baseVersion: 0,
+              clientUpdatedAtMs: t0,
+              payload: { id: 'task-race-1', title: 'Created by A' },
+            },
+          ],
+        },
+      }),
+      apiJson(worker, env, 'POST', '/api/sync/push', {
+        cookie: loginB.cookie,
+        body: {
+          deviceId: 'dev-race-b',
+          syncEpoch: 1,
+          cursor: { serverSeq: 0, syncEpoch: 1, updatedAtIso: new Date(t0).toISOString() },
+          mutations: [
+            {
+              mutationId: 'mut-race-create-b',
+              deviceId: 'dev-race-b',
+              syncEpoch: 1,
+              entityType: 'task',
+              entityId: 'task-race-1',
+              op: 'upsert',
+              baseVersion: 0,
+              clientUpdatedAtMs: t0 + 100,
+              payload: { id: 'task-race-1', title: 'Created by B' },
+            },
+          ],
+        },
+      }),
+    ]);
+
+    const acceptedA = resA.res.status === 200 ? (resA.json.accepted as unknown[]).length : 0;
+    const acceptedB = resB.res.status === 200 ? (resB.json.accepted as unknown[]).length : 0;
+    assert.equal(acceptedA + acceptedB, 1, 'Exactly ONE concurrent create at baseVersion=0 may succeed');
+
+    // Verify applied_mutations contains ONLY the winning mutationId
+    const appliedAfterCreate = await db
+      .prepare('SELECT mutation_id FROM applied_mutations WHERE user_id = ? AND entity_id = ?')
+      .bind(user.userId, 'task-race-1')
+      .all<{ mutation_id: string }>();
+    assert.equal(appliedAfterCreate.results.length, 1);
+
+    // Part B: Deterministic SELECT -> db.batch() race injection on existing version=1 record!
+    // Device B reads version=1, then BEFORE Device B's db.batch() runs, Device A commits version 1 -> 2.
+    // Device B's batch MUST roll back atomically (NOT NULL guard on applied_mutations.server_seq),
+    // leave ZERO applied_mutations row for Device B, and deterministically return a conflict!
+    const { handleSyncPush } = await import('./syncService');
+    let injectedRace = false;
+    const racingDb: typeof db = {
+      prepare: db.prepare.bind(db),
+      exec: db.exec.bind(db),
+      async batch(statements: import('./types').D1PreparedStatementLike[]) {
+        if (!injectedRace) {
+          injectedRace = true;
+          // Simulate Device A winning the race in D1 right before Device B's batch executes
+          db.raw
+            .prepare(
+              `UPDATE sync_records
+               SET version = 2, server_seq = 99, payload_json = ?, updated_at_ms = ?
+               WHERE user_id = ? AND entity_type = 'task' AND entity_id = 'task-race-1' AND version = 1`,
+            )
+            .run(JSON.stringify({ id: 'task-race-1', title: 'Winner A v2' }), t0 + 500, user.userId);
+        }
+        return db.batch(statements);
+      },
+    } as typeof db;
+
+    const raceOutcomeB = await handleSyncPush({
+      db: racingDb,
+      syncCoordinator: env.USER_SYNC_COORDINATOR!,
+      user,
+      batch: {
+        deviceId: 'dev-race-b',
+        syncEpoch: 1,
+        cursor: { serverSeq: 1, syncEpoch: 1, updatedAtIso: new Date(t0 + 600).toISOString() },
+        mutations: [
+          {
+            mutationId: 'mut-race-update-b-stale',
+            deviceId: 'dev-race-b',
+            syncEpoch: 1,
+            entityType: 'task',
+            entityId: 'task-race-1',
+            op: 'upsert',
+            baseVersion: 1,
+            clientUpdatedAtMs: t0 + 600,
+            payload: { id: 'task-race-1', title: 'Stale Loser B v2' },
+          },
+        ],
+      },
+      nowMs: t0 + 600,
+    });
+
+    assert.equal(injectedRace, true);
+    assert.equal(raceOutcomeB.ok, true);
+    if (raceOutcomeB.ok) {
+      assert.equal(raceOutcomeB.response.accepted.length, 0, 'Stale racing mutation must NOT be falsely acknowledged');
+      assert.equal(raceOutcomeB.response.conflicts.length, 1, 'Stale racing mutation must return deterministic conflict');
+      assert.equal(raceOutcomeB.response.conflicts[0].conflict.reason, 'version_mismatch');
+      assert.equal(raceOutcomeB.response.conflicts[0].serverRecord?.version, 2);
+    }
+
+    // Confirm applied_mutations has NO row for the stale loser, and sync_records preserved Winner A v2
+    const loserApplied = await db
+      .prepare('SELECT mutation_id FROM applied_mutations WHERE user_id = ? AND mutation_id = ?')
+      .bind(user.userId, 'mut-race-update-b-stale')
+      .first();
+    assert.equal(loserApplied, null, 'Rolled-back racing mutation must NOT persist in applied_mutations');
+
+    const finalRecord = await db
+      .prepare("SELECT version, payload_json FROM sync_records WHERE user_id = ? AND entity_id = 'task-race-1'")
+      .bind(user.userId)
+      .first<{ version: number; payload_json: string }>();
+    assert.equal(finalRecord?.version, 2);
+    assert.equal(JSON.parse(finalRecord!.payload_json).title, 'Winner A v2');
+
+    // Part C: Replaying the winning create mutationId remains idempotent and safe
+    const winningMutId = appliedAfterCreate.results[0].mutation_id;
+    const winningCookie = winningMutId === 'mut-race-create-a' ? regA.cookie : loginB.cookie;
+    const winningDevice = winningMutId === 'mut-race-create-a' ? 'dev-race-a' : 'dev-race-b';
+    const winningTitle = winningMutId === 'mut-race-create-a' ? 'Created by A' : 'Created by B';
+    const replayRes = await apiJson(worker, env, 'POST', '/api/sync/push', {
+      cookie: winningCookie,
+      body: {
+        deviceId: winningDevice,
+        syncEpoch: 1,
+        cursor: { serverSeq: 2, syncEpoch: 1, updatedAtIso: new Date(t0 + 700).toISOString() },
+        mutations: [
+          {
+            mutationId: winningMutId,
+            deviceId: winningDevice,
+            syncEpoch: 1,
+            entityType: 'task',
+            entityId: 'task-race-1',
+            op: 'upsert',
+            baseVersion: 0,
+            clientUpdatedAtMs: t0,
+            payload: { id: 'task-race-1', title: winningTitle },
+          },
+        ],
+      },
+    });
+    assert.equal(replayRes.res.status, 200);
+    assert.deepEqual(replayRes.json.duplicateMutationIds, [winningMutId]);
+    assert.equal((replayRes.json.accepted as unknown[]).length, 0);
+
+    db.close();
+  });
 });

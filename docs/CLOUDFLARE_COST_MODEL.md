@@ -106,6 +106,7 @@ Reference: [Cloudflare Workers Pricing](https://developers.cloudflare.com/worker
 - **Initial Full Sync (New Device)**: ~2–5 paginated pull requests (`maxPullPageSize = 200`), ~1,000 D1 row reads, 0 D1 writes.
 - **Incremental Sync**: ~20 sync batches/day (600/mo expected; 1,500/mo high usage), ~4 mutations/batch, ~10% retry/failure overhead factored into high-usage projections.
 - **Account Export & Deletion**: ~1–3 Worker requests, ~1,000–5,000 D1 row reads (export) + ~1,000–5,000 D1 row deletes + 1 DO `deleteAll()` (deletion).
+- **Auth Rate-Limit Cleanup (`auth_rate_limits`)**: Opportunistic, hourly-throttled bounded GC (`pruneExpiredAuthRateLimits`) triggered during auth rate-limit checks via a durable D1 checkpoint row (`__meta__:gc_checkpoint`, cached in-isolate per DB). Retention is 60 minutes (2× max 15m window + 15m block) with `blocked_until_ms <= nowMs` guard. Cost: **0 extra D1 reads/writes** on warm isolates within the 1-hour window; **1 PK read** on cold isolate start; at most **1 bounded batch/hour** (~720/month globally) deleting up to 200 expired rows + 1 checkpoint upsert.
 - **Abuse / Bot Floods**: Cookie-less 404/CORS/CSRF/IP floods are rejected at Edge with **0 DO creations, 0 DO RPCs, 0 SQLite writes**.
 
 ---
