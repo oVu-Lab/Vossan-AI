@@ -1351,6 +1351,21 @@ export interface PwaLifecyclePort {
   dispose(): void;
 }
 
+/**
+ * Platform-aware installation experience port (L2 infrastructure adapter).
+ * Kept strictly separate from authentication, entitlement, and Premium state.
+ */
+export interface PwaInstallPort {
+  getInstallState(): import('../domain/pwaContracts').PwaInstallState;
+  subscribeInstallState(
+    listener: (state: import('../domain/pwaContracts').PwaInstallState) => void,
+  ): () => void;
+  start(): void;
+  promptInstall(): Promise<import('../domain/pwaContracts').PwaInstallOutcome>;
+  dismissPromotion(): void;
+  dispose(): void;
+}
+
 export interface AppServices {
   repository: MeridianRepository;
   xpService: XPServicePort;
@@ -1374,6 +1389,8 @@ export interface AppServices {
   legalConsentService?: LegalConsentServicePort;
   /** Optional PWA Service Worker & storage lifecycle manager (L2 infrastructure). */
   pwaLifecycle?: PwaLifecyclePort;
+  /** Optional platform-aware PWA installation controller (L2 infrastructure). */
+  pwaInstall?: PwaInstallPort;
 }
 
 

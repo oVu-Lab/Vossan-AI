@@ -7,11 +7,15 @@ import {
   PWA_THEME_COLOR_DARK,
   PWA_THEME_COLOR_LIGHT,
   describeStoragePersistenceGuidance,
+  detectPwaBrowser,
   detectPwaPlatform,
   isNeverCacheUrl,
   isSensitiveApiPath,
   isStandaloneDisplayMode,
+  normalizeInstallOutcome,
   resolveThemeColor,
+  resolveInstallEnvironment,
+  resolveInstallOffer,
   shouldShowInstallPrompt,
   validateSwMessage,
   validateWebAppManifest,
@@ -65,6 +69,115 @@ describe('PWA Domain Contracts & Security Predicates', () => {
     assert.equal(isStandaloneDisplayMode({ displayModeStandalone: false, navigatorStandalone: true }), true);
     assert.equal(isStandaloneDisplayMode({ displayModeStandalone: false, displayModeMinimalUi: true }), true);
     assert.equal(isStandaloneDisplayMode({ displayModeStandalone: false, navigatorStandalone: false }), false);
+  });
+
+  it('uses User-Agent Client Hints platform data when the UA string is unavailable', () => {
+    assert.equal(detectPwaPlatform({ userAgent: '', userAgentDataPlatform: 'Android' }), 'android');
+    assert.equal(detectPwaPlatform({ userAgent: '', userAgentDataPlatform: 'iOS' }), 'ios_safari');
+    assert.equal(detectPwaPlatform({ userAgent: '', userAgentDataPlatform: 'macOS' }), 'desktop');
+    assert.equal(detectPwaPlatform({ userAgent: '', userAgentDataPlatform: 'Windows' }), 'desktop');
+    assert.equal(detectPwaPlatform({ userAgent: '', userAgentDataPlatform: 'Chrome OS' }), 'desktop');
+    assert.equal(detectPwaPlatform({ userAgent: '' }), 'unknown');
+  });
+
+  it('classifies Chromium, Safari, Firefox, and iOS third-party browsers', () => {
+    const chromeDesktop =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+    const edgeDesktop =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 Edg/124.0.0.0';
+    const firefoxDesktop =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:125.0) Gecko/20100101 Firefox/125.0';
+    const safariDesktop =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15';
+    const crios =
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/123.0.6312.52 Mobile/15E148 Safari/604.1';
+    const fxios =
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/125.0 Mobile/15E148 Safari/605.1.15';
+
+    assert.equal(detectPwaBrowser({ userAgent: chromeDesktop, platform: 'MacIntel' }), 'chromium');
+    assert.equal(detectPwaBrowser({ userAgent: edgeDesktop, platform: 'Win32' }), 'chromium');
+    assert.equal(detectPwaBrowser({ userAgent: firefoxDesktop, platform: 'Win32' }), 'firefox');
+    assert.equal(detectPwaBrowser({ userAgent: safariDesktop, platform: 'MacIntel' }), 'safari');
+    assert.equal(detectPwaBrowser({ userAgent: crios }), 'chromium');
+    assert.equal(detectPwaBrowser({ userAgent: fxios }), 'firefox');
+    assert.equal(
+      detectPwaBrowser({
+        userAgent: '',
+        userAgentDataPlatform: 'Android',
+        userAgentDataBrands: ['Chromium', 'Google Chrome'],
+      }),
+      'chromium',
+    );
+    assert.equal(detectPwaBrowser({ userAgent: 'CustomAgent/1.0' }), 'other');
+  });
+
+  it('resolves installed/display-mode state from standalone, minimal-ui, and iOS flags', () => {
+    assert.deepEqual(resolveInstallEnvironment({ displayModeStandalone: true }), {
+      isInstalled: true,
+      displayMode: 'standalone',
+    });
+    assert.deepEqual(resolveInstallEnvironment({ displayModeStandalone: false, displayModeMinimalUi: true }), {
+      isInstalled: true,
+      displayMode: 'minimal-ui',
+    });
+    assert.deepEqual(resolveInstallEnvironment({ displayModeStandalone: false, navigatorStandalone: true }), {
+      isInstalled: true,
+      displayMode: 'standalone',
+    });
+    assert.deepEqual(resolveInstallEnvironment({ displayModeStandalone: false }), {
+      isInstalled: false,
+      displayMode: 'browser',
+    });
+  });
+
+  it('resolves a single install offer across native, iOS manual, cooldown, and unsupported states', () => {
+    const now = 1_700_000_000_000;
+    const base = {
+      isInstalled: false,
+      platform: 'android' as const,
+      browser: 'chromium' as const,
+      hasNativePrompt: true,
+      dismissedAtMs: null,
+      nowMs: now,
+    };
+
+    assert.deepEqual(resolveInstallOffer({ ...base, isInstalled: true }), {
+      kind: 'hidden',
+      reason: 'already_installed',
+    });
+    assert.deepEqual(resolveInstallOffer({ ...base, dismissedAtMs: now - 1000 }), {
+      kind: 'hidden',
+      reason: 'recently_dismissed',
+    });
+    assert.deepEqual(
+      resolveInstallOffer({ ...base, dismissedAtMs: now - DEFAULT_INSTALL_DISMISS_COOLDOWN_MS - 1 }),
+      { kind: 'native_prompt', reason: 'native_prompt_available' },
+    );
+    assert.deepEqual(resolveInstallOffer({ ...base, platform: 'ios_safari', browser: 'safari', hasNativePrompt: false }), {
+      kind: 'ios_safari_guide',
+      reason: 'ios_safari_manual',
+    });
+    assert.deepEqual(
+      resolveInstallOffer({ ...base, platform: 'ios_other_browser', browser: 'chromium', hasNativePrompt: false }),
+      { kind: 'ios_browser_guide', reason: 'ios_third_party_browser_manual' },
+    );
+    assert.deepEqual(resolveInstallOffer({ ...base, browser: 'safari', hasNativePrompt: false }), {
+      kind: 'unsupported',
+      reason: 'unsupported_browser',
+    });
+    assert.deepEqual(resolveInstallOffer({ ...base, browser: 'firefox', hasNativePrompt: false }), {
+      kind: 'unsupported',
+      reason: 'unsupported_browser',
+    });
+  });
+
+  it('normalizes accepted, dismissed, and failed install outcomes without throwing', () => {
+    assert.equal(normalizeInstallOutcome({ outcome: 'accepted', platform: 'web' }), 'accepted');
+    assert.equal(normalizeInstallOutcome({ outcome: 'dismissed', platform: 'web' }), 'dismissed');
+    assert.equal(normalizeInstallOutcome(null), 'failed');
+    assert.equal(normalizeInstallOutcome(undefined), 'failed');
+    assert.equal(normalizeInstallOutcome({ outcome: 'unknown' }), 'failed');
+    assert.equal(normalizeInstallOutcome('accepted'), 'failed');
   });
 
   it('never shows install prompt when installed, unavailable, or within cooldown window', () => {

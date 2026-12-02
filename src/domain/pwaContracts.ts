@@ -14,6 +14,56 @@ export interface PwaPlatformInput {
   userAgent: string;
   platform?: string;
   maxTouchPoints?: number;
+  /**
+   * Optional User-Agent Client Hints platform (e.g. "iOS", "Android", "macOS").
+   * Chromium exposes this without requiring a full UA string parse.
+   */
+  userAgentDataPlatform?: string;
+  /** Optional User-Agent Client Hints mobile flag. */
+  userAgentDataMobile?: boolean;
+  /** Optional User-Agent Client Hints brand list. */
+  userAgentDataBrands?: readonly string[];
+}
+
+export type PwaBrowserKind = 'chromium' | 'safari' | 'firefox' | 'other';
+
+export type PwaBrowserInput = PwaPlatformInput;
+
+export type InstallOfferKind =
+  | 'hidden'
+  | 'native_prompt'
+  | 'ios_safari_guide'
+  | 'ios_browser_guide'
+  | 'unsupported';
+
+export interface InstallOfferInput {
+  isInstalled: boolean;
+  platform: PwaPlatformKind;
+  browser: PwaBrowserKind;
+  hasNativePrompt: boolean;
+  dismissedAtMs: number | null;
+  nowMs: number;
+  cooldownMs?: number;
+}
+
+export interface InstallOffer {
+  kind: InstallOfferKind;
+  reason:
+    | 'already_installed'
+    | 'recently_dismissed'
+    | 'native_prompt_available'
+    | 'ios_safari_manual'
+    | 'ios_third_party_browser_manual'
+    | 'unsupported_browser';
+}
+
+export type PwaInstallOutcome = 'accepted' | 'dismissed' | 'failed' | 'unavailable';
+
+export type PwaDisplayMode = 'standalone' | 'minimal-ui' | 'browser';
+
+export interface InstallEnvironmentState {
+  isInstalled: boolean;
+  displayMode: PwaDisplayMode;
 }
 
 export interface StandaloneModeInput {
@@ -39,6 +89,16 @@ export interface PwaUpdateState {
   applyingUpdate: boolean;
   lastCheckedAtIso: string | null;
   registrationError: string | null;
+}
+
+export interface PwaInstallState {
+  platform: PwaPlatformKind;
+  browser: PwaBrowserKind;
+  isInstalled: boolean;
+  canNativeInstall: boolean;
+  dismissedAtMs: number | null;
+  offer: InstallOffer;
+  lastOutcome: PwaInstallOutcome | null;
 }
 
 export interface StoragePersistenceInfo {
@@ -82,20 +142,63 @@ export function detectPwaPlatform(input: PwaPlatformInput): PwaPlatformKind {
     typeof input.maxTouchPoints === 'number' &&
     input.maxTouchPoints > 1;
 
-  if (isClassicIos || isIpadOsDesktopClass) {
+  const uaDataPlatform = (input.userAgentDataPlatform || '').trim().toLowerCase();
+  const uaDataSaysIos = uaDataPlatform === 'ios' || uaDataPlatform === 'ipados';
+  const uaDataSaysAndroid = uaDataPlatform === 'android';
+
+  if (isClassicIos || isIpadOsDesktopClass || uaDataSaysIos) {
     const isThirdPartyIosBrowser = /crios|fxios|edgios|opios|duckduckgo/i.test(ua);
     return isThirdPartyIosBrowser ? 'ios_other_browser' : 'ios_safari';
   }
 
-  if (/android/.test(lower)) {
+  if (uaDataSaysAndroid || /android/.test(lower)) {
     return 'android';
   }
 
-  if (ua.length > 0) {
+  if (
+    ua.length > 0 ||
+    uaDataPlatform === 'macos' ||
+    uaDataPlatform === 'windows' ||
+    uaDataPlatform === 'linux' ||
+    uaDataPlatform === 'chrome os' ||
+    uaDataPlatform === 'chromium'
+  ) {
     return 'desktop';
   }
 
   return 'unknown';
+}
+
+/**
+ * Classifies the browser engine/family for install guidance.
+ * Uses UA Client Hints brands when available, then falls back to UA tokens.
+ * This is guidance only — the authoritative signal for native installation is
+ * the presence of a real `beforeinstallprompt` event.
+ */
+export function detectPwaBrowser(input: PwaBrowserInput): PwaBrowserKind {
+  const ua = (input.userAgent || '').trim();
+  const lower = ua.toLowerCase();
+  const platform = detectPwaPlatform(input);
+
+  if (isIosPlatform(platform)) {
+    if (/crios|edgios|opios/.test(lower)) return 'chromium';
+    if (/fxios/.test(lower)) return 'firefox';
+    if (/duckduckgo/.test(lower)) return 'other';
+    return 'safari';
+  }
+
+  const brands = (input.userAgentDataBrands ?? []).map((brand) => brand.toLowerCase());
+  if (brands.some((brand) => brand.includes('chromium') || brand.includes('google chrome'))) {
+    return 'chromium';
+  }
+
+  if (/edg\//.test(lower) || /opr\//.test(lower) || /samsungbrowser/.test(lower) || /chrome\//.test(lower) || /chromium\//.test(lower)) {
+    return 'chromium';
+  }
+  if (/firefox\//.test(lower)) return 'firefox';
+  if (/safari\//.test(lower) && /version\//.test(lower)) return 'safari';
+
+  return 'other';
 }
 
 export function isIosPlatform(platform: PwaPlatformKind): boolean {
@@ -114,21 +217,84 @@ export function isStandaloneDisplayMode(input: StandaloneModeInput): boolean {
 }
 
 /**
+ * Resolves the effective installed/display-mode state used by install promotion.
+ */
+export function resolveInstallEnvironment(input: StandaloneModeInput): InstallEnvironmentState {
+  if (input.displayModeStandalone) {
+    return { isInstalled: true, displayMode: 'standalone' };
+  }
+  if (input.displayModeMinimalUi) {
+    return { isInstalled: true, displayMode: 'minimal-ui' };
+  }
+  if (input.navigatorStandalone === true) {
+    return { isInstalled: true, displayMode: 'standalone' };
+  }
+  return { isInstalled: false, displayMode: 'browser' };
+}
+
+/**
+ * Single source of truth for what installation affordance (if any) to render.
+ * - Never promotes when already installed.
+ * - Respects a dismissal cooldown.
+ * - iOS always uses an honest manual guide; no native prompt can be triggered.
+ * - Chromium only gets a native action once the browser actually fired the event.
+ */
+export function resolveInstallOffer(input: InstallOfferInput): InstallOffer {
+  if (input.isInstalled) {
+    return { kind: 'hidden', reason: 'already_installed' };
+  }
+
+  if (input.dismissedAtMs !== null) {
+    const cooldown = input.cooldownMs ?? DEFAULT_INSTALL_DISMISS_COOLDOWN_MS;
+    if (input.nowMs - input.dismissedAtMs < cooldown) {
+      return { kind: 'hidden', reason: 'recently_dismissed' };
+    }
+  }
+
+  if (input.platform === 'ios_safari') {
+    return { kind: 'ios_safari_guide', reason: 'ios_safari_manual' };
+  }
+  if (input.platform === 'ios_other_browser') {
+    return { kind: 'ios_browser_guide', reason: 'ios_third_party_browser_manual' };
+  }
+
+  if (input.hasNativePrompt && input.browser === 'chromium') {
+    return { kind: 'native_prompt', reason: 'native_prompt_available' };
+  }
+
+  return { kind: 'unsupported', reason: 'unsupported_browser' };
+}
+
+/**
+ * Normalizes a `BeforeInstallPromptEvent.userChoice` result or an arbitrary
+ * failure value into a safe, exhaustive outcome.
+ */
+export function normalizeInstallOutcome(raw: unknown): Exclude<PwaInstallOutcome, 'unavailable'> {
+  if (raw && typeof raw === 'object') {
+    const outcome = (raw as { outcome?: unknown }).outcome;
+    if (outcome === 'accepted' || outcome === 'dismissed') {
+      return outcome;
+    }
+  }
+  return 'failed';
+}
+
+/**
  * Decides whether a proactive install prompt banner should be shown.
  * Never shows when already installed, when installation is unavailable,
  * or within the user's dismissal cooldown window.
  */
 export function shouldShowInstallPrompt(input: InstallPromptPolicyInput): boolean {
-  if (input.isInstalled) return false;
-  const canOfferInstall = input.canNativeInstall || isIosPlatform(input.platform);
-  if (!canOfferInstall) return false;
-  if (input.dismissedAtMs !== null) {
-    const cooldown = input.cooldownMs ?? DEFAULT_INSTALL_DISMISS_COOLDOWN_MS;
-    if (input.nowMs - input.dismissedAtMs < cooldown) {
-      return false;
-    }
-  }
-  return true;
+  const offer = resolveInstallOffer({
+    isInstalled: input.isInstalled,
+    platform: input.platform,
+    browser: input.canNativeInstall ? 'chromium' : 'other',
+    hasNativePrompt: input.canNativeInstall,
+    dismissedAtMs: input.dismissedAtMs,
+    nowMs: input.nowMs,
+    cooldownMs: input.cooldownMs,
+  });
+  return offer.kind !== 'hidden' && offer.kind !== 'unsupported';
 }
 
 /**

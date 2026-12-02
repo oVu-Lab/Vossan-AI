@@ -57,6 +57,7 @@ import { playInterfaceSound, useSoundSettings } from '../design-system/sound';
 import { ThirdPartyAIDisclosureDialog } from '../components/JustInTimeConsent';
 import { LegalAcceptanceGate } from '../components/LegalAcceptanceGate';
 import { LegalFooter } from '../components/LegalFooter';
+import { PwaInstallExperience } from '../components/PwaInstallExperience';
 import {
   recordDisclosureConsent,
   type ProviderIdentityInput,
@@ -170,12 +171,22 @@ export const AppShell: React.FC = () => {
   const liveSigil = mapLevelToSigilTier(levelInfo.level);
   const bannerSigil = levelUpBanner ? mapLevelToSigilTier(levelUpBanner.level) : null;
   const isOnline = useOnlineStatus();
-  const { isInstallable, isInstalled, isIOS, isIOSOtherBrowser, install } = usePWAInstall();
+  const {
+    isInstalled,
+    isIOS,
+    offer,
+    platform,
+    browser,
+    guideOpen,
+    promptInstall,
+    dismissPromotion,
+    openGuide,
+    closeGuide,
+  } = usePWAInstall();
   const { updateState, applyUpdate, dismissUpdatePrompt } = usePwaUpdate();
   const { soundEnabled, toggleSound } = useSoundSettings();
   const reducedMotion = useReducedMotionSafe();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [iosGuideOpen, setIosGuideOpen] = useState(false);
   const [pendingAiDisclosure, setPendingAiDisclosure] = useState<{
     provider: ProviderIdentityInput;
     purpose: ThirdPartyDisclosurePurpose;
@@ -343,14 +354,19 @@ export const AppShell: React.FC = () => {
             />
           </Link>
 
-          {!isInstalled && isInstallable && (
-            <Button variant="secondary" size="sm" className="w-full" onClick={install}>
+          {!isInstalled && offer.kind === 'native_prompt' && (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="w-full"
+              onClick={() => void promptInstall()}
+            >
               <Download className="w-4 h-4" />
               Install App
             </Button>
           )}
-          {!isInstalled && !isInstallable && isIOS && (
-            <Button variant="secondary" size="sm" className="w-full" onClick={() => setIosGuideOpen(true)}>
+          {!isInstalled && isIOS && (
+            <Button variant="secondary" size="sm" className="w-full" onClick={openGuide}>
               <Download className="w-4 h-4" />
               Install on iOS
             </Button>
@@ -543,22 +559,29 @@ export const AppShell: React.FC = () => {
                     </ul>
                   </div>
                 ))}
-                {!isInstalled && isInstallable && (
+                {!isInstalled && offer.kind === 'native_prompt' && (
                   <div className="px-3 pt-2">
-                    <Button variant="primary" className="w-full" onClick={install}>
+                    <Button
+                      variant="primary"
+                      className="w-full"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        void promptInstall();
+                      }}
+                    >
                       <Download className="w-4 h-4" />
                       Install App
                     </Button>
                   </div>
                 )}
-                {!isInstalled && !isInstallable && isIOS && (
+                {!isInstalled && isIOS && (
                   <div className="px-3 pt-2">
                     <Button
                       variant="secondary"
                       className="w-full"
                       onClick={() => {
                         setMobileMenuOpen(false);
-                        setIosGuideOpen(true);
+                        openGuide();
                       }}
                     >
                       <Download className="w-4 h-4" />
@@ -718,38 +741,17 @@ export const AppShell: React.FC = () => {
         )}
       </Dialog>
 
-      {/* iOS Safari Install Guide */}
-      <Dialog open={iosGuideOpen} onClose={() => setIosGuideOpen(false)} title="Install Vossan AI on iOS" maxWidthClass="max-w-sm">
-        {isIOSOtherBrowser ? (
-          <div className="space-y-3 text-sm text-[var(--ink-secondary)]">
-            <p>
-              You are viewing Vossan AI in a non-Safari iOS browser. For full Home Screen standalone support, open this URL in <strong className="text-[var(--ink-primary)]">Safari</strong> first:
-            </p>
-            <ol className="space-y-2.5 list-decimal pl-5">
-              <li>Open <strong className="text-[var(--ink-primary)]">Safari</strong> and navigate to Vossan AI.</li>
-              <li>Tap the <strong className="text-[var(--ink-primary)]">Share</strong> button in Safari&apos;s toolbar.</li>
-              <li>Scroll down and choose <strong className="text-[var(--ink-primary)]">Add to Home Screen</strong>, then tap <strong className="text-[var(--ink-primary)]">Add</strong>.</li>
-            </ol>
-          </div>
-        ) : (
-          <ol className="space-y-3 text-sm text-[var(--ink-secondary)] list-decimal pl-5">
-            <li>
-              Tap the <strong className="text-[var(--ink-primary)]">Share</strong> button in Safari&apos;s toolbar.
-            </li>
-            <li>
-              Scroll down and choose <strong className="text-[var(--ink-primary)]">Add to Home Screen</strong>.
-            </li>
-            <li>
-              Tap <strong className="text-[var(--ink-primary)]">Add</strong> to launch Vossan AI in standalone mode.
-            </li>
-          </ol>
-        )}
-        <div className="mt-5">
-          <Button className="w-full" onClick={() => setIosGuideOpen(false)}>
-            Got it
-          </Button>
-        </div>
-      </Dialog>
+      <PwaInstallExperience
+        platform={platform}
+        browser={browser}
+        isInstalled={isInstalled}
+        offer={offer}
+        guideOpen={guideOpen}
+        onInstall={() => void promptInstall()}
+        onDismiss={dismissPromotion}
+        onOpenGuide={openGuide}
+        onCloseGuide={closeGuide}
+      />
 
       <ThirdPartyAIDisclosureDialog
         open={Boolean(pendingAiDisclosure)}

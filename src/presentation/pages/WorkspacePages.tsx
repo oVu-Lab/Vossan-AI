@@ -43,6 +43,7 @@ import { COMMON_TIMEZONES, getDefaultTimezone, toDateKey } from '../../domain/da
 import { useApp } from '../context/AppContext';
 import { usePremium } from '../context/PremiumContext';
 import { usePWAInstall, usePwaUpdate, useStoragePersistence } from '../hooks/usePlatformHooks';
+import { PwaInstallGuideDialog } from '../components/PwaInstallExperience';
 import { PermissionExplainerDialog, queryNativePermissionState } from '../components/JustInTimeConsent';
 import { ConsentManagementSection } from '../components/ConsentManagementSection';
 import { ProfilePremiumSection } from '../components/ProfilePremiumSection';
@@ -291,10 +292,19 @@ export const ProfilePage: React.FC = () => {
 export const SettingsPage: React.FC = () => {
   const { data, levelInfo, xpSummary, setTheme, setAccent, updatePreferences, pushToast } = useApp();
   const { soundEnabled, toggleSound } = useSoundSettings();
-  const { isInstallable, isInstalled, isIOS, isIOSOtherBrowser, install } = usePWAInstall();
+  const {
+    isInstalled,
+    isIOS,
+    offer,
+    platform,
+    browser,
+    guideOpen,
+    promptInstall,
+    openGuide,
+    closeGuide,
+  } = usePWAInstall();
   const { updateState, applyUpdate, checkForUpdate } = usePwaUpdate();
   const [checkingUpdate, setCheckingUpdate] = useState(false);
-  const [iosInstallOpen, setIosInstallOpen] = useState(false);
   const [notifStatus, setNotifStatus] = useState<string>(() =>
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
   );
@@ -653,14 +663,14 @@ export const SettingsPage: React.FC = () => {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {!isInstalled && isInstallable && (
-              <Button variant="primary" size="sm" onClick={() => void install()}>
+            {!isInstalled && offer.kind === 'native_prompt' && (
+              <Button variant="primary" size="sm" onClick={() => void promptInstall()}>
                 <Download className="w-4 h-4" />
                 Install App
               </Button>
             )}
-            {!isInstalled && !isInstallable && isIOS && (
-              <Button variant="secondary" size="sm" onClick={() => setIosInstallOpen(true)}>
+            {!isInstalled && isIOS && (
+              <Button variant="secondary" size="sm" onClick={openGuide}>
                 <Download className="w-4 h-4" />
                 iOS Install Guide
               </Button>
@@ -706,24 +716,12 @@ export const SettingsPage: React.FC = () => {
 
       <ConsentManagementSection />
 
-      <Dialog open={iosInstallOpen} onClose={() => setIosInstallOpen(false)} title="Install Vossan AI on iOS" maxWidthClass="max-w-sm">
-        {isIOSOtherBrowser ? (
-          <p className="text-sm text-[var(--ink-secondary)]">
-            Open Vossan AI in <strong className="text-[var(--ink-primary)]">Safari</strong>, tap <strong className="text-[var(--ink-primary)]">Share</strong>, choose <strong className="text-[var(--ink-primary)]">Add to Home Screen</strong>, and tap <strong className="text-[var(--ink-primary)]">Add</strong>.
-          </p>
-        ) : (
-          <ol className="space-y-2.5 text-sm text-[var(--ink-secondary)] list-decimal pl-5">
-            <li>Tap the <strong className="text-[var(--ink-primary)]">Share</strong> button in Safari&apos;s toolbar.</li>
-            <li>Choose <strong className="text-[var(--ink-primary)]">Add to Home Screen</strong>.</li>
-            <li>Tap <strong className="text-[var(--ink-primary)]">Add</strong> to launch Vossan AI in standalone mode.</li>
-          </ol>
-        )}
-        <div className="mt-5">
-          <Button className="w-full" onClick={() => setIosInstallOpen(false)}>
-            Got it
-          </Button>
-        </div>
-      </Dialog>
+      <PwaInstallGuideDialog
+        open={guideOpen}
+        platform={platform}
+        browser={browser}
+        onClose={closeGuide}
+      />
 
       <PermissionExplainerDialog
         open={notifExplainerOpen}

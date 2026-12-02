@@ -26,6 +26,7 @@ import { WebPlatformCapabilityService } from '../infrastructure/platform/webPlat
 import { HttpPremiumBackendAdapter } from '../infrastructure/premium/httpPremiumBackend';
 import { LocalPremiumPreferencesStore } from '../infrastructure/premium/localPremiumStore';
 import { WebPwaLifecycleManager } from '../infrastructure/pwa/pwaLifecycleManager';
+import { PwaInstallController } from '../infrastructure/pwa/pwaInstallController';
 import {
   LocalOnlyCapabilityBoundary,
   LocalOnlySyncEngine,
@@ -100,6 +101,7 @@ export function getAppContainer(): AppServices {
         }
       },
     });
+    const pwaInstall = new PwaInstallController();
 
     if (typeof window !== 'undefined') {
       // Prevent older tabs from blocking IndexedDB schema upgrades during app updates
@@ -107,10 +109,12 @@ export function getAppContainer(): AppServices {
         meridianDb.close();
       });
       pwaLifecycle.start();
+      pwaInstall.start();
       const cleanup = () => {
         xpSync.dispose();
         legalConsentService.dispose();
         pwaLifecycle.dispose();
+        pwaInstall.dispose();
       };
       window.addEventListener('pagehide', cleanup, { once: true });
       window.addEventListener('beforeunload', cleanup, { once: true });
@@ -139,6 +143,7 @@ export function getAppContainer(): AppServices {
       e2eeService,
       legalConsentService,
       pwaLifecycle,
+      pwaInstall,
     };
   }
   return singleton;

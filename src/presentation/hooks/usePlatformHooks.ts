@@ -1,146 +1,73 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  detectPwaPlatform,
-  isIosPlatform,
-  isStandaloneDisplayMode,
-  shouldShowInstallPrompt,
-  type PwaPlatformKind,
+  type PwaInstallOutcome,
+  type PwaInstallState,
   type PwaUpdateState,
   type StoragePersistenceInfo,
 } from '../../domain/pwaContracts';
 import { useApp } from '../context/AppContext';
 
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
-}
-
-const INSTALL_DISMISS_STORAGE_KEY = 'vossan_pwa_install_dismissed_at_v1';
-
-function readDismissedAtMs(): number | null {
-  try {
-    const raw = window.localStorage.getItem(INSTALL_DISMISS_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = Number(raw);
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeDismissedAtMs(ts: number): void {
-  try {
-    window.localStorage.setItem(INSTALL_DISMISS_STORAGE_KEY, String(ts));
-  } catch {
-    // Ignore storage quota or private-mode restrictions
-  }
-}
-
-function readStandaloneFlag(): boolean {
-  if (typeof window === 'undefined') return false;
-  const standaloneMq =
-    typeof window.matchMedia === 'function'
-      ? window.matchMedia('(display-mode: standalone)').matches
-      : false;
-  const minimalUiMq =
-    typeof window.matchMedia === 'function'
-      ? window.matchMedia('(display-mode: minimal-ui)').matches
-      : false;
-  const navStandalone = (window.navigator as unknown as { standalone?: boolean }).standalone === true;
-  return isStandaloneDisplayMode({
-    displayModeStandalone: standaloneMq,
-    displayModeMinimalUi: minimalUiMq,
-    navigatorStandalone: navStandalone,
-  });
-}
+const DEFAULT_INSTALL_STATE: PwaInstallState = {
+  platform: 'unknown',
+  browser: 'other',
+  isInstalled: false,
+  canNativeInstall: false,
+  dismissedAtMs: null,
+  offer: { kind: 'hidden', reason: 'unsupported_browser' },
+  lastOutcome: null,
+};
 
 export function usePWAInstall() {
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [isInstalled, setIsInstalled] = useState<boolean>(() => readStandaloneFlag());
-  const [platform, setPlatform] = useState<PwaPlatformKind>('unknown');
-  const [dismissedAtMs, setDismissedAtMs] = useState<number | null>(() =>
-    typeof window !== 'undefined' ? readDismissedAtMs() : null,
+  const { services } = useApp();
+  const controller = services.pwaInstall;
+  const [state, setState] = useState<PwaInstallState>(
+    () => controller?.getInstallState() ?? DEFAULT_INSTALL_STATE,
   );
+  const [guideOpen, setGuideOpen] = useState(false);
 
   useEffect(() => {
-    setIsInstalled(readStandaloneFlag());
-    setPlatform(
-      detectPwaPlatform({
-        userAgent: window.navigator.userAgent,
-        platform: window.navigator.platform,
-        maxTouchPoints: window.navigator.maxTouchPoints,
-      }),
-    );
+    if (!controller) return undefined;
+    setState(controller.getInstallState());
+    return controller.subscribeInstallState(setState);
+  }, [controller]);
 
-    const standaloneQuery =
-      typeof window.matchMedia === 'function'
-        ? window.matchMedia('(display-mode: standalone)')
-        : null;
+  const promptInstall = useCallback(async (): Promise<PwaInstallOutcome> => {
+    if (!controller) return 'unavailable';
+    return controller.promptInstall();
+  }, [controller]);
 
-    const handleDisplayModeChange = () => {
-      setIsInstalled(readStandaloneFlag());
-    };
+  const install = useCallback(async (): Promise<boolean> => {
+    return (await promptInstall()) === 'accepted';
+  }, [promptInstall]);
 
-    const handleBeforeInstallPrompt = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
-    };
+  const dismissPromotion = useCallback(() => {
+    controller?.dismissPromotion();
+  }, [controller]);
 
-    const handleAppInstalled = () => {
-      setIsInstalled(true);
-      setDeferredPrompt(null);
-    };
+  const openGuide = useCallback(() => setGuideOpen(true), []);
+  const closeGuide = useCallback(() => setGuideOpen(false), []);
 
-    standaloneQuery?.addEventListener?.('change', handleDisplayModeChange);
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-    window.addEventListener('appinstalled', handleAppInstalled);
-    return () => {
-      standaloneQuery?.removeEventListener?.('change', handleDisplayModeChange);
-      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-      window.removeEventListener('appinstalled', handleAppInstalled);
-    };
-  }, []);
-
-  const install = useCallback(async () => {
-    if (!deferredPrompt) return false;
-    await deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    if (outcome === 'accepted') {
-      setIsInstalled(true);
-      setDeferredPrompt(null);
-      return true;
-    }
-    const now = Date.now();
-    writeDismissedAtMs(now);
-    setDismissedAtMs(now);
-    return false;
-  }, [deferredPrompt]);
-
-  const dismissInstallBanner = useCallback(() => {
-    const now = Date.now();
-    writeDismissedAtMs(now);
-    setDismissedAtMs(now);
-  }, []);
-
-  const isIOS = isIosPlatform(platform);
-  const canPromptProactively = shouldShowInstallPrompt({
-    isInstalled,
-    canNativeInstall: Boolean(deferredPrompt),
-    platform,
-    dismissedAtMs,
-    nowMs: Date.now(),
-  });
+  const isIOS = state.platform === 'ios_safari' || state.platform === 'ios_other_browser';
 
   return {
-    isInstallable: Boolean(deferredPrompt),
-    isInstalled,
+    state,
+    offer: state.offer,
+    isInstallable: state.canNativeInstall,
+    isInstalled: state.isInstalled,
     isIOS,
-    isIOSSafari: platform === 'ios_safari',
-    isIOSOtherBrowser: platform === 'ios_other_browser',
-    platform,
-    canPromptProactively,
+    isIOSSafari: state.platform === 'ios_safari',
+    isIOSOtherBrowser: state.platform === 'ios_other_browser',
+    platform: state.platform,
+    browser: state.browser,
+    lastOutcome: state.lastOutcome,
+    canPromptProactively: state.offer.kind !== 'hidden' && state.offer.kind !== 'unsupported',
+    guideOpen,
+    promptInstall,
     install,
-    dismissInstallBanner,
+    dismissPromotion,
+    dismissInstallBanner: dismissPromotion,
+    openGuide,
+    closeGuide,
   };
 }
 
