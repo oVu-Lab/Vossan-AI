@@ -175,6 +175,12 @@ describe('Paid Monthly Billing, Webhooks, Entitlement Gating, Cloud Backups & Tw
             { status: 200, headers: { 'Content-Type': 'application/json' } },
           );
         }
+        if (url.endsWith('/v1/billing_portal/sessions')) {
+          return new Response(
+            JSON.stringify({ url: 'https://billing.stripe.com/p/session/test_portal_1' }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
         return new Response(JSON.stringify({ error: { message: 'Unexpected URL' } }), { status: 400 });
       },
     });
@@ -272,8 +278,115 @@ describe('Paid Monthly Billing, Webhooks, Entitlement Gating, Cloud Backups & Tw
       assert.equal(metadata.ageOfMajorityConfirmed, true);
       assert.equal(metadata.policyVersion, 1);
       assert.equal(metadata.isLegalProofOfAge, false);
+
+      const noPortalCustomer = await apiReq(worker, env, 'POST', '/api/billing/portal', {
+        cookie: freeAdult.cookie,
+        body: { returnUrl: `${ORIGIN}/profile` },
+      });
+      assert.equal(noPortalCustomer.res.status, 404);
+      assert.equal(noPortalCustomer.json.code, 'BILLING_CUSTOMER_NOT_FOUND');
     } finally {
       db.close();
+    }
+  });
+
+  it('2b. Fails closed on checkout and portal provider/configuration failures', async () => {
+    const portalCustomerKey = (userId: string) => `cus_portal_${userId}`;
+    const scenarios: Array<{
+      name: string;
+      env: Partial<MeridianWorkerEnv>;
+      fetchImpl: typeof fetch;
+      expectedStatus: number;
+      expectedCode: string;
+      portal?: boolean;
+    }> = [
+      {
+        name: 'missing checkout configuration',
+        env: { STRIPE_SECRET_KEY: undefined },
+        fetchImpl: async () => new Response('{}', { status: 200 }),
+        expectedStatus: 503,
+        expectedCode: 'BILLING_NOT_CONFIGURED',
+      },
+      {
+        name: 'provider checkout API failure',
+        env: {},
+        fetchImpl: async () =>
+          new Response(JSON.stringify({ error: { message: 'Stripe declined the request' } }), { status: 402 }),
+        expectedStatus: 502,
+        expectedCode: 'PAYMENT_PROVIDER_ERROR',
+      },
+      {
+        name: 'checkout response without URL',
+        env: {},
+        fetchImpl: async () => new Response(JSON.stringify({ id: 'cs_missing_url' }), { status: 200 }),
+        expectedStatus: 502,
+        expectedCode: 'PAYMENT_PROVIDER_ERROR',
+      },
+      {
+        name: 'provider portal API failure',
+        env: {},
+        fetchImpl: async (input) => {
+          if (String(input).endsWith('/v1/billing_portal/sessions')) {
+            return new Response(JSON.stringify({ error: { message: 'Portal unavailable' } }), { status: 500 });
+          }
+          return new Response('{}', { status: 404 });
+        },
+        expectedStatus: 502,
+        expectedCode: 'PAYMENT_PROVIDER_ERROR',
+        portal: true,
+      },
+    ];
+
+    for (const scenario of scenarios) {
+      const { db, env, worker } = createTestWorker({
+        env: {
+          BILLING_PROVIDER: 'stripe',
+          BILLING_PRODUCT_ID: 'prod_vossan_monthly',
+          BILLING_MONTHLY_PRICE_ID: 'price_vossan_monthly',
+          BILLING_CURRENCY: 'usd',
+          BILLING_DISPLAY_PRICE: '$4.99',
+          STRIPE_SECRET_KEY: 'sk_test_123456',
+          STRIPE_WEBHOOK_SECRET: 'whsec_test_123456',
+          ...scenario.env,
+        },
+        fetchImpl: scenario.fetchImpl,
+      });
+      try {
+        const { cookie } = await registerUser(worker, env, {
+          email: `failure-${encodeURIComponent(scenario.name)}@example.com`,
+          deviceId: `dev-failure-${scenarios.indexOf(scenario)}`,
+        });
+        if (scenario.portal) {
+          const me = await apiReq(worker, env, 'GET', '/api/auth/me', { cookie });
+          const user = me.json.user as { userId: string } | undefined;
+          const userId = user?.userId;
+          assert.ok(userId, 'portal failure scenario must resolve the registered user ID');
+          await db
+            .prepare('INSERT INTO billing_customers (user_id, provider, external_customer_id, created_at_ms, updated_at_ms) VALUES (?, ?, ?, ?, ?)')
+            .bind(userId, 'stripe', portalCustomerKey(userId), 0, 0)
+            .run();
+          const res = await apiReq(worker, env, 'POST', '/api/billing/portal', {
+            cookie,
+            body: { returnUrl: `${ORIGIN}/profile` },
+          });
+          assert.equal(res.res.status, scenario.expectedStatus, scenario.name);
+          assert.equal(res.json.code, scenario.expectedCode, scenario.name);
+          assert.equal(res.json.portalUrl, undefined, scenario.name);
+          continue;
+        }
+        const res = await apiReq(worker, env, 'POST', '/api/billing/checkout', {
+          cookie,
+          body: {
+            returnUrl: `${ORIGIN}/profile`,
+            premiumAgeDeclaration: createPremiumAgeOfMajorityDeclaration(),
+          },
+        });
+        assert.equal(res.res.status, scenario.expectedStatus, scenario.name);
+        assert.equal(res.json.code, scenario.expectedCode, scenario.name);
+        assert.equal(res.json.checkoutUrl, undefined, scenario.name);
+      } finally {
+        db.close();
+      }
     }
   });
 
@@ -333,6 +446,100 @@ describe('Paid Monthly Billing, Webhooks, Entitlement Gating, Cloud Backups & Tw
       assert.equal(badSig.res.status, 401);
       assert.equal(badSig.json.code, 'INVALID_WEBHOOK_SIGNATURE');
 
+      // Missing or malformed signature header rejected
+      const noSig = await worker.fetch(
+        new Request(`${ORIGIN}/api/billing/webhook`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: 'evt_no_sig', type: 'checkout.session.completed', data: { object: {} } }),
+        }),
+        env,
+      );
+      assert.equal(noSig.status, 401);
+      assert.equal(((await noSig.json()) as { code: string }).code, 'INVALID_WEBHOOK_SIGNATURE');
+
+      const malformedSig = await worker.fetch(
+        new Request(`${ORIGIN}/api/billing/webhook`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Stripe-Signature': 'v1=deadbeef' },
+          body: JSON.stringify({ id: 'evt_malformed_sig', type: 'checkout.session.completed', data: { object: {} } }),
+        }),
+        env,
+      );
+      assert.equal(malformedSig.status, 401);
+      assert.equal(((await malformedSig.json()) as { code: string }).code, 'INVALID_WEBHOOK_SIGNATURE');
+
+      // Modified signed body cannot reuse the original signature
+      const signedOriginal = JSON.stringify({ id: 'evt_tampered', type: 'checkout.session.completed', data: { object: {} } });
+      const tamperedSig = await computeStripeWebhookSignatureHeader({
+        rawBody: signedOriginal,
+        secret: webhookSecret,
+        timestampSec: Math.floor(nowMs / 1000),
+      });
+      const tampered = await worker.fetch(
+        new Request(`${ORIGIN}/api/billing/webhook`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Stripe-Signature': tamperedSig },
+          body: signedOriginal.replace('evt_tampered', 'evt_tampered_modified'),
+        }),
+        env,
+      );
+      assert.equal(tampered.status, 401);
+      assert.equal(((await tampered.json()) as { code: string }).code, 'INVALID_WEBHOOK_SIGNATURE');
+
+      // Invalid JSON and invalid envelope are rejected before entitlement processing
+      for (const [rawBody, expectedCode] of [
+        ['{not-json', 'INVALID_JSON'],
+        [JSON.stringify({ id: 'evt_no_object', type: 'checkout.session.completed' }), 'INVALID_WEBHOOK_PAYLOAD'],
+      ] as const) {
+        const sig = await computeStripeWebhookSignatureHeader({
+          rawBody,
+          secret: webhookSecret,
+          timestampSec: Math.floor(nowMs / 1000),
+        });
+        const res = await worker.fetch(
+          new Request(`${ORIGIN}/api/billing/webhook`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Stripe-Signature': sig },
+            body: rawBody,
+          }),
+          env,
+        );
+        assert.equal(res.status, 400);
+        assert.equal(((await res.json()) as { code: string }).code, expectedCode);
+      }
+
+      // Unhandled event type is acknowledged but never applied
+      const unhandled = await sendSignedWebhook({
+        id: 'evt_unhandled',
+        type: 'customer.created',
+        created: Math.floor(nowMs / 1000),
+        data: { object: { id: 'cus_stripe_001' } },
+      });
+      assert.equal(unhandled.res.status, 200);
+      assert.equal(unhandled.json.applied, false);
+
+      // Unpaid checkout completion does not grant Premium
+      const unpaid = await sendSignedWebhook({
+        id: 'evt_unpaid_checkout',
+        type: 'checkout.session.completed',
+        created: Math.floor(nowMs / 1000),
+        data: {
+          object: {
+            id: 'cs_unpaid',
+            customer: 'cus_stripe_001',
+            subscription: 'sub_stripe_001',
+            payment_status: 'unpaid',
+            client_reference_id: (await registerUser(worker, env, {
+              email: 'unpaid@example.com',
+              deviceId: 'dev-unpaid-01',
+            })).user.userId,
+          },
+        },
+      });
+      assert.equal(unpaid.res.status, 200);
+      assert.equal(unpaid.json.applied, false);
+
       // Expired replay timestamp rejected
       const expiredTs = await sendSignedWebhook(
         { id: 'evt_old_ts', type: 'checkout.session.completed', data: { object: {} } },
@@ -373,6 +580,18 @@ describe('Paid Monthly Billing, Webhooks, Entitlement Gating, Cloud Backups & Tw
       assert.equal((entActive.json.entitlement as { hasPremiumEntitlement: boolean }).hasPremiumEntitlement, true);
       assert.equal((entActive.json.entitlement as { subscriptionStatus: string }).subscriptionStatus, 'active');
 
+      // A valid but older signed event must not regress newer entitlement state
+      const stale = await sendSignedWebhook({
+        id: 'evt_stale_payment_failed',
+        type: 'invoice.payment_failed',
+        created: Math.floor(nowMs / 1000) - 120,
+        data: { object: { customer: 'cus_stripe_001', subscription: 'sub_stripe_001' } },
+      });
+      assert.equal(stale.res.status, 200);
+      assert.equal(stale.json.applied, false);
+      const entAfterStale = await apiReq(worker, env, 'GET', '/api/entitlements', { cookie });
+      assert.equal((entAfterStale.json.entitlement as { hasPremiumEntitlement: boolean }).hasPremiumEntitlement, true);
+
       // Customer portal session works now that billing_customers row exists
       const portal = await apiReq(worker, env, 'POST', '/api/billing/portal', {
         cookie,
@@ -380,6 +599,14 @@ describe('Paid Monthly Billing, Webhooks, Entitlement Gating, Cloud Backups & Tw
       });
       assert.equal(portal.res.status, 200);
       assert.equal(portal.json.portalUrl, 'https://billing.stripe.com/p/session/test_portal_1');
+
+      // Portal rejects unsafe return URLs and Stripe API failures without leaking a URL
+      const badPortalReturn = await apiReq(worker, env, 'POST', '/api/billing/portal', {
+        cookie,
+        body: { returnUrl: 'https://evil.example/steal' },
+      });
+      assert.equal(badPortalReturn.res.status, 400);
+      assert.equal(badPortalReturn.json.code, 'INVALID_INPUT');
 
       // 2) Renewal: invoice.payment_succeeded
       const wRenew = await sendSignedWebhook({
@@ -462,6 +689,34 @@ describe('Paid Monthly Billing, Webhooks, Entitlement Gating, Cloud Backups & Tw
       assert.equal(wExpired.res.status, 200);
       const entExpired = await apiReq(worker, env, 'GET', '/api/entitlements', { cookie });
       assert.equal((entExpired.json.entitlement as { subscriptionStatus: string }).subscriptionStatus, 'expired');
+
+      // Charge disputes revoke access just like refunds
+      const wDispute = await sendSignedWebhook({
+        id: 'evt_dispute_1',
+        type: 'charge.dispute.created',
+        created: Math.floor(nowMs / 1000),
+        data: { object: { customer: 'cus_stripe_001' } },
+      });
+      assert.equal(wDispute.res.status, 200);
+      const entDisputed = await apiReq(worker, env, 'GET', '/api/entitlements', { cookie });
+      assert.equal((entDisputed.json.entitlement as { hasPremiumEntitlement: boolean }).hasPremiumEntitlement, false);
+
+      // Webhooks for unknown users are acknowledged as ignored, never applied
+      const unknownUser = await sendSignedWebhook({
+        id: 'evt_unknown_user',
+        type: 'invoice.payment_succeeded',
+        created: Math.floor(nowMs / 1000),
+        data: { object: { customer: 'cus_does_not_exist', subscription: 'sub_does_not_exist' } },
+      });
+      assert.equal(unknownUser.res.status, 200);
+      assert.equal(unknownUser.json.applied, false);
+
+      const recorded = await db
+        .prepare('SELECT event_type, processing_status, error_code FROM payment_webhook_events WHERE external_event_id = ?')
+        .bind('evt_unknown_user')
+        .first<{ event_type: string; processing_status: string; error_code: string | null }>();
+      assert.equal(recorded?.processing_status, 'ignored');
+      assert.equal(recorded?.error_code, 'USER_NOT_FOUND');
     } finally {
       db.close();
     }

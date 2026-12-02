@@ -692,6 +692,30 @@ export async function processStripeWebhook(params: {
     .bind(targetUser.user_id, 'stripe')
     .first<{ external_subscription_id: string; current_period_end_iso: string | null }>();
 
+  const eventCreatedMs = event.created ? Math.trunc(event.created * 1000) : null;
+  if (eventCreatedMs !== null) {
+    const newestAppliedEvent = await params.db
+      .prepare(
+        `SELECT occurred_at_iso FROM entitlement_events
+         WHERE user_id = ? AND provider = 'stripe'
+         ORDER BY occurred_at_iso DESC LIMIT 1`,
+      )
+      .bind(targetUser.user_id)
+      .first<{ occurred_at_iso: string }>();
+    const newestAppliedAtMs = newestAppliedEvent ? Date.parse(newestAppliedEvent.occurred_at_iso) : NaN;
+    if (Number.isFinite(newestAppliedAtMs) && eventCreatedMs < newestAppliedAtMs) {
+      await params.db
+        .prepare(
+          `INSERT INTO payment_webhook_events
+           (provider, external_event_id, event_type, user_id, processing_status, payload_sha256, error_code, received_at_ms, processed_at_ms)
+           VALUES ('stripe', ?, ?, ?, 'ignored', ?, 'STALE_EVENT', ?, ?)`,
+        )
+        .bind(eventId, eventType, targetUser.user_id, payloadSha256, nowMs, nowMs)
+        .run();
+      return { ok: true, duplicate: false, applied: false, eventId, eventType, entitlement: null };
+    }
+  }
+
   const resolvedSubId = externalSubscriptionId ?? existingSub?.external_subscription_id ?? null;
   const resolvedPeriodEnd = periodEndIso ?? existingSub?.current_period_end_iso ?? null;
 
