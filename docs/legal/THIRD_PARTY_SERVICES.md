@@ -13,7 +13,7 @@
 | Cloudflare Turnstile | Anti-bot verification | Challenge traffic, site key, browser/network signals, token | Premium auth flows when enabled | Implemented; production enabled in config |
 | Google Fonts | Font delivery | IP address, user-agent, request metadata | Every page load | Implemented |
 | Transactional email provider (unspecified) | Email delivery | Recipient email, verification/recovery token/link | Email verification/recovery when configured | Port only; no provider bound by default |
-| Google AdSense | Advertising | Would receive ad request/browser metadata and ad interaction data | Only if live ads enabled and consent granted | **DISABLED** (`ADS_ENABLED=false`, no IDs) |
+| Google AdSense | Advertising | Would receive ad request/browser metadata and ad interaction data | Only if live ads enabled and consent granted | **DISABLED** (`APP_CONFIG.ads.enabled = false`; no slot IDs committed; publisher ID `ca-pub-7845634971708717` committed for build-time `ads.txt` and meta verification only) |
 
 ## Notes
 

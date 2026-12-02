@@ -7,6 +7,7 @@ import {
   type E2eeDeviceRecord,
 } from '../../domain/e2eeContracts';
 import { evaluatePremiumExperience, type EvaluatedPremiumExperience } from '../../domain/entitlements';
+import type { TermsAcceptanceProof } from '../../domain/legalConsent';
 import type {
   AccountDeletionResponse,
   AuthenticatedAccount,
@@ -146,6 +147,7 @@ export interface PremiumContextValue {
     displayName: string;
     handle?: string;
     ageConsent?: import('../../domain/permissions').AgePolicyConsentRecord | null;
+    termsAcceptance?: TermsAcceptanceProof;
   }) => Promise<void>;
   loginAccount: (params: {
     email: string;
@@ -653,6 +655,7 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
       displayName: string;
       handle?: string;
       ageConsent?: import('../../domain/permissions').AgePolicyConsentRecord | null;
+      termsAcceptance?: TermsAcceptanceProof;
     }) => {
       setAuthLoading(true);
       setAuthError(null);

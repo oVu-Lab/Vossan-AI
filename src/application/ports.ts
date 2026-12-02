@@ -861,6 +861,7 @@ export interface PremiumBackendPort {
     deviceLabel: string;
     platform: import('../domain/premiumContracts').DevicePlatform;
     ageConsent?: import('../domain/types').AgePolicyConsentRecord | null;
+    termsAcceptance?: import('../domain/legalConsent').TermsAcceptanceProof;
   }): Promise<{
     user: import('../domain/premiumContracts').AuthenticatedAccount;
     deviceId: string;
@@ -1119,6 +1120,7 @@ export interface PremiumServicePort {
     handle?: string;
     platform?: import('../domain/premiumContracts').DevicePlatform;
     ageConsent?: import('../domain/types').AgePolicyConsentRecord | null;
+    termsAcceptance?: import('../domain/legalConsent').TermsAcceptanceProof;
   }): Promise<{
     user: import('../domain/premiumContracts').AuthenticatedAccount;
     deviceId: string;
@@ -1218,6 +1220,34 @@ export interface PremiumServicePort {
   ): Promise<import('../domain/premiumContracts').PublicCommunityProfile>;
 }
 
+export interface LegalConsentStorePort {
+  loadState(): import('../domain/legalConsent').LegalConsentState;
+  saveState(
+    state: import('../domain/legalConsent').LegalConsentState,
+  ): import('../domain/legalConsent').LegalConsentState;
+  subscribe(
+    listener: (state: import('../domain/legalConsent').LegalConsentState) => void,
+  ): () => void;
+  dispose(): void;
+}
+
+export interface LegalConsentServicePort {
+  getState(): import('../domain/legalConsent').LegalConsentState;
+  getCatalog(): readonly import('../domain/legalConsent').LegalPolicyDefinition[];
+  evaluateTerms(): import('../domain/legalConsent').TermsAcceptanceEvaluation;
+  acceptTerms(
+    acceptanceType: import('../domain/legalConsent').AcceptanceType,
+    acceptedAtIso?: string,
+  ): import('../domain/legalConsent').LegalConsentState;
+  acknowledgePrivacy(
+    acceptedAtIso?: string,
+  ): import('../domain/legalConsent').LegalConsentState;
+  subscribe(
+    listener: (state: import('../domain/legalConsent').LegalConsentState) => void,
+  ): () => void;
+  dispose(): void;
+}
+
 export interface AppServices {
   repository: MeridianRepository;
   xpService: XPServicePort;
@@ -1236,6 +1266,7 @@ export interface AppServices {
   aiDisclosureGate?: ThirdPartyAIDisclosureGatePort;
   premiumService: PremiumServicePort;
   e2eeService?: E2eeClientServicePort;
+  legalConsentService?: LegalConsentServicePort;
 }
 
 

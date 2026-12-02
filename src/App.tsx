@@ -4,6 +4,7 @@ import { getAppContainer } from './bootstrap/container';
 import { isValidAgePolicyConsent } from './domain/permissions';
 import { AgeConfirmationGate } from './presentation/components/AgeConfirmationGate';
 import { AppProvider, useApp } from './presentation/context/AppContext';
+import { LegalConsentProvider } from './presentation/context/LegalConsentContext';
 import { PremiumProvider } from './presentation/context/PremiumContext';
 import { AppShell } from './presentation/layout/AppShell';
 import { DashboardPage } from './presentation/pages/DashboardPage';
@@ -124,6 +125,14 @@ const CommunityPage = lazyWithRecovery(
   () => import('./presentation/pages/CommunityPage').then((m) => ({ default: m.CommunityPage })),
   'CommunityPage',
 );
+const PolicyCenterPage = lazyWithRecovery(
+  () => import('./presentation/pages/LegalPolicyPages').then((m) => ({ default: m.PolicyCenterPage })),
+  'PolicyCenterPage',
+);
+const LegalPolicyDetailPage = lazyWithRecovery(
+  () => import('./presentation/pages/LegalPolicyPages').then((m) => ({ default: m.LegalPolicyDetailPage })),
+  'LegalPolicyDetailPage',
+);
 
 class AppErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -236,7 +245,7 @@ const RootRouter: React.FC = () => {
       <FirstLaunchRedirectHandler />
       <Suspense fallback={<PageLoader />}>
         <Routes>
-          {/* Standalone Entry & Onboarding Flows */}
+          {/* Standalone Entry, Onboarding & Public Legal Flows */}
           <Route path="/welcome" element={<WelcomePage />} />
           <Route
             path="/onboarding"
@@ -248,6 +257,8 @@ const RootRouter: React.FC = () => {
               )
             }
           />
+          <Route path="/legal" element={<PolicyCenterPage />} />
+          <Route path="/legal/:slug" element={<LegalPolicyDetailPage />} />
 
           {/* Main Application Shell */}
           <Route element={<AppShell />}>
@@ -314,7 +325,9 @@ export function App() {
     <AppErrorBoundary>
       <AppProvider services={services}>
         <PremiumProvider>
-          <RootRouter />
+          <LegalConsentProvider>
+            <RootRouter />
+          </LegalConsentProvider>
         </PremiumProvider>
       </AppProvider>
     </AppErrorBoundary>

@@ -6,6 +6,7 @@ import {
   Check,
   Database,
   Download,
+  FileText,
   Globe,
   Info,
   Lock,
@@ -34,6 +35,7 @@ import { COMMON_TIMEZONES, getDefaultTimezone, toDateKey } from '../../domain/da
 import { useApp } from '../context/AppContext';
 import { usePremium } from '../context/PremiumContext';
 import { PermissionExplainerDialog, queryNativePermissionState } from '../components/JustInTimeConsent';
+import { ConsentManagementSection } from '../components/ConsentManagementSection';
 import { ProfilePremiumSection } from '../components/ProfilePremiumSection';
 import {
   Button,
@@ -621,6 +623,8 @@ export const SettingsPage: React.FC = () => {
         </div>
       </ChamferPanel>
 
+      <ConsentManagementSection />
+
       <PermissionExplainerDialog
         open={notifExplainerOpen}
         kind="notifications"
@@ -1176,7 +1180,7 @@ export const PrivacyPage: React.FC = () => {
           <div className="flex items-center gap-2 text-[var(--accent-primary)]">
             <Shield className="w-5 h-5 shrink-0" />
             <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
-              6. Minimum Age Requirement (18+ Only)
+              7. Minimum Age Requirement (18+ Only)
             </h2>
           </div>
           <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
@@ -1189,6 +1193,70 @@ export const PrivacyPage: React.FC = () => {
                 ).toLocaleString()}.`
               : `18+ confirmation not yet recorded for policy v${AGE_POLICY_VERSION}.`}
           </p>
+        </ChamferPanel>
+
+        <ChamferPanel chamfer="md" className="p-6 space-y-3 md:col-span-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-[var(--accent-primary)]">
+              <FileText className="w-5 h-5 shrink-0" />
+              <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
+                6. Public Policy Center &amp; Consent Controls
+              </h2>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link to="/legal">
+                <Button variant="primary" size="sm">
+                  Open Public Policy Center
+                </Button>
+              </Link>
+              <Link to="/settings#privacy-consent">
+                <Button variant="secondary" size="sm">
+                  Privacy &amp; Consent Settings
+                </Button>
+              </Link>
+            </div>
+          </div>
+          <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
+            Read the complete plain-language disclosures for every data boundary, optional service, and storage mechanism:
+          </p>
+          <div className="flex flex-wrap gap-2 pt-1">
+            <Link
+              to="/legal/privacy"
+              className="inline-flex items-center min-h-[36px] px-3 text-xs font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
+            >
+              Privacy Policy
+            </Link>
+            <Link
+              to="/legal/terms"
+              className="inline-flex items-center min-h-[36px] px-3 text-xs font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
+            >
+              Terms of Service
+            </Link>
+            <Link
+              to="/legal/cookies"
+              className="inline-flex items-center min-h-[36px] px-3 text-xs font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
+            >
+              Cookie &amp; Local Storage Notice
+            </Link>
+            <Link
+              to="/legal/advertising"
+              className="inline-flex items-center min-h-[36px] px-3 text-xs font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
+            >
+              Advertising Disclosure
+            </Link>
+            <Link
+              to="/legal/third-party-services"
+              className="inline-flex items-center min-h-[36px] px-3 text-xs font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
+            >
+              Third-Party Services
+            </Link>
+            <Link
+              to="/legal/data-retention"
+              className="inline-flex items-center min-h-[36px] px-3 text-xs font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
+            >
+              Data Retention &amp; Deletion
+            </Link>
+          </div>
         </ChamferPanel>
       </div>
     </div>
