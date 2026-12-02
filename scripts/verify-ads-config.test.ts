@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { ADS_ENV_KEYS, validateAdsConfig } from './verify-ads-config.ts';
+import { ADS_ENV_KEYS, loadAdsEnv, readWranglerPagesAdsVars, validateAdsConfig } from './verify-ads-config.ts';
 
 function makeEnv(overrides: Record<string, string | undefined> = {}): Record<string, string | undefined> {
   return {
@@ -123,4 +123,40 @@ test('verify-ads-config: warns when consumed key is missing from .env.example', 
   fs.writeFileSync(path.join(tmp, '.env.example'), 'VITE_ADSENSE_PUBLISHER_ID=\n', 'utf8');
   const result = validateAdsConfig(makeEnv(), { mode: 'template', rootDir: tmp });
   assert.ok(result.warnings.some((e) => e.includes('VITE_ADSENSE_SLOT_DASHBOARD_FOOTER')));
+});
+
+test('verify-ads-config: reads public VITE_ADSENSE_* vars from wrangler.jsonc for production and isolates preview', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ads-wrangler-'));
+  fs.writeFileSync(
+    path.join(tmp, 'wrangler.jsonc'),
+    JSON.stringify({
+      name: 'vossan-ai',
+      pages_build_output_dir: './dist',
+      env: {
+        preview: { services: [{ binding: 'MERIDIAN_API', service: 'vossan-ai-preview' }] },
+        production: {
+          vars: { VITE_ADSENSE_PUBLISHER_ID: 'ca-pub-7845634971708717' },
+          services: [{ binding: 'MERIDIAN_API', service: 'vossan-ai-production' }],
+        },
+      },
+    }),
+    'utf8',
+  );
+
+  const prodVars = readWranglerPagesAdsVars(tmp, 'production', {});
+  assert.equal(prodVars.VITE_ADSENSE_PUBLISHER_ID, 'ca-pub-7845634971708717');
+
+  const previewVars = readWranglerPagesAdsVars(tmp, 'production', {
+    CF_PAGES: '1',
+    CF_PAGES_BRANCH: 'feature/test',
+  });
+  assert.equal(previewVars.VITE_ADSENSE_PUBLISHER_ID, undefined);
+
+  const loadedProd = loadAdsEnv(tmp, 'production', {});
+  assert.equal(loadedProd.VITE_ADSENSE_PUBLISHER_ID, 'ca-pub-7845634971708717');
+
+  const overridden = loadAdsEnv(tmp, 'production', {
+    VITE_ADSENSE_PUBLISHER_ID: 'ca-pub-9999999999999999',
+  });
+  assert.equal(overridden.VITE_ADSENSE_PUBLISHER_ID, 'ca-pub-9999999999999999');
 });

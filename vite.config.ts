@@ -2,18 +2,12 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
-import { readAdsConfigFromEnv, validateAdsConfig } from './scripts/verify-ads-config';
+import { loadAdsEnv, readAdsConfigFromEnv, validateAdsConfig } from './scripts/verify-ads-config';
 
 export default defineConfig(({ mode }) => {
-  const fileEnv = loadEnv(mode, '.', '');
-  const env: Record<string, string | undefined> = { ...fileEnv };
-  for (const [key, value] of Object.entries(process.env)) {
-    if (key.startsWith('VITE_') && typeof value === 'string') {
-      env[key] = value;
-    }
-  }
+  const env = loadAdsEnv('.', mode);
   const adsValidation = validateAdsConfig(env, { mode: 'template', rootDir: '.' });
   const adsConfig = readAdsConfigFromEnv(env);
   const validPublisherId = adsValidation.summary.publisherConfigured ? adsConfig.publisherId : null;
@@ -24,7 +18,14 @@ export default defineConfig(({ mode }) => {
     const details = adsValidation.errors.map((e) => `  - ${e}`).join('\n');
     throw new Error(`AdSense build-time config validation failed:\n${details}`);
   }
+  const definedAdsEnv: Record<string, string> = {};
+  for (const [key, value] of Object.entries(env)) {
+    if (key.startsWith('VITE_ADSENSE_')) {
+      definedAdsEnv[`import.meta.env.${key}`] = JSON.stringify(value);
+    }
+  }
   return {
+    define: definedAdsEnv,
     plugins: [
       react(),
       tailwindcss(),

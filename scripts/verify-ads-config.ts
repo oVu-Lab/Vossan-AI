@@ -64,12 +64,68 @@ export function readAdsConfigFromEnv(
   };
 }
 
-export function loadAdsEnv(rootDir = process.cwd(), mode = process.env.NODE_ENV ?? 'production'): Record<string, string> {
-  // loadEnv reads .env, .env.[mode], .env.local, .env.[mode].local for VITE_* keys.
-  // We merge process.env over it so CI/build-system injected vars are respected.
+function stripJsoncComments(input: string): string {
+  return input
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
+}
+
+/**
+ * Reads public VITE_ADSENSE_* build-time variables from wrangler.jsonc (or wrangler.pages.jsonc).
+ * Cloudflare Pages locks plain-text Dashboard env vars when wrangler.jsonc is present, and
+ * Wrangler `vars` are not reliably exported to the Vite build shell. Bridging them here makes
+ * version-controlled public Pages config deterministic in both Cloudflare Pages and local builds.
+ */
+export function readWranglerPagesAdsVars(
+  rootDir = process.cwd(),
+  mode = process.env.NODE_ENV ?? 'production',
+  processEnv: Record<string, string | undefined> = process.env,
+): Record<string, string> {
+  const candidates = [path.join(rootDir, 'wrangler.jsonc'), path.join(rootDir, 'wrangler.pages.jsonc')];
+  const configPath = candidates.find((p) => fs.existsSync(p));
+  if (!configPath) return {};
+
+  let parsed: Record<string, any>;
+  try {
+    parsed = JSON.parse(stripJsoncComments(fs.readFileSync(configPath, 'utf8'))) as Record<string, any>;
+  } catch {
+    return {};
+  }
+
+  const isPagesPreview =
+    processEnv.CF_PAGES === '1' &&
+    typeof processEnv.CF_PAGES_BRANCH === 'string' &&
+    processEnv.CF_PAGES_BRANCH.length > 0 &&
+    processEnv.CF_PAGES_BRANCH !== 'main';
+  const targetEnvName = isPagesPreview ? 'preview' : mode === 'production' ? 'production' : null;
+  const scopedVars = targetEnvName ? parsed.env?.[targetEnvName]?.vars : undefined;
+  const rawVars = {
+    ...(parsed.vars && typeof parsed.vars === 'object' ? parsed.vars : {}),
+    ...(scopedVars && typeof scopedVars === 'object' ? scopedVars : {}),
+  };
+
+  const result: Record<string, string> = {};
+  for (const [key, value] of Object.entries(rawVars)) {
+    if (key.startsWith('VITE_ADSENSE_') && typeof value === 'string') {
+      result[key] = value;
+    }
+  }
+  return result;
+}
+
+export function loadAdsEnv(
+  rootDir = process.cwd(),
+  mode = process.env.NODE_ENV ?? 'production',
+  processEnv: Record<string, string | undefined> = process.env,
+): Record<string, string> {
+  // Precedence (lowest to highest):
+  // 1. wrangler.jsonc Pages env.<mode>.vars (version-controlled public VITE_ADSENSE_* values)
+  // 2. .env / .env.[mode] / .env.local files via Vite loadEnv
+  // 3. process.env (explicit CI or build-system overrides)
+  const wranglerVars = readWranglerPagesAdsVars(rootDir, mode, processEnv);
   const fileEnv = loadEnv(mode, rootDir, 'VITE_');
-  const merged: Record<string, string> = { ...fileEnv };
-  for (const [key, value] of Object.entries(process.env)) {
+  const merged: Record<string, string> = { ...wranglerVars, ...fileEnv };
+  for (const [key, value] of Object.entries(processEnv)) {
     if (key.startsWith('VITE_') && typeof value === 'string') {
       merged[key] = value;
     }
