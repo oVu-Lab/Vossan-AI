@@ -3490,3 +3490,354 @@ describe('Window 5 — Offline Device Account Deletion Isolation', () => {
     assert.ok(repo.getState().tasks.some((t) => t.id === 't-partial'));
   });
 });
+
+/* -------------------------------------------------------------------------- */
+/* 11. Goal Staging & Two-Device Round Trip                                  */
+/* -------------------------------------------------------------------------- */
+
+function createStatefulSyncBackend() {
+  const records = new Map<string, ServerSyncRecord>();
+  const appliedMutationIds = new Map<string, string>();
+  let serverSeq = 0;
+
+  const backend = createMockBackend({
+    pushSyncBatch: async (batch) => {
+      const accepted: Array<{
+        mutationId: string;
+        entityType: SyncPushBatchRequest['mutations'][number]['entityType'];
+        entityId: string;
+        version: number;
+        serverSeq: number;
+      }> = [];
+      const replayed: typeof accepted = [];
+      const duplicateMutationIds: string[] = [];
+      const conflicts: Array<{
+        conflict: {
+          mutationId: string;
+          entityType: SyncPushBatchRequest['mutations'][number]['entityType'];
+          entityId: string;
+          clientBaseVersion: number;
+          serverVersion: number;
+          resolution: 'manual_merge_required';
+          winner: 'manual';
+          reason: 'version_mismatch';
+        };
+        serverRecord?: ServerSyncRecord;
+      }> = [];
+
+      for (const mutation of batch.mutations) {
+        const key = `${mutation.entityType}:${mutation.entityId}`;
+        const appliedKey = appliedMutationIds.get(mutation.mutationId);
+        if (appliedKey) {
+          const existing = records.get(appliedKey)!;
+          duplicateMutationIds.push(mutation.mutationId);
+          replayed.push({
+            mutationId: mutation.mutationId,
+            entityType: existing.entityType,
+            entityId: existing.entityId,
+            version: existing.version,
+            serverSeq: existing.serverSeq,
+          });
+          continue;
+        }
+
+        const current = records.get(key);
+        const currentVersion = current?.version ?? 0;
+        if (mutation.baseVersion !== currentVersion) {
+          conflicts.push({
+            conflict: {
+              mutationId: mutation.mutationId,
+              entityType: mutation.entityType,
+              entityId: mutation.entityId,
+              clientBaseVersion: mutation.baseVersion,
+              serverVersion: currentVersion,
+              resolution: 'manual_merge_required',
+              winner: 'manual',
+              reason: 'version_mismatch',
+            },
+            ...(current ? { serverRecord: current } : {}),
+          });
+          continue;
+        }
+
+        serverSeq += 1;
+        const record: ServerSyncRecord = {
+          entityType: mutation.entityType,
+          entityId: mutation.entityId,
+          version: currentVersion + 1,
+          serverSeq,
+          syncEpoch: batch.syncEpoch ?? 1,
+          updatedAtMs: mutation.clientUpdatedAtMs,
+          ...(mutation.op === 'delete'
+            ? { deletedAtMs: mutation.clientUpdatedAtMs }
+            : { payload: mutation.payload }),
+        };
+        records.set(key, record);
+        appliedMutationIds.set(mutation.mutationId, key);
+        accepted.push({
+          mutationId: mutation.mutationId,
+          entityType: record.entityType,
+          entityId: record.entityId,
+          version: record.version,
+          serverSeq: record.serverSeq,
+        });
+      }
+
+      return {
+        accepted,
+        duplicateMutationIds,
+        replayed,
+        conflicts,
+        cursor: {
+          serverSeq,
+          syncEpoch: batch.syncEpoch ?? 1,
+          updatedAtIso: '2026-11-30T10:00:00.000Z',
+        },
+        syncEpoch: batch.syncEpoch ?? 1,
+      };
+    },
+    pullSyncPage: async (params) => {
+      const changes = Array.from(records.values())
+        .filter((record) => record.serverSeq > params.afterServerSeq)
+        .sort((a, b) => a.serverSeq - b.serverSeq);
+      return {
+        syncEpoch: params.syncEpoch,
+        snapshotHighWatermarkSeq: serverSeq,
+        cursor: {
+          serverSeq,
+          syncEpoch: params.syncEpoch,
+          updatedAtIso: '2026-11-30T10:00:00.000Z',
+        },
+        changes,
+        hasMore: false,
+      };
+    },
+  });
+
+  return { backend, records, appliedMutationCount: () => appliedMutationIds.size };
+}
+
+describe('Window 2 Sync Engine — Goal Staging and Two-Device Round Trip', () => {
+  it('11.1 stages goal creation, update, and deletion tombstone with monotonic base versions', async () => {
+    const prefStore = new LocalPremiumPreferencesStore(createMemoryStorage());
+    enablePremiumSync(prefStore);
+    const syncStorage = new InMemorySyncStateStore();
+    const snap = createBaseSnapshot();
+    const goal = createGoal('g-stage', 'Staged Goal');
+    snap.goals.push(goal);
+    const repo = createInMemoryRepo(snap);
+    const account = createAccount();
+    const { backend } = createStatefulSyncBackend();
+    const engine = new MultiDeviceSyncEngine({ repository: repo, backend, preferencesStore: prefStore, syncStorage });
+
+    await engine.stageLocalDeltasToOutbox(account);
+    const created = (await syncStorage.getAllOutboxEntries()).find((entry) => entry.entityKey === 'goal:g-stage');
+    assert.ok(created, 'goal creation must stage automatically');
+    assert.equal(created.op, 'upsert');
+    assert.equal(created.baseVersion, 0);
+    assert.equal((created.payload as unknown as Goal).title, 'Staged Goal');
+    const createdMutationId = created.mutationId;
+
+    await engine.runSyncNow(account);
+    assert.equal((await syncStorage.getAllOutboxEntries()).length, 0);
+    assert.equal((await syncStorage.getAllEntityVersions()).find((v) => v.entityKey === 'goal:g-stage')?.version, 1);
+
+    await repo.upsertGoal({ ...goal, title: 'Staged Goal v2', updatedAt: '2026-11-30T11:00:00.000Z' });
+    await engine.stageLocalDeltasToOutbox(account);
+    const updated = (await syncStorage.getAllOutboxEntries()).find((entry) => entry.entityKey === 'goal:g-stage');
+    assert.ok(updated, 'goal update must stage automatically');
+    assert.equal(updated.op, 'upsert');
+    assert.equal(updated.baseVersion, 1);
+    assert.equal((updated.payload as unknown as Goal).title, 'Staged Goal v2');
+    assert.notEqual(updated.mutationId, createdMutationId);
+
+    await engine.runSyncNow(account);
+    await repo.deleteGoal('g-stage');
+    await engine.stageLocalDeltasToOutbox(account);
+    const deleted = (await syncStorage.getAllOutboxEntries()).find((entry) => entry.entityKey === 'goal:g-stage');
+    assert.ok(deleted, 'goal deletion must stage a tombstone');
+    assert.equal(deleted.op, 'delete');
+    assert.equal(deleted.tombstone, true);
+    assert.equal(deleted.baseVersion, 2);
+  });
+
+  it('11.2 requeues orphaned in-flight mutations after taking the lease and preserves their mutationId', async () => {
+    const prefStore = new LocalPremiumPreferencesStore(createMemoryStorage());
+    enablePremiumSync(prefStore);
+    const syncStorage = new InMemorySyncStateStore();
+    const repo = createInMemoryRepo(createBaseSnapshot());
+    const account = createAccount();
+    const pushed: SyncPushBatchRequest[] = [];
+    const { backend } = createStatefulSyncBackend();
+    const wrappedBackend = {
+      ...backend,
+      pushSyncBatch: async (batch: SyncPushBatchRequest) => {
+        pushed.push(structuredClone(batch));
+        return backend.pushSyncBatch(batch);
+      },
+    };
+
+    const orphan = {
+      mutationId: 'mut:orphaned-goal',
+      deviceId: 'dev_test_orphan',
+      syncEpoch: 1,
+      entityType: 'goal' as const,
+      entityId: 'g-orphan',
+      entityKey: 'goal:g-orphan',
+      op: 'upsert' as const,
+      baseVersion: 0,
+      clientUpdatedAtMs: 1_700_000_000_000,
+      payload: { id: 'g-orphan', title: 'Recovered goal' },
+      contentHash: 'orphan-hash',
+      status: 'in_flight' as const,
+      attemptCount: 1,
+      maxAttempts: 5,
+      nextRetryAtMs: 1_700_000_000_000,
+      createdAtMs: 1_700_000_000_000,
+      updatedAtMs: 1_700_000_000_000,
+    };
+    await syncStorage.putOutboxEntries([orphan]);
+
+    const engine = new MultiDeviceSyncEngine({
+      repository: repo,
+      backend: wrappedBackend as unknown as PremiumBackendPort,
+      preferencesStore: prefStore,
+      syncStorage,
+      now: () => 1_700_000_001_000,
+    });
+    const outcome = await engine.runSyncNow(account);
+
+    assert.equal(outcome.pushedCount >= 1, true);
+    const recovered = pushed.flatMap((batch) => batch.mutations).find((m) => m.mutationId === 'mut:orphaned-goal');
+    assert.ok(recovered, 'orphaned in-flight mutation must be retried with its original mutationId');
+    assert.equal((await syncStorage.getAllOutboxEntries()).length, 0);
+  });
+
+  it('11.3 manual sync waits for an active background run, then stages a goal created during that run', async () => {
+    const prefStore = new LocalPremiumPreferencesStore(createMemoryStorage());
+    enablePremiumSync(prefStore);
+    const syncStorage = new InMemorySyncStateStore();
+    const snap = createBaseSnapshot();
+    const repo = createInMemoryRepo(snap);
+    const account = createAccount();
+    const { backend } = createStatefulSyncBackend();
+    const pushed: SyncPushBatchRequest[] = [];
+    let releaseFirstPush!: () => void;
+    const firstPushGate = new Promise<void>((resolve) => {
+      releaseFirstPush = resolve;
+    });
+    let firstPushStarted!: () => void;
+    const firstPushStartedPromise = new Promise<void>((resolve) => {
+      firstPushStarted = resolve;
+    });
+    let pushCount = 0;
+    const gatedBackend = {
+      ...backend,
+      pushSyncBatch: async (batch: SyncPushBatchRequest) => {
+        pushed.push(structuredClone(batch));
+        pushCount += 1;
+        if (pushCount === 1) {
+          firstPushStarted();
+          await firstPushGate;
+        }
+        return backend.pushSyncBatch(batch);
+      },
+    };
+    const engine = new MultiDeviceSyncEngine({
+      repository: repo,
+      backend: gatedBackend as unknown as PremiumBackendPort,
+      preferencesStore: prefStore,
+      syncStorage,
+    });
+
+    const backgroundRun = engine.runSyncNow(account);
+    await firstPushStartedPromise;
+    const goal = createGoal('g-during-run', 'Created During Sync');
+    await repo.upsertGoal(goal);
+    const manualRun = engine.runSyncNow(account, { manualResume: true });
+    releaseFirstPush();
+
+    const [backgroundOutcome, manualOutcome] = await Promise.all([backgroundRun, manualRun]);
+    assert.equal(backgroundOutcome.skippedBecauseLocked, undefined);
+    assert.equal(manualOutcome.skippedBecauseLocked, undefined);
+    const goalMutation = pushed.flatMap((batch) => batch.mutations).find((m) => m.entityId === 'g-during-run');
+    assert.ok(goalMutation, 'manual sync must stage the goal after the active run completes');
+    assert.equal((goalMutation.payload as unknown as Goal).title, 'Created During Sync');
+    assert.equal(repo.getState().goals.find((g) => g.id === 'g-during-run')?.title, 'Created During Sync');
+  });
+
+  it('11.4 propagates goal creation A→B and an update B→A, while preserving conflict detection', async () => {
+    const account = createAccount();
+    const { backend } = createStatefulSyncBackend();
+    const syncBackingA = createInMemorySyncBackingState();
+    const syncBackingB = createInMemorySyncBackingState();
+    const prefA = new LocalPremiumPreferencesStore(createMemoryStorage());
+    const prefB = new LocalPremiumPreferencesStore(createMemoryStorage());
+    enablePremiumSync(prefA);
+    enablePremiumSync(prefB);
+    const snapA = createBaseSnapshot();
+    const snapB = createBaseSnapshot();
+    snapA.goals.push(createGoal('g-shared', 'Device A Goal'));
+    const repoA = createInMemoryRepo(snapA);
+    const repoB = createInMemoryRepo(snapB);
+    const engineA = new MultiDeviceSyncEngine({
+      repository: repoA,
+      backend,
+      preferencesStore: prefA,
+      syncStorage: new InMemorySyncStateStore(syncBackingA),
+      tabOwnerId: 'tab-a',
+      now: () => 1_700_000_000_000,
+    });
+    const engineB = new MultiDeviceSyncEngine({
+      repository: repoB,
+      backend,
+      preferencesStore: prefB,
+      syncStorage: new InMemorySyncStateStore(syncBackingB),
+      tabOwnerId: 'tab-b',
+      now: () => 1_700_000_001_000,
+    });
+
+    await engineA.runSyncNow(account);
+    await engineB.runSyncNow(account);
+    assert.equal(repoB.getState().goals.find((g) => g.id === 'g-shared')?.title, 'Device A Goal');
+
+    await repoB.upsertGoal({
+      ...createGoal('g-shared', 'Device B Goal'),
+      updatedAt: '2026-11-30T12:00:00.000Z',
+    });
+    await engineB.runSyncNow(account);
+    await engineA.runSyncNow(account);
+    assert.equal(repoA.getState().goals.find((g) => g.id === 'g-shared')?.title, 'Device B Goal');
+
+    await repoA.upsertGoal({ ...createGoal('g-shared', 'A Concurrent Edit'), updatedAt: '2026-11-30T13:00:00.000Z' });
+    await repoB.upsertGoal({ ...createGoal('g-shared', 'B Concurrent Edit'), updatedAt: '2026-11-30T13:01:00.000Z' });
+    await engineA.runSyncNow(account);
+    const conflictOutcome = await engineB.runSyncNow(account);
+    assert.equal(conflictOutcome.conflictCount >= 1, true);
+    assert.equal(repoB.getState().goals.find((g) => g.id === 'g-shared')?.title, 'B Concurrent Edit');
+  });
+
+  it('11.5 free users keep goal data locally and never stage or call the backend', async () => {
+    const prefStore = new LocalPremiumPreferencesStore(createMemoryStorage());
+    const syncStorage = new InMemorySyncStateStore();
+    const snap = createBaseSnapshot();
+    snap.goals.push(createGoal('g-free', 'Free Local Goal'));
+    const repo = createInMemoryRepo(snap);
+    let backendCalls = 0;
+    const backend = new Proxy({}, {
+      get() {
+        return async () => {
+          backendCalls += 1;
+          throw new Error('Free user must never call the backend');
+        };
+      },
+    }) as unknown as PremiumBackendPort;
+    const engine = new MultiDeviceSyncEngine({ repository: repo, backend, preferencesStore: prefStore, syncStorage });
+
+    await engine.stageLocalDeltasToOutbox(createAccount());
+    assert.equal((await syncStorage.getAllOutboxEntries()).length, 0);
+    await assert.rejects(() => engine.runSyncNow(createAccount()), /disabled/i);
+    assert.equal(backendCalls, 0);
+    assert.equal(repo.getState().goals.find((g) => g.id === 'g-free')?.title, 'Free Local Goal');
+  });
+});

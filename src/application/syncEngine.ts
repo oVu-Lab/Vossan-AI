@@ -235,6 +235,7 @@ export class MultiDeviceSyncEngine {
   private cachedXpConflicts: XpIntegrityConflictEntry[] = [];
   private cachedCursor: DurableSyncCursorRecord | null = null;
   private inTabSyncInFlight = false;
+  private inTabRunPromise: Promise<SyncRunOutcome> | null = null;
   private readonly statusListeners = new Set<(status: SyncUserFacingStatus) => void>();
 
   constructor(options: MultiDeviceSyncEngineOptions) {
@@ -556,6 +557,33 @@ export class MultiDeviceSyncEngine {
   /* ------------------------------------------------------------------------ */
   /* Local Mutation Staging & Durable Outbox                                  */
   /* ------------------------------------------------------------------------ */
+
+  /**
+   * A persisted `in_flight` mutation can only be live while its tab holds the
+   * cross-tab lease. Once this tab acquires the lease, any remaining in-flight
+   * entries are orphans from a closed, reloaded, or crashed tab. Requeue them
+   * with their original mutationId and payload so retries stay idempotent.
+   */
+  private async recoverOrphanedInFlightEntries(fencingToken?: number): Promise<number> {
+    const entries = await this.syncStorage.getAllOutboxEntries();
+    const orphaned = entries.filter((entry) => entry.status === 'in_flight');
+    if (orphaned.length === 0) return 0;
+
+    const nowMs = this.now();
+    await this.commitOutboxAndVersionsFenced(
+      {
+        putOutbox: orphaned.map((entry) => ({
+          ...entry,
+          status: 'pending' as const,
+          nextRetryAtMs: nowMs,
+          updatedAtMs: nowMs,
+        })),
+      },
+      fencingToken,
+    );
+    this.cachedOutbox = await this.syncStorage.getAllOutboxEntries();
+    return orphaned.length;
+  }
 
   /**
    * Stages changed local entities and tombstones into the durable IndexedDB outbox.
@@ -1971,7 +1999,55 @@ export class MultiDeviceSyncEngine {
   /* End-to-End Synchronized Cycle (Fenced Cross-Tab Locked)                  */
   /* ------------------------------------------------------------------------ */
 
+  /**
+   * Serializes runs within this tab. A manual Sync Now request issued while a
+   * background run is active waits for that run, then performs a fresh staging
+   * pass so records created during the previous run are uploaded immediately.
+   */
   async runSyncNow(
+    account: AuthenticatedAccount,
+    options?: { pageSize?: number; manualResume?: boolean },
+  ): Promise<SyncRunOutcome> {
+    if (this.inTabRunPromise) {
+      if (!options?.manualResume) {
+        return this.buildSkippedRunOutcome(account);
+      }
+      await this.inTabRunPromise.then(
+        () => undefined,
+        () => undefined,
+      );
+    }
+
+    if (this.inTabRunPromise) {
+      return this.buildSkippedRunOutcome(account);
+    }
+
+    const run = this.runSyncNowInternal(account, options);
+    this.inTabRunPromise = run;
+    const clearRun = () => {
+      if (this.inTabRunPromise === run) this.inTabRunPromise = null;
+    };
+    run.then(clearRun, clearRun);
+    return run;
+  }
+
+  private buildSkippedRunOutcome(account: AuthenticatedAccount): SyncRunOutcome {
+    const state = this.preferencesStore.loadState();
+    const nowIso = new Date(this.now()).toISOString();
+    return {
+      pushedCount: 0,
+      replayedCount: 0,
+      pulledCount: 0,
+      conflictCount: this.cachedConflicts.length,
+      xpConflictCount: this.cachedXpConflicts.filter((c) => !c.acknowledged).length,
+      serverSeq: this.cachedCursor?.lastServerSeq ?? state.lastServerSeq,
+      syncEpoch: this.cachedCursor?.syncEpoch ?? account.syncEpoch,
+      syncedAtIso: this.cachedCursor?.lastSyncedAtIso ?? nowIso,
+      skippedBecauseLocked: true,
+    };
+  }
+
+  private async runSyncNowInternal(
     account: AuthenticatedAccount,
     options?: { pageSize?: number; manualResume?: boolean },
   ): Promise<SyncRunOutcome> {
@@ -2014,6 +2090,8 @@ export class MultiDeviceSyncEngine {
     const fencingToken = lease.fencingToken;
     this.inTabSyncInFlight = true;
     try {
+      await this.recoverOrphanedInFlightEntries(fencingToken);
+
       const nowMs = this.now();
       const nowIso = new Date(nowMs).toISOString();
       const device = await this.ensureDeviceRegisteredIfNeeded(account);
