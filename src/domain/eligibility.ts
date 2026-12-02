@@ -19,6 +19,7 @@
 
 export const PLATFORM_ELIGIBILITY_POLICY_VERSION = 2 as const;
 export const PROVIDER_ELIGIBILITY_POLICY_VERSION = 2 as const;
+export const PREMIUM_PURCHASE_POLICY_VERSION = 1 as const;
 
 export type EligibilityStatus =
   | 'eligible'
@@ -1594,79 +1595,73 @@ export function evaluateCombinedEligibility(params: {
   };
 }
 
+export const PREMIUM_PURCHASE_CHECKBOX_TEXT =
+  'I confirm that I have reached the age of majority applicable in my jurisdiction.' as const;
+
+export const PREMIUM_PURCHASE_NOTICE =
+  'Before checkout, confirm that you have reached the age of majority applicable in your jurisdiction. This is a self-declaration, not proof of age, and does not replace verification required by Stripe or applicable law. Stripe handles payment and any payment-related verification it requires.' as const;
+
+/**
+ * Versioned self-declaration required immediately before Premium checkout.
+ * It is separate from platform and AI-provider eligibility and is not legal proof of age.
+ */
+export interface PremiumAgeOfMajorityDeclaration {
+  readonly ageOfMajorityConfirmed: true;
+  readonly policyVersion: typeof PREMIUM_PURCHASE_POLICY_VERSION;
+  readonly declaredAtIso: string;
+}
+
 export interface PremiumPurchaseEligibilityEvaluation {
   readonly layer: 'premium_purchase';
   readonly allowed: boolean;
-  readonly isMinorOrUnknown: boolean;
-  readonly requiresGuardianForPurchases: boolean;
-  readonly status: 'eligible' | 'guardian_consent_required' | 'unknown';
-  readonly reasonCode: 'GUARDIAN_PAYMENT_REQUIRED' | null;
+  readonly status: 'eligible' | 'declaration_required';
+  readonly reasonCode: 'PREMIUM_AGE_DECLARATION_REQUIRED' | null;
   readonly notice: string;
 }
 
-export interface PaidPlanMinorGuidance {
-  isMinorOrUnknown: boolean;
-  requiresGuardianForPurchases: boolean;
-  notice: string;
+export function createPremiumAgeOfMajorityDeclaration(
+  nowIso: string = new Date().toISOString(),
+): PremiumAgeOfMajorityDeclaration {
+  const parsedMs = Date.parse(nowIso);
+  const safeIso = Number.isFinite(parsedMs) ? new Date(parsedMs).toISOString() : new Date().toISOString();
+  return {
+    ageOfMajorityConfirmed: true,
+    policyVersion: PREMIUM_PURCHASE_POLICY_VERSION,
+    declaredAtIso: safeIso,
+  };
 }
 
-/**
- * Layer 3: Independent Premium Purchase Eligibility.
- * Strictly separate from Vossan Platform Eligibility and AI Provider Eligibility.
- * Does not claim contract validity or verify payment-holder identity.
- */
-export function evaluatePremiumPurchaseEligibility(
-  declaration: PlatformEligibilityDeclaration | null | undefined,
-): PremiumPurchaseEligibilityEvaluation {
-  if (!declaration || !isValidPlatformEligibilityDeclaration(declaration)) {
-    return {
-      layer: 'premium_purchase',
-      allowed: false,
-      isMinorOrUnknown: true,
-      requiresGuardianForPurchases: true,
-      status: 'unknown',
-      reasonCode: 'GUARDIAN_PAYMENT_REQUIRED',
-      notice:
-        'Confirm your region and age band before subscribing. Where required by applicable law, a parent or legal guardian must handle paid Premium subscription purchases for users under 18.',
-    };
-  }
+export function isValidPremiumAgeOfMajorityDeclaration(
+  value: unknown,
+  requiredPolicyVersion: number = PREMIUM_PURCHASE_POLICY_VERSION,
+): value is PremiumAgeOfMajorityDeclaration {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const record = value as Record<string, unknown>;
+  if (record.ageOfMajorityConfirmed !== true) return false;
+  if (record.policyVersion !== requiredPolicyVersion) return false;
+  if (typeof record.declaredAtIso !== 'string' || record.declaredAtIso.trim().length === 0) return false;
+  return Number.isFinite(Date.parse(record.declaredAtIso));
+}
 
-  if (declaration.ageBand !== '18_plus') {
+export function evaluatePremiumPurchaseEligibility(
+  declaration: unknown,
+): PremiumPurchaseEligibilityEvaluation {
+  if (!isValidPremiumAgeOfMajorityDeclaration(declaration)) {
     return {
       layer: 'premium_purchase',
       allowed: false,
-      isMinorOrUnknown: true,
-      requiresGuardianForPurchases: true,
-      status: 'guardian_consent_required',
-      reasonCode: 'GUARDIAN_PAYMENT_REQUIRED',
-      notice:
-        'Because your declared age band is under 18, a parent or legal guardian must handle paid Premium subscription purchases and billing agreements where applicable. Vossan Premium eligibility is separate from AI provider eligibility.',
+      status: 'declaration_required',
+      reasonCode: 'PREMIUM_AGE_DECLARATION_REQUIRED',
+      notice: PREMIUM_PURCHASE_NOTICE,
     };
   }
 
   return {
     layer: 'premium_purchase',
     allowed: true,
-    isMinorOrUnknown: false,
-    requiresGuardianForPurchases: false,
     status: 'eligible',
     reasonCode: null,
-    notice:
-      'Eligible for adult Premium subscription checkout. Vossan Premium covers Vossan features only and is completely separate from third-party AI provider eligibility or billing.',
-  };
-}
-
-/**
- * Compatibility helper delegating to the independent Layer 3 Premium Purchase Eligibility evaluator.
- */
-export function evaluatePaidPlanMinorGuidance(
-  declaration: PlatformEligibilityDeclaration | null | undefined,
-): PaidPlanMinorGuidance {
-  const res = evaluatePremiumPurchaseEligibility(declaration);
-  return {
-    isMinorOrUnknown: res.isMinorOrUnknown,
-    requiresGuardianForPurchases: res.requiresGuardianForPurchases,
-    notice: res.notice,
+    notice: PREMIUM_PURCHASE_NOTICE,
   };
 }
 

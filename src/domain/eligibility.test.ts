@@ -6,13 +6,14 @@ import {
   PROVIDER_ELIGIBILITY_POLICY_VERSION,
   PROVIDER_ELIGIBILITY_REGISTRY,
   createCustomProviderEligibilityDeclaration,
+  createPremiumAgeOfMajorityDeclaration,
   createPlatformEligibilityDeclaration,
   evaluateCombinedEligibility,
   evaluateLegacyAgeConsentMigration,
-  evaluatePaidPlanMinorGuidance,
   evaluatePlatformEligibility,
   evaluatePremiumPurchaseEligibility,
   evaluateProviderEligibility,
+  isValidPremiumAgeOfMajorityDeclaration,
   getAgeBandOptionsForJurisdiction,
   getJurisdictionRule,
   isValidCustomProviderEligibilityDeclaration,
@@ -194,24 +195,28 @@ describe('Platform Eligibility Engine (L0 Domain)', () => {
     assert.ok(frBands.includes('15_to_17'));
   });
 
-  it('flags parent/legal guardian requirement for future paid plan purchases when user is under 18 or undeclared', () => {
-    const undeclared = evaluatePaidPlanMinorGuidance(null);
-    assert.equal(undeclared.isMinorOrUnknown, true);
-    assert.equal(undeclared.requiresGuardianForPurchases, true);
-    assert.match(undeclared.notice, /parent or legal guardian/i);
+  it('requires a versioned age-of-majority declaration for Premium checkout', () => {
+    const missing = evaluatePremiumPurchaseEligibility(null);
+    assert.equal(missing.allowed, false);
+    assert.equal(missing.status, 'declaration_required');
+    assert.equal(missing.reasonCode, 'PREMIUM_AGE_DECLARATION_REQUIRED');
+    assert.doesNotMatch(missing.notice, /parent or legal guardian/i);
 
-    const minor = evaluatePaidPlanMinorGuidance(
-      createPlatformEligibilityDeclaration({ jurisdictionCode: 'DE', ageBand: '16_to_17' }),
-    );
-    assert.equal(minor.isMinorOrUnknown, true);
-    assert.equal(minor.requiresGuardianForPurchases, true);
-    assert.match(minor.notice, /under 18/i);
+    const declaration = createPremiumAgeOfMajorityDeclaration('2026-12-02T00:00:00.000Z');
+    assert.equal(isValidPremiumAgeOfMajorityDeclaration(declaration), true);
+    assert.equal(declaration.ageOfMajorityConfirmed, true);
+    assert.equal(declaration.policyVersion, 1);
+    assert.equal(declaration.declaredAtIso, '2026-12-02T00:00:00.000Z');
+    assert.equal('verifiedAge' in (declaration as unknown as Record<string, unknown>), false);
 
-    const adult = evaluatePaidPlanMinorGuidance(
-      createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
-    );
-    assert.equal(adult.isMinorOrUnknown, false);
-    assert.equal(adult.requiresGuardianForPurchases, false);
+    const accepted = evaluatePremiumPurchaseEligibility(declaration);
+    assert.equal(accepted.allowed, true);
+    assert.equal(accepted.reasonCode, null);
+    assert.match(accepted.notice, /not proof of age/i);
+
+    assert.equal(isValidPremiumAgeOfMajorityDeclaration({ ...declaration, ageOfMajorityConfirmed: false }), false);
+    assert.equal(isValidPremiumAgeOfMajorityDeclaration({ ...declaration, policyVersion: 2 }), false);
+    assert.equal(isValidPremiumAgeOfMajorityDeclaration({ ...declaration, declaredAtIso: 'not-a-date' }), false);
   });
 });
 
@@ -481,23 +486,23 @@ describe('Independent Provider Eligibility Engine (L0 Domain)', () => {
     assert.ok(PROVIDER_ELIGIBILITY_REGISTRY.custom.restrictionReason);
   });
 
-  it('keeps Layer 1 Platform, Layer 2 Provider, and Layer 3 Premium Purchase eligibility strictly separate', () => {
-    // 16-17 in Germany: eligible for Vossan platform & cloud, blocked from Gemini (18+), requires guardian for Premium purchase
+  it('keeps platform, provider, and Premium purchase eligibility strictly separate', () => {
+    // 16-17 in Germany: eligible for Vossan platform & cloud, blocked from Gemini (18+);
+    // Premium depends on its own age-of-majority declaration, not the platform age band.
     const platformCloud = evaluatePlatformEligibility({ declaration: deTeen16, feature: 'cloud_account' });
     const geminiEval = evaluateProviderEligibility({ providerId: 'gemini', platformDeclaration: deTeen16 });
-    const purchaseEval = evaluatePremiumPurchaseEligibility(deTeen16);
+    const purchaseEval = evaluatePremiumPurchaseEligibility(createPremiumAgeOfMajorityDeclaration());
 
     assert.equal(platformCloud.allowed, true);
     assert.equal(geminiEval.allowed, false);
     assert.equal(geminiEval.primaryErrorCode, 'PROVIDER_AGE_RESTRICTED');
     assert.equal(purchaseEval.layer, 'premium_purchase');
-    assert.equal(purchaseEval.allowed, false);
-    assert.equal(purchaseEval.requiresGuardianForPurchases, true);
-    assert.equal(purchaseEval.reasonCode, 'GUARDIAN_PAYMENT_REQUIRED');
+    assert.equal(purchaseEval.allowed, true);
+    assert.equal(purchaseEval.reasonCode, null);
 
-    // Adult in US: eligible across all 3 layers independently
-    const adultPurchase = evaluatePremiumPurchaseEligibility(usAdult);
-    assert.equal(adultPurchase.allowed, true);
-    assert.equal(adultPurchase.reasonCode, null);
+    assert.equal(
+      evaluatePremiumPurchaseEligibility({ ageOfMajorityConfirmed: true, policyVersion: 1 }).allowed,
+      false,
+    );
   });
 });

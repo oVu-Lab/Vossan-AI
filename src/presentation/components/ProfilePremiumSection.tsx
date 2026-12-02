@@ -20,8 +20,9 @@ import { ChamferPanel } from '../design-system/hud';
 import { Button, Dialog, Input, SectionHeader, SegmentedTabs } from '../design-system/primitives';
 import { playInterfaceSound } from '../design-system/sound';
 import {
-  evaluatePaidPlanMinorGuidance,
   evaluatePlatformEligibility,
+  PREMIUM_PURCHASE_CHECKBOX_TEXT,
+  PREMIUM_PURCHASE_NOTICE,
 } from '../../domain/eligibility';
 import { AccountSecurityPanel } from './AccountSecurityPanel';
 import { E2eeSyncPanel } from './E2eeSyncPanel';
@@ -81,13 +82,12 @@ export const ProfilePremiumSection: React.FC = () => {
   const [registerTermsAccepted, setRegisterTermsAccepted] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [switchToFreeOpen, setSwitchToFreeOpen] = useState(false);
+  const [premiumAgeConfirmed, setPremiumAgeConfirmed] = useState(false);
 
   const cloudEligibilityEval = evaluatePlatformEligibility({
     declaration: data?.preferences.platformEligibility ?? null,
     feature: 'cloud_account',
   });
-  const minorPaidGuidance = evaluatePaidPlanMinorGuidance(data?.preferences.platformEligibility ?? null);
-
   // Password recovery entry point (on Sign In tab)
   const [recoveryMode, setRecoveryMode] = useState(false);
   const [recoveryEmail, setRecoveryEmail] = useState('');
@@ -331,7 +331,7 @@ export const ProfilePremiumSection: React.FC = () => {
               data-testid="upgrade-to-premium-button"
               variant="primary"
               size="sm"
-              disabled={billingBusy || !account || minorPaidGuidance.requiresGuardianForPurchases}
+              disabled={billingBusy || !account || !premiumAgeConfirmed}
               onClick={() => void startBillingCheckout()}
               className="shrink-0 self-start sm:self-center"
             >
@@ -350,13 +350,19 @@ export const ProfilePremiumSection: React.FC = () => {
           )}
         </div>
 
-        {/* Minor Purchase Guidance (always honest; highlighted when declared age < 18 or undeclared) */}
-        <p
-          data-testid="minor-purchase-notice"
-          className="text-xs text-[var(--ink-muted)] leading-relaxed"
-        >
-          {minorPaidGuidance.notice}
-        </p>
+        {/* Premium purchase declaration */}
+        <div className="space-y-2" data-testid="premium-purchase-declaration">
+          <label className="flex items-start gap-2 text-xs text-[var(--ink-secondary)] leading-relaxed">
+            <input
+              type="checkbox"
+              checked={premiumAgeConfirmed}
+              onChange={(event) => setPremiumAgeConfirmed(event.target.checked)}
+              className="mt-0.5 accent-[var(--accent-primary)]"
+            />
+            <span>{PREMIUM_PURCHASE_CHECKBOX_TEXT}</span>
+          </label>
+          <p className="text-xs text-[var(--ink-muted)] leading-relaxed">{PREMIUM_PURCHASE_NOTICE}</p>
+        </div>
 
         {/* Advertising consent control only renders when ad adapter is explicitly enabled */}
         {services.ads.enabled && localState.premiumModeEnabled && !isPaidPremium && (

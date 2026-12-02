@@ -456,11 +456,14 @@ export class PremiumService implements PremiumServicePort {
     return res.billing;
   }
 
-  async createBillingCheckout(returnUrl?: string) {
+  async createBillingCheckout(params?: {
+    returnUrl?: string;
+    premiumAgeDeclaration?: import('../domain/eligibility').PremiumAgeOfMajorityDeclaration;
+  }) {
     if (!this.backend.createBillingCheckout) {
       throw new Error('Paid billing checkout is not available right now.');
     }
-    return this.backend.createBillingCheckout({ returnUrl });
+    return this.backend.createBillingCheckout(params);
   }
 
   async createBillingPortal(returnUrl?: string) {

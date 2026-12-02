@@ -9,7 +9,7 @@
  * - Idempotent webhook processing (`payment_webhook_events`) and atomic D1 state transitions
  *   across `subscriptions`, `billing_customers`, `premium_entitlements`, `entitlement_events`,
  *   `users`, and `account_lifecycle_events`
- * - Minor / legal-guardian eligibility check before checkout session creation
+ * - Versioned age-of-majority self-declaration check before checkout session creation
  *
  * Security invariants:
  * - Pure Web Standards only (zero `node:*` imports; Cloudflare Workers bundle safe).
@@ -19,6 +19,7 @@
  */
 
 import { evaluatePremiumPurchaseEligibility } from '../../domain/eligibility';
+import { constantTimeEqual, generateSessionId, sha256Hex } from '../security/cryptoUtils';
 import type {
   AuthenticatedAccount,
   BillingPublicConfig,
@@ -26,7 +27,6 @@ import type {
   SubscriptionLifecycleEventType,
   SubscriptionStatus,
 } from '../../domain/premiumContracts';
-import { constantTimeEqual, generateSessionId, sha256Hex } from '../security/cryptoUtils';
 import { getServerEntitlementSnapshot } from './authService';
 import type { D1DatabaseLike, MeridianWorkerEnv } from './types';
 
@@ -218,12 +218,43 @@ export async function verifyStripeWebhookSignature(params: {
   return { ok: true, timestampSec };
 }
 
+async function recordPremiumAgeDeclaration(
+  db: D1DatabaseLike,
+  user: AuthenticatedAccount,
+  declaration: unknown,
+  nowMs?: number,
+): Promise<void> {
+  const record = declaration as { policyVersion: number; declaredAtIso: string };
+  const resolvedNowMs = nowMs ?? Date.now();
+  const declaredAtMs = Date.parse(record.declaredAtIso);
+  await db
+    .prepare(
+      `INSERT INTO account_lifecycle_events (id, user_id, account_id_hash, event_type, metadata_json, created_at_ms)
+       VALUES (?, ?, ?, 'premium_age_of_majority_declared', ?, ?)`,
+    )
+    .bind(
+      `evt_${generateSessionId().slice(0, 16)}`,
+      user.userId,
+      user.accountIdHash,
+      JSON.stringify({
+        ageOfMajorityConfirmed: true,
+        policyVersion: record.policyVersion,
+        declaredAtIso: record.declaredAtIso,
+        assuranceLevel: 'self_declared',
+        isLegalProofOfAge: false,
+      }),
+      Number.isFinite(declaredAtMs) ? declaredAtMs : resolvedNowMs,
+    )
+    .run();
+}
+
 export async function createStripeCheckoutSession(params: {
   db: D1DatabaseLike;
   env: MeridianWorkerEnv;
   user: AuthenticatedAccount;
   returnUrl?: string;
   requestOrigin: string;
+  premiumAgeDeclaration?: unknown;
   fetchImpl?: typeof fetch;
   nowMs?: number;
 }): Promise<
@@ -240,16 +271,17 @@ export async function createStripeCheckoutSession(params: {
     };
   }
 
-  // Enforce independent Layer 3 Premium Purchase Eligibility (separate from AI provider eligibility)
-  const purchaseEligibility = evaluatePremiumPurchaseEligibility(params.user.platformEligibility ?? null);
+  const purchaseEligibility = evaluatePremiumPurchaseEligibility(params.premiumAgeDeclaration);
   if (!purchaseEligibility.allowed) {
     return {
       ok: false,
       status: 403,
-      code: purchaseEligibility.reasonCode ?? 'GUARDIAN_PAYMENT_REQUIRED',
+      code: purchaseEligibility.reasonCode ?? 'PREMIUM_AGE_DECLARATION_REQUIRED',
       message: purchaseEligibility.notice,
     };
   }
+
+  await recordPremiumAgeDeclaration(params.db, params.user, params.premiumAgeDeclaration, params.nowMs);
 
   const safeReturn = resolveSafeReturnUrl(params.returnUrl, params.requestOrigin, params.env, '/profile');
   if (!safeReturn.ok) {

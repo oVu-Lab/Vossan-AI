@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import { createPlatformEligibilityDeclaration } from '../../domain/eligibility';
+import {
+  createPlatformEligibilityDeclaration,
+  createPremiumAgeOfMajorityDeclaration,
+} from '../../domain/eligibility';
 import { getLegalPolicyById } from '../../domain/legalConsent';
 import { createInMemorySyncCoordinatorNamespace, LocalSqliteD1Database } from '../localD1Adapter';
 import { computeStripeWebhookSignatureHeader } from './billingService';
@@ -151,7 +154,7 @@ describe('Paid Monthly Billing, Webhooks, Entitlement Gating, Cloud Backups & Tw
     }
   });
 
-  it('2. Enforces Free-tier rejection, minor checkout guard, server-controlled price, and open-redirect protection', async () => {
+  it('2. Enforces free-tier rejection, declaration validation, server-controlled price, and open-redirect protection', async () => {
     const capturedStripeBodies: string[] = [];
     const { db, env, worker } = createTestWorker({
       env: {
@@ -197,14 +200,23 @@ describe('Paid Monthly Billing, Webhooks, Entitlement Gating, Cloud Backups & Tw
       // Open redirect rejected on returnUrl
       const badRedirect = await apiReq(worker, env, 'POST', '/api/billing/checkout', {
         cookie: freeAdult.cookie,
-        body: { returnUrl: 'https://evil.example/steal' },
+        body: {
+          returnUrl: 'https://evil.example/steal',
+          premiumAgeDeclaration: createPremiumAgeOfMajorityDeclaration(),
+        },
       });
       assert.equal(badRedirect.res.status, 400);
 
       // Valid checkout session uses server-controlled price ID and does NOT grant Premium yet
       const checkout = await apiReq(worker, env, 'POST', '/api/billing/checkout', {
         cookie: freeAdult.cookie,
-        body: { returnUrl: `${ORIGIN}/profile`, priceId: 'price_forged_client_0' },
+        body: {
+          returnUrl: `${ORIGIN}/profile`,
+          priceId: 'price_forged_client_0',
+          hasPremiumEntitlement: true,
+          subscriptionStatus: 'active',
+          premiumAgeDeclaration: createPremiumAgeOfMajorityDeclaration(),
+        },
       });
       assert.equal(checkout.res.status, 200);
       assert.equal(checkout.json.checkoutUrl, 'https://checkout.stripe.com/c/pay/cs_test_123');
@@ -215,7 +227,7 @@ describe('Paid Monthly Billing, Webhooks, Entitlement Gating, Cloud Backups & Tw
       const entBefore = await apiReq(worker, env, 'GET', '/api/entitlements', { cookie: freeAdult.cookie });
       assert.equal((entBefore.json.entitlement as { hasPremiumEntitlement: boolean }).hasPremiumEntitlement, false);
 
-      // Minor (16yo in DE) blocked from initiating paid checkout without adult/guardian
+      // A platform minor may reach checkout with a valid Premium declaration; Premium does not override Gemini.
       const minorUser = await registerUser(worker, env, {
         email: 'teen-de@example.com',
         deviceId: 'dev-minor-01',
@@ -223,10 +235,43 @@ describe('Paid Monthly Billing, Webhooks, Entitlement Gating, Cloud Backups & Tw
       });
       const minorCheckout = await apiReq(worker, env, 'POST', '/api/billing/checkout', {
         cookie: minorUser.cookie,
+        body: {
+          returnUrl: `${ORIGIN}/profile`,
+          premiumAgeDeclaration: createPremiumAgeOfMajorityDeclaration(),
+        },
+      });
+      assert.equal(minorCheckout.res.status, 200);
+
+      const missingDeclaration = await apiReq(worker, env, 'POST', '/api/billing/checkout', {
+        cookie: freeAdult.cookie,
         body: { returnUrl: `${ORIGIN}/profile` },
       });
-      assert.equal(minorCheckout.res.status, 403);
-      assert.equal(minorCheckout.json.code, 'GUARDIAN_PAYMENT_REQUIRED');
+      assert.equal(missingDeclaration.res.status, 403);
+      assert.equal(missingDeclaration.json.code, 'PREMIUM_AGE_DECLARATION_REQUIRED');
+
+      const invalidDeclaration = await apiReq(worker, env, 'POST', '/api/billing/checkout', {
+        cookie: freeAdult.cookie,
+        body: {
+          returnUrl: `${ORIGIN}/profile`,
+          premiumAgeDeclaration: {
+            ageOfMajorityConfirmed: true,
+            policyVersion: 1,
+            declaredAtIso: 'not-a-date',
+          },
+        },
+      });
+      assert.equal(invalidDeclaration.res.status, 403);
+      assert.equal(invalidDeclaration.json.code, 'PREMIUM_AGE_DECLARATION_REQUIRED');
+
+      const declarationLog = await db
+        .prepare("SELECT event_type, metadata_json FROM account_lifecycle_events WHERE user_id = ? AND event_type = 'premium_age_of_majority_declared'")
+        .bind(freeAdult.user.userId)
+        .all<{ event_type: string; metadata_json: string }>();
+      assert.equal(declarationLog.results.length, 2);
+      const metadata = JSON.parse(declarationLog.results[0]!.metadata_json) as Record<string, unknown>;
+      assert.equal(metadata.ageOfMajorityConfirmed, true);
+      assert.equal(metadata.policyVersion, 1);
+      assert.equal(metadata.isLegalProofOfAge, false);
     } finally {
       db.close();
     }

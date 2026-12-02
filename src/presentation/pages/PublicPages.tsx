@@ -612,10 +612,12 @@ export const PricingPage: React.FC = () => {
               </p>
             </div>
             <div className="space-y-1">
-              <p className="font-semibold text-[var(--ink-primary)]">Purchases &amp; Users Under 18</p>
+              <p className="font-semibold text-[var(--ink-primary)]">Premium Purchase Eligibility</p>
               <p className="leading-relaxed">
-                Paid subscriptions are not active today. When paid plans are introduced, minors in applicable
-                jurisdictions must have a parent or legal guardian handle purchases and subscription agreements.
+                Paid subscriptions are not active today. When checkout is available, you will confirm that you have
+                reached the age of majority applicable in your jurisdiction. That declaration is not proof of age;
+                The payment provider handles payment and any verification it requires, and specific legal requirements
+                still apply.
               </p>
             </div>
           </div>

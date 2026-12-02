@@ -30,8 +30,8 @@ import type { ThirdPartyAIDisclosureGatePort } from './ports';
  * 3. Independent Third-Party AI Transmission Disclosure Consent (providerKey + purpose + version).
  *
  * Fail-closed invariant:
- * - Unknown jurisdiction, missing declaration, unfulfilled guardian consent, restricted provider,
- *   or missing disclosure consent ALWAYS throw BEFORE any fetch() is issued.
+ * - Unknown jurisdiction, missing declaration, restricted provider, or missing disclosure consent
+ *   ALWAYS throws BEFORE any fetch() is issued.
  */
 export class ThirdPartyAIDisclosureGate implements ThirdPartyAIDisclosureGatePort {
   private records: ThirdPartyDisclosureMap | undefined;

@@ -922,7 +922,10 @@ export interface PremiumBackendPort {
 
   // Paid Monthly Billing & Customer Portal
   getBillingConfig?(): Promise<{ billing: import('../domain/premiumContracts').BillingPublicConfig }>;
-  createBillingCheckout?(params?: { returnUrl?: string }): Promise<{ checkoutUrl: string; sessionId: string; provider: string }>;
+  createBillingCheckout?(params?: {
+    returnUrl?: string;
+    premiumAgeDeclaration?: import('../domain/eligibility').PremiumAgeOfMajorityDeclaration;
+  }): Promise<{ checkoutUrl: string; sessionId: string; provider: string }>;
   createBillingPortal?(params?: { returnUrl?: string }): Promise<{ portalUrl: string; provider: string }>;
 
   // Premium Cloud Backup & Restore
@@ -1215,7 +1218,10 @@ export interface PremiumServicePort {
   exportCloudAccount(): Promise<import('../domain/premiumContracts').CloudAccountExportPayload>;
   deleteCloudAccount(): Promise<import('../domain/premiumContracts').AccountDeletionResponse>;
   getBillingConfig?(): Promise<import('../domain/premiumContracts').BillingPublicConfig | null>;
-  createBillingCheckout?(returnUrl?: string): Promise<{ checkoutUrl: string; sessionId: string; provider: string }>;
+  createBillingCheckout?(params?: {
+    returnUrl?: string;
+    premiumAgeDeclaration?: import('../domain/eligibility').PremiumAgeOfMajorityDeclaration;
+  }): Promise<{ checkoutUrl: string; sessionId: string; provider: string }>;
   createBillingPortal?(returnUrl?: string): Promise<{ portalUrl: string; provider: string }>;
   listCloudBackups?(limit?: number): Promise<import('../domain/premiumContracts').CloudBackupMetadata[]>;
   createCloudBackup?(params: {

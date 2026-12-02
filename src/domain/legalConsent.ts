@@ -254,7 +254,7 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
       {
         heading: 'Plans, Billing Status, and Purchases by Minors',
         paragraphs: [
-          'Premium subscription purchase eligibility is evaluated separately from Vossan platform eligibility and AI provider eligibility. Minors in applicable jurisdictions must have a parent or legal guardian handle paid subscription purchases and billing agreements.',
+          'Premium checkout requires you to confirm that you have reached the age of majority applicable in your jurisdiction. This is a self-declaration, not proof of age or a substitute for verification required by Stripe or applicable law. Where a specific legal or payment-provider requirement applies, that requirement controls.',
           `For general questions, support, or terms inquiries, contact Vossan at ${OFFICIAL_CONTACT_EMAIL}.`,
         ],
       },

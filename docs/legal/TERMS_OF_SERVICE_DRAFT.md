@@ -16,7 +16,7 @@ Platform eligibility depends on your self-declared country/region, your age elig
 
 - **Free Plan (Local-First):** local browser storage (`IndexedDB`); no account required; zero background cloud sync.
 - **Optional Cloud Preview (source implementation):** optional account and cloud features; live advertising is currently disabled.
-- **Premium Plan (future paid subscription):** planned future paid plan covering Vossan’s own features and optional online services (never reselling user API keys or third-party AI usage); no payment provider, pricing schedule, checkout, refund, or cancellation flow is implemented in the current source. No paid terms should be published until those flows and policies exist.
+- **Premium Plan (optional paid subscription):** covers Vossan’s own features and optional online services (never reselling user API keys or third-party AI usage). Payment is processed by Stripe Checkout. Subscription activation depends on verified Stripe webhook events; a checkout redirect alone never grants Premium.
 
 ## 3. User responsibilities
 
@@ -48,7 +48,7 @@ TO THE MAXIMUM EXTENT PERMITTED BY LAW, THE SERVICE IS PROVIDED “AS IS” AND 
 
 ## 10. Paid subscriptions (future)
 
-No paid subscription terms are currently operative. Any future Vossan subscription pays solely for Vossan’s own features and online services; third-party AI provider usage charges remain separate and billed by the user’s chosen provider. Before launch, the following must be defined and legally reviewed: price, billing period, renewal, cancellation, refunds, taxes, chargebacks, entitlement timing, minor purchase/guardian contract rules, and consumer withdrawal rights.
+Paid Vossan subscriptions pay solely for Vossan’s own features and online services; third-party AI provider usage charges remain separate and billed by the user’s chosen provider. Before checkout, you must confirm that you have reached the age of majority applicable in your jurisdiction. This is a self-declaration, not proof of age or a substitute for verification required by Stripe or applicable law. Where a specific guardian, payment, or consumer-protection requirement applies, that requirement controls. The following terms still require legal review before launch: price, billing period, renewal, cancellation, refunds, taxes, chargebacks, entitlement timing, and consumer withdrawal rights.
 
 ## 11. Governing law and disputes
 

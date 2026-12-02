@@ -790,6 +790,7 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
       user: auth.user,
       returnUrl: typeof bodyRes.data.returnUrl === 'string' ? bodyRes.data.returnUrl : undefined,
       requestOrigin: url.origin,
+      premiumAgeDeclaration: bodyRes.data.premiumAgeDeclaration,
       fetchImpl: ctx.fetchImpl,
       nowMs,
     });

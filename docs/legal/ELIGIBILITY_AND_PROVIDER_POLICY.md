@@ -2,14 +2,14 @@
 
 > **Internal Legal & Architecture Reference (`docs/legal/`)**
 > **Last Reviewed:** `2026-12-01`
-> **Policy Versions:** Platform Eligibility `v2` (`PLATFORM_ELIGIBILITY_POLICY_VERSION = 2`) · Provider Eligibility `v2` (`PROVIDER_ELIGIBILITY_POLICY_VERSION = 2`) · Legal Policy Catalog `v2.0.0`
+> **Policy Versions:** Platform Eligibility `v2` (`PLATFORM_ELIGIBILITY_POLICY_VERSION = 2`) · Provider Eligibility `v2` (`PROVIDER_ELIGIBILITY_POLICY_VERSION = 2`) · Premium Purchase `v1` (`PREMIUM_PURCHASE_POLICY_VERSION = 1`) · Legal Policy Catalog `v2.0.0`
 > **Compliance Disclaimer:** This document describes Vossan’s technical eligibility architecture and legal-source research. It is **not** legal advice and does **not** establish global legal compliance. Jurisdictions marked `requires_operator_review` or `unknown` and providers marked `requires_operator_review` remain restricted pending qualified legal counsel and operator sign-off.
 
 ---
 
 ## 1. Two-Layer Policy Separation
 
-Vossan enforces two strictly independent, deterministic policy layers:
+Vossan enforces three independent policy layers:
 
 1. **Platform Eligibility Layer (`src/domain/eligibility.ts` — `evaluatePlatformEligibility`)**
    - Governs whether a user may access Vossan’s local-only workspace, optional Premium cloud account, cloud sync, community, leaderboards, or external AI routing based on their **self-declared jurisdiction** and **data-minimizing age eligibility band** (no date of birth is collected; legal jurisdiction is never silently inferred from IP geolocation).
@@ -28,6 +28,11 @@ Vossan enforces two strictly independent, deterministic policy layers:
    - A user being eligible for Vossan does **not** make them eligible for every AI provider.
    - One AI provider imposing an 18+ or API Client restriction does **not** impose a universal 18+ lock on unrelated Vossan features or independent custom providers.
    - A platform restriction can **never** be bypassed by switching AI providers (`evaluateCombinedEligibility` always evaluates platform eligibility first).
+
+3. **Premium Purchase Declaration (`src/domain/eligibility.ts` — `evaluatePremiumPurchaseEligibility`)**
+   - Checkout requires a versioned self-declaration that the purchaser has reached the age of majority applicable in their jurisdiction.
+   - The declaration is not legal proof of age, does not replace verification required by Stripe or applicable law, and is not used to establish third-party AI-provider eligibility.
+   - Any specific guardian, payment, or provider requirement is applied only when verified for that situation.
 
 ---
 
@@ -104,6 +109,9 @@ Google Gemini cannot be treated as a simple `minimumAge: 18` toggle because the 
   - Whenever a user’s declared age band falls below the statutory threshold for their declared jurisdiction, cloud accounts, cloud sync, community, leaderboards, and external AI calls are blocked with `GUARDIAN_CONSENT_REQUIRED`.
 - **Self-Declaration vs. Age Assurance:**
   - All declarations are explicitly tagged `assuranceLevel: 'self_declared'` and `jurisdictionSource: 'user_declared'`. Vossan does not collect full dates of birth and does not perform identity/document verification.
+- **Premium Purchases:**
+  - Vossan requires a separate age-of-majority self-declaration at checkout and records its policy version and timestamp in the account lifecycle event log. The server rejects missing or invalid declarations. Stripe remains responsible for its own account, Checkout, and payment requirements.
+  - A payment card is not treated as proof of adulthood. Vossan does not implement a guardian identity-verification or document-collection workflow.
 - **Client-Side BYOK Enforcement Limitation:**
   - In Free Local-First BYOK mode, browser-side policy checks (`ThirdPartyAIDisclosureGate`, `DirectBrowserAIProvider`) prevent Vossan’s UI and code from transmitting requests to blocked or undeclared providers, but client-side enforcement cannot prevent a determined user from opening DevTools or calling an external provider directly outside Vossan with their own API key.
   - All server-hosted routes (`/api/ai/*`, `/api/auth/*`, `/api/sync/*`, `/api/community/*`, `/api/leaderboard/*`) enforce eligibility authoritatively on the server before any upstream provider fetch, quota charge, or cloud account creation.

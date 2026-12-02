@@ -6,7 +6,10 @@ import {
   evaluateSensitiveSyncReadiness,
   type E2eeDeviceRecord,
 } from '../../domain/e2eeContracts';
-import type { PlatformEligibilityDeclaration } from '../../domain/eligibility';
+import {
+  createPremiumAgeOfMajorityDeclaration,
+  type PlatformEligibilityDeclaration,
+} from '../../domain/eligibility';
 import { evaluatePremiumExperience, type EvaluatedPremiumExperience } from '../../domain/entitlements';
 import type { TermsAcceptanceProof } from '../../domain/legalConsent';
 import type {
@@ -103,6 +106,9 @@ export function toSafeConsumerMessage(err: unknown, fallback: string): string {
   }
   if (code === 'PLATFORM_NOT_ELIGIBLE') {
     return 'Cloud accounts are currently restricted for your declared jurisdiction and age eligibility band. Local-only workspace features remain available on this device.';
+  }
+  if (code === 'PREMIUM_AGE_DECLARATION_REQUIRED') {
+    return 'Confirm that you have reached the age of majority applicable in your jurisdiction before continuing to checkout. This declaration is not proof of age; Stripe may require additional verification.';
   }
 
   if (err instanceof Error && err.message) {
@@ -1220,7 +1226,10 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setBillingBusy(true);
     try {
       const returnUrl = typeof window !== 'undefined' ? `${window.location.origin}/profile` : undefined;
-      const res = await premiumService.createBillingCheckout(returnUrl);
+      const res = await premiumService.createBillingCheckout({
+        ...(returnUrl ? { returnUrl } : {}),
+        premiumAgeDeclaration: createPremiumAgeOfMajorityDeclaration(),
+      });
       if (typeof window !== 'undefined' && res.checkoutUrl) {
         window.location.assign(res.checkoutUrl);
       }

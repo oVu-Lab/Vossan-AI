@@ -441,12 +441,18 @@ export class HttpPremiumBackendAdapter implements PremiumBackendPort {
     );
   }
 
-  async createBillingCheckout(params?: { returnUrl?: string }) {
+  async createBillingCheckout(params?: {
+    returnUrl?: string;
+    premiumAgeDeclaration?: import('../../domain/eligibility').PremiumAgeOfMajorityDeclaration;
+  }) {
     return this.requestJson<{ checkoutUrl: string; sessionId: string; provider: string }>(
       '/api/billing/checkout',
       {
         method: 'POST',
-        body: JSON.stringify(params ?? {}),
+        body: JSON.stringify({
+          ...(params?.returnUrl ? { returnUrl: params.returnUrl } : {}),
+          ...(params?.premiumAgeDeclaration ? { premiumAgeDeclaration: params.premiumAgeDeclaration } : {}),
+        }),
       },
     );
   }
