@@ -12,13 +12,50 @@ import type {
   PremiumPreferencesStorePort,
 } from '../../application/ports';
 import { PremiumService } from '../../application/premiumService';
-import { classifyAdOutcome, type AdPlacementId, type AdProviderAdapter } from '../../domain/adContracts';
+import { classifyAdOutcome, type AdPlacementId, type AdPlacementMeta, type AdProviderAdapter } from '../../domain/adContracts';
 import type { LocalSyncConflictEntry } from '../../domain/premiumContracts';
 import type { SyncMutationEnvelope } from '../../domain/syncContracts';
-import { AD_PLACEMENTS } from '../../infrastructure/ads/adConfig';
 import { AppProvider } from '../context/AppContext';
 import { PremiumProvider } from '../context/PremiumContext';
 import { AdSenseSlot } from './AdSenseSlot';
+
+const TEST_PLACEMENTS: Record<AdPlacementId, AdPlacementMeta> = {
+  dashboard_footer: {
+    id: 'dashboard_footer',
+    label: 'Dashboard Footer Slot',
+    reservedHeightPx: 90,
+    description: 'Test dashboard footer slot.',
+    premiumOnly: true,
+  },
+  analytics_sidebar: {
+    id: 'analytics_sidebar',
+    label: 'Progress Analytics Slot',
+    reservedHeightPx: 96,
+    description: 'Test analytics slot.',
+    premiumOnly: true,
+  },
+  challenges_banner: {
+    id: 'challenges_banner',
+    label: 'Challenges Footer Slot',
+    reservedHeightPx: 90,
+    description: 'Test challenges slot.',
+    premiumOnly: true,
+  },
+  leaderboard_banner: {
+    id: 'leaderboard_banner',
+    label: 'Leaderboard Sponsor Slot',
+    reservedHeightPx: 90,
+    description: 'Test leaderboard slot.',
+    premiumOnly: true,
+  },
+  community_feed_banner: {
+    id: 'community_feed_banner',
+    label: 'Community Feed Slot',
+    reservedHeightPx: 90,
+    description: 'Test community slot.',
+    premiumOnly: true,
+  },
+};
 
 const ALL_PLACEMENTS: AdPlacementId[] = [
   'dashboard_footer',
@@ -98,7 +135,7 @@ function createServices(options: {
 
   const ads: AdProviderAdapter = {
     enabled: options.adsEnabled,
-    getPlacement: (id) => AD_PLACEMENTS[id],
+    getPlacement: (id) => TEST_PLACEMENTS[id],
   };
 
   const adAvailability: AdAvailabilityPort = {
@@ -151,17 +188,6 @@ function renderSlot(placementId: AdPlacementId, services: AppServices): string {
 }
 
 describe('AdSenseSlot — Five Placements & Kill-Switch Regression Suite', () => {
-  it('defines reserved heights and premium-only metadata for all five placements', () => {
-    assert.deepEqual(Object.keys(AD_PLACEMENTS).sort(), [...ALL_PLACEMENTS].sort());
-    for (const id of ALL_PLACEMENTS) {
-      const meta = AD_PLACEMENTS[id];
-      assert.equal(meta.id, id);
-      assert.equal(meta.premiumOnly, true);
-      assert.ok(meta.reservedHeightPx >= 90, `${id} should reserve at least 90px`);
-      assert.ok(meta.label.length > 0, `${id} should define a user-facing label`);
-    }
-  });
-
   it('renders nothing for all five placements when the global kill switch is disabled', () => {
     const services = createServices({
       adsEnabled: false,
@@ -215,7 +241,7 @@ describe('AdSenseSlot — Five Placements & Kill-Switch Regression Suite', () =>
       const html = renderSlot(id, services);
       assert.match(html, new RegExp(`data-testid="adsense-slot-${id}"`));
       assert.match(html, /Sponsored · Supports Free Premium Preview/);
-      assert.match(html, new RegExp(AD_PLACEMENTS[id].label));
+      assert.match(html, new RegExp(TEST_PLACEMENTS[id].label));
       assert.doesNotMatch(html, /VITE_ADSENSE_/);
       assert.doesNotMatch(html, /adsbygoogle/);
     }

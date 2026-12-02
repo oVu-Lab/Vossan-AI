@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { AdSenseSlotConfig } from '../../domain/adContracts';
+import type { AdPlacementId, AdSenseSlotConfig } from '../../domain/adContracts';
 import { APP_CONFIG } from '../../config/appConfig';
+import { AD_PLACEMENTS } from './adConfig';
 import {
   WebAdAvailabilityService,
   canLoadAdSense,
@@ -235,6 +236,24 @@ describe('AdSense runtime — availability classification', () => {
 
   it('matches the runtime disable agreement with the build configuration', () => {
     assert.equal(APP_CONFIG.ads.enabled, false);
+  });
+
+  it('defines reserved heights and premium-only metadata for all five placements', () => {
+    const expected: AdPlacementId[] = [
+      'dashboard_footer',
+      'analytics_sidebar',
+      'challenges_banner',
+      'leaderboard_banner',
+      'community_feed_banner',
+    ];
+    assert.deepEqual(Object.keys(AD_PLACEMENTS).sort(), [...expected].sort());
+    for (const id of expected) {
+      const meta = AD_PLACEMENTS[id];
+      assert.equal(meta.id, id);
+      assert.equal(meta.premiumOnly, true);
+      assert.ok(meta.reservedHeightPx >= 90, `${id} should reserve at least 90px`);
+      assert.ok(meta.label.length > 0, `${id} should define a user-facing label`);
+    }
   });
 
   it('classifies missing configuration as config_missing, not ad blocking', async () => {
