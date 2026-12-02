@@ -128,7 +128,9 @@ export function validateAdsConfig(
   }
 
   if (config.publisherId !== null && configuredSlots.length === 0) {
-    errors.push('At least one valid VITE_ADSENSE_SLOT_* is required when a publisher ID is configured.');
+    warnings.push(
+      'VITE_ADSENSE_PUBLISHER_ID is set without any VITE_ADSENSE_SLOT_* IDs; site verification metadata will be emitted while manual ad placements remain disabled (fail closed).',
+    );
   }
 
   const extraAdKeys = Object.keys(env)

@@ -51,20 +51,23 @@ There is **no source consumption** of `VITE_ADSENSE_ENABLED` or `VITE_ADSENSE_AD
 
 ## 3. Configuration requirements before activation
 
-1. **Google AdSense account and site**
-   - Create/use an approved Google AdSense account.
-   - Add and verify the production site in AdSense.
+1. **Google AdSense account, site verification, and `ads.txt`**
+   - Create/use an approved Google AdSense account and add the production domain under **Sites**.
+   - **Preferred verification method for Vossan AI:** use Google AdSense's **Meta tag** or **`ads.txt`** verification option rather than placing `<script async src="...adsbygoogle.js">` unconditionally in `index.html`.
+   - When `VITE_ADSENSE_PUBLISHER_ID` is set at build time, `vite.config.ts` automatically injects `<meta name="google-adsense-account" content="<publisher-id>" />` into `dist/index.html` and emits `dist/ads.txt` (`google.com, pub-<digits>, DIRECT, f08c47fec0942fa0`). `vite.config.ts` also excludes `/ads.txt` from the PWA `navigateFallback` so `https://<host>/ads.txt` always serves the raw text file.
+   - Because `<meta>` and `/ads.txt` execute zero JavaScript and trigger zero browser network requests, they preserve Free Local-First isolation, Paid Premium ad-free behavior, and consent-before-script enforcement even during site review.
    - Complete any AdSense-required policy reviews for the live site.
-   - Follow Google’s current `ads.txt` instruction for the publisher account; if required, publish the authorized `ads.txt` at the site root (`https://<host>/ads.txt`). No `ads.txt` file exists in this repository at the time of writing, and no publisher-specific line can be invented here.
 
 2. **Publisher ID**
    - Obtain the real publisher ID from Google AdSense.
-   - Set `VITE_ADSENSE_PUBLISHER_ID` to that value at build time.
+   - Set `VITE_ADSENSE_PUBLISHER_ID` in Cloudflare Pages Production environment variables (and optionally in local gitignored `.env.production` for local production builds).
    - Invalid or missing values are ignored and resolve to `null`, so the system fails closed.
+   - Publisher-only configuration (without slot IDs) passes `npm run ads:config:check` and `npm run build` with a warning so site verification can proceed before manual ad units are created; manual `AdSenseSlot` placements remain fail-closed until valid slot IDs are configured.
 
-3. **Ad slots**
-   - Create ad units in AdSense for the placements intended to be active.
-   - Set the corresponding `VITE_ADSENSE_SLOT_*` variables with the real numeric slot IDs.
+3. **Ad slots vs. Auto Ads**
+   - **Auto Ads is not supported by the current runtime without additional changes.** `canLoadAdSense()` and `WebAdAvailabilityService.probeAvailability()` require at least one valid `VITE_ADSENSE_SLOT_*` ID before loading `adsbygoogle.js`, and `APP_CONFIG.ads.enabled` remains `false`. Furthermore, Auto Ads can inject ads outside the five reserved containers (including sensitive settings/privacy routes) and cannot be cleanly torn down on client-side SPA tier switches without a full page reload.
+   - Keep **Auto Ads OFF** in Google AdSense.
+   - After Google approves the site, create up to five manual Display Ad units in AdSense and set the corresponding `VITE_ADSENSE_SLOT_*` variables with the real numeric slot IDs.
    - Each invalid or missing slot ID is omitted from configuration. If no slots are valid, advertising does not load.
 
 4. **Legal/consent review**

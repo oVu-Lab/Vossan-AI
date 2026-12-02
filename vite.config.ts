@@ -4,11 +4,19 @@ import fs from 'fs';
 import path from 'path';
 import { defineConfig, loadEnv } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
-import { validateAdsConfig } from './scripts/verify-ads-config';
+import { readAdsConfigFromEnv, validateAdsConfig } from './scripts/verify-ads-config';
 
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, '.', '');
+  const fileEnv = loadEnv(mode, '.', '');
+  const env: Record<string, string | undefined> = { ...fileEnv };
+  for (const [key, value] of Object.entries(process.env)) {
+    if (key.startsWith('VITE_') && typeof value === 'string') {
+      env[key] = value;
+    }
+  }
   const adsValidation = validateAdsConfig(env, { mode: 'template', rootDir: '.' });
+  const adsConfig = readAdsConfigFromEnv(env);
+  const validPublisherId = adsValidation.summary.publisherConfigured ? adsConfig.publisherId : null;
   for (const warning of adsValidation.warnings) {
     console.warn(`[ads-config] WARN: ${warning}`);
   }
@@ -57,7 +65,7 @@ export default defineConfig(({ mode }) => {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api\//, /^\/assets\//],
+          navigateFallbackDenylist: [/^\/api\//, /^\/assets\//, /^\/ads\.txt$/],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -90,6 +98,39 @@ export default defineConfig(({ mode }) => {
           type: 'module',
         },
       }),
+      // Injects Google AdSense site-ownership meta tag and emits dist/ads.txt when
+      // VITE_ADSENSE_PUBLISHER_ID is configured, with zero client JS or network requests.
+      {
+        name: 'adsense-site-verification',
+        transformIndexHtml(html: string) {
+          if (!validPublisherId) return html;
+          return {
+            html,
+            tags: [
+              {
+                tag: 'meta',
+                attrs: {
+                  name: 'google-adsense-account',
+                  content: validPublisherId,
+                },
+                injectTo: 'head',
+              },
+            ],
+          };
+        },
+        closeBundle(error?: Error): void {
+          if (error || !validPublisherId) return;
+          const distDir = path.resolve(import.meta.dirname, 'dist');
+          if (fs.existsSync(distDir)) {
+            const adsTxtAccountId = validPublisherId.replace(/^ca-/, '');
+            fs.writeFileSync(
+              path.join(distDir, 'ads.txt'),
+              `google.com, ${adsTxtAccountId}, DIRECT, f08c47fec0942fa0\n`,
+              'utf8',
+            );
+          }
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs still resolve in production builds.
       {
         name: 'copy-unbundled-src-assets',

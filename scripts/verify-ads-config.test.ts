@@ -44,6 +44,21 @@ test('verify-ads-config: fully valid config passes', () => {
   assert.deepEqual(result.errors, []);
 });
 
+test('verify-ads-config: publisher-only config passes with warning for site verification', () => {
+  const result = validateAdsConfig(
+    makeEnv({
+      [ADS_ENV_KEYS.publisherId]: 'ca-pub-7845634971708717',
+    }),
+    { mode: 'template' },
+  );
+  assert.equal(result.ok, true);
+  assert.equal(result.enabled, true);
+  assert.equal(result.summary.publisherConfigured, true);
+  assert.deepEqual(result.summary.configuredSlots, []);
+  assert.deepEqual(result.errors, []);
+  assert.ok(result.warnings.some((w) => w.includes('site verification')));
+});
+
 test('verify-ads-config: invalid publisher is rejected', () => {
   const result = validateAdsConfig(
     makeEnv({
