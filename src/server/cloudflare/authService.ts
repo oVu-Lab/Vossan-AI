@@ -65,6 +65,7 @@ export const ACCOUNT_LIFECYCLE_GC_BATCH_LIMIT = 200;
 export const DELETED_ACCOUNT_TOMBSTONE_RETENTION_MS = 365 * 24 * 60 * 60 * 1000; // 365 days (proposed)
 export const DELETED_ACCOUNT_GC_BATCH_LIMIT = 100;
 const warmAccountLifecycleGcByDb = new WeakMap<D1DatabaseLike, number>();
+const warmDeletedAccountTombstoneGcByDb = new WeakMap<D1DatabaseLike, number>();
 
 // Per-DB warm-isolate cache avoids even the 1-row checkpoint read within the 1h interval,
 // while falling back to the durable D1 checkpoint row immediately after any Worker restart.
@@ -206,7 +207,7 @@ export async function pruneDeletedAccountTombstones(params: {
   const batchLimit = Math.max(1, Math.min(params.batchLimit ?? DELETED_ACCOUNT_GC_BATCH_LIMIT, 500));
   const retentionMs = Math.max(0, params.retentionMs ?? DELETED_ACCOUNT_TOMBSTONE_RETENTION_MS);
   if (!params.force) {
-    const lastAt = warmAccountLifecycleGcByDb.get(params.db);
+    const lastAt = warmDeletedAccountTombstoneGcByDb.get(params.db);
     if (lastAt !== undefined && nowMs >= lastAt && nowMs - lastAt < ACCOUNT_LIFECYCLE_GC_INTERVAL_MS) {
       return { ran: false, deletedCount: 0 };
     }
@@ -224,7 +225,7 @@ export async function pruneDeletedAccountTombstones(params: {
         .prepare(`DELETE FROM users WHERE user_id IN (${selectDeletedUsers})`)
         .bind(cutoffMs, batchLimit),
     ]);
-    warmAccountLifecycleGcByDb.set(params.db, nowMs);
+    warmDeletedAccountTombstoneGcByDb.set(params.db, nowMs);
     const changes = Number((results[1] as { meta?: { changes?: number } }).meta?.changes ?? 0);
     return { ran: true, deletedCount: changes };
   } catch {
@@ -507,6 +508,13 @@ export async function validateAuthSession(
   };
 }
 
+export interface TermsAcceptanceInput {
+  policyId: string;
+  policyVersion: string;
+  materialRevision: number;
+  accepted: boolean;
+}
+
 export async function registerAccount(params: {
   db: D1DatabaseLike;
   env: MeridianWorkerEnv;
@@ -517,6 +525,7 @@ export async function registerAccount(params: {
   deviceId?: string;
   deviceLabel?: string;
   platform?: DevicePlatform;
+  termsAcceptance?: TermsAcceptanceInput | unknown;
   nowMs?: number;
 }): Promise<{ ok: true; user: AuthenticatedAccount; sessionToken: string; deviceId: string } | { ok: false; status: number; code: string; message: string }> {
   const nowMs = params.nowMs ?? Date.now();
@@ -526,6 +535,33 @@ export async function registerAccount(params: {
   }
   if (params.password.length < 8 || params.password.length > 128) {
     return { ok: false, status: 400, code: 'INVALID_INPUT', message: 'Password must be between 8 and 128 characters.' };
+  }
+  let validatedTermsAcceptance: { policyId: 'terms'; policyVersion: string; materialRevision: number } | null = null;
+  if (params.termsAcceptance !== undefined) {
+    const ta = params.termsAcceptance as Record<string, unknown> | null;
+    const isValidTermsAcceptance =
+      ta !== null &&
+      typeof ta === 'object' &&
+      ta.accepted === true &&
+      ta.policyId === 'terms' &&
+      typeof ta.policyVersion === 'string' &&
+      ta.policyVersion.trim().length > 0 &&
+      typeof ta.materialRevision === 'number' &&
+      Number.isInteger(ta.materialRevision) &&
+      ta.materialRevision >= 1;
+    if (!isValidTermsAcceptance) {
+      return {
+        ok: false,
+        status: 400,
+        code: 'TERMS_ACCEPTANCE_REQUIRED',
+        message: 'Explicit acceptance of the current Terms of Service is required.',
+      };
+    }
+    validatedTermsAcceptance = {
+      policyId: 'terms',
+      policyVersion: (ta.policyVersion as string).trim(),
+      materialRevision: ta.materialRevision as number,
+    };
   }
   const displayName = params.displayName.trim().slice(0, 60) || 'Explorer';
 
@@ -567,7 +603,7 @@ export async function registerAccount(params: {
   const sessionToken = generateSessionId();
   const sessionHash = await sha256Hex(sessionToken);
 
-  await params.db.batch([
+  const registrationBatch = [
     params.db
       .prepare(
         `INSERT INTO users (
@@ -611,7 +647,30 @@ export async function registerAccount(params: {
          VALUES (?, ?, ?, 'account_registered', ?, ?)`,
       )
       .bind(`evt_${generateSessionId().slice(0, 16)}`, userId, accountIdHash, JSON.stringify({ deviceId, platform }), nowMs),
-  ]);
+  ];
+
+  if (validatedTermsAcceptance) {
+    registrationBatch.push(
+      params.db
+        .prepare(
+          `INSERT INTO account_lifecycle_events (id, user_id, account_id_hash, event_type, metadata_json, created_at_ms)
+           VALUES (?, ?, ?, 'terms_accepted', ?, ?)`,
+        )
+        .bind(
+          `evt_${generateSessionId().slice(0, 16)}`,
+          userId,
+          accountIdHash,
+          JSON.stringify({
+            policyId: validatedTermsAcceptance.policyId,
+            policyVersion: validatedTermsAcceptance.policyVersion,
+            materialRevision: validatedTermsAcceptance.materialRevision,
+          }),
+          nowMs,
+        ),
+    );
+  }
+
+  await params.db.batch(registrationBatch);
 
   return {
     ok: true,

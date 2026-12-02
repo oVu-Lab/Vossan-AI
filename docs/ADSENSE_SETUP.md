@@ -2,7 +2,7 @@
 
 > Status: **core implementation present; activation disabled (build-time kill switch).**
 >
-> This runbook describes the current source behavior, build-time configuration contract, and validation only. It does not authorize public release or live advertising. No valid publisher ID, slot IDs, or credentials are committed.
+> This runbook describes the current source behavior, build-time configuration contract, and validation only. It does not authorize public release or live advertising. Publisher ID `ca-pub-7845634971708717` is committed in `wrangler.jsonc` and `wrangler.pages.jsonc` solely for build-time site verification (`dist/ads.txt` and `<meta name="google-adsense-account">`), while `APP_CONFIG.ads.enabled` remains `false` and no `VITE_ADSENSE_SLOT_*` IDs or credentials are committed.
 
 ## 1. What is implemented
 

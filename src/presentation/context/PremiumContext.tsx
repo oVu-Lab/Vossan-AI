@@ -7,6 +7,7 @@ import {
   type E2eeDeviceRecord,
 } from '../../domain/e2eeContracts';
 import { evaluatePremiumExperience, type EvaluatedPremiumExperience } from '../../domain/entitlements';
+import type { TermsAcceptanceProof } from '../../domain/legalConsent';
 import type {
   AccountDeletionResponse,
   AuthenticatedAccount,
@@ -145,6 +146,7 @@ export interface PremiumContextValue {
     password: string;
     displayName: string;
     handle?: string;
+    termsAcceptance?: TermsAcceptanceProof;
   }) => Promise<void>;
   loginAccount: (params: { email: string; password: string }) => Promise<void>;
   logoutAccount: () => Promise<void>;
@@ -642,7 +644,13 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   const registerAccount = useCallback(
-    async (params: { email: string; password: string; displayName: string; handle?: string }) => {
+    async (params: {
+      email: string;
+      password: string;
+      displayName: string;
+      handle?: string;
+      termsAcceptance?: TermsAcceptanceProof;
+    }) => {
       setAuthLoading(true);
       setAuthError(null);
       try {

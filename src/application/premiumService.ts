@@ -1,3 +1,4 @@
+import type { TermsAcceptanceProof } from '../domain/legalConsent';
 import type {
   AccountDeletionResponse,
   AuthenticatedAccount,
@@ -314,6 +315,7 @@ export class PremiumService implements PremiumServicePort {
     displayName: string;
     handle?: string;
     platform?: DevicePlatform;
+    termsAcceptance?: TermsAcceptanceProof;
   }): Promise<{ user: AuthenticatedAccount; deviceId: string; previewModeFreeForAll: boolean }> {
     const state = this.store.loadState();
     const res = await this.backend.register({
@@ -324,6 +326,7 @@ export class PremiumService implements PremiumServicePort {
       deviceId: state.deviceId,
       deviceLabel: state.deviceLabel,
       platform: params.platform ?? state.devicePlatform ?? 'web',
+      ...(params.termsAcceptance ? { termsAcceptance: params.termsAcceptance } : {}),
     });
     this.store.saveState({
       deviceId: res.deviceId,

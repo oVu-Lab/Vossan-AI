@@ -26,6 +26,7 @@ import type {
   ServerEntitlementSnapshot,
   SyncPushResponse,
 } from '../../domain/premiumContracts';
+import type { TermsAcceptanceProof } from '../../domain/legalConsent';
 import type { SyncPullResponse, SyncPushBatchRequest } from '../../domain/syncContracts';
 
 /**
@@ -146,14 +147,27 @@ export class HttpPremiumBackendAdapter implements PremiumBackendPort {
     deviceId: string;
     deviceLabel: string;
     platform: DevicePlatform;
+    termsAcceptance?: TermsAcceptanceProof;
   }) {
+    const payload =
+      params.termsAcceptance !== undefined
+        ? params
+        : {
+            email: params.email,
+            password: params.password,
+            displayName: params.displayName,
+            handle: params.handle,
+            deviceId: params.deviceId,
+            deviceLabel: params.deviceLabel,
+            platform: params.platform,
+          };
     return this.requestJson<{
       user: AuthenticatedAccount;
       deviceId: string;
       previewModeFreeForAll: boolean;
     }>('/api/auth/register', {
       method: 'POST',
-      body: JSON.stringify(params),
+      body: JSON.stringify(payload),
     });
   }
 
