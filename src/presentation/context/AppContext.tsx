@@ -45,6 +45,11 @@ import type {
 } from '../../domain/types';
 import { computeXPProgressionSummary, type XPProgressionSummary } from '../../domain/xpLedger';
 import { resolveThemeColor } from '../../domain/pwaContracts';
+import {
+  describeStorageFailure,
+  MERIDIAN_DB_BLOCKED_EVENT,
+  MERIDIAN_DB_VERSIONCHANGE_EVENT,
+} from '../../application/storageReliability';
 import { playInterfaceSound } from '../design-system/sound';
 
 export interface ToastItem {
@@ -176,12 +181,32 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
   const syncInFlightRef = useRef(false);
   const syncPendingRef = useRef(false);
   const syncTimerRef = useRef<number | null>(null);
+  const syncRefreshErrorShownRef = useRef(false);
+  const hasDataRef = useRef(false);
+
+  useEffect(() => {
+    hasDataRef.current = Boolean(data);
+  }, [data]);
 
   const refreshData = useCallback(async () => {
-    const snap = await services.repository.loadAll();
-    setData(snap);
-    const tz = resolveTimezone(snap.preferences.timeZone ?? getDefaultTimezone());
-    setActiveDayClockKey(getDateKeyInTimezone(new Date(), tz));
+    const shouldShowLoading = !hasDataRef.current;
+    if (shouldShowLoading) setLoading(true);
+    try {
+      // After a failed initial open, `loadAll()` alone cannot recover because the
+      // database was never opened. Retry the full initialization path instead.
+      const snap = hasDataRef.current
+        ? await services.repository.loadAll()
+        : await services.repository.initialize();
+      setData(snap);
+      setError(null);
+      const tz = resolveTimezone(snap.preferences.timeZone ?? getDefaultTimezone());
+      setActiveDayClockKey(getDateKeyInTimezone(new Date(), tz));
+    } catch (err) {
+      setError(describeStorageFailure(err));
+      throw err;
+    } finally {
+      if (shouldShowLoading) setLoading(false);
+    }
   }, [services]);
 
   useEffect(() => {
@@ -215,8 +240,18 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
           setData(snap);
           const tz = resolveTimezone(snap.preferences.timeZone ?? getDefaultTimezone());
           setActiveDayClockKey(getDateKeyInTimezone(new Date(), tz));
-        } catch {
-          // Keep current state safely; next focus/visibility event will retry
+          syncRefreshErrorShownRef.current = false;
+        } catch (err) {
+          // Keep current state safely; next focus/visibility event will retry.
+          // Surface the failure once so data-loss risk is never silent.
+          if (!syncRefreshErrorShownRef.current) {
+            syncRefreshErrorShownRef.current = true;
+            pushToast({
+              title: 'Could not refresh local data',
+              description: describeStorageFailure(err),
+              tone: 'error',
+            });
+          }
         } finally {
           syncInFlightRef.current = false;
           if (syncPendingRef.current) {
@@ -227,7 +262,7 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
       };
       void run();
     }, 35);
-  }, [services]);
+  }, [services, pushToast]);
 
   const presentXpMutationFeedback = useCallback(
     (res: XPMutationResult, options?: { silent?: boolean; closedNotice?: boolean }) => {
@@ -362,7 +397,7 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
         }
       } catch (err) {
         if (active) {
-          setError(err instanceof Error ? err.message : 'Unable to open local Vossan AI storage.');
+          setError(describeStorageFailure(err));
         }
       } finally {
         if (active) setLoading(false);
@@ -372,6 +407,33 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
       active = false;
     };
   }, [services, pushToast]);
+
+  // Surface cross-tab database lifecycle conditions instead of failing silently.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onBlocked = () => {
+      pushToast({
+        title: 'Local database is blocked',
+        description:
+          'Another Vossan AI tab is holding the database open. Close other Vossan AI tabs so data can be saved safely.',
+        tone: 'error',
+      });
+    };
+    const onVersionChange = () => {
+      pushToast({
+        title: 'Reload required',
+        description:
+          'Vossan AI was upgraded in another tab and this tab released the local database. Reload to continue with your data.',
+        tone: 'info',
+      });
+    };
+    window.addEventListener(MERIDIAN_DB_BLOCKED_EVENT, onBlocked);
+    window.addEventListener(MERIDIAN_DB_VERSIONCHANGE_EVENT, onVersionChange);
+    return () => {
+      window.removeEventListener(MERIDIAN_DB_BLOCKED_EVENT, onBlocked);
+      window.removeEventListener(MERIDIAN_DB_VERSIONCHANGE_EVENT, onVersionChange);
+    };
+  }, [pushToast]);
 
   // Timezone-aware midnight boundary & tab-visibility rollover reconciliation
   const configuredTimeZone = resolveTimezone(data?.preferences.timeZone ?? getDefaultTimezone());

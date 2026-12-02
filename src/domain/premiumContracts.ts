@@ -16,6 +16,12 @@ import type {
 } from './syncContracts';
 import type { DaySessionRecord, XPRewardRecord } from './types';
 
+/** Maximum structured cloud backup payload accepted by the client and server. */
+export const MAX_CLOUD_BACKUP_BYTES = 2 * 1024 * 1024;
+
+/** Highest backup envelope schema version this build can safely restore. */
+export const MAX_SUPPORTED_BACKUP_SCHEMA_VERSION = 7;
+
 /* -------------------------------------------------------------------------- */
 /* Future Payment & Subscription Integration Boundary                         */
 /* -------------------------------------------------------------------------- */

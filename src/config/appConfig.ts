@@ -7,7 +7,8 @@ export const APP_CONFIG = {
   contactEmail: 'vossan.contact@gmail.com',
   version: '1.0.0',
   dbName: 'MeridianLocalDB',
-  dbVersion: 5,
+  // Must stay in sync with the latest Dexie schema version (v7 E2EE device keys).
+  dbVersion: 7,
   ai: {
     defaultModel: 'auto',
     availableModels: GEMINI_MODEL_POOL.filter((m) => m.enabled).map((m) => ({

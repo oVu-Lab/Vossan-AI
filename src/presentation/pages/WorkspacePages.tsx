@@ -767,10 +767,19 @@ export const DataManagementPage: React.FC = () => {
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const text = await file.text();
-    const preview = validateAndPreviewImport(text, data);
-    setImportPreview(preview);
-    e.target.value = '';
+    try {
+      const text = await file.text();
+      const preview = validateAndPreviewImport(text, data);
+      setImportPreview(preview);
+    } catch (err) {
+      pushToast({
+        title: 'Could not read backup file',
+        description: err instanceof Error ? err.message : 'The selected file could not be read.',
+        tone: 'error',
+      });
+    } finally {
+      e.target.value = '';
+    }
   };
 
   const handleConfirmImport = async () => {
@@ -780,6 +789,15 @@ export const DataManagementPage: React.FC = () => {
       const resolved = resolveImportSnapshot(data, importPreview.payload, conflictStrategy);
       await importSnapshot(resolved);
       setImportPreview(null);
+    } catch (err) {
+      pushToast({
+        title: 'Backup import failed',
+        description:
+          err instanceof Error
+            ? err.message
+            : 'The backup could not be applied. Your existing local data was left unchanged.',
+        tone: 'error',
+      });
     } finally {
       setBusy(false);
     }
@@ -958,6 +976,26 @@ export const DataManagementPage: React.FC = () => {
                     Workouts: {importPreview.counts.workouts}
                   </div>
                 </div>
+              )}
+              {importPreview.warnings && importPreview.warnings.length > 0 && (
+                <div
+                  role="status"
+                  className="p-3 chamfer-xs border border-[var(--state-warning)] bg-[var(--surface-canvas)] text-xs text-[var(--ink-secondary)] space-y-1"
+                >
+                  <p className="font-semibold text-[var(--ink-primary)]">Integrity warnings</p>
+                  {importPreview.warnings.map((warning) => (
+                    <p key={warning}>{warning}</p>
+                  ))}
+                </div>
+              )}
+              {conflictStrategy === 'replace_all' && (
+                <p
+                  role="alert"
+                  className="p-3 chamfer-xs border border-[var(--state-danger)] bg-[var(--surface-canvas)] text-xs text-[var(--ink-secondary)]"
+                >
+                  Replace Entire Local Database clears all current local records before importing this backup.
+                  The replace runs in one IndexedDB transaction; if it fails, your existing data is rolled back.
+                </p>
               )}
               <div className="space-y-2 pt-2">
                 <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">

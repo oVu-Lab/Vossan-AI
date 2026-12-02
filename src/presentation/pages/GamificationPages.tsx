@@ -43,6 +43,7 @@ export const ChallengesPage: React.FC = () => {
   const [targetCount, setTargetCount] = useState('5');
   const [xpReward, setXpReward] = useState('80');
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   if (!data) return null;
 
@@ -50,6 +51,7 @@ export const ChallengesPage: React.FC = () => {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     setError(null);
     const safety = validateChallengeSafety(title, description);
     if (!safety.safe) {
@@ -68,18 +70,25 @@ export const ChallengesPage: React.FC = () => {
       setError(parsed.error.issues[0]?.message ?? 'Please check challenge fields.');
       return;
     }
-    await saveChallenge({
-      id: `ch-${Date.now()}`,
-      ...parsed.data,
-      currentCount: 0,
-      completed: false,
-      startDate: toDateKey(),
-      isCustom: true,
-    });
-    setModalOpen(false);
-    setTitle('');
-    setDescription('');
-    pushToast({ title: 'Personal challenge created', tone: 'success' });
+    setSaving(true);
+    try {
+      await saveChallenge({
+        id: `ch-${Date.now()}`,
+        ...parsed.data,
+        currentCount: 0,
+        completed: false,
+        startDate: toDateKey(),
+        isCustom: true,
+      });
+      setModalOpen(false);
+      setTitle('');
+      setDescription('');
+      pushToast({ title: 'Personal challenge created', tone: 'success' });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create the challenge. Please try again.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -210,7 +219,7 @@ export const ChallengesPage: React.FC = () => {
           <Input label="Category" value={category} onChange={(e) => setCategory(e.target.value)} />
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setModalOpen(false)}>Cancel</Button>
-            <Button type="submit">Create Challenge</Button>
+            <Button type="submit" disabled={saving}>{saving ? 'Creating...' : 'Create Challenge'}</Button>
           </div>
         </form>
       </Dialog>

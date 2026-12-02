@@ -46,6 +46,10 @@ import type {
   XpIntegrityConflictEntry,
 } from '../../domain/syncEngineContracts';
 import { APP_CONFIG } from '../../config/appConfig';
+import {
+  MERIDIAN_DB_BLOCKED_EVENT,
+  MERIDIAN_DB_VERSIONCHANGE_EVENT,
+} from '../../application/storageReliability';
 import { addDays, getDefaultTimezone, toDateKey } from '../../domain/dates';
 import { buildLegacyMigrationRecords } from '../../domain/xpLedger';
 
@@ -497,3 +501,19 @@ export function createDefaultChallenges(todayKey: string = toDateKey()): Challen
 }
 
 export const meridianDb = new MeridianDatabase();
+
+// Cross-tab lifecycle safety: never hold a stale connection that blocks an
+// upgrade or a competing writer. UI listeners surface the condition to users.
+meridianDb.on('blocked', () => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(MERIDIAN_DB_BLOCKED_EVENT));
+  }
+});
+
+meridianDb.on('versionchange', () => {
+  // Close immediately so another tab can complete its schema upgrade.
+  meridianDb.close();
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(MERIDIAN_DB_VERSIONCHANGE_EVENT));
+  }
+});

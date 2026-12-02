@@ -20,10 +20,14 @@ import type {
   CloudBackupMetadata,
   CloudBackupRestorePayload,
 } from '../../domain/premiumContracts';
+import {
+  MAX_CLOUD_BACKUP_BYTES,
+  MAX_SUPPORTED_BACKUP_SCHEMA_VERSION,
+} from '../../domain/premiumContracts';
 import { constantTimeEqual, generateSessionId, sha256Hex } from '../security/cryptoUtils';
 import type { D1DatabaseLike } from './types';
 
-export const MAX_CLOUD_BACKUP_BYTES = 2 * 1024 * 1024; // 2 MiB structured JSON limit
+export { MAX_CLOUD_BACKUP_BYTES } from '../../domain/premiumContracts';
 export const MAX_BACKUPS_LIST_LIMIT = 50;
 
 interface CloudBackupRow {
@@ -44,8 +48,14 @@ interface CloudBackupRow {
 }
 
 function summarizeEntityCounts(payload: Record<string, unknown>): Record<string, number> {
+  // Current backups use the versioned export envelope ({ data: {...} }); legacy
+  // backups stored the raw snapshot at the top level. Support both.
+  const source =
+    payload.data && typeof payload.data === 'object' && !Array.isArray(payload.data)
+      ? (payload.data as Record<string, unknown>)
+      : payload;
   const counts: Record<string, number> = {};
-  for (const [key, val] of Object.entries(payload)) {
+  for (const [key, val] of Object.entries(source)) {
     if (Array.isArray(val)) {
       counts[key] = val.length;
     } else if (val && typeof val === 'object') {
@@ -173,6 +183,14 @@ export async function createCloudBackup(params: {
     typeof params.schemaVersion === 'number' && Number.isInteger(params.schemaVersion) && params.schemaVersion >= 1
       ? params.schemaVersion
       : 1;
+  if (schemaVersion > MAX_SUPPORTED_BACKUP_SCHEMA_VERSION) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'UNSUPPORTED_SCHEMA_VERSION',
+      message: `Backup schema version ${schemaVersion} is newer than this server supports (${MAX_SUPPORTED_BACKUP_SCHEMA_VERSION}).`,
+    };
+  }
   const encrypted = params.encrypted === true ? 1 : 0;
 
   const latestRow = await params.db

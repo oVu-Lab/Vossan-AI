@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildExportPayload, resolveImportSnapshot, validateAndPreviewImport } from './dataPortability';
+import {
+  assertReplacementSnapshotSafe,
+  buildExportPayload,
+  resolveCloudRestoreSnapshot,
+  resolveImportSnapshot,
+  validateAndPreviewImport,
+} from './dataPortability';
+import { MAX_LOCAL_BACKUP_BYTES } from '../domain/schemas';
 import type { AppDataSnapshot } from './ports';
 
 function emptySnapshot(): AppDataSnapshot {
@@ -225,4 +232,88 @@ test('import preview rejects invalid JSON and detects duplicate IDs during merge
 
   const preferred = resolveImportSnapshot(snap, exported, 'merge_prefer_imported');
   assert.equal(preferred.tasks?.[0].title, 'Imported title');
+});
+
+test('import preview rejects truncated JSON and malformed records', () => {
+  const snap = emptySnapshot();
+  const exported = buildExportPayload(snap);
+  const text = JSON.stringify(exported);
+  assert.equal(validateAndPreviewImport(text.slice(0, text.length / 2), snap).valid, false);
+
+  exported.data.habits.push({ title: 'Missing id' } as never);
+  const malformed = validateAndPreviewImport(JSON.stringify(exported), snap);
+  assert.equal(malformed.valid, false);
+  assert.match(malformed.error ?? '', /schema/i);
+});
+
+test('import preview rejects unsupported versions, duplicate ids, and oversized payloads', () => {
+  const snap = emptySnapshot();
+  const exported = buildExportPayload(snap);
+
+  exported.schemaVersion = 99;
+  const newer = validateAndPreviewImport(JSON.stringify(exported), snap);
+  assert.equal(newer.valid, false);
+  assert.match(newer.error ?? '', /newer version/i);
+
+  exported.schemaVersion = 1;
+  const duplicate = { id: 'habit-duplicate', name: 'Duplicate', createdAt: '', updatedAt: '' };
+  exported.data.habits.push(duplicate as never);
+  exported.data.habits.push({ ...duplicate } as never);
+  const dupPreview = validateAndPreviewImport(JSON.stringify(exported), snap);
+  assert.equal(dupPreview.valid, false);
+  assert.match(dupPreview.error ?? '', /duplicate record/i);
+
+  const oversized = validateAndPreviewImport('x'.repeat(MAX_LOCAL_BACKUP_BYTES + 1), snap);
+  assert.equal(oversized.valid, false);
+  assert.match(oversized.error ?? '', /exceeds/i);
+});
+
+test('import preview surfaces integrity warnings without rejecting valid data', () => {
+  const snap = emptySnapshot();
+  const exported = buildExportPayload(snap);
+  exported.data.habitLogs.push({
+    id: 'hlog-orphan',
+    habitId: 'missing-habit',
+    date: '2026-12-01',
+    value: 1,
+    completed: true,
+    updatedAt: '2026-12-01',
+  } as never);
+  const preview = validateAndPreviewImport(JSON.stringify(exported), snap);
+  assert.equal(preview.valid, true);
+  assert.ok(preview.warnings?.some((warning) => warning.includes('missing habit')));
+});
+
+test('replacement snapshot guard rejects malformed data before a destructive clear', () => {
+  const snap = emptySnapshot();
+  assert.doesNotThrow(() => assertReplacementSnapshotSafe({ habits: snap.habits }));
+  assert.throws(
+    () => assertReplacementSnapshotSafe({ habits: [{ title: 'No id' }] as never }),
+    /not changed/i,
+  );
+  assert.throws(
+    () => assertReplacementSnapshotSafe({ profile: 'not-an-object' as never }),
+    /not changed/i,
+  );
+  assert.throws(
+    () => assertReplacementSnapshotSafe({ habitLogs: 'not-an-array' as never }),
+    /not changed/i,
+  );
+});
+
+test('cloud restore resolves both export envelopes and legacy raw snapshots deterministically', () => {
+  const snap = emptySnapshot();
+  const exported = buildExportPayload(snap);
+  const fromEnvelope = resolveCloudRestoreSnapshot(exported as unknown as Record<string, unknown>, snap);
+  assert.equal(fromEnvelope.profile?.displayName, 'Alex');
+
+  const legacy = { ...exported.data };
+  const fromLegacy = resolveCloudRestoreSnapshot(legacy as unknown as Record<string, unknown>, snap);
+  assert.equal(fromLegacy.profile?.displayName, 'Alex');
+
+  const tampered = { ...legacy, habits: [{ title: 'Invalid' }] };
+  assert.throws(
+    () => resolveCloudRestoreSnapshot(tampered as unknown as Record<string, unknown>, snap),
+    /schema|invalid/i,
+  );
 });

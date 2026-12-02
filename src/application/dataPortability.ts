@@ -1,6 +1,10 @@
 import type { MeridianExportPayload } from '../domain/types';
 import type { AppDataSnapshot } from './ports';
-import { ExportPayloadSchema } from '../domain/schemas';
+import {
+  CURRENT_EXPORT_SCHEMA_VERSION,
+  ExportPayloadSchema,
+  MAX_LOCAL_BACKUP_BYTES,
+} from '../domain/schemas';
 import { APP_CONFIG } from '../config/appConfig';
 
 export interface ImportPreviewSummary {
@@ -21,6 +25,7 @@ export interface ImportPreviewSummary {
     challenges: number;
   };
   duplicateIdsCount?: number;
+  warnings?: string[];
   payload?: MeridianExportPayload;
 }
 
@@ -121,6 +126,16 @@ export function validateAndPreviewImport(
   rawJsonText: string,
   existing: AppDataSnapshot,
 ): ImportPreviewSummary {
+  const byteSize = new TextEncoder().encode(rawJsonText).byteLength;
+  if (byteSize > MAX_LOCAL_BACKUP_BYTES) {
+    return {
+      valid: false,
+      error: `This backup is ${Math.ceil(byteSize / (1024 * 1024))} MB, which exceeds the ${Math.floor(
+        MAX_LOCAL_BACKUP_BYTES / (1024 * 1024),
+      )} MB local import limit. Export a smaller backup or remove large AI history before retrying.`,
+    };
+  }
+
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawJsonText);
@@ -130,13 +145,33 @@ export function validateAndPreviewImport(
 
   const check = ExportPayloadSchema.safeParse(parsed);
   if (!check.success) {
+    const firstIssue = check.error.issues[0];
+    const detail = firstIssue?.message ? ` ${firstIssue.message}` : '';
     return {
       valid: false,
-      error: 'This file does not match the Meridian backup schema.',
+      error: `This file does not match the Meridian backup schema.${detail}`,
     };
   }
 
-  const payload = check.data as MeridianExportPayload;
+  const payload = check.data as unknown as MeridianExportPayload;
+  if (payload.schemaVersion > CURRENT_EXPORT_SCHEMA_VERSION) {
+    return {
+      valid: false,
+      error: `This backup was created by a newer version of Vossan AI (schema ${payload.schemaVersion}). Update the app before importing.`,
+    };
+  }
+
+  const duplicateWithinPayload = countDuplicateIdsWithinPayload(payload);
+  if (duplicateWithinPayload > 0) {
+    return {
+      valid: false,
+      error: `This backup contains ${duplicateWithinPayload} duplicate record id${
+        duplicateWithinPayload === 1 ? '' : 's'
+      }. It may be corrupted and was not imported.`,
+    };
+  }
+
+  const warnings = collectIntegrityWarnings(payload);
   const existingIds = new Set<string>([
     ...existing.habits.map((h) => h.id),
     ...existing.goals.map((g) => g.id),
@@ -174,8 +209,75 @@ export function validateAndPreviewImport(
       challenges: payload.data.challenges.length,
     },
     duplicateIdsCount,
+    warnings,
     payload,
   };
+}
+
+function countDuplicateIdsWithinPayload(payload: MeridianExportPayload): number {
+  const collections: Array<Array<{ id?: unknown }>> = [
+    payload.data.habits,
+    payload.data.habitLogs,
+    payload.data.goals,
+    payload.data.milestones,
+    payload.data.tasks,
+    payload.data.calendarEvents,
+    payload.data.exercises,
+    payload.data.workoutTemplates,
+    payload.data.workoutSessions,
+    payload.data.meals,
+    payload.data.focusSessions,
+    payload.data.distractions,
+    payload.data.reflections,
+    payload.data.conversations,
+    payload.data.messages,
+    payload.data.socialSessions,
+    payload.data.wellnessEntries,
+    payload.data.outfitEntries,
+    payload.data.breathingSessions,
+    payload.data.challenges,
+    payload.data.userAchievements,
+    payload.data.progressSnapshots,
+    payload.data.xpLedger ?? [],
+  ];
+
+  let duplicates = 0;
+  for (const collection of collections) {
+    const seen = new Set<string>();
+    for (const record of collection) {
+      const id = typeof record.id === 'string' ? record.id : '';
+      if (!id) continue;
+      if (seen.has(id)) duplicates += 1;
+      else seen.add(id);
+    }
+  }
+  return duplicates;
+}
+
+/**
+ * Non-blocking integrity signals. A live workspace can legitimately contain
+ * orphaned references (for example a task whose goal was deleted), so these are
+ * surfaced as warnings rather than rejecting an otherwise valid backup.
+ */
+function collectIntegrityWarnings(payload: MeridianExportPayload): string[] {
+  const warnings: string[] = [];
+  const habitIds = new Set(payload.data.habits.map((h) => h.id));
+  const goalIds = new Set(payload.data.goals.map((g) => g.id));
+  const conversationIds = new Set(payload.data.conversations.map((c) => c.id));
+
+  const orphanHabitLogs = payload.data.habitLogs.filter((log) => !habitIds.has(log.habitId)).length;
+  if (orphanHabitLogs > 0) {
+    warnings.push(`${orphanHabitLogs} habit log${orphanHabitLogs === 1 ? '' : 's'} reference a missing habit.`);
+  }
+  const orphanMilestones = payload.data.milestones.filter((m) => !goalIds.has(m.goalId)).length;
+  if (orphanMilestones > 0) {
+    warnings.push(`${orphanMilestones} milestone${orphanMilestones === 1 ? '' : 's'} reference a missing goal.`);
+  }
+  const orphanMessages = payload.data.messages.filter((m) => !conversationIds.has(m.conversationId)).length;
+  if (orphanMessages > 0) {
+    warnings.push(`${orphanMessages} AI message${orphanMessages === 1 ? '' : 's'} reference a missing conversation.`);
+  }
+  return warnings;
 }
 
 function mergeById<T extends { id: string }>(existing: T[], incoming: T[], preferIncoming: boolean): T[] {
@@ -260,4 +362,119 @@ export function resolveImportSnapshot(
     daySessions: mergedDaySessions,
     xpMeta: preferIncoming && payload.data.xpMeta ? payload.data.xpMeta : existing.xpMeta ?? null,
   };
+}
+
+const REPLACEMENT_ARRAY_FIELDS = [
+  'habits',
+  'habitLogs',
+  'goals',
+  'milestones',
+  'tasks',
+  'calendarEvents',
+  'exercises',
+  'workoutTemplates',
+  'workoutSessions',
+  'meals',
+  'focusSessions',
+  'distractions',
+  'reflections',
+  'conversations',
+  'messages',
+  'socialSessions',
+  'wellnessEntries',
+  'outfitEntries',
+  'breathingSessions',
+  'challenges',
+  'userAchievements',
+  'progressSnapshots',
+  'xpLedger',
+] as const;
+
+/**
+ * Defense-in-depth guard before a destructive replace. The transaction itself is
+ * atomic, but this prevents a malformed programmatic snapshot from clearing
+ * IndexedDB and then inserting partial/undefined collections.
+ */
+export function assertReplacementSnapshotSafe(snapshot: Partial<AppDataSnapshot>): void {
+  if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) {
+    throw new Error('Backup payload must be an object. Local data was not changed.');
+  }
+  const record = snapshot as Record<string, unknown>;
+
+  for (const field of REPLACEMENT_ARRAY_FIELDS) {
+    const value = record[field];
+    if (value === undefined) continue;
+    if (!Array.isArray(value)) {
+      throw new Error(`Backup field "${field}" must be an array. Local data was not changed.`);
+    }
+    for (const item of value) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        throw new Error(`Backup field "${field}" contains an invalid record. Local data was not changed.`);
+      }
+      const id = (item as Record<string, unknown>).id;
+      if (typeof id !== 'string' || id.trim().length === 0) {
+        throw new Error(`Backup field "${field}" contains a record without a valid id. Local data was not changed.`);
+      }
+    }
+  }
+
+  if (record.daySessions !== undefined) {
+    if (!Array.isArray(record.daySessions)) {
+      throw new Error('Backup field "daySessions" must be an array. Local data was not changed.');
+    }
+    for (const item of record.daySessions) {
+      const dayId = item && typeof item === 'object' ? (item as Record<string, unknown>).dayId : undefined;
+      if (typeof dayId !== 'string' || dayId.trim().length === 0) {
+        throw new Error('Backup field "daySessions" contains a record without a valid dayId. Local data was not changed.');
+      }
+    }
+  }
+
+  for (const field of ['profile', 'preferences', 'focusSettings', 'xpMeta'] as const) {
+    const value = record[field];
+    if (value === undefined || value === null) continue;
+    if (typeof value !== 'object' || Array.isArray(value)) {
+      throw new Error(`Backup field "${field}" must be an object. Local data was not changed.`);
+    }
+  }
+}
+
+/**
+ * Resolves a server-verified cloud backup payload into a validated replacement
+ * snapshot. Supports both the current export envelope and legacy raw snapshots.
+ */
+export function resolveCloudRestoreSnapshot(
+  payload: Record<string, unknown>,
+  existing: AppDataSnapshot,
+): Partial<AppDataSnapshot> {
+  const hasExportEnvelope =
+    payload &&
+    typeof payload === 'object' &&
+    typeof payload.schemaVersion === 'number' &&
+    payload.data !== null &&
+    typeof payload.data === 'object' &&
+    !Array.isArray(payload.data);
+
+  const exportEnvelope = hasExportEnvelope
+    ? payload
+    : {
+        schemaVersion: CURRENT_EXPORT_SCHEMA_VERSION,
+        exportedAt: new Date().toISOString(),
+        appName: APP_CONFIG.name,
+        data: {
+          ...payload,
+          profile: payload.profile ?? null,
+          preferences: payload.preferences ?? null,
+          focusSettings: payload.focusSettings ?? null,
+        },
+      };
+
+  const preview = validateAndPreviewImport(JSON.stringify(exportEnvelope), existing);
+  if (!preview.valid || !preview.payload) {
+    throw new Error(preview.error ?? 'Cloud backup payload is invalid. Local data was not changed.');
+  }
+
+  const snapshot = resolveImportSnapshot(existing, preview.payload, 'replace_all');
+  assertReplacementSnapshotSafe(snapshot);
+  return snapshot;
 }

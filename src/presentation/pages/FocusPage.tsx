@@ -97,6 +97,8 @@ export const FocusPage: React.FC = () => {
   const [newSite, setNewSite] = useState('');
   const [distractionSource, setDistractionSource] = useState('');
   const [distractionNote, setDistractionNote] = useState('');
+  const [savingSite, setSavingSite] = useState(false);
+  const [savingDistraction, setSavingDistraction] = useState(false);
 
   const activeSessionIdRef = useRef<string | null>(null);
   const completionDispatchedRef = useRef(false);
@@ -218,13 +220,28 @@ export const FocusPage: React.FC = () => {
   const handleAddSite = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = newSite.trim().toLowerCase();
-    if (!cleaned) return;
-    if (data.focusSettings.distractingSites.includes(cleaned)) return;
-    await saveFocusSettings({
-      ...data.focusSettings,
-      distractingSites: [...data.focusSettings.distractingSites, cleaned],
-    });
-    setNewSite('');
+    if (!cleaned || savingSite) return;
+    if (data.focusSettings.distractingSites.includes(cleaned)) {
+      pushToast({ title: 'That site is already blocked', tone: 'info' });
+      return;
+    }
+    setSavingSite(true);
+    try {
+      await saveFocusSettings({
+        ...data.focusSettings,
+        distractingSites: [...data.focusSettings.distractingSites, cleaned],
+      });
+      setNewSite('');
+      pushToast({ title: 'Site added to block list', tone: 'success' });
+    } catch (err) {
+      pushToast({
+        title: 'Could not update block list',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    } finally {
+      setSavingSite(false);
+    }
   };
 
   const handleRemoveSite = async (site: string) => {
@@ -236,18 +253,29 @@ export const FocusPage: React.FC = () => {
 
   const handleLogDistraction = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!distractionSource.trim()) return;
-    await logDistraction({
-      id: `dist-${Date.now()}`,
-      date: today,
-      timestamp: new Date().toISOString(),
-      source: distractionSource.trim(),
-      note: distractionNote.trim(),
-    });
-    if (running) setSessionDistractions((c) => c + 1);
-    setDistractionSource('');
-    setDistractionNote('');
-    pushToast({ title: 'Distraction noted — return calmly to your intention', tone: 'info' });
+    if (!distractionSource.trim() || savingDistraction) return;
+    setSavingDistraction(true);
+    try {
+      await logDistraction({
+        id: `dist-${Date.now()}`,
+        date: today,
+        timestamp: new Date().toISOString(),
+        source: distractionSource.trim(),
+        note: distractionNote.trim(),
+      });
+      if (running) setSessionDistractions((c) => c + 1);
+      setDistractionSource('');
+      setDistractionNote('');
+      pushToast({ title: 'Distraction noted — return calmly to your intention', tone: 'info' });
+    } catch (err) {
+      pushToast({
+        title: 'Could not log distraction',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    } finally {
+      setSavingDistraction(false);
+    }
   };
 
   return (
@@ -451,9 +479,9 @@ export const FocusPage: React.FC = () => {
                   onChange={(e) => setNewSite(e.target.value)}
                 />
               </div>
-              <Button type="submit" size="sm">
+              <Button type="submit" size="sm" disabled={!newSite.trim() || savingSite}>
                 <Plus className="w-4 h-4" />
-                Add
+                {savingSite ? 'Adding...' : 'Add'}
               </Button>
             </form>
             {data.focusSettings.distractingSites.length > 0 && (
@@ -505,9 +533,9 @@ export const FocusPage: React.FC = () => {
               value={distractionNote}
               onChange={(e) => setDistractionNote(e.target.value)}
             />
-            <Button type="submit" variant="secondary" disabled={!distractionSource.trim()}>
+            <Button type="submit" variant="secondary" disabled={!distractionSource.trim() || savingDistraction}>
               <AlertCircle className="w-4 h-4" />
-              Record Trigger
+              {savingDistraction ? 'Recording...' : 'Record Trigger'}
             </Button>
           </form>
           {data.distractions.length > 0 && (

@@ -142,38 +142,93 @@ export const AIWeeklyReviewSchema = z.object({
   nextWeekPriorities: z.array(z.string()).default([]),
 });
 
+/** Latest export schema. Must stay in sync with APP_CONFIG.dbVersion / Dexie. */
+export const CURRENT_EXPORT_SCHEMA_VERSION = 7;
+
+/** Hard ceiling for a local JSON backup before it is parsed (DoS guard). */
+export const MAX_LOCAL_BACKUP_BYTES = 25 * 1024 * 1024;
+
+/** Upper bound per collection to keep validation and memory use bounded. */
+export const MAX_RECORDS_PER_COLLECTION = 200_000;
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * Every imported collection row must be a plain object with a bounded,
+ * non-empty string id. Arbitrary extra domain fields are preserved.
+ */
+export const EntityRecordSchema = z.custom<Record<string, unknown>>(
+  (value) =>
+    isPlainRecord(value) &&
+    typeof value.id === 'string' &&
+    value.id.trim().length > 0 &&
+    value.id.length <= 200,
+  { message: 'Each record must be an object with a non-empty string id (max 200 chars)' },
+);
+
+export const DaySessionRecordSchema = z.custom<Record<string, unknown>>(
+  (value) =>
+    isPlainRecord(value) &&
+    typeof value.dayId === 'string' &&
+    value.dayId.trim().length > 0 &&
+    value.dayId.length <= 40,
+  { message: 'Each day session must be an object with a non-empty dayId' },
+);
+
+export const SingleObjectRecordSchema = z.custom<Record<string, unknown>>(
+  (value) =>
+    isPlainRecord(value) &&
+    typeof value.id === 'string' &&
+    value.id.trim().length > 0 &&
+    value.id.length <= 200,
+  { message: 'Expected an object with a non-empty string id' },
+);
+
+const boundedRecords = z.array(EntityRecordSchema).max(MAX_RECORDS_PER_COLLECTION).default([]);
+
 export const ExportPayloadSchema = z.object({
   schemaVersion: z.number().int().min(1),
-  exportedAt: z.string(),
-  appName: z.string(),
+  exportedAt: z
+    .string()
+    .refine((value) => {
+      const parsed = Date.parse(value);
+      return (
+        Number.isFinite(parsed) &&
+        parsed >= Date.UTC(2000, 0, 1) &&
+        parsed <= Date.UTC(2100, 0, 1)
+      );
+    }, 'Export timestamp must be a valid ISO date'),
+  appName: z.string().trim().min(1).max(80),
   data: z.object({
-    profile: z.any().nullable(),
-    preferences: z.any().nullable(),
-    habits: z.array(z.any()).default([]),
-    habitLogs: z.array(z.any()).default([]),
-    goals: z.array(z.any()).default([]),
-    milestones: z.array(z.any()).default([]),
-    tasks: z.array(z.any()).default([]),
-    calendarEvents: z.array(z.any()).default([]),
-    exercises: z.array(z.any()).default([]),
-    workoutTemplates: z.array(z.any()).default([]),
-    workoutSessions: z.array(z.any()).default([]),
-    meals: z.array(z.any()).default([]),
-    focusSessions: z.array(z.any()).default([]),
-    distractions: z.array(z.any()).default([]),
-    focusSettings: z.any().nullable().default(null),
-    reflections: z.array(z.any()).default([]),
-    conversations: z.array(z.any()).default([]),
-    messages: z.array(z.any()).default([]),
-    socialSessions: z.array(z.any()).default([]),
-    wellnessEntries: z.array(z.any()).default([]),
-    outfitEntries: z.array(z.any()).default([]),
-    breathingSessions: z.array(z.any()).default([]),
-    challenges: z.array(z.any()).default([]),
-    userAchievements: z.array(z.any()).default([]),
-    progressSnapshots: z.array(z.any()).default([]),
-    xpLedger: z.array(z.any()).optional(),
-    daySessions: z.array(z.any()).optional(),
-    xpMeta: z.any().nullable().optional(),
+    profile: SingleObjectRecordSchema.nullable(),
+    preferences: SingleObjectRecordSchema.nullable(),
+    habits: boundedRecords,
+    habitLogs: boundedRecords,
+    goals: boundedRecords,
+    milestones: boundedRecords,
+    tasks: boundedRecords,
+    calendarEvents: boundedRecords,
+    exercises: boundedRecords,
+    workoutTemplates: boundedRecords,
+    workoutSessions: boundedRecords,
+    meals: boundedRecords,
+    focusSessions: boundedRecords,
+    distractions: boundedRecords,
+    focusSettings: SingleObjectRecordSchema.nullable().default(null),
+    reflections: boundedRecords,
+    conversations: boundedRecords,
+    messages: boundedRecords,
+    socialSessions: boundedRecords,
+    wellnessEntries: boundedRecords,
+    outfitEntries: boundedRecords,
+    breathingSessions: boundedRecords,
+    challenges: boundedRecords,
+    userAchievements: boundedRecords,
+    progressSnapshots: boundedRecords,
+    xpLedger: z.array(EntityRecordSchema).max(MAX_RECORDS_PER_COLLECTION).optional(),
+    daySessions: z.array(DaySessionRecordSchema).max(MAX_RECORDS_PER_COLLECTION).optional(),
+    xpMeta: SingleObjectRecordSchema.nullable().optional(),
   }),
 });

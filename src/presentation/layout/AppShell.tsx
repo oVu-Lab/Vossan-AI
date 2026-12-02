@@ -634,6 +634,7 @@ export const AppShell: React.FC = () => {
       {!isOnline && (
         <div
           role="status"
+          aria-live="polite"
           data-testid="pwa-offline-banner"
           className={`fixed left-4 right-4 sm:right-auto sm:max-w-md z-40 flex items-center gap-2 chamfer-sm border border-[var(--state-warning)] bg-[var(--surface-elevated)] px-3.5 py-2 text-xs font-medium text-[var(--ink-primary)] shadow-[var(--shadow-elevated)] ${
             updateState.needRefresh
@@ -648,7 +649,8 @@ export const AppShell: React.FC = () => {
 
       {/* Animated Toast Notifications */}
       <div
-        aria-live="polite"
+        aria-live={toasts.some((t) => t.tone === 'error') ? 'assertive' : 'polite'}
+        role={toasts.some((t) => t.tone === 'error') ? 'alert' : 'status'}
         className="fixed bottom-16 lg:bottom-5 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)] sm:w-auto pointer-events-none"
       >
         <AnimatePresence initial={false}>

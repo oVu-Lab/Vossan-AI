@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { E2eeClientStatusSnapshot, PremiumLocalState } from '../../application/ports';
+import { buildExportPayload, resolveCloudRestoreSnapshot } from '../../application/dataPortability';
 import type { SyncRunOutcome } from '../../application/premiumService';
 import type { AdBlockClassification } from '../../domain/adContracts';
 import {
@@ -25,6 +26,7 @@ import type {
   RegisteredDeviceInfo,
   ServerEntitlementSnapshot,
 } from '../../domain/premiumContracts';
+import { MAX_CLOUD_BACKUP_BYTES } from '../../domain/premiumContracts';
 import {
   deriveSyncUserFacingStatus,
   type SyncUserFacingStatus,
@@ -1243,7 +1245,21 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (!premiumService.createCloudBackup) {
         throw new Error('Cloud backup is not available.');
       }
-      const snapshotPayload = (data ? (data as unknown as Record<string, unknown>) : {}) as Record<string, unknown>;
+      if (!data) {
+        throw new Error('Local workspace data is still loading. Try again in a moment.');
+      }
+      // Export through the sanitizer so credential-like fields can never reach
+      // cloud storage, and keep the versioned envelope for restore validation.
+      const exportPayload = buildExportPayload(data);
+      const serialized = JSON.stringify(exportPayload);
+      const byteSize = new TextEncoder().encode(serialized).byteLength;
+      if (byteSize > MAX_CLOUD_BACKUP_BYTES) {
+        throw new Error(
+          `Backup is ${Math.ceil(byteSize / 1024)} KB, above the ${Math.floor(
+            MAX_CLOUD_BACKUP_BYTES / 1024,
+          )} KB cloud limit. Export a local JSON backup or remove large AI history.`,
+        );
+      }
       const backupType = params?.backupType ?? (cloudBackups.length > 0 ? 'incremental' : 'initial');
       const parentBackupId =
         backupType === 'incremental'
@@ -1252,9 +1268,9 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const created = await premiumService.createCloudBackup({
         backupType,
         parentBackupId,
-        schemaVersion: 1,
+        schemaVersion: exportPayload.schemaVersion,
         encrypted: false,
-        payload: snapshotPayload,
+        payload: exportPayload as unknown as Record<string, unknown>,
       });
       await refreshCloudBackups();
       pushToast({
@@ -1285,15 +1301,22 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
         throw new Error('Cloud backup restore is not available.');
       }
       const restored = (await premiumService.getCloudBackup(backupId, { preview: false })) as CloudBackupRestorePayload;
+      if (!data) {
+        throw new Error('Local workspace data is still loading. Try again in a moment.');
+      }
+      // Validate the verified payload completely before the atomic replace.
+      const snapshot = resolveCloudRestoreSnapshot(restored.payload, data);
+      await services.repository.replaceAllData(snapshot);
+      await services.xpService.reconcileSessions();
       await refreshData();
       pushToast({
-        title: 'Cloud backup verified',
-        description: `Backup v${restored.backupVersion} passed SHA-256 integrity verification.`,
+        title: 'Cloud backup restored',
+        description: `Backup v${restored.backupVersion} restored successfully (${Object.keys(restored.entityCounts).length} collections).`,
         tone: 'success',
       });
       return restored;
     },
-    [premiumService, refreshData, pushToast],
+    [premiumService, data, services, refreshData, pushToast],
   );
 
   const deleteCloudBackup = useCallback(

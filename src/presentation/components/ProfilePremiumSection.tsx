@@ -13,11 +13,12 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { getLegalPolicyById } from '../../domain/legalConsent';
+import type { CloudBackupMetadata } from '../../domain/premiumContracts';
 import { useApp } from '../context/AppContext';
 import { useLegalConsent } from '../context/LegalConsentContext';
 import { usePremium } from '../context/PremiumContext';
 import { ChamferPanel } from '../design-system/hud';
-import { Button, Dialog, Input, SectionHeader, SegmentedTabs } from '../design-system/primitives';
+import { Button, ConfirmDialog, Dialog, Input, SectionHeader, SegmentedTabs } from '../design-system/primitives';
 import { playInterfaceSound } from '../design-system/sound';
 import {
   PREMIUM_PURCHASE_CHECKBOX_TEXT,
@@ -73,6 +74,7 @@ export const ProfilePremiumSection: React.FC = () => {
 
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupFeedback, setBackupFeedback] = useState<string | null>(null);
+  const [pendingBackupDelete, setPendingBackupDelete] = useState<CloudBackupMetadata | null>(null);
 
   const [authTab, setAuthTab] = useState<'login' | 'register'>('register');
   const [email, setEmail] = useState('');
@@ -892,30 +894,22 @@ export const ProfilePremiumSection: React.FC = () => {
                             try {
                               const restored = await restoreCloudBackup(bkp.backupId);
                               setBackupFeedback(
-                                `Verified backup v${restored.backupVersion} integrity (${Object.keys(restored.entityCounts).length} collections).`,
+                                `Restored backup v${restored.backupVersion} (${Object.keys(restored.entityCounts).length} collections).`,
                               );
                             } catch (err) {
-                              setBackupFeedback(err instanceof Error ? err.message : 'Backup restore verification failed.');
+                              setBackupFeedback(err instanceof Error ? err.message : 'Backup restore failed. Local data was left unchanged.');
                             } finally {
                               setBackupBusy(false);
                             }
                           }}
                         >
-                          Verify & Restore
+                          Preview & Restore
                         </Button>
                         <Button
                           size="sm"
                           variant="ghost"
                           disabled={backupBusy}
-                          onClick={async () => {
-                            setBackupBusy(true);
-                            try {
-                              await deleteCloudBackup(bkp.backupId);
-                              setBackupFeedback(`Deleted backup v${bkp.backupVersion}.`);
-                            } finally {
-                              setBackupBusy(false);
-                            }
-                          }}
+                          onClick={() => setPendingBackupDelete(bkp)}
                         >
                           Delete
                         </Button>
@@ -935,6 +929,35 @@ export const ProfilePremiumSection: React.FC = () => {
 
       {/* 3. Always-Accessible Account Security, Email Verification, Devices, Sessions, Export & Deletion */}
       <AccountSecurityPanel />
+
+      <ConfirmDialog
+        open={Boolean(pendingBackupDelete)}
+        title="Delete this cloud backup?"
+        description={
+          pendingBackupDelete
+            ? `Backup v${pendingBackupDelete.backupVersion} will be permanently removed from your account. Local data on this device remains untouched.`
+            : ''
+        }
+        confirmLabel="Delete backup"
+        busy={backupBusy}
+        onCancel={() => setPendingBackupDelete(null)}
+        onConfirm={() => {
+          const target = pendingBackupDelete;
+          if (!target) return;
+          setBackupBusy(true);
+          void (async () => {
+            try {
+              await deleteCloudBackup(target.backupId);
+              setBackupFeedback(`Deleted backup v${target.backupVersion}.`);
+              setPendingBackupDelete(null);
+            } catch (err) {
+              setBackupFeedback(err instanceof Error ? err.message : 'Unable to delete this cloud backup.');
+            } finally {
+              setBackupBusy(false);
+            }
+          })();
+        }}
+      />
     </div>
   );
 };

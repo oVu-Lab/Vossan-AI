@@ -52,10 +52,32 @@ import {
   DEFAULT_TEMPLATES,
   meridianDb,
 } from './meridianDb';
+import { assertReplacementSnapshotSafe } from '../../application/dataPortability';
 
 export class DexieMeridianRepository implements MeridianRepository, XPLedgerRepositoryPort {
   async initialize(): Promise<AppDataSnapshot> {
-    await meridianDb.open();
+    try {
+      await meridianDb.open();
+    } catch (openError) {
+      const error = openError instanceof Error ? openError : new Error(String(openError));
+      const isQuotaError = /quota|disk full|storage exceeded/i.test(error.message);
+      const isBlockedError = /blocked/i.test(error.message);
+      const isVersionChangeError = /versionchange/i.test(error.message);
+      if (isQuotaError) {
+        throw new Error(
+          'Storage quota exceeded. Please free up space in your browser or device, or reduce backup size.',
+        );
+      }
+      if (isBlockedError) {
+        throw new Error(
+          'Database is blocked by another tab or process. Please close conflicting tabs and try again.',
+        );
+      }
+      if (isVersionChangeError) {
+        throw new Error('Database is being upgraded by another tab. Please wait a moment and try again.');
+      }
+      throw new Error(`Unable to open local Vossan AI storage: ${error.message}`);
+    }
 
     await meridianDb.transaction(
       'rw',
@@ -725,6 +747,9 @@ export class DexieMeridianRepository implements MeridianRepository, XPLedgerRepo
   }
 
   async replaceAllData(snapshot: Partial<AppDataSnapshot>): Promise<AppDataSnapshot> {
+    // Validate the complete shape before the destructive clear so a malformed
+    // caller cannot leave IndexedDB empty or partially populated.
+    assertReplacementSnapshotSafe(snapshot);
     await meridianDb.transaction('rw', meridianDb.tables, async () => {
       for (const table of meridianDb.tables) {
         await table.clear();

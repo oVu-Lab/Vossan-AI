@@ -311,6 +311,8 @@ export const GoalDetailPage: React.FC = () => {
 
   const [newMilestoneTitle, setNewMilestoneTitle] = useState('');
   const [reflectionText, setReflectionText] = useState('');
+  const [savingMilestone, setSavingMilestone] = useState(false);
+  const [savingReflection, setSavingReflection] = useState(false);
 
   const [aiOpen, setAiOpen] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
@@ -344,15 +346,27 @@ export const GoalDetailPage: React.FC = () => {
 
   const handleAddMilestone = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newMilestoneTitle.trim()) return;
-    await saveMilestone({
-      id: `ms-${Date.now()}`,
-      goalId: goal.id,
-      title: newMilestoneTitle.trim(),
-      completed: false,
-      order: milestones.length,
-    });
-    setNewMilestoneTitle('');
+    if (!newMilestoneTitle.trim() || savingMilestone) return;
+    setSavingMilestone(true);
+    try {
+      await saveMilestone({
+        id: `ms-${Date.now()}`,
+        goalId: goal.id,
+        title: newMilestoneTitle.trim(),
+        completed: false,
+        order: milestones.length,
+      });
+      setNewMilestoneTitle('');
+      pushToast({ title: 'Milestone added', tone: 'success' });
+    } catch (err) {
+      pushToast({
+        title: 'Could not add milestone',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    } finally {
+      setSavingMilestone(false);
+    }
   };
 
   const handleConfirmedMilestoneDelete = async () => {
@@ -367,17 +381,29 @@ export const GoalDetailPage: React.FC = () => {
 
   const handleAddReflection = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!reflectionText.trim()) return;
-    const updated: Goal = {
-      ...goal,
-      reflections: [
-        { id: `gr-${Date.now()}`, date: today, text: reflectionText.trim() },
-        ...goal.reflections,
-      ],
-      updatedAt: new Date().toISOString(),
-    };
-    await saveGoal(updated);
-    setReflectionText('');
+    if (!reflectionText.trim() || savingReflection) return;
+    setSavingReflection(true);
+    try {
+      const updated: Goal = {
+        ...goal,
+        reflections: [
+          { id: `gr-${Date.now()}`, date: today, text: reflectionText.trim() },
+          ...goal.reflections,
+        ],
+        updatedAt: new Date().toISOString(),
+      };
+      await saveGoal(updated);
+      setReflectionText('');
+      pushToast({ title: 'Reflection saved', tone: 'success' });
+    } catch (err) {
+      pushToast({
+        title: 'Could not save reflection',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    } finally {
+      setSavingReflection(false);
+    }
   };
 
   const runAIBreakdown = async () => {
@@ -518,7 +544,9 @@ export const GoalDetailPage: React.FC = () => {
                 onChange={(e) => setNewMilestoneTitle(e.target.value)}
               />
             </div>
-            <Button type="submit">Add</Button>
+            <Button type="submit" disabled={!newMilestoneTitle.trim() || savingMilestone}>
+              {savingMilestone ? 'Adding...' : 'Add'}
+            </Button>
           </form>
 
           {milestones.length === 0 ? (
@@ -586,8 +614,8 @@ export const GoalDetailPage: React.FC = () => {
                 value={reflectionText}
                 onChange={(e) => setReflectionText(e.target.value)}
               />
-              <Button size="sm" type="submit" disabled={!reflectionText.trim()}>
-                Add Reflection Note
+              <Button size="sm" type="submit" disabled={!reflectionText.trim() || savingReflection}>
+                {savingReflection ? 'Saving...' : 'Add Reflection Note'}
               </Button>
             </form>
             {goal.reflections.length > 0 && (

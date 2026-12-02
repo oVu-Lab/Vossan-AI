@@ -917,4 +917,90 @@ describe('Paid Monthly Billing, Webhooks, Entitlement Gating, Cloud Backups & Tw
       db.close();
     }
   });
+
+  it('5. Rejects oversized and unsupported cloud backups while preserving existing records', async () => {
+    const { db, env, worker } = createTestWorker();
+    try {
+      const user = await registerUser(worker, env, { email: 'backup-limits@example.com', deviceId: 'dev-limit-01' });
+      await db.prepare('UPDATE users SET has_premium_entitlement = 1 WHERE user_id = ?').bind(user.user.userId).run();
+
+      const oversized = await apiReq(worker, env, 'POST', '/api/backups', {
+        cookie: user.cookie,
+        body: {
+          deviceId: 'dev-limit-01',
+          backupType: 'initial',
+          payload: { blob: 'x'.repeat(2 * 1024 * 1024 + 1) },
+        },
+      });
+      assert.equal(oversized.res.status, 413);
+      assert.equal(oversized.json.code, 'BACKUP_TOO_LARGE');
+
+      const unsupported = await apiReq(worker, env, 'POST', '/api/backups', {
+        cookie: user.cookie,
+        body: {
+          deviceId: 'dev-limit-01',
+          backupType: 'initial',
+          schemaVersion: 99,
+          payload: { habits: [] },
+        },
+      });
+      assert.equal(unsupported.res.status, 400);
+      assert.equal(unsupported.json.code, 'UNSUPPORTED_SCHEMA_VERSION');
+
+      const stored = await db
+        .prepare('SELECT COUNT(*) AS c FROM cloud_backups WHERE user_id = ?')
+        .bind(user.user.userId)
+        .first<{ c: number }>();
+      assert.equal(Number(stored?.c ?? -1), 0, 'rejected payloads must not be persisted');
+
+      const valid = await apiReq(worker, env, 'POST', '/api/backups', {
+        cookie: user.cookie,
+        body: {
+          deviceId: 'dev-limit-01',
+          backupType: 'initial',
+          payload: { schemaVersion: 7, exportedAt: new Date().toISOString(), appName: 'Vossan AI', data: { habits: [] } },
+        },
+      });
+      assert.equal(valid.res.status, 201);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('6. Requires entitlement and a registered device for backup creation, export, and deletion', async () => {
+    const { db, env, worker } = createTestWorker();
+    try {
+      const user = await registerUser(worker, env, { email: 'entitlement@example.com', deviceId: 'dev-ent-01' });
+      const denyCreate = await apiReq(worker, env, 'POST', '/api/backups', {
+        cookie: user.cookie,
+        body: { deviceId: 'dev-ent-01', backupType: 'initial', payload: { habits: [] } },
+      });
+      assert.equal(denyCreate.res.status, 403);
+      assert.equal(denyCreate.json.code, 'PREMIUM_ENTITLEMENT_REQUIRED');
+
+      await db.prepare('UPDATE users SET has_premium_entitlement = 1 WHERE user_id = ?').bind(user.user.userId).run();
+      const denyDevice = await apiReq(worker, env, 'POST', '/api/backups', {
+        cookie: user.cookie,
+        body: { deviceId: 'dev-unregistered', backupType: 'initial', payload: { habits: [] } },
+      });
+      assert.equal(denyDevice.res.status, 403);
+      assert.equal(denyDevice.json.code, 'DEVICE_SESSION_MISMATCH');
+
+      const preview = await apiReq(worker, env, 'GET', '/api/backups/bkp_missing?preview=true', { cookie: user.cookie });
+      assert.equal(preview.res.status, 404);
+      const deleteMissing = await apiReq(worker, env, 'DELETE', '/api/backups/bkp_missing', { cookie: user.cookie });
+      assert.equal(deleteMissing.res.status, 404);
+
+      const noOrigin = await worker.fetch(
+        new Request(`${ORIGIN}/api/backups`, {
+          method: 'GET',
+          headers: { Cookie: user.cookie, Origin: 'https://evil.example' },
+        }),
+        env,
+      );
+      assert.equal(noOrigin.status, 403);
+    } finally {
+      db.close();
+    }
+  });
 });

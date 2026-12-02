@@ -184,6 +184,7 @@ export const Dialog: React.FC<DialogProps> = ({
   const closeRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
+  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
   const reducedMotion = useReducedMotionSafe();
 
@@ -202,9 +203,53 @@ export const Dialog: React.FC<DialogProps> = ({
 
   useEffect(() => {
     if (!open) return;
-    if (!panelRef.current?.contains(document.activeElement)) {
+    const activeElement = document.activeElement as HTMLElement | null;
+    previouslyFocusedRef.current =
+      activeElement && activeElement !== document.body && !panelRef.current?.contains(activeElement)
+        ? activeElement
+        : previouslyFocusedRef.current;
+    if (!panelRef.current?.contains(activeElement)) {
       closeRef.current?.focus();
     }
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) {
+      previouslyFocusedRef.current = null;
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return;
+      const focusable = Array.from(
+        panelRef.current?.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      ).filter((el) => {
+        if (typeof el.getClientRects === 'function') return el.getClientRects().length > 0;
+        return true;
+      });
+      if (focusable.length === 0) {
+        e.preventDefault();
+        closeRef.current?.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || !panelRef.current?.contains(active))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (active === last || !panelRef.current?.contains(active))) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      const restoreTarget = previouslyFocusedRef.current;
+      if (restoreTarget?.isConnected) restoreTarget.focus();
+    };
   }, [open]);
 
   return (

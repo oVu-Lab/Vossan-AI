@@ -18,13 +18,18 @@ class MiniEvent {
   currentTarget: unknown = null;
   relatedTarget: unknown = null;
   key?: string;
+  shiftKey?: boolean;
 
-  constructor(type: string, init?: { bubbles?: boolean; cancelable?: boolean; relatedTarget?: unknown; key?: string }) {
+  constructor(
+    type: string,
+    init?: { bubbles?: boolean; cancelable?: boolean; relatedTarget?: unknown; key?: string; shiftKey?: boolean },
+  ) {
     this.type = type;
     this.bubbles = Boolean(init?.bubbles);
     this.cancelable = Boolean(init?.cancelable);
     this.relatedTarget = init?.relatedTarget ?? null;
     this.key = init?.key;
+    this.shiftKey = init?.shiftKey ?? false;
   }
 
   preventDefault() {
@@ -233,6 +238,21 @@ class MiniElement extends MiniNode {
     return this.attributes.get(name) ?? null;
   }
 
+  matches(selector: string): boolean {
+    return selector.split(',').some((part) => {
+      const trimmed = part.trim();
+      const simple = trimmed.match(/^([a-z]+)$/i);
+      if (simple) return this.tagName === simple[1].toUpperCase();
+      const attr = trimmed.match(/^\[([a-z-]+)(?:="[^"]*")?\]$/i);
+      if (attr) return this.attributes.has(attr[1]);
+      const tagWithNot = trimmed.match(/^([a-z]+):not\(\[([a-z-]+)\]\)$/i);
+      if (tagWithNot) {
+        return this.tagName === tagWithNot[1].toUpperCase() && !this.attributes.has(tagWithNot[2]);
+      }
+      return false;
+    });
+  }
+
   removeAttribute(name: string) {
     this.attributes.delete(name);
   }
@@ -265,12 +285,13 @@ class MiniElement extends MiniNode {
     this.dispatchEvent(new MiniEvent('focusout', { bubbles: true, relatedTarget: null }));
   }
 
-  querySelectorAll(predicate: (el: MiniElement) => boolean): MiniElement[] {
+  querySelectorAll(predicate: string | ((el: MiniElement) => boolean)): MiniElement[] {
+    const matches = typeof predicate === 'function' ? predicate : (el: MiniElement) => el.matches(predicate);
     const out: MiniElement[] = [];
     const visit = (node: MiniNode) => {
       for (const child of node.childNodes) {
         if (child instanceof MiniElement) {
-          if (predicate(child)) out.push(child);
+          if (matches(child)) out.push(child);
           visit(child);
         }
       }
@@ -279,7 +300,7 @@ class MiniElement extends MiniNode {
     return out;
   }
 
-  querySelectorOne(predicate: (el: MiniElement) => boolean): MiniElement | null {
+  querySelectorOne(predicate: string | ((el: MiniElement) => boolean)): MiniElement | null {
     return this.querySelectorAll(predicate)[0] ?? null;
   }
 }
@@ -767,6 +788,73 @@ test('Standalone Input, TextArea, and AI Coach style raw textarea retain focus a
       assert.equal(env.doc.activeElement, coachEl);
     }
     assert.equal(coachEl.value, 'Review my habits today');
+  } finally {
+    env.cleanup();
+  }
+});
+
+test('Dialog traps Tab focus inside the modal and restores focus to its trigger on close', async () => {
+  const env = await setupMiniDom();
+  try {
+    const trigger = env.doc.createElement('button');
+    trigger.textContent = 'Trigger';
+    env.doc.body.appendChild(trigger);
+
+    let dialogOpen = false;
+
+    function TrapHarness() {
+      return (
+        <div>
+          <Dialog open={dialogOpen} onClose={() => {}} title="Focus trap">
+            <button>First action</button>
+            <input aria-label=" trapped field" />
+            <button>Last action</button>
+          </Dialog>
+          <span data-open={String(dialogOpen)} />
+        </div>
+      );
+    }
+
+    const openButton = trigger;
+    act(() => {
+      env.root.render(<TrapHarness />);
+      openButton.focus();
+      dialogOpen = true;
+      env.root.render(<TrapHarness />);
+    });
+
+    const buttons = env.container.querySelectorAll((el) => el.tagName === 'BUTTON');
+    const closeButton = buttons.find((el) => el.getAttribute('aria-label') === 'Close dialog');
+    const firstAction = buttons.find((el) => el.textContent === 'First action');
+    const lastAction = buttons.find((el) => el.textContent === 'Last action');
+    assert.ok(closeButton, 'close button missing');
+    assert.ok(firstAction, 'first action missing');
+    assert.ok(lastAction, 'last action missing');
+    assert.equal(env.doc.activeElement, closeButton, 'Dialog should focus close button on open');
+
+    act(() => {
+      env.win.dispatchEvent(new MiniEvent('keydown', { key: 'Tab', bubbles: true }));
+    });
+    assert.ok(env.container.contains(env.doc.activeElement), 'Tab must remain inside dialog');
+
+    act(() => {
+      lastAction.focus();
+      env.win.dispatchEvent(new MiniEvent('keydown', { key: 'Tab', bubbles: true }));
+    });
+    assert.equal(env.doc.activeElement, closeButton, 'Tab from last focusable wraps to first');
+
+    act(() => {
+      closeButton.focus();
+      env.win.dispatchEvent(new MiniEvent('keydown', { key: 'Tab', bubbles: true, shiftKey: true }));
+    });
+    assert.equal(env.doc.activeElement, lastAction, 'Shift+Tab from first focusable wraps to last');
+
+    act(() => {
+      dialogOpen = false;
+      env.root.render(<TrapHarness />);
+    });
+    assert.equal(env.container.querySelectorOne((el) => el.getAttribute('data-open') === 'false') !== null, true);
+    assert.equal(env.doc.activeElement, openButton, 'Focus must return to the element that opened the dialog');
   } finally {
     env.cleanup();
   }

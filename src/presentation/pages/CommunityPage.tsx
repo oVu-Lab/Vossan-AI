@@ -67,6 +67,10 @@ export const CommunityPage: React.FC = () => {
   const [newTitle, setNewTitle] = useState('');
   const [newBody, setNewBody] = useState('');
   const [submittingPost, setSubmittingPost] = useState(false);
+  const [submittingPostEdit, setSubmittingPostEdit] = useState(false);
+  const [submittingCommentEdit, setSubmittingCommentEdit] = useState(false);
+  const [submittingReport, setSubmittingReport] = useState(false);
+  const [deletingItemId, setDeletingItemId] = useState<string | null>(null);
 
   // Post Detail & Comments
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
@@ -160,7 +164,8 @@ export const CommunityPage: React.FC = () => {
 
   const handleUpdatePost = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingPost) return;
+    if (!editingPost || submittingPostEdit) return;
+    setSubmittingPostEdit(true);
     try {
       await services.premiumService.updateCommunityPost(editingPost.id, {
         title: editPostTitle.trim(),
@@ -176,10 +181,14 @@ export const CommunityPage: React.FC = () => {
         description: err instanceof Error ? err.message : 'Please try again.',
         tone: 'error',
       });
+    } finally {
+      setSubmittingPostEdit(false);
     }
   };
 
   const handleDeletePost = async (postId: string) => {
+    if (deletingItemId) return;
+    setDeletingItemId(postId);
     try {
       await services.premiumService.deleteCommunityPost(postId);
       if (selectedPostId === postId) {
@@ -194,6 +203,8 @@ export const CommunityPage: React.FC = () => {
         description: err instanceof Error ? err.message : 'Please try again.',
         tone: 'error',
       });
+    } finally {
+      setDeletingItemId(null);
     }
   };
 
@@ -220,7 +231,8 @@ export const CommunityPage: React.FC = () => {
 
   const handleUpdateComment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingComment || !selectedPostId) return;
+    if (!editingComment || !selectedPostId || submittingCommentEdit) return;
+    setSubmittingCommentEdit(true);
     try {
       await services.premiumService.updateCommunityComment(editingComment.id, editCommentBody.trim());
       setEditingComment(null);
@@ -232,11 +244,14 @@ export const CommunityPage: React.FC = () => {
         description: err instanceof Error ? err.message : 'Please try again.',
         tone: 'error',
       });
+    } finally {
+      setSubmittingCommentEdit(false);
     }
   };
 
   const handleDeleteComment = async (commentId: string) => {
-    if (!selectedPostId) return;
+    if (!selectedPostId || deletingItemId) return;
+    setDeletingItemId(commentId);
     try {
       await services.premiumService.deleteCommunityComment(commentId);
       await openPostDetail(selectedPostId);
@@ -248,12 +263,15 @@ export const CommunityPage: React.FC = () => {
         description: err instanceof Error ? err.message : 'Please try again.',
         tone: 'error',
       });
+    } finally {
+      setDeletingItemId(null);
     }
   };
 
   const handleReportSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!reportTarget) return;
+    if (!reportTarget || submittingReport) return;
+    setSubmittingReport(true);
     try {
       const res = await services.premiumService.reportCommunityContent({
         targetType: reportTarget.type,
@@ -280,6 +298,8 @@ export const CommunityPage: React.FC = () => {
         description: err instanceof Error ? err.message : 'Please try again.',
         tone: 'error',
       });
+    } finally {
+      setSubmittingReport(false);
     }
   };
 
@@ -421,6 +441,7 @@ export const CommunityPage: React.FC = () => {
                               size="sm"
                               variant="ghost"
                               onClick={() => void handleDeletePost(post.id)}
+                              disabled={Boolean(deletingItemId)}
                               aria-label="Delete post"
                             >
                               <Trash2 className="w-3.5 h-3.5 text-[var(--state-danger)]" />
@@ -540,10 +561,12 @@ export const CommunityPage: React.FC = () => {
             onChange={(e) => setEditPostBody(e.target.value)}
           />
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setEditingPost(null)}>
+            <Button type="button" variant="secondary" onClick={() => setEditingPost(null)} disabled={submittingPostEdit}>
               Cancel
             </Button>
-            <Button type="submit">Save Changes</Button>
+            <Button type="submit" disabled={submittingPostEdit}>
+              {submittingPostEdit ? 'Saving...' : 'Save Changes'}
+            </Button>
           </div>
         </form>
       </Dialog>
@@ -604,6 +627,7 @@ export const CommunityPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => void handleDeleteComment(c.id)}
+                              disabled={Boolean(deletingItemId)}
                               className="p-1 text-[var(--state-danger)] cursor-pointer"
                               aria-label="Delete comment"
                             >
@@ -659,10 +683,12 @@ export const CommunityPage: React.FC = () => {
             onChange={(e) => setEditCommentBody(e.target.value)}
           />
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setEditingComment(null)}>
+            <Button type="button" variant="secondary" onClick={() => setEditingComment(null)} disabled={submittingCommentEdit}>
               Cancel
             </Button>
-            <Button type="submit">Save</Button>
+            <Button type="submit" disabled={submittingCommentEdit}>
+              {submittingCommentEdit ? 'Saving...' : 'Save'}
+            </Button>
           </div>
         </form>
       </Dialog>
@@ -685,11 +711,11 @@ export const CommunityPage: React.FC = () => {
             placeholder="Briefly explain the issue..."
           />
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setReportTarget(null)}>
+            <Button type="button" variant="secondary" onClick={() => setReportTarget(null)} disabled={submittingReport}>
               Cancel
             </Button>
-            <Button type="submit" variant="danger">
-              Submit Report
+            <Button type="submit" variant="danger" disabled={submittingReport}>
+              {submittingReport ? 'Submitting...' : 'Submit Report'}
             </Button>
           </div>
         </form>

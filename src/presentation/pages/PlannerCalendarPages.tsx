@@ -94,6 +94,7 @@ export const DailyPlannerPage: React.FC = () => {
   const [reflContent, setReflContent] = useState('');
   const [reflWin, setReflWin] = useState('');
   const [reflEnergy, setReflEnergy] = useState<1 | 2 | 3 | 4 | 5>(4);
+  const [savingReflection, setSavingReflection] = useState(false);
 
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [aiBrainDump, setAiBrainDump] = useState('');
@@ -291,18 +292,30 @@ export const DailyPlannerPage: React.FC = () => {
 
   const handleSaveReflection = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!reflContent.trim()) return;
-    await saveReflection({
-      id: `ref-${selectedDate}-${Date.now()}`,
-      date: selectedDate,
-      prompt: 'What went well today and what deserves focus tomorrow?',
-      content: reflContent.trim(),
-      energyLevel: reflEnergy,
-      gratitudeOrWin: reflWin.trim(),
-      createdAt: new Date().toISOString(),
-    });
-    setReflContent('');
-    setReflWin('');
+    if (!reflContent.trim() || savingReflection) return;
+    setSavingReflection(true);
+    try {
+      await saveReflection({
+        id: `ref-${selectedDate}-${Date.now()}`,
+        date: selectedDate,
+        prompt: 'What went well today and what deserves focus tomorrow?',
+        content: reflContent.trim(),
+        energyLevel: reflEnergy,
+        gratitudeOrWin: reflWin.trim(),
+        createdAt: new Date().toISOString(),
+      });
+      setReflContent('');
+      setReflWin('');
+      pushToast({ title: 'Reflection saved', tone: 'success' });
+    } catch (err) {
+      pushToast({
+        title: 'Could not save reflection',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    } finally {
+      setSavingReflection(false);
+    }
   };
 
   const dayReflections = data.reflections.filter((r) => r.date === selectedDate);
@@ -638,8 +651,12 @@ export const DailyPlannerPage: React.FC = () => {
                 ]}
               />
             </div>
-            <Button type="submit" disabled={!reflContent.trim()}>
-              {dayReflections.length > 0 ? 'Save Additional Reflection' : 'Save Reflection (+15 pending XP)'}
+            <Button type="submit" disabled={!reflContent.trim() || savingReflection}>
+              {savingReflection
+                ? 'Saving...'
+                : dayReflections.length > 0
+                  ? 'Save Additional Reflection'
+                  : 'Save Reflection (+15 pending XP)'}
             </Button>
           </form>
 
