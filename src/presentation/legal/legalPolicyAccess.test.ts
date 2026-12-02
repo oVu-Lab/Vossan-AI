@@ -2,8 +2,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { APP_CONFIG } from '../../config/appConfig';
 import { LEGAL_POLICY_CATALOG } from '../../domain/legalConsent';
+import { LegalPolicyDetailPage } from '../pages/LegalPolicyPages';
 
 const ROOT = process.cwd();
 
@@ -96,5 +100,29 @@ describe('legalPolicyAccess — public routes, navigation, footer, onboarding, s
     const indexHtml = readRepoFile('index.html');
     assert.equal(indexHtml.includes('adsbygoogle.js'), false);
     assert.equal(indexHtml.includes('pagead2.googlesyndication.com'), false);
+  });
+
+  it('does not render Operator Review Items Pending Before Public Launch on the Terms of Service page', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(
+        MemoryRouter,
+        { initialEntries: ['/legal/terms'] },
+        React.createElement(
+          Routes,
+          null,
+          React.createElement(Route, {
+            path: '/legal/:slug',
+            element: React.createElement(LegalPolicyDetailPage),
+          }),
+        ),
+      ),
+    );
+
+    assert.ok(html.includes('Terms of Service'));
+    assert.equal(html.includes('Operator Review Items Pending Before Public Launch'), false);
+    assert.equal(
+      html.includes('The following operator-specific details are not yet finalized in this pre-launch build'),
+      false,
+    );
   });
 });

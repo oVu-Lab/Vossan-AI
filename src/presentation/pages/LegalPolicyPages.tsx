@@ -201,32 +201,6 @@ export const LegalPolicyDetailPage: React.FC = () => {
         ))}
       </ChamferPanel>
 
-      {policy.pendingOperatorItems.length > 0 && (
-        <ChamferPanel
-          as="aside"
-          chamfer="md"
-          accentTop
-          accentColor="var(--state-warning)"
-          className="p-5 sm:p-6 space-y-3"
-        >
-          <div className="flex items-center gap-2 text-[var(--state-warning)]">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <h2 className="font-display text-sm font-semibold tracking-wide uppercase text-[var(--ink-primary)]">
-              Operator Review Items Pending Before Public Launch
-            </h2>
-          </div>
-          <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
-            The following operator-specific details are not yet finalized in this pre-launch build and must be
-            completed before commercial release:
-          </p>
-          <ul className="list-disc pl-5 space-y-1 text-xs sm:text-sm text-[var(--ink-secondary)]">
-            {policy.pendingOperatorItems.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </ChamferPanel>
-      )}
-
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
         <Link to="/legal">
           <Button variant="ghost" size="sm">
