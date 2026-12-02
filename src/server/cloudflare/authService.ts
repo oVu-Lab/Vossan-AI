@@ -1259,13 +1259,41 @@ export async function getServerEntitlementSnapshot(
     .bind(userId)
     .first<UserRow>();
   if (!row) return null;
+
+  let cancelAtPeriodEnd = false;
+  let billingInterval: 'month' | null = row.subscription_provider ? 'month' : null;
+  try {
+    const subRow = await db
+      .prepare('SELECT cancel_at_period_end, billing_interval FROM subscriptions WHERE user_id = ? ORDER BY updated_at_ms DESC LIMIT 1')
+      .bind(userId)
+      .first<{ cancel_at_period_end: number; billing_interval: string }>();
+    if (subRow) {
+      cancelAtPeriodEnd = subRow.cancel_at_period_end === 1;
+      billingInterval = subRow.billing_interval === 'month' ? 'month' : null;
+    }
+  } catch {
+    // subscriptions table not present in legacy partial-migration tests
+  }
+
+  let hasEntitlement = row.has_premium_entitlement === 1;
+  let subscriptionStatus = row.subscription_status;
+  if (hasEntitlement && subscriptionStatus === 'canceled' && row.subscription_period_end_iso) {
+    const endMs = Date.parse(row.subscription_period_end_iso);
+    if (Number.isFinite(endMs) && endMs <= nowMs) {
+      hasEntitlement = false;
+      subscriptionStatus = 'expired';
+    }
+  }
+
   return {
     accountIdHash: row.account_id_hash,
-    hasPremiumEntitlement: row.has_premium_entitlement === 1,
-    subscriptionStatus: row.subscription_status,
+    hasPremiumEntitlement: hasEntitlement,
+    subscriptionStatus,
     previewModeFreeForAll: isPreviewPremiumFreeForAll(env),
     provider: row.subscription_provider ?? null,
     currentPeriodEndIso: row.subscription_period_end_iso ?? null,
+    cancelAtPeriodEnd,
+    billingInterval,
     verifiedAtIso: new Date(nowMs).toISOString(),
   };
 }
@@ -1636,13 +1664,27 @@ export async function deleteCloudAccount(params: {
       return false;
     }
   };
-  const [hasE2eeWrapped, hasE2eeRecovery, hasE2eeDeviceKeys, hasE2eeMetadata, hasDeletionReceipts] =
+  const [
+    hasE2eeWrapped,
+    hasE2eeRecovery,
+    hasE2eeDeviceKeys,
+    hasE2eeMetadata,
+    hasDeletionReceipts,
+    hasCloudBackups,
+    hasSubscriptions,
+    hasBillingCustomers,
+    hasPaymentWebhookEvents,
+  ] =
     await Promise.all([
       tableExists('e2ee_wrapped_keys'),
       tableExists('e2ee_recovery_blobs'),
       tableExists('e2ee_device_keys'),
       tableExists('e2ee_key_metadata'),
       tableExists('account_deletion_receipts'),
+      tableExists('cloud_backups'),
+      tableExists('subscriptions'),
+      tableExists('billing_customers'),
+      tableExists('payment_webhook_events'),
     ]);
 
   // Step 3: Hard-delete all user-owned D1 records (sync, XP, idempotency, E2EE, tokens, community, sessions)
@@ -1702,6 +1744,20 @@ export async function deleteCloudAccount(params: {
   }
   if (hasE2eeMetadata) {
     deleteStatements.push(db.prepare('DELETE FROM e2ee_key_metadata WHERE user_id = ?').bind(user.userId));
+  }
+  if (hasCloudBackups) {
+    deleteStatements.push(db.prepare('DELETE FROM cloud_backups WHERE user_id = ?').bind(user.userId));
+  }
+  if (hasSubscriptions) {
+    deleteStatements.push(db.prepare('DELETE FROM subscriptions WHERE user_id = ?').bind(user.userId));
+  }
+  if (hasBillingCustomers) {
+    deleteStatements.push(db.prepare('DELETE FROM billing_customers WHERE user_id = ?').bind(user.userId));
+  }
+  if (hasPaymentWebhookEvents) {
+    deleteStatements.push(
+      db.prepare('UPDATE payment_webhook_events SET user_id = NULL WHERE user_id = ?').bind(user.userId),
+    );
   }
   if (hasDeletionReceipts) {
     deleteStatements.push(

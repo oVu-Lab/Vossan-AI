@@ -26,6 +26,8 @@ export type EndpointCategory =
   | 'community_write'
   | 'community_report'
   | 'account_lifecycle'
+  | 'billing_webhook'
+  | 'cloud_backup'
   | 'unknown_api_route';
 
 export type SessionTrustTier = 'anonymous' | 'verified' | 'suspicious';
@@ -248,6 +250,26 @@ export const ENDPOINT_POLICY_REGISTRY: Readonly<Record<EndpointCategory, Endpoin
     maxBodyBytes: 16 * 1024,
     turnstilePolicy: 'none',
   },
+  billing_webhook: {
+    category: 'billing_webhook',
+    sessionPerMinute: { anonymous: 30, verified: 30, suspicious: 10 },
+    sessionPerDay: { anonymous: 1_000, verified: 1_000, suspicious: 200 },
+    weight: 1,
+    ipPerMinute: 60,
+    maxConcurrentPerSession: 4,
+    maxBodyBytes: 256 * 1024,
+    turnstilePolicy: 'none',
+  },
+  cloud_backup: {
+    category: 'cloud_backup',
+    sessionPerMinute: { anonymous: 4, verified: 10, suspicious: 2 },
+    sessionPerDay: { anonymous: 50, verified: 100, suspicious: 10 },
+    weight: 3,
+    ipPerMinute: 20,
+    maxConcurrentPerSession: 1,
+    maxBodyBytes: Math.round(2.2 * 1024 * 1024),
+    turnstilePolicy: 'none',
+  },
   unknown_api_route: {
     category: 'unknown_api_route',
     sessionPerMinute: { anonymous: 6, verified: 10, suspicious: 2 },
@@ -391,6 +413,21 @@ export function classifyEndpointCategory(
   }
   if (pathname === '/api/account/export' || pathname === '/api/account') {
     return 'account_lifecycle';
+  }
+  if (pathname === '/api/billing/config') {
+    return 'public_metadata';
+  }
+  if (pathname === '/api/billing/webhook') {
+    return 'billing_webhook';
+  }
+  if (pathname.startsWith('/api/billing/')) {
+    return 'account_lifecycle';
+  }
+  if (pathname === '/api/backups' || pathname.startsWith('/api/backups/')) {
+    return m === 'POST' ? 'cloud_backup' : 'sync_pull';
+  }
+  if (pathname === '/api/sync/devices' || pathname.startsWith('/api/sync/devices/')) {
+    return m === 'GET' ? 'sync_pull' : 'auth_action';
   }
   if (pathname === '/api/sync/push') {
     return 'sync_push';

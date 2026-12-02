@@ -105,8 +105,19 @@ export interface MeridianWorkerEnv {
   SESSION_ENCRYPTION_KEY?: string;
   CSRF_SIGNING_SECRET?: string;
   TURNSTILE_SECRET_KEY?: string;
-  /** Future server-side payment webhook signing secret (optional; no payment provider integrated yet) */
+  /** Server-side payment webhook signing secret (Stripe signing secret `whsec_...`) */
   PAYMENT_WEBHOOK_SECRET?: string;
+
+  // Centralized Monthly Billing Configuration (server-controlled; never hardcoded in client)
+  BILLING_PROVIDER?: 'stripe' | string;
+  BILLING_PRODUCT_ID?: string;
+  BILLING_MONTHLY_PRICE_ID?: string;
+  BILLING_CURRENCY?: string;
+  BILLING_DISPLAY_PRICE?: string;
+  STRIPE_SECRET_KEY?: string;
+  STRIPE_WEBHOOK_SECRET?: string;
+  /** Optional override for Stripe API base URL (used in automated tests; defaults to https://api.stripe.com) */
+  STRIPE_API_BASE_URL?: string;
 
   // Cloudflare D1 Relational Database (Premium accounts, sync, XP ledger mirror, community)
   MERIDIAN_DB?: D1DatabaseLike;

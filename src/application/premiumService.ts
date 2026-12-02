@@ -450,6 +450,65 @@ export class PremiumService implements PremiumServicePort {
     return receipt;
   }
 
+  async getBillingConfig() {
+    if (!this.backend.getBillingConfig) return null;
+    const res = await this.backend.getBillingConfig();
+    return res.billing;
+  }
+
+  async createBillingCheckout(returnUrl?: string) {
+    if (!this.backend.createBillingCheckout) {
+      throw new Error('Paid billing checkout is not available right now.');
+    }
+    return this.backend.createBillingCheckout({ returnUrl });
+  }
+
+  async createBillingPortal(returnUrl?: string) {
+    if (!this.backend.createBillingPortal) {
+      throw new Error('Billing management portal is not available right now.');
+    }
+    return this.backend.createBillingPortal({ returnUrl });
+  }
+
+  async listCloudBackups(limit?: number) {
+    if (!this.backend.listCloudBackups) return [];
+    const res = await this.backend.listCloudBackups(limit);
+    return res.backups;
+  }
+
+  async createCloudBackup(params: {
+    backupType: 'initial' | 'incremental';
+    parentBackupId?: string | null;
+    schemaVersion?: number;
+    encrypted?: boolean;
+    payload: Record<string, unknown>;
+  }) {
+    if (!this.backend.createCloudBackup) {
+      throw new Error('Cloud backup is not available right now.');
+    }
+    const localState = this.store.loadState();
+    const res = await this.backend.createCloudBackup({
+      deviceId: localState.deviceId,
+      ...params,
+    });
+    return res.backup;
+  }
+
+  async getCloudBackup(backupId: string, options?: { preview?: boolean }) {
+    if (!this.backend.getCloudBackup) {
+      throw new Error('Cloud backup restore is not available right now.');
+    }
+    const res = await this.backend.getCloudBackup(backupId, options);
+    return res.backup;
+  }
+
+  async deleteCloudBackup(backupId: string) {
+    if (!this.backend.deleteCloudBackup) {
+      throw new Error('Cloud backup deletion is not available right now.');
+    }
+    return this.backend.deleteCloudBackup(backupId);
+  }
+
   /* ------------------------- Multi-Device Sync Engine ------------------------- */
 
   async runSyncNow(

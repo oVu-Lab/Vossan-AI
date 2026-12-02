@@ -293,27 +293,32 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
 
       const existingSid = extractSessionIdFromCookie(request);
 
-      // Verify CSRF & Origin BEFORE touching any Durable Object
-      const csrfCheck = await verifyCsrfAndOrigin({
-        request,
-        sessionId: existingSid,
-        allowedOrigins,
-        csrfSigningSecret: env.CSRF_SIGNING_SECRET,
-        requireStrictCsrfToken: env.REQUIRE_STRICT_CSRF_TOKEN === 'true',
-      });
-      if (!csrfCheck.ok) {
-        // Record abuse ONLY if caller already holds a session DO (never create a DO for cookie-less bots!)
-        if (existingSid && env.SESSION_COORDINATOR) {
-          const hash = await sha256Hex(existingSid);
-          const stub = env.SESSION_COORDINATOR.get(env.SESSION_COORDINATOR.idFromName(hash));
-          await sessionDoFetch(stub, hash, '/session/record-abuse', 'POST', { signal: 'csrf_or_origin_violation' }).catch(() => {});
+      // Verify CSRF & Origin BEFORE touching any Durable Object.
+      // Signed payment provider webhooks (/api/billing/webhook) are server-to-server HMAC-SHA256 authenticated,
+      // not browser cookie requests, so they bypass browser CSRF checks and verify Stripe-Signature instead.
+      const isSignedWebhookRoute = pathname === '/api/billing/webhook' && method === 'POST';
+      if (!isSignedWebhookRoute) {
+        const csrfCheck = await verifyCsrfAndOrigin({
+          request,
+          sessionId: existingSid,
+          allowedOrigins,
+          csrfSigningSecret: env.CSRF_SIGNING_SECRET,
+          requireStrictCsrfToken: env.REQUIRE_STRICT_CSRF_TOKEN === 'true',
+        });
+        if (!csrfCheck.ok) {
+          // Record abuse ONLY if caller already holds a session DO (never create a DO for cookie-less bots!)
+          if (existingSid && env.SESSION_COORDINATOR) {
+            const hash = await sha256Hex(existingSid);
+            const stub = env.SESSION_COORDINATOR.get(env.SESSION_COORDINATOR.idFromName(hash));
+            await sessionDoFetch(stub, hash, '/session/record-abuse', 'POST', { signal: 'csrf_or_origin_violation' }).catch(() => {});
+          }
+          return respondJson(
+            403,
+            { code: 'AUTH_ERROR', message: 'Forbidden request origin or missing security header.', retryable: false, requestId },
+            undefined,
+            { securityAction: 'rejected', errorCategory: csrfCheck.reason },
+          );
         }
-        return respondJson(
-          403,
-          { code: 'AUTH_ERROR', message: 'Forbidden request origin or missing security header.', retryable: false, requestId },
-          undefined,
-          { securityAction: 'rejected', errorCategory: csrfCheck.reason },
-        );
       }
 
       // Premium Backend Routes (D1 + UserSyncCoordinatorDO; zero SessionCoordinatorDO creation)
@@ -329,6 +334,7 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
           nowMs: nowProvider(),
           clientIp,
           emailProvider: options.emailProvider,
+          fetchImpl: options.fetchImpl,
           respondJson: (status, payload, extraHeaders) =>
             respondJson(status, payload, extraHeaders, { rateLimitDecision: 'allowed', securityAction: 'allow' }),
         });

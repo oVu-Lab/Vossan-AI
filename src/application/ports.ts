@@ -920,6 +920,27 @@ export interface PremiumBackendPort {
   exportCloudAccount(): Promise<import('../domain/premiumContracts').CloudAccountExportPayload>;
   deleteCloudAccount(): Promise<import('../domain/premiumContracts').AccountDeletionResponse>;
 
+  // Paid Monthly Billing & Customer Portal
+  getBillingConfig?(): Promise<{ billing: import('../domain/premiumContracts').BillingPublicConfig }>;
+  createBillingCheckout?(params?: { returnUrl?: string }): Promise<{ checkoutUrl: string; sessionId: string; provider: string }>;
+  createBillingPortal?(params?: { returnUrl?: string }): Promise<{ portalUrl: string; provider: string }>;
+
+  // Premium Cloud Backup & Restore
+  listCloudBackups?(limit?: number): Promise<{ backups: import('../domain/premiumContracts').CloudBackupMetadata[] }>;
+  createCloudBackup?(params: {
+    deviceId: string;
+    backupType: 'initial' | 'incremental';
+    parentBackupId?: string | null;
+    schemaVersion?: number;
+    encrypted?: boolean;
+    payload: Record<string, unknown>;
+  }): Promise<{ backup: import('../domain/premiumContracts').CloudBackupMetadata }>;
+  getCloudBackup?(
+    backupId: string,
+    options?: { preview?: boolean },
+  ): Promise<{ backup: import('../domain/premiumContracts').CloudBackupRestorePayload | (import('../domain/premiumContracts').CloudBackupMetadata & { integrityVerified: boolean }) }>;
+  deleteCloudBackup?(backupId: string): Promise<{ deleted: boolean; backupId: string }>;
+
   // Cross-Device E2EE Key Lifecycle (Window 3)
   bootstrapE2ee?(params: {
     deviceId: string;
@@ -1193,6 +1214,22 @@ export interface PremiumServicePort {
   ): Promise<import('../domain/premiumContracts').DeviceRevokeResponse | void>;
   exportCloudAccount(): Promise<import('../domain/premiumContracts').CloudAccountExportPayload>;
   deleteCloudAccount(): Promise<import('../domain/premiumContracts').AccountDeletionResponse>;
+  getBillingConfig?(): Promise<import('../domain/premiumContracts').BillingPublicConfig | null>;
+  createBillingCheckout?(returnUrl?: string): Promise<{ checkoutUrl: string; sessionId: string; provider: string }>;
+  createBillingPortal?(returnUrl?: string): Promise<{ portalUrl: string; provider: string }>;
+  listCloudBackups?(limit?: number): Promise<import('../domain/premiumContracts').CloudBackupMetadata[]>;
+  createCloudBackup?(params: {
+    backupType: 'initial' | 'incremental';
+    parentBackupId?: string | null;
+    schemaVersion?: number;
+    encrypted?: boolean;
+    payload: Record<string, unknown>;
+  }): Promise<import('../domain/premiumContracts').CloudBackupMetadata>;
+  getCloudBackup?(
+    backupId: string,
+    options?: { preview?: boolean },
+  ): Promise<import('../domain/premiumContracts').CloudBackupRestorePayload | (import('../domain/premiumContracts').CloudBackupMetadata & { integrityVerified: boolean })>;
+  deleteCloudBackup?(backupId: string): Promise<{ deleted: boolean; backupId: string }>;
   runSyncNow(
     account: import('../domain/premiumContracts').AuthenticatedAccount,
     options?: { manualResume?: boolean; pageSize?: number },

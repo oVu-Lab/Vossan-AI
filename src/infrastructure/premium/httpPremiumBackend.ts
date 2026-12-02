@@ -434,6 +434,74 @@ export class HttpPremiumBackendAdapter implements PremiumBackendPort {
     });
   }
 
+  async getBillingConfig() {
+    return this.requestJson<{ billing: import('../../domain/premiumContracts').BillingPublicConfig }>(
+      '/api/billing/config',
+      { method: 'GET' },
+    );
+  }
+
+  async createBillingCheckout(params?: { returnUrl?: string }) {
+    return this.requestJson<{ checkoutUrl: string; sessionId: string; provider: string }>(
+      '/api/billing/checkout',
+      {
+        method: 'POST',
+        body: JSON.stringify(params ?? {}),
+      },
+    );
+  }
+
+  async createBillingPortal(params?: { returnUrl?: string }) {
+    return this.requestJson<{ portalUrl: string; provider: string }>(
+      '/api/billing/portal',
+      {
+        method: 'POST',
+        body: JSON.stringify(params ?? {}),
+      },
+    );
+  }
+
+  async listCloudBackups(limit?: number) {
+    const qs = limit !== undefined ? `?limit=${encodeURIComponent(String(limit))}` : '';
+    return this.requestJson<{ backups: import('../../domain/premiumContracts').CloudBackupMetadata[] }>(
+      `/api/backups${qs}`,
+      { method: 'GET' },
+    );
+  }
+
+  async createCloudBackup(params: {
+    deviceId: string;
+    backupType: 'initial' | 'incremental';
+    parentBackupId?: string | null;
+    schemaVersion?: number;
+    encrypted?: boolean;
+    payload: Record<string, unknown>;
+  }) {
+    return this.requestJson<{ backup: import('../../domain/premiumContracts').CloudBackupMetadata }>(
+      '/api/backups',
+      {
+        method: 'POST',
+        body: JSON.stringify(params),
+      },
+    );
+  }
+
+  async getCloudBackup(backupId: string, options?: { preview?: boolean }) {
+    const qs = options?.preview ? '?preview=true' : '';
+    return this.requestJson<{
+      backup:
+        | import('../../domain/premiumContracts').CloudBackupRestorePayload
+        | (import('../../domain/premiumContracts').CloudBackupMetadata & { integrityVerified: boolean });
+    }>(`/api/backups/${encodeURIComponent(backupId)}${qs}`, { method: 'GET' });
+  }
+
+  async deleteCloudBackup(backupId: string) {
+    return this.requestJson<{ deleted: boolean; backupId: string }>(
+      `/api/backups/${encodeURIComponent(backupId)}`,
+      { method: 'DELETE' },
+    );
+  }
+
   async pushSyncBatch(batch: SyncPushBatchRequest): Promise<SyncPushResponse> {
     return this.requestJson<SyncPushResponse>('/api/sync/push', {
       method: 'POST',

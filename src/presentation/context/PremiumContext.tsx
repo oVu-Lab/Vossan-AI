@@ -13,7 +13,10 @@ import type {
   AccountDeletionResponse,
   AuthenticatedAccount,
   AuthenticatedSessionInfo,
+  BillingPublicConfig,
   CloudAccountExportPayload,
+  CloudBackupMetadata,
+  CloudBackupRestorePayload,
   DeviceRevokeResponse,
   EmailDeliveryUiState,
   LocalSyncConflictEntry,
@@ -195,6 +198,19 @@ export interface PremiumContextValue {
   acknowledgeXpConflict: (conflictId: string) => Promise<void>;
   exportCloudAccount: () => Promise<CloudAccountExportPayload>;
   deleteCloudAccount: () => Promise<AccountDeletionResponse>;
+
+  billingConfig: BillingPublicConfig | null;
+  billingBusy: boolean;
+  cloudBackups: CloudBackupMetadata[];
+  backupsLoading: boolean;
+  refreshBillingConfig: () => Promise<BillingPublicConfig | null>;
+  startBillingCheckout: () => Promise<void>;
+  openBillingPortal: () => Promise<void>;
+  refreshCloudBackups: () => Promise<CloudBackupMetadata[]>;
+  createCloudBackup: (params?: { backupType?: 'initial' | 'incremental'; parentBackupId?: string | null }) => Promise<CloudBackupMetadata>;
+  previewCloudBackup: (backupId: string) => Promise<CloudBackupMetadata & { integrityVerified: boolean }>;
+  restoreCloudBackup: (backupId: string) => Promise<CloudBackupRestorePayload>;
+  deleteCloudBackup: (backupId: string) => Promise<void>;
 }
 
 const PremiumContext = createContext<PremiumContextValue | null>(null);
@@ -207,6 +223,10 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [localState, setLocalState] = useState<PremiumLocalState>(() => premiumService.getLocalState());
   const [account, setAccount] = useState<AuthenticatedAccount | null>(null);
   const [entitlement, setEntitlement] = useState<ServerEntitlementSnapshot | null>(null);
+  const [billingConfig, setBillingConfig] = useState<BillingPublicConfig | null>(null);
+  const [billingBusy, setBillingBusy] = useState(false);
+  const [cloudBackups, setCloudBackups] = useState<CloudBackupMetadata[]>([]);
+  const [backupsLoading, setBackupsLoading] = useState(false);
   const [previewModeFreeForAll, setPreviewModeFreeForAll] = useState(true);
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -1149,6 +1169,163 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return premiumService.exportCloudAccount();
   }, [premiumService]);
 
+  const refreshBillingConfig = useCallback(async () => {
+    if (!localState.premiumModeEnabled || !premiumService.getBillingConfig) return null;
+    try {
+      const cfg = await premiumService.getBillingConfig();
+      setBillingConfig(cfg);
+      return cfg;
+    } catch {
+      return null;
+    }
+  }, [localState.premiumModeEnabled, premiumService]);
+
+  const refreshCloudBackups = useCallback(async () => {
+    if (!localState.premiumModeEnabled || !account || !premiumService.listCloudBackups) {
+      setCloudBackups([]);
+      return [];
+    }
+    setBackupsLoading(true);
+    try {
+      const list = await premiumService.listCloudBackups(20);
+      setCloudBackups(list);
+      return list;
+    } catch {
+      return [];
+    } finally {
+      setBackupsLoading(false);
+    }
+  }, [localState.premiumModeEnabled, account, premiumService]);
+
+  useEffect(() => {
+    if (!localState.premiumModeEnabled) {
+      setBillingConfig(null);
+      setCloudBackups([]);
+      return;
+    }
+    void refreshBillingConfig();
+  }, [localState.premiumModeEnabled, refreshBillingConfig]);
+
+  useEffect(() => {
+    if (!localState.premiumModeEnabled || !account) {
+      setCloudBackups([]);
+      return;
+    }
+    void refreshCloudBackups();
+  }, [localState.premiumModeEnabled, account, refreshCloudBackups]);
+
+  const startBillingCheckout = useCallback(async () => {
+    if (!premiumService.createBillingCheckout) return;
+    setBillingBusy(true);
+    try {
+      const returnUrl = typeof window !== 'undefined' ? `${window.location.origin}/profile` : undefined;
+      const res = await premiumService.createBillingCheckout(returnUrl);
+      if (typeof window !== 'undefined' && res.checkoutUrl) {
+        window.location.assign(res.checkoutUrl);
+      }
+    } catch (err) {
+      pushToast({
+        title: 'Unable to start checkout',
+        description: toSafeConsumerMessage(err, 'Paid Premium checkout is currently unavailable.'),
+        tone: 'error',
+      });
+    } finally {
+      setBillingBusy(false);
+    }
+  }, [premiumService, pushToast]);
+
+  const openBillingPortal = useCallback(async () => {
+    if (!premiumService.createBillingPortal) return;
+    setBillingBusy(true);
+    try {
+      const returnUrl = typeof window !== 'undefined' ? `${window.location.origin}/profile` : undefined;
+      const res = await premiumService.createBillingPortal(returnUrl);
+      if (typeof window !== 'undefined' && res.portalUrl) {
+        window.location.assign(res.portalUrl);
+      }
+    } catch (err) {
+      pushToast({
+        title: 'Unable to open billing portal',
+        description: toSafeConsumerMessage(err, 'Billing management is currently unavailable.'),
+        tone: 'error',
+      });
+    } finally {
+      setBillingBusy(false);
+    }
+  }, [premiumService, pushToast]);
+
+  const createCloudBackup = useCallback(
+    async (params?: { backupType?: 'initial' | 'incremental'; parentBackupId?: string | null }) => {
+      if (!premiumService.createCloudBackup) {
+        throw new Error('Cloud backup is not available.');
+      }
+      const snapshotPayload = (data ? (data as unknown as Record<string, unknown>) : {}) as Record<string, unknown>;
+      const backupType = params?.backupType ?? (cloudBackups.length > 0 ? 'incremental' : 'initial');
+      const parentBackupId =
+        backupType === 'incremental'
+          ? (params?.parentBackupId ?? cloudBackups[0]?.backupId ?? null)
+          : null;
+      const created = await premiumService.createCloudBackup({
+        backupType,
+        parentBackupId,
+        schemaVersion: 1,
+        encrypted: false,
+        payload: snapshotPayload,
+      });
+      await refreshCloudBackups();
+      pushToast({
+        title: 'Cloud backup created',
+        description: `Backup v${created.backupVersion} saved (${Math.max(1, Math.round(created.byteSize / 1024))} KB).`,
+        tone: 'success',
+      });
+      return created;
+    },
+    [premiumService, data, cloudBackups, refreshCloudBackups, pushToast],
+  );
+
+  const previewCloudBackup = useCallback(
+    async (backupId: string) => {
+      if (!premiumService.getCloudBackup) {
+        throw new Error('Cloud backup preview is not available.');
+      }
+      return (await premiumService.getCloudBackup(backupId, { preview: true })) as CloudBackupMetadata & {
+        integrityVerified: boolean;
+      };
+    },
+    [premiumService],
+  );
+
+  const restoreCloudBackup = useCallback(
+    async (backupId: string) => {
+      if (!premiumService.getCloudBackup) {
+        throw new Error('Cloud backup restore is not available.');
+      }
+      const restored = (await premiumService.getCloudBackup(backupId, { preview: false })) as CloudBackupRestorePayload;
+      await refreshData();
+      pushToast({
+        title: 'Cloud backup verified',
+        description: `Backup v${restored.backupVersion} passed SHA-256 integrity verification.`,
+        tone: 'success',
+      });
+      return restored;
+    },
+    [premiumService, refreshData, pushToast],
+  );
+
+  const deleteCloudBackup = useCallback(
+    async (backupId: string) => {
+      if (!premiumService.deleteCloudBackup) return;
+      await premiumService.deleteCloudBackup(backupId);
+      await refreshCloudBackups();
+      pushToast({
+        title: 'Cloud backup deleted',
+        description: 'The selected cloud backup was removed.',
+        tone: 'info',
+      });
+    },
+    [premiumService, refreshCloudBackups, pushToast],
+  );
+
   const deleteCloudAccount = useCallback(async () => {
     const receipt = await premiumService.deleteCloudAccount();
     setAccount(null);
@@ -1227,6 +1404,18 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
     acknowledgeXpConflict,
     exportCloudAccount,
     deleteCloudAccount,
+    billingConfig,
+    billingBusy,
+    cloudBackups,
+    backupsLoading,
+    refreshBillingConfig,
+    startBillingCheckout,
+    openBillingPortal,
+    refreshCloudBackups,
+    createCloudBackup,
+    previewCloudBackup,
+    restoreCloudBackup,
+    deleteCloudBackup,
   };
 
   return <PremiumContext.Provider value={value}>{children}</PremiumContext.Provider>;

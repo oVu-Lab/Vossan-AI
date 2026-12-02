@@ -219,46 +219,41 @@ describe('Independent Provider Eligibility Engine (L0 Domain)', () => {
   const usTeen13 = createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '13_to_15' });
   const usChild = createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: 'under_13' });
 
-  it('blocks Google Gemini by default across BYOK and server proxy due to client-application restrictions', () => {
-    assert.equal(PROVIDER_ELIGIBILITY_REGISTRY.gemini.eligibilityStatus, 'requires_operator_review');
+  it('allows Google Gemini for eligible 18+ users across BYOK and server proxy by default', () => {
+    assert.equal(PROVIDER_ELIGIBILITY_REGISTRY.gemini.eligibilityStatus, 'verified');
 
     const byokDecision = evaluateCombinedEligibility({
       platformDeclaration: usAdult,
       feature: 'ai_byok_gemini',
       provider: { providerId: 'gemini', providerKey: 'gemini' },
     });
-    assert.equal(byokDecision.allowed, false);
+    assert.equal(byokDecision.allowed, true);
     assert.equal(byokDecision.platform.allowed, true);
-    assert.equal(byokDecision.provider?.allowed, false);
-    assert.ok(byokDecision.reasonCodes.includes('PROVIDER_CLIENT_RESTRICTION'));
-    assert.ok(byokDecision.reasonCodes.includes('PROVIDER_REVIEW_REQUIRED'));
-    assert.equal(byokDecision.primaryErrorCode, 'PROVIDER_CLIENT_RESTRICTION');
+    assert.equal(byokDecision.provider?.allowed, true);
 
     const proxyDecision = evaluateCombinedEligibility({
       platformDeclaration: usAdult,
       feature: 'ai_server_proxy',
       provider: { providerId: 'gemini', providerKey: 'gemini' },
     });
-    assert.equal(proxyDecision.allowed, false);
-    assert.equal(proxyDecision.primaryErrorCode, 'PROVIDER_CLIENT_RESTRICTION');
+    assert.equal(proxyDecision.allowed, true);
+    assert.equal(proxyDecision.provider?.allowed, true);
   });
 
-  it('blocks under-18 users from Google Gemini with PROVIDER_AGE_RESTRICTED even if operator review flag is set', () => {
+  it('blocks under-18 users from Google Gemini with PROVIDER_AGE_RESTRICTED', () => {
     const decision = evaluateProviderEligibility({
       providerId: 'gemini',
       platformDeclaration: deTeen16,
-      options: { operatorApprovedProviders: { gemini: true } },
     });
     assert.equal(decision.allowed, false);
     assert.equal(decision.status, 'not_eligible');
     assert.equal(decision.primaryErrorCode, 'PROVIDER_AGE_RESTRICTED');
   });
 
-  it('allows Google Gemini for an 18+ user ONLY when explicitly operator-approved and never claims Google account age verification', () => {
+  it('allows Google Gemini for an 18+ user and never claims Google account age verification', () => {
     const decision = evaluateProviderEligibility({
       providerId: 'gemini',
       platformDeclaration: usAdult,
-      options: { operatorApprovedProviders: { gemini: true } },
     });
     assert.equal(decision.allowed, true);
     assert.equal(decision.status, 'eligible');

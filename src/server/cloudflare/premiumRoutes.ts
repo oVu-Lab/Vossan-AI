@@ -59,6 +59,18 @@ import {
   requestDeviceEnrollment,
   rotateAccountE2eeKeys,
 } from './e2eeService';
+import {
+  createCloudBackup,
+  deleteCloudBackup,
+  getCloudBackupForRestore,
+  listCloudBackups,
+} from './backupService';
+import {
+  createStripeBillingPortalSession,
+  createStripeCheckoutSession,
+  getBillingPublicConfig,
+  processStripeWebhook,
+} from './billingService';
 import { queryLeaderboard } from './leaderboardService';
 import { getCloudSyncOverview, handleSyncPull, handleSyncPush } from './syncService';
 import type { MeridianWorkerEnv } from './types';
@@ -84,6 +96,9 @@ export function isPremiumApiRoute(pathname: string): boolean {
     pathname.startsWith('/api/auth/') ||
     pathname.startsWith('/api/e2ee/') ||
     pathname === '/api/entitlements' ||
+    pathname.startsWith('/api/billing/') ||
+    pathname === '/api/backups' ||
+    pathname.startsWith('/api/backups/') ||
     pathname === '/api/account' ||
     pathname === '/api/account/export' ||
     pathname.startsWith('/api/sync/') ||
@@ -103,6 +118,7 @@ export interface PremiumRouteContext {
   nowMs: number;
   clientIp?: string;
   emailProvider?: EmailDeliveryProviderPort;
+  fetchImpl?: typeof fetch;
   respondJson: (status: number, payload: unknown, extraHeaders?: Record<string, string>) => Response;
 }
 
@@ -161,6 +177,50 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
     }
     return null;
   };
+
+  /* ------------------------- Public / Signed Billing Routes ------------------------- */
+
+  // GET /api/billing/config — Server-controlled centralized monthly pricing & availability
+  if (pathname === '/api/billing/config' && method === 'GET') {
+    return respondJson(200, { billing: getBillingPublicConfig(env) });
+  }
+
+  // POST /api/billing/webhook — Signed payment provider webhook (HMAC-SHA256 verified, idempotent)
+  if (pathname === '/api/billing/webhook' && method === 'POST') {
+    const maxBytes = ENDPOINT_POLICY_REGISTRY[category].maxBodyBytes;
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > maxBytes) {
+      return respondJson(413, {
+        code: 'PAYLOAD_TOO_LARGE',
+        message: 'Webhook payload exceeds size limit.',
+        retryable: false,
+        requestId,
+      });
+    }
+    const signatureHeader = request.headers.get('stripe-signature') ?? '';
+    const webhookRes = await processStripeWebhook({
+      db,
+      env,
+      rawBody,
+      signatureHeader,
+      nowMs,
+    });
+    if (!webhookRes.ok) {
+      return respondJson(webhookRes.status, {
+        code: webhookRes.code,
+        message: webhookRes.message,
+        retryable: false,
+        requestId,
+      });
+    }
+    return respondJson(200, {
+      received: true,
+      duplicate: webhookRes.duplicate,
+      applied: webhookRes.applied,
+      eventId: webhookRes.eventId,
+      eventType: webhookRes.eventType,
+    });
+  }
 
   /* ------------------------- Unauthenticated Auth Routes ------------------------- */
 
@@ -720,6 +780,60 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
     return respondJson(200, receipt, { 'Set-Cookie': buildClearAuthCookieHeader(request) });
   }
 
+  // POST /api/billing/checkout — Create hosted monthly subscription checkout session
+  if (pathname === '/api/billing/checkout' && method === 'POST') {
+    const bodyRes = await parseBody();
+    if (!bodyRes.ok) return bodyRes.response;
+    const checkout = await createStripeCheckoutSession({
+      db,
+      env,
+      user: auth.user,
+      returnUrl: typeof bodyRes.data.returnUrl === 'string' ? bodyRes.data.returnUrl : undefined,
+      requestOrigin: url.origin,
+      fetchImpl: ctx.fetchImpl,
+      nowMs,
+    });
+    if (!checkout.ok) {
+      return respondJson(checkout.status, {
+        code: checkout.code,
+        message: checkout.message,
+        retryable: checkout.status >= 500,
+        requestId,
+      });
+    }
+    return respondJson(200, {
+      checkoutUrl: checkout.checkoutUrl,
+      sessionId: checkout.sessionId,
+      provider: checkout.provider,
+    });
+  }
+
+  // POST /api/billing/portal — Create self-service subscription management / cancellation portal session
+  if (pathname === '/api/billing/portal' && method === 'POST') {
+    const bodyRes = await parseBody();
+    if (!bodyRes.ok) return bodyRes.response;
+    const portal = await createStripeBillingPortalSession({
+      db,
+      env,
+      user: auth.user,
+      returnUrl: typeof bodyRes.data.returnUrl === 'string' ? bodyRes.data.returnUrl : undefined,
+      requestOrigin: url.origin,
+      fetchImpl: ctx.fetchImpl,
+    });
+    if (!portal.ok) {
+      return respondJson(portal.status, {
+        code: portal.code,
+        message: portal.message,
+        retryable: portal.status >= 500,
+        requestId,
+      });
+    }
+    return respondJson(200, {
+      portalUrl: portal.portalUrl,
+      provider: portal.provider,
+    });
+  }
+
   /* ------------------------- Multi-Device Sync Routes ------------------------- */
 
   // Server-side entitlement or preview-period authorization check
@@ -731,6 +845,135 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
       retryable: false,
       requestId,
     });
+  }
+
+  // POST /api/sync/devices/register — Entitlement-gated sync device registration
+  if (pathname === '/api/sync/devices/register' && method === 'POST') {
+    const bodyRes = await parseBody();
+    if (!bodyRes.ok) return bodyRes.response;
+    const b = bodyRes.data;
+    const deviceId = typeof b.deviceId === 'string' ? b.deviceId.trim() : '';
+    if (deviceId.length < 4 || deviceId.length > 64) {
+      return respondJson(400, { code: 'INVALID_INPUT', message: 'deviceId must be 4-64 characters.', retryable: false, requestId });
+    }
+    try {
+      const device = await registerOrUpdateDevice({
+        db,
+        userId: auth.user.userId,
+        deviceId,
+        label: typeof b.label === 'string' ? b.label : 'Web Browser',
+        platform: (b.platform === 'pwa_desktop' || b.platform === 'pwa_mobile' ? b.platform : 'web') as DevicePlatform,
+        nowMs,
+      });
+      return respondJson(200, { device });
+    } catch (err) {
+      const e = err as { code?: string; message?: string };
+      if (e.code === 'DEVICE_REVOKED') {
+        return respondJson(403, { code: 'DEVICE_REVOKED', message: e.message ?? 'Device is revoked.', retryable: false, requestId });
+      }
+      throw err;
+    }
+  }
+
+  // GET /api/sync/devices — Entitlement-gated registered sync devices list
+  if (pathname === '/api/sync/devices' && method === 'GET') {
+    const devices = await listUserDevices(db, auth.user.userId, auth.sessionDeviceId);
+    return respondJson(200, { devices });
+  }
+
+  // DELETE /api/sync/devices/:deviceId — Entitlement-gated sync device revocation
+  const syncDeviceDeleteMatch = /^\/api\/sync\/devices\/([^/]+)$/.exec(pathname);
+  if (syncDeviceDeleteMatch && method === 'DELETE') {
+    const targetDeviceId = decodeURIComponent(syncDeviceDeleteMatch[1]);
+    const res = await revokeUserDevice({
+      db,
+      syncCoordinator: env.USER_SYNC_COORDINATOR,
+      userId: auth.user.userId,
+      accountIdHash: auth.user.accountIdHash,
+      deviceId: targetDeviceId,
+      nowMs,
+    });
+    if (!res.revoked) {
+      return respondJson(404, { code: 'NOT_FOUND', message: 'Device not found.', retryable: false, requestId });
+    }
+    return respondJson(200, {
+      revoked: true,
+      alreadyRevoked: Boolean(res.alreadyRevoked),
+      rotationRequired: Boolean(res.rotationRequired),
+      deviceId: targetDeviceId,
+    });
+  }
+
+  /* ------------------------- Premium Cloud Backup & Restore Routes ------------------------- */
+
+  // GET /api/backups — List backup metadata for authenticated Premium account
+  if (pathname === '/api/backups' && method === 'GET') {
+    const limitParam = url.searchParams.get('limit');
+    const limit = limitParam !== null ? Number(limitParam) : undefined;
+    const backups = await listCloudBackups({ db, userId: auth.user.userId, limit });
+    return respondJson(200, { backups });
+  }
+
+  // POST /api/backups — Create initial or incremental D1-backed cloud backup with SHA-256 checksum
+  if (pathname === '/api/backups' && method === 'POST') {
+    const bodyRes = await parseBody();
+    if (!bodyRes.ok) return bodyRes.response;
+    const b = bodyRes.data;
+    const bound = resolveBoundDeviceId(b.deviceId);
+    if (!bound.ok) return bound.response;
+    const created = await createCloudBackup({
+      db,
+      user: auth.user,
+      deviceId: bound.deviceId,
+      backupType: b.backupType === 'incremental' ? 'incremental' : 'initial',
+      parentBackupId: typeof b.parentBackupId === 'string' ? b.parentBackupId : null,
+      schemaVersion: typeof b.schemaVersion === 'number' ? b.schemaVersion : 1,
+      encrypted: b.encrypted === true,
+      payload: (b.payload && typeof b.payload === 'object' && !Array.isArray(b.payload)
+        ? b.payload
+        : null) as Record<string, unknown>,
+      nowMs,
+    });
+    if (!created.ok) {
+      return respondJson(created.status, {
+        code: created.code,
+        message: created.message,
+        retryable: false,
+        requestId,
+      });
+    }
+    return respondJson(201, { backup: created.backup });
+  }
+
+  // GET / DELETE /api/backups/:backupId
+  const backupIdMatch = /^\/api\/backups\/([^/]+)$/.exec(pathname);
+  if (backupIdMatch) {
+    const backupId = decodeURIComponent(backupIdMatch[1]);
+    if (method === 'GET') {
+      const previewOnly = url.searchParams.get('preview') === 'true';
+      const restored = await getCloudBackupForRestore({
+        db,
+        userId: auth.user.userId,
+        backupId,
+        previewOnly,
+      });
+      if (!restored.ok) {
+        return respondJson(restored.status, {
+          code: restored.code,
+          message: restored.message,
+          retryable: false,
+          requestId,
+        });
+      }
+      return respondJson(200, { backup: restored.backup });
+    }
+    if (method === 'DELETE') {
+      const deleted = await deleteCloudBackup({ db, userId: auth.user.userId, backupId });
+      if (!deleted.deleted) {
+        return respondJson(404, { code: 'BACKUP_NOT_FOUND', message: 'Cloud backup not found.', retryable: false, requestId });
+      }
+      return respondJson(200, { deleted: true, backupId });
+    }
   }
 
   // GET /api/sync/status

@@ -60,7 +60,19 @@ export const ProfilePremiumSection: React.FC = () => {
     runSyncNow,
     resolveConflict,
     acknowledgeXpConflict,
+    billingConfig,
+    billingBusy,
+    cloudBackups,
+    backupsLoading,
+    startBillingCheckout,
+    openBillingPortal,
+    createCloudBackup,
+    restoreCloudBackup,
+    deleteCloudBackup,
   } = usePremium();
+
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupFeedback, setBackupFeedback] = useState<string | null>(null);
 
   const [authTab, setAuthTab] = useState<'login' | 'register'>('register');
   const [email, setEmail] = useState('');
@@ -240,7 +252,7 @@ export const ProfilePremiumSection: React.FC = () => {
           </div>
         </div>
 
-        {/* Paid Subscription Status (honest — no fake billing or purchase flow) */}
+        {/* Paid Subscription Status (server-controlled centralized monthly billing; no fake checkout) */}
         <div
           data-testid="subscription-placeholder"
           className="chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
@@ -248,27 +260,94 @@ export const ProfilePremiumSection: React.FC = () => {
           <div className="flex items-start gap-3">
             <CreditCard className="w-5 h-5 text-[var(--ink-muted)] shrink-0 mt-0.5" />
             <div className="space-y-1">
-              <p className="text-xs font-semibold text-[var(--ink-primary)]">
-                Upgrade to Premium · Paid Subscriptions Not Available Yet
-              </p>
-              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-                Paid billing, pricing schedules, and payment checkout are not active yet. No payment details are
-                collected.{' '}
-                <strong className="text-[var(--ink-primary)]">
-                  AI provider API keys and model usage charges are completely separate from any Vossan plan.
-                </strong>
-              </p>
+              {isPaidPremium ? (
+                <>
+                  <p className="text-xs font-semibold text-[var(--ink-primary)]">
+                    Premium Monthly Subscription ·{' '}
+                    {entitlement?.cancelAtPeriodEnd
+                      ? 'Scheduled to Cancel'
+                      : entitlement?.subscriptionStatus === 'active'
+                        ? 'Active'
+                        : entitlement?.subscriptionStatus ?? 'Active'}
+                  </p>
+                  <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                    {entitlement?.currentPeriodEndIso
+                      ? entitlement.cancelAtPeriodEnd
+                        ? `Paid access remains active until ${new Date(entitlement.currentPeriodEndIso).toLocaleDateString()}, after which your account switches to Free while preserving local IndexedDB data.`
+                        : `Next monthly renewal: ${new Date(entitlement.currentPeriodEndIso).toLocaleDateString()}.`
+                      : 'Monthly subscription verified by the server.'}{' '}
+                    <strong className="text-[var(--ink-primary)]">
+                      AI provider API keys and model usage charges are completely separate from any Vossan plan.
+                    </strong>
+                  </p>
+                </>
+              ) : billingConfig?.available ? (
+                <>
+                  <p className="text-xs font-semibold text-[var(--ink-primary)]">
+                    Upgrade to Premium
+                    {billingConfig.displayPrice ? ` · ${billingConfig.displayPrice} / month` : ' · Monthly Subscription'}
+                  </p>
+                  <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                    Monthly billing only. Cancel anytime through the payment portal; paid access continues until the end
+                    of your billing period.{' '}
+                    <strong className="text-[var(--ink-primary)]">
+                      AI provider API keys and model usage charges are completely separate from any Vossan plan.
+                    </strong>
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="text-xs font-semibold text-[var(--ink-primary)]">
+                    Upgrade to Premium · Paid Subscriptions Not Available Yet
+                  </p>
+                  <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                    {billingConfig?.unavailableReason ??
+                      'Paid billing, pricing schedules, and payment checkout are not active yet. No payment details are collected.'}{' '}
+                    <strong className="text-[var(--ink-primary)]">
+                      AI provider API keys and model usage charges are completely separate from any Vossan plan.
+                    </strong>
+                  </p>
+                </>
+              )}
             </div>
           </div>
-          <Button
-            data-testid="upgrade-to-premium-unavailable"
-            variant="secondary"
-            size="sm"
-            disabled
-            className="shrink-0 self-start sm:self-center"
-          >
-            Upgrade Unavailable
-          </Button>
+          {isPaidPremium ? (
+            <Button
+              data-testid="manage-subscription-button"
+              variant="secondary"
+              size="sm"
+              disabled={billingBusy || !billingConfig?.portalSupported}
+              onClick={() => void openBillingPortal()}
+              className="shrink-0 self-start sm:self-center"
+            >
+              {billingBusy
+                ? 'Opening...'
+                : entitlement?.cancelAtPeriodEnd
+                  ? 'Manage Subscription'
+                  : 'Cancel / Manage Subscription'}
+            </Button>
+          ) : billingConfig?.available ? (
+            <Button
+              data-testid="upgrade-to-premium-button"
+              variant="primary"
+              size="sm"
+              disabled={billingBusy || !account || minorPaidGuidance.requiresGuardianForPurchases}
+              onClick={() => void startBillingCheckout()}
+              className="shrink-0 self-start sm:self-center"
+            >
+              {billingBusy ? 'Starting Checkout...' : 'Upgrade to Premium'}
+            </Button>
+          ) : (
+            <Button
+              data-testid="upgrade-to-premium-unavailable"
+              variant="secondary"
+              size="sm"
+              disabled
+              className="shrink-0 self-start sm:self-center"
+            >
+              Upgrade Unavailable
+            </Button>
+          )}
         </div>
 
         {/* Minor Purchase Guidance (always honest; highlighted when declared age < 18 or undeclared) */}
@@ -780,6 +859,110 @@ export const ProfilePremiumSection: React.FC = () => {
                   </div>
                 ))}
               </div>
+            </ChamferPanel>
+          )}
+          {/* Premium Cloud Backup & Restore Controls */}
+          {account && (
+            <ChamferPanel chamfer="md" className="p-5 space-y-3" data-testid="cloud-backup-panel">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
+                    Cloud Backup & Restore
+                  </h3>
+                  <p className="text-xs text-[var(--ink-secondary)]">
+                    Versioned D1 snapshots with SHA-256 integrity checks. Local IndexedDB always remains your primary store.
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={backupBusy || backupsLoading}
+                  data-testid="create-cloud-backup-button"
+                  onClick={async () => {
+                    setBackupBusy(true);
+                    setBackupFeedback(null);
+                    try {
+                      const created = await createCloudBackup();
+                      setBackupFeedback(`Saved backup v${created.backupVersion} (${created.backupType}).`);
+                    } catch (err) {
+                      setBackupFeedback(err instanceof Error ? err.message : 'Unable to create cloud backup.');
+                    } finally {
+                      setBackupBusy(false);
+                    }
+                  }}
+                >
+                  {backupBusy ? 'Backing Up...' : cloudBackups.length > 0 ? 'Create Incremental Backup' : 'Create Initial Backup'}
+                </Button>
+              </div>
+
+              {backupFeedback && (
+                <p className="text-xs text-[var(--ink-secondary)]" role="status">
+                  {backupFeedback}
+                </p>
+              )}
+
+              {cloudBackups.length > 0 ? (
+                <div className="space-y-2">
+                  {cloudBackups.slice(0, 5).map((bkp) => (
+                    <div
+                      key={bkp.backupId}
+                      className="p-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="space-y-0.5">
+                        <p className="font-medium text-[var(--ink-primary)]">
+                          v{bkp.backupVersion} · {bkp.backupType === 'incremental' ? 'Incremental' : 'Initial'} ·{' '}
+                          {Math.max(1, Math.round(bkp.byteSize / 1024))} KB
+                        </p>
+                        <p className="text-[var(--ink-muted)] font-mono">
+                          {new Date(bkp.createdAtIso).toLocaleString()} · SHA-256 {bkp.checksumSha256.slice(0, 12)}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={backupBusy}
+                          onClick={async () => {
+                            setBackupBusy(true);
+                            try {
+                              const restored = await restoreCloudBackup(bkp.backupId);
+                              setBackupFeedback(
+                                `Verified backup v${restored.backupVersion} integrity (${Object.keys(restored.entityCounts).length} collections).`,
+                              );
+                            } catch (err) {
+                              setBackupFeedback(err instanceof Error ? err.message : 'Backup restore verification failed.');
+                            } finally {
+                              setBackupBusy(false);
+                            }
+                          }}
+                        >
+                          Verify & Restore
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={backupBusy}
+                          onClick={async () => {
+                            setBackupBusy(true);
+                            try {
+                              await deleteCloudBackup(bkp.backupId);
+                              setBackupFeedback(`Deleted backup v${bkp.backupVersion}.`);
+                            } finally {
+                              setBackupBusy(false);
+                            }
+                          }}
+                        >
+                          Delete
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-[var(--ink-muted)]">
+                  {backupsLoading ? 'Loading cloud backups...' : 'No cloud backups stored yet.'}
+                </p>
+              )}
             </ChamferPanel>
           )}
         </div>

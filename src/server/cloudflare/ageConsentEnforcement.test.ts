@@ -278,7 +278,7 @@ describe('Platform & Independent Provider Eligibility Server Enforcement', () =>
     }
   });
 
-  it('3. Worker AI routes fail closed for Gemini by default (0 upstream fetches), reject legacy /api/ai/age-consent, and allow declared custom providers independently', async () => {
+  it('3. Worker AI routes allow Gemini for eligible 18+ users by default, reject missing eligibility and legacy /api/ai/age-consent', async () => {
     const { db, env, worker, getUpstreamFetchCalls } = createTestEnv();
     try {
       const cfgGet = await req(worker, env, 'GET', '/api/ai/config');
@@ -300,7 +300,7 @@ describe('Platform & Independent Provider Eligibility Server Enforcement', () =>
       assert.equal(legacyAi.res.status, 403);
       assert.equal(legacyAi.json.code, 'PLATFORM_ELIGIBILITY_REQUIRED');
 
-      // Record eligible 18+ US adult declaration -> Gemini STILL blocked by default (PROVIDER_CLIENT_RESTRICTION)
+      // Record eligible 18+ US adult declaration -> Gemini Server Proxy succeeds by default
       const eligRes = await req(worker, env, 'POST', '/api/ai/eligibility', {
         cookie: cfgGet.cookie,
         body: {
@@ -309,22 +309,19 @@ describe('Platform & Independent Provider Eligibility Server Enforcement', () =>
       });
       assert.equal(eligRes.res.status, 200);
 
-      const geminiBlocked = await req(worker, env, 'POST', '/api/ai/generate', {
+      const geminiOk = await req(worker, env, 'POST', '/api/ai/generate', {
         cookie: cfgGet.cookie,
         body: { capabilityId: 'short_summary', prompt: 'Hello', selectedModel: 'gemini-3.5-flash-lite' },
       });
-      assert.equal(geminiBlocked.res.status, 403);
-      assert.equal(geminiBlocked.json.code, 'PROVIDER_CLIENT_RESTRICTION');
-      assert.equal(getUpstreamFetchCalls(), 0, 'Blocked Gemini request must trigger zero upstream calls');
+      assert.equal(geminiOk.res.status, 200);
+      assert.equal(getUpstreamFetchCalls(), 1, 'Eligible 18+ Gemini request must reach upstream provider');
     } finally {
       db.close();
     }
   });
 
-  it('4. Worker AI routes allow Gemini ONLY when OPERATOR_APPROVED_PROVIDERS=gemini and still block under-18 users with PROVIDER_AGE_RESTRICTED', async () => {
-    const { db, env, worker, getUpstreamFetchCalls } = createTestEnv({
-      OPERATOR_APPROVED_PROVIDERS: 'gemini',
-    });
+  it('4. Worker AI routes still block under-18 users on Gemini with PROVIDER_AGE_RESTRICTED while allowing 18+ adults', async () => {
+    const { db, env, worker, getUpstreamFetchCalls } = createTestEnv();
     try {
       const cfgGet = await req(worker, env, 'GET', '/api/ai/config');
 
@@ -343,7 +340,7 @@ describe('Platform & Independent Provider Eligibility Server Enforcement', () =>
       assert.equal(minorGemini.json.code, 'PROVIDER_AGE_RESTRICTED');
       assert.equal(getUpstreamFetchCalls(), 0);
 
-      // Adult 18+ in US -> allowed when explicitly operator-approved
+      // Adult 18+ in US -> allowed by default
       await req(worker, env, 'POST', '/api/ai/eligibility', {
         cookie: cfgGet.cookie,
         body: {
@@ -361,7 +358,7 @@ describe('Platform & Independent Provider Eligibility Server Enforcement', () =>
     }
   });
 
-  it('5. Express createAIApiRouter enforces /api/ai/eligibility and default Gemini restriction', async () => {
+  it('5. Express createAIApiRouter enforces /api/ai/eligibility and allows Gemini for 18+ users', async () => {
     const app = express();
     app.use(express.json());
     const { router } = createAIApiRouter();
@@ -398,15 +395,14 @@ describe('Platform & Independent Provider Eligibility Server Enforcement', () =>
       const quotaOk = await fetchImpl(`${base}/api/ai/quota`, { headers: { Cookie: cookie } });
       assert.equal(quotaOk.status, 200);
 
-      // Gemini generate still blocked by default with PROVIDER_CLIENT_RESTRICTION
+      // Gemini generate is no longer blocked by PROVIDER_CLIENT_RESTRICTION (passes eligibility gate)
       const geminiGen = await fetchImpl(`${base}/api/ai/generate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1', Cookie: cookie },
         body: JSON.stringify({ capabilityId: 'short_summary', prompt: 'Hi' }),
       });
-      assert.equal(geminiGen.status, 403);
       const geminiBody = (await geminiGen.json()) as { code?: string };
-      assert.equal(geminiBody.code, 'PROVIDER_CLIENT_RESTRICTION');
+      assert.notEqual(geminiBody.code, 'PROVIDER_CLIENT_RESTRICTION');
     } finally {
       await close();
     }

@@ -675,40 +675,31 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
         <p className="text-xs font-mono text-[var(--ink-muted)] py-3">Loading provider configuration...</p>
       ) : provider === 'gemini' ? (
         <div className="space-y-3" data-testid="gemini-setup-stepper">
-          {/* Independent Provider Eligibility Notice for Google Gemini */}
-          <div
-            data-testid="gemini-provider-eligibility-notice"
-            className={`p-4 chamfer-sm border text-xs space-y-2 ${
-              geminiEligibility.allowed
-                ? 'border-[var(--border-strong)] bg-[var(--surface-canvas)]'
-                : 'border-[var(--state-warning)]/60 bg-[var(--state-warning)]/8'
-            }`}
-          >
-            <div className="flex items-start gap-2.5">
-              <ShieldAlert className="w-4 h-4 text-[var(--state-warning)] shrink-0 mt-0.5" />
-              <div className="space-y-1.5 leading-relaxed">
-                <p className="font-semibold text-[var(--ink-primary)]">
-                  {!geminiEligibility.platform.allowed
-                    ? 'Platform Eligibility Restriction'
-                    : geminiEligibility.allowed
-                      ? 'Google Gemini API Eligibility Notice'
-                      : 'Google Gemini API Currently Restricted in Vossan'}
-                </p>
-                <p className="text-[var(--ink-secondary)]">{geminiEligibility.message}</p>
-                <p className="text-[var(--ink-secondary)]">
-                  Google’s service terms impose additional eligibility requirements. Vossan does not verify your Google account age.
-                </p>
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <a
-                    href={geminiTermsUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
-                  >
-                    Google Gemini API Additional Terms
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                  {!geminiEligibility.allowed && (
+          {/* Show eligibility restriction alert only when the current user is ineligible for Gemini */}
+          {!geminiEligibility.allowed && (
+            <div
+              data-testid="gemini-provider-eligibility-notice"
+              className="p-4 chamfer-sm border border-[var(--state-warning)]/60 bg-[var(--state-warning)]/8 text-xs space-y-2"
+            >
+              <div className="flex items-start gap-2.5">
+                <ShieldAlert className="w-4 h-4 text-[var(--state-warning)] shrink-0 mt-0.5" />
+                <div className="space-y-1.5 leading-relaxed">
+                  <p className="font-semibold text-[var(--ink-primary)]">
+                    {!geminiEligibility.platform.allowed
+                      ? 'Platform Eligibility Restriction'
+                      : 'Google Gemini API Unavailable for Your Eligibility Profile'}
+                  </p>
+                  <p className="text-[var(--ink-secondary)]">{geminiEligibility.message}</p>
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <a
+                      href={geminiTermsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                    >
+                      Google Gemini API Additional Terms
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
                     <button
                       type="button"
                       onClick={() => handleSelectProvider('custom')}
@@ -716,11 +707,11 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                     >
                       Switch to a Custom Provider
                     </button>
-                  )}
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
+          )}
 
           {/* STEP 1: GET GEMINI API KEY */}
           <div

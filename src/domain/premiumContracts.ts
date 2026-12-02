@@ -43,7 +43,41 @@ export interface ServerEntitlementSnapshot {
   readonly previewModeFreeForAll: boolean;
   readonly provider: string | null;
   readonly currentPeriodEndIso: string | null;
+  readonly cancelAtPeriodEnd?: boolean;
+  readonly billingInterval?: 'month' | null;
   readonly verifiedAtIso: string;
+}
+
+export interface BillingPublicConfig {
+  readonly provider: string | null;
+  readonly available: boolean;
+  readonly billingInterval: 'month';
+  readonly currency: string | null;
+  readonly displayPrice: string | null;
+  readonly productIdConfigured: boolean;
+  readonly priceIdConfigured: boolean;
+  readonly portalSupported: boolean;
+  readonly unavailableReason: string | null;
+}
+
+export interface CloudBackupMetadata {
+  readonly backupId: string;
+  readonly deviceId: string;
+  readonly backupType: 'initial' | 'incremental';
+  readonly parentBackupId: string | null;
+  readonly backupVersion: number;
+  readonly schemaVersion: number;
+  readonly syncEpoch: number;
+  readonly checksumSha256: string;
+  readonly encrypted: boolean;
+  readonly entityCounts: Record<string, number>;
+  readonly byteSize: number;
+  readonly createdAtIso: string;
+}
+
+export interface CloudBackupRestorePayload extends CloudBackupMetadata {
+  readonly integrityVerified: boolean;
+  readonly payload: Record<string, unknown>;
 }
 
 export interface SubscriptionLifecycleEvent {

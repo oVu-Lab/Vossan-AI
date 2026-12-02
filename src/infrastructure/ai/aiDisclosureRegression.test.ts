@@ -139,7 +139,7 @@ test('consent is provider- and endpoint-scoped, and revocation blocks subsequent
   );
 });
 
-test('default gate blocks Gemini BYOK with PROVIDER_CLIENT_RESTRICTION and undeclared custom provider with PROVIDER_POLICY_UNKNOWN before network I/O', async () => {
+test('default gate allows consented 18+ Gemini BYOK and blocks undeclared custom provider with PROVIDER_POLICY_UNKNOWN before network I/O', async () => {
   let outbound = 0;
   const adultUs = createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' });
   const defaultGate = new ThirdPartyAIDisclosureGate(
@@ -157,15 +157,15 @@ test('default gate blocks Gemini BYOK with PROVIDER_CLIENT_RESTRICTION and undec
   });
   await provider.saveConfig({ provider: 'gemini', geminiApiKey: SYNTHETIC_GEMINI_KEY });
 
-  await assert.rejects(
-    () => provider.testConnection({ provider: 'gemini' }),
-    (err: unknown) => err instanceof EligibilityError && err.code === 'PROVIDER_CLIENT_RESTRICTION',
-  );
+  const health = await provider.testConnection({ provider: 'gemini' });
+  assert.equal(health.connected, true);
+  assert.equal(outbound, 1, 'consented eligible 18+ Gemini BYOK must reach provider');
+
   await assert.rejects(
     () => provider.fetchCustomModels({ baseUrl: CUSTOM_A.customBaseUrl }),
     (err: unknown) => err instanceof EligibilityError && err.code === 'PROVIDER_POLICY_UNKNOWN',
   );
-  assert.equal(outbound, 0, 'blocked provider eligibility must produce zero outbound requests');
+  assert.equal(outbound, 1, 'blocked custom provider eligibility must produce zero additional outbound requests');
 });
 
 test('blocked gate dispatch reports the provider and purpose to the disclosure UI boundary', () => {
