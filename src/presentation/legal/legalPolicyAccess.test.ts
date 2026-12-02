@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { APP_CONFIG } from '../../config/appConfig';
 import { LEGAL_POLICY_CATALOG } from '../../domain/legalConsent';
-import { LegalPolicyDetailPage } from '../pages/LegalPolicyPages';
+import { LegalPolicyDetailPage, PolicyCenterPage } from '../pages/LegalPolicyPages';
 
 const ROOT = process.cwd();
 
@@ -102,27 +102,74 @@ describe('legalPolicyAccess — public routes, navigation, footer, onboarding, s
     assert.equal(indexHtml.includes('pagead2.googlesyndication.com'), false);
   });
 
-  it('does not render Operator Review Items Pending Before Public Launch on the Terms of Service page', () => {
-    const html = renderToStaticMarkup(
+  it('does not render internal pre-launch approval headings, status labels, or notices on /legal or /legal/:slug pages', () => {
+    const forbiddenPublicPhrases = [
+      'Operator Review Items Pending Before Public Launch',
+      'The following operator-specific details are not yet finalized in this pre-launch build',
+      'Pre-Launch Technical Disclosures — Pending Operator Approval',
+      'Pending Operator Approval',
+      'Pre-Launch Disclosure — Pending Operator Finalization',
+      'Effective date pending approval',
+      'Pending operator approval before public launch',
+      'Pre-Launch Operator Details Pending Approval',
+      'Pre-Launch Operator Terms Pending Approval',
+      'Retention Schedules Pending Operator Approval',
+      'Finalized Policy',
+    ];
+
+    const centerHtml = renderToStaticMarkup(
       React.createElement(
         MemoryRouter,
-        { initialEntries: ['/legal/terms'] },
+        { initialEntries: ['/legal'] },
         React.createElement(
           Routes,
           null,
           React.createElement(Route, {
-            path: '/legal/:slug',
-            element: React.createElement(LegalPolicyDetailPage),
+            path: '/legal',
+            element: React.createElement(PolicyCenterPage),
           }),
         ),
       ),
     );
 
-    assert.ok(html.includes('Terms of Service'));
-    assert.equal(html.includes('Operator Review Items Pending Before Public Launch'), false);
-    assert.equal(
-      html.includes('The following operator-specific details are not yet finalized in this pre-launch build'),
-      false,
-    );
+    assert.ok(centerHtml.includes('Plain-language technical disclosures'));
+    for (const policy of LEGAL_POLICY_CATALOG) {
+      const escapedTitle = policy.title.replaceAll('&', '&amp;');
+      assert.ok(centerHtml.includes(escapedTitle), `/legal must render ${policy.title}`);
+    }
+    for (const phrase of forbiddenPublicPhrases) {
+      assert.equal(centerHtml.includes(phrase), false, `/legal must not render "${phrase}"`);
+    }
+
+    for (const policy of LEGAL_POLICY_CATALOG) {
+      const detailHtml = renderToStaticMarkup(
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: [policy.route] },
+          React.createElement(
+            Routes,
+            null,
+            React.createElement(Route, {
+              path: '/legal/:slug',
+              element: React.createElement(LegalPolicyDetailPage),
+            }),
+          ),
+        ),
+      );
+
+      assert.ok(detailHtml.includes(policy.summary), `${policy.route} must render policy summary`);
+      assert.ok(
+        detailHtml.includes(policy.sections[0]!.heading),
+        `${policy.route} must render substantive section headings`,
+      );
+      assert.ok(detailHtml.includes(`v${policy.version}`), `${policy.route} must preserve policy version`);
+      for (const phrase of forbiddenPublicPhrases) {
+        assert.equal(
+          detailHtml.includes(phrase),
+          false,
+          `${policy.route} must not render "${phrase}"`,
+        );
+      }
+    }
   });
 });

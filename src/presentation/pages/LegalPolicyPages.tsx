@@ -13,17 +13,10 @@ import {
 import {
   getLegalPolicyBySlug,
   LEGAL_POLICY_CATALOG,
-  type LegalPolicyDefinition,
 } from '../../domain/legalConsent';
 import { LegalFooter } from '../components/LegalFooter';
 import { ChamferPanel } from '../design-system/hud';
 import { Button, PageHeader } from '../design-system/primitives';
-
-function getPublicationBadgeLabel(policy: LegalPolicyDefinition): string {
-  return policy.publicationStatus === 'pending_operator_approval'
-    ? 'Pre-Launch Disclosure — Pending Operator Finalization'
-    : 'Finalized Policy';
-}
 
 export const PolicyCenterPage: React.FC = () => {
   return (
@@ -49,13 +42,6 @@ export const PolicyCenterPage: React.FC = () => {
         subtitle="Plain-language technical disclosures describing how Vossan stores local data, handles optional AI and cloud features, and manages consent."
       />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-mono uppercase tracking-[0.06em] chamfer-xs border border-[var(--state-warning)]/40 bg-[var(--state-warning)]/10 text-[var(--ink-primary)]">
-          <AlertCircle className="w-3.5 h-3.5 text-[var(--state-warning)] shrink-0" />
-          <span>Pre-Launch Technical Disclosures — Pending Operator Approval</span>
-        </span>
-      </div>
-
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {LEGAL_POLICY_CATALOG.map((policy) => (
           <ChamferPanel
@@ -71,11 +57,11 @@ export const PolicyCenterPage: React.FC = () => {
                   <FileText className="w-3.5 h-3.5 shrink-0" />
                   <span>v{policy.version}</span>
                 </span>
-                <span className="inline-flex items-center px-2 py-0.5 text-[11px] font-mono chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)]">
-                  {policy.publicationStatus === 'pending_operator_approval'
-                    ? 'Pending Operator Approval'
-                    : 'Finalized'}
-                </span>
+                {policy.publicationStatus === 'finalized' && (
+                  <span className="inline-flex items-center px-2 py-0.5 text-[11px] font-mono chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)]">
+                    Finalized
+                  </span>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -87,9 +73,11 @@ export const PolicyCenterPage: React.FC = () => {
             </div>
 
             <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
-              <span className="text-xs text-[var(--ink-muted)]">
-                {policy.effectiveDate ?? 'Effective date pending approval'}
-              </span>
+              {policy.effectiveDate ? (
+                <span className="text-xs text-[var(--ink-muted)]">{policy.effectiveDate}</span>
+              ) : (
+                <span />
+              )}
               <Link
                 to={policy.route}
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline min-h-[34px]"
@@ -164,16 +152,17 @@ export const LegalPolicyDetailPage: React.FC = () => {
           <Shield className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
           <span>v{policy.version}</span>
         </span>
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 font-mono chamfer-xs border border-[var(--state-warning)]/40 bg-[var(--state-warning)]/10 text-[var(--ink-primary)]">
-          <span>{getPublicationBadgeLabel(policy)}</span>
-        </span>
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)]">
-          <Clock className="w-3.5 h-3.5 shrink-0" />
-          <span>
-            Effective date:{' '}
-            {policy.effectiveDate ?? 'Pending operator approval before public launch'}
+        {policy.publicationStatus === 'finalized' && (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 font-mono chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)]">
+            <span>Finalized Policy</span>
           </span>
-        </span>
+        )}
+        {policy.effectiveDate && (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)]">
+            <Clock className="w-3.5 h-3.5 shrink-0" />
+            <span>Effective date: {policy.effectiveDate}</span>
+          </span>
+        )}
       </div>
 
       <ChamferPanel as="article" chamfer="md" className="p-6 sm:p-7 space-y-6">

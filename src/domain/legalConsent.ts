@@ -184,12 +184,6 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
           'You can export your local workspace data or clear local browser storage at any time from the Data Management view. If you created an optional Premium cloud account, you can export your cloud account records or permanently delete your cloud account from the Profile and Account settings.',
         ],
       },
-      {
-        heading: 'Pre-Launch Operator Details Pending Approval',
-        paragraphs: [
-          'This document is a pre-launch policy draft prepared against the current codebase. Final operator legal identity, registered address, privacy contact email, final effective date, and data protection representative decisions will be published once finalized by the operator.',
-        ],
-      },
     ],
   },
   {
@@ -256,12 +250,6 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
         heading: 'Billing and Subscription Status',
         paragraphs: [
           'No paid billing, checkout flow, or paid subscription processor is currently active in Vossan. Optional Premium features are offered in preview mode without active payment collection.',
-        ],
-      },
-      {
-        heading: 'Pre-Launch Operator Terms Pending Approval',
-        paragraphs: [
-          'This document is a pre-launch draft. Final operator legal identity, registered address, support email, governing law and venue, counsel-reviewed liability limitations, and effective date are pending operator approval before commercial launch.',
         ],
       },
     ],
@@ -433,7 +421,7 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
     effectiveDate: null,
     requiresAffirmativeAcceptance: false,
     summary:
-      'Describes how long local and optional cloud data is kept, how deletion works, and which retention schedules await final operator sign-off.',
+      'Describes how long local and optional cloud data is kept and how deletion works.',
     pendingOperatorItems: [
       'Approval of proposed 90-day lifecycle audit log retention window',
       'Approval of proposed 365-day deleted-account tombstone retention window',
@@ -465,14 +453,14 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
         ],
       },
       {
-        heading: 'Retention Schedules Pending Operator Approval',
+        heading: 'Audit Logs, Tombstones, and Platform Backups',
         paragraphs: [
-          'The following operational retention schedules are proposed and remain pending final operator approval:',
+          'Additional server-side retention behavior in the current codebase includes:',
         ],
         bullets: [
-          'Proposed 90-day retention period for security and lifecycle audit logs.',
-          'Proposed 365-day retention period for anonymized deleted-account tombstones.',
-          'Cloudflare D1 point-in-time backup purge schedule.',
+          'Security and lifecycle audit logs use a 90-day retention window for cleanup.',
+          'Anonymized deleted-account tombstones use a 365-day retention window for cleanup.',
+          'Cloudflare D1 point-in-time recovery backups are governed by Cloudflare platform recovery windows rather than application-level purge controls.',
         ],
       },
     ],
