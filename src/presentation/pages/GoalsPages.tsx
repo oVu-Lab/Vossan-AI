@@ -134,7 +134,7 @@ export const GoalsPage: React.FC = () => {
         kicker="Long-Term Direction"
         title="Goals & Milestones"
         subtitle="Connect long-term ambitions to measurable milestones, weekly habits, and concrete daily tasks."
-        actions={
+          actions={
           <Button onClick={() => { setFormError(null); setModalOpen(true); }}>
             <Plus className="w-4 h-4" />
             New Goal
@@ -501,7 +501,7 @@ export const GoalDetailPage: React.FC = () => {
           kicker={`${goal.category} · ${goal.horizon}-term · Target ${goal.targetDate}`}
           title={goal.title}
           subtitle={goal.description}
-          actions={
+        actions={
             <>
               <Button variant="secondary" onClick={runAIBreakdown}>
                 <Sparkles className="w-4 h-4" />

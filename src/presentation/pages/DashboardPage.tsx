@@ -416,7 +416,7 @@ export const DashboardPage: React.FC = () => {
                 {guidance.topTodayItems.length === 0 ? (
                   <EmptyState
                     title="Nothing queued yet"
-                    description="Add 1–3 priorities in your Daily Planner or create a daily habit."
+                    description="Add priorities to your Daily Planner or create a habit."
                     action={
                       <Button size="sm" onClick={() => navigate('/planner')}>
                         Plan Today
@@ -705,7 +705,7 @@ export const DashboardPage: React.FC = () => {
                     <EmptyState
                       icon={<Repeat className="w-7 h-7" />}
                       title="No habits scheduled today"
-                      description="Create a sustainable daily, weekday, or weekly habit."
+                      description="Create a daily, weekday, or weekly habit."
                       action={
                         <Button size="sm" onClick={() => navigate('/habits')}>
                           Create Habit

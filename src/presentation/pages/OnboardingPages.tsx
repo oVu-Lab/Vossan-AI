@@ -1190,7 +1190,7 @@ export const OnboardingPage: React.FC = () => {
                 Connect Google Gemini
               </h1>
               <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
-                Vossan AI stores your Gemini API key locally on this device and sends requests directly to Google Gemini to power your Personal Calibration and AI Coach.
+                Vossan AI stores your Gemini API key locally and sends requests directly to Google Gemini.
               </p>
             </div>
 
@@ -1304,7 +1304,7 @@ export const AISetupPage: React.FC = () => {
       <PageHeader
         kicker="AI Configuration"
         title="AI Setup"
-        subtitle="Connect your AI provider. Requests go directly from your browser to Google Gemini or your custom HTTPS provider, with automatic local model routing for Gemini."
+        subtitle="Connect your AI provider. Requests go directly from your browser to Google Gemini or a custom HTTPS provider."
       />
 
       <ChamferPanel chamfer="lg" accentTop className="p-6 space-y-6">

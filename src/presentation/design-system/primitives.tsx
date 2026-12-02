@@ -483,15 +483,9 @@ export const SectionHeader: React.FC<{
 }> = ({ title, subtitle, action }) => (
   <div className="flex items-baseline justify-between gap-3 mb-3">
     <div className="min-w-0">
-      <div className="flex items-center gap-2">
-        <span
-          aria-hidden="true"
-          className="w-2 h-2 bg-[var(--accent-primary)] shrink-0 rotate-45"
-        />
-        <h2 className="font-display text-sm sm:text-base font-semibold tracking-tight text-[var(--ink-primary)]">
-          {title}
-        </h2>
-      </div>
+      <h2 className="font-display text-sm sm:text-base font-semibold tracking-tight text-[var(--ink-primary)]">
+        {title}
+      </h2>
       {subtitle && <p className="text-xs text-[var(--ink-muted)] mt-0.5">{subtitle}</p>}
     </div>
     {action && <div className="shrink-0">{action}</div>}

@@ -933,7 +933,7 @@ export const CalendarPage: React.FC = () => {
       <PageHeader
         kicker="Unified Schedule"
         title="Calendar"
-        subtitle="View planned tasks, habit completions, and personal events together."
+        subtitle="Planned tasks, habits, and events"
         actions={
           <>
             <SegmentedTabs

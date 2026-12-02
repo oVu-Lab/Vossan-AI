@@ -283,7 +283,7 @@ export const FocusPage: React.FC = () => {
       <PageHeader
         kicker="Attention Chamber"
         title="Focus & Distraction Management"
-        subtitle="Protect uninterrupted blocks with a precision chronometer, brown-noise ambience, and honest distraction tracking."
+        subtitle="Protect uninterrupted blocks with precision chronometer, brown-noise ambience, and distraction tracking."
         actions={
           <Button variant="secondary" size="sm" onClick={toggleSound} disabled={!caps.webAudioAvailable}>
             {soundOn ? <Volume2 className="w-4 h-4 text-[var(--accent-primary)]" /> : <VolumeX className="w-4 h-4" />}
@@ -469,7 +469,7 @@ export const FocusPage: React.FC = () => {
 
           {/* Distracting Sites Boundary List + Honest Platform Capability Footer */}
           <ChamferPanel chamfer="md" className="p-4 sm:p-5 space-y-3">
-            <SectionHeader title="Distraction Boundaries" subtitle="Sites to consciously close before starting" />
+            <SectionHeader title="Distraction Boundaries" subtitle="Sites to block" />
             <form onSubmit={handleAddSite} className="flex gap-2">
               <div className="flex-1">
                 <Input
@@ -519,7 +519,7 @@ export const FocusPage: React.FC = () => {
       {/* Distraction Event Logger & Session History */}
       <div className="grid lg:grid-cols-2 gap-4 items-start">
         <ChamferPanel chamfer="md" className="p-4 sm:p-5 space-y-3">
-          <SectionHeader title="Log a Distraction Event" subtitle="Spot triggers calmly instead of fighting them blindly" />
+          <SectionHeader title="Log a Distraction Event" subtitle="Log distraction" />
           <form onSubmit={handleLogDistraction} className="space-y-3">
             <Input
               label="What pulled your attention?"
