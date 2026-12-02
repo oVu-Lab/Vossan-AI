@@ -1,4 +1,5 @@
 import type { AdAvailabilityPort } from '../../application/ports';
+import { APP_CONFIG } from '../../config/appConfig';
 import {
   classifyAdOutcome,
   type AdBlockClassification,
@@ -19,14 +20,19 @@ const VALID_PUBLISHER_REGEX = /^ca-pub-\d{10,20}$/;
 const VALID_SLOT_REGEX = /^\d{6,16}$/;
 const ADSENSE_SCRIPT_BASE = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js';
 
-function readEnvString(key: string): string | null {
+type AdSenseEnv = Record<string, string | undefined>;
+
+function getImportMetaEnv(): AdSenseEnv | null {
   try {
-    const envObj = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
-    const raw = envObj?.[key]?.trim();
-    return raw && raw.length > 0 ? raw : null;
+    return (import.meta as unknown as { env?: AdSenseEnv }).env ?? null;
   } catch {
     return null;
   }
+}
+
+function readEnvString(key: string, env: AdSenseEnv | null): string | null {
+  const raw = env?.[key]?.trim();
+  return raw && raw.length > 0 ? raw : null;
 }
 
 export function isValidPublisherId(id: string | null | undefined): boolean {
@@ -37,16 +43,20 @@ export function isValidSlotId(id: string | null | undefined): boolean {
   return Boolean(id && VALID_SLOT_REGEX.test(id.trim()));
 }
 
-export function readAdSenseEnvConfig(consentGranted: boolean): AdSenseSlotConfig {
-  const pubRaw = readEnvString('VITE_ADSENSE_PUBLISHER_ID');
+export function readAdSenseEnvConfig(
+  consentGranted: boolean,
+  env?: AdSenseEnv | null,
+): AdSenseSlotConfig {
+  const envValues = env === undefined ? getImportMetaEnv() : env;
+  const pubRaw = readEnvString('VITE_ADSENSE_PUBLISHER_ID', envValues);
   const publisherId = isValidPublisherId(pubRaw) ? pubRaw!.trim() : null;
 
   const slotEntries: Array<[AdPlacementId, string | null]> = [
-    ['dashboard_footer', readEnvString('VITE_ADSENSE_SLOT_DASHBOARD_FOOTER')],
-    ['analytics_sidebar', readEnvString('VITE_ADSENSE_SLOT_ANALYTICS_SIDEBAR')],
-    ['challenges_banner', readEnvString('VITE_ADSENSE_SLOT_CHALLENGES_BANNER')],
-    ['leaderboard_banner', readEnvString('VITE_ADSENSE_SLOT_LEADERBOARD_BANNER')],
-    ['community_feed_banner', readEnvString('VITE_ADSENSE_SLOT_COMMUNITY_FEED_BANNER')],
+    ['dashboard_footer', readEnvString('VITE_ADSENSE_SLOT_DASHBOARD_FOOTER', envValues)],
+    ['analytics_sidebar', readEnvString('VITE_ADSENSE_SLOT_ANALYTICS_SIDEBAR', envValues)],
+    ['challenges_banner', readEnvString('VITE_ADSENSE_SLOT_CHALLENGES_BANNER', envValues)],
+    ['leaderboard_banner', readEnvString('VITE_ADSENSE_SLOT_LEADERBOARD_BANNER', envValues)],
+    ['community_feed_banner', readEnvString('VITE_ADSENSE_SLOT_COMMUNITY_FEED_BANNER', envValues)],
   ];
 
   const slots: Partial<Record<AdPlacementId, string>> = {};
@@ -60,7 +70,7 @@ export function readAdSenseEnvConfig(consentGranted: boolean): AdSenseSlotConfig
     publisherId,
     slots,
     consentGranted,
-    testMode: readEnvString('VITE_ADSENSE_TEST_MODE') === 'true',
+    testMode: readEnvString('VITE_ADSENSE_TEST_MODE', envValues) === 'true',
   };
 }
 
@@ -72,42 +82,81 @@ export function canLoadAdSense(config: AdSenseSlotConfig): boolean {
   return (
     config.consentGranted === true &&
     isValidPublisherId(config.publisherId) &&
-    Object.keys(config.slots).length > 0
+    Object.values(config.slots).some((slotId) => isValidSlotId(slotId))
   );
 }
 
 let cachedScriptPromise: Promise<'loaded' | 'failed'> | null = null;
+let cachedScriptPublisherId: string | null = null;
+
+export function resetAdSenseScriptCacheForTests(): void {
+  cachedScriptPromise = null;
+  cachedScriptPublisherId = null;
+}
 
 export function ensureAdSenseScriptLoaded(
   publisherId: string,
   consentGranted: boolean,
 ): Promise<'loaded' | 'failed'> {
+  const normalizedPublisherId = publisherId.trim();
   if (
     typeof document === 'undefined' ||
+    !document.head ||
     !consentGranted ||
-    !isValidPublisherId(publisherId)
+    !isValidPublisherId(normalizedPublisherId)
   ) {
     return Promise.resolve('failed');
   }
-  if (cachedScriptPromise) return cachedScriptPromise;
-
-  const existing = document.querySelector<HTMLScriptElement>('script[data-meridian-adsense="true"]');
-  if (existing && (window as unknown as { adsbygoogle?: unknown[] }).adsbygoogle) {
-    return Promise.resolve('loaded');
+  if (cachedScriptPromise) {
+    return cachedScriptPublisherId === normalizedPublisherId
+      ? cachedScriptPromise
+      : Promise.resolve('failed');
   }
 
+  try {
+    const existing = document.querySelector<HTMLScriptElement>('script[data-meridian-adsense="true"]');
+    if (existing) {
+      const adsbygoogleLoaded =
+        typeof window !== 'undefined' &&
+        Boolean((window as unknown as { adsbygoogle?: unknown }).adsbygoogle);
+      return Promise.resolve(adsbygoogleLoaded ? 'loaded' : 'failed');
+    }
+  } catch {
+    return Promise.resolve('failed');
+  }
+
+  cachedScriptPublisherId = normalizedPublisherId;
   cachedScriptPromise = new Promise<'loaded' | 'failed'>((resolve) => {
     const script = document.createElement('script');
     script.async = true;
     script.crossOrigin = 'anonymous';
     script.dataset.meridianAdsense = 'true';
-    script.src = `${ADSENSE_SCRIPT_BASE}?client=${encodeURIComponent(publisherId)}`;
+    script.src = `${ADSENSE_SCRIPT_BASE}?client=${encodeURIComponent(normalizedPublisherId)}`;
+
+    const clearCache = (): void => {
+      if (cachedScriptPublisherId === normalizedPublisherId) {
+        cachedScriptPromise = null;
+        cachedScriptPublisherId = null;
+      }
+    };
+    const removeScript = (): void => {
+      if (typeof script.remove === 'function') script.remove();
+      else script.parentNode?.removeChild(script);
+    };
+
     script.onload = () => resolve('loaded');
     script.onerror = () => {
-      cachedScriptPromise = null;
+      removeScript();
+      clearCache();
       resolve('failed');
     };
-    document.head.appendChild(script);
+    try {
+      document.head.appendChild(script);
+    } catch {
+      removeScript();
+      clearCache();
+      resolve('failed');
+    }
   });
 
   return cachedScriptPromise;
@@ -135,10 +184,24 @@ export class WebAdAvailabilityService implements AdAvailabilityPort {
   }): Promise<AdBlockClassification> {
     const config = this.getConfig(params.consentGranted);
     const isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
+    const placementSlot = params.placementId ? config.slots[params.placementId] : undefined;
     const slotValid = params.placementId
-      ? isValidSlotId(config.slots[params.placementId])
-      : Object.keys(config.slots).length > 0;
+      ? isValidSlotId(placementSlot)
+      : Object.values(config.slots).some((slotId) => isValidSlotId(slotId));
     const configValid = isValidPublisherId(config.publisherId) && slotValid;
+
+    if (!APP_CONFIG.ads.enabled) {
+      return classifyAdOutcome({
+        isOnline,
+        configValid,
+        consentGranted: config.consentGranted,
+        scriptLoadFailed: false,
+        networkProbeSucceeded: false,
+        adResourceBlocked: false,
+        baitElementHidden: false,
+        slotUnfilled: false,
+      });
+    }
 
     if (!configValid || !config.consentGranted || !isOnline) {
       return classifyAdOutcome({
@@ -153,22 +216,14 @@ export class WebAdAvailabilityService implements AdAvailabilityPort {
       });
     }
 
-    if (!canLoadAdSense(config)) {
-      return classifyAdOutcome({
-        isOnline,
-        configValid,
-        consentGranted: config.consentGranted,
-        scriptLoadFailed: false,
-        networkProbeSucceeded: false,
-        adResourceBlocked: false,
-        baitElementHidden: false,
-        slotUnfilled: false,
-      });
-    }
-
     // Single lightweight non-invasive DOM check (no fingerprinting, no polling)
     let baitElementHidden = false;
-    if (typeof document !== 'undefined' && document.body) {
+    if (
+      typeof document !== 'undefined' &&
+      document.body &&
+      typeof window !== 'undefined' &&
+      typeof window.getComputedStyle === 'function'
+    ) {
       const marker = document.createElement('div');
       marker.className = 'ad-banner pub_300x250';
       marker.setAttribute('aria-hidden', 'true');

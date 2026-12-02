@@ -9,9 +9,9 @@ import {
 import { ChallengeCreateSchema } from '../../domain/schemas';
 import type { AccentPalette, ChallengeScope } from '../../domain/types';
 import { useApp } from '../context/AppContext';
+import { AdSenseSlot } from '../components/AdSenseSlot';
 import { ExperienceCommandDeck } from '../components/ExperienceCommandDeck';
 import {
-  AdSlot,
   Button,
   Dialog,
   EmptyState,
@@ -183,10 +183,7 @@ export const ChallengesPage: React.FC = () => {
         </div>
       )}
 
-      <AdSlot
-        placementId="challenges_banner"
-        adapter={services.ads}
-      />
+      <AdSenseSlot placementId="challenges_banner" />
 
       <Dialog open={modalOpen} onClose={() => setModalOpen(false)} title="Create Custom Challenge">
         <form onSubmit={handleCreate} className="space-y-4">

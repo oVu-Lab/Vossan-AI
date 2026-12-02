@@ -7,6 +7,7 @@
 | Blocker | Status | Evidence | Required action |
 |---|---|---|---|
 | Fresh browser E2E under current sandbox | **BLOCKED** | `node e2e/scenario-a-ui.mjs` fails at Chromium launch (`SIGABRT` / `kill EPERM`). Stored prior evidence is PASS but stale. | Re-run supported E2E in an environment permitted by repository rules, on the exact candidate build. No escalation was used here. |
+| Advertising browser E2E and five-placement visual verification | **BLOCKED / NOT VERIFIED** | A fresh `node e2e/scenario-ads.mjs` assertion run has not succeeded under current no-escalation rules. Static review identified all five placements and reserved dimensions. | Re-run `npm run build && node e2e/scenario-ads.mjs` with the default Chromium sandbox and no escalation; require screenshots/evidence JSON from an actual assertion run. |
 | Deployed runtime verification | **NOT VERIFIED** | Local-only boundary; no Cloudflare account operations performed. | During authorized deployment, verify Pages/Worker bindings, health, Turnstile fail-closed behavior, and API smoke tests. |
 | Live-provider verification | **NOT VERIFIED** | All provider calls are mocked in tests. | Manually test with a non-production BYOK key in a permitted browser environment; never in this phase. |
 | AdSense configuration | **PENDING** | No valid build-time `VITE_ADSENSE_PUBLISHER_ID` or `VITE_ADSENSE_SLOT_*` values are configured. | Obtain real publisher/slot IDs and rebuild the frontend with the approved values. |

@@ -21,14 +21,14 @@ export function buildApiSecurityHeaders(isHttps: boolean): Record<string, string
 export function buildAppSecurityHeaders(isHttps: boolean): Record<string, string> {
   const csp = [
     "default-src 'self'",
-    "script-src 'self' https://challenges.cloudflare.com",
+    "script-src 'self' https://challenges.cloudflare.com https://pagead2.googlesyndication.com",
     "style-src 'self' https://fonts.googleapis.com",
     "style-src-elem 'self' https://fonts.googleapis.com",
     "style-src-attr 'unsafe-inline'",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob:",
-    "connect-src 'self' https://generativelanguage.googleapis.com https://challenges.cloudflare.com https://fonts.googleapis.com https://fonts.gstatic.com",
-    "frame-src https://challenges.cloudflare.com",
+    "connect-src 'self' https://generativelanguage.googleapis.com https://challenges.cloudflare.com https://fonts.googleapis.com https://fonts.gstatic.com https://pagead2.googlesyndication.com",
+    "frame-src https://challenges.cloudflare.com https://pagead2.googlesyndication.com",
     "worker-src 'self'",
     "manifest-src 'self'",
     "object-src 'none'",

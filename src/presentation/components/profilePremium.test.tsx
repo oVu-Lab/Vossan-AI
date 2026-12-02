@@ -153,7 +153,7 @@ function createTestServices(
   });
 
   const ads: AdProviderAdapter = {
-    enabled: false,
+    enabled: true,
     getPlacement: (id: AdPlacementId) => ({
       id,
       label: 'Dashboard Footer Slot',

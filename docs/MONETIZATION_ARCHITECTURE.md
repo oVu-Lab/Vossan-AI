@@ -29,6 +29,8 @@ Advertising eligibility and paid entitlement are independent. A failed or missin
 8. The AdSense script is injected only by `ensureAdSenseScriptLoaded(publisherId, consentGranted)`, after config and consent are valid. It uses `data-meridian-adsense="true"` and a module-level promise to prevent duplicate injection.
 9. The rendered `<ins>` receives `data-ad-client`, `data-ad-slot`, `data-ad-format="auto"`, `data-full-width-responsive="true"`, and optionally `data-adtest="on"`.
 
+The app CSP is duplicated between `src/server/security/securityHeaders.ts` and `public/_headers` and must be changed in both places. The current integration establishes `https://pagead2.googlesyndication.com` for `script-src`, `frame-src`, and `connect-src` only. No wildcard, `unsafe-eval`, or broad Google advertising allowlist is used, and the API CSP remains deny-by-default. The runtime script loader, slot renderer, and availability probe all gate on the disabled flag, valid configuration, and explicit consent before touching external resources.
+
 ## 3. Why this is client-side only
 
 Advertising is static client delivery. No Worker request, Durable Object call, D1 write, server-side ad decisioning, or background polling is added by the advertising implementation. The only ad-related network activity occurs in the browser after profile, consent, and config gates pass.

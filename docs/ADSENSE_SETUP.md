@@ -1,7 +1,8 @@
 # AdSense Enablement Runbook
 
-> Status: **core implementation present; configuration pending; activation disabled.**
-> This runbook describes the current source behavior only. It does not authorize public release or live advertising. No valid publisher ID, slot IDs, or credentials are committed.
+> Status: **core implementation present; activation disabled (build-time kill switch).**
+>
+> This runbook describes the current source behavior, build-time configuration contract, and validation only. It does not authorize public release or live advertising. No valid publisher ID, slot IDs, or credentials are committed.
 
 ## 1. What is implemented
 
@@ -46,7 +47,7 @@ There is **no source consumption** of `VITE_ADSENSE_ENABLED` or `VITE_ADSENSE_AD
 
 `src/infrastructure/ads/adConfig.ts` exports `ADS_ENABLED = APP_CONFIG.ads.enabled`. `src/config/appConfig.ts` currently sets `ads.enabled = false`. That is a **build-time source constant**, not an environment variable. Changing it requires a source edit, review, rebuild, and redeploy.
 
-The `AdSenseSlot` component itself does not check `ADS_ENABLED` directly. It gates rendering on `experience.shouldShowAds`, which is derived from Premium Mode, preview mode, and paid entitlement. The runtime `WebAdAvailabilityService` still requires valid environment configuration and explicit consent before loading the AdSense script.
+`ADS_ENABLED` is enforced at both the UI and availability-service boundaries. `AdSenseSlot` returns `null` and skips ad queue initialization when `services.ads.enabled` is false; `WebAdAvailabilityService.probeAvailability()` exits before script or network activity and reports the existing `config_missing` state. When advertising is enabled, rendering and probing still require the premium experience, valid environment configuration, and explicit consent.
 
 ## 3. Configuration requirements before activation
 
@@ -107,6 +108,20 @@ Advertising eligibility and paid entitlement are independent. `hasPremiumEntitle
 - The slot observes `data-ad-status`; `filled` becomes `loaded`, `unfilled` becomes `no_fill`.
 - Reserved heights are applied to reduce layout shift; no fake ads or fabricated production impressions are generated.
 
+## 6a. Content Security Policy requirements
+
+The app CSP is defined in both `src/server/security/securityHeaders.ts` and `public/_headers`; both must stay synchronized. The only external origin added for the current AdSense integration is `https://pagead2.googlesyndication.com`:
+
+| Directive | Origin | Justification |
+|---|---|---|
+| `script-src` | `https://pagead2.googlesyndication.com` | The integration injects `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js`. Google's AdSense CSP guidance documents this official script origin and recommends strict/nonce-based CSP where feasible. |
+| `frame-src` | `https://pagead2.googlesyndication.com` | AdSense may host the delivered creative or supporting frame on this origin. No `googleads.g.doubleclick.net` origin is added because the current implementation and authoritative evidence do not establish that it is required. |
+| `connect-src` | `https://pagead2.googlesyndication.com` | The runtime probe fetches the script URL from this origin; the official script may also make same-origin ad requests. |
+
+No AdSense origin is added to `img-src`, `style-src`, or `font-src` because the current `<ins class="adsbygoogle">` integration does not establish a need for those resource types. No wildcards, `unsafe-eval`, or weakened existing directives are introduced. The API CSP remains `default-src 'none'; frame-ancestors 'none'`. `Referrer-Policy: strict-origin-when-cross-origin` remains in place; no user identifier or application content is appended to ad URLs by this integration.
+
+The exact origins used by provider-delivered creatives can change. Before live activation, inspect network evidence on the exact candidate build and add another origin only when it is observed and justified; do not broaden the CSP preemptively.
+
 ## 7. How to disable advertising immediately
 
 There are three levels:
@@ -128,4 +143,4 @@ Because Vite variables are build-time values, clearing them at runtime is not po
 - Switch profiles/routes and revisit pages: verify only one AdSense script is injected.
 - Invalid publisher ID, invalid slot ID, offline state, script failure, and no-fill: verify the app remains usable and no endless retry loop appears.
 
-Browser E2E has not been executed in this documentation-only phase. Do not claim live verification until it has been run on the exact candidate build.
+Browser E2E is implemented with mocked advertising scripts and route interception, but the current no-escalation environment has not produced a fresh passing browser run. No browser result is claimed without actual assertion execution. Run `npm run build && node e2e/scenario-ads.mjs` where Chromium is permitted, and do not claim live verification until it passes on the exact candidate build.

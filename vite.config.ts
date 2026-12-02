@@ -2,10 +2,20 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { validateAdsConfig } from './scripts/verify-ads-config';
 
-export default defineConfig(() => {
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, '.', '');
+  const adsValidation = validateAdsConfig(env, { mode: 'template', rootDir: '.' });
+  for (const warning of adsValidation.warnings) {
+    console.warn(`[ads-config] WARN: ${warning}`);
+  }
+  if (!adsValidation.ok) {
+    const details = adsValidation.errors.map((e) => `  - ${e}`).join('\n');
+    throw new Error(`AdSense build-time config validation failed:\n${details}`);
+  }
   return {
     plugins: [
       react(),

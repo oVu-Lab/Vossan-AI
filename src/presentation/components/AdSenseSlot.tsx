@@ -26,50 +26,89 @@ export const AdSenseSlot: React.FC<{
   const { services } = useApp();
   const { experience, localState, adClassification } = usePremium();
   const insRef = useRef<HTMLModElement | null>(null);
+  const pushedSlotRef = useRef<string | null>(null);
   const [slotState, setSlotState] = useState<AdSlotState>('disabled');
 
   const meta = services.ads.getPlacement(placementId);
   const config = services.adAvailability.getConfig(localState.adConsentGranted);
   const slotId = config.slots[placementId];
+  const classificationStatus = adClassification?.status ?? null;
+  const canRenderAd =
+    services.ads.enabled === true &&
+    experience.shouldShowAds &&
+    localState.adConsentGranted &&
+    Boolean(config.publisherId && slotId) &&
+    classificationStatus !== 'ad_blocked' &&
+    classificationStatus !== 'network_error' &&
+    classificationStatus !== 'script_error';
 
   useEffect(() => {
+    if (!services.ads.enabled) {
+      pushedSlotRef.current = null;
+      setSlotState('disabled');
+      return;
+    }
     if (!experience.shouldShowAds) {
+      pushedSlotRef.current = null;
       setSlotState('disabled');
       return;
     }
     if (!localState.adConsentGranted) {
+      pushedSlotRef.current = null;
       setSlotState('consent_unavailable');
       return;
     }
     if (!config.publisherId || !slotId) {
+      pushedSlotRef.current = null;
       setSlotState('config_missing');
       return;
     }
-    if (adClassification?.status === 'ad_blocked') {
+    if (classificationStatus === 'ad_blocked') {
+      pushedSlotRef.current = null;
       setSlotState('ad_blocked');
       return;
     }
-    if (adClassification?.status === 'network_error') {
+    if (classificationStatus === 'network_error') {
+      pushedSlotRef.current = null;
       setSlotState('network_error');
       return;
     }
-    if (adClassification?.status === 'script_error') {
+    if (classificationStatus === 'script_error') {
+      pushedSlotRef.current = null;
       setSlotState('script_error');
       return;
     }
 
-    setSlotState('loading');
-    try {
-      const adsQueue = ((window as unknown as { adsbygoogle?: unknown[] }).adsbygoogle =
-        (window as unknown as { adsbygoogle?: unknown[] }).adsbygoogle || []);
-      adsQueue.push({});
-    } catch {
-      setSlotState('script_error');
-      return;
-    }
+    setSlotState((current) => (current === 'loaded' || current === 'no_fill' ? current : 'loading'));
+  }, [
+    services.ads.enabled,
+    experience.shouldShowAds,
+    localState.adConsentGranted,
+    config.publisherId,
+    slotId,
+    classificationStatus,
+  ]);
 
+  useEffect(() => {
+    if (!canRenderAd) return;
+    if (slotState !== 'loading' && slotState !== 'loaded') return;
     const el = insRef.current;
     if (!el) return;
+
+    const slotKey = `${config.publisherId ?? ''}:${slotId ?? ''}:${placementId}`;
+    if (pushedSlotRef.current !== slotKey) {
+      try {
+        const adsQueue = ((window as unknown as { adsbygoogle?: unknown[] }).adsbygoogle =
+          (window as unknown as { adsbygoogle?: unknown[] }).adsbygoogle || []);
+        adsQueue.push({});
+        pushedSlotRef.current = slotKey;
+      } catch {
+        pushedSlotRef.current = null;
+        setSlotState('script_error');
+        return;
+      }
+    }
+
     const checkStatus = () => {
       const status = el.getAttribute('data-ad-status');
       if (status === 'filled') setSlotState('loaded');
@@ -79,10 +118,10 @@ export const AdSenseSlot: React.FC<{
     const observer = new MutationObserver(checkStatus);
     observer.observe(el, { attributes: true, attributeFilter: ['data-ad-status'] });
     return () => observer.disconnect();
-  }, [experience.shouldShowAds, config.publisherId, slotId, localState.adConsentGranted, adClassification?.status]);
+  }, [canRenderAd, slotState, config.publisherId, slotId, placementId]);
 
   // Strictly render nothing in Free Mode or paid entitlement mode
-  if (!experience.shouldShowAds) {
+  if (!services.ads.enabled || !experience.shouldShowAds) {
     return null;
   }
 
@@ -96,6 +135,9 @@ export const AdSenseSlot: React.FC<{
       <div className="flex items-center justify-between mb-1.5">
         <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
           Sponsored · Supports Free Premium Preview
+        </span>
+        <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+          {meta.label}
         </span>
       </div>
 

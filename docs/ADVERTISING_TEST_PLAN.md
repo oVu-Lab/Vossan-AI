@@ -1,6 +1,6 @@
 # Advertising Test Plan
 
-> Scope: Free Premium ad enablement verification for the existing implementation. This plan is documentation only; browser E2E has not been executed in this phase.
+> Scope: Free Premium ad enablement verification for the existing implementation. Unit/static coverage exists; a fresh browser E2E pass has not been established in this environment.
 
 ## 1. Automated coverage that exists
 
@@ -28,17 +28,12 @@ These tests are included in `npm test` via `package.json`.
 
 The following are **not currently covered by dedicated automated tests**:
 
-- `isValidPublisherId()` and `isValidSlotId()` as direct exported functions.
-- `readAdSenseEnvConfig()` behavior with real `import.meta.env` values.
-- Duplicate script prevention across route transitions or React remounts.
-- Ad script loading success path.
-- Consent withdrawal after a script has already loaded.
-- Profile switching with an already mounted slot.
+- Profile switching through a real browser session with an already mounted slot.
 - Multi-tab consent changes after reload.
 - Browser network-level proof that Local-First and Paid Premium load no ad resources.
 - Real AdSense fill/no-fill behavior with approved configuration.
 
-No coverage percentage is claimed; no coverage tool was run.
+Direct exported validation helpers, environment parsing, duplicate-script prevention, script loading, and post-load consent revocation now have focused runtime/config tests. No coverage percentage is claimed; no coverage tool was run.
 
 ## 3. Automated verification to run before activation
 
@@ -49,9 +44,10 @@ No coverage percentage is claimed; no coverage tool was run.
 - `npm run worker:bundle:check`
 - `npm run worker:config:check`
 - `node --import tsx scripts/verify-dsm.ts`
+- `npx tsc` is not required as a separate install step; use `npx tsc --noEmit` only if dependencies are already present.
 - `git diff --check`
 
-For a documentation-only phase, record which commands were actually run. Do not mark unexecuted commands as PASS.
+Record which commands were actually run. Do not mark unexecuted commands as PASS. Phase 5.4 executed the focused ads/runtime tests (53 pass), full `npm test` (410 pass), `npx tsc --noEmit`, `npm run lint`, `npm run worker:bundle:check`, `npm run worker:config:check`, `node --import tsx scripts/verify-dsm.ts`, and `git diff --check`; all passed. `npm run build` passed, but `node e2e/scenario-ads.mjs` was blocked at Chromium bootstrap and executed no assertions.
 
 ## 4. Manual browser verification matrix
 
@@ -79,7 +75,7 @@ In browser DevTools Network panel, filter for:
 
 - `adsbygoogle.js`
 - `pagead2.googlesyndication.com`
-- `googleads.g.doubleclick.net` or other AdSense-served ad resources
+- other observed AdSense-served ad resources (do not assume `googleads.g.doubleclick.net`; it is not allowlisted by the current CSP)
 
 Expected for Free Local-First and Paid Premium: **none**.
 
@@ -105,3 +101,9 @@ Do not activate live advertising until all of the following are true:
 - Automated checks pass on the exact candidate build.
 - Browser matrix passes with no resource leakage to Local-First or Paid Premium.
 - A rollback path exists: withdraw user consent immediately; rebuild with blank `VITE_ADSENSE_*`; or set `APP_CONFIG.ads.enabled` to `false` and rebuild.
+
+## 8. Phase 5.4 browser evidence policy
+
+The local E2E harness uses `playwright-core`, a locally installed Chromium, synthetic `https://vossan.test`, route interception, deterministic ad mocks, and real-ad request blocking. It must run with the default Chromium sandbox and no escalated permissions. If Chromium fails at process bootstrap, the result is **BLOCKED**, not PASS. Screenshots/evidence written by a failed or non-executing run must not be treated as verification.
+
+Placement assertions cover `dashboard_footer`, `analytics_sidebar`, `challenges_banner`, `leaderboard_banner`, and `community_feed_banner`; reserved dimensions are 90, 96, 90, 90, and 90 px respectively. Free Local-First and Paid Premium must produce no ad DOM, script, or network request. Free Premium must remain ad-free until explicit consent and valid configuration are established. Consent withdrawal must stop future activity; it cannot recall requests already sent.

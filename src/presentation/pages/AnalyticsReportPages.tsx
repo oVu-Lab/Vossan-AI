@@ -29,8 +29,8 @@ import { AIWeeklyReviewSchema } from '../../domain/schemas';
 import { buildProgressReviewContext } from '../../application/contextBuilders';
 import type { ProgressSnapshot } from '../../domain/types';
 import { useApp } from '../context/AppContext';
+import { AdSenseSlot } from '../components/AdSenseSlot';
 import {
-  AdSlot,
   Button,
   EmptyState,
   ErrorState,
@@ -49,7 +49,7 @@ type RangePreset = '7d' | '30d' | '90d' | 'custom';
 /* Screen 24: Progress Analytics                                              */
 /* -------------------------------------------------------------------------- */
 export const AnalyticsPage: React.FC = () => {
-  const { data, services } = useApp();
+  const { data } = useApp();
   const today = toDateKey();
 
   const [preset, setPreset] = useState<RangePreset>('30d');
@@ -397,10 +397,7 @@ export const AnalyticsPage: React.FC = () => {
         </>
       )}
 
-      <AdSlot
-        placementId="analytics_sidebar"
-        adapter={services.ads}
-      />
+      <AdSenseSlot placementId="analytics_sidebar" />
     </div>
   );
 };

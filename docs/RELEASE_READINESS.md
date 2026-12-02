@@ -19,13 +19,14 @@
 - Express `/api/ai/*` tests run through a test-only in-memory Express HTTP boundary that preserves real routing, middleware, cookies, SSE, and abort behavior while avoiding the sandbox-blocked TCP listener.
 - CSRF/origin, Turnstile presence, rate limits, request schemas, model allowlists, SSRF guards, credentials redaction, and safe audit logging are implemented and covered where testable locally.
 - Architecture checks pass with zero circular dependencies and zero layer violations.
-- AdSense core implementation includes isolated placement contracts, build-time publisher/slot configuration, fail-closed validation, consent-gated script loading, duplicate script prevention, ad-block/failure classification, Free Local-First/Paid Premium isolation, and a source-level disabled flag.
+- AdSense core implementation includes isolated placement contracts, build-time publisher/slot configuration, fail-closed validation, consent-gated script loading, duplicate script prevention, post-load consent-revocation coverage, ad-block/failure classification, Free Local-First/Paid Premium isolation, synchronized least-privilege app CSP sources, and a source-level disabled flag.
 
 ## Unverified runtime behavior
 
 - No live provider calls, production deployment, Preview deployment, remote D1 migration, account operation, real email, payment, or advertising activation was performed.
 - Actual Cloudflare production bindings and deployed runtime state are **NOT VERIFIED**; repository configuration is deployment-ready by local config checks only.
 - Browser E2E cannot launch under current no-escalation sandbox rules (`node e2e/scenario-a-ui.mjs` exits at Chromium launch with `SIGABRT` and `kill EPERM`); existing prior evidence is retained but not treated as a fresh pass.
+- Advertising browser E2E has not produced a fresh passing run under current no-escalation sandbox rules; no five-placement browser assertion is claimed. Static placement review found the expected five IDs and reserved dimensions.
 
 ## Product-tier availability
 
@@ -62,6 +63,19 @@
 - `node --import tsx scripts/verify-dsm.ts` — **PASS**: 135 modules, 743 edges, 0 violations.
 - `node e2e/scenario-a-ui.mjs` — **BLOCKED**: Chromium launch fails under current sandbox (`SIGABRT`/`kill EPERM`); no escalation used. Prior stored evidence passed but is stale relative to current build.
 - `git diff --check` — **PASS**.
+
+## Phase 5.4 verification evidence
+
+- Focused ads runtime/entitlement/config tests — **PASS**: 53 tests, 0 fail.
+- Full `npm test` — **PASS**: 410 tests, 0 fail.
+- `npx tsc --noEmit` — **PASS**.
+- `npm run lint` — **PASS** (`tsc --noEmit`; no separate formatter configured).
+- `npm run worker:bundle:check` — **PASS**.
+- `npm run worker:config:check` — **PASS (DEPLOY-READY)**.
+- `node --import tsx scripts/verify-dsm.ts` — **PASS**: 136 modules, 749 edges, 0 violations.
+- `git diff --check` — **PASS**.
+- `npm run build` — **PASS** during browser E2E preparation.
+- `node e2e/scenario-ads.mjs` — **BLOCKED**: Chromium bootstrap failed with Mach port `bootstrap_check_in ... Permission denied (1100)` and `SIGTRAP`; 0 browser assertions executed. No escalation used.
 
 ## Deployment prerequisites
 
