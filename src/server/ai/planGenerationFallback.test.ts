@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import express from 'express';
 import { createAIApiRouter, type AIGenerateDiagnosticEvent } from '../../../server';
-import { createPlatformEligibilityDeclaration } from '../../domain/eligibility';
+import { createProviderEligibilityDeclaration } from '../../domain/eligibility';
 import { createInMemoryFetch } from './testHttpBoundary';
 import { AIService } from '../../application/aiService';
 import {
@@ -417,13 +417,19 @@ async function createEndToEndHarness(options: {
     fetchImpl: fetchWithCookies,
   });
 
-  // Record platform eligibility on the server session before saving config / running AI calls
+  const geminiDeclaration = createProviderEligibilityDeclaration({
+    providerKey: 'gemini:google',
+    providerHost: 'generativelanguage.googleapis.com',
+    providerMinimumAgeKnown: true,
+    providerMinimumAge: 18,
+    verifiedByVossan: true,
+  });
+
+  // Record the provider-scoped declaration before running Gemini calls.
   await fetchWithCookies(`${baseUrl}/api/ai/eligibility`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1' },
-    body: JSON.stringify({
-      platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
-    }),
+    body: JSON.stringify({ providerDeclaration: geminiDeclaration }),
   });
 
   // Save a session Gemini API key into server RAM vault (never persisted client-side)

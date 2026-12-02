@@ -10,12 +10,6 @@ import type {
   SubscriptionStatus,
 } from '../../domain/premiumContracts';
 import { SYNC_PROTOCOL_LIMITS } from '../../domain/syncContracts';
-import {
-  PLATFORM_ELIGIBILITY_POLICY_VERSION,
-  evaluatePlatformEligibility,
-  sanitizePlatformEligibilityDeclaration,
-  type PlatformEligibilityDeclaration,
-} from '../../domain/eligibility';
 import { constantTimeEqual, generateSessionId, sha256Hex } from '../security/cryptoUtils';
 import { markE2eeDeviceRevoked } from './e2eeService';
 import type { D1DatabaseLike, DurableObjectNamespaceLike, MeridianWorkerEnv } from './types';
@@ -406,10 +400,6 @@ interface UserRow {
   subscription_provider: string | null;
   subscription_external_id: string | null;
   subscription_period_end_iso: string | null;
-  age_confirmed_18_plus?: number | null;
-  age_policy_version?: number | null;
-  age_confirmed_at_ms?: number | null;
-  eligibility_json?: string | null;
   created_at_ms: number;
   updated_at_ms: number;
   deleted_at_ms: number | null;
@@ -433,18 +423,7 @@ export interface ValidatedAuthContext {
   readonly previewModeFreeForAll: boolean;
 }
 
-function parseStoredPlatformEligibility(row: UserRow): PlatformEligibilityDeclaration | null {
-  if (!row.eligibility_json || typeof row.eligibility_json !== 'string') return null;
-  try {
-    const parsed: unknown = JSON.parse(row.eligibility_json);
-    return sanitizePlatformEligibilityDeclaration(parsed);
-  } catch {
-    return null;
-  }
-}
-
 function rowToAuthenticatedAccount(row: UserRow): AuthenticatedAccount {
-  const platformEligibility = parseStoredPlatformEligibility(row);
   return {
     userId: row.user_id,
     accountIdHash: row.account_id_hash,
@@ -461,16 +440,6 @@ function rowToAuthenticatedAccount(row: UserRow): AuthenticatedAccount {
     syncEpoch: row.current_sync_epoch,
     hasPremiumEntitlement: row.has_premium_entitlement === 1,
     subscriptionStatus: row.subscription_status,
-    platformEligibility,
-    ageConfirmed18Plus: row.age_confirmed_18_plus === 1,
-    agePolicyVersion:
-      row.age_policy_version !== null && row.age_policy_version !== undefined
-        ? Number(row.age_policy_version)
-        : null,
-    ageConfirmedAtIso:
-      row.age_confirmed_at_ms !== null && row.age_confirmed_at_ms !== undefined
-        ? new Date(Number(row.age_confirmed_at_ms)).toISOString()
-        : null,
     createdAtIso: new Date(row.created_at_ms).toISOString(),
   };
 }
@@ -556,28 +525,10 @@ export async function registerAccount(params: {
   deviceId?: string;
   deviceLabel?: string;
   platform?: DevicePlatform;
-  platformEligibility?: unknown;
-  ageConsent?: unknown;
   termsAcceptance?: TermsAcceptanceInput | unknown;
   nowMs?: number;
 }): Promise<{ ok: true; user: AuthenticatedAccount; sessionToken: string; deviceId: string } | { ok: false; status: number; code: string; message: string }> {
   const nowMs = params.nowMs ?? Date.now();
-  const sanitizedEligibility = sanitizePlatformEligibilityDeclaration(params.platformEligibility);
-  const eligibilityEval = evaluatePlatformEligibility({
-    declaration: sanitizedEligibility,
-    feature: 'cloud_account',
-  });
-  if (!eligibilityEval.allowed || !sanitizedEligibility) {
-    return {
-      ok: false,
-      status: 403,
-      code: eligibilityEval.primaryErrorCode ?? 'PLATFORM_ELIGIBILITY_REQUIRED',
-      message: eligibilityEval.message,
-    };
-  }
-  const declaredAtMs = Date.parse(sanitizedEligibility.declaredAtIso);
-  const eligibilityJson = JSON.stringify(sanitizedEligibility);
-  const isAdult = sanitizedEligibility.ageBand === '18_plus' ? 1 : 0;
   const email = normalizeEmail(params.email);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 160) {
     return { ok: false, status: 400, code: 'INVALID_INPUT', message: 'Please enter a valid email address.' };
@@ -659,9 +610,8 @@ export async function registerAccount(params: {
           user_id, account_id_hash, email, password_hash, password_salt,
           display_name, handle, public_bio, status, current_sync_epoch,
           has_premium_entitlement, subscription_status,
-          age_confirmed_18_plus, age_policy_version, age_confirmed_at_ms, eligibility_json,
           created_at_ms, updated_at_ms
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, '', 'active', 1, 0, 'preview_free', ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, '', 'active', 1, 0, 'preview_free', ?, ?)`,
       )
       .bind(
         userId,
@@ -671,10 +621,6 @@ export async function registerAccount(params: {
         saltHex,
         displayName,
         handle,
-        isAdult,
-        PLATFORM_ELIGIBILITY_POLICY_VERSION,
-        declaredAtMs,
-        eligibilityJson,
         nowMs,
         nowMs,
       ),
@@ -712,23 +658,6 @@ export async function registerAccount(params: {
          VALUES (?, ?, ?, 'account_registered', ?, ?)`,
       )
       .bind(`evt_${generateSessionId().slice(0, 16)}`, userId, accountIdHash, JSON.stringify({ deviceId, platform }), nowMs),
-    params.db
-      .prepare(
-        `INSERT INTO account_lifecycle_events (id, user_id, account_id_hash, event_type, metadata_json, created_at_ms)
-         VALUES (?, ?, ?, 'platform_eligibility_recorded', ?, ?)`,
-      )
-      .bind(
-        `evt_${generateSessionId().slice(0, 16)}`,
-        userId,
-        accountIdHash,
-        JSON.stringify({
-          declaredJurisdictionCode: sanitizedEligibility.declaredJurisdictionCode,
-          ageBand: sanitizedEligibility.ageBand,
-          policyVersion: sanitizedEligibility.policyVersion,
-          jurisdictionRuleVersion: sanitizedEligibility.jurisdictionRuleVersion,
-        }),
-        nowMs,
-      ),
   ];
 
   if (validatedTermsAcceptance) {
@@ -768,10 +697,6 @@ export async function registerAccount(params: {
       syncEpoch: 1,
       hasPremiumEntitlement: false,
       subscriptionStatus: 'preview_free',
-      platformEligibility: sanitizedEligibility,
-      ageConfirmed18Plus: isAdult === 1,
-      agePolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
-      ageConfirmedAtIso: new Date(declaredAtMs).toISOString(),
       createdAtIso: new Date(nowMs).toISOString(),
     },
     sessionToken,
@@ -786,8 +711,6 @@ export async function loginAccount(params: {
   deviceId?: string;
   deviceLabel?: string;
   platform?: DevicePlatform;
-  platformEligibility?: unknown;
-  ageConsent?: unknown;
   nowMs?: number;
 }): Promise<{ ok: true; user: AuthenticatedAccount; sessionToken: string; deviceId: string } | { ok: false; status: number; code: string; message: string }> {
   const nowMs = params.nowMs ?? Date.now();
@@ -807,30 +730,6 @@ export async function loginAccount(params: {
   const valid = await verifyPassword(params.password, row.password_hash, row.password_salt);
   if (!valid) {
     return { ok: false, status: 401, code: 'INVALID_CREDENTIALS', message: 'Invalid email or password.' };
-  }
-
-  const storedEligibility = parseStoredPlatformEligibility(row);
-  const storedEval = evaluatePlatformEligibility({
-    declaration: storedEligibility,
-    feature: 'cloud_account',
-  });
-
-  let renewedEligibility: PlatformEligibilityDeclaration | null = null;
-  if (!storedEval.allowed) {
-    const candidateEligibility = sanitizePlatformEligibilityDeclaration(params.platformEligibility);
-    const candidateEval = evaluatePlatformEligibility({
-      declaration: candidateEligibility,
-      feature: 'cloud_account',
-    });
-    if (!candidateEval.allowed || !candidateEligibility) {
-      return {
-        ok: false,
-        status: 403,
-        code: candidateEval.primaryErrorCode ?? storedEval.primaryErrorCode ?? 'PLATFORM_ELIGIBILITY_REQUIRED',
-        message: candidateEval.message,
-      };
-    }
-    renewedEligibility = candidateEligibility;
   }
 
   const deviceId =
@@ -854,44 +753,7 @@ export async function loginAccount(params: {
   const sessionToken = generateSessionId();
   const sessionHash = await sha256Hex(sessionToken);
 
-  const renewedJson = renewedEligibility ? JSON.stringify(renewedEligibility) : null;
-  const renewedIsAdult = renewedEligibility?.ageBand === '18_plus' ? 1 : 0;
-  const renewedDeclaredAtMs = renewedEligibility ? Date.parse(renewedEligibility.declaredAtIso) : 0;
-
   const stmts = [
-    ...(renewedEligibility && renewedJson
-      ? [
-          params.db
-            .prepare(
-              `UPDATE users SET eligibility_json = ?, age_confirmed_18_plus = ?, age_policy_version = ?, age_confirmed_at_ms = ?, updated_at_ms = ? WHERE user_id = ?`,
-            )
-            .bind(
-              renewedJson,
-              renewedIsAdult,
-              renewedEligibility.policyVersion,
-              renewedDeclaredAtMs,
-              nowMs,
-              row.user_id,
-            ),
-          params.db
-            .prepare(
-              `INSERT INTO account_lifecycle_events (id, user_id, account_id_hash, event_type, metadata_json, created_at_ms)
-               VALUES (?, ?, ?, 'platform_eligibility_recorded', ?, ?)`,
-            )
-            .bind(
-              `evt_${generateSessionId().slice(0, 16)}`,
-              row.user_id,
-              row.account_id_hash,
-              JSON.stringify({
-                declaredJurisdictionCode: renewedEligibility.declaredJurisdictionCode,
-                ageBand: renewedEligibility.ageBand,
-                policyVersion: renewedEligibility.policyVersion,
-                jurisdictionRuleVersion: renewedEligibility.jurisdictionRuleVersion,
-              }),
-              nowMs,
-            ),
-        ]
-      : []),
     params.db
       .prepare(
         `INSERT INTO devices (device_id, user_id, label, platform, registered_at_ms, last_seen_at_ms)
@@ -909,99 +771,11 @@ export async function loginAccount(params: {
 
   await params.db.batch(stmts);
 
-  const effectiveRow: UserRow =
-    renewedEligibility && renewedJson
-      ? {
-          ...row,
-          eligibility_json: renewedJson,
-          age_confirmed_18_plus: renewedIsAdult,
-          age_policy_version: renewedEligibility.policyVersion,
-          age_confirmed_at_ms: renewedDeclaredAtMs,
-        }
-      : row;
-
   return {
     ok: true,
-    user: rowToAuthenticatedAccount(effectiveRow),
+    user: rowToAuthenticatedAccount(row),
     sessionToken,
     deviceId: effectiveDeviceId,
-  };
-}
-
-export async function recordAccountPlatformEligibility(params: {
-  db: D1DatabaseLike;
-  userId: string;
-  accountIdHash: string;
-  platformEligibility: unknown;
-  nowMs?: number;
-}): Promise<
-  | {
-      ok: true;
-      platformEligibility: PlatformEligibilityDeclaration;
-      status: 'eligible';
-      policyVersion: number;
-    }
-  | { ok: false; status: number; code: string; message: string }
-> {
-  const nowMs = params.nowMs ?? Date.now();
-  const sanitized = sanitizePlatformEligibilityDeclaration(params.platformEligibility);
-  if (!sanitized) {
-    return {
-      ok: false,
-      status: 403,
-      code: 'PLATFORM_ELIGIBILITY_REQUIRED',
-      message: 'A valid jurisdiction and age eligibility declaration for the current policy version is required.',
-    };
-  }
-
-  const evalRes = evaluatePlatformEligibility({
-    declaration: sanitized,
-    feature: 'cloud_account',
-  });
-  const declaredAtMs = Date.parse(sanitized.declaredAtIso);
-  const eligibilityJson = JSON.stringify(sanitized);
-  const isAdult = sanitized.ageBand === '18_plus' ? 1 : 0;
-
-  await params.db.batch([
-    params.db
-      .prepare(
-        `UPDATE users SET eligibility_json = ?, age_confirmed_18_plus = ?, age_policy_version = ?, age_confirmed_at_ms = ?, updated_at_ms = ? WHERE user_id = ?`,
-      )
-      .bind(eligibilityJson, isAdult, sanitized.policyVersion, declaredAtMs, nowMs, params.userId),
-    params.db
-      .prepare(
-        `INSERT INTO account_lifecycle_events (id, user_id, account_id_hash, event_type, metadata_json, created_at_ms)
-         VALUES (?, ?, ?, 'platform_eligibility_recorded', ?, ?)`,
-      )
-      .bind(
-        `evt_${generateSessionId().slice(0, 16)}`,
-        params.userId,
-        params.accountIdHash,
-        JSON.stringify({
-          declaredJurisdictionCode: sanitized.declaredJurisdictionCode,
-          ageBand: sanitized.ageBand,
-          policyVersion: sanitized.policyVersion,
-          jurisdictionRuleVersion: sanitized.jurisdictionRuleVersion,
-          evaluationStatus: evalRes.status,
-        }),
-        nowMs,
-      ),
-  ]);
-
-  if (!evalRes.allowed) {
-    return {
-      ok: false,
-      status: 403,
-      code: evalRes.primaryErrorCode ?? 'PLATFORM_NOT_ELIGIBLE',
-      message: evalRes.message,
-    };
-  }
-
-  return {
-    ok: true,
-    platformEligibility: sanitized,
-    status: 'eligible',
-    policyVersion: sanitized.policyVersion,
   };
 }
 

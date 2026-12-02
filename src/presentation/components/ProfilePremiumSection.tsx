@@ -20,7 +20,6 @@ import { ChamferPanel } from '../design-system/hud';
 import { Button, Dialog, Input, SectionHeader, SegmentedTabs } from '../design-system/primitives';
 import { playInterfaceSound } from '../design-system/sound';
 import {
-  evaluatePlatformEligibility,
   PREMIUM_PURCHASE_CHECKBOX_TEXT,
   PREMIUM_PURCHASE_NOTICE,
 } from '../../domain/eligibility';
@@ -84,10 +83,6 @@ export const ProfilePremiumSection: React.FC = () => {
   const [switchToFreeOpen, setSwitchToFreeOpen] = useState(false);
   const [premiumAgeConfirmed, setPremiumAgeConfirmed] = useState(false);
 
-  const cloudEligibilityEval = evaluatePlatformEligibility({
-    declaration: data?.preferences.platformEligibility ?? null,
-    feature: 'cloud_account',
-  });
   // Password recovery entry point (on Sign In tab)
   const [recoveryMode, setRecoveryMode] = useState(false);
   const [recoveryEmail, setRecoveryEmail] = useState('');
@@ -98,10 +93,6 @@ export const ProfilePremiumSection: React.FC = () => {
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
-    if (!cloudEligibilityEval.allowed || !data?.preferences.platformEligibility) {
-      setFormError(cloudEligibilityEval.message);
-      return;
-    }
     try {
       if (authTab === 'register') {
         if (!registerTermsAccepted) {
@@ -118,7 +109,6 @@ export const ProfilePremiumSection: React.FC = () => {
           password,
           displayName: data?.profile.displayName || 'Explorer',
           handle: handle.trim() || undefined,
-          platformEligibility: data.preferences.platformEligibility,
           termsAcceptance: {
             policyId: 'terms',
             policyVersion: termsPolicy.version,
@@ -129,11 +119,7 @@ export const ProfilePremiumSection: React.FC = () => {
         acceptTerms('account_registration');
         acknowledgePrivacy();
       } else {
-        await loginAccount({
-          email: email.trim(),
-          password,
-          platformEligibility: data.preferences.platformEligibility,
-        });
+        await loginAccount({ email: email.trim(), password });
       }
       setPassword('');
     } catch (err) {
@@ -596,32 +582,6 @@ export const ProfilePremiumSection: React.FC = () => {
                       maxLength={28}
                     />
                   )}
-                  {!cloudEligibilityEval.allowed && (
-                    <div
-                      role="alert"
-                      data-testid="cloud-account-eligibility-restriction"
-                      className="sm:col-span-2 chamfer-xs border border-[var(--state-warning)]/50 bg-[var(--state-warning)]/8 p-3.5 text-xs space-y-1.5"
-                    >
-                      <p className="font-semibold text-[var(--ink-primary)]">
-                        {cloudEligibilityEval.status === 'guardian_consent_required'
-                          ? 'Cloud Accounts Require Verified Parental Consent'
-                          : 'Cloud Accounts Unavailable for Current Eligibility Setting'}
-                      </p>
-                      <p className="text-[var(--ink-secondary)] leading-relaxed">
-                        {cloudEligibilityEval.message}
-                      </p>
-                      <p className="text-[11px] text-[var(--ink-muted)]">
-                        You can continue using Vossan locally on this device or review your region and age setting in{' '}
-                        <Link
-                          to="/settings#privacy-consent"
-                          className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
-                        >
-                          Privacy &amp; Consent Settings
-                        </Link>
-                        .
-                      </p>
-                    </div>
-                  )}
                   {authTab === 'register' && (
                     <label className="sm:col-span-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-3 flex items-start gap-2.5 cursor-pointer">
                       <input
@@ -682,7 +642,6 @@ export const ProfilePremiumSection: React.FC = () => {
                       type="submit"
                       disabled={
                         authLoading ||
-                        !cloudEligibilityEval.allowed ||
                         (authTab === 'register' && !registerTermsAccepted)
                       }
                     >

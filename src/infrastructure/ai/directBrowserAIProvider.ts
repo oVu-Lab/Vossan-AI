@@ -371,8 +371,6 @@ export class DirectBrowserAIProvider implements AIProvider {
       },
       ...(evalDecision
         ? {
-            platformEligibilityStatus: evalDecision.platform.status,
-            platformPolicyVersion: evalDecision.applicablePolicyVersions.platformPolicyVersion,
             providerEligibilityStatus: evalDecision.provider?.status,
             providerPolicyVersion: evalDecision.applicablePolicyVersions.providerPolicyVersion,
           }

@@ -7,14 +7,11 @@ import {
   type CustomDiscoveredModel,
 } from '../../domain/aiContracts';
 import {
-  PLATFORM_ELIGIBILITY_POLICY_VERSION,
   PROVIDER_ELIGIBILITY_POLICY_VERSION,
   evaluateCombinedEligibility,
-  evaluatePlatformEligibility,
-  type CustomProviderEligibilityDeclaration,
-  type PlatformEligibilityDeclaration,
+  type ProviderEligibilityDeclaration,
 } from '../../domain/eligibility';
-import { getThirdPartyProviderKey, type AgePolicyConsentRecord } from '../../domain/permissions';
+import { getThirdPartyProviderKey } from '../../domain/permissions';
 
 /**
  * Server-Side Credential & Provider Session Vault (Server-Only).
@@ -44,9 +41,7 @@ export interface ServerAISessionState {
   customApiKey?: string;
   customModel: string;
   discoveredModels: CustomDiscoveredModel[];
-  platformEligibility?: PlatformEligibilityDeclaration | null;
-  customProviderDeclarations?: Record<string, CustomProviderEligibilityDeclaration>;
-  ageConsent?: AgePolicyConsentRecord | null;
+  providerEligibilityDeclarations?: Record<string, ProviderEligibilityDeclaration>;
   updatedAt: number;
 }
 
@@ -56,9 +51,7 @@ function createEmptySession(): ServerAISessionState {
     customBaseUrl: '',
     customModel: '',
     discoveredModels: [],
-    platformEligibility: null,
-    customProviderDeclarations: {},
-    ageConsent: null,
+    providerEligibilityDeclarations: {},
     updatedAt: Date.now(),
   };
 }
@@ -256,21 +249,16 @@ export class ServerCredentialVault {
     const hasServerDefaultKey = Boolean(getServerDefaultGeminiKey(env));
     const hasUserKey = Boolean(state.geminiApiKey?.trim());
     const hasCustomKey = Boolean(state.customApiKey?.trim());
-    const platformEval = evaluatePlatformEligibility({
-      declaration: state.platformEligibility ?? null,
-      feature: 'ai_server_proxy',
-    });
     const activeProviderKey = getThirdPartyProviderKey({
       provider: state.provider,
       customBaseUrl: state.customBaseUrl,
     });
     const combinedEval = evaluateCombinedEligibility({
-      platformDeclaration: state.platformEligibility ?? null,
       feature: 'ai_server_proxy',
       provider: {
         providerId: state.provider,
         providerKey: activeProviderKey,
-        customProviderDeclaration: state.customProviderDeclarations?.[activeProviderKey] ?? null,
+        declaration: state.providerEligibilityDeclarations?.[activeProviderKey] ?? null,
       },
       options: { operatorApprovedProviders: options?.operatorApprovedProviders },
     });
@@ -289,12 +277,8 @@ export class ServerCredentialVault {
         discoveredModels: state.discoveredModels,
         configured: Boolean(state.customBaseUrl && state.customModel),
       },
-      platformEligibilityStatus: platformEval.status,
-      platformPolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
-      providerEligibilityStatus: combinedEval.provider?.status ?? combinedEval.status,
+      providerEligibilityStatus: combinedEval.provider?.status ?? 'unknown',
       providerPolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
-      ageConsentValid: platformEval.allowed,
-      requiredPolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
     };
   }
 

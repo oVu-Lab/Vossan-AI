@@ -6,11 +6,8 @@ import {
 } from '../../domain/aiContracts';
 import {
   evaluateCombinedEligibility,
-  evaluatePlatformEligibility,
-  isValidCustomProviderEligibilityDeclaration,
-  PLATFORM_ELIGIBILITY_POLICY_VERSION,
   PROVIDER_ELIGIBILITY_POLICY_VERSION,
-  sanitizePlatformEligibilityDeclaration,
+  sanitizeProviderEligibilityDeclaration,
   type CombinedEligibilityDecision,
 } from '../../domain/eligibility';
 import { getThirdPartyProviderKey } from '../../domain/permissions';
@@ -166,10 +163,8 @@ function formatHealthPayload(snap: AIConfigSnapshot) {
         ? 'Google Gemini is ready with automatic model routing.'
         : `Custom provider (${snap.custom.selectedModel}) is ready.`
       : 'Open AI Setup to configure your AI provider.',
-    ageConsentValid: snap.ageConsentValid,
-    requiredPolicyVersion: snap.requiredPolicyVersion ?? PLATFORM_ELIGIBILITY_POLICY_VERSION,
-    platformEligibilityStatus: snap.platformEligibilityStatus,
     providerEligibilityStatus: snap.providerEligibilityStatus,
+    providerPolicyVersion: snap.providerPolicyVersion,
   };
 }
 
@@ -343,7 +338,6 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
       const knownRoute =
         (pathname === '/api/ai/health' && method === 'GET') ||
         (pathname === '/api/ai/eligibility' && method === 'POST') ||
-        (pathname === '/api/ai/age-consent' && method === 'POST') ||
         (pathname === '/api/ai/config' && (method === 'GET' || method === 'POST')) ||
         (pathname === '/api/ai/config/key' && method === 'DELETE') ||
         (pathname === '/api/ai/session/revoke' && method === 'POST') ||
@@ -539,8 +533,6 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
           isFallbackRetry: Boolean(bodyObj.routedViaFallback),
           isCalibrationTurn:
             pathname === '/api/ai/chat/stream' && bodyObj.capabilityId === 'onboarding_calibration_chat',
-          isAgeConsentRoute:
-            (pathname === '/api/ai/age-consent' || pathname === '/api/ai/eligibility') && method === 'POST',
           isEligibilityExemptRoute:
             (pathname === '/api/ai/config/key' && method === 'DELETE') ||
             (pathname === '/api/ai/session/revoke' && method === 'POST'),
@@ -647,12 +639,11 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
           customBaseUrl: effectiveBaseUrl,
         });
         return evaluateCombinedEligibility({
-          platformDeclaration: creds.platformEligibility ?? null,
           feature: 'ai_server_proxy',
           provider: {
             providerId: provider,
             providerKey,
-            customProviderDeclaration: creds.customProviderDeclarations?.[providerKey] ?? null,
+            declaration: creds.providerEligibilityDeclarations?.[providerKey] ?? null,
           },
           options: { operatorApprovedProviders },
         });
@@ -662,7 +653,7 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
         respondJson(
           403,
           {
-            code: decision.primaryErrorCode ?? 'PLATFORM_ELIGIBILITY_REQUIRED',
+            code: decision.primaryErrorCode ?? 'PROVIDER_POLICY_UNKNOWN',
             status: decision.status,
             reasonCodes: decision.reasonCodes,
             applicablePolicyVersions: decision.applicablePolicyVersions,
@@ -679,51 +670,34 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
         );
 
       try {
-        // POST /api/ai/eligibility — server-validated platform & custom provider eligibility declaration
+        // POST /api/ai/eligibility — provider-scoped declaration only
         if (pathname === '/api/ai/eligibility' && method === 'POST') {
-          // Never trust any client-supplied `eligible` boolean flag; strictly validate declarations.
-          const rawPlatform = bodyObj.platformEligibility;
-          const rawCustom = bodyObj.customProviderDeclaration;
-          if (rawPlatform === undefined && rawCustom === undefined) {
+          const rawDeclaration =
+            bodyObj.providerDeclaration !== undefined
+              ? bodyObj.providerDeclaration
+              : bodyObj.customProviderDeclaration;
+          if (rawDeclaration === undefined) {
             return respondJson(
               400,
               {
-                code: 'PLATFORM_ELIGIBILITY_REQUIRED',
-                message: 'Provide a valid jurisdiction and age eligibility declaration.',
-                requiredPolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
+                code: 'PROVIDER_POLICY_UNKNOWN',
+                message: 'Provide a valid provider eligibility declaration.',
+                requiredPolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
                 retryable: false,
                 requestId,
               },
               setCookieHeaders,
-              { securityAction: 'rejected', errorCategory: 'platform_eligibility_required' },
+              { securityAction: 'rejected', errorCategory: 'provider_policy_unknown' },
             );
           }
 
-          let sanitizedPlatform = undefined;
-          if (rawPlatform !== undefined) {
-            sanitizedPlatform = sanitizePlatformEligibilityDeclaration(rawPlatform);
-            if (!sanitizedPlatform) {
-              return respondJson(
-                403,
-                {
-                  code: 'PLATFORM_ELIGIBILITY_REQUIRED',
-                  message: 'A valid, current-version jurisdiction and age eligibility declaration is required.',
-                  requiredPolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
-                  retryable: false,
-                  requestId,
-                },
-                setCookieHeaders,
-                { securityAction: 'rejected', errorCategory: 'platform_eligibility_required' },
-              );
-            }
-          }
-
-          if (rawCustom !== undefined && !isValidCustomProviderEligibilityDeclaration(rawCustom)) {
+          const sanitizedDeclaration = sanitizeProviderEligibilityDeclaration(rawDeclaration);
+          if (!sanitizedDeclaration) {
             return respondJson(
-              403,
+              400,
               {
                 code: 'PROVIDER_POLICY_UNKNOWN',
-                message: 'Custom provider eligibility declaration is incomplete or outdated.',
+                message: 'Provider eligibility declaration is incomplete or outdated.',
                 requiredPolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
                 retryable: false,
                 requestId,
@@ -735,49 +709,21 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
 
           const { data } = await sessionDoFetch<{
             snapshot: AIConfigSnapshot;
-            platformEligibility: unknown;
-            platformStatus: string;
-            platformAllowed: boolean;
           }>(sessionStub, sessionHash, '/session/eligibility', 'POST', {
-            ...(sanitizedPlatform ? { platformEligibility: sanitizedPlatform } : {}),
-            ...(rawCustom !== undefined ? { customProviderDeclaration: rawCustom } : {}),
-          });
-
-          const platformEval = evaluatePlatformEligibility({
-            declaration: sanitizedPlatform ?? (data.platformEligibility as never) ?? null,
-            feature: 'ai_server_proxy',
+            providerDeclaration: sanitizedDeclaration,
           });
 
           return respondJson(
             200,
             {
               ok: true,
-              status: platformEval.status,
-              allowed: platformEval.allowed,
-              reasonCodes: platformEval.reasonCodes,
-              platformPolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
+              providerEligibilityStatus: data.snapshot.providerEligibilityStatus,
+              providerAllowed: data.snapshot.providerEligibilityStatus === 'eligible',
               providerPolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
               snapshot: data.snapshot,
             },
             setCookieHeaders,
             { rateLimitDecision: 'allowed', securityAction: begin.securityAction },
-          );
-        }
-
-        // POST /api/ai/age-consent — legacy 18+-only endpoint does not satisfy jurisdiction eligibility
-        if (pathname === '/api/ai/age-consent' && method === 'POST') {
-          return respondJson(
-            403,
-            {
-              code: 'PLATFORM_ELIGIBILITY_REQUIRED',
-              message:
-                'Jurisdiction-aware platform eligibility is now required. Submit your declared country/region and age eligibility band to /api/ai/eligibility.',
-              requiredPolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
-              retryable: false,
-              requestId,
-            },
-            setCookieHeaders,
-            { securityAction: 'rejected', errorCategory: 'platform_eligibility_required' },
           );
         }
 

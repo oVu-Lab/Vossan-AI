@@ -29,17 +29,6 @@ import {
 } from '../components/CalibrationConversationView';
 import type { CalibrationProcessingIntent } from '../components/calibrationProcessingState';
 import { CalibrationReviewView } from '../components/CalibrationReviewView';
-import {
-  PlatformEligibilityGate,
-  PlatformEligibilitySelector,
-} from '../components/AgeConfirmationGate';
-import {
-  createPlatformEligibilityDeclaration,
-  evaluateLegacyAgeConsentMigration,
-  evaluatePlatformEligibility,
-  getAgeBandOptionsForJurisdiction,
-  type AgeEligibilityBand,
-} from '../../domain/eligibility';
 import { CalibrationWorkspaceAnimation } from '../components/CalibrationWorkspaceAnimation';
 import { LegalFooter } from '../components/LegalFooter';
 import { useApp } from '../context/AppContext';
@@ -61,69 +50,6 @@ export const WelcomePage: React.FC = () => {
   const termsPolicy = getLegalPolicyById('terms');
   const canProceed = !termsEvaluation.requiresAcceptance || termsChecked;
 
-  const existingDeclaration = data?.preferences.platformEligibility ?? null;
-  const legacyMigration = evaluateLegacyAgeConsentMigration(existingDeclaration, data?.preferences.ageConsent);
-
-  const [jurisdictionCode, setJurisdictionCode] = useState<string>(
-    existingDeclaration?.declaredJurisdictionCode ?? '',
-  );
-  const [ageBand, setAgeBand] = useState<AgeEligibilityBand | ''>(() => {
-    if (existingDeclaration?.ageBand) return existingDeclaration.ageBand;
-    if (legacyMigration.needsJurisdictionConfirmation) return '18_plus';
-    return '';
-  });
-  const [eligibilityError, setEligibilityError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (existingDeclaration) {
-      setJurisdictionCode(existingDeclaration.declaredJurisdictionCode);
-      setAgeBand(existingDeclaration.ageBand);
-    }
-  }, [existingDeclaration]);
-
-  const eligibilityReady = Boolean(jurisdictionCode && ageBand);
-
-  const handleJurisdictionChange = (nextCode: string) => {
-    setJurisdictionCode(nextCode);
-    setEligibilityError(null);
-    if (nextCode) {
-      const validBands = getAgeBandOptionsForJurisdiction(nextCode).map((o) => o.band);
-      if (ageBand && !validBands.includes(ageBand)) {
-        setAgeBand('');
-      }
-    }
-  };
-
-  const ensureEligibilityRecorded = async (): Promise<boolean> => {
-    if (!jurisdictionCode) {
-      setEligibilityError('Select your country or region before continuing.');
-      return false;
-    }
-    if (!ageBand) {
-      setEligibilityError('Select your age range before continuing.');
-      return false;
-    }
-    setEligibilityError(null);
-    const unchanged =
-      existingDeclaration &&
-      existingDeclaration.declaredJurisdictionCode === jurisdictionCode &&
-      existingDeclaration.ageBand === ageBand &&
-      evaluatePlatformEligibility({ declaration: existingDeclaration, feature: 'local_workspace' }).allowed;
-
-    if (!unchanged) {
-      const declaration = createPlatformEligibilityDeclaration({
-        jurisdictionCode,
-        ageBand,
-      });
-      const history = [...(data?.preferences.eligibilityHistory ?? []), declaration].slice(-12);
-      await updatePreferences({
-        platformEligibility: declaration,
-        eligibilityHistory: history,
-      });
-    }
-    return true;
-  };
-
   const hasInProgressCalibration = Boolean(
     data?.calibrationSession &&
       data.calibrationSession.stage !== 'complete' &&
@@ -139,14 +65,12 @@ export const WelcomePage: React.FC = () => {
 
   const handleStartCalibration = async () => {
     if (!canProceed) return;
-    if (!(await ensureEligibilityRecorded())) return;
     recordFirstUseLegalAcceptance();
     navigate('/onboarding');
   };
 
   const handleSkipToDashboard = async () => {
     if (!canProceed) return;
-    if (!(await ensureEligibilityRecorded())) return;
     recordFirstUseLegalAcceptance();
     await updateProfile({ onboardingCompleted: true });
     navigate('/');
@@ -186,7 +110,7 @@ export const WelcomePage: React.FC = () => {
           >
             Policies
           </Link>
-          <Button size="sm" onClick={() => void handleStartCalibration()} disabled={!canProceed || !eligibilityReady}>
+          <Button size="sm" onClick={() => void handleStartCalibration()} disabled={!canProceed}>
             {hasInProgressCalibration ? 'Resume Calibration' : 'Begin Setup'}
           </Button>
         </div>
@@ -208,19 +132,9 @@ export const WelcomePage: React.FC = () => {
             optional AI features use your own provider credentials or supported server configurations — Vossan is not an
             AI model provider and is not affiliated with Google or Gemini.
           </p>
-          <div className="pt-1 max-w-xl">
-            <PlatformEligibilitySelector
-              compact
-              jurisdictionCode={jurisdictionCode}
-              ageBand={ageBand}
-              onJurisdictionChange={handleJurisdictionChange}
-              onAgeBandChange={(next) => {
-                setAgeBand(next);
-                setEligibilityError(null);
-              }}
-              error={eligibilityError}
-              legacyAdultHint={legacyMigration.needsJurisdictionConfirmation}
-            />
+          <div className="pt-1 max-w-xl chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-4 py-3 text-xs text-[var(--ink-secondary)] leading-relaxed">
+            No country or age declaration is required to use Vossan locally. Individual AI providers apply their own
+            eligibility rules only when you choose to connect or use them.
           </div>
 
           {!termsEvaluation.requiresAcceptance ? (
@@ -270,7 +184,7 @@ export const WelcomePage: React.FC = () => {
             <Button
               size="lg"
               onClick={() => void handleStartCalibration()}
-              disabled={!canProceed || !eligibilityReady}
+              disabled={!canProceed}
               data-testid="welcome-start-calibration"
             >
               <Sparkles className="w-4 h-4" />
@@ -281,7 +195,7 @@ export const WelcomePage: React.FC = () => {
               variant="secondary"
               size="lg"
               onClick={() => void handleSkipToDashboard()}
-              disabled={!canProceed || !eligibilityReady}
+              disabled={!canProceed}
               data-testid="welcome-skip-dashboard"
             >
               {data?.profile.onboardingCompleted ? 'Return to Dashboard' : 'Enter Dashboard Directly'}
@@ -1147,20 +1061,6 @@ export const OnboardingPage: React.FC = () => {
       setCreatingWorkspace(false);
     }
   };
-
-  const onboardingLocalEval = evaluatePlatformEligibility({
-    declaration: data?.preferences.platformEligibility,
-    feature: 'local_workspace',
-  });
-  if (data && !onboardingLocalEval.allowed) {
-    return (
-      <PlatformEligibilityGate
-        existingDeclaration={data.preferences.platformEligibility}
-        existingPolicyVersion={data.preferences.platformEligibility?.policyVersion ?? data.preferences.ageConsent?.policyVersion}
-        legacyAgeConsent={data.preferences.ageConsent}
-      />
-    );
-  }
 
   const isWideStage =
     session.stage === 'connect_ai' || session.stage === 'conversation' || session.stage === 'review';

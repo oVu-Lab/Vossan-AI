@@ -11,11 +11,12 @@ import {
   type ProviderIdentityInput,
 } from '../../domain/permissions';
 import { AIFoodRecognitionSchema } from '../../domain/schemas';
-import type { MealCategory } from '../../domain/types';
+import type { MealCategory, MealEntry } from '../../domain/types';
 import { useApp } from '../context/AppContext';
 import { ThirdPartyAIDisclosureDialog } from '../components/JustInTimeConsent';
 import {
   Button,
+  ConfirmDialog,
   Dialog,
   EmptyState,
   ErrorState,
@@ -31,7 +32,7 @@ import { ChamferPanel, TelemetryMetric } from '../design-system/hud';
 /* Screen 15: Nutrition & Food Journal                                        */
 /* -------------------------------------------------------------------------- */
 export const NutritionJournalPage: React.FC = () => {
-  const { data, saveMeal, deleteMeal } = useApp();
+  const { data, saveMeal, deleteMeal, pushToast } = useApp();
   const navigate = useNavigate();
   const [modalOpen, setModalOpen] = useState(false);
 
@@ -41,6 +42,8 @@ export const NutritionJournalPage: React.FC = () => {
   const [description, setDescription] = useState('');
   const [ingredientsText, setIngredientsText] = useState('');
   const [notes, setNotes] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [confirmDeleteMeal, setConfirmDeleteMeal] = useState<MealEntry | null>(null);
 
   const summary = useMemo(() => {
     if (!data) return null;
@@ -59,26 +62,37 @@ export const NutritionJournalPage: React.FC = () => {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
-    await saveMeal({
-      id: `meal-${Date.now()}`,
-      date: toDateKey(),
-      time,
-      category,
-      name: name.trim(),
-      description: description.trim(),
-      ingredients: ingredientsText
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
-      nutritionSummary: 'Recorded manually for balanced food awareness.',
-      notes: notes.trim(),
-      createdAt: new Date().toISOString(),
-    });
-    setModalOpen(false);
-    setName('');
-    setDescription('');
-    setIngredientsText('');
-    setNotes('');
+    setSaving(true);
+    try {
+      await saveMeal({
+        id: `meal-${Date.now()}`,
+        date: toDateKey(),
+        time,
+        category,
+        name: name.trim(),
+        description: description.trim(),
+        ingredients: ingredientsText
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        nutritionSummary: 'Recorded manually for balanced food awareness.',
+        notes: notes.trim(),
+        createdAt: new Date().toISOString(),
+      });
+      setModalOpen(false);
+      setName('');
+      setDescription('');
+      setIngredientsText('');
+      setNotes('');
+    } catch (err) {
+      pushToast({
+        title: 'Could not save meal',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -144,7 +158,7 @@ export const NutritionJournalPage: React.FC = () => {
                 </div>
                 <button
                   type="button"
-                  onClick={() => deleteMeal(m.id)}
+                  onClick={() => setConfirmDeleteMeal(m)}
                   aria-label={`Delete meal ${m.name}`}
                   className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer shrink-0"
                 >
@@ -155,6 +169,19 @@ export const NutritionJournalPage: React.FC = () => {
           </ul>
         )}
       </ChamferPanel>
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteMeal)}
+        title="Delete this meal entry?"
+        description={`"${confirmDeleteMeal?.name ?? ''}" will be permanently removed from this device. This cannot be undone.`}
+        confirmLabel="Delete meal"
+        onConfirm={() => {
+          const meal = confirmDeleteMeal;
+          setConfirmDeleteMeal(null);
+          if (meal) void deleteMeal(meal.id, true);
+        }}
+        onCancel={() => setConfirmDeleteMeal(null)}
+      />
 
       <Dialog open={modalOpen} onClose={() => setModalOpen(false)} title="Record Meal">
         <form onSubmit={handleSave} className="space-y-4">
@@ -177,8 +204,8 @@ export const NutritionJournalPage: React.FC = () => {
           <TextArea label="Description" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
           <TextArea label="How did you feel afterward?" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setModalOpen(false)}>Cancel</Button>
-            <Button type="submit">Save Meal</Button>
+            <Button variant="ghost" onClick={() => setModalOpen(false)} disabled={saving}>Cancel</Button>
+            <Button type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save Meal'}</Button>
           </div>
         </form>
       </Dialog>

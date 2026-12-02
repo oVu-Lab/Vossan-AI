@@ -110,7 +110,7 @@ describe('LocalLegalConsentStore — persistence & fail-closed sanitization', ()
       const evalB = serviceB.evaluateTerms();
       assert.equal(evalB.status, 'accepted');
       assert.equal(evalB.requiresAcceptance, false);
-      assert.equal(evalB.latestRecord?.policyVersion, '2.0.0');
+      assert.equal(evalB.latestRecord?.policyVersion, '3.0.0');
       assert.equal(evalB.latestRecord?.acceptedAtIso, '2026-12-01T14:00:00.000Z');
     } finally {
       storeB.dispose();

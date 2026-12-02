@@ -33,7 +33,7 @@ import type {
 import { useApp } from '../context/AppContext';
 import { CoachActionProposalsPanel } from '../components/CoachActionProposalsPanel';
 import { ThirdPartyAIDisclosureDialog } from '../components/JustInTimeConsent';
-import { Button, EmptyState, ErrorState, MarkdownView, PageHeader } from '../design-system/primitives';
+import { Button, ConfirmDialog, EmptyState, ErrorState, MarkdownView, PageHeader } from '../design-system/primitives';
 import { ChamferPanel, SegmentedGauge } from '../design-system/hud';
 import { MOTION_TRANSITIONS, useReducedMotionSafe } from '../design-system/motion';
 import { playInterfaceSound } from '../design-system/sound';
@@ -148,6 +148,7 @@ export const AICoachPage: React.FC = () => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
+  const [confirmDeleteConv, setConfirmDeleteConv] = useState<AIConversation | null>(null);
   const [lastRoutedModel, setLastRoutedModel] = useState<string | null>(null);
   const [lastRouting, setLastRouting] = useState<AICoachRoutingSummary | null>(null);
   const [contextLensOpen, setContextLensOpen] = useState(false);
@@ -651,7 +652,7 @@ export const AICoachPage: React.FC = () => {
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleDeleteConv(conv.id)}
+                            onClick={() => setConfirmDeleteConv(conv)}
                             aria-label={`Delete ${conv.title}`}
                             className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
                           >
@@ -994,6 +995,19 @@ export const AICoachPage: React.FC = () => {
           setPendingTurn(null);
         }}
         onConfirm={handleConfirmDisclosure}
+      />
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteConv)}
+        title="Delete this conversation?"
+        description={`"${confirmDeleteConv?.title ?? 'Conversation'}" and its full coach history will be permanently removed from this device. This cannot be undone.`}
+        confirmLabel="Delete conversation"
+        onConfirm={() => {
+          const conv = confirmDeleteConv;
+          setConfirmDeleteConv(null);
+          if (conv) void handleDeleteConv(conv.id);
+        }}
+        onCancel={() => setConfirmDeleteConv(null)}
       />
     </div>
   );

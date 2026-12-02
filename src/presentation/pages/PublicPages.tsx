@@ -220,8 +220,8 @@ export const AboutPage: React.FC = () => {
               endpoint) or a supported server-side configuration where available.
             </p>
             <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-              Before any request leaves your browser to an external AI provider, Vossan checks platform eligibility,
-              provider-specific eligibility rules, and your explicit third-party data-sharing approval.
+              Before any request leaves your browser to an external AI provider, Vossan checks the selected
+              provider&apos;s eligibility rules and your explicit third-party data-sharing approval.
             </p>
           </ChamferPanel>
 
@@ -335,7 +335,7 @@ const CONTACT_TOPICS = [
   },
   {
     title: 'Privacy & Data Requests',
-    description: 'Questions about data flows, browser storage, age eligibility rules, or privacy rights requests.',
+    description: 'Questions about data flows, browser storage, provider eligibility notices, or privacy rights requests.',
     subject: 'Vossan Privacy Request',
     icon: Shield,
   },

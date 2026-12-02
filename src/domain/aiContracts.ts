@@ -42,10 +42,6 @@ export interface AIConfigSnapshot {
     discoveredModels: CustomDiscoveredModel[];
     configured: boolean;
   };
-  ageConsentValid?: boolean;
-  requiredPolicyVersion?: number;
-  platformEligibilityStatus?: import('./eligibility').EligibilityStatus;
-  platformPolicyVersion?: number;
   providerEligibilityStatus?: import('./eligibility').EligibilityStatus;
   providerPolicyVersion?: number;
 }
@@ -214,9 +210,6 @@ export interface AIHealthStatus {
   model?: string;
   latencyMs?: number;
   message: string;
-  ageConsentValid?: boolean;
-  requiredPolicyVersion?: number;
-  platformEligibilityStatus?: import('./eligibility').EligibilityStatus;
   providerEligibilityStatus?: import('./eligibility').EligibilityStatus;
 }
 
@@ -499,10 +492,6 @@ export type AIErrorCode =
   | 'OFFLINE'
   | 'UNCONFIGURED'
   | 'AUTH_ERROR'
-  | 'AGE_CONFIRMATION_REQUIRED'
-  | 'PLATFORM_ELIGIBILITY_REQUIRED'
-  | 'PLATFORM_NOT_ELIGIBLE'
-  | 'GUARDIAN_CONSENT_REQUIRED'
   | 'PROVIDER_AGE_RESTRICTED'
   | 'PROVIDER_REGION_RESTRICTED'
   | 'PROVIDER_POLICY_UNKNOWN'

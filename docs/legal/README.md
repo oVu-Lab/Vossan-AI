@@ -13,6 +13,7 @@
 - [International Data Transfers](./INTERNATIONAL_DATA_TRANSFERS.md)
 - [AI Data Flow & Disclosure](./AI_DATA_FLOW.md)
 - [Legal Applicability Assessment](./LEGAL_APPLICABILITY.md)
+- [Eligibility & AI Provider Policy](./ELIGIBILITY_AND_PROVIDER_POLICY.md)
 
 ## Confirmed contact & unresolved operator items
 

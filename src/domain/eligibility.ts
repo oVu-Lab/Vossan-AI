@@ -1,32 +1,25 @@
 /**
- * Platform & Provider Eligibility Engine (L0 Domain — Pure TypeScript).
+ * AI Provider & Premium Purchase Eligibility Engine (L0 Domain — Pure TypeScript).
  *
  * Architectural separation:
- * 1. Platform Eligibility Layer: Jurisdiction-aware, data-minimizing eligibility
- *    evaluation based on user-declared country/region, age eligibility band,
- *    applicable statutory thresholds, guardian-consent availability, and target feature.
- * 2. Provider Eligibility Layer: Independent AI provider policy evaluation covering
- *    provider minimum age, region rules, client-application restrictions, verification
- *    status, and user-declared custom provider terms.
+ * 1. Provider Eligibility Layer: Independent third-party AI provider policy evaluation.
+ *    Eligibility is evaluated only when a user connects to or uses a specific provider.
+ * 2. Premium Purchase Layer: A versioned age-of-majority self-declaration requested only
+ *    when the user initiates a Premium purchase.
  *
  * Security & Honesty Invariants:
  * - ZERO React, Dexie, network, IP geolocation, or browser storage dependencies.
- * - Never collects full dates of birth.
- * - Never treats an unverified checkbox as Verifiable Parental Consent (VPC).
- * - Never interprets unknown jurisdictions or unknown provider policies as permission.
- * - Never claims Vossan verifies a user's age, Google account age, or custom provider terms.
+ * - Never collects full dates of birth or a global country/age declaration.
+ * - Never infers legal jurisdiction from IP geolocation.
+ * - Never treats a self-declaration as verified age assurance.
+ * - Never interprets unknown or unverified provider policies as permission.
+ * - Never imposes one provider's age restriction on another provider or on Vossan itself.
  */
 
-export const PLATFORM_ELIGIBILITY_POLICY_VERSION = 2 as const;
 export const PROVIDER_ELIGIBILITY_POLICY_VERSION = 2 as const;
 export const PREMIUM_PURCHASE_POLICY_VERSION = 1 as const;
 
-export type EligibilityStatus =
-  | 'eligible'
-  | 'guardian_consent_required'
-  | 'restricted'
-  | 'unknown'
-  | 'not_eligible';
+export type EligibilityStatus = 'eligible' | 'restricted' | 'unknown' | 'not_eligible';
 
 export type PolicyVerificationStatus =
   | 'verified'
@@ -35,27 +28,9 @@ export type PolicyVerificationStatus =
   | 'requires_operator_review';
 
 /**
- * Data-minimizing age eligibility bands (no date of birth collected).
- * Bands map cleanly to statutory digital consent ages (13, 14, 15, 16, 18)
- * without asking for birthdates.
+ * Feature identifiers retained for provider-evaluation call sites.
+ * Only the AI feature identifiers are evaluated by this module.
  */
-export type AgeEligibilityBand =
-  | 'under_13'
-  | '13_to_15'
-  | '14_to_15'
-  | '15_to_17'
-  | '16_to_17'
-  | '18_plus';
-
-export const AGE_ELIGIBILITY_BANDS: readonly AgeEligibilityBand[] = [
-  'under_13',
-  '13_to_15',
-  '14_to_15',
-  '15_to_17',
-  '16_to_17',
-  '18_plus',
-];
-
 export type PlatformFeatureId =
   | 'local_workspace'
   | 'cloud_account'
@@ -67,9 +42,6 @@ export type PlatformFeatureId =
   | 'ai_server_proxy';
 
 export type EligibilityErrorCode =
-  | 'PLATFORM_ELIGIBILITY_REQUIRED'
-  | 'PLATFORM_NOT_ELIGIBLE'
-  | 'GUARDIAN_CONSENT_REQUIRED'
   | 'PROVIDER_AGE_RESTRICTED'
   | 'PROVIDER_REGION_RESTRICTED'
   | 'PROVIDER_POLICY_UNKNOWN'
@@ -80,30 +52,6 @@ export interface OfficialLegalSourceReference {
   readonly title: string;
   readonly citation: string;
   readonly url: string;
-}
-
-export interface JurisdictionEligibilityRule {
-  readonly jurisdictionCode: string;
-  readonly countryCode: string;
-  readonly regionCode: string | null;
-  readonly displayName: string;
-  /** Applicable digital consent age threshold in years, or null if unestablished/unknown */
-  readonly minimumAge: number | null;
-  readonly eligibilityRuleSummary: string;
-  readonly guardianConsentRequiredBelowMinimumAge: boolean;
-  /** Honest status: Vossan currently has NO verifiable parental consent workflow */
-  readonly verifiedGuardianConsentWorkflowAvailable: false;
-  /** True when additional minor protections apply between minimumAge and 18 */
-  readonly heightenedMinorSafeguardsBelow18: boolean;
-  /** Feature restrictions applied when user is below minimumAge (without VPC) or under review */
-  readonly restrictedFeaturesBelowMinimumAge: readonly PlatformFeatureId[];
-  /** Feature restrictions applied to minors aged >= minimumAge and < 18 when heightened rules apply */
-  readonly restrictedFeaturesForEligibleMinors: readonly PlatformFeatureId[];
-  readonly officialLegalSources: readonly OfficialLegalSourceReference[];
-  readonly ruleVersion: number;
-  readonly lastReviewedAt: string;
-  readonly verificationStatus: PolicyVerificationStatus;
-  readonly reviewNotes: string;
 }
 
 export interface ProviderEligibilityRule {
@@ -127,31 +75,13 @@ export interface ProviderEligibilityRule {
 }
 
 /**
- * Data-minimizing declaration stored locally (and optionally synced for cloud accounts).
- * Strictly distinguishes user-declared jurisdiction from any inferred/technical location.
+ * Provider-scoped self-declaration. Stored locally and optionally synchronized to the
+ * active server session only when the user connects to or uses that provider.
+ *
+ * For Gemini the provider's verified 18+ rule is recorded in the declaration; for a
+ * custom OpenAI-compatible provider the user records the provider's own terms.
  */
-export interface PlatformEligibilityDeclaration {
-  readonly declaredJurisdictionCode: string;
-  readonly declaredCountryCode: string;
-  readonly declaredRegionCode: string | null;
-  /** Always 'user_declared' — never silently inferred from IP geolocation */
-  readonly jurisdictionSource: 'user_declared';
-  readonly ageBand: AgeEligibilityBand;
-  readonly declarationConfirmed: true;
-  readonly policyVersion: number;
-  readonly jurisdictionRuleVersion: number;
-  readonly declaredAtIso: string;
-  /** Honest marker: self-declaration is not verified age assurance */
-  readonly assuranceLevel: 'self_declared';
-  /** Honest marker: never true unless a verified VPC workflow exists */
-  readonly verifiedGuardianConsent: false;
-}
-
-/**
- * Local provider eligibility declaration for user-configured custom OpenAI-compatible providers.
- * Stored locally and scoped by normalized provider key (`custom:<host>`).
- */
-export interface CustomProviderEligibilityDeclaration {
+export interface ProviderEligibilityDeclaration {
   readonly providerKey: string;
   readonly providerHost: string;
   readonly providerLabel?: string;
@@ -159,44 +89,14 @@ export interface CustomProviderEligibilityDeclaration {
   readonly reviewedOfficialTerms: true;
   /** Whether the user knows the provider's minimum age requirement */
   readonly providerMinimumAgeKnown: boolean;
-  /** Declared minimum age (e.g. 13, 16, 18) or null if provider specifies no age floor / unknown */
+  /** Declared provider minimum age (e.g. 13, 16, 18) or null if none stated */
   readonly providerMinimumAge: number | null;
   readonly userRegionRestrictedByProvider: boolean;
   readonly declaredMeetsProviderRequirements: true;
   readonly policyVersion: number;
   readonly declaredAtIso: string;
-  /** Honest invariant: Vossan does not independently verify custom provider policies */
-  readonly verifiedByVossan: false;
-}
-
-export interface LegacyAgeConsentInput {
-  readonly confirmed18Plus?: unknown;
-  readonly policyVersion?: unknown;
-  readonly acceptedAt?: unknown;
-}
-
-export interface LegacyAgeMigrationStatus {
-  readonly hasLegacyAdultConsent: boolean;
-  readonly needsJurisdictionConfirmation: boolean;
-  readonly legacyAcceptedAtIso: string | null;
-  readonly legacyPolicyVersion: number | null;
-}
-
-export interface PlatformEligibilityEvaluation {
-  readonly layer: 'platform';
-  readonly status: EligibilityStatus;
-  readonly allowed: boolean;
-  readonly feature: PlatformFeatureId;
-  readonly jurisdictionRule: JurisdictionEligibilityRule | null;
-  readonly declaredJurisdictionCode: string | null;
-  readonly declaredAgeBand: AgeEligibilityBand | null;
-  readonly reasonCodes: readonly EligibilityErrorCode[];
-  readonly primaryErrorCode: EligibilityErrorCode | null;
-  readonly restrictedCapabilities: readonly PlatformFeatureId[];
-  readonly localOnlyFallbackPermitted: boolean;
-  readonly requiresRenewal: boolean;
-  readonly applicablePolicyVersion: number;
-  readonly message: string;
+  /** Honest marker: true only when Vossan has verified the provider's published rules */
+  readonly verifiedByVossan: boolean;
 }
 
 export interface ProviderEligibilityEvaluation {
@@ -219,15 +119,11 @@ export interface CombinedEligibilityDecision {
   readonly status: EligibilityStatus;
   readonly allowed: boolean;
   readonly feature: PlatformFeatureId;
-  readonly platform: PlatformEligibilityEvaluation;
   readonly provider: ProviderEligibilityEvaluation | null;
   readonly reasonCodes: readonly EligibilityErrorCode[];
   readonly primaryErrorCode: EligibilityErrorCode | null;
-  readonly restrictedCapabilities: readonly PlatformFeatureId[];
   readonly applicablePolicyVersions: {
-    readonly platformPolicyVersion: number;
     readonly providerPolicyVersion: number;
-    readonly jurisdictionRuleVersion: number | null;
   };
   readonly requiresRenewal: boolean;
   readonly message: string;
@@ -244,21 +140,23 @@ export interface EligibilityEvaluationOptions {
    * (for example, `custom:api.example.com`). Unknown providers not present here remain
    * restricted / fail-closed unless explicitly reviewed and declared.
    */
+  readonly verifiedProviderRules?: Readonly<Record<string, ProviderEligibilityRule>>;
+  /** @deprecated Use verifiedProviderRules. */
   readonly verifiedCustomProviderRules?: Readonly<Record<string, ProviderEligibilityRule>>;
 }
 
 export class EligibilityError extends Error {
   readonly code: EligibilityErrorCode;
   readonly status: EligibilityStatus;
-  readonly layer: 'platform' | 'provider';
-  readonly decision: CombinedEligibilityDecision | PlatformEligibilityEvaluation | ProviderEligibilityEvaluation;
+  readonly layer: 'provider';
+  readonly decision: CombinedEligibilityDecision | ProviderEligibilityEvaluation;
 
   constructor(
     code: EligibilityErrorCode,
     message: string,
     status: EligibilityStatus,
-    layer: 'platform' | 'provider',
-    decision: CombinedEligibilityDecision | PlatformEligibilityEvaluation | ProviderEligibilityEvaluation,
+    layer: 'provider',
+    decision: CombinedEligibilityDecision | ProviderEligibilityEvaluation,
   ) {
     super(message);
     this.name = 'EligibilityError';
@@ -267,487 +165,6 @@ export class EligibilityError extends Error {
     this.layer = layer;
     this.decision = decision;
   }
-}
-
-/* -------------------------------------------------------------------------- */
-/* Age Band Helpers                                                           */
-/* -------------------------------------------------------------------------- */
-
-const AGE_BAND_BOUNDS: Record<AgeEligibilityBand, { minAge: number; maxAge: number | null; label: string }> = {
-  under_13: { minAge: 0, maxAge: 12, label: 'Under 13' },
-  '13_to_15': { minAge: 13, maxAge: 15, label: '13–15' },
-  '14_to_15': { minAge: 14, maxAge: 15, label: '14–15' },
-  '15_to_17': { minAge: 15, maxAge: 17, label: '15–17' },
-  '16_to_17': { minAge: 16, maxAge: 17, label: '16–17' },
-  '18_plus': { minAge: 18, maxAge: null, label: '18 or older' },
-};
-
-export function isAgeEligibilityBand(value: unknown): value is AgeEligibilityBand {
-  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(AGE_BAND_BOUNDS, value);
-}
-
-export function getAgeBandMinimumAge(band: AgeEligibilityBand): number {
-  return AGE_BAND_BOUNDS[band].minAge;
-}
-
-export function getAgeBandLabel(band: AgeEligibilityBand): string {
-  return AGE_BAND_BOUNDS[band].label;
-}
-
-export function isAdultAgeBand(band: AgeEligibilityBand | null | undefined): boolean {
-  return band === '18_plus';
-}
-
-export interface AgeBandOption {
-  readonly value: AgeEligibilityBand;
-  readonly band: AgeEligibilityBand;
-  readonly label: string;
-  readonly description: string;
-}
-
-export function getAgeBandOptionsForJurisdiction(
-  jurisdictionCode: string | null | undefined,
-): AgeBandOption[] {
-  const rule = getJurisdictionRule(jurisdictionCode);
-  const threshold = rule?.minimumAge ?? null;
-
-  if (threshold === 14) {
-    return [
-      { value: 'under_13', band: 'under_13', label: 'Under 13', description: 'Local-only mode; guardian consent required for cloud & AI' },
-      { value: '13_to_15', band: '13_to_15', label: '13 (below 14 threshold)', description: 'Local-only mode; guardian consent required under 14' },
-      { value: '14_to_15', band: '14_to_15', label: '14–15', description: 'Meets regional digital consent threshold (14+)' },
-      { value: '16_to_17', band: '16_to_17', label: '16–17', description: 'Meets regional digital consent threshold (14+)' },
-      { value: '18_plus', band: '18_plus', label: '18 or older', description: 'Adult platform eligibility' },
-    ];
-  }
-
-  if (threshold === 15) {
-    return [
-      { value: 'under_13', band: 'under_13', label: 'Under 13', description: 'Local-only mode; guardian consent required for cloud & AI' },
-      { value: '13_to_15', band: '13_to_15', label: '13–14 (below 15 threshold)', description: 'Local-only mode; guardian consent required under 15' },
-      { value: '15_to_17', band: '15_to_17', label: '15–17', description: 'Meets regional digital consent threshold (15+)' },
-      { value: '18_plus', band: '18_plus', label: '18 or older', description: 'Adult platform eligibility' },
-    ];
-  }
-
-  return [
-    { value: 'under_13', band: 'under_13', label: 'Under 13', description: 'Local-only mode; guardian consent required for cloud & AI' },
-    { value: '13_to_15', band: '13_to_15', label: '13–15', description: threshold === 16 ? 'Local-only mode; guardian consent required under 16' : 'Teen eligibility band' },
-    { value: '16_to_17', band: '16_to_17', label: '16–17', description: 'Older teen eligibility band' },
-    { value: '18_plus', band: '18_plus', label: '18 or older', description: 'Adult platform eligibility' },
-  ];
-}
-
-/* -------------------------------------------------------------------------- */
-/* Versioned Jurisdiction Eligibility Registry                                */
-/* -------------------------------------------------------------------------- */
-
-const CLOUD_AND_AI_FEATURES: readonly PlatformFeatureId[] = [
-  'cloud_account',
-  'cloud_sync',
-  'community',
-  'leaderboard',
-  'ai_byok_custom',
-  'ai_byok_gemini',
-  'ai_server_proxy',
-];
-
-const REVIEW_RESTRICTED_MINOR_FEATURES: readonly PlatformFeatureId[] = [
-  'cloud_account',
-  'cloud_sync',
-  'community',
-  'leaderboard',
-  'ai_byok_gemini',
-  'ai_server_proxy',
-];
-
-export const JURISDICTION_ELIGIBILITY_REGISTRY: readonly JurisdictionEligibilityRule[] = [
-  {
-    jurisdictionCode: 'US',
-    countryCode: 'US',
-    regionCode: null,
-    displayName: 'United States (Federal / Other States)',
-    minimumAge: 13,
-    eligibilityRuleSummary:
-      'Under the US Children’s Online Privacy Protection Act (COPPA), collecting personal information from children under 13 requires Verifiable Parental Consent.',
-    guardianConsentRequiredBelowMinimumAge: true,
-    verifiedGuardianConsentWorkflowAvailable: false,
-    heightenedMinorSafeguardsBelow18: false,
-    restrictedFeaturesBelowMinimumAge: CLOUD_AND_AI_FEATURES,
-    restrictedFeaturesForEligibleMinors: [],
-    officialLegalSources: [
-      {
-        title: 'FTC COPPA Rule (16 CFR Part 312)',
-        citation: '15 U.S.C. §§ 6501–6506; 16 CFR Part 312',
-        url: 'https://www.ftc.gov/legal-library/browse/rules/childrens-online-privacy-protection-rule-coppa',
-      },
-    ],
-    ruleVersion: 1,
-    lastReviewedAt: '2026-12-01',
-    verificationStatus: 'verified',
-    reviewNotes:
-      'COPPA federal floor is 13 with Verifiable Parental Consent below 13. State-specific teen privacy laws may impose additional obligations for ages 13–17 and should be reviewed as Vossan expands.',
-  },
-  {
-    jurisdictionCode: 'US-CA',
-    countryCode: 'US',
-    regionCode: 'CA',
-    displayName: 'United States — California',
-    minimumAge: 13,
-    eligibilityRuleSummary:
-      'Subject to federal COPPA (<13 Verifiable Parental Consent) and California CCPA/CPRA youth protections (opt-in requirements for sale/sharing under 16 and California minor privacy obligations).',
-    guardianConsentRequiredBelowMinimumAge: true,
-    verifiedGuardianConsentWorkflowAvailable: false,
-    heightenedMinorSafeguardsBelow18: true,
-    restrictedFeaturesBelowMinimumAge: CLOUD_AND_AI_FEATURES,
-    restrictedFeaturesForEligibleMinors: REVIEW_RESTRICTED_MINOR_FEATURES,
-    officialLegalSources: [
-      {
-        title: 'FTC COPPA Rule (16 CFR Part 312)',
-        citation: '16 CFR Part 312',
-        url: 'https://www.ftc.gov/legal-library/browse/rules/childrens-online-privacy-protection-rule-coppa',
-      },
-      {
-        title: 'California Privacy Protection Agency (CCPA/CPRA)',
-        citation: 'Cal. Civ. Code § 1798.120(c)',
-        url: 'https://cppa.ca.gov/regulations/',
-      },
-    ],
-    ruleVersion: 1,
-    lastReviewedAt: '2026-12-01',
-    verificationStatus: 'requires_operator_review',
-    reviewNotes:
-      'Adults (18+) are eligible. Minors aged 13–17 are restricted from cloud accounts, community, and server-side processing until operator counsel reviews California teen privacy applicability; local-only workspace remains permitted without server upload.',
-  },
-  {
-    jurisdictionCode: 'GB',
-    countryCode: 'GB',
-    regionCode: null,
-    displayName: 'United Kingdom',
-    minimumAge: 13,
-    eligibilityRuleSummary:
-      'UK GDPR Article 8 and Data Protection Act 2018 s. 9 set the digital consent age at 13. The UK ICO Age-Appropriate Design Code applies to online services likely to be accessed by users under 18.',
-    guardianConsentRequiredBelowMinimumAge: true,
-    verifiedGuardianConsentWorkflowAvailable: false,
-    heightenedMinorSafeguardsBelow18: true,
-    restrictedFeaturesBelowMinimumAge: CLOUD_AND_AI_FEATURES,
-    restrictedFeaturesForEligibleMinors: REVIEW_RESTRICTED_MINOR_FEATURES,
-    officialLegalSources: [
-      {
-        title: 'UK ICO — Children and the UK GDPR',
-        citation: 'UK GDPR Art. 8; Data Protection Act 2018 s. 9',
-        url: 'https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/childrens-information/children-and-the-uk-gdpr/',
-      },
-      {
-        title: 'UK ICO — Age Appropriate Design Code (Children’s Code)',
-        citation: 'Data Protection Act 2018 s. 123',
-        url: 'https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/childrens-information/childrens-code-guidance-and-resources/',
-      },
-    ],
-    ruleVersion: 1,
-    lastReviewedAt: '2026-12-01',
-    verificationStatus: 'verified',
-    reviewNotes:
-      'Consent age is 13, while Children’s Code imposes high-privacy defaults and DPIA requirements for under-18 services. Cloud accounts and community remain restricted for ages 13–17 until a Children’s Code DPIA is completed; local-only workspace is permitted.',
-  },
-  {
-    jurisdictionCode: 'DE',
-    countryCode: 'DE',
-    regionCode: null,
-    displayName: 'Germany (EU)',
-    minimumAge: 16,
-    eligibilityRuleSummary:
-      'Under EU GDPR Article 8 as applied in Germany, independent consent for information society services starts at age 16; parental authorization is required under 16.',
-    guardianConsentRequiredBelowMinimumAge: true,
-    verifiedGuardianConsentWorkflowAvailable: false,
-    heightenedMinorSafeguardsBelow18: false,
-    restrictedFeaturesBelowMinimumAge: CLOUD_AND_AI_FEATURES,
-    restrictedFeaturesForEligibleMinors: [],
-    officialLegalSources: [
-      {
-        title: 'EU GDPR Article 8 (Official Journal of the EU)',
-        citation: 'Regulation (EU) 2016/679, Article 8',
-        url: 'https://eur-lex.europa.eu/eli/reg/2016/679/oj',
-      },
-    ],
-    ruleVersion: 1,
-    lastReviewedAt: '2026-12-01',
-    verificationStatus: 'verified',
-    reviewNotes:
-      'Germany maintains the GDPR default digital consent age of 16. National contract law for minors (GDPR Art. 8(3)) remains applicable for paid services when billing is eventually enabled.',
-  },
-  {
-    jurisdictionCode: 'NL',
-    countryCode: 'NL',
-    regionCode: null,
-    displayName: 'Netherlands (EU)',
-    minimumAge: 16,
-    eligibilityRuleSummary:
-      'Under EU GDPR Article 8 and the Dutch GDPR Implementation Act (UAVG Article 5), independent digital consent starts at age 16.',
-    guardianConsentRequiredBelowMinimumAge: true,
-    verifiedGuardianConsentWorkflowAvailable: false,
-    heightenedMinorSafeguardsBelow18: false,
-    restrictedFeaturesBelowMinimumAge: CLOUD_AND_AI_FEATURES,
-    restrictedFeaturesForEligibleMinors: [],
-    officialLegalSources: [
-      {
-        title: 'EU GDPR Article 8 (Official Journal of the EU)',
-        citation: 'Regulation (EU) 2016/679, Article 8; UAVG Art. 5',
-        url: 'https://eur-lex.europa.eu/eli/reg/2016/679/oj',
-      },
-    ],
-    ruleVersion: 1,
-    lastReviewedAt: '2026-12-01',
-    verificationStatus: 'verified',
-    reviewNotes: 'Netherlands retains the 16-year GDPR digital consent threshold.',
-  },
-  {
-    jurisdictionCode: 'FR',
-    countryCode: 'FR',
-    regionCode: null,
-    displayName: 'France (EU)',
-    minimumAge: 15,
-    eligibilityRuleSummary:
-      'Under EU GDPR Article 8 and French Data Protection Act (Loi Informatique et Libertés Art. 45), independent digital consent starts at age 15.',
-    guardianConsentRequiredBelowMinimumAge: true,
-    verifiedGuardianConsentWorkflowAvailable: false,
-    heightenedMinorSafeguardsBelow18: false,
-    restrictedFeaturesBelowMinimumAge: CLOUD_AND_AI_FEATURES,
-    restrictedFeaturesForEligibleMinors: [],
-    officialLegalSources: [
-      {
-        title: 'EU GDPR Article 8 (Official Journal of the EU)',
-        citation: 'Regulation (EU) 2016/679, Article 8',
-        url: 'https://eur-lex.europa.eu/eli/reg/2016/679/oj',
-      },
-      {
-        title: 'CNIL — Digital Rights of Minors',
-        citation: 'Loi Informatique et Libertés, Article 45',
-        url: 'https://www.cnil.fr/en/cnil-publishes-8-recommendations-enhance-protection-children-online',
-      },
-    ],
-    ruleVersion: 1,
-    lastReviewedAt: '2026-12-01',
-    verificationStatus: 'verified',
-    reviewNotes: 'France sets the GDPR Art. 8 digital consent age at 15.',
-  },
-  {
-    jurisdictionCode: 'ES',
-    countryCode: 'ES',
-    regionCode: null,
-    displayName: 'Spain (EU)',
-    minimumAge: 14,
-    eligibilityRuleSummary:
-      'Under EU GDPR Article 8 and Spanish Organic Law 3/2018 (LOPDGDD Article 7), independent digital consent starts at age 14.',
-    guardianConsentRequiredBelowMinimumAge: true,
-    verifiedGuardianConsentWorkflowAvailable: false,
-    heightenedMinorSafeguardsBelow18: false,
-    restrictedFeaturesBelowMinimumAge: CLOUD_AND_AI_FEATURES,
-    restrictedFeaturesForEligibleMinors: [],
-    officialLegalSources: [
-      {
-        title: 'EU GDPR Article 8 (Official Journal of the EU)',
-        citation: 'Regulation (EU) 2016/679, Article 8; LOPDGDD Art. 7',
-        url: 'https://eur-lex.europa.eu/eli/reg/2016/679/oj',
-      },
-    ],
-    ruleVersion: 1,
-    lastReviewedAt: '2026-12-01',
-    verificationStatus: 'verified',
-    reviewNotes: 'Spain sets the GDPR Art. 8 digital consent age at 14 (monitor legislative updates).',
-  },
-  {
-    jurisdictionCode: 'IT',
-    countryCode: 'IT',
-    regionCode: null,
-    displayName: 'Italy (EU)',
-    minimumAge: 14,
-    eligibilityRuleSummary:
-      'Under EU GDPR Article 8 and Italian Legislative Decree 196/2003 (as amended, Art. 2-quinquies), independent digital consent starts at age 14.',
-    guardianConsentRequiredBelowMinimumAge: true,
-    verifiedGuardianConsentWorkflowAvailable: false,
-    heightenedMinorSafeguardsBelow18: false,
-    restrictedFeaturesBelowMinimumAge: CLOUD_AND_AI_FEATURES,
-    restrictedFeaturesForEligibleMinors: [],
-    officialLegalSources: [
-      {
-        title: 'EU GDPR Article 8 (Official Journal of the EU)',
-        citation: 'Regulation (EU) 2016/679, Article 8; D.Lgs. 196/2003 Art. 2-quinquies',
-        url: 'https://eur-lex.europa.eu/eli/reg/2016/679/oj',
-      },
-    ],
-    ruleVersion: 1,
-    lastReviewedAt: '2026-12-01',
-    verificationStatus: 'verified',
-    reviewNotes: 'Italy sets the GDPR Art. 8 digital consent age at 14.',
-  },
-  {
-    jurisdictionCode: 'SE',
-    countryCode: 'SE',
-    regionCode: null,
-    displayName: 'Sweden (EU)',
-    minimumAge: 13,
-    eligibilityRuleSummary:
-      'Under EU GDPR Article 8 and the Swedish Data Protection Act (2018:218 Ch. 2 s. 4), independent digital consent starts at age 13.',
-    guardianConsentRequiredBelowMinimumAge: true,
-    verifiedGuardianConsentWorkflowAvailable: false,
-    heightenedMinorSafeguardsBelow18: false,
-    restrictedFeaturesBelowMinimumAge: CLOUD_AND_AI_FEATURES,
-    restrictedFeaturesForEligibleMinors: [],
-    officialLegalSources: [
-      {
-        title: 'EU GDPR Article 8 (Official Journal of the EU)',
-        citation: 'Regulation (EU) 2016/679, Article 8; Lag (2018:218) 2 kap. 4 §',
-        url: 'https://eur-lex.europa.eu/eli/reg/2016/679/oj',
-      },
-    ],
-    ruleVersion: 1,
-    lastReviewedAt: '2026-12-01',
-    verificationStatus: 'verified',
-    reviewNotes: 'Sweden sets the GDPR Art. 8 digital consent age at 13.',
-  },
-  {
-    jurisdictionCode: 'KR',
-    countryCode: 'KR',
-    regionCode: null,
-    displayName: 'South Korea',
-    minimumAge: 14,
-    eligibilityRuleSummary:
-      'Under South Korea’s Personal Information Protection Act (PIPA Article 22-2), collecting personal information from children under 14 requires verified consent from a legal guardian.',
-    guardianConsentRequiredBelowMinimumAge: true,
-    verifiedGuardianConsentWorkflowAvailable: false,
-    heightenedMinorSafeguardsBelow18: false,
-    restrictedFeaturesBelowMinimumAge: CLOUD_AND_AI_FEATURES,
-    restrictedFeaturesForEligibleMinors: [],
-    officialLegalSources: [
-      {
-        title: 'Personal Information Protection Commission (PIPC) — PIPA',
-        citation: 'Personal Information Protection Act (PIPA), Article 22-2',
-        url: 'https://www.pipc.go.kr/eng/',
-      },
-    ],
-    ruleVersion: 1,
-    lastReviewedAt: '2026-12-01',
-    verificationStatus: 'verified',
-    reviewNotes: 'PIPA mandates legal guardian consent and statutory verification for children under 14.',
-  },
-  {
-    jurisdictionCode: 'CA',
-    countryCode: 'CA',
-    regionCode: null,
-    displayName: 'Canada',
-    minimumAge: 13,
-    eligibilityRuleSummary:
-      'Federal OPC guidance under PIPEDA treats children under 13 as unable to give meaningful consent without parental consent, while provincial laws (such as Quebec Law 25 at age 14) impose stricter thresholds.',
-    guardianConsentRequiredBelowMinimumAge: true,
-    verifiedGuardianConsentWorkflowAvailable: false,
-    heightenedMinorSafeguardsBelow18: true,
-    restrictedFeaturesBelowMinimumAge: CLOUD_AND_AI_FEATURES,
-    restrictedFeaturesForEligibleMinors: REVIEW_RESTRICTED_MINOR_FEATURES,
-    officialLegalSources: [
-      {
-        title: 'Office of the Privacy Commissioner of Canada (OPC) — Guidelines for Obtaining Meaningful Consent',
-        citation: 'PIPEDA Meaningful Consent Guidelines',
-        url: 'https://www.priv.gc.ca/en/privacy-topics/collecting-personal-information/consent/gl_omc_201805/',
-      },
-    ],
-    ruleVersion: 1,
-    lastReviewedAt: '2026-12-01',
-    verificationStatus: 'requires_operator_review',
-    reviewNotes:
-      'Provincial variation (notably Quebec Law 25 age 14) requires province-level breakdown before opening cloud accounts to minors; adults (18+) are eligible and minors 13–17 remain restricted to local-only mode pending provincial review.',
-  },
-  {
-    jurisdictionCode: 'AU',
-    countryCode: 'AU',
-    regionCode: null,
-    displayName: 'Australia',
-    minimumAge: 15,
-    eligibilityRuleSummary:
-      'Under the Australian Privacy Act 1988 and OAIC guidance, capacity to consent is assessed individually with 15 as a general benchmark; OAIC Children’s Online Privacy Code adds protections for under-18 users.',
-    guardianConsentRequiredBelowMinimumAge: true,
-    verifiedGuardianConsentWorkflowAvailable: false,
-    heightenedMinorSafeguardsBelow18: true,
-    restrictedFeaturesBelowMinimumAge: CLOUD_AND_AI_FEATURES,
-    restrictedFeaturesForEligibleMinors: REVIEW_RESTRICTED_MINOR_FEATURES,
-    officialLegalSources: [
-      {
-        title: 'OAIC — Australian Privacy Principles Guidelines (Children and Young People)',
-        citation: 'Privacy Act 1988 (Cth); APP Guidelines Chapter B',
-        url: 'https://www.oaic.gov.au/privacy/australian-privacy-principles/australian-privacy-principles-guidelines',
-      },
-    ],
-    ruleVersion: 1,
-    lastReviewedAt: '2026-12-01',
-    verificationStatus: 'requires_operator_review',
-    reviewNotes:
-      'Australia’s evolving Children’s Online Privacy Code requires operator review before opening cloud accounts or community features to under-18 users; adults (18+) are eligible.',
-  },
-  {
-    jurisdictionCode: 'BR',
-    countryCode: 'BR',
-    regionCode: null,
-    displayName: 'Brazil',
-    minimumAge: 13,
-    eligibilityRuleSummary:
-      'Under Brazil’s LGPD Article 14, processing personal data of children (under 12) requires specific, prominent parental consent with reasonable verification, and processing for adolescents (12–17) must serve their best interest.',
-    guardianConsentRequiredBelowMinimumAge: true,
-    verifiedGuardianConsentWorkflowAvailable: false,
-    heightenedMinorSafeguardsBelow18: true,
-    restrictedFeaturesBelowMinimumAge: CLOUD_AND_AI_FEATURES,
-    restrictedFeaturesForEligibleMinors: REVIEW_RESTRICTED_MINOR_FEATURES,
-    officialLegalSources: [
-      {
-        title: 'Lei Geral de Proteção de Dados Pessoais (LGPD — Law No. 13.709/2018)',
-        citation: 'LGPD Article 14',
-        url: 'https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm',
-      },
-    ],
-    ruleVersion: 1,
-    lastReviewedAt: '2026-12-01',
-    verificationStatus: 'requires_operator_review',
-    reviewNotes:
-      'LGPD Art. 14 distinguishes children (<12) and adolescents (12–17) with best-interest obligations; adults (18+) are eligible and minors remain restricted from cloud accounts pending Brazilian counsel review.',
-  },
-  {
-    jurisdictionCode: 'OTHER',
-    countryCode: 'OTHER',
-    regionCode: null,
-    displayName: 'Other / Jurisdiction Not Listed',
-    minimumAge: null,
-    eligibilityRuleSummary:
-      'Applicable local age and minor data-protection requirements for this jurisdiction have not yet been verified in Vossan’s registry.',
-    guardianConsentRequiredBelowMinimumAge: true,
-    verifiedGuardianConsentWorkflowAvailable: false,
-    heightenedMinorSafeguardsBelow18: true,
-    restrictedFeaturesBelowMinimumAge: CLOUD_AND_AI_FEATURES,
-    restrictedFeaturesForEligibleMinors: CLOUD_AND_AI_FEATURES,
-    officialLegalSources: [],
-    ruleVersion: 1,
-    lastReviewedAt: '2026-12-01',
-    verificationStatus: 'unknown',
-    reviewNotes:
-      'Fail-closed rule: unknown jurisdictions are never silently treated as permission to process personal data in cloud accounts or third-party AI integrations.',
-  },
-];
-
-const JURISDICTION_RULE_BY_CODE = new Map<string, JurisdictionEligibilityRule>(
-  JURISDICTION_ELIGIBILITY_REGISTRY.map((rule) => [rule.jurisdictionCode.toUpperCase(), rule]),
-);
-
-export function normalizeJurisdictionCode(raw: unknown): string | null {
-  if (typeof raw !== 'string') return null;
-  const normalized = raw.trim().toUpperCase();
-  if (!normalized || !/^[A-Z]{2,8}(?:-[A-Z0-9]{1,8})?$/.test(normalized)) {
-    return null;
-  }
-  return normalized;
-}
-
-export function getJurisdictionRule(code: string | null | undefined): JurisdictionEligibilityRule | null {
-  const normalized = normalizeJurisdictionCode(code);
-  if (!normalized) return null;
-  return JURISDICTION_RULE_BY_CODE.get(normalized) ?? null;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -786,7 +203,7 @@ export const PROVIDER_ELIGIBILITY_REGISTRY: Readonly<Record<'gemini' | 'custom',
     officialTermsUrl: 'https://ai.google.dev/gemini-api/terms',
     lastReviewedAt: '2026-12-02',
     reviewNotes:
-      'Enabled for eligible 18+ users in non-sanctioned regions across both BYOK and Server Proxy paths.',
+      'Enabled only for users who explicitly confirm Google’s 18+ API-user rule and applicable regional terms when connecting Gemini.',
   },
   custom: {
     providerId: 'custom',
@@ -825,78 +242,10 @@ export function getProviderEligibilityRule(providerId: 'gemini' | 'custom'): Pro
 }
 
 /* -------------------------------------------------------------------------- */
-/* Declaration Builders, Validators & Migration Helpers                       */
+/* Declaration Builders & Validators                                          */
 /* -------------------------------------------------------------------------- */
 
-export function createPlatformEligibilityDeclaration(params: {
-  jurisdictionCode: string;
-  ageBand: AgeEligibilityBand;
-  declaredAtIso?: string;
-}): PlatformEligibilityDeclaration {
-  const normalizedCode = normalizeJurisdictionCode(params.jurisdictionCode) ?? 'OTHER';
-  const rule = getJurisdictionRule(normalizedCode) ?? JURISDICTION_RULE_BY_CODE.get('OTHER')!;
-  const declaredAtIso = params.declaredAtIso ?? new Date().toISOString();
-
-  return {
-    declaredJurisdictionCode: rule.jurisdictionCode,
-    declaredCountryCode: rule.countryCode,
-    declaredRegionCode: rule.regionCode,
-    jurisdictionSource: 'user_declared',
-    ageBand: params.ageBand,
-    declarationConfirmed: true,
-    policyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
-    jurisdictionRuleVersion: rule.ruleVersion,
-    declaredAtIso,
-    assuranceLevel: 'self_declared',
-    verifiedGuardianConsent: false,
-  };
-}
-
-export function isValidPlatformEligibilityDeclaration(
-  value: unknown,
-  requiredPolicyVersion: number = PLATFORM_ELIGIBILITY_POLICY_VERSION,
-): value is PlatformEligibilityDeclaration {
-  if (!value || typeof value !== 'object') return false;
-  const rec = value as Record<string, unknown>;
-  if (rec.declarationConfirmed !== true) return false;
-  if (rec.jurisdictionSource !== 'user_declared') return false;
-  if (rec.assuranceLevel !== 'self_declared') return false;
-  if (rec.verifiedGuardianConsent !== false) return false;
-  if (rec.policyVersion !== requiredPolicyVersion) return false;
-  if (!isAgeEligibilityBand(rec.ageBand)) return false;
-  if (typeof rec.declaredJurisdictionCode !== 'string') return false;
-  const rule = getJurisdictionRule(rec.declaredJurisdictionCode);
-  if (!rule) return false;
-  if (rec.jurisdictionRuleVersion !== rule.ruleVersion) return false;
-  if (typeof rec.declaredAtIso !== 'string' || Number.isNaN(Date.parse(rec.declaredAtIso))) {
-    return false;
-  }
-  return true;
-}
-
-export function sanitizePlatformEligibilityDeclaration(
-  value: unknown,
-): PlatformEligibilityDeclaration | null {
-  if (!isValidPlatformEligibilityDeclaration(value, PLATFORM_ELIGIBILITY_POLICY_VERSION)) {
-    return null;
-  }
-  const rule = getJurisdictionRule(value.declaredJurisdictionCode)!;
-  return {
-    declaredJurisdictionCode: rule.jurisdictionCode,
-    declaredCountryCode: rule.countryCode,
-    declaredRegionCode: rule.regionCode,
-    jurisdictionSource: 'user_declared',
-    ageBand: value.ageBand,
-    declarationConfirmed: true,
-    policyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
-    jurisdictionRuleVersion: rule.ruleVersion,
-    declaredAtIso: value.declaredAtIso,
-    assuranceLevel: 'self_declared',
-    verifiedGuardianConsent: false,
-  };
-}
-
-export function createCustomProviderEligibilityDeclaration(params: {
+export function createProviderEligibilityDeclaration(params: {
   providerKey: string;
   providerHost: string;
   providerLabel?: string;
@@ -904,8 +253,9 @@ export function createCustomProviderEligibilityDeclaration(params: {
   providerMinimumAgeKnown: boolean;
   providerMinimumAge: number | null;
   userRegionRestrictedByProvider?: boolean;
+  verifiedByVossan?: boolean;
   declaredAtIso?: string;
-}): CustomProviderEligibilityDeclaration {
+}): ProviderEligibilityDeclaration {
   const cleanHost = params.providerHost.trim().toLowerCase();
   const cleanKey = params.providerKey.trim() || `custom:${cleanHost}`;
   const cleanAge =
@@ -929,20 +279,20 @@ export function createCustomProviderEligibilityDeclaration(params: {
     declaredMeetsProviderRequirements: true,
     policyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
     declaredAtIso: params.declaredAtIso ?? new Date().toISOString(),
-    verifiedByVossan: false,
+    verifiedByVossan: Boolean(params.verifiedByVossan),
   };
 }
 
-export function isValidCustomProviderEligibilityDeclaration(
+export function isValidProviderEligibilityDeclaration(
   value: unknown,
   expectedProviderKey?: string,
   requiredPolicyVersion: number = PROVIDER_ELIGIBILITY_POLICY_VERSION,
-): value is CustomProviderEligibilityDeclaration {
-  if (!value || typeof value !== 'object') return false;
+): value is ProviderEligibilityDeclaration {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const rec = value as Record<string, unknown>;
   if (rec.reviewedOfficialTerms !== true) return false;
   if (rec.declaredMeetsProviderRequirements !== true) return false;
-  if (rec.verifiedByVossan !== false) return false;
+  if (typeof rec.verifiedByVossan !== 'boolean') return false;
   if (rec.policyVersion !== requiredPolicyVersion) return false;
   if (typeof rec.providerKey !== 'string' || rec.providerKey.trim().length === 0) return false;
   if (expectedProviderKey && rec.providerKey !== expectedProviderKey) return false;
@@ -964,291 +314,131 @@ export function isValidCustomProviderEligibilityDeclaration(
   return true;
 }
 
-/**
- * Evaluates legacy 18+ self-declarations for safe migration.
- * A legacy 18+ confirmation proves a prior adult self-declaration, but does NOT
- * establish declared jurisdiction or verified guardian consent.
- */
-export function evaluateLegacyAgeConsentMigration(
-  currentDeclaration: PlatformEligibilityDeclaration | null | undefined,
-  legacyAgeConsent: LegacyAgeConsentInput | null | undefined,
-): LegacyAgeMigrationStatus {
-  const hasCurrent = isValidPlatformEligibilityDeclaration(currentDeclaration);
-  const legacyValid =
-    Boolean(legacyAgeConsent) &&
-    legacyAgeConsent?.confirmed18Plus === true &&
-    typeof legacyAgeConsent?.policyVersion === 'number' &&
-    typeof legacyAgeConsent?.acceptedAt === 'string' &&
-    !Number.isNaN(Date.parse(legacyAgeConsent.acceptedAt));
-
+export function sanitizeProviderEligibilityDeclaration(
+  value: unknown,
+  expectedProviderKey?: string,
+): ProviderEligibilityDeclaration | null {
+  if (!isValidProviderEligibilityDeclaration(value, expectedProviderKey)) return null;
+  const declaration = value;
   return {
-    hasLegacyAdultConsent: legacyValid,
-    needsJurisdictionConfirmation: !hasCurrent && legacyValid,
-    legacyAcceptedAtIso: legacyValid ? String(legacyAgeConsent?.acceptedAt) : null,
-    legacyPolicyVersion: legacyValid ? Number(legacyAgeConsent?.policyVersion) : null,
+    providerKey: declaration.providerKey.trim(),
+    providerHost: declaration.providerHost.trim().toLowerCase(),
+    ...(declaration.providerLabel?.trim()
+      ? { providerLabel: declaration.providerLabel.trim().slice(0, 80) }
+      : {}),
+    providerTermsUrl: declaration.providerTermsUrl?.trim()
+      ? declaration.providerTermsUrl.trim().slice(0, 500)
+      : null,
+    reviewedOfficialTerms: true,
+    providerMinimumAgeKnown: declaration.providerMinimumAgeKnown,
+    providerMinimumAge: declaration.providerMinimumAge,
+    userRegionRestrictedByProvider: declaration.userRegionRestrictedByProvider,
+    declaredMeetsProviderRequirements: true,
+    policyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
+    declaredAtIso: declaration.declaredAtIso,
+    verifiedByVossan: declaration.verifiedByVossan,
   };
 }
 
+/** Backward-compatible aliases for existing custom-provider call sites. */
+export type CustomProviderEligibilityDeclaration = ProviderEligibilityDeclaration;
+export const createCustomProviderEligibilityDeclaration = createProviderEligibilityDeclaration;
+export const isValidCustomProviderEligibilityDeclaration = isValidProviderEligibilityDeclaration;
+
 /* -------------------------------------------------------------------------- */
-/* Authoritative Evaluation Engine                                            */
+/* Authoritative Provider Evaluation Engine                                   */
 /* -------------------------------------------------------------------------- */
-
-export function evaluatePlatformEligibility(params: {
-  declaration: PlatformEligibilityDeclaration | null | undefined;
-  feature: PlatformFeatureId;
-}): PlatformEligibilityEvaluation {
-  const { declaration, feature } = params;
-
-  if (!declaration || typeof declaration !== 'object') {
-    return {
-      layer: 'platform',
-      status: 'unknown',
-      allowed: false,
-      feature,
-      jurisdictionRule: null,
-      declaredJurisdictionCode: null,
-      declaredAgeBand: null,
-      reasonCodes: ['PLATFORM_ELIGIBILITY_REQUIRED'],
-      primaryErrorCode: 'PLATFORM_ELIGIBILITY_REQUIRED',
-      restrictedCapabilities: CLOUD_AND_AI_FEATURES,
-      localOnlyFallbackPermitted: false,
-      requiresRenewal: false,
-      applicablePolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
-      message: 'Select your country or region and age eligibility band before using Vossan.',
-    };
-  }
-
-  const rule = getJurisdictionRule(declaration.declaredJurisdictionCode);
-  const versionOutdated =
-    declaration.policyVersion !== PLATFORM_ELIGIBILITY_POLICY_VERSION ||
-    !rule ||
-    declaration.jurisdictionRuleVersion !== rule.ruleVersion;
-
-  if (versionOutdated || !isValidPlatformEligibilityDeclaration(declaration)) {
-    return {
-      layer: 'platform',
-      status: 'unknown',
-      allowed: false,
-      feature,
-      jurisdictionRule: rule,
-      declaredJurisdictionCode: declaration.declaredJurisdictionCode ?? null,
-      declaredAgeBand: isAgeEligibilityBand(declaration.ageBand) ? declaration.ageBand : null,
-      reasonCodes: ['PLATFORM_ELIGIBILITY_REQUIRED'],
-      primaryErrorCode: 'PLATFORM_ELIGIBILITY_REQUIRED',
-      restrictedCapabilities: CLOUD_AND_AI_FEATURES,
-      localOnlyFallbackPermitted: false,
-      requiresRenewal: true,
-      applicablePolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
-      message: 'Eligibility rules were updated. Please reconfirm your country or region and age eligibility band.',
-    };
-  }
-
-  // Unknown jurisdiction: never silently interpret as permission to process personal data.
-  if (rule.verificationStatus === 'unknown' || rule.minimumAge === null) {
-    const isLocalOnly = feature === 'local_workspace';
-    return {
-      layer: 'platform',
-      status: 'unknown',
-      allowed: isLocalOnly,
-      feature,
-      jurisdictionRule: rule,
-      declaredJurisdictionCode: rule.jurisdictionCode,
-      declaredAgeBand: declaration.ageBand,
-      reasonCodes: isLocalOnly ? [] : ['PLATFORM_NOT_ELIGIBLE'],
-      primaryErrorCode: isLocalOnly ? null : 'PLATFORM_NOT_ELIGIBLE',
-      restrictedCapabilities: CLOUD_AND_AI_FEATURES,
-      localOnlyFallbackPermitted: true,
-      requiresRenewal: false,
-      applicablePolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
-      message: isLocalOnly
-        ? 'Your declared jurisdiction is not yet mapped in Vossan’s eligibility registry. Local-only browser storage remains available, while cloud accounts, sync, community, and external AI features are restricted.'
-        : 'Vossan has not yet verified eligibility requirements for your declared jurisdiction, so cloud accounts, cloud sync, community, and external AI features are unavailable.',
-    };
-  }
-
-  const userMinAge = getAgeBandMinimumAge(declaration.ageBand);
-
-  // Below applicable statutory minimum age: guardian consent required.
-  // A checkbox NEVER satisfies verifiable parental consent.
-  if (userMinAge < rule.minimumAge) {
-    const isRestrictedFeature = rule.restrictedFeaturesBelowMinimumAge.includes(feature);
-    if (isRestrictedFeature) {
-      return {
-        layer: 'platform',
-        status: 'guardian_consent_required',
-        allowed: false,
-        feature,
-        jurisdictionRule: rule,
-        declaredJurisdictionCode: rule.jurisdictionCode,
-        declaredAgeBand: declaration.ageBand,
-        reasonCodes: ['GUARDIAN_CONSENT_REQUIRED'],
-        primaryErrorCode: 'GUARDIAN_CONSENT_REQUIRED',
-        restrictedCapabilities: rule.restrictedFeaturesBelowMinimumAge,
-        localOnlyFallbackPermitted: true,
-        requiresRenewal: false,
-        applicablePolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
-        message: `In ${rule.displayName}, users under ${rule.minimumAge} require verified parent or guardian consent before using cloud accounts, sync, community, or external AI services. Vossan does not currently offer a verified guardian-consent workflow, so those features are unavailable.`,
-      };
-    }
-
-    // Purely local-only browser workspace (no server collection, no cloud sync, no ads, no AI)
-    return {
-      layer: 'platform',
-      status: 'restricted',
-      allowed: true,
-      feature,
-      jurisdictionRule: rule,
-      declaredJurisdictionCode: rule.jurisdictionCode,
-      declaredAgeBand: declaration.ageBand,
-      reasonCodes: ['GUARDIAN_CONSENT_REQUIRED'],
-      primaryErrorCode: null,
-      restrictedCapabilities: rule.restrictedFeaturesBelowMinimumAge,
-      localOnlyFallbackPermitted: true,
-      requiresRenewal: false,
-      applicablePolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
-      message: `Local-only browser mode is active for ${rule.displayName}. Cloud accounts, sync, community, and external AI features require verified parent or guardian consent under ${rule.minimumAge} and remain disabled.`,
-    };
-  }
-
-  // Eligible minor (>= minimumAge and < 18)
-  if (!isAdultAgeBand(declaration.ageBand)) {
-    const restrictedForMinor = rule.restrictedFeaturesForEligibleMinors;
-    if (restrictedForMinor.includes(feature)) {
-      return {
-        layer: 'platform',
-        status: 'restricted',
-        allowed: false,
-        feature,
-        jurisdictionRule: rule,
-        declaredJurisdictionCode: rule.jurisdictionCode,
-        declaredAgeBand: declaration.ageBand,
-        reasonCodes: ['PLATFORM_NOT_ELIGIBLE'],
-        primaryErrorCode: 'PLATFORM_NOT_ELIGIBLE',
-        restrictedCapabilities: restrictedForMinor,
-        localOnlyFallbackPermitted: true,
-        requiresRenewal: false,
-        applicablePolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
-        message:
-          rule.heightenedMinorSafeguardsBelow18
-            ? `Additional youth privacy safeguards apply for users under 18 in ${rule.displayName}. Local-only workspace tools remain available, while cloud accounts, sync, community, and server-hosted AI features are restricted.`
-            : `This feature is currently restricted for users under 18 in ${rule.displayName}.`,
-      };
-    }
-
-    return {
-      layer: 'platform',
-      status: 'eligible',
-      allowed: true,
-      feature,
-      jurisdictionRule: rule,
-      declaredJurisdictionCode: rule.jurisdictionCode,
-      declaredAgeBand: declaration.ageBand,
-      reasonCodes: [],
-      primaryErrorCode: null,
-      restrictedCapabilities: restrictedForMinor,
-      localOnlyFallbackPermitted: true,
-      requiresRenewal: false,
-      applicablePolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
-      message: `Eligible under ${rule.displayName} platform rules (minimum age ${rule.minimumAge}). Individual AI providers are evaluated separately.`,
-    };
-  }
-
-  // Adult (18+) in a mapped jurisdiction (verified or operator-reviewed for minors)
-  return {
-    layer: 'platform',
-    status: 'eligible',
-    allowed: true,
-    feature,
-    jurisdictionRule: rule,
-    declaredJurisdictionCode: rule.jurisdictionCode,
-    declaredAgeBand: declaration.ageBand,
-    reasonCodes: [],
-    primaryErrorCode: null,
-    restrictedCapabilities: [],
-    localOnlyFallbackPermitted: true,
-    requiresRenewal: false,
-    applicablePolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
-    message: `Eligible under ${rule.displayName} platform rules. Individual AI providers are evaluated separately.`,
-  };
-}
 
 export function evaluateProviderEligibility(params: {
   providerId: 'gemini' | 'custom';
   providerKey?: string;
-  platformDeclaration: PlatformEligibilityDeclaration | null | undefined;
-  customProviderDeclaration?: CustomProviderEligibilityDeclaration | null;
+  declaration?: ProviderEligibilityDeclaration | null;
   options?: EligibilityEvaluationOptions;
 }): ProviderEligibilityEvaluation {
-  const { providerId, platformDeclaration, customProviderDeclaration, options } = params;
+  const { providerId, options } = params;
   const rule = getProviderEligibilityRule(providerId);
   const providerKey = params.providerKey?.trim() || providerId;
+  const declaration = params.declaration ?? null;
 
-  if (!platformDeclaration || !isValidPlatformEligibilityDeclaration(platformDeclaration)) {
-    return {
-      layer: 'provider',
-      providerId,
-      providerKey,
-      status: 'unknown',
-      allowed: false,
-      rule,
-      verificationStatus: rule.eligibilityStatus,
-      verifiedByVossan: providerId === 'gemini',
-      reasonCodes: ['PLATFORM_ELIGIBILITY_REQUIRED'],
-      primaryErrorCode: 'PLATFORM_ELIGIBILITY_REQUIRED',
-      requiresRenewal: Boolean(platformDeclaration),
-      applicablePolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
-      message: 'Complete your platform jurisdiction and age eligibility declaration before evaluating AI provider eligibility.',
-    };
+  const deny = (
+    code: EligibilityErrorCode,
+    status: EligibilityStatus,
+    message: string,
+    verificationStatus: PolicyVerificationStatus = rule.eligibilityStatus,
+    effectiveRule: ProviderEligibilityRule = rule,
+  ): ProviderEligibilityEvaluation => ({
+    layer: 'provider',
+    providerId,
+    providerKey,
+    status,
+    allowed: false,
+    rule: effectiveRule,
+    verificationStatus,
+    verifiedByVossan: effectiveRule.eligibilityStatus === 'verified',
+    reasonCodes: [code],
+    primaryErrorCode: code,
+    requiresRenewal: false,
+    applicablePolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
+    message,
+  });
+
+  if (!declaration || !isValidProviderEligibilityDeclaration(declaration)) {
+    if (providerId === 'gemini') {
+      return deny(
+        'PROVIDER_AGE_RESTRICTED',
+        'not_eligible',
+        'Confirm that you are 18 or older and not located in a region restricted by Google before connecting or using Google Gemini API. Vossan does not verify your Google account age.',
+      );
+    }
+    return deny(
+      'PROVIDER_POLICY_UNKNOWN',
+      'unknown',
+      'Review your custom AI provider’s official terms and submit a local eligibility declaration before connecting.',
+      'unknown',
+    );
   }
 
-  const userMinAge = getAgeBandMinimumAge(platformDeclaration.ageBand);
-  const countryCode = platformDeclaration.declaredCountryCode.toUpperCase();
+  if (!declaration.providerMinimumAgeKnown) {
+    return deny(
+      'PROVIDER_POLICY_UNKNOWN',
+      'unknown',
+      'Your provider’s age requirements are marked as unknown. Vossan blocks external AI transmission until you confirm the provider’s applicable age policy.',
+      'unknown',
+    );
+  }
+
+  if (declaration.userRegionRestrictedByProvider) {
+    return deny(
+      'PROVIDER_REGION_RESTRICTED',
+      'restricted',
+      providerId === 'gemini'
+        ? 'Google Gemini API is not available in your declared region under Google’s service restrictions. You can continue using Vossan locally or connect an eligible custom AI provider.'
+        : 'You indicated that this custom AI provider is restricted in your region. Choose an eligible provider or continue using Vossan locally.',
+      'restricted',
+    );
+  }
 
   if (providerId === 'gemini') {
-    const reasonCodes: EligibilityErrorCode[] = [];
-
-    if (rule.minimumAge !== null && userMinAge < rule.minimumAge) {
-      reasonCodes.push('PROVIDER_AGE_RESTRICTED');
-    }
-
-    if (rule.restrictedRegions.includes(countryCode)) {
-      reasonCodes.push('PROVIDER_REGION_RESTRICTED');
-    }
-
     const operatorApproved = options?.operatorApprovedProviders?.gemini === true;
     if (!operatorApproved && rule.eligibilityStatus === 'requires_operator_review') {
-      reasonCodes.push('PROVIDER_CLIENT_RESTRICTION', 'PROVIDER_REVIEW_REQUIRED');
+      return deny(
+        'PROVIDER_CLIENT_RESTRICTION',
+        'restricted',
+        'Google Gemini API is currently unavailable in Vossan because Google’s Gemini API Additional Terms prohibit API clients that may be accessed by users under 18. You can use Vossan locally or connect a compatible custom OpenAI-compatible provider.',
+        'requires_operator_review',
+      );
     }
 
-    if (reasonCodes.length > 0) {
-      const primary = reasonCodes[0]!;
-      let message: string;
-      if (primary === 'PROVIDER_AGE_RESTRICTED') {
-        message =
-          'Google Gemini API requires API users to be 18 or older and prohibits API clients accessible to users under 18. You can continue using Vossan locally or connect a compatible custom AI provider.';
-      } else if (primary === 'PROVIDER_REGION_RESTRICTED') {
-        message =
-          'Google Gemini API is not available in your declared region under Google’s service restrictions. You can continue using Vossan locally or connect an eligible custom AI provider.';
-      } else {
-        message =
-          'Google Gemini API is currently unavailable in Vossan because Google’s Gemini API Additional Terms prohibit API clients that may be accessed by users under 18. You can use Vossan locally or connect a compatible custom OpenAI-compatible provider.';
-      }
-
-      return {
-        layer: 'provider',
-        providerId: 'gemini',
-        providerKey,
-        status: primary === 'PROVIDER_AGE_RESTRICTED' ? 'not_eligible' : 'restricted',
-        allowed: false,
-        rule,
-        verificationStatus: rule.eligibilityStatus,
-        verifiedByVossan: false,
-        reasonCodes,
-        primaryErrorCode: primary,
-        requiresRenewal: false,
-        applicablePolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
-        message,
-      };
+    if (
+      rule.minimumAge !== null &&
+      declaration.providerMinimumAge !== null &&
+      declaration.providerMinimumAge < rule.minimumAge
+    ) {
+      return deny(
+        'PROVIDER_AGE_RESTRICTED',
+        'not_eligible',
+        'Google Gemini API requires API users to be 18 or older. Your Gemini eligibility declaration does not meet that requirement.',
+      );
     }
 
     return {
@@ -1259,7 +449,7 @@ export function evaluateProviderEligibility(params: {
       allowed: true,
       rule,
       verificationStatus: 'verified',
-      verifiedByVossan: false,
+      verifiedByVossan: true,
       reasonCodes: [],
       primaryErrorCode: null,
       requiresRenewal: false,
@@ -1269,100 +459,62 @@ export function evaluateProviderEligibility(params: {
     };
   }
 
-  // Independent Custom OpenAI-Compatible Provider evaluation
-  const verifiedCustomRule = options?.verifiedCustomProviderRules?.[providerKey] ?? null;
-  if (verifiedCustomRule) {
-    if (verifiedCustomRule.eligibilityStatus === 'unknown') {
-      return {
-        layer: 'provider',
-        providerId: 'custom',
-        providerKey,
-        status: 'unknown',
-        allowed: false,
-        rule: verifiedCustomRule,
-        verificationStatus: 'unknown',
-        verifiedByVossan: false,
-        reasonCodes: ['PROVIDER_POLICY_UNKNOWN'],
-        primaryErrorCode: 'PROVIDER_POLICY_UNKNOWN',
-        requiresRenewal: false,
-        applicablePolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
-        message:
-          verifiedCustomRule.restrictionReason ??
+  // Independent custom OpenAI-compatible provider evaluation.
+  const verifiedRule =
+    options?.verifiedProviderRules?.[providerKey] ??
+    options?.verifiedCustomProviderRules?.[providerKey] ??
+    null;
+
+  if (verifiedRule) {
+    if (verifiedRule.eligibilityStatus === 'unknown') {
+      return deny(
+        'PROVIDER_POLICY_UNKNOWN',
+        'unknown',
+        verifiedRule.restrictionReason ??
           'This custom AI provider has not yet been verified and remains restricted until its eligibility requirements are reviewed.',
-      };
+        'unknown',
+        verifiedRule,
+      );
     }
 
-    if (verifiedCustomRule.eligibilityStatus === 'requires_operator_review') {
-      return {
-        layer: 'provider',
-        providerId: 'custom',
-        providerKey,
-        status: 'restricted',
-        allowed: false,
-        rule: verifiedCustomRule,
-        verificationStatus: 'requires_operator_review',
-        verifiedByVossan: false,
-        reasonCodes: ['PROVIDER_REVIEW_REQUIRED'],
-        primaryErrorCode: 'PROVIDER_REVIEW_REQUIRED',
-        requiresRenewal: false,
-        applicablePolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
-        message:
-          verifiedCustomRule.restrictionReason ??
+    if (verifiedRule.eligibilityStatus === 'requires_operator_review') {
+      return deny(
+        'PROVIDER_REVIEW_REQUIRED',
+        'restricted',
+        verifiedRule.restrictionReason ??
           'This custom AI provider requires operator eligibility review before connecting.',
-      };
-    }
-
-    const customReasonCodes: EligibilityErrorCode[] = [];
-    if (
-      verifiedCustomRule.restrictedRegions.includes(countryCode) ||
-      (Array.isArray(verifiedCustomRule.supportedRegions) &&
-        !verifiedCustomRule.supportedRegions.includes(countryCode))
-    ) {
-      customReasonCodes.push('PROVIDER_REGION_RESTRICTED');
+        'requires_operator_review',
+        verifiedRule,
+      );
     }
 
     if (
-      (verifiedCustomRule.requiresAdultAccount === true && !isAdultAgeBand(platformDeclaration.ageBand)) ||
-      (verifiedCustomRule.minimumAge !== null && userMinAge < verifiedCustomRule.minimumAge)
+      verifiedRule.minimumAge !== null &&
+      declaration.providerMinimumAge !== null &&
+      declaration.providerMinimumAge < verifiedRule.minimumAge
     ) {
-      customReasonCodes.push('PROVIDER_AGE_RESTRICTED');
-    } else if (
-      verifiedCustomRule.requiresGuardianConsent === true &&
-      !isAdultAgeBand(platformDeclaration.ageBand)
-    ) {
-      customReasonCodes.push('PROVIDER_AGE_RESTRICTED');
+      return deny(
+        'PROVIDER_AGE_RESTRICTED',
+        'not_eligible',
+        verifiedRule.restrictionReason ??
+          `${verifiedRule.displayName} requires users to meet its independent minimum age requirement (${verifiedRule.minimumAge}+).`,
+        verifiedRule.eligibilityStatus,
+        verifiedRule,
+      );
     }
 
-    if (customReasonCodes.length > 0) {
-      const primary = customReasonCodes[0]!;
-      const isGuardianMismatch =
-        verifiedCustomRule.requiresGuardianConsent === true &&
-        !isAdultAgeBand(platformDeclaration.ageBand) &&
-        (verifiedCustomRule.minimumAge === null || userMinAge >= verifiedCustomRule.minimumAge);
-      const message =
-        primary === 'PROVIDER_REGION_RESTRICTED'
-          ? verifiedCustomRule.restrictionReason ??
-            `${verifiedCustomRule.displayName} is not available in your declared region under the provider’s terms.`
-          : isGuardianMismatch
-            ? `${verifiedCustomRule.displayName} requires separate parent or guardian consent under the provider’s terms. Guardian consent for Vossan does not satisfy a third-party provider’s requirements.`
-            : verifiedCustomRule.restrictionReason ??
-              `${verifiedCustomRule.displayName} requires users to meet its independent minimum age requirement (${verifiedCustomRule.minimumAge ?? 18}+).`;
-
-      return {
-        layer: 'provider',
-        providerId: 'custom',
-        providerKey,
-        status: primary === 'PROVIDER_AGE_RESTRICTED' ? 'not_eligible' : 'restricted',
-        allowed: false,
-        rule: verifiedCustomRule,
-        verificationStatus: verifiedCustomRule.eligibilityStatus,
-        verifiedByVossan: true,
-        reasonCodes: customReasonCodes,
-        primaryErrorCode: primary,
-        requiresRenewal: false,
-        applicablePolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
-        message,
-      };
+    if (
+      verifiedRule.requiresAdultAccount === true &&
+      (declaration.providerMinimumAge === null || declaration.providerMinimumAge < 18)
+    ) {
+      return deny(
+        'PROVIDER_AGE_RESTRICTED',
+        'not_eligible',
+        verifiedRule.restrictionReason ??
+          `${verifiedRule.displayName} requires an adult account under its terms.`,
+        verifiedRule.eligibilityStatus,
+        verifiedRule,
+      );
     }
 
     return {
@@ -1371,229 +523,81 @@ export function evaluateProviderEligibility(params: {
       providerKey,
       status: 'eligible',
       allowed: true,
-      rule: verifiedCustomRule,
+      rule: verifiedRule,
       verificationStatus: 'verified',
       verifiedByVossan: true,
       reasonCodes: [],
       primaryErrorCode: null,
       requiresRenewal: false,
       applicablePolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
-      message: `Verified provider rules for ${verifiedCustomRule.displayName} are satisfied for your declared eligibility. Vossan does not verify your external provider account.`,
+      message: `Verified provider rules for ${verifiedRule.displayName} are satisfied for your declaration. Vossan does not verify your external provider account.`,
     };
   }
 
-  if (!customProviderDeclaration) {
-    return {
-      layer: 'provider',
-      providerId: 'custom',
-      providerKey,
-      status: 'unknown',
-      allowed: false,
-      rule,
-      verificationStatus: 'unknown',
-      verifiedByVossan: false,
-      reasonCodes: ['PROVIDER_POLICY_UNKNOWN'],
-      primaryErrorCode: 'PROVIDER_POLICY_UNKNOWN',
-      requiresRenewal: false,
-      applicablePolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
-      message:
-        'Review your custom AI provider’s official terms and submit a local eligibility declaration before connecting.',
-    };
-  }
-
-  const declarationValid = isValidCustomProviderEligibilityDeclaration(
-    customProviderDeclaration,
-    providerKey,
-    PROVIDER_ELIGIBILITY_POLICY_VERSION,
+  return deny(
+    'PROVIDER_REVIEW_REQUIRED',
+    'restricted',
+    'This custom AI provider has not been independently verified by Vossan. Its eligibility requirements remain fail-closed until an operator reviews the provider’s official terms.',
+    'unknown',
   );
-  if (!declarationValid) {
-    return {
-      layer: 'provider',
-      providerId: 'custom',
-      providerKey,
-      status: 'unknown',
-      allowed: false,
-      rule,
-      verificationStatus: 'unknown',
-      verifiedByVossan: false,
-      reasonCodes: ['PROVIDER_POLICY_UNKNOWN'],
-      primaryErrorCode: 'PROVIDER_POLICY_UNKNOWN',
-      requiresRenewal:
-        (customProviderDeclaration as { policyVersion?: unknown }).policyVersion !==
-        PROVIDER_ELIGIBILITY_POLICY_VERSION,
-      applicablePolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
-      message:
-        'Your custom provider eligibility declaration is incomplete or outdated. Confirm your provider’s official terms before sending requests.',
-    };
-  }
-
-  if (!customProviderDeclaration.providerMinimumAgeKnown) {
-    return {
-      layer: 'provider',
-      providerId: 'custom',
-      providerKey,
-      status: 'unknown',
-      allowed: false,
-      rule,
-      verificationStatus: 'unknown',
-      verifiedByVossan: false,
-      reasonCodes: ['PROVIDER_POLICY_UNKNOWN'],
-      primaryErrorCode: 'PROVIDER_POLICY_UNKNOWN',
-      requiresRenewal: false,
-      applicablePolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
-      message:
-        'Your custom provider’s age requirements are marked as unknown. Vossan blocks external AI transmission until you confirm the provider’s applicable age policy.',
-    };
-  }
-
-  if (customProviderDeclaration.userRegionRestrictedByProvider) {
-    return {
-      layer: 'provider',
-      providerId: 'custom',
-      providerKey,
-      status: 'restricted',
-      allowed: false,
-      rule,
-      verificationStatus: 'restricted',
-      verifiedByVossan: false,
-      reasonCodes: ['PROVIDER_REGION_RESTRICTED'],
-      primaryErrorCode: 'PROVIDER_REGION_RESTRICTED',
-      requiresRenewal: false,
-      applicablePolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
-      message:
-        'You indicated that this custom AI provider is restricted in your region. Choose an eligible provider or continue using Vossan locally.',
-    };
-  }
-
-  if (
-    customProviderDeclaration.providerMinimumAge !== null &&
-    userMinAge < customProviderDeclaration.providerMinimumAge
-  ) {
-    return {
-      layer: 'provider',
-      providerId: 'custom',
-      providerKey,
-      status: 'not_eligible',
-      allowed: false,
-      rule,
-      verificationStatus: 'restricted',
-      verifiedByVossan: false,
-      reasonCodes: ['PROVIDER_AGE_RESTRICTED'],
-      primaryErrorCode: 'PROVIDER_AGE_RESTRICTED',
-      requiresRenewal: false,
-      applicablePolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
-      message: `This custom AI provider requires users to be at least ${customProviderDeclaration.providerMinimumAge} years old, which does not match your declared age band.`,
-    };
-  }
-
-  return {
-    layer: 'provider',
-    providerId: 'custom',
-    providerKey,
-    status: 'eligible',
-    allowed: true,
-    rule,
-    verificationStatus: 'unknown',
-    verifiedByVossan: false,
-    reasonCodes: [],
-    primaryErrorCode: null,
-    requiresRenewal: false,
-    applicablePolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
-    message:
-      'Local custom provider eligibility declaration recorded. Vossan does not independently verify third-party provider terms or account eligibility.',
-  };
 }
 
 /**
- * Deterministic combined evaluation order:
- * 1. Platform eligibility is evaluated first (never bypassed by provider choice).
- * 2. Provider eligibility is evaluated independently when an AI feature is requested.
+ * Combined provider decision. There is no global platform-eligibility layer:
+ * eligibility is evaluated only for the specific provider being connected or used.
  */
 export function evaluateCombinedEligibility(params: {
-  platformDeclaration: PlatformEligibilityDeclaration | null | undefined;
   feature: PlatformFeatureId;
   provider?: {
     providerId: 'gemini' | 'custom';
     providerKey?: string;
-    customProviderDeclaration?: CustomProviderEligibilityDeclaration | null;
+    declaration?: ProviderEligibilityDeclaration | null;
+    customProviderDeclaration?: ProviderEligibilityDeclaration | null;
   };
   options?: EligibilityEvaluationOptions;
 }): CombinedEligibilityDecision {
-  const platform = evaluatePlatformEligibility({
-    declaration: params.platformDeclaration,
-    feature: params.feature,
-  });
-
-  if (!platform.allowed) {
-    return {
-      status: platform.status,
-      allowed: false,
-      feature: params.feature,
-      platform,
-      provider: null,
-      reasonCodes: platform.reasonCodes,
-      primaryErrorCode: platform.primaryErrorCode,
-      restrictedCapabilities: platform.restrictedCapabilities,
-      applicablePolicyVersions: {
-        platformPolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
-        providerPolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
-        jurisdictionRuleVersion: platform.jurisdictionRule?.ruleVersion ?? null,
-      },
-      requiresRenewal: platform.requiresRenewal,
-      message: platform.message,
-    };
-  }
-
   if (!params.provider) {
     return {
-      status: platform.status,
+      status: 'eligible',
       allowed: true,
       feature: params.feature,
-      platform,
       provider: null,
-      reasonCodes: platform.reasonCodes,
+      reasonCodes: [],
       primaryErrorCode: null,
-      restrictedCapabilities: platform.restrictedCapabilities,
       applicablePolicyVersions: {
-        platformPolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
         providerPolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
-        jurisdictionRuleVersion: platform.jurisdictionRule?.ruleVersion ?? null,
       },
       requiresRenewal: false,
-      message: platform.message,
+      message: 'No third-party AI provider is involved in this feature.',
     };
   }
 
   const provider = evaluateProviderEligibility({
     providerId: params.provider.providerId,
     providerKey: params.provider.providerKey,
-    platformDeclaration: params.platformDeclaration,
-    customProviderDeclaration: params.provider.customProviderDeclaration,
+    declaration:
+      params.provider.declaration ?? params.provider.customProviderDeclaration ?? null,
     options: params.options,
   });
 
-  const combinedReasonCodes = Array.from(
-    new Set<EligibilityErrorCode>([...platform.reasonCodes, ...provider.reasonCodes]),
-  );
-
   return {
-    status: provider.allowed ? platform.status : provider.status,
+    status: provider.status,
     allowed: provider.allowed,
     feature: params.feature,
-    platform,
     provider,
-    reasonCodes: combinedReasonCodes,
-    primaryErrorCode: provider.allowed ? null : provider.primaryErrorCode,
-    restrictedCapabilities: platform.restrictedCapabilities,
+    reasonCodes: provider.reasonCodes,
+    primaryErrorCode: provider.primaryErrorCode,
     applicablePolicyVersions: {
-      platformPolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
       providerPolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
-      jurisdictionRuleVersion: platform.jurisdictionRule?.ruleVersion ?? null,
     },
-    requiresRenewal: platform.requiresRenewal || provider.requiresRenewal,
-    message: provider.allowed ? provider.message : provider.message,
+    requiresRenewal: provider.requiresRenewal,
+    message: provider.message,
   };
 }
+
+/* -------------------------------------------------------------------------- */
+/* Premium Purchase Declaration                                               */
+/* -------------------------------------------------------------------------- */
 
 export const PREMIUM_PURCHASE_CHECKBOX_TEXT =
   'I confirm that I have reached the age of majority applicable in my jurisdiction.' as const;
@@ -1603,7 +607,7 @@ export const PREMIUM_PURCHASE_NOTICE =
 
 /**
  * Versioned self-declaration required immediately before Premium checkout.
- * It is separate from platform and AI-provider eligibility and is not legal proof of age.
+ * It is separate from AI-provider eligibility and is not legal proof of age.
  */
 export interface PremiumAgeOfMajorityDeclaration {
   readonly ageOfMajorityConfirmed: true;
@@ -1664,4 +668,3 @@ export function evaluatePremiumPurchaseEligibility(
     notice: PREMIUM_PURCHASE_NOTICE,
   };
 }
-

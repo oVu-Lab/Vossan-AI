@@ -29,29 +29,15 @@ const TECHNICAL_LEAK_PATTERNS: readonly RegExp[] = [
 ];
 
 const ELIGIBILITY_USER_COPY: Record<EligibilityErrorCode, { title: string; message: string }> = {
-  PLATFORM_ELIGIBILITY_REQUIRED: {
-    title: 'Eligibility Declaration Needed',
-    message: 'Select your country or region and age eligibility band before using this feature.',
-  },
-  PLATFORM_NOT_ELIGIBLE: {
-    title: 'Feature Restricted',
-    message:
-      'This feature is unavailable for your declared jurisdiction and age eligibility band. Local-only workspace tools remain available where permitted.',
-  },
-  GUARDIAN_CONSENT_REQUIRED: {
-    title: 'Guardian Consent Required',
-    message:
-      'In your jurisdiction, verified parent or guardian consent is required for cloud accounts and external AI features. Because Vossan does not yet offer a verified guardian-consent workflow, this feature remains disabled.',
-  },
   PROVIDER_AGE_RESTRICTED: {
     title: 'Provider Age Restriction',
     message:
-      'This AI provider imposes a higher minimum age requirement than your declared age band. You can continue using Vossan locally or connect a compatible custom provider.',
+      'Google Gemini API requires users to be 18 or older. Confirm Gemini’s eligibility requirements when connecting, or continue using Vossan locally or a compatible custom provider.',
   },
   PROVIDER_REGION_RESTRICTED: {
     title: 'Provider Unavailable in Region',
     message:
-      'This AI provider is restricted in your declared region. You can continue using Vossan locally or connect an eligible custom provider.',
+      'This AI provider is restricted in your region under its own terms. You can continue using Vossan locally or connect an eligible custom provider.',
   },
   PROVIDER_POLICY_UNKNOWN: {
     title: 'Provider Terms Declaration Needed',
@@ -131,18 +117,6 @@ export function formatUserFacingAIError(
   }
 
   if (error instanceof AIError) {
-    if (error.code === 'AGE_CONFIRMATION_REQUIRED') {
-      const copy = ELIGIBILITY_USER_COPY.PLATFORM_ELIGIBILITY_REQUIRED;
-      return {
-        title: copy.title,
-        message: copy.message,
-        isCancelled: false,
-        isAuthError: false,
-        isOffline: false,
-        retryable: false,
-      };
-    }
-
     if (isEligibilityErrorCode(error.code)) {
       const copy = ELIGIBILITY_USER_COPY[error.code];
       return {

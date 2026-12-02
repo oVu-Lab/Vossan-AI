@@ -23,7 +23,7 @@ import {
   type ProviderIdentityInput,
 } from '../../domain/permissions';
 import { AIOutfitFeedbackSchema } from '../../domain/schemas';
-import type { BreathingSession } from '../../domain/types';
+import type { BreathingSession, OutfitEntry, WellnessEntry } from '../../domain/types';
 import { useApp } from '../context/AppContext';
 import {
   PermissionExplainerDialog,
@@ -32,6 +32,7 @@ import {
 } from '../components/JustInTimeConsent';
 import {
   Button,
+  ConfirmDialog,
   ErrorState,
   InlineMarkdown,
   Input,
@@ -49,6 +50,7 @@ import { ChamferPanel } from '../design-system/hud';
 /* -------------------------------------------------------------------------- */
 export const WellnessPage: React.FC = () => {
   const { data, services, saveWellnessEntry, deleteWellnessEntry } = useApp();
+  const [confirmDeleteEntry, setConfirmDeleteEntry] = useState<WellnessEntry | null>(null);
   const [checklist, setChecklist] = useState({
     screenAtEyeLevel: true,
     shouldersRelaxed: true,
@@ -251,7 +253,7 @@ export const WellnessPage: React.FC = () => {
                   </div>
                   <button
                     type="button"
-                    onClick={() => deleteWellnessEntry(e.id)}
+                    onClick={() => setConfirmDeleteEntry(e)}
                     aria-label={`Delete wellness entry ${e.date}`}
                     className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
                   >
@@ -273,6 +275,19 @@ export const WellnessPage: React.FC = () => {
           void startLocalMirror();
         }}
       />
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteEntry)}
+        title="Delete this check-in?"
+        description={`Your ergonomic check-in from ${confirmDeleteEntry?.date ?? ''} will be permanently removed from this device. This cannot be undone.`}
+        confirmLabel="Delete check-in"
+        onConfirm={() => {
+          const entry = confirmDeleteEntry;
+          setConfirmDeleteEntry(null);
+          if (entry) void deleteWellnessEntry(entry.id, true);
+        }}
+        onCancel={() => setConfirmDeleteEntry(null)}
+      />
     </div>
   );
 };
@@ -282,6 +297,7 @@ export const WellnessPage: React.FC = () => {
 /* -------------------------------------------------------------------------- */
 export const OutfitFeedbackPage: React.FC = () => {
   const { data, services, saveOutfitEntry, deleteOutfitEntry, updatePreferences } = useApp();
+  const [confirmDeleteOutfit, setConfirmDeleteOutfit] = useState<OutfitEntry | null>(null);
   const [occasion, setOccasion] = useState('Smart Casual / Office');
   const [description, setDescription] = useState('');
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -436,7 +452,7 @@ export const OutfitFeedbackPage: React.FC = () => {
                   </div>
                   <button
                     type="button"
-                    onClick={() => deleteOutfitEntry(entry.id)}
+                    onClick={() => setConfirmDeleteOutfit(entry)}
                     aria-label="Delete style feedback"
                     className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
                   >
@@ -483,6 +499,19 @@ export const OutfitFeedbackPage: React.FC = () => {
         purpose="image_analysis"
         onCancel={() => setDisclosureOpen(false)}
         onConfirm={handleConfirmDisclosure}
+      />
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteOutfit)}
+        title="Delete this style feedback?"
+        description={`"${confirmDeleteOutfit?.description ?? ''}" will be permanently removed from this device. This cannot be undone.`}
+        confirmLabel="Delete entry"
+        onConfirm={() => {
+          const entry = confirmDeleteOutfit;
+          setConfirmDeleteOutfit(null);
+          if (entry) void deleteOutfitEntry(entry.id, true);
+        }}
+        onCancel={() => setConfirmDeleteOutfit(null)}
       />
     </div>
   );

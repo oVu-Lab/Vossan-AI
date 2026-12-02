@@ -8,7 +8,6 @@ import {
 } from '../../domain/e2eeContracts';
 import {
   createPremiumAgeOfMajorityDeclaration,
-  type PlatformEligibilityDeclaration,
 } from '../../domain/eligibility';
 import { evaluatePremiumExperience, type EvaluatedPremiumExperience } from '../../domain/entitlements';
 import type { TermsAcceptanceProof } from '../../domain/legalConsent';
@@ -98,15 +97,6 @@ export function toSafeConsumerMessage(err: unknown, fallback: string): string {
   if (code === 'D1_NOT_CONFIGURED' || code === 'SYNC_COORDINATOR_UNAVAILABLE' || status === 503) {
     return 'Account services are temporarily unavailable. Your local workspace continues working normally.';
   }
-  if (code === 'PLATFORM_ELIGIBILITY_REQUIRED') {
-    return 'Select your country or region and age eligibility band before creating or signing into a cloud account.';
-  }
-  if (code === 'GUARDIAN_CONSENT_REQUIRED') {
-    return 'Verified parental or guardian consent is required for cloud accounts in your jurisdiction. Because Vossan does not currently support verified parental consent, cloud accounts are unavailable, while local-only tools remain available on this device.';
-  }
-  if (code === 'PLATFORM_NOT_ELIGIBLE') {
-    return 'Cloud accounts are currently restricted for your declared jurisdiction and age eligibility band. Local-only workspace features remain available on this device.';
-  }
   if (code === 'PREMIUM_AGE_DECLARATION_REQUIRED') {
     return 'Confirm that you have reached the age of majority applicable in your jurisdiction before continuing to checkout. This declaration is not proof of age; Stripe may require additional verification.';
   }
@@ -165,15 +155,11 @@ export interface PremiumContextValue {
     password: string;
     displayName: string;
     handle?: string;
-    platformEligibility?: PlatformEligibilityDeclaration | null;
-    ageConsent?: import('../../domain/permissions').AgePolicyConsentRecord | null;
     termsAcceptance?: TermsAcceptanceProof;
   }) => Promise<void>;
   loginAccount: (params: {
     email: string;
     password: string;
-    platformEligibility?: PlatformEligibilityDeclaration | null;
-    ageConsent?: import('../../domain/permissions').AgePolicyConsentRecord | null;
   }) => Promise<void>;
   logoutAccount: () => Promise<void>;
   refreshDevices: () => Promise<void>;
@@ -692,8 +678,6 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
       password: string;
       displayName: string;
       handle?: string;
-      platformEligibility?: PlatformEligibilityDeclaration | null;
-      ageConsent?: import('../../domain/permissions').AgePolicyConsentRecord | null;
       termsAcceptance?: TermsAcceptanceProof;
     }) => {
       setAuthLoading(true);
@@ -701,8 +685,6 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
       try {
         const res = await premiumService.registerAccount({
           ...params,
-          platformEligibility: params.platformEligibility ?? data?.preferences.platformEligibility ?? null,
-          ageConsent: params.ageConsent ?? data?.preferences.ageConsent,
         });
         setAccount(res.user);
         setPreviewModeFreeForAll(res.previewModeFreeForAll);
@@ -734,8 +716,6 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
       e2eeService,
       pushToast,
       broadcastAccountChange,
-      data?.preferences.platformEligibility,
-      data?.preferences.ageConsent,
     ],
   );
 
@@ -743,16 +723,12 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
     async (params: {
       email: string;
       password: string;
-      platformEligibility?: PlatformEligibilityDeclaration | null;
-      ageConsent?: import('../../domain/permissions').AgePolicyConsentRecord | null;
     }) => {
       setAuthLoading(true);
       setAuthError(null);
       try {
         const res = await premiumService.loginAccount({
           ...params,
-          platformEligibility: params.platformEligibility ?? data?.preferences.platformEligibility ?? null,
-          ageConsent: params.ageConsent ?? data?.preferences.ageConsent,
         });
         setAccount(res.user);
         setPreviewModeFreeForAll(res.previewModeFreeForAll);
@@ -784,8 +760,6 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
       e2eeService,
       pushToast,
       broadcastAccountChange,
-      data?.preferences.platformEligibility,
-      data?.preferences.ageConsent,
     ],
   );
 

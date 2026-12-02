@@ -221,6 +221,32 @@ export default defineConfig(({ mode }) => {
         '@': path.resolve(import.meta.dirname, '.'),
       },
     },
+    build: {
+      rolldownOptions: {
+        output: {
+          // Split stable third-party libraries into their own chunks so app-only
+          // releases do not force users to re-download unchanged vendor code.
+          codeSplitting: {
+            groups: [
+              {
+                name(moduleId) {
+                  if (/[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(moduleId)) {
+                    return 'react-vendor';
+                  }
+                  if (/[\\/]node_modules[\\/]motion/.test(moduleId)) {
+                    return 'motion-vendor';
+                  }
+                  if (/[\\/]node_modules[\\/](dexie|zod)[\\/]/.test(moduleId)) {
+                    return 'data-vendor';
+                  }
+                  return null;
+                },
+              },
+            ],
+          },
+        },
+      },
+    },
     optimizeDeps: {
       include: ['react', 'react-dom', 'motion/react', 'lucide-react', 'recharts', 'dexie'],
     },

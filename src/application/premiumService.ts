@@ -1,4 +1,3 @@
-import type { AgePolicyConsentRecord } from '../domain/permissions';
 import type { TermsAcceptanceProof } from '../domain/legalConsent';
 import type {
   AccountDeletionResponse,
@@ -316,8 +315,6 @@ export class PremiumService implements PremiumServicePort {
     displayName: string;
     handle?: string;
     platform?: DevicePlatform;
-    ageConsent?: AgePolicyConsentRecord | null;
-    platformEligibility?: import('../domain/eligibility').PlatformEligibilityDeclaration | null;
     termsAcceptance?: TermsAcceptanceProof;
   }): Promise<{ user: AuthenticatedAccount; deviceId: string; previewModeFreeForAll: boolean }> {
     const state = this.store.loadState();
@@ -329,8 +326,6 @@ export class PremiumService implements PremiumServicePort {
       deviceId: state.deviceId,
       deviceLabel: state.deviceLabel,
       platform: params.platform ?? state.devicePlatform ?? 'web',
-      ageConsent: params.ageConsent,
-      ...(params.platformEligibility ? { platformEligibility: params.platformEligibility } : {}),
       ...(params.termsAcceptance ? { termsAcceptance: params.termsAcceptance } : {}),
     });
     this.store.saveState({
@@ -345,8 +340,6 @@ export class PremiumService implements PremiumServicePort {
     email: string;
     password: string;
     platform?: DevicePlatform;
-    ageConsent?: AgePolicyConsentRecord | null;
-    platformEligibility?: import('../domain/eligibility').PlatformEligibilityDeclaration | null;
   }): Promise<{ user: AuthenticatedAccount; deviceId: string; previewModeFreeForAll: boolean }> {
     const state = this.store.loadState();
     const res = await this.backend.login({
@@ -355,8 +348,6 @@ export class PremiumService implements PremiumServicePort {
       deviceId: state.deviceId,
       deviceLabel: state.deviceLabel,
       platform: params.platform ?? state.devicePlatform ?? 'web',
-      ageConsent: params.ageConsent,
-      ...(params.platformEligibility ? { platformEligibility: params.platformEligibility } : {}),
     });
     this.store.saveState({
       deviceId: res.deviceId,

@@ -16,7 +16,7 @@ No advertising or analytics cookies are set by current client source.
 | Key | Data | Purpose | Retention | Essential? |
 |---|---|---|---|---|
 | `meridian_premium_state_v1` | Premium mode, tri-state ad consent + timestamp, sync toggles, device identity | Premium preferences | Until reset/cleared | Functional |
-| `vossan_eligibility_v1` | User-declared jurisdiction code, age eligibility band, policy version, timestamp, and local custom provider eligibility declarations (no DOB) | Cross-tab local-only eligibility sync (`BroadcastChannel` + `localStorage`) | Until reset/cleared | Essential / Functional |
+| `vossan_eligibility_v1` | Provider-specific AI eligibility declarations only (for example, Gemini 18+ confirmation and custom-provider terms review), policy version, and timestamp. No DOB or global country/age band. | Cross-tab local-only provider eligibility sync (`BroadcastChannel` + `localStorage`) | Until reset/cleared | Essential / Functional |
 | `meridian_ui_sound_enabled` | `'true'`/`'false'` | UI sound preference | Until cleared | Optional |
 | Direct provider AI config key (implementation constant) | Provider, custom base URL/model, BYOK keys | Direct AI configuration | Until key deletion/reset | Functional for BYOK AI |
 
@@ -28,7 +28,7 @@ No advertising or analytics cookies are set by current client source.
 
 ## IndexedDB
 
-`MeridianLocalDB` contains workspace records, AI conversations/messages, XP/day sessions, settings, AI routing/quota metadata, sync outbox/versions/conflicts/cursors/device identity, and E2EE device key records. It is local-first and remains until the user resets/clears it or the browser evicts storage.
+`MeridianLocalDB` contains workspace records, AI conversations/messages, XP/day sessions, settings, provider-specific AI eligibility declarations in preferences, AI routing/quota metadata, sync outbox/versions/conflicts/cursors/device identity, and E2EE device key records. It is local-first and remains until the user resets/clears it or the browser evicts storage.
 
 ## Cache Storage / Service Worker
 

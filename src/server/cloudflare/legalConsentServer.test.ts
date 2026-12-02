@@ -2,20 +2,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import { createPlatformEligibilityDeclaration } from '../../domain/eligibility';
 import {
   pruneDeletedAccountTombstones,
   pruneExpiredAccountLifecycleEvents,
   registerAccount,
 } from './authService';
 import type { D1DatabaseLike, D1PreparedStatementLike, MeridianWorkerEnv } from './types';
-
-const ADULT_US_ELIGIBILITY = () =>
-  createPlatformEligibilityDeclaration({
-    jurisdictionCode: 'US',
-    ageBand: '18_plus',
-    declaredAtIso: '2026-12-01T12:00:00.000Z',
-  });
 
 interface RecordedLifecycleEvent {
   id: string;
@@ -39,10 +31,6 @@ interface MockUserRow {
   current_sync_epoch: number;
   has_premium_entitlement: number;
   subscription_status: string;
-  age_confirmed_18_plus: number;
-  age_policy_version: number;
-  age_confirmed_at_ms: number;
-  eligibility_json: string | null;
   created_at_ms: number;
   updated_at_ms: number;
 }
@@ -96,10 +84,6 @@ function createLightweightMockD1() {
         passwordSalt,
         displayName,
         handle,
-        isAdult,
-        agePolicyVersion,
-        ageConfirmedAtMs,
-        eligibilityJson,
         createdAtMs,
         updatedAtMs,
       ] = query.params as [
@@ -109,10 +93,6 @@ function createLightweightMockD1() {
         string,
         string,
         string,
-        string,
-        number,
-        number,
-        number,
         string,
         number,
         number,
@@ -130,10 +110,6 @@ function createLightweightMockD1() {
         current_sync_epoch: 1,
         has_premium_entitlement: 0,
         subscription_status: 'preview_free',
-        age_confirmed_18_plus: isAdult,
-        age_policy_version: agePolicyVersion,
-        age_confirmed_at_ms: ageConfirmedAtMs,
-        eligibility_json: eligibilityJson,
         created_at_ms: createdAtMs,
         updated_at_ms: updatedAtMs,
       });
@@ -325,14 +301,13 @@ describe('legalConsentServer — registerAccount Terms acceptance enforcement & 
     const result = await registerAccount({
       db: mock.db,
       env,
-      platformEligibility: ADULT_US_ELIGIBILITY(),
       email: 'declined@example.com',
       password: 'StrongPassword123!',
       displayName: 'Declined User',
       termsAcceptance: {
         policyId: 'terms',
-        policyVersion: '2.0.0',
-        materialRevision: 2,
+        policyVersion: '3.0.0',
+        materialRevision: 3,
         accepted: false,
       },
       nowMs: Date.parse('2026-12-01T12:00:00.000Z'),
@@ -353,14 +328,13 @@ describe('legalConsentServer — registerAccount Terms acceptance enforcement & 
     const result = await registerAccount({
       db: mock.db,
       env,
-      platformEligibility: ADULT_US_ELIGIBILITY(),
       email: 'accepted@example.com',
       password: 'StrongPassword123!',
       displayName: 'Accepted User',
       termsAcceptance: {
         policyId: 'terms',
-        policyVersion: '2.0.0',
-        materialRevision: 2,
+        policyVersion: '3.0.0',
+        materialRevision: 3,
         accepted: true,
       },
       nowMs: Date.parse('2026-12-01T12:00:00.000Z'),
@@ -373,8 +347,8 @@ describe('legalConsentServer — registerAccount Terms acceptance enforcement & 
     const metadata = JSON.parse(termsEvents[0]!.metadataJson) as Record<string, unknown>;
     assert.deepEqual(Object.keys(metadata).sort(), ['materialRevision', 'policyId', 'policyVersion']);
     assert.equal(metadata.policyId, 'terms');
-    assert.equal(metadata.policyVersion, '2.0.0');
-    assert.equal(metadata.materialRevision, 2);
+    assert.equal(metadata.policyVersion, '3.0.0');
+    assert.equal(metadata.materialRevision, 3);
     assert.equal(termsEvents[0]!.metadataJson.includes('accepted@example.com'), false);
     assert.equal(termsEvents[0]!.metadataJson.includes('Accepted User'), false);
   });
@@ -386,7 +360,6 @@ describe('legalConsentServer — registerAccount Terms acceptance enforcement & 
     const result = await registerAccount({
       db: mock.db,
       env,
-      platformEligibility: ADULT_US_ELIGIBILITY(),
       email: 'legacy@example.com',
       password: 'StrongPassword123!',
       displayName: 'Legacy User',
@@ -432,7 +405,6 @@ describe('legalConsentServer — POST /api/sync/push consent withdrawal enforcem
       const reg = await registerAccount({
         db: mock.db,
         env,
-        platformEligibility: ADULT_US_ELIGIBILITY(),
         email: 'sync-user@example.com',
         password: 'StrongPassword123!',
         displayName: 'Sync User',

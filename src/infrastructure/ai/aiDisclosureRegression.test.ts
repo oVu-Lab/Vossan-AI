@@ -4,8 +4,8 @@ import test from 'node:test';
 import { ThirdPartyAIDisclosureGate } from '../../application/aiDisclosureGate';
 import {
   EligibilityError,
-  createCustomProviderEligibilityDeclaration,
-  createPlatformEligibilityDeclaration,
+  createProviderEligibilityDeclaration,
+  type ProviderEligibilityRule,
 } from '../../domain/eligibility';
 import {
   buildDisclosureStorageKey,
@@ -28,25 +28,57 @@ const CUSTOM_A: ProviderIdentityInput = { provider: 'custom', customBaseUrl: 'ht
 const CUSTOM_B: ProviderIdentityInput = { provider: 'custom', customBaseUrl: 'https://api.provider-b.example/v1' };
 
 function createApprovedTestGate(): ThirdPartyAIDisclosureGate {
-  const adultUs = createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' });
-  const customDecls = {
-    [buildProviderIdentityKey(CUSTOM_A)]: createCustomProviderEligibilityDeclaration({
-      providerKey: buildProviderIdentityKey(CUSTOM_A),
+  const gemini = createProviderEligibilityDeclaration({
+    providerKey: 'gemini:google',
+    providerHost: 'generativelanguage.googleapis.com',
+    providerMinimumAgeKnown: true,
+    providerMinimumAge: 18,
+    verifiedByVossan: true,
+  });
+  const customAKey = buildProviderIdentityKey(CUSTOM_A);
+  const customBKey = buildProviderIdentityKey(CUSTOM_B);
+  const providerEligibility = {
+    'gemini:google': gemini,
+    [customAKey]: createProviderEligibilityDeclaration({
+      providerKey: customAKey,
       providerHost: 'api.provider-a.example',
       providerMinimumAgeKnown: true,
       providerMinimumAge: 13,
       userRegionRestrictedByProvider: false,
     }),
-    [buildProviderIdentityKey(CUSTOM_B)]: createCustomProviderEligibilityDeclaration({
-      providerKey: buildProviderIdentityKey(CUSTOM_B),
+    [customBKey]: createProviderEligibilityDeclaration({
+      providerKey: customBKey,
       providerHost: 'api.provider-b.example',
       providerMinimumAgeKnown: true,
       providerMinimumAge: 13,
       userRegionRestrictedByProvider: false,
     }),
   };
-  return new ThirdPartyAIDisclosureGate(undefined, adultUs, customDecls, {
+  const rule = (host: string): ProviderEligibilityRule => ({
+    providerId: 'custom',
+    displayName: host,
+    minimumAge: 13,
+    supportedRegions: 'user_declared',
+    restrictedRegions: [],
+    requiresAdultAccount: false,
+    requiresGuardianConsent: false,
+    audienceRestrictions: [],
+    usagePurposeRestrictions: [],
+    accountRequirements: [],
+    clientApplicationRestrictions: [],
+    eligibilityStatus: 'verified',
+    restrictionReason: null,
+    policyVersion: 2,
+    officialTermsUrl: `https://${host}/terms`,
+    lastReviewedAt: '2026-12-02',
+    reviewNotes: 'Synthetic test provider.',
+  });
+  return new ThirdPartyAIDisclosureGate(undefined, providerEligibility, {
     operatorApprovedProviders: { gemini: true },
+    verifiedProviderRules: {
+      [customAKey]: rule('api.provider-a.example'),
+      [customBKey]: rule('api.provider-b.example'),
+    },
   });
 }
 
@@ -141,11 +173,16 @@ test('consent is provider- and endpoint-scoped, and revocation blocks subsequent
 
 test('default gate allows consented 18+ Gemini BYOK and blocks undeclared custom provider with PROVIDER_POLICY_UNKNOWN before network I/O', async () => {
   let outbound = 0;
-  const adultUs = createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' });
+  const gemini = createProviderEligibilityDeclaration({
+    providerKey: 'gemini:google',
+    providerHost: 'generativelanguage.googleapis.com',
+    providerMinimumAgeKnown: true,
+    providerMinimumAge: 18,
+    verifiedByVossan: true,
+  });
   const defaultGate = new ThirdPartyAIDisclosureGate(
     recordDisclosureConsent(recordDisclosureConsent(undefined, GEMINI, 'coach_conversation'), CUSTOM_A, 'coach_conversation'),
-    adultUs,
-    {},
+    { 'gemini:google': gemini },
   );
   const provider = new DirectBrowserAIProvider({
     storage: memoryStorage(),

@@ -6,11 +6,11 @@
 **Provider:** `[LEGAL ENTITY NAME]`, `[REGISTERED ADDRESS]`  
 **Contact:** `vossan.contact@gmail.com`
 
-## 1. Service scope and regional eligibility
+## 1. Service scope and feature-level eligibility
 
 Vossan AI is an independent AI-powered interface and local-first productivity workspace. Vossan AI is not an AI model provider and is not Google, Gemini, or an official partner of any AI provider. Features may include local workspace tools, optional cloud sync, leaderboard, community, and optional third-party AI provider integrations using user-provided credentials or supported server configurations. The service is provided on an as-available basis; uptime, availability, and data durability commitments are not made unless a separate written agreement says otherwise.
 
-Platform eligibility depends on your self-declared country/region, your age eligibility band, and the features you choose to use. Vossan AI does not collect full dates of birth by default and does not silently infer your legal jurisdiction from your IP address. Where your declared jurisdiction requires verified parent or guardian consent (which Vossan AI does not currently offer), where heightened youth safeguards apply, or where your jurisdiction is not yet mapped, cloud accounts, cloud sync, community, leaderboards, and external AI features are restricted while purely local browser storage remains available on your device. See [Eligibility & Provider Policy](./ELIGIBILITY_AND_PROVIDER_POLICY.md) and the [Privacy Policy](./PRIVACY_POLICY_DRAFT.md).
+Vossan AI does not require a global country, region, or age-band declaration to use its local-first workspace. Eligibility information is requested only where a specific feature genuinely requires it. Vossan AI does not collect full dates of birth and does not infer your legal jurisdiction from your IP address. Optional cloud accounts, sync, backup, and account deletion retain authentication, isolation, encryption, export, and deletion protections without a global age or region gate. See [Eligibility & Provider Policy](./ELIGIBILITY_AND_PROVIDER_POLICY.md) and the [Privacy Policy](./PRIVACY_POLICY_DRAFT.md).
 
 ## 2. Plans
 
@@ -20,7 +20,7 @@ Platform eligibility depends on your self-declared country/region, your age elig
 
 ## 3. User responsibilities
 
-You are responsible for providing an accurate region and age-band declaration, for maintaining access to your device and browser storage, and for safeguarding your API keys, passwords, recovery keys, and devices. Do not use the service to violate law, infringe rights, harass others, upload malicious content, or attempt to bypass security, eligibility, or consent controls.
+You are responsible for providing accurate information when a specific feature requests it (for example, a provider-specific eligibility declaration or the Premium age-of-majority declaration), for maintaining access to your device and browser storage, and for safeguarding your API keys, passwords, recovery keys, and devices. Do not use the service to violate law, infringe rights, harass others, upload malicious content, or attempt to bypass security, eligibility, or consent controls.
 
 ## 4. Account security
 
@@ -28,7 +28,7 @@ Account security depends on your credentials and device security. Cloud sessions
 
 ## 5. AI-generated content and third-party providers
 
-AI outputs may be inaccurate, incomplete, or inappropriate and are not professional medical, legal, financial, or mental-health advice. AI features depend on third-party providers evaluated independently of Vossan AI’s platform eligibility. Each provider enforces its own terms, minimum age, regional rules, and client restrictions. Google Gemini API is currently restricted by default in Vossan AI due to Google’s API Client terms; Vossan AI does not verify Google account age. Custom OpenAI-compatible providers require you to review their official terms and submit a local eligibility declaration (which Vossan AI does not independently verify), in addition to granting third-party AI data-sharing disclosure consent before transmission. Context-selection controls do not guarantee removal of all personal information.
+AI outputs may be inaccurate, incomplete, or inappropriate and are not professional medical, legal, financial, or mental-health advice. AI features depend on third-party providers with independent eligibility rules. Each provider enforces its own terms, minimum age, regional rules, and client restrictions. Google Gemini API requires API users to be 18 or older and is subject to Google’s regional restrictions; Vossan AI asks for a Gemini-specific confirmation and does not verify Google account age. Custom OpenAI-compatible providers are governed by their own terms and remain restricted unless Vossan AI has verified the provider’s rules; a local declaration alone does not establish eligibility. Third-party AI data-sharing disclosure consent is also required before transmission. Context-selection controls do not guarantee removal of all personal information.
 
 ## 6. Data export and deletion
 

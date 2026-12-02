@@ -16,6 +16,7 @@ import type { WorkoutExerciseLog, WorkoutSession, WorkoutTemplate } from '../../
 import { useApp } from '../context/AppContext';
 import {
   Button,
+  ConfirmDialog,
   Dialog,
   EmptyState,
   Input,
@@ -40,6 +41,8 @@ export const WorkoutsDashboardPage: React.FC = () => {
   const [actMinutes, setActMinutes] = useState('25');
   const [actEffort, setActEffort] = useState<WorkoutSession['perceivedEffort']>('moderate');
   const [actNotes, setActNotes] = useState('');
+  const [loggingActivity, setLoggingActivity] = useState(false);
+  const [confirmDeleteSession, setConfirmDeleteSession] = useState<WorkoutSession | null>(null);
 
   if (!data) return null;
 
@@ -50,21 +53,32 @@ export const WorkoutsDashboardPage: React.FC = () => {
   const handleLogActivity = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!actTitle.trim()) return;
-    await logWorkoutSession({
-      id: `ws-${Date.now()}`,
-      title: actTitle.trim(),
-      activityType: actType,
-      date: toDateKey(),
-      durationMinutes: Math.max(1, Number(actMinutes) || 20),
-      exercises: [],
-      notes: actNotes.trim(),
-      perceivedEffort: actEffort,
-      createdAt: new Date().toISOString(),
-    });
-    setActivityModal(false);
-    setActTitle('');
-    setActNotes('');
-    pushToast({ title: 'Movement session recorded', tone: 'success' });
+    setLoggingActivity(true);
+    try {
+      await logWorkoutSession({
+        id: `ws-${Date.now()}`,
+        title: actTitle.trim(),
+        activityType: actType,
+        date: toDateKey(),
+        durationMinutes: Math.max(1, Number(actMinutes) || 20),
+        exercises: [],
+        notes: actNotes.trim(),
+        perceivedEffort: actEffort,
+        createdAt: new Date().toISOString(),
+      });
+      setActivityModal(false);
+      setActTitle('');
+      setActNotes('');
+      pushToast({ title: 'Movement session recorded', tone: 'success' });
+    } catch (err) {
+      pushToast({
+        title: 'Could not record session',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    } finally {
+      setLoggingActivity(false);
+    }
   };
 
   return (
@@ -164,7 +178,7 @@ export const WorkoutsDashboardPage: React.FC = () => {
                 </div>
                 <button
                   type="button"
-                  onClick={() => deleteWorkoutSession(s.id)}
+                  onClick={() => setConfirmDeleteSession(s)}
                   aria-label={`Delete session ${s.title}`}
                   className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
                 >
@@ -209,11 +223,24 @@ export const WorkoutsDashboardPage: React.FC = () => {
           </div>
           <TextArea label="Session notes" rows={2} value={actNotes} onChange={(e) => setActNotes(e.target.value)} />
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setActivityModal(false)}>Cancel</Button>
-            <Button type="submit">Save Activity (+30 pending XP)</Button>
+            <Button variant="ghost" onClick={() => setActivityModal(false)} disabled={loggingActivity}>Cancel</Button>
+            <Button type="submit" disabled={loggingActivity}>{loggingActivity ? 'Saving...' : 'Save Activity (+30 pending XP)'}</Button>
           </div>
         </form>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteSession)}
+        title="Delete this workout session?"
+        description={`"${confirmDeleteSession?.title ?? ''}" on ${confirmDeleteSession?.date ?? ''} will be permanently removed from this device, including its XP record. This cannot be undone.`}
+        confirmLabel="Delete session"
+        onConfirm={() => {
+          const session = confirmDeleteSession;
+          setConfirmDeleteSession(null);
+          if (session) void deleteWorkoutSession(session.id, true);
+        }}
+        onCancel={() => setConfirmDeleteSession(null)}
+      />
     </div>
   );
 };
@@ -231,6 +258,8 @@ export const WorkoutLibraryPage: React.FC = () => {
   const [tplDesc, setTplDesc] = useState('');
   const [tplCat, setTplCat] = useState('Strength');
   const [selectedExIds, setSelectedExIds] = useState<string[]>(['ex-bodyweight-squat', 'ex-pushup']);
+  const [confirmDeleteTemplate, setConfirmDeleteTemplate] = useState<WorkoutTemplate | null>(null);
+  const [savingTemplate, setSavingTemplate] = useState(false);
 
   if (!data) return null;
 
@@ -253,26 +282,37 @@ export const WorkoutLibraryPage: React.FC = () => {
     if (!tplName.trim() || selectedExIds.length === 0) return;
     const now = new Date().toISOString();
     const chosen = data.exercises.filter((ex) => selectedExIds.includes(ex.id));
-    await saveWorkoutTemplate({
-      id: `tpl-${Date.now()}`,
-      name: tplName.trim(),
-      description: tplDesc.trim() || 'Custom routine',
-      category: tplCat,
-      estimatedMinutes: chosen.length * 6,
-      exercises: chosen.map((ex) => ({
-        exerciseId: ex.id,
-        name: ex.name,
-        sets: ex.defaultSets,
-        reps: ex.defaultReps,
-        restSeconds: ex.defaultRestSeconds,
-      })),
-      createdAt: now,
-      updatedAt: now,
-    });
-    setTplModal(false);
-    setTplName('');
-    setTplDesc('');
-    pushToast({ title: 'Workout template created', tone: 'success' });
+    setSavingTemplate(true);
+    try {
+      await saveWorkoutTemplate({
+        id: `tpl-${Date.now()}`,
+        name: tplName.trim(),
+        description: tplDesc.trim() || 'Custom routine',
+        category: tplCat,
+        estimatedMinutes: chosen.length * 6,
+        exercises: chosen.map((ex) => ({
+          exerciseId: ex.id,
+          name: ex.name,
+          sets: ex.defaultSets,
+          reps: ex.defaultReps,
+          restSeconds: ex.defaultRestSeconds,
+        })),
+        createdAt: now,
+        updatedAt: now,
+      });
+      setTplModal(false);
+      setTplName('');
+      setTplDesc('');
+      pushToast({ title: 'Workout template created', tone: 'success' });
+    } catch (err) {
+      pushToast({
+        title: 'Could not create template',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    } finally {
+      setSavingTemplate(false);
+    }
   };
 
   return (
@@ -318,7 +358,7 @@ export const WorkoutLibraryPage: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => deleteWorkoutTemplate(tpl.id)}
+                    onClick={() => setConfirmDeleteTemplate(tpl)}
                     aria-label={`Delete ${tpl.name}`}
                     className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
                   >
@@ -408,11 +448,24 @@ export const WorkoutLibraryPage: React.FC = () => {
             </div>
           </div>
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setTplModal(false)}>Cancel</Button>
-            <Button type="submit">Save Template</Button>
+            <Button variant="ghost" onClick={() => setTplModal(false)} disabled={savingTemplate}>Cancel</Button>
+            <Button type="submit" disabled={savingTemplate}>{savingTemplate ? 'Saving...' : 'Save Template'}</Button>
           </div>
         </form>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteTemplate)}
+        title="Delete this workout template?"
+        description={`"${confirmDeleteTemplate?.name ?? ''}" will be permanently removed from this device. This cannot be undone.`}
+        confirmLabel="Delete template"
+        onConfirm={() => {
+          const template = confirmDeleteTemplate;
+          setConfirmDeleteTemplate(null);
+          if (template) void deleteWorkoutTemplate(template.id, true);
+        }}
+        onCancel={() => setConfirmDeleteTemplate(null)}
+      />
     </div>
   );
 };

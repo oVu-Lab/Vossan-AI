@@ -22,8 +22,8 @@ import {
   ThirdPartyDisclosureRequiredError,
 } from '../../domain/permissions';
 import {
-  createCustomProviderEligibilityDeclaration,
-  createPlatformEligibilityDeclaration,
+  createProviderEligibilityDeclaration,
+  type ProviderEligibilityRule,
 } from '../../domain/eligibility';
 import { getBrowserPermissionExplainer } from '../../domain/permissions';
 import { ThirdPartyAIDisclosureGate } from '../../application/aiDisclosureGate';
@@ -45,6 +45,48 @@ import {
   ServerCredentialVault,
   redactSecrets,
 } from './credentialVault';
+
+const TEST_GEMINI_DECLARATION = createProviderEligibilityDeclaration({
+  providerKey: 'gemini:google',
+  providerHost: 'generativelanguage.googleapis.com',
+  providerMinimumAgeKnown: true,
+  providerMinimumAge: 18,
+  verifiedByVossan: true,
+});
+
+const TEST_CUSTOM_DECLARATION = createProviderEligibilityDeclaration({
+  providerKey: 'custom:api.example.com',
+  providerHost: 'api.example.com',
+  providerMinimumAgeKnown: true,
+  providerMinimumAge: 13,
+});
+
+const TEST_CUSTOM_RULE: ProviderEligibilityRule = {
+  providerId: 'custom',
+  displayName: 'api.example.com',
+  minimumAge: 13,
+  supportedRegions: 'user_declared',
+  restrictedRegions: [],
+  requiresAdultAccount: false,
+  requiresGuardianConsent: false,
+  audienceRestrictions: [],
+  usagePurposeRestrictions: [],
+  accountRequirements: [],
+  clientApplicationRestrictions: [],
+  eligibilityStatus: 'verified',
+  restrictionReason: null,
+  policyVersion: 2,
+  officialTermsUrl: 'https://api.example.com/terms',
+  lastReviewedAt: '2026-12-02',
+  reviewNotes: 'Synthetic test provider.',
+};
+
+function testProviderEligibility() {
+  return {
+    'gemini:google': TEST_GEMINI_DECLARATION,
+    'custom:api.example.com': TEST_CUSTOM_DECLARATION,
+  };
+}
 import { createAIApiRouter } from '../../../server';
 import { createInMemoryFetch } from './testHttpBoundary';
 
@@ -405,7 +447,7 @@ test('Express /api/ai routes enforce CSRF, HttpOnly cookies, secret isolation, a
           ...(headers.get('Cookie') ? { Cookie: headers.get('Cookie')! } : {}),
         },
         body: JSON.stringify({
-          platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
+          providerDeclaration: TEST_GEMINI_DECLARATION,
         }),
       });
       createdConsentCookie = consentRes.headers.get('set-cookie') ?? '';
@@ -563,16 +605,11 @@ test('third-party AI disclosure consent is remembered per provider and purpose, 
 test('transmission-boundary disclosure gate blocks missing/revoked consent before any provider network request', async () => {
   const gate = new ThirdPartyAIDisclosureGate(
     undefined,
-    createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
+    testProviderEligibility(),
     {
-      'custom:api.example.com': createCustomProviderEligibilityDeclaration({
-        providerKey: 'custom:api.example.com',
-        providerHost: 'api.example.com',
-        providerMinimumAgeKnown: true,
-        providerMinimumAge: 13,
-      }),
+      operatorApprovedProviders: { gemini: true },
+      verifiedProviderRules: { 'custom:api.example.com': TEST_CUSTOM_RULE },
     },
-    { operatorApprovedProviders: { gemini: true } },
   );
   const storageMap = new Map<string, string>();
   const storage = {
@@ -661,16 +698,11 @@ test('transmission-boundary disclosure gate blocks missing/revoked consent befor
 test('server-proxy disclosure identity is provider-scoped for custom providers', async () => {
   const gate = new ThirdPartyAIDisclosureGate(
     undefined,
-    createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
+    testProviderEligibility(),
     {
-      'custom:api.example.com': createCustomProviderEligibilityDeclaration({
-        providerKey: 'custom:api.example.com',
-        providerHost: 'api.example.com',
-        providerMinimumAgeKnown: true,
-        providerMinimumAge: 13,
-      }),
+      operatorApprovedProviders: { gemini: true },
+      verifiedProviderRules: { 'custom:api.example.com': TEST_CUSTOM_RULE },
     },
-    { operatorApprovedProviders: { gemini: true } },
   );
   const calls: string[] = [];
   const provider = new HttpGeminiProvider({
@@ -915,7 +947,7 @@ test('Express POST /api/ai/decision enforces CSRF, validates payloads, handles D
           ...(headers.get('Cookie') ? { Cookie: headers.get('Cookie')! } : {}),
         },
         body: JSON.stringify({
-          platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
+          providerDeclaration: TEST_GEMINI_DECLARATION,
         }),
       });
       createdConsentCookie = consentRes.headers.get('set-cookie') ?? '';
@@ -1162,7 +1194,7 @@ test('Express POST /api/ai/chat/stream forwards multi-chunk SSE events cleanly a
           ...(headers.get('Cookie') ? { Cookie: headers.get('Cookie')! } : {}),
         },
         body: JSON.stringify({
-          platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
+          providerDeclaration: TEST_GEMINI_DECLARATION,
         }),
       });
       createdConsentCookie = consentRes.headers.get('set-cookie') ?? '';
@@ -1532,7 +1564,7 @@ test('POST /api/ai/chat/stream executes pre-stream Gemini connection ping and di
           ...(headers.get('Cookie') ? { Cookie: headers.get('Cookie')! } : {}),
         },
         body: JSON.stringify({
-          platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
+          providerDeclaration: TEST_GEMINI_DECLARATION,
         }),
       });
       createdConsentCookie = consentRes.headers.get('set-cookie') ?? '';
@@ -1909,7 +1941,7 @@ test('Express /api/ai/config and /api/ai/test accept AQ and AIza keys, reject ma
           ...(headers.get('Cookie') ? { Cookie: headers.get('Cookie')! } : {}),
         },
         body: JSON.stringify({
-          platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
+          providerDeclaration: TEST_GEMINI_DECLARATION,
         }),
       });
       createdConsentCookie = consentRes.headers.get('set-cookie') ?? '';

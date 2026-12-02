@@ -1,19 +1,16 @@
 import {
   EligibilityError,
   evaluateCombinedEligibility,
-  evaluatePlatformEligibility,
   type CombinedEligibilityDecision,
-  type CustomProviderEligibilityDeclaration,
   type EligibilityEvaluationOptions,
-  type PlatformEligibilityDeclaration,
   type PlatformFeatureId,
+  type ProviderEligibilityDeclaration,
 } from '../domain/eligibility';
 import {
   describeProviderForDisclosure,
   getThirdPartyProviderKey,
   hasValidDisclosureConsent,
   ThirdPartyDisclosureRequiredError,
-  type AgePolicyConsentRecord,
   type ProviderIdentityInput,
   type ThirdPartyDisclosureMap,
   type ThirdPartyDisclosurePurpose,
@@ -21,36 +18,28 @@ import {
 import type { ThirdPartyAIDisclosureGatePort } from './ports';
 
 /**
- * Authoritative client-side AI Eligibility & Third-Party Disclosure Gate (L1 Application).
+ * Authoritative client-side AI Provider Eligibility & Third-Party Disclosure Gate (L1 Application).
  *
  * Enforcement order before ANY external AI network I/O:
- * 1. Platform Eligibility Layer (jurisdiction-aware, data-minimizing declaration).
- * 2. Provider Eligibility Layer (independent provider policy: Gemini client/age restrictions
- *    or local custom provider terms declaration).
- * 3. Independent Third-Party AI Transmission Disclosure Consent (providerKey + purpose + version).
+ * 1. Provider Eligibility Layer (independent provider policy for the specific provider).
+ * 2. Independent Third-Party AI Transmission Disclosure Consent (providerKey + purpose + version).
  *
  * Fail-closed invariant:
- * - Unknown jurisdiction, missing declaration, restricted provider, or missing disclosure consent
+ * - Missing provider declaration, restricted provider, or missing disclosure consent
  *   ALWAYS throws BEFORE any fetch() is issued.
  */
 export class ThirdPartyAIDisclosureGate implements ThirdPartyAIDisclosureGatePort {
   private records: ThirdPartyDisclosureMap | undefined;
-  private platformEligibility: PlatformEligibilityDeclaration | null = null;
-  private customProviderEligibility: Record<string, CustomProviderEligibilityDeclaration> = {};
-  private ageConsent: AgePolicyConsentRecord | null = null;
+  private providerEligibility: Record<string, ProviderEligibilityDeclaration> = {};
   private readonly options: EligibilityEvaluationOptions;
 
   constructor(
     initialRecords?: ThirdPartyDisclosureMap,
-    initialPlatformEligibility?: PlatformEligibilityDeclaration | null,
-    initialCustomProviderEligibility?: Record<string, CustomProviderEligibilityDeclaration>,
+    initialProviderEligibility?: Record<string, ProviderEligibilityDeclaration>,
     options?: EligibilityEvaluationOptions,
   ) {
     this.records = initialRecords ? { ...initialRecords } : undefined;
-    this.platformEligibility = initialPlatformEligibility ?? null;
-    this.customProviderEligibility = initialCustomProviderEligibility
-      ? { ...initialCustomProviderEligibility }
-      : {};
+    this.providerEligibility = initialProviderEligibility ? { ...initialProviderEligibility } : {};
     this.options = options ?? {};
   }
 
@@ -58,54 +47,28 @@ export class ThirdPartyAIDisclosureGate implements ThirdPartyAIDisclosureGatePor
     this.records = records ? { ...records } : undefined;
   }
 
-  setPlatformEligibility(declaration: PlatformEligibilityDeclaration | null | undefined): void {
-    this.platformEligibility = declaration ?? null;
-  }
-
-  getPlatformEligibility(): PlatformEligibilityDeclaration | null {
-    return this.platformEligibility;
-  }
-
-  setCustomProviderEligibility(
-    records: Record<string, CustomProviderEligibilityDeclaration> | undefined,
+  setProviderEligibility(
+    records: Record<string, ProviderEligibilityDeclaration> | undefined,
   ): void {
-    this.customProviderEligibility = records ? { ...records } : {};
+    this.providerEligibility = records ? { ...records } : {};
   }
 
-  getCustomProviderEligibility(providerKey: string): CustomProviderEligibilityDeclaration | null {
-    return this.customProviderEligibility[providerKey] ?? null;
+  getProviderEligibility(providerKey: string): ProviderEligibilityDeclaration | null {
+    return (
+      this.providerEligibility[providerKey] ??
+      (providerKey === 'gemini:google' ? this.providerEligibility.gemini ?? null : null)
+    );
   }
 
-  /** Legacy compatibility setter (retained solely for migration helpers). */
-  setAgeConsent(record: AgePolicyConsentRecord | null | undefined): void {
-    this.ageConsent = record ?? null;
+  /** Backward-compatible aliases for custom-provider call sites. */
+  setCustomProviderEligibility(
+    records: Record<string, ProviderEligibilityDeclaration> | undefined,
+  ): void {
+    this.setProviderEligibility(records);
   }
 
-  getAgeConsent(): AgePolicyConsentRecord | null {
-    return this.ageConsent;
-  }
-
-  isAgeConfirmed(): boolean {
-    return evaluatePlatformEligibility({
-      declaration: this.platformEligibility,
-      feature: 'local_workspace',
-    }).allowed;
-  }
-
-  assertAgeConfirmed(): void {
-    const evalResult = evaluatePlatformEligibility({
-      declaration: this.platformEligibility,
-      feature: 'local_workspace',
-    });
-    if (!evalResult.allowed) {
-      throw new EligibilityError(
-        evalResult.primaryErrorCode ?? 'PLATFORM_ELIGIBILITY_REQUIRED',
-        evalResult.message,
-        evalResult.status,
-        'platform',
-        evalResult,
-      );
-    }
+  getCustomProviderEligibility(providerKey: string): ProviderEligibilityDeclaration | null {
+    return this.getProviderEligibility(providerKey);
   }
 
   evaluateAIProviderEligibility(
@@ -115,16 +78,13 @@ export class ThirdPartyAIDisclosureGate implements ThirdPartyAIDisclosureGatePor
     const resolvedFeature: PlatformFeatureId =
       feature ?? (provider.provider === 'gemini' ? 'ai_byok_gemini' : 'ai_byok_custom');
     const providerKey = getThirdPartyProviderKey(provider);
-    const customDecl =
-      provider.provider === 'custom' ? this.customProviderEligibility[providerKey] ?? null : null;
 
     return evaluateCombinedEligibility({
-      platformDeclaration: this.platformEligibility,
       feature: resolvedFeature,
       provider: {
         providerId: provider.provider,
         providerKey,
-        customProviderDeclaration: customDecl,
+        declaration: this.providerEligibility[providerKey] ?? null,
       },
       options: this.options,
     });
@@ -136,9 +96,8 @@ export class ThirdPartyAIDisclosureGate implements ThirdPartyAIDisclosureGatePor
   ): void {
     const decision = this.evaluateAIProviderEligibility(provider, feature);
     if (!decision.allowed) {
-      const code = decision.primaryErrorCode ?? 'PLATFORM_ELIGIBILITY_REQUIRED';
-      const layer = decision.provider && !decision.provider.allowed ? 'provider' : 'platform';
-      throw new EligibilityError(code, decision.message, decision.status, layer, decision);
+      const code = decision.primaryErrorCode ?? 'PROVIDER_POLICY_UNKNOWN';
+      throw new EligibilityError(code, decision.message, decision.status, 'provider', decision);
     }
   }
 
@@ -157,7 +116,7 @@ export class ThirdPartyAIDisclosureGate implements ThirdPartyAIDisclosureGatePor
     purpose: ThirdPartyDisclosurePurpose,
     feature?: PlatformFeatureId,
   ): void {
-    // 1. Authoritative platform + independent provider eligibility check FIRST
+    // 1. Authoritative independent provider eligibility check FIRST
     this.assertAIProviderEligible(provider, feature);
 
     // 2. Separate, independent third-party AI disclosure consent check

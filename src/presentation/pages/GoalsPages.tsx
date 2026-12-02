@@ -16,10 +16,11 @@ import { formatUserFacingAIError } from '../../domain/aiErrorPresentation';
 import { addDays, toDateKey } from '../../domain/dates';
 import { calculateGoalProgress } from '../../domain/goals';
 import { AIGoalBreakdownSchema, GoalCreateSchema } from '../../domain/schemas';
-import type { Goal, GoalHorizon, GoalStatus, PriorityLevel } from '../../domain/types';
+import type { Goal, GoalHorizon, GoalMilestone, GoalStatus, PriorityLevel } from '../../domain/types';
 import { useApp } from '../context/AppContext';
 import {
   Button,
+  ConfirmDialog,
   Dialog,
   EmptyState,
   ErrorState,
@@ -62,6 +63,9 @@ export const GoalsPage: React.FC = () => {
   const [priority, setPriority] = useState<PriorityLevel>('medium');
   const [notes, setNotes] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [confirmDeleteGoal, setConfirmDeleteGoal] = useState<Goal | null>(null);
+  const [deletingGoal, setDeletingGoal] = useState(false);
 
   if (!data) return null;
 
@@ -85,21 +89,43 @@ export const GoalsPage: React.FC = () => {
       setFormError(parsed.error.issues[0]?.message ?? 'Please check goal details.');
       return;
     }
-    const now = new Date().toISOString();
-    await saveGoal({
-      id: `goal-${Date.now()}`,
-      ...parsed.data,
-      status: 'active',
-      linkedHabitIds: [],
-      reflections: [],
-      createdAt: now,
-      updatedAt: now,
-    });
-    setModalOpen(false);
-    setTitle('');
-    setDescription('');
-    setNotes('');
-    pushToast({ title: 'Goal created', tone: 'success' });
+    setSaving(true);
+    try {
+      const now = new Date().toISOString();
+      await saveGoal({
+        id: `goal-${Date.now()}`,
+        ...parsed.data,
+        status: 'active',
+        linkedHabitIds: [],
+        reflections: [],
+        createdAt: now,
+        updatedAt: now,
+      });
+      setModalOpen(false);
+      setTitle('');
+      setDescription('');
+      setNotes('');
+      pushToast({ title: 'Goal created', tone: 'success' });
+    } catch (err) {
+      pushToast({
+        title: 'Could not create goal',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleConfirmedGoalDelete = async () => {
+    if (!confirmDeleteGoal) return;
+    setDeletingGoal(true);
+    try {
+      await deleteGoal(confirmDeleteGoal.id, true);
+      setConfirmDeleteGoal(null);
+    } finally {
+      setDeletingGoal(false);
+    }
   };
 
   return (
@@ -204,7 +230,7 @@ export const GoalsPage: React.FC = () => {
                     </Link>
                     <button
                       type="button"
-                      onClick={() => deleteGoal(goal.id)}
+                      onClick={() => setConfirmDeleteGoal(goal)}
                       aria-label={`Delete goal ${goal.title}`}
                       className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
                     >
@@ -256,11 +282,21 @@ export const GoalsPage: React.FC = () => {
           </div>
           <TextArea label="Notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setModalOpen(false)}>Cancel</Button>
-            <Button type="submit">Create Goal</Button>
+            <Button variant="ghost" onClick={() => setModalOpen(false)} disabled={saving}>Cancel</Button>
+            <Button type="submit" disabled={saving}>{saving ? 'Creating...' : 'Create Goal'}</Button>
           </div>
         </form>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteGoal)}
+        title="Delete this goal?"
+        description={`"${confirmDeleteGoal?.title ?? ''}" and its linked milestones will be permanently removed from this device. This cannot be undone.`}
+        confirmLabel="Delete goal"
+        busy={deletingGoal}
+        onConfirm={() => void handleConfirmedGoalDelete()}
+        onCancel={() => setConfirmDeleteGoal(null)}
+      />
     </div>
   );
 };
@@ -279,6 +315,7 @@ export const GoalDetailPage: React.FC = () => {
   const [aiOpen, setAiOpen] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [confirmDeleteMilestone, setConfirmDeleteMilestone] = useState<GoalMilestone | null>(null);
   const [breakdown, setBreakdown] = useState<{
     summary: string;
     milestones: Array<{ title: string; offsetDays: number; selected: boolean }>;
@@ -316,6 +353,12 @@ export const GoalDetailPage: React.FC = () => {
       order: milestones.length,
     });
     setNewMilestoneTitle('');
+  };
+
+  const handleConfirmedMilestoneDelete = async () => {
+    if (!confirmDeleteMilestone) return;
+    await deleteMilestone(confirmDeleteMilestone.id, true);
+    setConfirmDeleteMilestone(null);
   };
 
   const handleStatusChange = async (status: GoalStatus) => {
@@ -505,7 +548,7 @@ export const GoalDetailPage: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => deleteMilestone(m.id)}
+                    onClick={() => setConfirmDeleteMilestone(m)}
                     aria-label={`Delete milestone ${m.title}`}
                     className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
                   >
@@ -656,6 +699,15 @@ export const GoalDetailPage: React.FC = () => {
           </div>
         )}
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteMilestone)}
+        title="Delete this milestone?"
+        description={`"${confirmDeleteMilestone?.title ?? ''}" will be permanently removed from this device. This cannot be undone.`}
+        confirmLabel="Delete milestone"
+        onConfirm={() => void handleConfirmedMilestoneDelete()}
+        onCancel={() => setConfirmDeleteMilestone(null)}
+      />
     </div>
   );
 };

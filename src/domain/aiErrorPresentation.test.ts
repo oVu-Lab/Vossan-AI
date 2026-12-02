@@ -67,11 +67,8 @@ describe('AI Error Presentation — Consumer-Safe Error Formatting', () => {
     assert.match(cancelled.message, /progress is saved/i);
   });
 
-  it('4. Formats all 8 structured platform and provider eligibility error codes clearly without technical leaks', () => {
+  it('4. Formats provider eligibility error codes clearly without technical leaks', () => {
     const codes = [
-      'PLATFORM_ELIGIBILITY_REQUIRED',
-      'PLATFORM_NOT_ELIGIBLE',
-      'GUARDIAN_CONSENT_REQUIRED',
       'PROVIDER_AGE_RESTRICTED',
       'PROVIDER_REGION_RESTRICTED',
       'PROVIDER_POLICY_UNKNOWN',

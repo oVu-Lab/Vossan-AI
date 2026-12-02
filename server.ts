@@ -13,14 +13,11 @@ import {
 } from './src/domain/aiContracts';
 import { classifyAIErrorCategory } from './src/domain/aiRouting';
 import {
-  PLATFORM_ELIGIBILITY_POLICY_VERSION,
   PROVIDER_ELIGIBILITY_POLICY_VERSION,
   evaluateCombinedEligibility,
-  evaluatePlatformEligibility,
-  isValidCustomProviderEligibilityDeclaration,
-  sanitizePlatformEligibilityDeclaration,
+  sanitizeProviderEligibilityDeclaration,
   type CombinedEligibilityDecision,
-  type CustomProviderEligibilityDeclaration,
+  type ProviderEligibilityDeclaration,
 } from './src/domain/eligibility';
 import { getThirdPartyProviderKey } from './src/domain/permissions';
 import {
@@ -217,12 +214,11 @@ export function createAIApiRouter(deps?: {
       customBaseUrl: effectiveBaseUrl,
     });
     return evaluateCombinedEligibility({
-      platformDeclaration: state.platformEligibility ?? null,
       feature: 'ai_server_proxy',
       provider: {
         providerId: provider,
         providerKey,
-        customProviderDeclaration: state.customProviderDeclarations?.[providerKey] ?? null,
+        declaration: state.providerEligibilityDeclarations?.[providerKey] ?? null,
       },
       options: { operatorApprovedProviders },
     });
@@ -230,7 +226,7 @@ export function createAIApiRouter(deps?: {
 
   const rejectIneligibleProvider = (res: Response, decision: CombinedEligibilityDecision, provider: AIProviderType) => {
     res.status(403).json({
-      code: decision.primaryErrorCode ?? 'PLATFORM_ELIGIBILITY_REQUIRED',
+      code: decision.primaryErrorCode ?? 'PROVIDER_POLICY_UNKNOWN',
       status: decision.status,
       reasonCodes: decision.reasonCodes,
       applicablePolicyVersions: decision.applicablePolicyVersions,
@@ -269,109 +265,48 @@ export function createAIApiRouter(deps?: {
     res.status(200).json(vault.toSafeSnapshot(state, process.env, { operatorApprovedProviders }));
   });
 
-  // Record jurisdiction-aware platform eligibility and optional custom provider declaration
+  // Record a provider-scoped eligibility declaration only when connecting to or using that provider.
   router.post('/eligibility', (req: Request, res: Response) => {
     const { sid, state } = vault.ensureSession(req, res);
     const body = (req.body ?? {}) as Record<string, unknown>;
 
-    const rawPlatform =
-      body.platformEligibility !== undefined
-        ? body.platformEligibility
-        : body.declaredJurisdictionCode !== undefined
-          ? body
+    const rawDeclaration =
+      body.providerDeclaration !== undefined
+        ? body.providerDeclaration
+        : body.customProviderDeclaration !== undefined
+          ? body.customProviderDeclaration
           : undefined;
 
-    let nextPlatform = state.platformEligibility ?? null;
-    if (rawPlatform !== undefined) {
-      const sanitized = sanitizePlatformEligibilityDeclaration(rawPlatform);
-      if (!sanitized) {
-        res.status(403).json({
-          code: 'PLATFORM_ELIGIBILITY_REQUIRED',
-          message: 'A valid jurisdiction and age eligibility declaration for the current policy version is required.',
-          requiredPolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
-          retryable: false,
-        });
-        return;
-      }
-      nextPlatform = sanitized;
-    }
-
-    const nextCustomDeclarations: Record<string, CustomProviderEligibilityDeclaration> = {
-      ...(state.customProviderDeclarations ?? {}),
+    const nextDeclarations: Record<string, ProviderEligibilityDeclaration> = {
+      ...(state.providerEligibilityDeclarations ?? {}),
     };
-    if (body.customProviderDeclaration !== undefined && body.customProviderDeclaration !== null) {
-      if (!isValidCustomProviderEligibilityDeclaration(body.customProviderDeclaration)) {
+    if (rawDeclaration !== undefined && rawDeclaration !== null) {
+      const sanitized = sanitizeProviderEligibilityDeclaration(rawDeclaration);
+      if (!sanitized) {
         res.status(400).json({
           code: 'PROVIDER_POLICY_UNKNOWN',
-          message: 'Custom provider eligibility declaration is incomplete or invalid.',
+          message: 'Provider eligibility declaration is incomplete or invalid.',
           requiredPolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
           retryable: false,
         });
         return;
       }
-      const decl = body.customProviderDeclaration;
-      nextCustomDeclarations[decl.providerKey] = decl;
+      nextDeclarations[sanitized.providerKey] = sanitized;
     }
 
     const updated = vault.updateSession(sid, {
-      platformEligibility: nextPlatform,
-      customProviderDeclarations: nextCustomDeclarations,
+      providerEligibilityDeclarations: nextDeclarations,
     });
-    const platformEval = evaluatePlatformEligibility({
-      declaration: updated.platformEligibility ?? null,
-      feature: 'ai_server_proxy',
-    });
+    const decision = evaluateProviderGate(updated, updated.provider);
 
     res.status(200).json({
       ok: true,
-      platformEligibilityStatus: platformEval.status,
-      platformAllowedForProxy: platformEval.allowed,
-      reasonCodes: platformEval.reasonCodes,
-      policyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
+      providerEligibilityStatus: decision.provider?.status ?? 'unknown',
+      providerAllowed: decision.allowed,
+      reasonCodes: decision.reasonCodes,
+      policyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
       snapshot: vault.toSafeSnapshot(updated, process.env, { operatorApprovedProviders }),
     });
-  });
-
-  // Legacy 18+ endpoint superseded by /api/ai/eligibility
-  router.post('/age-consent', (_req: Request, res: Response) => {
-    res.status(403).json({
-      code: 'PLATFORM_ELIGIBILITY_REQUIRED',
-      message:
-        'A jurisdiction and age eligibility declaration under the current platform policy is required. Submit it via /api/ai/eligibility.',
-      requiredPolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
-      retryable: false,
-    });
-  });
-
-  // Default-deny platform eligibility enforcement on all protected AI API endpoints
-  router.use((req: Request, res: Response, next) => {
-    if (
-      req.path === '/health' ||
-      (req.path === '/config' && req.method === 'GET') ||
-      (req.path === '/config/key' && req.method === 'DELETE') ||
-      req.path === '/eligibility' ||
-      req.path === '/age-consent'
-    ) {
-      next();
-      return;
-    }
-    const { state } = vault.ensureSession(req, res);
-    const platformEval = evaluatePlatformEligibility({
-      declaration: state.platformEligibility ?? null,
-      feature: 'ai_server_proxy',
-    });
-    if (!platformEval.allowed) {
-      res.status(403).json({
-        code: platformEval.primaryErrorCode ?? 'PLATFORM_ELIGIBILITY_REQUIRED',
-        status: platformEval.status,
-        reasonCodes: platformEval.reasonCodes,
-        message: platformEval.message,
-        requiredPolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
-        retryable: false,
-      });
-      return;
-    }
-    next();
   });
 
   // Update active provider, credentials (stored strictly in server RAM), and custom model
@@ -573,12 +508,8 @@ export function createAIApiRouter(deps?: {
           ? 'Google Gemini is configured with automatic model routing.'
           : `Custom provider (${snap.custom.selectedModel}) is ready.`
         : 'Open AI Setup to configure your AI provider.',
-      platformEligibilityStatus: snap.platformEligibilityStatus,
-      platformPolicyVersion: snap.platformPolicyVersion,
       providerEligibilityStatus: snap.providerEligibilityStatus,
       providerPolicyVersion: snap.providerPolicyVersion,
-      ageConsentValid: snap.ageConsentValid,
-      requiredPolicyVersion: snap.requiredPolicyVersion ?? PLATFORM_ELIGIBILITY_POLICY_VERSION,
     });
   });
 

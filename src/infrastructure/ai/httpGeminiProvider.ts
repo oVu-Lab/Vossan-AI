@@ -20,6 +20,7 @@ import { GEMINI_DECISION_MODEL_CONFIG } from '../../config/aiGovernanceConfig';
 import { APP_CONFIG } from '../../config/appConfig';
 import type { TurnstileTokenProvider } from '../security/turnstileClient';
 import {
+  getThirdPartyProviderKey,
   resolveDisclosurePurposeForCapability,
   type ThirdPartyDisclosurePurpose,
 } from '../../domain/permissions';
@@ -181,21 +182,17 @@ export class HttpGeminiProvider implements AIProvider {
     provider: AIProviderType;
     customBaseUrl?: string;
   }): Promise<void> {
-    const platformEligibility = this.disclosureGate?.getPlatformEligibility?.();
-    if (!platformEligibility) return;
-    const customKey =
-      providerIdentity?.provider === 'custom' && providerIdentity.customBaseUrl
-        ? (() => {
-            try {
-              return `custom:${new URL(providerIdentity.customBaseUrl).host.toLowerCase()}`;
-            } catch {
-              return 'custom:unconfigured';
-            }
-          })()
-        : null;
-    const customProviderDeclaration = customKey
-      ? this.disclosureGate?.getCustomProviderEligibility?.(customKey) ?? undefined
-      : undefined;
+    const identity = providerIdentity ?? this.lastConfigSnapshot?.provider ?? 'gemini';
+    const providerKey = getThirdPartyProviderKey(
+      typeof identity === 'string'
+        ? { provider: identity }
+        : {
+            provider: identity.provider,
+            customBaseUrl: identity.customBaseUrl,
+          },
+    );
+    const providerDeclaration = this.disclosureGate?.getProviderEligibility?.(providerKey);
+    if (!providerDeclaration) return;
 
     try {
       const res = await this.fetchImpl(this.url('/api/ai/eligibility'), {
@@ -203,8 +200,7 @@ export class HttpGeminiProvider implements AIProvider {
         credentials: 'same-origin',
         headers: JSON_HEADERS,
         body: JSON.stringify({
-          platformEligibility,
-          ...(customProviderDeclaration ? { customProviderDeclaration } : {}),
+          providerDeclaration,
         }),
       });
       if (res.ok) {

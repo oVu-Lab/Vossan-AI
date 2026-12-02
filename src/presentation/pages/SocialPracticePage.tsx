@@ -7,7 +7,7 @@ import { AISocialFeedbackSchema } from '../../domain/schemas';
 import type { SocialSession } from '../../domain/types';
 import { useApp } from '../context/AppContext';
 import { PermissionExplainerDialog, queryNativePermissionState } from '../components/JustInTimeConsent';
-import { Button, ErrorState, InlineMarkdown, MarkdownView, PageHeader, SectionHeader, TextArea } from '../design-system/primitives';
+import { Button, ConfirmDialog, ErrorState, InlineMarkdown, MarkdownView, PageHeader, SectionHeader, TextArea } from '../design-system/primitives';
 import { ChamferPanel } from '../design-system/hud';
 
 interface SpeechRecognitionLike {
@@ -36,6 +36,7 @@ export const SocialPracticePage: React.FC = () => {
   const { data, services, saveSocialSession, deleteSocialSession, pushToast } = useApp();
   const [selectedScenarioId, setSelectedScenarioId] = useState<string>(SOCIAL_SCENARIOS[0].id);
   const [activeSession, setActiveSession] = useState<SocialSession | null>(null);
+  const [confirmDeleteSession, setConfirmDeleteSession] = useState<SocialSession | null>(null);
   const [replyInput, setReplyInput] = useState('');
   const [reflectionInput, setReflectionInput] = useState('');
   const [streamingReply, setStreamingReply] = useState('');
@@ -491,10 +492,7 @@ export const SocialPracticePage: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        if (activeSession?.id === sess.id) setActiveSession(null);
-                        deleteSocialSession(sess.id);
-                      }}
+                      onClick={() => setConfirmDeleteSession(sess)}
                       aria-label={`Delete session ${sess.scenarioTitle}`}
                       className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer shrink-0"
                     >
@@ -516,6 +514,20 @@ export const SocialPracticePage: React.FC = () => {
           setMicExplainerOpen(false);
           void beginVoiceRecognition();
         }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteSession)}
+        title="Delete this practice session?"
+        description={`"${confirmDeleteSession?.scenarioTitle ?? ''}" and its conversation history will be permanently removed from this device. This cannot be undone.`}
+        confirmLabel="Delete session"
+        onConfirm={() => {
+          const session = confirmDeleteSession;
+          if (activeSession?.id === session?.id) setActiveSession(null);
+          setConfirmDeleteSession(null);
+          if (session) void deleteSocialSession(session.id, true);
+        }}
+        onCancel={() => setConfirmDeleteSession(null)}
       />
     </div>
   );

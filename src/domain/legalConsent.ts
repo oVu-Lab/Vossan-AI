@@ -116,8 +116,8 @@ export const DEFAULT_OPTIONAL_ANALYTICS_NOTE =
 
 export const OFFICIAL_CONTACT_EMAIL = 'vossan.contact@gmail.com';
 
-const CURRENT_POLICY_VERSION = '2.0.0';
-const CURRENT_MATERIAL_REVISION = 2;
+const CURRENT_POLICY_VERSION = '3.0.0';
+const CURRENT_MATERIAL_REVISION = 3;
 const CURRENT_PUBLICATION_STATUS: PolicyPublicationStatus = 'pending_operator_approval';
 
 export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
@@ -142,11 +142,12 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
     ],
     sections: [
       {
-        heading: 'Platform Eligibility and Regional Youth Protections',
+        heading: 'Feature-Level Eligibility and Third-Party Providers',
         paragraphs: [
-          'Vossan evaluates platform eligibility using your declared country or region and a data-minimizing age eligibility band rather than collecting full dates of birth or inferring legal jurisdiction from IP geolocation.',
-          'Applicable minimum age thresholds and parent or guardian consent rules vary by jurisdiction. Where a jurisdiction requires verifiable parental consent and Vossan does not currently offer a verified guardian-consent workflow, cloud accounts, cloud sync, community spaces, and external AI transmission remain unavailable while strictly local browser storage may remain available where permitted.',
-          'When a jurisdiction’s requirements are not yet established in Vossan’s registry, Vossan does not treat unknown rules as permission to process personal data in cloud accounts or external AI providers.',
+          'Vossan does not require a global country, region, or age-band declaration to use its local-first workspace. Eligibility is evaluated only when a specific feature requires it. Vossan does not collect dates of birth and does not infer legal jurisdiction from IP addresses.',
+          'Optional cloud accounts, cloud sync, backup, and account deletion use authentication, session, device, and end-to-end encryption protections described below. Vossan does not impose a global age or region gate on those features.',
+          'Third-party AI providers apply their own independent eligibility rules. Google Gemini API requires API users to be 18 or older and is subject to Google’s regional restrictions; Vossan asks for a Gemini-specific confirmation when you connect to or use Gemini. Custom OpenAI-compatible providers are governed by their own terms and remain restricted unless Vossan has verified the provider’s published rules. Vossan does not apply one provider’s age restriction to another provider or to the local workspace.',
+          'Premium checkout separately asks for an age-of-majority self-declaration. That declaration is not proof of age and does not replace verification required by Stripe or applicable law. Jurisdiction-specific legal requirements remain subject to operator and legal counsel review.',
         ],
       },
       {
@@ -159,13 +160,13 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
       {
         heading: 'AI Request Modes: Direct BYOK vs. Optional Server Proxy',
         paragraphs: [
-          'Vossan is an independent AI-powered interface and productivity tool — not an AI model provider, and not Google, Gemini, or an official partner of any AI provider. External AI requests happen only when platform eligibility, independent provider eligibility, and separate third-party transmission disclosure consent are all satisfied.',
+          'Vossan is an independent AI-powered interface and productivity tool — not an AI model provider, and not Google, Gemini, or an official partner of any AI provider. External AI requests happen only when the selected provider’s independent eligibility requirements and separate third-party transmission disclosure consent are satisfied.',
         ],
         bullets: [
           'Direct browser-to-provider mode (BYOK): When you connect a supported provider directly from your browser, prompts, enabled workspace context, images, and your provider API key are sent directly from your browser to your chosen provider endpoint. Vossan does not control that provider’s privacy practices, retention, or billing.',
           'Optional server-proxy mode: Where the server-proxy transport is explicitly used, requests pass through Vossan’s server/Worker before calling the upstream provider. In that mode, the server maintains temporary per-session encrypted credential storage (AES-256-GCM in SessionCoordinatorDO or server memory), a 10-minute idempotency cache to prevent duplicate generation retries, an essential HttpOnly session cookie (meridian_ai_sid), and automatic 24-hour session expiration and cleanup.',
-          'Google Gemini API imposes an independent 18+ minimum age requirement and regional restrictions under Google’s Gemini API Additional Terms. Vossan enforces Gemini’s 18+ restriction only for Gemini connections, does not verify Google account age, and does not impose Gemini’s 18+ rule globally on Vossan or custom providers.',
-          'Custom OpenAI-compatible HTTPS endpoints are evaluated independently under their own applicable terms. Verified provider rules apply where present; unknown or unverified custom providers remain restricted until reviewed and declared. Guardian consent for Vossan does not automatically satisfy any third-party AI provider’s separate age or consent requirements.',
+          'Google Gemini API imposes an independent 18+ minimum age requirement and regional restrictions under Google’s Gemini API Additional Terms. Vossan enforces that requirement only for Gemini connections, does not verify Google account age, and does not impose Gemini’s 18+ rule on Vossan or on other providers.',
+          'Custom OpenAI-compatible HTTPS endpoints are evaluated independently under their own applicable terms. A local declaration alone does not establish eligibility: custom providers remain restricted unless Vossan has verified the provider’s published rules. Unknown or unverified custom providers fail closed.',
         ],
       },
       {
@@ -213,10 +214,11 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
     ],
     sections: [
       {
-        heading: 'Platform Eligibility and Independent AI Provider Terms',
+        heading: 'Feature-Level Eligibility and Independent AI Provider Terms',
         paragraphs: [
-          'Access to Vossan depends on your declared country or region, your declared age eligibility band, and the specific features you choose to use. Self-declarations do not constitute verified age assurance or verifiable parental consent.',
-          'Cloud accounts, multi-device sync, community spaces, and external AI transmission are denied by default if your platform eligibility declaration is missing, outdated, from an unverified jurisdiction, or subject to unfulfilled parent or guardian consent requirements. External AI providers apply separate eligibility rules that are enforced independently from Vossan platform access.',
+          'Vossan does not require a global country, region, or age-band declaration to use its local-first workspace. Eligibility information is requested only where a specific feature genuinely requires it.',
+          'Third-party AI providers apply their own independent eligibility rules. Google Gemini API requires API users to be 18 or older and is subject to Google’s regional restrictions; Vossan asks for a Gemini-specific confirmation when you connect to or use Gemini. Custom OpenAI-compatible providers are governed by their own terms and remain restricted unless Vossan has verified the provider’s rules. Vossan does not impose one provider’s restrictions on another provider or on the local workspace.',
+          'Premium checkout separately requires an age-of-majority self-declaration. It is not proof of age and does not replace verification required by Stripe or applicable law. Jurisdiction-specific requirements remain subject to operator and legal counsel review.',
         ],
       },
       {
@@ -337,7 +339,7 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
           'meridian.local.ai.config.v1 — local BYOK AI provider selection and client-side AI configuration.',
           'meridian_premium_state_v1 — local Premium Mode toggle, explicit consent flags, and device sync preferences.',
           'vossan_legal_consent_v1 — local record of legal policy acceptance history and version metadata.',
-          'vossan_eligibility_v1 — local cross-tab mirror of your declared jurisdiction, age eligibility band, and custom AI provider declarations.',
+          'vossan_eligibility_v1 — local cross-tab mirror of provider-specific AI eligibility declarations (for example, a Gemini 18+ acknowledgment or a custom provider declaration).',
           'meridian_ui_sound_enabled — local preference for optional UI sound effects.',
           'Legacy sync keys (such as meridian_premium_outbox_v1, meridian_premium_conflicts_v1, meridian_premium_entity_sync_state_v1, and meridian_e2ee_sync_key_v1) used only when optional Premium sync is enabled.',
         ],
@@ -400,11 +402,11 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
       {
         heading: 'Optional AI Providers',
         paragraphs: [
-          'External AI requests occur only when both platform eligibility and independent provider eligibility are satisfied, and when you explicitly configure a provider and approve third-party transmission disclosure:',
+          'External AI requests occur only when the selected provider’s independent eligibility requirements are satisfied, and when you explicitly configure a provider and approve third-party transmission disclosure:',
         ],
         bullets: [
-          'Google Gemini API — governed independently by Google’s Gemini API Additional Terms, which require API users to be 18 or older and exclude restricted regions. Users under 18 cannot connect or use Gemini through Vossan; Vossan does not perform Google AI Studio age verification.',
-          'User-configured custom OpenAI-compatible HTTPS endpoints — evaluated independently under each provider’s own terms; unknown or unverified providers remain restricted until reviewed and declared. Guardian consent for Vossan does not satisfy a third-party provider’s requirements.',
+          'Google Gemini API — governed independently by Google’s Gemini API Additional Terms, which require API users to be 18 or older and exclude restricted regions. Vossan asks for a Gemini-specific 18+ and regional-terms confirmation before connection; it does not perform Google AI Studio age verification.',
+          'User-configured custom OpenAI-compatible HTTPS endpoints — evaluated independently under each provider’s own terms. A local declaration alone does not establish eligibility; unknown or unverified providers remain restricted until Vossan has verified the provider’s published rules.',
         ],
       },
       {
@@ -416,7 +418,7 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
       {
         heading: 'Services Not Currently Integrated',
         paragraphs: [
-          'Vossan currently does not integrate any transactional email service provider, any payment processor or billing gateway, or any third-party product analytics SDK.',
+          'Vossan does not bind a transactional email provider by default and does not integrate any third-party product analytics SDK. Optional Premium billing code paths integrate Stripe Checkout and the Stripe Customer Portal only when the operator configures them; this build does not verify live billing availability. Stripe processes payment data under its own terms.',
         ],
       },
     ],

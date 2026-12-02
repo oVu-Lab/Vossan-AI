@@ -7,12 +7,13 @@ import {
   validateChallengeSafety,
 } from '../../domain/gamification';
 import { ChallengeCreateSchema } from '../../domain/schemas';
-import type { AccentPalette, ChallengeScope } from '../../domain/types';
+import type { AccentPalette, Challenge, ChallengeScope } from '../../domain/types';
 import { useApp } from '../context/AppContext';
 import { AdSenseSlot } from '../components/AdSenseSlot';
 import { ExperienceCommandDeck } from '../components/ExperienceCommandDeck';
 import {
   Button,
+  ConfirmDialog,
   Dialog,
   EmptyState,
   ErrorState,
@@ -33,6 +34,7 @@ export const ChallengesPage: React.FC = () => {
   const { data, services, saveChallenge, incrementChallenge, deleteChallenge, pushToast } = useApp();
   const [scopeFilter, setScopeFilter] = useState<'all' | ChallengeScope>('all');
   const [modalOpen, setModalOpen] = useState(false);
+  const [confirmDeleteChallenge, setConfirmDeleteChallenge] = useState<Challenge | null>(null);
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -138,7 +140,7 @@ export const ChallengesPage: React.FC = () => {
                     {ch.isCustom && (
                       <button
                         type="button"
-                        onClick={() => deleteChallenge(ch.id)}
+                        onClick={() => setConfirmDeleteChallenge(ch)}
                         aria-label={`Delete challenge ${ch.title}`}
                         className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
                       >
@@ -212,6 +214,19 @@ export const ChallengesPage: React.FC = () => {
           </div>
         </form>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteChallenge)}
+        title="Delete this challenge?"
+        description={`"${confirmDeleteChallenge?.title ?? ''}" and its logged progress will be permanently removed from this device. This cannot be undone.`}
+        confirmLabel="Delete challenge"
+        onConfirm={() => {
+          const challenge = confirmDeleteChallenge;
+          setConfirmDeleteChallenge(null);
+          if (challenge) void deleteChallenge(challenge.id, true);
+        }}
+        onCancel={() => setConfirmDeleteChallenge(null)}
+      />
     </div>
   );
 };

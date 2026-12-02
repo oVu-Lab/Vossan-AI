@@ -79,59 +79,59 @@ export interface AppContextValue {
   setAccent: (accent: AccentPalette) => Promise<void>;
 
   saveHabit: (habit: Habit) => Promise<void>;
-  deleteHabit: (habitId: string) => Promise<void>;
+  deleteHabit: (habitId: string, confirmed?: boolean) => Promise<void>;
   logHabitProgress: (habit: Habit, dateKey: string, value: number, note?: string) => Promise<void>;
   useStreakShield: (habitId: string, dateKey: string) => Promise<boolean>;
 
   saveGoal: (goal: Goal) => Promise<void>;
-  deleteGoal: (goalId: string) => Promise<void>;
+  deleteGoal: (goalId: string, confirmed?: boolean) => Promise<void>;
   saveMilestone: (milestone: GoalMilestone) => Promise<void>;
   toggleMilestone: (milestone: GoalMilestone) => Promise<void>;
-  deleteMilestone: (milestoneId: string) => Promise<void>;
+  deleteMilestone: (milestoneId: string, confirmed?: boolean) => Promise<void>;
 
   saveTask: (task: Task) => Promise<void>;
   bulkSaveTasks: (tasks: Task[]) => Promise<void>;
   toggleTask: (task: Task) => Promise<void>;
-  deleteTask: (taskId: string) => Promise<void>;
+  deleteTask: (taskId: string, confirmed?: boolean) => Promise<void>;
 
   saveCalendarEvent: (event: CalendarEvent) => Promise<void>;
-  deleteCalendarEvent: (id: string) => Promise<void>;
+  deleteCalendarEvent: (id: string, confirmed?: boolean) => Promise<void>;
 
   saveExercise: (exercise: Exercise) => Promise<void>;
   saveWorkoutTemplate: (template: WorkoutTemplate) => Promise<void>;
-  deleteWorkoutTemplate: (id: string) => Promise<void>;
+  deleteWorkoutTemplate: (id: string, confirmed?: boolean) => Promise<void>;
   logWorkoutSession: (session: WorkoutSession) => Promise<void>;
-  deleteWorkoutSession: (id: string) => Promise<void>;
+  deleteWorkoutSession: (id: string, confirmed?: boolean) => Promise<void>;
 
   saveMeal: (meal: MealEntry) => Promise<void>;
-  deleteMeal: (id: string) => Promise<void>;
+  deleteMeal: (id: string, confirmed?: boolean) => Promise<void>;
 
   logFocusSession: (session: FocusSession) => Promise<void>;
   logDistraction: (entry: DistractionEntry) => Promise<void>;
   saveFocusSettings: (settings: FocusSettings) => Promise<void>;
 
   saveReflection: (reflection: Reflection) => Promise<void>;
-  deleteReflection: (id: string) => Promise<void>;
+  deleteReflection: (id: string, confirmed?: boolean) => Promise<void>;
 
   saveConversation: (conv: AIConversation) => Promise<void>;
-  deleteConversation: (convId: string) => Promise<void>;
+  deleteConversation: (convId: string, confirmed?: boolean) => Promise<void>;
   saveMessage: (msg: AIMessage) => Promise<void>;
   clearAIHistory: () => Promise<void>;
 
   saveSocialSession: (session: SocialSession, isCompletion?: boolean) => Promise<void>;
-  deleteSocialSession: (id: string) => Promise<void>;
+  deleteSocialSession: (id: string, confirmed?: boolean) => Promise<void>;
 
   saveWellnessEntry: (entry: WellnessEntry) => Promise<void>;
-  deleteWellnessEntry: (id: string) => Promise<void>;
+  deleteWellnessEntry: (id: string, confirmed?: boolean) => Promise<void>;
 
   saveOutfitEntry: (entry: OutfitEntry) => Promise<void>;
-  deleteOutfitEntry: (id: string) => Promise<void>;
+  deleteOutfitEntry: (id: string, confirmed?: boolean) => Promise<void>;
 
   logBreathingSession: (session: BreathingSession) => Promise<void>;
 
   saveChallenge: (challenge: Challenge) => Promise<void>;
   incrementChallenge: (challenge: Challenge) => Promise<void>;
-  deleteChallenge: (id: string) => Promise<void>;
+  deleteChallenge: (id: string, confirmed?: boolean) => Promise<void>;
 
   saveProgressSnapshot: (snapshot: ProgressSnapshot) => Promise<void>;
 
@@ -186,15 +186,11 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
 
   useEffect(() => {
     services.aiDisclosureGate?.setConsentRecords(data?.preferences.aiDisclosures);
-    services.aiDisclosureGate?.setAgeConsent?.(data?.preferences.ageConsent ?? null);
-    services.aiDisclosureGate?.setPlatformEligibility?.(data?.preferences.platformEligibility ?? null);
-    services.aiDisclosureGate?.setCustomProviderEligibility?.(data?.preferences.customProviderEligibility ?? {});
+    services.aiDisclosureGate?.setProviderEligibility?.(data?.preferences.providerEligibility ?? {});
   }, [
     services,
     data?.preferences.aiDisclosures,
-    data?.preferences.ageConsent,
-    data?.preferences.platformEligibility,
-    data?.preferences.customProviderEligibility,
+    data?.preferences.providerEligibility,
   ]);
 
   /**
@@ -308,6 +304,27 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
           title: `Day ${res.dayId} closed`,
           description: 'No pending XP awaiting commitment.',
           tone: 'info',
+        });
+      }
+    },
+    [pushToast],
+  );
+
+  /**
+   * Central guard for destructive entity deletion: surfaces IndexedDB / XP
+   * service failures as an error toast instead of an unhandled rejection, and
+   * never proceeds when the user has not explicitly confirmed the action.
+   */
+  const guardedEntityDelete = useCallback(
+    async (options: { entityLabel: string; confirmLabel: string; confirmed: boolean; run: () => Promise<void> }) => {
+      if (!options.confirmed) return;
+      try {
+        await options.run();
+      } catch (err) {
+        pushToast({
+          title: `Could not delete ${options.entityLabel}`,
+          description: err instanceof Error ? err.message : `${options.confirmLabel} was not completed. Please try again.`,
+          tone: 'error',
         });
       }
     },
@@ -432,8 +449,7 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
       scheduleAuthoritativeSyncRefresh();
     });
     const unsubscribeEligibility = services.eligibilitySync?.subscribe((mirror) => {
-      services.aiDisclosureGate?.setPlatformEligibility?.(mirror.platformEligibility ?? null);
-      services.aiDisclosureGate?.setCustomProviderEligibility?.(mirror.customProviderEligibility ?? {});
+      services.aiDisclosureGate?.setProviderEligibility?.(mirror.providerEligibility ?? {});
       scheduleAuthoritativeSyncRefresh();
     });
     return () => {
@@ -509,20 +525,13 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
       if (patch.aiDisclosures !== undefined) {
         services.aiDisclosureGate?.setConsentRecords(patch.aiDisclosures);
       }
-      if (patch.ageConsent !== undefined) {
-        services.aiDisclosureGate?.setAgeConsent?.(patch.ageConsent);
-      }
-      if (patch.platformEligibility !== undefined) {
-        services.aiDisclosureGate?.setPlatformEligibility?.(patch.platformEligibility ?? null);
-      }
-      if (patch.customProviderEligibility !== undefined) {
-        services.aiDisclosureGate?.setCustomProviderEligibility?.(patch.customProviderEligibility ?? {});
+      if (patch.providerEligibility !== undefined) {
+        services.aiDisclosureGate?.setProviderEligibility?.(patch.providerEligibility ?? {});
       }
       await services.repository.savePreferences(nextPrefs);
-      if (patch.platformEligibility !== undefined || patch.customProviderEligibility !== undefined) {
+      if (patch.providerEligibility !== undefined) {
         services.eligibilitySync?.broadcast({
-          platformEligibility: nextPrefs.platformEligibility ?? null,
-          customProviderEligibility: nextPrefs.customProviderEligibility ?? {},
+          providerEligibility: nextPrefs.providerEligibility ?? {},
         });
       }
       if (patch.timeZone && patch.timeZone !== snap.preferences.timeZone) {
@@ -548,11 +557,18 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
   );
 
   const deleteHabit = useCallback(
-    async (habitId: string) => {
-      const res = await services.xpService.deleteHabit(habitId);
-      presentXpMutationFeedback(res);
+    async (habitId: string, confirmed = true) => {
+      await guardedEntityDelete({
+        entityLabel: 'habit',
+        confirmLabel: 'Habit deletion',
+        confirmed,
+        run: async () => {
+          const res = await services.xpService.deleteHabit(habitId);
+          presentXpMutationFeedback(res);
+        },
+      });
     },
-    [services, presentXpMutationFeedback],
+    [services, presentXpMutationFeedback, guardedEntityDelete],
   );
 
   const logHabitProgress = useCallback(
@@ -602,11 +618,18 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
   );
 
   const deleteGoal = useCallback(
-    async (goalId: string) => {
-      const res = await services.xpService.deleteGoal(goalId);
-      presentXpMutationFeedback(res);
+    async (goalId: string, confirmed = true) => {
+      await guardedEntityDelete({
+        entityLabel: 'goal',
+        confirmLabel: 'Goal deletion',
+        confirmed,
+        run: async () => {
+          const res = await services.xpService.deleteGoal(goalId);
+          presentXpMutationFeedback(res);
+        },
+      });
     },
-    [services, presentXpMutationFeedback],
+    [services, presentXpMutationFeedback, guardedEntityDelete],
   );
 
   const saveMilestone = useCallback(
@@ -626,11 +649,18 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
   );
 
   const deleteMilestone = useCallback(
-    async (milestoneId: string) => {
-      const res = await services.xpService.deleteMilestone(milestoneId);
-      presentXpMutationFeedback(res);
+    async (milestoneId: string, confirmed = true) => {
+      await guardedEntityDelete({
+        entityLabel: 'milestone',
+        confirmLabel: 'Milestone deletion',
+        confirmed,
+        run: async () => {
+          const res = await services.xpService.deleteMilestone(milestoneId);
+          presentXpMutationFeedback(res);
+        },
+      });
     },
-    [services, presentXpMutationFeedback],
+    [services, presentXpMutationFeedback, guardedEntityDelete],
   );
 
   const saveTask = useCallback(
@@ -658,11 +688,18 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
   );
 
   const deleteTask = useCallback(
-    async (taskId: string) => {
-      const res = await services.xpService.deleteTask(taskId);
-      presentXpMutationFeedback(res);
+    async (taskId: string, confirmed = true) => {
+      await guardedEntityDelete({
+        entityLabel: 'task',
+        confirmLabel: 'Task deletion',
+        confirmed,
+        run: async () => {
+          const res = await services.xpService.deleteTask(taskId);
+          presentXpMutationFeedback(res);
+        },
+      });
     },
-    [services, presentXpMutationFeedback],
+    [services, presentXpMutationFeedback, guardedEntityDelete],
   );
 
   const saveCalendarEvent = useCallback(
@@ -674,11 +711,18 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
   );
 
   const deleteCalendarEvent = useCallback(
-    async (id: string) => {
-      await services.repository.deleteCalendarEvent(id);
-      await refreshData();
+    async (id: string, confirmed = true) => {
+      await guardedEntityDelete({
+        entityLabel: 'calendar event',
+        confirmLabel: 'Event deletion',
+        confirmed,
+        run: async () => {
+          await services.repository.deleteCalendarEvent(id);
+          await refreshData();
+        },
+      });
     },
-    [services, refreshData],
+    [services, refreshData, guardedEntityDelete],
   );
 
   const saveExercise = useCallback(
@@ -698,11 +742,18 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
   );
 
   const deleteWorkoutTemplate = useCallback(
-    async (id: string) => {
-      await services.repository.deleteWorkoutTemplate(id);
-      await refreshData();
+    async (id: string, confirmed = true) => {
+      await guardedEntityDelete({
+        entityLabel: 'workout template',
+        confirmLabel: 'Workout template deletion',
+        confirmed,
+        run: async () => {
+          await services.repository.deleteWorkoutTemplate(id);
+          await refreshData();
+        },
+      });
     },
-    [services, refreshData],
+    [services, refreshData, guardedEntityDelete],
   );
 
   const logWorkoutSession = useCallback(
@@ -714,11 +765,18 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
   );
 
   const deleteWorkoutSession = useCallback(
-    async (id: string) => {
-      const res = await services.xpService.deleteWorkoutSession(id);
-      presentXpMutationFeedback(res);
+    async (id: string, confirmed = true) => {
+      await guardedEntityDelete({
+        entityLabel: 'workout session',
+        confirmLabel: 'Workout deletion',
+        confirmed,
+        run: async () => {
+          const res = await services.xpService.deleteWorkoutSession(id);
+          presentXpMutationFeedback(res);
+        },
+      });
     },
-    [services, presentXpMutationFeedback],
+    [services, presentXpMutationFeedback, guardedEntityDelete],
   );
 
   const saveMeal = useCallback(
@@ -740,11 +798,18 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
   );
 
   const deleteMeal = useCallback(
-    async (id: string) => {
-      const res = await services.xpService.deleteMeal(id);
-      presentXpMutationFeedback(res);
+    async (id: string, confirmed = true) => {
+      await guardedEntityDelete({
+        entityLabel: 'meal entry',
+        confirmLabel: 'Meal deletion',
+        confirmed,
+        run: async () => {
+          const res = await services.xpService.deleteMeal(id);
+          presentXpMutationFeedback(res);
+        },
+      });
     },
-    [services, presentXpMutationFeedback],
+    [services, presentXpMutationFeedback, guardedEntityDelete],
   );
 
   const logFocusSession = useCallback(
@@ -789,11 +854,18 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
   );
 
   const deleteReflection = useCallback(
-    async (id: string) => {
-      const res = await services.xpService.deleteReflection(id);
-      presentXpMutationFeedback(res);
+    async (id: string, confirmed = true) => {
+      await guardedEntityDelete({
+        entityLabel: 'reflection',
+        confirmLabel: 'Reflection deletion',
+        confirmed,
+        run: async () => {
+          const res = await services.xpService.deleteReflection(id);
+          presentXpMutationFeedback(res);
+        },
+      });
     },
-    [services, presentXpMutationFeedback],
+    [services, presentXpMutationFeedback, guardedEntityDelete],
   );
 
   const saveConversation = useCallback(
@@ -805,11 +877,18 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
   );
 
   const deleteConversation = useCallback(
-    async (convId: string) => {
-      await services.repository.deleteConversation(convId);
-      await refreshData();
+    async (convId: string, confirmed = true) => {
+      await guardedEntityDelete({
+        entityLabel: 'conversation',
+        confirmLabel: 'Conversation deletion',
+        confirmed,
+        run: async () => {
+          await services.repository.deleteConversation(convId);
+          await refreshData();
+        },
+      });
     },
-    [services, refreshData],
+    [services, refreshData, guardedEntityDelete],
   );
 
   const saveMessage = useCallback(
@@ -839,11 +918,18 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
   );
 
   const deleteSocialSession = useCallback(
-    async (id: string) => {
-      const res = await services.xpService.deleteSocialSession(id);
-      presentXpMutationFeedback(res);
+    async (id: string, confirmed = true) => {
+      await guardedEntityDelete({
+        entityLabel: 'social practice session',
+        confirmLabel: 'Session deletion',
+        confirmed,
+        run: async () => {
+          const res = await services.xpService.deleteSocialSession(id);
+          presentXpMutationFeedback(res);
+        },
+      });
     },
-    [services, presentXpMutationFeedback],
+    [services, presentXpMutationFeedback, guardedEntityDelete],
   );
 
   const saveWellnessEntry = useCallback(
@@ -856,11 +942,18 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
   );
 
   const deleteWellnessEntry = useCallback(
-    async (id: string) => {
-      await services.repository.deleteWellnessEntry(id);
-      await refreshData();
+    async (id: string, confirmed = true) => {
+      await guardedEntityDelete({
+        entityLabel: 'ergonomic check-in',
+        confirmLabel: 'Check-in deletion',
+        confirmed,
+        run: async () => {
+          await services.repository.deleteWellnessEntry(id);
+          await refreshData();
+        },
+      });
     },
-    [services, refreshData],
+    [services, refreshData, guardedEntityDelete],
   );
 
   const saveOutfitEntry = useCallback(
@@ -873,11 +966,18 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
   );
 
   const deleteOutfitEntry = useCallback(
-    async (id: string) => {
-      await services.repository.deleteOutfitEntry(id);
-      await refreshData();
+    async (id: string, confirmed = true) => {
+      await guardedEntityDelete({
+        entityLabel: 'style feedback entry',
+        confirmLabel: 'Entry deletion',
+        confirmed,
+        run: async () => {
+          await services.repository.deleteOutfitEntry(id);
+          await refreshData();
+        },
+      });
     },
-    [services, refreshData],
+    [services, refreshData, guardedEntityDelete],
   );
 
   const logBreathingSession = useCallback(
@@ -916,11 +1016,18 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
   );
 
   const deleteChallenge = useCallback(
-    async (id: string) => {
-      const res = await services.xpService.deleteChallenge(id);
-      presentXpMutationFeedback(res);
+    async (id: string, confirmed = true) => {
+      await guardedEntityDelete({
+        entityLabel: 'challenge',
+        confirmLabel: 'Challenge deletion',
+        confirmed,
+        run: async () => {
+          const res = await services.xpService.deleteChallenge(id);
+          presentXpMutationFeedback(res);
+        },
+      });
     },
-    [services, presentXpMutationFeedback],
+    [services, presentXpMutationFeedback, guardedEntityDelete],
   );
 
   const saveProgressSnapshot = useCallback(

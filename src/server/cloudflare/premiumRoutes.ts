@@ -6,11 +6,6 @@ import type {
 import type { DevicePlatform, LeaderboardPeriod } from '../../domain/premiumContracts';
 import type { SyncPushBatchRequest } from '../../domain/syncContracts';
 import { readBoundedJsonBody } from '../security/corsAndCsrf';
-import {
-  PLATFORM_ELIGIBILITY_POLICY_VERSION,
-  evaluatePlatformEligibility,
-  type PlatformFeatureId,
-} from '../../domain/eligibility';
 import { ENDPOINT_POLICY_REGISTRY, type EndpointCategory } from '../security/policyRegistry';
 import {
   buildAuthSessionCookieHeader,
@@ -28,7 +23,6 @@ import {
   logoutSession,
   pruneExpiredAccountLifecycleEvents,
   pruneDeletedAccountTombstones,
-  recordAccountPlatformEligibility,
   registerAccount,
   registerOrUpdateDevice,
   requestAuthActionToken,
@@ -241,8 +235,6 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
       deviceId: typeof b.deviceId === 'string' ? b.deviceId : undefined,
       deviceLabel: typeof b.deviceLabel === 'string' ? b.deviceLabel : undefined,
       platform: (b.platform === 'pwa_desktop' || b.platform === 'pwa_mobile' ? b.platform : 'web') as DevicePlatform,
-      platformEligibility: b.platformEligibility,
-      ageConsent: b.ageConsent,
       termsAcceptance: b.termsAcceptance,
       nowMs,
     });
@@ -250,7 +242,6 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
       return respondJson(reg.status, {
         code: reg.code,
         message: reg.message,
-        requiredPolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
         retryable: false,
         requestId,
       });
@@ -281,15 +272,12 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
       deviceId: typeof b.deviceId === 'string' ? b.deviceId : undefined,
       deviceLabel: typeof b.deviceLabel === 'string' ? b.deviceLabel : undefined,
       platform: (b.platform === 'pwa_desktop' || b.platform === 'pwa_mobile' ? b.platform : 'web') as DevicePlatform,
-      platformEligibility: b.platformEligibility,
-      ageConsent: b.ageConsent,
       nowMs,
     });
     if (!login.ok) {
       return respondJson(login.status, {
         code: login.code,
         message: login.message,
-        requiredPolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
         retryable: false,
         requestId,
       });
@@ -405,74 +393,6 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
       { loggedOut: true, requestId },
       { 'Set-Cookie': buildClearAuthCookieHeader(request) },
     );
-  }
-
-  // POST /api/auth/eligibility — record or update jurisdiction-aware platform eligibility declaration
-  if (pathname === '/api/auth/eligibility' && method === 'POST') {
-    const bodyRes = await parseBody();
-    if (!bodyRes.ok) return bodyRes.response;
-    const res = await recordAccountPlatformEligibility({
-      db,
-      userId: auth.user.userId,
-      accountIdHash: auth.user.accountIdHash,
-      platformEligibility: bodyRes.data.platformEligibility ?? bodyRes.data,
-      nowMs,
-    });
-    if (!res.ok) {
-      return respondJson(res.status, {
-        code: res.code,
-        message: res.message,
-        requiredPolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
-        retryable: false,
-        requestId,
-      });
-    }
-    return respondJson(200, res);
-  }
-
-  // Legacy POST /api/auth/age-consent — superseded by jurisdiction-aware /api/auth/eligibility
-  if (pathname === '/api/auth/age-consent' && method === 'POST') {
-    return respondJson(403, {
-      code: 'PLATFORM_ELIGIBILITY_REQUIRED',
-      message:
-        'A jurisdiction and age eligibility declaration under the current platform policy is required. Submit it via /api/auth/eligibility.',
-      requiredPolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
-      retryable: false,
-      requestId,
-    });
-  }
-
-  // Feature-aware default-deny enforcement on all remaining protected account, sync, E2EE, leaderboard, and community endpoints
-  // Note: Account export and deletion remain accessible to authenticated users to preserve data rights.
-  const isDataRightsRoute =
-    (pathname === '/api/account/export' && method === 'GET') ||
-    (pathname === '/api/account' && method === 'DELETE');
-
-  if (!isDataRightsRoute) {
-    const feature: PlatformFeatureId = pathname.startsWith('/api/community/')
-      ? 'community'
-      : pathname === '/api/leaderboard'
-        ? 'leaderboard'
-        : pathname.startsWith('/api/sync/')
-          ? 'cloud_sync'
-          : 'cloud_account';
-
-    const platformEval = evaluatePlatformEligibility({
-      declaration: auth.user.platformEligibility ?? null,
-      feature,
-    });
-
-    if (!platformEval.allowed) {
-      return respondJson(403, {
-        code: platformEval.primaryErrorCode ?? 'PLATFORM_ELIGIBILITY_REQUIRED',
-        status: platformEval.status,
-        reasonCodes: platformEval.reasonCodes,
-        message: platformEval.message,
-        requiredPolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
-        retryable: false,
-        requestId,
-      });
-    }
   }
 
   // PATCH /api/auth/profile — update public displayName / bio / equippedBadgeId

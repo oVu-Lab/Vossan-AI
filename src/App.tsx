@@ -1,8 +1,6 @@
 import React, { Suspense, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { getAppContainer } from './bootstrap/container';
-import { evaluatePlatformEligibility } from './domain/eligibility';
-import { PlatformEligibilityGate } from './presentation/components/AgeConfirmationGate';
 import { AppProvider, useApp } from './presentation/context/AppContext';
 import { LegalConsentProvider } from './presentation/context/LegalConsentContext';
 import { PremiumProvider } from './presentation/context/PremiumContext';
@@ -246,12 +244,6 @@ const RootRouter: React.FC = () => {
       data.tasks.length === 0,
   );
 
-  const localEligibilityEval = evaluatePlatformEligibility({
-    declaration: data?.preferences.platformEligibility,
-    feature: 'local_workspace',
-  });
-  const isPlatformEligibilityDeclared = localEligibilityEval.allowed;
-
   return (
     <BrowserRouter>
       <FirstLaunchRedirectHandler />
@@ -259,20 +251,7 @@ const RootRouter: React.FC = () => {
         <Routes>
           {/* Standalone Entry, Onboarding & Public Legal Flows */}
           <Route path="/welcome" element={<WelcomePage />} />
-          <Route
-            path="/onboarding"
-            element={
-              isPlatformEligibilityDeclared ? (
-                <OnboardingPage />
-              ) : (
-                <PlatformEligibilityGate
-                  existingDeclaration={data?.preferences.platformEligibility}
-                  existingPolicyVersion={data?.preferences.platformEligibility?.policyVersion ?? data?.preferences.ageConsent?.policyVersion}
-                  legacyAgeConsent={data?.preferences.ageConsent}
-                />
-              )
-            }
-          />
+          <Route path="/onboarding" element={<OnboardingPage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/pricing" element={<PricingPage />} />
@@ -282,27 +261,10 @@ const RootRouter: React.FC = () => {
           {/* Main Application Shell */}
           <Route element={<AppShell />}>
             <Route path="/privacy" element={<PrivacyPage />} />
-            {!isPlatformEligibilityDeclared ? (
-              <Route
-                path="*"
-                element={
-                  isFreshFirstLaunch ? (
-                    <Navigate to="/welcome" replace />
-                  ) : (
-                    <PlatformEligibilityGate
-                      existingDeclaration={data?.preferences.platformEligibility}
-                      existingPolicyVersion={data?.preferences.platformEligibility?.policyVersion ?? data?.preferences.ageConsent?.policyVersion}
-                      legacyAgeConsent={data?.preferences.ageConsent}
-                    />
-                  )
-                }
-              />
-            ) : (
-              <>
-                <Route
-                  path="/"
-                  element={isFreshFirstLaunch ? <Navigate to="/welcome" replace /> : <DashboardPage />}
-                />
+            <Route
+              path="/"
+              element={isFreshFirstLaunch ? <Navigate to="/welcome" replace /> : <DashboardPage />}
+            />
             <Route path="/ai-setup" element={<AISetupPage />} />
             <Route path="/coach" element={<AICoachPage />} />
             <Route path="/planner" element={<DailyPlannerPage />} />
@@ -332,8 +294,6 @@ const RootRouter: React.FC = () => {
                 <Route path="/leaderboard" element={<LeaderboardPage />} />
                 <Route path="/community" element={<CommunityPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
-              </>
-            )}
           </Route>
         </Routes>
       </Suspense>

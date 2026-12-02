@@ -26,11 +26,6 @@ import {
 import { APP_CONFIG } from '../../config/appConfig';
 import { OFFICIAL_CONTACT_EMAIL } from '../../domain/legalConsent';
 import { ACHIEVEMENT_CATALOG, getUnlockedPalettes } from '../../domain/gamification';
-import {
-  PLATFORM_ELIGIBILITY_POLICY_VERSION,
-  evaluatePlatformEligibility,
-  getJurisdictionRule,
-} from '../../domain/eligibility';
 import { getBrowserPermissionExplainer } from '../../domain/permissions';
 import type { AccentPalette, ThemeMode } from '../../domain/types';
 import {
@@ -1250,27 +1245,19 @@ export const PrivacyPage: React.FC = () => {
           <div className="flex items-center gap-2 text-[var(--accent-primary)]">
             <Shield className="w-5 h-5 shrink-0" />
             <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
-              6. Platform Eligibility &amp; Independent AI Provider Rules
+              6. AI Provider Eligibility
             </h2>
           </div>
           <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-            Vossan uses a data-minimizing, jurisdiction-aware eligibility declaration (country/region and age band —
-            never a date of birth and never inferred from IP geolocation). Where regional rules or missing guardian
-            verification restrict cloud accounts, sync, community, or external AI features, local-only browser storage
-            remains available where permitted. External AI providers are evaluated independently.
+            Vossan does not require a global country or age declaration to use the local-first workspace or optional
+            cloud account features. Each third-party AI provider is evaluated independently only when you connect to or
+            use it. Google Gemini enforces its own 18+ API-user and regional terms; custom providers follow their own
+            terms, and unknown or unverified providers remain blocked. Vossan never collects a date of birth or infers
+            legal jurisdiction from your IP address.
           </p>
           <p className="text-xs text-[var(--ink-muted)]" data-testid="privacy-eligibility-status">
-            {(() => {
-              const decl = data?.preferences.platformEligibility;
-              if (!decl) {
-                return `Regional eligibility declaration not yet recorded for policy v${PLATFORM_ELIGIBILITY_POLICY_VERSION}.`;
-              }
-              const rule = getJurisdictionRule(decl.declaredJurisdictionCode);
-              const cloudEval = evaluatePlatformEligibility({ declaration: decl, feature: 'cloud_account' });
-              return `Declared region: ${rule?.displayName ?? decl.declaredJurisdictionCode} · Cloud eligibility: ${
-                cloudEval.allowed ? 'eligible' : cloudEval.status.replace(/_/g, ' ')
-              } · Policy v${decl.policyVersion} recorded at ${new Date(decl.declaredAtIso).toLocaleString()}.`;
-            })()}
+            Provider declarations are stored only for the providers you choose to connect. No global eligibility
+            declaration is collected.
           </p>
         </ChamferPanel>
 

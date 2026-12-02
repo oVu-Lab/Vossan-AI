@@ -29,6 +29,7 @@ import type { CalendarEvent, DayBlock, PriorityLevel, RecurrenceRule, Task } fro
 import { useApp } from '../context/AppContext';
 import {
   Button,
+  ConfirmDialog,
   Dialog,
   EmptyState,
   ErrorState,
@@ -87,6 +88,8 @@ export const DailyPlannerPage: React.FC = () => {
   const [recurrence, setRecurrence] = useState<RecurrenceRule>('none');
   const [goalId, setGoalId] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+  const [savingTask, setSavingTask] = useState(false);
+  const [confirmDeleteTask, setConfirmDeleteTask] = useState<Task | null>(null);
 
   const [reflContent, setReflContent] = useState('');
   const [reflWin, setReflWin] = useState('');
@@ -187,18 +190,29 @@ export const DailyPlannerPage: React.FC = () => {
       return;
     }
 
-    const now = new Date().toISOString();
-    await saveTask({
-      id: editingTask?.id ?? `task-${Date.now()}`,
-      ...parsed.data,
-      completed: editingTask?.completed ?? false,
-      completedAt: editingTask?.completedAt,
-      order: editingTask?.order ?? dayTasks.filter((t) => t.block === block).length,
-      createdAt: editingTask?.createdAt ?? now,
-      updatedAt: now,
-    });
-    setDialogOpen(false);
-    pushToast({ title: editingTask ? 'Task updated' : 'Task added to planner', tone: 'success' });
+    setSavingTask(true);
+    try {
+      const now = new Date().toISOString();
+      await saveTask({
+        id: editingTask?.id ?? `task-${Date.now()}`,
+        ...parsed.data,
+        completed: editingTask?.completed ?? false,
+        completedAt: editingTask?.completedAt,
+        order: editingTask?.order ?? dayTasks.filter((t) => t.block === block).length,
+        createdAt: editingTask?.createdAt ?? now,
+        updatedAt: now,
+      });
+      setDialogOpen(false);
+      pushToast({ title: editingTask ? 'Task updated' : 'Task added to planner', tone: 'success' });
+    } catch (err) {
+      pushToast({
+        title: editingTask ? 'Could not update task' : 'Could not create task',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    } finally {
+      setSavingTask(false);
+    }
   };
 
   const handleDropOnBlock = async (targetBlock: DayBlock, targetTaskId?: string) => {
@@ -573,7 +587,7 @@ export const DailyPlannerPage: React.FC = () => {
                         </div>
                         <button
                           type="button"
-                          onClick={() => deleteTask(task.id)}
+                          onClick={() => setConfirmDeleteTask(task)}
                           aria-label={`Delete task ${task.title}`}
                           className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
                         >
@@ -716,13 +730,28 @@ export const DailyPlannerPage: React.FC = () => {
           )}
           <TextArea label="Notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="ghost" onClick={() => setDialogOpen(false)}>
+            <Button variant="ghost" onClick={() => setDialogOpen(false)} disabled={savingTask}>
               Cancel
             </Button>
-            <Button type="submit">{editingTask ? 'Save Changes' : 'Create Task'}</Button>
+            <Button type="submit" disabled={savingTask}>
+              {savingTask ? 'Saving...' : editingTask ? 'Save Changes' : 'Create Task'}
+            </Button>
           </div>
         </form>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteTask)}
+        title="Delete this task?"
+        description={`"${confirmDeleteTask?.title ?? ''}" will be permanently removed from this device. This cannot be undone.`}
+        confirmLabel="Delete task"
+        onConfirm={() => {
+          const task = confirmDeleteTask;
+          setConfirmDeleteTask(null);
+          if (task) void deleteTask(task.id, true);
+        }}
+        onCancel={() => setConfirmDeleteTask(null)}
+      />
 
       {/* AI Daily Plan Generator Modal */}
       <Dialog
@@ -809,6 +838,8 @@ export const CalendarPage: React.FC = () => {
   const [view, setView] = useState<'day' | 'week' | 'month'>('month');
   const [anchorDate, setAnchorDate] = useState(toDateKey());
   const [eventModalOpen, setEventModalOpen] = useState(false);
+  const [savingEvent, setSavingEvent] = useState(false);
+  const [confirmDeleteEvent, setConfirmDeleteEvent] = useState<CalendarEvent | null>(null);
 
   const [evTitle, setEvTitle] = useState('');
   const [evDate, setEvDate] = useState(toDateKey());
@@ -838,21 +869,32 @@ export const CalendarPage: React.FC = () => {
   const handleCreateEvent = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!evTitle.trim()) return;
-    const evt: CalendarEvent = {
-      id: `evt-${Date.now()}`,
-      title: evTitle.trim(),
-      date: evDate,
-      startTime: evStart,
-      endTime: evEnd,
-      category: evCategory,
-      notes: evNotes.trim(),
-      createdAt: new Date().toISOString(),
-    };
-    await saveCalendarEvent(evt);
-    setEventModalOpen(false);
-    setEvTitle('');
-    setEvNotes('');
-    pushToast({ title: 'Calendar event saved', tone: 'success' });
+    setSavingEvent(true);
+    try {
+      const evt: CalendarEvent = {
+        id: `evt-${Date.now()}`,
+        title: evTitle.trim(),
+        date: evDate,
+        startTime: evStart,
+        endTime: evEnd,
+        category: evCategory,
+        notes: evNotes.trim(),
+        createdAt: new Date().toISOString(),
+      };
+      await saveCalendarEvent(evt);
+      setEventModalOpen(false);
+      setEvTitle('');
+      setEvNotes('');
+      pushToast({ title: 'Calendar event saved', tone: 'success' });
+    } catch (err) {
+      pushToast({
+        title: 'Could not save calendar event',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    } finally {
+      setSavingEvent(false);
+    }
   };
 
   const shiftAnchor = (dir: -1 | 1) => {
@@ -1055,7 +1097,7 @@ export const CalendarPage: React.FC = () => {
                       </div>
                       <button
                         type="button"
-                        onClick={() => deleteCalendarEvent(ev.id)}
+                        onClick={() => setConfirmDeleteEvent(ev)}
                         aria-label={`Delete event ${ev.title}`}
                         className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
                       >
@@ -1102,11 +1144,24 @@ export const CalendarPage: React.FC = () => {
           <Input label="Category" value={evCategory} onChange={(e) => setEvCategory(e.target.value)} />
           <TextArea label="Notes" rows={2} value={evNotes} onChange={(e) => setEvNotes(e.target.value)} />
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setEventModalOpen(false)}>Cancel</Button>
-            <Button type="submit">Save Event</Button>
+            <Button variant="ghost" onClick={() => setEventModalOpen(false)} disabled={savingEvent}>Cancel</Button>
+            <Button type="submit" disabled={savingEvent}>{savingEvent ? 'Saving...' : 'Save Event'}</Button>
           </div>
         </form>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteEvent)}
+        title="Delete this event?"
+        description={`"${confirmDeleteEvent?.title ?? ''}" will be permanently removed from this device. This cannot be undone.`}
+        confirmLabel="Delete event"
+        onConfirm={() => {
+          const event = confirmDeleteEvent;
+          setConfirmDeleteEvent(null);
+          if (event) void deleteCalendarEvent(event.id, true);
+        }}
+        onCancel={() => setConfirmDeleteEvent(null)}
+      />
     </div>
   );
 };

@@ -27,6 +27,7 @@ import { HabitProgressControl } from '../components/HabitProgressControl';
 import { useApp } from '../context/AppContext';
 import {
   Button,
+  ConfirmDialog,
   Dialog,
   EmptyState,
   ErrorState,
@@ -69,6 +70,9 @@ export const HabitsPage: React.FC = () => {
   const [reminderTime, setReminderTime] = useState('');
   const [notes, setNotes] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [confirmDeleteHabit, setConfirmDeleteHabit] = useState<Habit | null>(null);
+  const [deletingHabit, setDeletingHabit] = useState(false);
 
   const today = toDateKey();
 
@@ -156,17 +160,39 @@ export const HabitsPage: React.FC = () => {
       return;
     }
 
-    const now = new Date().toISOString();
-    await saveHabit({
-      id: editing?.id ?? `hab-${Date.now()}`,
-      ...parsed.data,
-      archived: editing?.archived ?? false,
-      paused: editing?.paused ?? false,
-      createdAt: editing?.createdAt ?? now,
-      updatedAt: now,
-    });
-    setModalOpen(false);
-    pushToast({ title: editing ? 'Habit updated' : 'Habit created', tone: 'success' });
+    setSaving(true);
+    try {
+      const now = new Date().toISOString();
+      await saveHabit({
+        id: editing?.id ?? `hab-${Date.now()}`,
+        ...parsed.data,
+        archived: editing?.archived ?? false,
+        paused: editing?.paused ?? false,
+        createdAt: editing?.createdAt ?? now,
+        updatedAt: now,
+      });
+      setModalOpen(false);
+      pushToast({ title: editing ? 'Habit updated' : 'Habit created', tone: 'success' });
+    } catch (err) {
+      pushToast({
+        title: editing ? 'Could not update habit' : 'Could not create habit',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleConfirmedHabitDelete = async () => {
+    if (!confirmDeleteHabit) return;
+    setDeletingHabit(true);
+    try {
+      await deleteHabit(confirmDeleteHabit.id, true);
+      setConfirmDeleteHabit(null);
+    } finally {
+      setDeletingHabit(false);
+    }
   };
 
   const categories = ['all', ...Array.from(new Set(data.habits.map((h) => h.category)))];
@@ -313,7 +339,7 @@ export const HabitsPage: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => deleteHabit(habit.id)}
+                      onClick={() => setConfirmDeleteHabit(habit)}
                       aria-label={`Delete ${habit.name}`}
                       className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
                     >
@@ -493,11 +519,21 @@ export const HabitsPage: React.FC = () => {
           <TextArea label="Notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
 
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="ghost" onClick={() => setModalOpen(false)}>Cancel</Button>
-            <Button type="submit">{editing ? 'Save Habit' : 'Create Habit'}</Button>
+            <Button variant="ghost" onClick={() => setModalOpen(false)} disabled={saving}>Cancel</Button>
+            <Button type="submit" disabled={saving}>{saving ? 'Saving...' : editing ? 'Save Habit' : 'Create Habit'}</Button>
           </div>
         </form>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteHabit)}
+        title="Delete this habit?"
+        description={`"${confirmDeleteHabit?.name ?? ''}" and its logged progress will be permanently removed from this device. This cannot be undone.`}
+        confirmLabel="Delete habit"
+        busy={deletingHabit}
+        onConfirm={() => void handleConfirmedHabitDelete()}
+        onCancel={() => setConfirmDeleteHabit(null)}
+      />
     </div>
   );
 };

@@ -1,25 +1,21 @@
 import {
-  isValidCustomProviderEligibilityDeclaration,
-  sanitizePlatformEligibilityDeclaration,
-  type CustomProviderEligibilityDeclaration,
-  type PlatformEligibilityDeclaration,
+  isValidProviderEligibilityDeclaration,
+  type ProviderEligibilityDeclaration,
 } from '../../domain/eligibility';
 
 /**
- * Local-First Cross-Tab Eligibility Synchronization Mirror (L2 Infrastructure).
+ * Local-First Cross-Tab Provider Eligibility Synchronization Mirror (L2 Infrastructure).
  *
  * - Strictly local browser storage + BroadcastChannel (ZERO server/Worker calls).
- * - Keeps declared jurisdiction, age eligibility band, and custom AI provider
- *   declarations consistent across open browser tabs in real time.
- * - Never stores dates of birth or API keys.
+ * - Keeps per-provider AI eligibility declarations consistent across open browser tabs.
+ * - Never stores dates of birth, global country/age declarations, or API keys.
  */
 
 export const LOCAL_ELIGIBILITY_STORAGE_KEY = 'vossan_eligibility_v1';
-const ELIGIBILITY_BROADCAST_CHANNEL = 'vossan-eligibility-sync-v1';
+const ELIGIBILITY_BROADCAST_CHANNEL = 'vossan-provider-eligibility-sync-v2';
 
 export interface LocalEligibilityMirrorState {
-  readonly platformEligibility: PlatformEligibilityDeclaration | null;
-  readonly customProviderEligibility: Record<string, CustomProviderEligibilityDeclaration>;
+  readonly providerEligibility: Record<string, ProviderEligibilityDeclaration>;
   readonly updatedAtIso: string;
 }
 
@@ -34,39 +30,49 @@ function getStorage(): Storage | null {
   return null;
 }
 
-export function loadLocalEligibilityMirror(): LocalEligibilityMirrorState | null {
-  const storage = getStorage();
-  if (!storage) return null;
-  try {
-    const raw = storage.getItem(LOCAL_ELIGIBILITY_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    const platformEligibility = sanitizePlatformEligibilityDeclaration(parsed.platformEligibility);
-    const customMap: Record<string, CustomProviderEligibilityDeclaration> = {};
-    if (parsed.customProviderEligibility && typeof parsed.customProviderEligibility === 'object') {
-      for (const [key, val] of Object.entries(parsed.customProviderEligibility as Record<string, unknown>)) {
-        if (isValidCustomProviderEligibilityDeclaration(val, key)) {
-          customMap[key] = val;
-        }
-      }
+function sanitizeProviderMap(raw: unknown): Record<string, ProviderEligibilityDeclaration> {
+  const next: Record<string, ProviderEligibilityDeclaration> = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return next;
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (isValidProviderEligibilityDeclaration(value, key)) {
+      next[key] = value;
     }
+  }
+  return next;
+}
+
+function parseMirror(raw: string): LocalEligibilityMirrorState | null {
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    // Accept the previous customProviderEligibility field for in-place migration.
+    const source = parsed.providerEligibility ?? parsed.customProviderEligibility;
     return {
-      platformEligibility,
-      customProviderEligibility: customMap,
-      updatedAtIso: typeof parsed.updatedAtIso === 'string' ? parsed.updatedAtIso : new Date().toISOString(),
+      providerEligibility: sanitizeProviderMap(source),
+      updatedAtIso:
+        typeof parsed.updatedAtIso === 'string' ? parsed.updatedAtIso : new Date().toISOString(),
     };
   } catch {
     return null;
   }
 }
 
+export function loadLocalEligibilityMirror(): LocalEligibilityMirrorState | null {
+  const storage = getStorage();
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(LOCAL_ELIGIBILITY_STORAGE_KEY);
+    if (!raw) return null;
+    return parseMirror(raw);
+  } catch {
+    return null;
+  }
+}
+
 export function broadcastLocalEligibilityChange(state: {
-  platformEligibility: PlatformEligibilityDeclaration | null;
-  customProviderEligibility?: Record<string, CustomProviderEligibilityDeclaration>;
+  providerEligibility?: Record<string, ProviderEligibilityDeclaration>;
 }): void {
   const payload: LocalEligibilityMirrorState = {
-    platformEligibility: state.platformEligibility ?? null,
-    customProviderEligibility: state.customProviderEligibility ?? {},
+    providerEligibility: state.providerEligibility ?? {},
     updatedAtIso: new Date().toISOString(),
   };
 
@@ -111,20 +117,9 @@ export function subscribeLocalEligibilityChanges(
       ch.onmessage = (event: MessageEvent) => {
         if (event.data && typeof event.data === 'object') {
           const parsed = event.data as Record<string, unknown>;
-          const platformEligibility = sanitizePlatformEligibilityDeclaration(parsed.platformEligibility);
-          const customMap: Record<string, CustomProviderEligibilityDeclaration> = {};
-          if (parsed.customProviderEligibility && typeof parsed.customProviderEligibility === 'object') {
-            for (const [key, val] of Object.entries(
-              parsed.customProviderEligibility as Record<string, unknown>,
-            )) {
-              if (isValidCustomProviderEligibilityDeclaration(val, key)) {
-                customMap[key] = val;
-              }
-            }
-          }
+          const source = parsed.providerEligibility ?? parsed.customProviderEligibility;
           onUpdate({
-            platformEligibility,
-            customProviderEligibility: customMap,
+            providerEligibility: sanitizeProviderMap(source),
             updatedAtIso:
               typeof parsed.updatedAtIso === 'string' ? parsed.updatedAtIso : new Date().toISOString(),
           });

@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import {
-  createPlatformEligibilityDeclaration,
   createPremiumAgeOfMajorityDeclaration,
 } from '../../domain/eligibility';
 import { getLegalPolicyById } from '../../domain/legalConsent';
@@ -13,9 +12,6 @@ import { createMeridianWorkerHandler } from './worker';
 
 const ORIGIN = 'http://localhost:5173';
 const TERMS_POLICY = getLegalPolicyById('terms')!;
-const ADULT_ELIGIBILITY = createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' });
-const MINOR_ELIGIBILITY = createPlatformEligibilityDeclaration({ jurisdictionCode: 'DE', ageBand: '16_to_17' });
-
 const TERMS_ACCEPTANCE = {
   policyId: 'terms',
   policyVersion: TERMS_POLICY.version,
@@ -88,7 +84,6 @@ async function registerUser(
     email: string;
     password?: string;
     deviceId: string;
-    eligibility?: ReturnType<typeof createPlatformEligibilityDeclaration>;
   },
 ) {
   const reg = await apiReq(worker, env, 'POST', '/api/auth/register', {
@@ -99,7 +94,6 @@ async function registerUser(
       deviceId: params.deviceId,
       deviceLabel: `Device ${params.deviceId}`,
       platform: 'web',
-      platformEligibility: params.eligibility ?? ADULT_ELIGIBILITY,
       termsAcceptance: TERMS_ACCEPTANCE,
     },
   });
@@ -233,11 +227,10 @@ describe('Paid Monthly Billing, Webhooks, Entitlement Gating, Cloud Backups & Tw
       const entBefore = await apiReq(worker, env, 'GET', '/api/entitlements', { cookie: freeAdult.cookie });
       assert.equal((entBefore.json.entitlement as { hasPremiumEntitlement: boolean }).hasPremiumEntitlement, false);
 
-      // A platform minor may reach checkout with a valid Premium declaration; Premium does not override Gemini.
+      // Premium checkout requires only its own age-of-majority declaration.
       const minorUser = await registerUser(worker, env, {
         email: 'teen-de@example.com',
         deviceId: 'dev-minor-01',
-        eligibility: MINOR_ELIGIBILITY,
       });
       const minorCheckout = await apiReq(worker, env, 'POST', '/api/billing/checkout', {
         cookie: minorUser.cookie,

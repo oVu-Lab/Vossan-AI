@@ -267,6 +267,54 @@ export const Dialog: React.FC<DialogProps> = ({
 };
 
 /* -------------------------------------------------------------------------- */
+/* Destructive Action Confirmation Dialog                                      */
+/* -------------------------------------------------------------------------- */
+export interface ConfirmDialogProps {
+  open: boolean;
+  title: string;
+  description: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  busy?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
+export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
+  open,
+  title,
+  description,
+  confirmLabel = 'Delete',
+  cancelLabel = 'Cancel',
+  busy = false,
+  onConfirm,
+  onCancel,
+}) => (
+  <Dialog
+    open={open}
+    onClose={() => {
+      if (!busy) onCancel();
+    }}
+    title={title}
+    maxWidthClass="max-w-sm"
+  >
+    <div className="space-y-4">
+      <p className="text-sm text-[var(--ink-secondary)]" role="alert">
+        {description}
+      </p>
+      <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+        <Button variant="ghost" onClick={onCancel} disabled={busy}>
+          {cancelLabel}
+        </Button>
+        <Button variant="danger" onClick={onConfirm} disabled={busy} data-testid="confirm-dialog-confirm">
+          {busy ? 'Working...' : confirmLabel}
+        </Button>
+      </div>
+    </div>
+  </Dialog>
+);
+
+/* -------------------------------------------------------------------------- */
 /* Segmented Tabs                                                             */
 /* -------------------------------------------------------------------------- */
 export interface TabItem<T extends string> {

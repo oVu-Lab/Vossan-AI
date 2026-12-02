@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { createPlatformEligibilityDeclaration } from '../../domain/eligibility';
+import { createProviderEligibilityDeclaration } from '../../domain/eligibility';
 import { GlobalQuotaCoordinatorDO } from './globalQuotaCoordinatorDO';
 import { SessionCoordinatorDO } from './sessionCoordinatorDO';
 import type {
@@ -143,7 +143,13 @@ async function grantWorkerAgeConsent(
         ...(cookie ? { Cookie: cookie } : {}),
       },
       body: JSON.stringify({
-        platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
+        providerDeclaration: createProviderEligibilityDeclaration({
+          providerKey: 'gemini:google',
+          providerHost: 'generativelanguage.googleapis.com',
+          providerMinimumAgeKnown: true,
+          providerMinimumAge: 18,
+          verifiedByVossan: true,
+        }),
       }),
     }),
     env,
