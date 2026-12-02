@@ -1,6 +1,6 @@
 # Advertising Test Plan
 
-> Scope: Free Premium ad enablement verification for the existing implementation. Unit/static coverage exists; a fresh browser E2E pass has not been established in this environment.
+> Scope: Free Premium ad enablement verification for the existing implementation. Unit/static coverage and sandboxed kill-switch-disabled browser E2E pass locally; active live ad-slot visual rendering and production serving remain unverified while `APP_CONFIG.ads.enabled` is `false`.
 
 ## 1. Automated coverage that exists
 
@@ -16,6 +16,16 @@ The repository currently includes these relevant tests:
   - No ad fetch and no script injection when consent is denied.
   - Failure classification for config missing, consent unavailable, offline, no-fill, script error, and corroborated ad-block detection.
   - Essential controls remain accessible when ad-block restriction is active.
+- `src/domain/adContracts.test.ts`
+  - Deterministic failure and ad-block classification across all evidence combinations.
+- `src/infrastructure/ads/adSenseRuntime.test.ts`
+  - Publisher/slot regex validation, environment parsing, kill-switch `disabled` status and zero-network guard, single-script deduplication, retry after failure, and post-load consent revocation.
+- `scripts/verify-ads-config.test.ts`
+  - Build-time `VITE_ADSENSE_*` validation, `strict-deploy` rejection of `VITE_ADSENSE_TEST_MODE=true`, and `.env.example` drift warnings.
+- `src/server/security/securityHeaders.test.ts`
+  - Least-privilege app CSP verification, deny-by-default API CSP, and exact header parity between `public/_headers` and `src/server/security/securityHeaders.ts`.
+- `src/presentation/components/adSenseSlot.test.tsx`
+  - All five placement IDs (`dashboard_footer`, `analytics_sidebar`, `challenges_banner`, `leaderboard_banner`, `community_feed_banner`), reserved height metadata, kill-switch suppression, Free Local-First isolation, and zero env-key leakage.
 - `src/presentation/components/profilePremium.test.tsx`
   - Free Mode renders no `adsense-slot-dashboard_footer`.
   - Free Premium preview renders the ad slot, the ad-consent toggle, and no raw Vite variable names in HTML.
@@ -43,11 +53,12 @@ Direct exported validation helpers, environment parsing, duplicate-script preven
 - `npm run build`
 - `npm run worker:bundle:check`
 - `npm run worker:config:check`
-- `node --import tsx scripts/verify-dsm.ts`
+- `npm run ads:config:check`
+- `npm run test:architecture` (runs `tsx scripts/verify-dsm.ts`)
 - `npx tsc` is not required as a separate install step; use `npx tsc --noEmit` only if dependencies are already present.
 - `git diff --check`
 
-Record which commands were actually run. Do not mark unexecuted commands as PASS. Phase 5.4 executed the focused ads/runtime tests (53 pass), full `npm test` (410 pass), `npx tsc --noEmit`, `npm run lint`, `npm run worker:bundle:check`, `npm run worker:config:check`, `node --import tsx scripts/verify-dsm.ts`, and `git diff --check`; all passed. `npm run build` passed, but `node e2e/scenario-ads.mjs` was blocked at Chromium bootstrap and executed no assertions.
+Record which commands were actually run. Do not mark unexecuted commands as PASS. Phase 5.5 executed focused ads/CSP/placement tests, full `npm test` (415 tests, 0 fail), `npx tsc --noEmit`, `npm run lint`, `npm run build`, `npm run worker:bundle:check`, `npm run worker:config:check`, `npm run ads:config:check`, `npm run test:architecture`, `git diff --check`, and sandboxed `node e2e/scenario-ads.mjs` (32/32 assertions passed in Chromium `159.0.8154.6` with default sandbox against kill-switch-disabled `dist/`). Active live ad-slot visual rendering was not exercised in browser because `APP_CONFIG.ads.enabled` remains `false`.
 
 ## 4. Manual browser verification matrix
 
@@ -102,8 +113,8 @@ Do not activate live advertising until all of the following are true:
 - Browser matrix passes with no resource leakage to Local-First or Paid Premium.
 - A rollback path exists: withdraw user consent immediately; rebuild with blank `VITE_ADSENSE_*`; or set `APP_CONFIG.ads.enabled` to `false` and rebuild.
 
-## 8. Phase 5.4 browser evidence policy
+## 8. Phase 5.5 browser evidence policy
 
-The local E2E harness uses `playwright-core`, a locally installed Chromium, synthetic `https://vossan.test`, route interception, deterministic ad mocks, and real-ad request blocking. It must run with the default Chromium sandbox and no escalated permissions. If Chromium fails at process bootstrap, the result is **BLOCKED**, not PASS. Screenshots/evidence written by a failed or non-executing run must not be treated as verification.
+The local E2E harness uses `playwright-core`, a locally installed Chromium, synthetic `https://vossan.test`, route interception, deterministic API and ad mocks, and real-ad request blocking. It runs with the default Chromium sandbox and no escalated permissions. If Chromium fails at process bootstrap, the result is **BLOCKED**, not PASS. Screenshots/evidence written by a failed or non-executing run must not be treated as verification.
 
-Placement assertions cover `dashboard_footer`, `analytics_sidebar`, `challenges_banner`, `leaderboard_banner`, and `community_feed_banner`; reserved dimensions are 90, 96, 90, 90, and 90 px respectively. Free Local-First and Paid Premium must produce no ad DOM, script, or network request. Free Premium must remain ad-free until explicit consent and valid configuration are established. Consent withdrawal must stop future activity; it cannot recall requests already sent.
+In Phase 5.5, `node e2e/scenario-ads.mjs` passed 32/32 assertions in default-sandbox Chromium `159.0.8154.6` against `dist/` (`APP_CONFIG.ads.enabled = false`), verifying kill-switch suppression across all five routes (`dashboard_footer`, `analytics_sidebar`, `challenges_banner`, `leaderboard_banner`, `community_feed_banner`), desktop and mobile route stability, Free Local-First isolation, consent withdrawal persistence across reload, Free-to-Paid transition, and zero Google ad requests. Reserved dimensions (90, 96, 90, 90, and 90 px) and enabled-state slot markup are verified in unit/SSR tests (`adSenseSlot.test.tsx`); live rendered slot visuals remain unverified in browser until an authorized activation candidate build is tested.

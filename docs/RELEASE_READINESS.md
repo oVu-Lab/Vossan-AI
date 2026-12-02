@@ -26,7 +26,7 @@
 - No live provider calls, production deployment, Preview deployment, remote D1 migration, account operation, real email, payment, or advertising activation was performed.
 - Actual Cloudflare production bindings and deployed runtime state are **NOT VERIFIED**; repository configuration is deployment-ready by local config checks only.
 - Browser E2E cannot launch under current no-escalation sandbox rules (`node e2e/scenario-a-ui.mjs` exits at Chromium launch with `SIGABRT` and `kill EPERM`); existing prior evidence is retained but not treated as a fresh pass.
-- Advertising browser E2E has not produced a fresh passing run under current no-escalation sandbox rules; no five-placement browser assertion is claimed. Static placement review found the expected five IDs and reserved dimensions.
+- Advertising browser E2E (`node e2e/scenario-ads.mjs`) passed 32/32 assertions in Phase 5.5 under the default Chromium sandbox (`159.0.8154.6`, no escalation) against the production `dist/` build with `APP_CONFIG.ads.enabled = false`, verifying kill-switch suppression across all five routes, desktop/mobile stability, Free Local-First isolation, consent withdrawal persistence, Free-to-Paid transition, and zero Google ad requests. Active rendered ad-slot visuals remain unverified in browser while the kill switch is disabled; all five placement IDs and reserved dimensions are covered by unit/SSR tests (`adSenseSlot.test.tsx`).
 
 ## Product-tier availability
 
@@ -76,6 +76,19 @@
 - `git diff --check` — **PASS**.
 - `npm run build` — **PASS** during browser E2E preparation.
 - `node e2e/scenario-ads.mjs` — **BLOCKED**: Chromium bootstrap failed with Mach port `bootstrap_check_in ... Permission denied (1100)` and `SIGTRAP`; 0 browser assertions executed. No escalation used.
+
+## Phase 5.5 verification evidence
+
+- Full `npm test` — **PASS**: 415 tests, 0 fail (including five-placement regression suite, kill-switch `disabled` status test, and `public/_headers` CSP parity test).
+- `npx tsc --noEmit` — **PASS**.
+- `npm run lint` — **PASS**.
+- `npm run build` — **PASS**.
+- `npm run worker:bundle:check` — **PASS**.
+- `npm run worker:config:check` — **PASS (DEPLOY-READY)**.
+- `npm run ads:config:check` — **PASS (ads disabled; fail-closed)**.
+- `npm run test:architecture` — **PASS**: 0 circular dependencies, 0 layer violations.
+- `git diff --check` — **PASS**.
+- `node e2e/scenario-ads.mjs` — **PASS (kill-switch-disabled scope)**: 32/32 assertions passed in Chromium `159.0.8154.6` with default sandbox and no escalation. Active live ad-slot visual rendering remains **NOT VERIFIED** while `APP_CONFIG.ads.enabled` is `false`.
 
 ## Deployment prerequisites
 

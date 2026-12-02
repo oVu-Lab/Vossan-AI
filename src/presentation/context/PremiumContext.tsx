@@ -395,9 +395,13 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   }, [localState.premiumModeEnabled, loadSessionAndEntitlement, premiumService, e2eeService]);
 
-  // Single privacy-respecting ad availability probe when Premium Mode is enabled (never in Free Mode)
+  const hasPaidEntitlement = Boolean(
+    entitlement?.hasPremiumEntitlement ?? account?.hasPremiumEntitlement ?? false,
+  );
+
+  // Single privacy-respecting ad availability probe when Premium Mode is enabled (never in Free Mode or Paid Premium)
   const recheckAds = useCallback(async (): Promise<AdBlockClassification | null> => {
-    if (!localState.premiumModeEnabled) {
+    if (!services.ads.enabled || !localState.premiumModeEnabled || hasPaidEntitlement) {
       setAdClassification(null);
       return null;
     }
@@ -411,15 +415,27 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
     } finally {
       setAdChecking(false);
     }
-  }, [localState.premiumModeEnabled, localState.adConsentGranted, services.adAvailability]);
+  }, [
+    services.ads.enabled,
+    localState.premiumModeEnabled,
+    hasPaidEntitlement,
+    localState.adConsentGranted,
+    services.adAvailability,
+  ]);
 
   useEffect(() => {
-    if (localState.premiumModeEnabled && !(entitlement?.hasPremiumEntitlement)) {
+    if (services.ads.enabled && localState.premiumModeEnabled && !hasPaidEntitlement) {
       void recheckAds();
     } else {
       setAdClassification(null);
     }
-  }, [localState.premiumModeEnabled, localState.adConsentGranted, entitlement?.hasPremiumEntitlement, recheckAds]);
+  }, [
+    services.ads.enabled,
+    localState.premiumModeEnabled,
+    localState.adConsentGranted,
+    hasPaidEntitlement,
+    recheckAds,
+  ]);
 
   const sensitiveReady = Boolean(e2eeStatus.readiness.ready && (premiumService.isSensitiveSyncReady?.() ?? false));
 
@@ -427,7 +443,7 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
     () =>
       evaluatePremiumExperience({
         premiumModeEnabled: localState.premiumModeEnabled,
-        hasPremiumEntitlement: Boolean(entitlement?.hasPremiumEntitlement ?? account?.hasPremiumEntitlement ?? false),
+        hasPremiumEntitlement: hasPaidEntitlement,
         previewModeFreeForAll,
         isAuthenticated: Boolean(account),
         multiDeviceSyncEnabled: localState.multiDeviceSyncEnabled,
@@ -435,7 +451,7 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
         coachHistorySyncConsent: sensitiveReady && localState.syncCoachHistory,
         adBlockRestricted: Boolean(adClassification?.shouldRestrictPremiumAdFeatures),
       }),
-    [localState, entitlement, account, previewModeFreeForAll, adClassification, sensitiveReady],
+    [localState, hasPaidEntitlement, account, previewModeFreeForAll, adClassification, sensitiveReady],
   );
 
   const runSyncNow = useCallback(async (): Promise<SyncRunOutcome | null> => {

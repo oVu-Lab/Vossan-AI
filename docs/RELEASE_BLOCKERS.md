@@ -1,13 +1,13 @@
 # Vossan AI Release Blockers
 
-> Updated for Phase 5.2 documentation pass. Engineering blockers are separated from legal, business, external-provider, and advertising items. Deployment authorization is a separate decision.
+> Updated for Phase 5.5 AdSense release readiness audit. Engineering blockers are separated from legal, business, external-provider, and advertising items. Deployment authorization is a separate decision.
 
 ## Engineering / verification blockers
 
 | Blocker | Status | Evidence | Required action |
 |---|---|---|---|
 | Fresh browser E2E under current sandbox | **BLOCKED** | `node e2e/scenario-a-ui.mjs` fails at Chromium launch (`SIGABRT` / `kill EPERM`). Stored prior evidence is PASS but stale. | Re-run supported E2E in an environment permitted by repository rules, on the exact candidate build. No escalation was used here. |
-| Advertising browser E2E and five-placement visual verification | **BLOCKED / NOT VERIFIED** | A fresh `node e2e/scenario-ads.mjs` assertion run has not succeeded under current no-escalation rules. Static review identified all five placements and reserved dimensions. | Re-run `npm run build && node e2e/scenario-ads.mjs` with the default Chromium sandbox and no escalation; require screenshots/evidence JSON from an actual assertion run. |
+| Advertising browser E2E and active five-placement visual verification | **PARTIALLY VERIFIED / LIVE VISUAL PENDING** | Phase 5.5 sandboxed `node e2e/scenario-ads.mjs` passed 32/32 assertions on `dist/` (`APP_CONFIG.ads.enabled = false`) with default Chromium sandbox (`159.0.8154.6`), verifying kill-switch suppression, 5-route desktop/mobile stability, Free Local-First isolation, consent withdrawal persistence, Paid Premium transition, and zero Google ad requests. Active rendered ad-slot visuals are not exercised while the kill switch is `false`. | Re-run visual placement verification on an authorized activation candidate build before enabling live ads. |
 | Deployed runtime verification | **NOT VERIFIED** | Local-only boundary; no Cloudflare account operations performed. | During authorized deployment, verify Pages/Worker bindings, health, Turnstile fail-closed behavior, and API smoke tests. |
 | Live-provider verification | **NOT VERIFIED** | All provider calls are mocked in tests. | Manually test with a non-production BYOK key in a permitted browser environment; never in this phase. |
 | AdSense configuration | **PENDING** | No valid build-time `VITE_ADSENSE_PUBLISHER_ID` or `VITE_ADSENSE_SLOT_*` values are configured. | Obtain real publisher/slot IDs and rebuild the frontend with the approved values. |
@@ -17,7 +17,7 @@
 
 Resolved engineering blockers:
 
-- 16 Express listener failures: resolved with a test-only in-memory Express HTTP boundary (`src/server/ai/testHttpBoundary.ts`) that preserves real Express middleware/routing/SSE/abort behavior while avoiding `listen(0, '127.0.0.1')`. All 359 tests now pass.
+- 16 Express listener failures: resolved with a test-only in-memory Express HTTP boundary (`src/server/ai/testHttpBoundary.ts`) that preserves real Express middleware/routing/SSE/abort behavior while avoiding `listen(0, '127.0.0.1')`. Full `npm test` suite passes (415 tests in Phase 5.5).
 - `tsx` IPC failure for `npm run test:architecture`: equivalent direct command `node --import tsx scripts/verify-dsm.ts` passes; npm wrapper remains environment-dependent but is not an implementation defect.
 
 ## Legal blockers

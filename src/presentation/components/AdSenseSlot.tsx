@@ -194,7 +194,7 @@ export const AdSenseSlot: React.FC<{
         </div>
       )}
 
-      {config.publisherId && slotId && (slotState === 'loading' || slotState === 'loaded') && (
+      {canRenderAd && (slotState === 'loading' || slotState === 'loaded') && (
         <div style={{ minHeight: `${meta.reservedHeightPx}px` }} className="w-full overflow-hidden chamfer-sm">
           <ins
             ref={insRef}

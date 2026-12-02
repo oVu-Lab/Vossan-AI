@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 
 import { buildApiSecurityHeaders, buildAppSecurityHeaders } from './securityHeaders';
@@ -51,4 +53,24 @@ test('API CSP remains deny-by-default', () => {
 
   assert.equal(headers['Content-Security-Policy'], "default-src 'none'; frame-ancestors 'none'");
   assert.doesNotMatch(headers['Content-Security-Policy'], /pagead2\.googlesyndication\.com/);
+});
+
+test('public/_headers stays synchronized with buildAppSecurityHeaders(true)', () => {
+  const raw = fs.readFileSync(path.resolve(process.cwd(), 'public/_headers'), 'utf8');
+  const rootBlockMatch = raw.match(/^\/\*\r?\n((?:[ \t]+.+\r?\n?)+)/m);
+  assert.ok(rootBlockMatch, 'missing /* header block in public/_headers');
+
+  const parsedHeaders: Record<string, string> = {};
+  for (const line of rootBlockMatch[1].split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const colon = trimmed.indexOf(':');
+    assert.ok(colon > 0, `invalid header line: ${trimmed}`);
+    parsedHeaders[trimmed.slice(0, colon).trim()] = trimmed.slice(colon + 1).trim();
+  }
+
+  const expected = buildAppSecurityHeaders(true);
+  for (const [key, value] of Object.entries(expected)) {
+    assert.equal(parsedHeaders[key], value, `mismatch for header ${key} between public/_headers and securityHeaders.ts`);
+  }
 });

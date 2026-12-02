@@ -225,7 +225,9 @@ describe('AdSense runtime — availability classification', () => {
         overrideConfig: (consentGranted) => makeConfig({ consentGranted }),
       });
       const result = await svc.probeAvailability({ consentGranted: true });
+      assert.equal(result.status, 'disabled');
       assert.equal(result.isAdBlockerDetected, false);
+      assert.equal(result.shouldRestrictPremiumAdFeatures, false);
       assert.equal(fetchCalls, 0);
       assert.equal(scripts.length, 0);
     });

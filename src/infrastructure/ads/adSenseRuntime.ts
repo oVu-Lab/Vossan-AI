@@ -183,25 +183,12 @@ export class WebAdAvailabilityService implements AdAvailabilityPort {
     placementId?: AdPlacementId;
   }): Promise<AdBlockClassification> {
     const config = this.getConfig(params.consentGranted);
-    const isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
+    const isOnline = typeof navigator !== 'undefined' ? navigator.onLine !== false : true;
     const placementSlot = params.placementId ? config.slots[params.placementId] : undefined;
     const slotValid = params.placementId
       ? isValidSlotId(placementSlot)
       : Object.values(config.slots).some((slotId) => isValidSlotId(slotId));
     const configValid = isValidPublisherId(config.publisherId) && slotValid;
-
-    if (!APP_CONFIG.ads.enabled) {
-      return classifyAdOutcome({
-        isOnline,
-        configValid,
-        consentGranted: config.consentGranted,
-        scriptLoadFailed: false,
-        networkProbeSucceeded: false,
-        adResourceBlocked: false,
-        baitElementHidden: false,
-        slotUnfilled: false,
-      });
-    }
 
     if (!configValid || !config.consentGranted || !isOnline) {
       return classifyAdOutcome({
@@ -214,6 +201,15 @@ export class WebAdAvailabilityService implements AdAvailabilityPort {
         baitElementHidden: false,
         slotUnfilled: false,
       });
+    }
+
+    if (!APP_CONFIG.ads.enabled) {
+      return {
+        status: 'disabled',
+        isAdBlockerDetected: false,
+        shouldRestrictPremiumAdFeatures: false,
+        message: 'Advertisements are disabled in this build.',
+      };
     }
 
     // Single lightweight non-invasive DOM check (no fingerprinting, no polling)

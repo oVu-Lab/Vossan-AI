@@ -39,7 +39,7 @@ Vite reads these as **build-time client variables**. `import.meta.env.*` values 
 | `VITE_ADSENSE_SLOT_CHALLENGES_BANNER` | No | `^\d{6,16}$` | Slot for `challenges_banner`. |
 | `VITE_ADSENSE_SLOT_LEADERBOARD_BANNER` | No | `^\d{6,16}$` | Slot for `leaderboard_banner`. |
 | `VITE_ADSENSE_SLOT_COMMUNITY_FEED_BANNER` | No | `^\d{6,16}$` | Slot for `community_feed_banner`. |
-| `VITE_ADSENSE_TEST_MODE` | No | Exact string `true` | Read by `readAdSenseEnvConfig()`. When true, rendered slots receive `data-adtest="on"`. **Documentation defect:** this variable is consumed by source but was not present in `.env.example` before this runbook; do not use it in production. |
+| `VITE_ADSENSE_TEST_MODE` | No | Exact string `true` or `false` | Read by `readAdSenseEnvConfig()` and documented in `.env.example` (default `false`). When `true`, rendered slots receive `data-adtest="on"`; `strict-deploy` config checks reject `true`. |
 
 There is **no source consumption** of `VITE_ADSENSE_ENABLED` or `VITE_ADSENSE_ADS_ENABLED`. Do not create or configure those names. There is no runtime `ADS_ENABLED=...` environment override.
 
@@ -47,7 +47,7 @@ There is **no source consumption** of `VITE_ADSENSE_ENABLED` or `VITE_ADSENSE_AD
 
 `src/infrastructure/ads/adConfig.ts` exports `ADS_ENABLED = APP_CONFIG.ads.enabled`. `src/config/appConfig.ts` currently sets `ads.enabled = false`. That is a **build-time source constant**, not an environment variable. Changing it requires a source edit, review, rebuild, and redeploy.
 
-`ADS_ENABLED` is enforced at both the UI and availability-service boundaries. `AdSenseSlot` returns `null` and skips ad queue initialization when `services.ads.enabled` is false; `WebAdAvailabilityService.probeAvailability()` exits before script or network activity and reports the existing `config_missing` state. When advertising is enabled, rendering and probing still require the premium experience, valid environment configuration, and explicit consent.
+`ADS_ENABLED` is enforced at the UI, context, and availability-service boundaries. `AdSenseSlot` returns `null` and skips ad queue initialization when `services.ads.enabled` is false; `PremiumContext.recheckAds()` skips probing when `services.ads.enabled` is false, in Free Local-First Mode, or when paid entitlement is active; `WebAdAvailabilityService.probeAvailability()` validates config, consent, and online status without network activity and returns `disabled` (with zero script or network activity) when `APP_CONFIG.ads.enabled` is false. When advertising is enabled, rendering and probing still require the Free Premium experience, valid environment configuration, and explicit consent.
 
 ## 3. Configuration requirements before activation
 
@@ -143,4 +143,4 @@ Because Vite variables are build-time values, clearing them at runtime is not po
 - Switch profiles/routes and revisit pages: verify only one AdSense script is injected.
 - Invalid publisher ID, invalid slot ID, offline state, script failure, and no-fill: verify the app remains usable and no endless retry loop appears.
 
-Browser E2E is implemented with mocked advertising scripts and route interception, but the current no-escalation environment has not produced a fresh passing browser run. No browser result is claimed without actual assertion execution. Run `npm run build && node e2e/scenario-ads.mjs` where Chromium is permitted, and do not claim live verification until it passes on the exact candidate build.
+Browser E2E (`node e2e/scenario-ads.mjs`) ran in Phase 5.5 under the default Chromium sandbox (Chromium `159.0.8154.6`, no escalation, no `--no-sandbox`) and passed 32/32 assertions against the production `dist/` build with `APP_CONFIG.ads.enabled = false`. That run verified kill-switch suppression across all five routes, desktop and mobile route stability, Free Local-First isolation, consent withdrawal persistence across reload, Free-to-Paid entitlement transition, and zero Google ad requests. Because `APP_CONFIG.ads.enabled` remains `false`, active rendered ad slots and live fill/no-fill visuals are **not browser-verified** and must be re-verified on an authorized activation candidate build.
