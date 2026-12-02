@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
+import { createAgePolicyConsentRecord } from "../../domain/permissions";
 import {
   pruneDeletedAccountTombstones,
   pruneExpiredAccountLifecycleEvents,
@@ -31,6 +32,9 @@ interface MockUserRow {
   current_sync_epoch: number;
   has_premium_entitlement: number;
   subscription_status: string;
+  age_confirmed_18_plus: number;
+  age_policy_version: number;
+  age_confirmed_at_ms: number;
   created_at_ms: number;
   updated_at_ms: number;
 }
@@ -84,9 +88,11 @@ function createLightweightMockD1() {
         passwordSalt,
         displayName,
         handle,
+        agePolicyVersion,
+        ageConfirmedAtMs,
         createdAtMs,
         updatedAtMs,
-      ] = query.params as [string, string, string, string, string, string, string, number, number];
+      ] = query.params as [string, string, string, string, string, string, string, number, number, number, number];
       users.set(userId, {
         user_id: userId,
         account_id_hash: accountIdHash,
@@ -100,6 +106,9 @@ function createLightweightMockD1() {
         current_sync_epoch: 1,
         has_premium_entitlement: 0,
         subscription_status: 'preview_free',
+        age_confirmed_18_plus: 1,
+        age_policy_version: agePolicyVersion,
+        age_confirmed_at_ms: ageConfirmedAtMs,
         created_at_ms: createdAtMs,
         updated_at_ms: updatedAtMs,
       });
@@ -291,6 +300,7 @@ describe('legalConsentServer — registerAccount Terms acceptance enforcement & 
     const result = await registerAccount({
       db: mock.db,
       env,
+      ageConsent: createAgePolicyConsentRecord(),
       email: 'declined@example.com',
       password: 'StrongPassword123!',
       displayName: 'Declined User',
@@ -318,6 +328,7 @@ describe('legalConsentServer — registerAccount Terms acceptance enforcement & 
     const result = await registerAccount({
       db: mock.db,
       env,
+      ageConsent: createAgePolicyConsentRecord(),
       email: 'accepted@example.com',
       password: 'StrongPassword123!',
       displayName: 'Accepted User',
@@ -350,6 +361,7 @@ describe('legalConsentServer — registerAccount Terms acceptance enforcement & 
     const result = await registerAccount({
       db: mock.db,
       env,
+      ageConsent: createAgePolicyConsentRecord(),
       email: 'legacy@example.com',
       password: 'StrongPassword123!',
       displayName: 'Legacy User',
@@ -395,6 +407,7 @@ describe('legalConsentServer — POST /api/sync/push consent withdrawal enforcem
       const reg = await registerAccount({
         db: mock.db,
         env,
+        ageConsent: createAgePolicyConsentRecord(),
         email: 'sync-user@example.com',
         password: 'StrongPassword123!',
         displayName: 'Sync User',

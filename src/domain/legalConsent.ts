@@ -138,9 +138,15 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
       'Privacy contact email address',
       'Final effective date upon launch approval',
       'Data protection officer or regional representative designation',
-      'Minimum user age requirement',
     ],
     sections: [
+      {
+        heading: 'Minimum Age (18+ Only)',
+        paragraphs: [
+          'Vossan is available only to users aged 18 or older. Before first use you must confirm that you are at least 18 years old, and Vossan denies access to protected features and server endpoints whenever that confirmation is missing, unchecked, invalid, or outdated.',
+          'Vossan stores your age confirmation as a versioned consent record containing the accepted policy version and acceptance timestamp. When the applicable policy version changes, you must confirm again. Vossan does not knowingly collect personal data from anyone under 18.',
+        ],
+      },
       {
         heading: 'Local-First Default Storage',
         paragraphs: [
@@ -181,7 +187,7 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
       {
         heading: 'Pre-Launch Operator Details Pending Approval',
         paragraphs: [
-          'This document is a pre-launch policy draft prepared against the current codebase. Final operator legal identity, registered address, privacy contact email, effective date, data protection representative decisions, and minimum age requirements will be published once finalized by the operator.',
+          'This document is a pre-launch policy draft prepared against the current codebase. Final operator legal identity, registered address, privacy contact email, final effective date, and data protection representative decisions will be published once finalized by the operator.',
         ],
       },
     ],
@@ -206,9 +212,15 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
       'Governing law and dispute venue',
       'Counsel-approved limitation of liability and warranty terms',
       'Final effective date upon launch approval',
-      'Minimum user age requirement',
     ],
     sections: [
+      {
+        heading: 'Eligibility (18+ Only)',
+        paragraphs: [
+          'Vossan is available only to users aged 18 or older. By using protected features or creating an account you confirm that you are at least 18 years old, using the confirmation: I confirm that I am at least 18 years old.',
+          'Access is denied by default if your age confirmation is missing, unchecked, invalid, or recorded under an earlier policy version. Vossan records the accepted policy version and acceptance timestamp, and asks you to confirm again whenever the policy version changes.',
+        ],
+      },
       {
         heading: 'Scope of Service',
         paragraphs: [
@@ -249,7 +261,7 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
       {
         heading: 'Pre-Launch Operator Terms Pending Approval',
         paragraphs: [
-          'This document is a pre-launch draft. Final operator legal identity, registered address, support email, governing law and venue, counsel-reviewed liability limitations, effective date, and minimum age requirements are pending operator approval before commercial launch.',
+          'This document is a pre-launch draft. Final operator legal identity, registered address, support email, governing law and venue, counsel-reviewed liability limitations, and effective date are pending operator approval before commercial launch.',
         ],
       },
     ],
