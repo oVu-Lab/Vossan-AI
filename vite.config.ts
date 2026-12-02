@@ -31,14 +31,21 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       VitePWA({
         registerType: 'prompt',
+        injectRegister: false,
+        includeAssets: ['icon.svg', 'apple-touch-icon.png', 'offline.html'],
         manifest: {
           id: '/',
           name: 'Vossan AI — Personal Operating System',
           short_name: 'Vossan',
           description: 'Vossan AI is a calm, local-first Personal Operating System for personal growth, self-understanding, AI coaching, habit tracking, daily planning, and execution.',
+          lang: 'en',
+          dir: 'ltr',
+          categories: ['productivity', 'lifestyle', 'health'],
           theme_color: '#040812',
           background_color: '#020408',
           display: 'standalone',
+          display_override: ['standalone', 'minimal-ui'],
+          orientation: 'any',
           start_url: '/',
           scope: '/',
           icons: [
@@ -61,20 +68,81 @@ export default defineConfig(({ mode }) => {
               purpose: 'maskable',
             },
           ],
+          shortcuts: [
+            {
+              name: 'AI Coach',
+              short_name: 'Coach',
+              description: 'Open your grounded AI Personal Coach',
+              url: '/coach',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Daily Planner',
+              short_name: 'Planner',
+              description: 'Review and organize today’s tasks',
+              url: '/planner',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Habits',
+              short_name: 'Habits',
+              description: 'Log today’s habit progress',
+              url: '/habits',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Focus Timer',
+              short_name: 'Focus',
+              description: 'Start an intentional deep work block',
+              url: '/focus',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+          ],
         },
         workbox: {
+          cleanupOutdatedCaches: true,
+          clientsClaim: false,
+          skipWaiting: false,
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api\//, /^\/assets\//, /^\/ads\.txt$/],
+          navigateFallbackDenylist: [
+            /^\/api\//,
+            /^\/assets\//,
+            /^\/ads\.txt$/,
+            /^\/sw\.js$/,
+            /^\/registerSW\.js$/,
+            /^\/manifest\.webmanifest$/,
+          ],
           runtimeCaching: [
+            // Security invariant: NEVER cache API, auth, billing, entitlement, sync, backup, or AI endpoints.
+            {
+              urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
+              handler: 'NetworkOnly',
+            },
+            {
+              urlPattern: /^https:\/\/generativelanguage\.googleapis\.com\/.*/i,
+              handler: 'NetworkOnly',
+            },
+            {
+              urlPattern: /^https:\/\/(checkout|billing|api)\.stripe\.com\/.*/i,
+              handler: 'NetworkOnly',
+            },
+            {
+              urlPattern: /^https:\/\/challenges\.cloudflare\.com\/.*/i,
+              handler: 'NetworkOnly',
+            },
+            {
+              urlPattern: /^https:\/\/pagead2\.googlesyndication\.com\/.*/i,
+              handler: 'NetworkOnly',
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
               options: {
                 cacheName: 'google-fonts-cache',
                 expiration: {
-                  maxEntries: 10,
+                  maxEntries: 20,
                   maxAgeSeconds: 60 * 60 * 24 * 365,
                 },
                 cacheableResponse: { statuses: [0, 200] },
@@ -86,7 +154,7 @@ export default defineConfig(({ mode }) => {
               options: {
                 cacheName: 'gstatic-fonts-cache',
                 expiration: {
-                  maxEntries: 10,
+                  maxEntries: 20,
                   maxAgeSeconds: 60 * 60 * 24 * 365,
                 },
                 cacheableResponse: { statuses: [0, 200] },

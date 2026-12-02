@@ -795,13 +795,14 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setEmailVerificationMessage(null);
       setE2eeError(null);
       await e2eeService?.clearInMemoryState();
+      await services.pwaLifecycle?.purgeNonStaticCachesOnLogout();
       setLocalState(premiumService.getLocalState());
       broadcastAccountChange('logged_out');
       pushToast({ title: 'Signed out', description: 'Local data remains on this device.', tone: 'info' });
     } finally {
       setAuthLoading(false);
     }
-  }, [premiumService, e2eeService, pushToast, broadcastAccountChange]);
+  }, [premiumService, e2eeService, services.pwaLifecycle, pushToast, broadcastAccountChange]);
 
   const refreshDevices = useCallback(async () => {
     if (!account) return;
@@ -1338,6 +1339,7 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setEmailVerificationState('idle');
     setEmailVerificationMessage(null);
     await e2eeService?.clearInMemoryState({ deleteLocalDeviceKey: true });
+    await services.pwaLifecycle?.purgeNonStaticCachesOnLogout();
     setLocalState(premiumService.getLocalState());
     broadcastAccountChange('account_deleted');
     pushToast({
@@ -1346,7 +1348,7 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
       tone: 'info',
     });
     return receipt;
-  }, [premiumService, e2eeService, pushToast, broadcastAccountChange]);
+  }, [premiumService, e2eeService, services.pwaLifecycle, pushToast, broadcastAccountChange]);
 
   const value: PremiumContextValue = {
     localState,

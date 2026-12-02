@@ -118,6 +118,7 @@ export interface ProviderEligibilityRule {
   readonly accountRequirements: readonly string[];
   readonly clientApplicationRestrictions: readonly string[];
   readonly eligibilityStatus: PolicyVerificationStatus;
+  readonly restrictionReason: string | null;
   readonly policyVersion: number;
   readonly officialTermsUrl: string | null;
   readonly lastReviewedAt: string;
@@ -237,6 +238,12 @@ export interface EligibilityEvaluationOptions {
    * operator-approved builds after documented contractual clearance.
    */
   readonly operatorApprovedProviders?: Readonly<Partial<Record<'gemini', boolean>>>;
+  /**
+   * Optional registry of verified third-party custom provider rules keyed by providerKey
+   * (for example, `custom:api.example.com`). Unknown providers not present here remain
+   * restricted / fail-closed unless explicitly reviewed and declared.
+   */
+  readonly verifiedCustomProviderRules?: Readonly<Record<string, ProviderEligibilityRule>>;
 }
 
 export class EligibilityError extends Error {
@@ -772,6 +779,8 @@ export const PROVIDER_ELIGIBILITY_REGISTRY: Readonly<Record<'gemini' | 'custom',
       'Direct browser Bring-Your-Own-Key (BYOK) calls do not exempt Vossan from API Client eligibility restrictions.',
     ],
     eligibilityStatus: 'verified',
+    restrictionReason:
+      'Google Gemini API independently requires API users to be 18 or older and restricts sanctioned regions under Google’s terms.',
     policyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
     officialTermsUrl: 'https://ai.google.dev/gemini-api/terms',
     lastReviewedAt: '2026-12-02',
@@ -800,6 +809,8 @@ export const PROVIDER_ELIGIBILITY_REGISTRY: Readonly<Record<'gemini' | 'custom',
       'Vossan does not apply Google Gemini’s 18+ or API Client restrictions to independent custom providers.',
     ],
     eligibilityStatus: 'unknown',
+    restrictionReason:
+      'Custom provider eligibility terms are unverified by Vossan and remain restricted until reviewed and declared.',
     policyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
     officialTermsUrl: null,
     lastReviewedAt: '2026-12-01',
@@ -1258,6 +1269,118 @@ export function evaluateProviderEligibility(params: {
   }
 
   // Independent Custom OpenAI-Compatible Provider evaluation
+  const verifiedCustomRule = options?.verifiedCustomProviderRules?.[providerKey] ?? null;
+  if (verifiedCustomRule) {
+    if (verifiedCustomRule.eligibilityStatus === 'unknown') {
+      return {
+        layer: 'provider',
+        providerId: 'custom',
+        providerKey,
+        status: 'unknown',
+        allowed: false,
+        rule: verifiedCustomRule,
+        verificationStatus: 'unknown',
+        verifiedByVossan: false,
+        reasonCodes: ['PROVIDER_POLICY_UNKNOWN'],
+        primaryErrorCode: 'PROVIDER_POLICY_UNKNOWN',
+        requiresRenewal: false,
+        applicablePolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
+        message:
+          verifiedCustomRule.restrictionReason ??
+          'This custom AI provider has not yet been verified and remains restricted until its eligibility requirements are reviewed.',
+      };
+    }
+
+    if (verifiedCustomRule.eligibilityStatus === 'requires_operator_review') {
+      return {
+        layer: 'provider',
+        providerId: 'custom',
+        providerKey,
+        status: 'restricted',
+        allowed: false,
+        rule: verifiedCustomRule,
+        verificationStatus: 'requires_operator_review',
+        verifiedByVossan: false,
+        reasonCodes: ['PROVIDER_REVIEW_REQUIRED'],
+        primaryErrorCode: 'PROVIDER_REVIEW_REQUIRED',
+        requiresRenewal: false,
+        applicablePolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
+        message:
+          verifiedCustomRule.restrictionReason ??
+          'This custom AI provider requires operator eligibility review before connecting.',
+      };
+    }
+
+    const customReasonCodes: EligibilityErrorCode[] = [];
+    if (
+      verifiedCustomRule.restrictedRegions.includes(countryCode) ||
+      (Array.isArray(verifiedCustomRule.supportedRegions) &&
+        !verifiedCustomRule.supportedRegions.includes(countryCode))
+    ) {
+      customReasonCodes.push('PROVIDER_REGION_RESTRICTED');
+    }
+
+    if (
+      (verifiedCustomRule.requiresAdultAccount === true && !isAdultAgeBand(platformDeclaration.ageBand)) ||
+      (verifiedCustomRule.minimumAge !== null && userMinAge < verifiedCustomRule.minimumAge)
+    ) {
+      customReasonCodes.push('PROVIDER_AGE_RESTRICTED');
+    } else if (
+      verifiedCustomRule.requiresGuardianConsent === true &&
+      !isAdultAgeBand(platformDeclaration.ageBand)
+    ) {
+      customReasonCodes.push('PROVIDER_AGE_RESTRICTED');
+    }
+
+    if (customReasonCodes.length > 0) {
+      const primary = customReasonCodes[0]!;
+      const isGuardianMismatch =
+        verifiedCustomRule.requiresGuardianConsent === true &&
+        !isAdultAgeBand(platformDeclaration.ageBand) &&
+        (verifiedCustomRule.minimumAge === null || userMinAge >= verifiedCustomRule.minimumAge);
+      const message =
+        primary === 'PROVIDER_REGION_RESTRICTED'
+          ? verifiedCustomRule.restrictionReason ??
+            `${verifiedCustomRule.displayName} is not available in your declared region under the provider’s terms.`
+          : isGuardianMismatch
+            ? `${verifiedCustomRule.displayName} requires separate parent or guardian consent under the provider’s terms. Guardian consent for Vossan does not satisfy a third-party provider’s requirements.`
+            : verifiedCustomRule.restrictionReason ??
+              `${verifiedCustomRule.displayName} requires users to meet its independent minimum age requirement (${verifiedCustomRule.minimumAge ?? 18}+).`;
+
+      return {
+        layer: 'provider',
+        providerId: 'custom',
+        providerKey,
+        status: primary === 'PROVIDER_AGE_RESTRICTED' ? 'not_eligible' : 'restricted',
+        allowed: false,
+        rule: verifiedCustomRule,
+        verificationStatus: verifiedCustomRule.eligibilityStatus,
+        verifiedByVossan: true,
+        reasonCodes: customReasonCodes,
+        primaryErrorCode: primary,
+        requiresRenewal: false,
+        applicablePolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
+        message,
+      };
+    }
+
+    return {
+      layer: 'provider',
+      providerId: 'custom',
+      providerKey,
+      status: 'eligible',
+      allowed: true,
+      rule: verifiedCustomRule,
+      verificationStatus: 'verified',
+      verifiedByVossan: true,
+      reasonCodes: [],
+      primaryErrorCode: null,
+      requiresRenewal: false,
+      applicablePolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
+      message: `Verified provider rules for ${verifiedCustomRule.displayName} are satisfied for your declared eligibility. Vossan does not verify your external provider account.`,
+    };
+  }
+
   if (!customProviderDeclaration) {
     return {
       layer: 'provider',
@@ -1471,6 +1594,16 @@ export function evaluateCombinedEligibility(params: {
   };
 }
 
+export interface PremiumPurchaseEligibilityEvaluation {
+  readonly layer: 'premium_purchase';
+  readonly allowed: boolean;
+  readonly isMinorOrUnknown: boolean;
+  readonly requiresGuardianForPurchases: boolean;
+  readonly status: 'eligible' | 'guardian_consent_required' | 'unknown';
+  readonly reasonCode: 'GUARDIAN_PAYMENT_REQUIRED' | null;
+  readonly notice: string;
+}
+
 export interface PaidPlanMinorGuidance {
   isMinorOrUnknown: boolean;
   requiresGuardianForPurchases: boolean;
@@ -1478,36 +1611,62 @@ export interface PaidPlanMinorGuidance {
 }
 
 /**
- * Pure helper describing whether paid subscription purchases (when paid plans are eventually
- * introduced) require a parent or legal guardian based on the user's declared age band.
- * Does not unlock billing or claim contract validity in any jurisdiction.
+ * Layer 3: Independent Premium Purchase Eligibility.
+ * Strictly separate from Vossan Platform Eligibility and AI Provider Eligibility.
+ * Does not claim contract validity or verify payment-holder identity.
  */
-export function evaluatePaidPlanMinorGuidance(
+export function evaluatePremiumPurchaseEligibility(
   declaration: PlatformEligibilityDeclaration | null | undefined,
-): PaidPlanMinorGuidance {
+): PremiumPurchaseEligibilityEvaluation {
   if (!declaration || !isValidPlatformEligibilityDeclaration(declaration)) {
     return {
+      layer: 'premium_purchase',
+      allowed: false,
       isMinorOrUnknown: true,
       requiresGuardianForPurchases: true,
+      status: 'unknown',
+      reasonCode: 'GUARDIAN_PAYMENT_REQUIRED',
       notice:
-        'Paid subscriptions are not currently available. When paid plans are introduced, a parent or legal guardian must handle purchases where required by applicable law for users under 18.',
+        'Confirm your region and age band before subscribing. Where required by applicable law, a parent or legal guardian must handle paid Premium subscription purchases for users under 18.',
     };
   }
 
   if (declaration.ageBand !== '18_plus') {
     return {
+      layer: 'premium_purchase',
+      allowed: false,
       isMinorOrUnknown: true,
       requiresGuardianForPurchases: true,
+      status: 'guardian_consent_required',
+      reasonCode: 'GUARDIAN_PAYMENT_REQUIRED',
       notice:
-        'Because your declared age band is under 18, a parent or legal guardian must handle any future paid subscription purchases and billing agreements where applicable.',
+        'Because your declared age band is under 18, a parent or legal guardian must handle paid Premium subscription purchases and billing agreements where applicable. Vossan Premium eligibility is separate from AI provider eligibility.',
     };
   }
 
   return {
+    layer: 'premium_purchase',
+    allowed: true,
     isMinorOrUnknown: false,
     requiresGuardianForPurchases: false,
+    status: 'eligible',
+    reasonCode: null,
     notice:
-      'Paid subscriptions are not currently available. When paid plans launch, purchases by minors in applicable jurisdictions require a parent or legal guardian.',
+      'Eligible for adult Premium subscription checkout. Vossan Premium covers Vossan features only and is completely separate from third-party AI provider eligibility or billing.',
+  };
+}
+
+/**
+ * Compatibility helper delegating to the independent Layer 3 Premium Purchase Eligibility evaluator.
+ */
+export function evaluatePaidPlanMinorGuidance(
+  declaration: PlatformEligibilityDeclaration | null | undefined,
+): PaidPlanMinorGuidance {
+  const res = evaluatePremiumPurchaseEligibility(declaration);
+  return {
+    isMinorOrUnknown: res.isMinorOrUnknown,
+    requiresGuardianForPurchases: res.requiresGuardianForPurchases,
+    notice: res.notice,
   };
 }
 

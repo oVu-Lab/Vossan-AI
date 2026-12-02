@@ -11,12 +11,14 @@ import {
   evaluateLegacyAgeConsentMigration,
   evaluatePaidPlanMinorGuidance,
   evaluatePlatformEligibility,
+  evaluatePremiumPurchaseEligibility,
   evaluateProviderEligibility,
   getAgeBandOptionsForJurisdiction,
   getJurisdictionRule,
   isValidCustomProviderEligibilityDeclaration,
   isValidPlatformEligibilityDeclaration,
   sanitizePlatformEligibilityDeclaration,
+  type ProviderEligibilityRule,
 } from './eligibility';
 
 describe('Platform Eligibility Engine (L0 Domain)', () => {
@@ -387,5 +389,115 @@ describe('Independent Provider Eligibility Engine (L0 Domain)', () => {
     assert.equal(decision.platform.allowed, false);
     assert.equal(decision.provider, null);
     assert.equal(decision.primaryErrorCode, 'GUARDIAN_CONSENT_REQUIRED');
+  });
+
+  it('evaluates verified custom provider rules independently and enforces guardian-consent and region boundaries', () => {
+    const verified16Provider: ProviderEligibilityRule = {
+      providerId: 'custom',
+      displayName: 'Verified 16+ Provider',
+      minimumAge: 16,
+      supportedRegions: ['DE', 'US', 'FR'],
+      restrictedRegions: ['KP'],
+      requiresAdultAccount: false,
+      requiresGuardianConsent: false,
+      audienceRestrictions: ['Users must be 16 or older.'],
+      usagePurposeRestrictions: [],
+      accountRequirements: ['Requires external provider account.'],
+      clientApplicationRestrictions: [],
+      eligibilityStatus: 'verified',
+      restrictionReason: 'Verified 16+ Provider requires users to be 16 or older in supported regions.',
+      policyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
+      officialTermsUrl: 'https://verified16.example/terms',
+      lastReviewedAt: '2026-12-02',
+      reviewNotes: 'Test verified provider rule.',
+    };
+
+    const verifiedGuardianProvider: ProviderEligibilityRule = {
+      ...verified16Provider,
+      displayName: 'Verified Guardian-Consent Provider',
+      minimumAge: 13,
+      requiresGuardianConsent: true,
+    };
+
+    const unknownRegistryProvider: ProviderEligibilityRule = {
+      ...verified16Provider,
+      displayName: 'Unverified Provider',
+      minimumAge: null,
+      eligibilityStatus: 'unknown',
+      restrictionReason: 'Provider policy has not been reviewed.',
+    };
+
+    const options = {
+      verifiedCustomProviderRules: {
+        'custom:verified16.example': verified16Provider,
+        'custom:guardian.example': verifiedGuardianProvider,
+        'custom:unknown.example': unknownRegistryProvider,
+      },
+    };
+
+    // Eligible 16-17 German minor allowed on verified 16+ provider
+    const deOk = evaluateProviderEligibility({
+      providerId: 'custom',
+      providerKey: 'custom:verified16.example',
+      platformDeclaration: deTeen16,
+      options,
+    });
+    assert.equal(deOk.allowed, true);
+    assert.equal(deOk.verificationStatus, 'verified');
+
+    // 13-15 US minor blocked on verified 16+ provider
+    const usTooYoung = evaluateProviderEligibility({
+      providerId: 'custom',
+      providerKey: 'custom:verified16.example',
+      platformDeclaration: usTeen13,
+      options,
+    });
+    assert.equal(usTooYoung.allowed, false);
+    assert.equal(usTooYoung.primaryErrorCode, 'PROVIDER_AGE_RESTRICTED');
+
+    // Minor blocked on provider requiring separate guardian consent (Vossan does not satisfy provider guardian consent)
+    const guardianBlocked = evaluateProviderEligibility({
+      providerId: 'custom',
+      providerKey: 'custom:guardian.example',
+      platformDeclaration: deTeen16,
+      options,
+    });
+    assert.equal(guardianBlocked.allowed, false);
+    assert.equal(guardianBlocked.primaryErrorCode, 'PROVIDER_AGE_RESTRICTED');
+    assert.match(guardianBlocked.message, /Guardian consent for Vossan does not satisfy/i);
+
+    // Unknown provider in registry fails closed
+    const unknownBlocked = evaluateProviderEligibility({
+      providerId: 'custom',
+      providerKey: 'custom:unknown.example',
+      platformDeclaration: usAdult,
+      options,
+    });
+    assert.equal(unknownBlocked.allowed, false);
+    assert.equal(unknownBlocked.primaryErrorCode, 'PROVIDER_POLICY_UNKNOWN');
+
+    // Built-in registry entries expose explicit restrictionReason
+    assert.ok(PROVIDER_ELIGIBILITY_REGISTRY.gemini.restrictionReason);
+    assert.ok(PROVIDER_ELIGIBILITY_REGISTRY.custom.restrictionReason);
+  });
+
+  it('keeps Layer 1 Platform, Layer 2 Provider, and Layer 3 Premium Purchase eligibility strictly separate', () => {
+    // 16-17 in Germany: eligible for Vossan platform & cloud, blocked from Gemini (18+), requires guardian for Premium purchase
+    const platformCloud = evaluatePlatformEligibility({ declaration: deTeen16, feature: 'cloud_account' });
+    const geminiEval = evaluateProviderEligibility({ providerId: 'gemini', platformDeclaration: deTeen16 });
+    const purchaseEval = evaluatePremiumPurchaseEligibility(deTeen16);
+
+    assert.equal(platformCloud.allowed, true);
+    assert.equal(geminiEval.allowed, false);
+    assert.equal(geminiEval.primaryErrorCode, 'PROVIDER_AGE_RESTRICTED');
+    assert.equal(purchaseEval.layer, 'premium_purchase');
+    assert.equal(purchaseEval.allowed, false);
+    assert.equal(purchaseEval.requiresGuardianForPurchases, true);
+    assert.equal(purchaseEval.reasonCode, 'GUARDIAN_PAYMENT_REQUIRED');
+
+    // Adult in US: eligible across all 3 layers independently
+    const adultPurchase = evaluatePremiumPurchaseEligibility(usAdult);
+    assert.equal(adultPurchase.allowed, true);
+    assert.equal(adultPurchase.reasonCode, null);
   });
 });

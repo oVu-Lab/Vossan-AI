@@ -1330,6 +1330,21 @@ export interface EligibilitySyncPort {
   ): () => void;
 }
 
+export interface PwaLifecyclePort {
+  getUpdateState(): import('../domain/pwaContracts').PwaUpdateState;
+  subscribeUpdateState(
+    listener: (state: import('../domain/pwaContracts').PwaUpdateState) => void,
+  ): () => void;
+  start(): void;
+  checkForUpdate(): Promise<boolean>;
+  applyUpdate(): Promise<void>;
+  dismissUpdatePrompt(): void;
+  getStoragePersistenceInfo(): Promise<import('../domain/pwaContracts').StoragePersistenceInfo>;
+  requestStoragePersistence(): Promise<boolean>;
+  purgeNonStaticCachesOnLogout(): Promise<number>;
+  dispose(): void;
+}
+
 export interface AppServices {
   repository: MeridianRepository;
   xpService: XPServicePort;
@@ -1351,6 +1366,8 @@ export interface AppServices {
   premiumService: PremiumServicePort;
   e2eeService?: E2eeClientServicePort;
   legalConsentService?: LegalConsentServicePort;
+  /** Optional PWA Service Worker & storage lifecycle manager (L2 infrastructure). */
+  pwaLifecycle?: PwaLifecyclePort;
 }
 
 

@@ -21,6 +21,7 @@ import {
   MessageSquare,
   Moon,
   Palette,
+  RefreshCw,
   Repeat,
   Settings,
   Shield,
@@ -41,7 +42,7 @@ import {
 import { APP_CONFIG } from '../../config/appConfig';
 import { useApp } from '../context/AppContext';
 import { usePremium } from '../context/PremiumContext';
-import { useOnlineStatus, usePWAInstall } from '../hooks/usePlatformHooks';
+import { useOnlineStatus, usePWAInstall, usePwaUpdate } from '../hooks/usePlatformHooks';
 import { Button, Dialog } from '../design-system/primitives';
 import { AmbientCommandBackdrop, DualXpGauge } from '../design-system/hud';
 import { OrbitalSignalSigil } from '../design-system/OrbitalSignalSigil';
@@ -169,7 +170,8 @@ export const AppShell: React.FC = () => {
   const liveSigil = mapLevelToSigilTier(levelInfo.level);
   const bannerSigil = levelUpBanner ? mapLevelToSigilTier(levelUpBanner.level) : null;
   const isOnline = useOnlineStatus();
-  const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
+  const { isInstallable, isInstalled, isIOS, isIOSOtherBrowser, install } = usePWAInstall();
+  const { updateState, applyUpdate, dismissUpdatePrompt } = usePwaUpdate();
   const { soundEnabled, toggleSound } = useSoundSettings();
   const reducedMotion = useReducedMotionSafe();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -229,7 +231,7 @@ export const AppShell: React.FC = () => {
   })();
 
   return (
-    <div className="relative min-h-screen flex bg-[var(--surface-canvas)] text-[var(--ink-primary)] overflow-x-hidden">
+    <div className="relative min-h-[100dvh] flex bg-[var(--surface-canvas)] text-[var(--ink-primary)] overflow-x-hidden">
       {/* Ambient Technical Backdrop (suppressed on serene Breathing module) */}
       {!isBreathingRoute && <AmbientCommandBackdrop />}
 
@@ -358,8 +360,8 @@ export const AppShell: React.FC = () => {
 
       {/* Main Column */}
       <div className="relative z-10 flex-1 flex flex-col min-w-0">
-        {/* Top Command Bar (Single-row, compact on mobile 56px) */}
-        <header className="sticky top-0 z-20 h-14 lg:h-16 px-4 lg:px-8 flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)] backdrop-blur-md">
+        {/* Top Command Bar (Single-row, compact on mobile 56px, safe-area aware) */}
+        <header className="sticky top-0 z-20 pt-safe min-h-14 lg:min-h-16 px-4 lg:px-8 pl-safe pr-safe flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)] backdrop-blur-md">
           <div className="flex items-center gap-2.5 min-w-0">
             <Link to="/" className="lg:hidden flex items-center gap-2 whitespace-nowrap shrink-0">
               <MeridianMark className="w-6 h-6" />
@@ -384,7 +386,7 @@ export const AppShell: React.FC = () => {
               onClick={toggleSound}
               aria-pressed={soundEnabled}
               aria-label={soundEnabled ? 'Mute interface sound effects' : 'Enable interface sound effects'}
-              className={`min-h-[38px] px-2.5 flex items-center gap-1.5 chamfer-xs border text-[11px] font-mono tracking-[0.08em] uppercase transition-colors cursor-pointer ${
+              className={`min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] px-2.5 flex items-center justify-center gap-1.5 chamfer-xs border text-[11px] font-mono tracking-[0.08em] uppercase transition-colors cursor-pointer ${
                 soundEnabled
                   ? 'border-[var(--accent-primary)]/60 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
                   : 'border-[var(--border-subtle)] bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:border-[var(--border-strong)]'
@@ -398,7 +400,7 @@ export const AppShell: React.FC = () => {
               type="button"
               onClick={toggleTheme}
               aria-label={currentTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="min-h-[38px] min-w-[38px] flex items-center justify-center chamfer-xs border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer"
+              className="min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] flex items-center justify-center chamfer-xs border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer"
             >
               {currentTheme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
@@ -414,7 +416,7 @@ export const AppShell: React.FC = () => {
         </header>
 
         {/* Main Scrollable Content */}
-        <main className="flex-1 w-full max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-7 py-4 sm:py-5 pb-20 lg:pb-8">
+        <main className="flex-1 w-full max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-7 py-4 sm:py-5 pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-8">
           <motion.div
             key={location.pathname}
             variants={reducedMotion ? undefined : PAGE_TRANSITION_VARIANTS}
@@ -427,10 +429,10 @@ export const AppShell: React.FC = () => {
         </main>
       </div>
 
-      {/* Mobile Fixed Bottom Navigation Bar (56px height) */}
+      {/* Mobile Fixed Bottom Navigation Bar (56px height + safe area) */}
       <nav
         aria-label="Mobile navigation"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[var(--border-subtle)] bg-[var(--surface-elevated)] backdrop-blur-md pb-safe"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[var(--border-subtle)] bg-[var(--surface-elevated)] backdrop-blur-md pb-safe pl-safe pr-safe"
       >
         <div className="grid grid-cols-5 h-14 items-center">
           {MOBILE_BOTTOM_TABS.map((tab) => {
@@ -494,7 +496,7 @@ export const AppShell: React.FC = () => {
               animate={reducedMotion ? undefined : { x: 0 }}
               exit={reducedMotion ? undefined : { x: '100%' }}
               transition={reducedMotion ? { duration: 0 } : MOTION_TRANSITIONS.panel}
-              className="w-full max-w-xs h-full bg-[var(--surface-elevated)] border-l border-[var(--border-strong)] flex flex-col"
+              className="w-full max-w-xs h-full bg-[var(--surface-elevated)] border-l border-[var(--border-strong)] flex flex-col pt-safe pb-safe"
             >
               <div className="h-14 px-4 flex items-center justify-between border-b border-[var(--border-subtle)]">
                 <span className="font-display font-semibold text-sm tracking-[0.1em] uppercase">
@@ -570,14 +572,54 @@ export const AppShell: React.FC = () => {
         )}
       </AnimatePresence>
 
+      {/* Service Worker Update Ready Banner (intentional user-applied update) */}
+      {updateState.needRefresh && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="pwa-update-banner"
+          className="fixed bottom-[calc(4.25rem+env(safe-area-inset-bottom))] lg:bottom-4 left-4 right-4 sm:right-auto sm:max-w-md z-40 flex flex-wrap items-center justify-between gap-3 chamfer-sm border border-[var(--accent-primary)] bg-[var(--surface-elevated)] px-3.5 py-2.5 text-xs text-[var(--ink-primary)] shadow-[var(--shadow-elevated)]"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <RefreshCw className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+            <span className="font-medium">
+              A new version of Vossan AI is ready. Your local data stays safe.
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={updateState.applyingUpdate}
+              onClick={() => void applyUpdate()}
+            >
+              {updateState.applyingUpdate ? 'Updating...' : 'Update now'}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={updateState.applyingUpdate}
+              onClick={dismissUpdatePrompt}
+            >
+              Later
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* Offline Connectivity Banner */}
       {!isOnline && (
         <div
           role="status"
-          className="fixed bottom-16 lg:bottom-4 left-4 z-40 flex items-center gap-2 chamfer-sm border border-[var(--state-warning)] bg-[var(--surface-elevated)] px-3.5 py-2 text-xs font-medium text-[var(--ink-primary)] shadow-[var(--shadow-elevated)]"
+          data-testid="pwa-offline-banner"
+          className={`fixed left-4 right-4 sm:right-auto sm:max-w-md z-40 flex items-center gap-2 chamfer-sm border border-[var(--state-warning)] bg-[var(--surface-elevated)] px-3.5 py-2 text-xs font-medium text-[var(--ink-primary)] shadow-[var(--shadow-elevated)] ${
+            updateState.needRefresh
+              ? 'bottom-[calc(8.25rem+env(safe-area-inset-bottom))] lg:bottom-16'
+              : 'bottom-[calc(4.25rem+env(safe-area-inset-bottom))] lg:bottom-4'
+          }`}
         >
-          <WifiOff className="w-4 h-4 text-[var(--state-warning)]" />
-          <span>Offline mode — Local data works; AI requires connection.</span>
+          <WifiOff className="w-4 h-4 text-[var(--state-warning)] shrink-0" />
+          <span>Offline mode: local workspace data works normally; cloud sync, billing, and AI require a connection.</span>
         </div>
       )}
 
@@ -678,17 +720,30 @@ export const AppShell: React.FC = () => {
 
       {/* iOS Safari Install Guide */}
       <Dialog open={iosGuideOpen} onClose={() => setIosGuideOpen(false)} title="Install Vossan AI on iOS" maxWidthClass="max-w-sm">
-        <ol className="space-y-3 text-sm text-[var(--ink-secondary)] list-decimal pl-5">
-          <li>
-            Tap the <strong className="text-[var(--ink-primary)]">Share</strong> button in Safari&apos;s toolbar.
-          </li>
-          <li>
-            Scroll down and choose <strong className="text-[var(--ink-primary)]">Add to Home Screen</strong>.
-          </li>
-          <li>
-            Tap <strong className="text-[var(--ink-primary)]">Add</strong> to launch Vossan AI in standalone mode.
-          </li>
-        </ol>
+        {isIOSOtherBrowser ? (
+          <div className="space-y-3 text-sm text-[var(--ink-secondary)]">
+            <p>
+              You are viewing Vossan AI in a non-Safari iOS browser. For full Home Screen standalone support, open this URL in <strong className="text-[var(--ink-primary)]">Safari</strong> first:
+            </p>
+            <ol className="space-y-2.5 list-decimal pl-5">
+              <li>Open <strong className="text-[var(--ink-primary)]">Safari</strong> and navigate to Vossan AI.</li>
+              <li>Tap the <strong className="text-[var(--ink-primary)]">Share</strong> button in Safari&apos;s toolbar.</li>
+              <li>Scroll down and choose <strong className="text-[var(--ink-primary)]">Add to Home Screen</strong>, then tap <strong className="text-[var(--ink-primary)]">Add</strong>.</li>
+            </ol>
+          </div>
+        ) : (
+          <ol className="space-y-3 text-sm text-[var(--ink-secondary)] list-decimal pl-5">
+            <li>
+              Tap the <strong className="text-[var(--ink-primary)]">Share</strong> button in Safari&apos;s toolbar.
+            </li>
+            <li>
+              Scroll down and choose <strong className="text-[var(--ink-primary)]">Add to Home Screen</strong>.
+            </li>
+            <li>
+              Tap <strong className="text-[var(--ink-primary)]">Add</strong> to launch Vossan AI in standalone mode.
+            </li>
+          </ol>
+        )}
         <div className="mt-5">
           <Button className="w-full" onClick={() => setIosGuideOpen(false)}>
             Got it

@@ -582,7 +582,7 @@ export const AICoachPage: React.FC = () => {
         }
       />
 
-      <div className="grid lg:grid-cols-12 gap-4 lg:h-[calc(100vh-13.5rem)] lg:min-h-[480px] lg:max-h-[680px]">
+      <div className="grid lg:grid-cols-12 gap-4 lg:h-[calc(100dvh-13.5rem)] lg:min-h-[480px] lg:max-h-[680px]">
         {/* Conversation Thread Rail */}
         <ChamferPanel as="aside" chamfer="md" className="lg:col-span-3 p-3.5 flex flex-col max-h-[260px] lg:max-h-full lg:h-full">
           <div className="flex items-center justify-between pb-3 mb-3 border-b border-[var(--border-subtle)]">
@@ -622,7 +622,7 @@ export const AICoachPage: React.FC = () => {
                           value={renameDraft}
                           onChange={(e) => setRenameDraft(e.target.value)}
                           autoFocus
-                          className="w-full text-xs px-2 py-1 border border-[var(--accent-primary)] bg-[var(--surface-elevated)] text-[var(--ink-primary)]"
+                          className="w-full text-base sm:text-xs px-2 py-1 border border-[var(--accent-primary)] bg-[var(--surface-elevated)] text-[var(--ink-primary)]"
                         />
                         <button type="submit" aria-label="Save title" className="p-1 text-[var(--accent-primary)] cursor-pointer">
                           <Check className="w-3.5 h-3.5" />
@@ -668,7 +668,7 @@ export const AICoachPage: React.FC = () => {
         </ChamferPanel>
 
         {/* Main Communication Workspace */}
-        <ChamferPanel chamfer="md" brackets accentTop className="lg:col-span-9 flex flex-col min-h-[460px] lg:h-full max-h-[680px]">
+        <ChamferPanel chamfer="md" brackets accentTop className="lg:col-span-9 flex flex-col min-h-[380px] sm:min-h-[460px] max-h-[72dvh] lg:h-full lg:max-h-[680px]">
           <div className="px-5 py-3 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <span className="font-mono text-[11px] tracking-[0.12em] uppercase text-[var(--ink-secondary)]">
@@ -968,7 +968,7 @@ export const AICoachPage: React.FC = () => {
               }}
               placeholder="Ask for coaching clarity or propose changes to goals, habits, plans, or focus..."
               aria-label="Message AI Personal Coach"
-              className="flex-1 resize-none chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--accent-primary)]"
+              className="flex-1 resize-none chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3.5 py-2.5 text-base sm:text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--accent-primary)]"
             />
             {isResponding ? (
               <Button variant="danger" onClick={stopGeneration} aria-label="Stop generation">

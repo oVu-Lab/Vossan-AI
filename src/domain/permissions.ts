@@ -11,23 +11,23 @@ import type { AgePolicyConsentRecord } from './types';
 export const THIRD_PARTY_DISCLOSURE_VERSION = 1 as const;
 
 /**
- * Current Privacy Policy & Terms of Service age-requirement policy version.
- *
- * Consent records must carry this version. When the applicable policy version changes,
- * previously accepted records become invalid until the user re-confirms that they are
- * at least 18 years old under the new policy version.
+ * @deprecated Legacy v1 unconditional 18+ confirmation constants retained solely for
+ * backward-compatible schema migration from pre-v2 local records.
+ * Active platform eligibility is governed exclusively by `src/domain/eligibility.ts`.
  */
 export const AGE_POLICY_VERSION = 1 as const;
 
+/** @deprecated Legacy v1 migration constant; not displayed or enforced in active UI. */
 export const AGE_CONFIRMATION_CHECKBOX_TEXT = 'I confirm that I am at least 18 years old.' as const;
 
 export type { AgePolicyConsentRecord };
 
+/** @deprecated Legacy v1 error retained only for backward-compatible type imports. */
 export class AgeConfirmationRequiredError extends Error {
   readonly code = 'AGE_CONFIRMATION_REQUIRED' as const;
 
   constructor(
-    message: string = 'You must confirm that you are at least 18 years old under the current policy version before proceeding.',
+    message: string = 'Select your country or region and age eligibility band under the current policy version before proceeding.',
   ) {
     super(message);
     this.name = 'AgeConfirmationRequiredError';

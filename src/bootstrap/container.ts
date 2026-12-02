@@ -16,6 +16,7 @@ import { DirectBrowserAIProvider } from '../infrastructure/ai/directBrowserAIPro
 import { HttpGeminiProvider } from '../infrastructure/ai/httpGeminiProvider';
 import { DexieE2eeKeyStore, WebCryptoE2eeAdapter } from '../infrastructure/crypto/dexieE2eeKeyStore';
 import { DexieMeridianRepository } from '../infrastructure/db/dexieRepository';
+import { meridianDb } from '../infrastructure/db/meridianDb';
 import {
   broadcastLocalEligibilityChange,
   subscribeLocalEligibilityChanges,
@@ -24,6 +25,7 @@ import { LocalLegalConsentStore } from '../infrastructure/legal/localLegalConsen
 import { WebPlatformCapabilityService } from '../infrastructure/platform/webPlatformAdapter';
 import { HttpPremiumBackendAdapter } from '../infrastructure/premium/httpPremiumBackend';
 import { LocalPremiumPreferencesStore } from '../infrastructure/premium/localPremiumStore';
+import { WebPwaLifecycleManager } from '../infrastructure/pwa/pwaLifecycleManager';
 import {
   LocalOnlyCapabilityBoundary,
   LocalOnlySyncEngine,
@@ -91,11 +93,24 @@ export function getAppContainer(): AppServices {
     });
     const legalConsentStore = new LocalLegalConsentStore();
     const legalConsentService = new LegalConsentService({ store: legalConsentStore });
+    const pwaLifecycle = new WebPwaLifecycleManager({
+      onPrepareDbClose: () => {
+        if (meridianDb.isOpen()) {
+          meridianDb.close();
+        }
+      },
+    });
 
     if (typeof window !== 'undefined') {
+      // Prevent older tabs from blocking IndexedDB schema upgrades during app updates
+      meridianDb.on('versionchange', () => {
+        meridianDb.close();
+      });
+      pwaLifecycle.start();
       const cleanup = () => {
         xpSync.dispose();
         legalConsentService.dispose();
+        pwaLifecycle.dispose();
       };
       window.addEventListener('pagehide', cleanup, { once: true });
       window.addEventListener('beforeunload', cleanup, { once: true });
@@ -123,6 +138,7 @@ export function getAppContainer(): AppServices {
       premiumService,
       e2eeService,
       legalConsentService,
+      pwaLifecycle,
     };
   }
   return singleton;

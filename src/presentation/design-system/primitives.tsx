@@ -81,7 +81,7 @@ export const Input: React.FC<InputProps> = ({ label, error, hint, id, className 
       )}
       <input
         id={inputId}
-        className={`w-full chamfer-xs border bg-[var(--surface-elevated)] px-3.5 py-2 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors min-h-[42px] focus:outline-none ${
+        className={`w-full chamfer-xs border bg-[var(--surface-elevated)] px-3.5 py-2 text-base sm:text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors min-h-[44px] sm:min-h-[42px] focus:outline-none ${
           error
             ? 'border-[var(--state-danger)]'
             : 'border-[var(--border-strong)] focus:border-[var(--accent-primary)] focus:bg-[var(--surface-hover)]'
@@ -115,7 +115,7 @@ export const TextArea: React.FC<TextAreaProps> = ({ label, error, id, className 
       )}
       <textarea
         id={inputId}
-        className={`w-full chamfer-xs border bg-[var(--surface-elevated)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors focus:outline-none ${
+        className={`w-full chamfer-xs border bg-[var(--surface-elevated)] px-3.5 py-2.5 text-base sm:text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors focus:outline-none ${
           error
             ? 'border-[var(--state-danger)]'
             : 'border-[var(--border-strong)] focus:border-[var(--accent-primary)] focus:bg-[var(--surface-hover)]'
@@ -148,7 +148,7 @@ export const Select: React.FC<SelectProps> = ({ label, options, id, className = 
       )}
       <select
         id={selectId}
-        className={`w-full chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 py-2 text-sm text-[var(--ink-primary)] min-h-[42px] focus:outline-none focus:border-[var(--accent-primary)] ${className}`}
+        className={`w-full chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 py-2 text-base sm:text-sm text-[var(--ink-primary)] min-h-[44px] sm:min-h-[42px] focus:outline-none focus:border-[var(--accent-primary)] ${className}`}
         {...rest}
       >
         {options.map((opt) => (
@@ -216,7 +216,7 @@ export const Dialog: React.FC<DialogProps> = ({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={reducedMotion ? { duration: 0 } : MOTION_TRANSITIONS.fast}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-[4px] p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-[4px] p-0 sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
@@ -230,7 +230,7 @@ export const Dialog: React.FC<DialogProps> = ({
             initial={reducedMotion ? undefined : 'hidden'}
             animate={reducedMotion ? undefined : 'visible'}
             exit={reducedMotion ? undefined : 'exit'}
-            className={`relative w-full ${maxWidthClass} max-h-[90vh] overflow-y-auto overscroll-contain hud-surface chamfer-md p-6 shadow-[var(--shadow-elevated)]`}
+            className={`relative w-full ${maxWidthClass} max-h-[92dvh] sm:max-h-[90dvh] overflow-y-auto overscroll-contain hud-surface chamfer-md p-4 sm:p-6 pb-safe shadow-[var(--shadow-elevated)]`}
           >
             <CornerBrackets />
             <span
@@ -253,7 +253,7 @@ export const Dialog: React.FC<DialogProps> = ({
                 type="button"
                 onClick={onClose}
                 aria-label="Close dialog"
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center chamfer-xs border border-transparent text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center chamfer-xs border border-transparent text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -306,7 +306,7 @@ export function SegmentedTabs<T extends string>({
               if (!isSelected) playInterfaceSound('toggle');
               onChange(item.id);
             }}
-            className={`relative px-3 py-1.5 text-xs font-mono tracking-[0.06em] uppercase chamfer-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[34px] ${
+            className={`relative px-3 py-1.5 text-xs font-mono tracking-[0.06em] uppercase chamfer-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[40px] sm:min-h-[34px] ${
               isSelected
                 ? 'text-[var(--ink-primary)] font-semibold'
                 : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'

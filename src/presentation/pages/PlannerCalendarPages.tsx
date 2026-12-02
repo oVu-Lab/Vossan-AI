@@ -913,10 +913,20 @@ export const CalendarPage: React.FC = () => {
 
       {view === 'month' && (
         <ChamferPanel chamfer="md" className="overflow-hidden">
-          <div className="grid grid-cols-7 border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)] font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
-            {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
-              <div key={d} className="px-2 py-2.5 text-center">
-                {d}
+          <div className="grid grid-cols-7 border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)] font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.06em] sm:tracking-[0.1em] text-[var(--ink-muted)]">
+            {[
+              ['M', 'Mon'],
+              ['T', 'Tue'],
+              ['W', 'Wed'],
+              ['T', 'Thu'],
+              ['F', 'Fri'],
+              ['S', 'Sat'],
+              ['S', 'Sun'],
+            ].map(([shortDay, fullDay]) => (
+              <div key={fullDay} className="px-0.5 sm:px-2 py-2 text-center">
+                <span className="sm:hidden" aria-hidden="true">{shortDay}</span>
+                <span className="hidden sm:inline">{fullDay}</span>
+                <span className="sr-only sm:hidden">{fullDay}</span>
               </div>
             ))}
           </div>
@@ -932,31 +942,35 @@ export const CalendarPage: React.FC = () => {
                     setAnchorDate(cell.dateKey);
                     setView('day');
                   }}
-                  className={`min-h-[68px] sm:min-h-[78px] p-1.5 sm:p-2 text-left flex flex-col justify-between transition-colors hover:bg-[var(--surface-subtle)] cursor-pointer ${
+                  className={`min-w-0 min-h-[60px] sm:min-h-[78px] p-1 sm:p-2 text-left flex flex-col justify-between transition-colors hover:bg-[var(--surface-subtle)] cursor-pointer overflow-hidden ${
                     !cell.inMonth ? 'opacity-40' : ''
                   } ${isToday ? 'bg-[var(--accent-soft)]/50' : ''}`}
                 >
                   <span
-                    className={`text-xs font-mono tabular-nums inline-flex items-center justify-center w-6 h-6 chamfer-xs ${
+                    className={`text-[11px] sm:text-xs font-mono tabular-nums inline-flex items-center justify-center w-6 h-6 chamfer-xs ${
                       isToday ? 'bg-[var(--accent-primary)] text-[var(--accent-ink)] font-bold' : 'text-[var(--ink-primary)]'
                     }`}
                   >
                     {Number(cell.dateKey.slice(8))}
                   </span>
-                  <div className="space-y-0.5 w-full">
+                  <div className="space-y-0.5 w-full min-w-0">
                     {info.events.slice(0, 1).map((ev) => (
-                      <p key={ev.id} className="text-[11px] truncate text-[var(--accent-strong)] dark:text-[var(--accent-primary)] font-medium">
-                        {ev.startTime} {ev.title}
+                      <p key={ev.id} className="text-[10px] sm:text-[11px] truncate text-[var(--accent-strong)] dark:text-[var(--accent-primary)] font-medium">
+                        <span className="hidden sm:inline">{ev.startTime} </span>{ev.title}
                       </p>
                     ))}
                     {info.tasks.length > 0 && (
-                      <p className="text-[10px] font-mono tabular-nums text-[var(--ink-muted)]">
-                        {info.tasks.filter((t) => t.completed).length}/{info.tasks.length} tasks
+                      <p className="text-[10px] font-mono tabular-nums text-[var(--ink-muted)] truncate">
+                        {info.tasks.filter((t) => t.completed).length}/{info.tasks.length}
+                        <span className="hidden sm:inline"> tasks</span>
+                        <span className="sm:hidden">t</span>
                       </p>
                     )}
                     {info.habitsScheduled > 0 && (
-                      <p className="text-[10px] font-mono tabular-nums text-[var(--ink-muted)]">
-                        {info.habitsDone}/{info.habitsScheduled} habits
+                      <p className="text-[10px] font-mono tabular-nums text-[var(--ink-muted)] truncate">
+                        {info.habitsDone}/{info.habitsScheduled}
+                        <span className="hidden sm:inline"> habits</span>
+                        <span className="sm:hidden">h</span>
                       </p>
                     )}
                   </div>

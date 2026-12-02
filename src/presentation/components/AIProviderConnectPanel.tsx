@@ -643,7 +643,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
               {provider === 'gemini' && <CheckCircle2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />}
             </div>
             <p className="text-xs text-[var(--ink-secondary)] mt-1 leading-relaxed">
-              Subject to Google Gemini API Additional Terms (18+ API users and client-application restrictions).
+              Independent provider rule: Google Gemini API requires API users to be 18 or older under Google’s terms. This restriction applies only to Gemini, not to Vossan overall.
             </p>
           </button>
 
@@ -1089,7 +1089,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
             </div>
 
             <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-              Custom providers are evaluated independently from Google Gemini and do not inherit Gemini’s 18+ restriction. Before connecting, review your chosen provider’s official terms and record its eligibility rules below. Vossan does not independently verify custom provider policies or account eligibility.
+              Custom providers are evaluated independently from Google Gemini and do not inherit Gemini’s 18+ restriction. Before connecting, review your chosen provider’s official terms and record its eligibility rules below. Unknown or unverified providers remain restricted until reviewed, and guardian consent for Vossan does not automatically satisfy a third-party provider’s separate age or consent requirements.
             </p>
 
             {!customEligibility.platform.allowed ? (

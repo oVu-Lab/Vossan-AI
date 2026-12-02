@@ -127,7 +127,7 @@ export const PlatformEligibilitySelector: React.FC<PlatformEligibilitySelectorPr
             playInterfaceSound('toggle');
             onJurisdictionChange(e.target.value);
           }}
-          className="w-full chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 py-2.5 text-sm text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-primary)] min-h-[42px]"
+          className="w-full chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 py-2.5 text-base sm:text-sm text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-primary)] min-h-[44px] sm:min-h-[42px]"
         >
           <option value="">Select your country or region...</option>
           {JURISDICTION_ELIGIBILITY_REGISTRY.map((entry) => (

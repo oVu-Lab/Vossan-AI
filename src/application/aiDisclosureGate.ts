@@ -9,12 +9,9 @@ import {
   type PlatformFeatureId,
 } from '../domain/eligibility';
 import {
-  AGE_POLICY_VERSION,
-  AgeConfirmationRequiredError,
   describeProviderForDisclosure,
   getThirdPartyProviderKey,
   hasValidDisclosureConsent,
-  isValidAgePolicyConsent,
   ThirdPartyDisclosureRequiredError,
   type AgePolicyConsentRecord,
   type ProviderIdentityInput,
@@ -89,35 +86,24 @@ export class ThirdPartyAIDisclosureGate implements ThirdPartyAIDisclosureGatePor
   }
 
   isAgeConfirmed(): boolean {
-    if (this.platformEligibility) {
-      return evaluatePlatformEligibility({
-        declaration: this.platformEligibility,
-        feature: 'local_workspace',
-      }).allowed;
-    }
-    return isValidAgePolicyConsent(this.ageConsent, AGE_POLICY_VERSION);
+    return evaluatePlatformEligibility({
+      declaration: this.platformEligibility,
+      feature: 'local_workspace',
+    }).allowed;
   }
 
   assertAgeConfirmed(): void {
-    if (this.platformEligibility) {
-      const evalResult = evaluatePlatformEligibility({
-        declaration: this.platformEligibility,
-        feature: 'local_workspace',
-      });
-      if (!evalResult.allowed) {
-        throw new EligibilityError(
-          evalResult.primaryErrorCode ?? 'PLATFORM_ELIGIBILITY_REQUIRED',
-          evalResult.message,
-          evalResult.status,
-          'platform',
-          evalResult,
-        );
-      }
-      return;
-    }
-    if (!this.isAgeConfirmed()) {
-      throw new AgeConfirmationRequiredError(
-        'Select your country or region and age eligibility band before using this feature.',
+    const evalResult = evaluatePlatformEligibility({
+      declaration: this.platformEligibility,
+      feature: 'local_workspace',
+    });
+    if (!evalResult.allowed) {
+      throw new EligibilityError(
+        evalResult.primaryErrorCode ?? 'PLATFORM_ELIGIBILITY_REQUIRED',
+        evalResult.message,
+        evalResult.status,
+        'platform',
+        evalResult,
       );
     }
   }

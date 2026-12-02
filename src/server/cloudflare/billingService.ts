@@ -18,7 +18,7 @@
  * - Never stores raw payment card numbers or payment credentials in D1.
  */
 
-import { evaluatePaidPlanMinorGuidance } from '../../domain/eligibility';
+import { evaluatePremiumPurchaseEligibility } from '../../domain/eligibility';
 import type {
   AuthenticatedAccount,
   BillingPublicConfig,
@@ -240,14 +240,14 @@ export async function createStripeCheckoutSession(params: {
     };
   }
 
-  // Enforce adult / guardian payment eligibility requirement
-  const minorGuidance = evaluatePaidPlanMinorGuidance(params.user.platformEligibility ?? null);
-  if (minorGuidance.requiresGuardianForPurchases) {
+  // Enforce independent Layer 3 Premium Purchase Eligibility (separate from AI provider eligibility)
+  const purchaseEligibility = evaluatePremiumPurchaseEligibility(params.user.platformEligibility ?? null);
+  if (!purchaseEligibility.allowed) {
     return {
       ok: false,
       status: 403,
-      code: 'GUARDIAN_PAYMENT_REQUIRED',
-      message: minorGuidance.notice,
+      code: purchaseEligibility.reasonCode ?? 'GUARDIAN_PAYMENT_REQUIRED',
+      message: purchaseEligibility.notice,
     };
   }
 

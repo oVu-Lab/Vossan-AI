@@ -12,8 +12,10 @@ import {
   Mail,
   Moon,
   Palette,
+  RefreshCw,
   Shield,
   Sliders,
+  Smartphone,
   Sun,
   Trash2,
   Upload,
@@ -40,6 +42,7 @@ import {
 import { COMMON_TIMEZONES, getDefaultTimezone, toDateKey } from '../../domain/dates';
 import { useApp } from '../context/AppContext';
 import { usePremium } from '../context/PremiumContext';
+import { usePWAInstall, usePwaUpdate, useStoragePersistence } from '../hooks/usePlatformHooks';
 import { PermissionExplainerDialog, queryNativePermissionState } from '../components/JustInTimeConsent';
 import { ConsentManagementSection } from '../components/ConsentManagementSection';
 import { ProfilePremiumSection } from '../components/ProfilePremiumSection';
@@ -288,6 +291,10 @@ export const ProfilePage: React.FC = () => {
 export const SettingsPage: React.FC = () => {
   const { data, levelInfo, xpSummary, setTheme, setAccent, updatePreferences, pushToast } = useApp();
   const { soundEnabled, toggleSound } = useSoundSettings();
+  const { isInstallable, isInstalled, isIOS, isIOSOtherBrowser, install } = usePWAInstall();
+  const { updateState, applyUpdate, checkForUpdate } = usePwaUpdate();
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [iosInstallOpen, setIosInstallOpen] = useState(false);
   const [notifStatus, setNotifStatus] = useState<string>(() =>
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
   );
@@ -523,7 +530,7 @@ export const SettingsPage: React.FC = () => {
                 Local Reminders &amp; Quiet Hours
               </h2>
               <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-                Browser permission: <span className="font-mono text-[var(--ink-primary)]">{notifStatus}</span>. Web reminders deliver while the app is open; background push requires native platform services.
+                Browser permission: <span className="font-mono text-[var(--ink-primary)]">{notifStatus}</span>. Web reminders deliver while the app is open; background push is not enabled. On iOS, web notifications require iOS 16.4+ and adding Vossan to your Home Screen.
               </p>
             </div>
           </div>
@@ -629,7 +636,94 @@ export const SettingsPage: React.FC = () => {
         </div>
       </ChamferPanel>
 
+      {/* App Installation & Offline Updates */}
+      <ChamferPanel chamfer="md" className="p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <Smartphone className="w-5 h-5 text-[var(--accent-primary)] mt-0.5 shrink-0" />
+            <div>
+              <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
+                App Installation &amp; Offline Updates
+              </h3>
+              <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
+                Mode: <span className="font-mono text-[var(--ink-primary)]">{isInstalled ? 'Installed (Standalone)' : 'Browser Tab'}</span>
+                {' · '}
+                Offline cache: <span className="font-mono text-[var(--ink-primary)]">{updateState.registered ? 'Ready' : updateState.swSupported ? 'Initializing' : 'Unavailable'}</span>
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {!isInstalled && isInstallable && (
+              <Button variant="primary" size="sm" onClick={() => void install()}>
+                <Download className="w-4 h-4" />
+                Install App
+              </Button>
+            )}
+            {!isInstalled && !isInstallable && isIOS && (
+              <Button variant="secondary" size="sm" onClick={() => setIosInstallOpen(true)}>
+                <Download className="w-4 h-4" />
+                iOS Install Guide
+              </Button>
+            )}
+            {updateState.needRefresh ? (
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={updateState.applyingUpdate}
+                onClick={() => void applyUpdate()}
+              >
+                <RefreshCw className="w-4 h-4" />
+                {updateState.applyingUpdate ? 'Updating...' : 'Apply Update'}
+              </Button>
+            ) : (
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={checkingUpdate || !updateState.swSupported}
+                onClick={async () => {
+                  setCheckingUpdate(true);
+                  try {
+                    const found = await checkForUpdate();
+                    pushToast({
+                      title: found ? 'Update ready to apply' : 'Vossan AI is up to date',
+                      description: found
+                        ? 'Use Apply Update when you are ready to reload safely.'
+                        : 'No newer application bundle was found.',
+                      tone: found ? 'success' : 'info',
+                    });
+                  } finally {
+                    setCheckingUpdate(false);
+                  }
+                }}
+              >
+                <RefreshCw className="w-4 h-4" />
+                {checkingUpdate ? 'Checking...' : 'Check for Updates'}
+              </Button>
+            )}
+          </div>
+        </div>
+      </ChamferPanel>
+
       <ConsentManagementSection />
+
+      <Dialog open={iosInstallOpen} onClose={() => setIosInstallOpen(false)} title="Install Vossan AI on iOS" maxWidthClass="max-w-sm">
+        {isIOSOtherBrowser ? (
+          <p className="text-sm text-[var(--ink-secondary)]">
+            Open Vossan AI in <strong className="text-[var(--ink-primary)]">Safari</strong>, tap <strong className="text-[var(--ink-primary)]">Share</strong>, choose <strong className="text-[var(--ink-primary)]">Add to Home Screen</strong>, and tap <strong className="text-[var(--ink-primary)]">Add</strong>.
+          </p>
+        ) : (
+          <ol className="space-y-2.5 text-sm text-[var(--ink-secondary)] list-decimal pl-5">
+            <li>Tap the <strong className="text-[var(--ink-primary)]">Share</strong> button in Safari&apos;s toolbar.</li>
+            <li>Choose <strong className="text-[var(--ink-primary)]">Add to Home Screen</strong>.</li>
+            <li>Tap <strong className="text-[var(--ink-primary)]">Add</strong> to launch Vossan AI in standalone mode.</li>
+          </ol>
+        )}
+        <div className="mt-5">
+          <Button className="w-full" onClick={() => setIosInstallOpen(false)}>
+            Got it
+          </Button>
+        </div>
+      </Dialog>
 
       <PermissionExplainerDialog
         open={notifExplainerOpen}
@@ -649,6 +743,7 @@ export const SettingsPage: React.FC = () => {
 /* -------------------------------------------------------------------------- */
 export const DataManagementPage: React.FC = () => {
   const { data, importSnapshot, clearAIHistory, resetAllData, pushToast } = useApp();
+  const { info: storageInfo, requestPersistence } = useStoragePersistence();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [importPreview, setImportPreview] = useState<ImportPreviewSummary | null>(null);
@@ -737,6 +832,51 @@ export const DataManagementPage: React.FC = () => {
             </div>
           ))}
         </div>
+
+        {storageInfo && (
+          <div className="mt-4 pt-4 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <p className="text-xs font-mono uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+                Browser Storage Persistence:{' '}
+                <span className="text-[var(--ink-primary)]">
+                  {storageInfo.persisted === true
+                    ? 'Persistent'
+                    : storageInfo.persisted === false
+                      ? 'Best-effort (subject to eviction)'
+                      : 'Unknown'}
+                </span>
+                {storageInfo.usageBytes !== null && (
+                  <>
+                    {' · '}
+                    Used: <span className="text-[var(--ink-primary)]">{(storageInfo.usageBytes / (1024 * 1024)).toFixed(2)} MB</span>
+                  </>
+                )}
+              </p>
+              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                {storageInfo.evictionRiskNote}
+              </p>
+            </div>
+            {storageInfo.supported && storageInfo.persisted === false && (
+              <Button
+                variant="secondary"
+                size="sm"
+                className="shrink-0"
+                onClick={async () => {
+                  const granted = await requestPersistence();
+                  pushToast({
+                    title: granted ? 'Persistent local storage granted' : 'Browser kept best-effort storage',
+                    description: granted
+                      ? 'Routine cache eviction is now disabled for Vossan on this browser.'
+                      : 'Export a JSON backup periodically or use Premium Cloud Backup for guaranteed recovery.',
+                    tone: granted ? 'success' : 'info',
+                  });
+                }}
+              >
+                Request Persistent Storage
+              </Button>
+            )}
+          </div>
+        )}
       </ChamferPanel>
 
       {/* Export & Import */}

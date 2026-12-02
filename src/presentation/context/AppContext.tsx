@@ -44,6 +44,7 @@ import type {
   WorkoutTemplate,
 } from '../../domain/types';
 import { computeXPProgressionSummary, type XPProgressionSummary } from '../../domain/xpLedger';
+import { resolveThemeColor } from '../../domain/pwaContracts';
 import { playInterfaceSound } from '../design-system/sound';
 
 export interface ToastItem {
@@ -406,15 +407,22 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
     const handleFocus = () => {
       void checkAndReconcileBoundary(true);
     };
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        void checkAndReconcileBoundary(true);
+      }
+    };
 
     document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('focus', handleFocus);
+    window.addEventListener('pageshow', handlePageShow);
 
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('focus', handleFocus);
+      window.removeEventListener('pageshow', handlePageShow);
     };
   }, [data, configuredTimeZone, activeDayClockKey, services, pushToast, scheduleAuthoritativeSyncRefresh]);
 
@@ -446,6 +454,10 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
 
     const applyDark = (isDark: boolean) => {
       root.classList.toggle('dark', isDark);
+      const themeMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+      if (themeMeta) {
+        themeMeta.setAttribute('content', resolveThemeColor(isDark));
+      }
     };
 
     if (theme === 'system') {
