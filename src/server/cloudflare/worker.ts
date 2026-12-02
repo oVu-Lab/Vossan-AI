@@ -4,6 +4,7 @@ import {
   type AIConfigSnapshot,
   type AIProviderType,
 } from '../../domain/aiContracts';
+import { AGE_POLICY_VERSION, isValidAgePolicyConsent } from '../../domain/permissions';
 import {
   buildClearSessionCookieHeader,
   buildSessionCookieHeader,
@@ -156,6 +157,8 @@ function formatHealthPayload(snap: AIConfigSnapshot) {
         ? 'Google Gemini is ready with automatic model routing.'
         : `Custom provider (${snap.custom.selectedModel}) is ready.`
       : 'Open AI Setup to configure your AI provider.',
+    ageConsentValid: snap.ageConsentValid,
+    requiredPolicyVersion: snap.requiredPolicyVersion ?? AGE_POLICY_VERSION,
   };
 }
 
@@ -322,6 +325,7 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
 
       const knownRoute =
         (pathname === '/api/ai/health' && method === 'GET') ||
+        (pathname === '/api/ai/age-consent' && method === 'POST') ||
         (pathname === '/api/ai/config' && (method === 'GET' || method === 'POST')) ||
         (pathname === '/api/ai/config/key' && method === 'DELETE') ||
         (pathname === '/api/ai/session/revoke' && method === 'POST') ||
@@ -517,6 +521,7 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
           isFallbackRetry: Boolean(bodyObj.routedViaFallback),
           isCalibrationTurn:
             pathname === '/api/ai/chat/stream' && bodyObj.capabilityId === 'onboarding_calibration_chat',
+          isAgeConsentRoute: pathname === '/api/ai/age-consent' && method === 'POST',
           turnstilePassed,
           degradedTurnstileMode,
           includeCredentials: needsCredentials,
@@ -603,6 +608,43 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
       };
 
       try {
+        // POST /api/ai/age-consent
+        if (pathname === '/api/ai/age-consent' && method === 'POST') {
+          const candidate = bodyObj.ageConsent ?? bodyObj;
+          if (!isValidAgePolicyConsent(candidate, AGE_POLICY_VERSION)) {
+            return respondJson(
+              403,
+              {
+                code: 'AGE_CONFIRMATION_REQUIRED',
+                message: 'You must confirm that you are at least 18 years old under the current policy version.',
+                requiredPolicyVersion: AGE_POLICY_VERSION,
+                retryable: false,
+                requestId,
+              },
+              setCookieHeaders,
+              { securityAction: 'rejected', errorCategory: 'age_confirmation_required' },
+            );
+          }
+          const { data } = await sessionDoFetch<{ snapshot: AIConfigSnapshot; ageConsentValid: boolean }>(
+            sessionStub,
+            sessionHash,
+            '/session/age-consent',
+            'POST',
+            { ageConsent: candidate },
+          );
+          return respondJson(
+            200,
+            {
+              ok: true,
+              ageConsentValid: data.ageConsentValid,
+              policyVersion: AGE_POLICY_VERSION,
+              snapshot: data.snapshot,
+            },
+            setCookieHeaders,
+            { rateLimitDecision: 'allowed', securityAction: begin.securityAction },
+          );
+        }
+
         // POST /api/ai/config
         if (pathname === '/api/ai/config' && method === 'POST') {
           const parsed = SaveConfigRequestSchema.safeParse(rawBody);

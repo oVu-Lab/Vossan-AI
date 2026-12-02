@@ -55,6 +55,12 @@ export type MeridianModuleId =
   | 'focus'
   | 'analytics';
 
+export interface AgePolicyConsentRecord {
+  confirmed18Plus: boolean;
+  policyVersion: number;
+  acceptedAt: string;
+}
+
 export interface UserPreferences {
   id: 'primary';
   theme: ThemeMode;
@@ -62,6 +68,7 @@ export interface UserPreferences {
   selectedModel: string;
   coachingTone: CoachingTone;
   aiPrivacy: AIContextPrivacy;
+  ageConsent?: AgePolicyConsentRecord | null;
   aiDisclosures?: Record<
     string,
     {

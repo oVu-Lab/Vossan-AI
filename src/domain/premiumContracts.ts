@@ -100,6 +100,9 @@ export interface AuthenticatedAccount {
   readonly syncEpoch: number;
   readonly hasPremiumEntitlement: boolean;
   readonly subscriptionStatus: SubscriptionStatus;
+  readonly ageConfirmed18Plus?: boolean;
+  readonly agePolicyVersion?: number | null;
+  readonly ageConfirmedAtIso?: string | null;
   readonly createdAtIso: string;
 }
 

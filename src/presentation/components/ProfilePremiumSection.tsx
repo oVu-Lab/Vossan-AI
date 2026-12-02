@@ -16,11 +16,17 @@ import { usePremium } from '../context/PremiumContext';
 import { ChamferPanel } from '../design-system/hud';
 import { Button, Input, SectionHeader, SegmentedTabs } from '../design-system/primitives';
 import { playInterfaceSound } from '../design-system/sound';
+import {
+  AGE_POLICY_VERSION,
+  createAgePolicyConsentRecord,
+  isValidAgePolicyConsent,
+} from '../../domain/permissions';
+import { AgeConfirmationCheckbox } from './AgeConfirmationGate';
 import { AccountSecurityPanel } from './AccountSecurityPanel';
 import { E2eeSyncPanel } from './E2eeSyncPanel';
 
 export const ProfilePremiumSection: React.FC = () => {
-  const { data } = useApp();
+  const { data, updatePreferences } = useApp();
   const {
     localState,
     experience,
@@ -59,6 +65,9 @@ export const ProfilePremiumSection: React.FC = () => {
   const [password, setPassword] = useState('');
   const [handle, setHandle] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+  const [ageChecked, setAgeChecked] = useState(() =>
+    isValidAgePolicyConsent(data?.preferences.ageConsent, AGE_POLICY_VERSION),
+  );
 
   // Password recovery entry point (on Sign In tab)
   const [recoveryMode, setRecoveryMode] = useState(false);
@@ -70,6 +79,16 @@ export const ProfilePremiumSection: React.FC = () => {
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
+    const storedConsent = data?.preferences.ageConsent;
+    const hasStoredConsent = isValidAgePolicyConsent(storedConsent, AGE_POLICY_VERSION);
+    if (!hasStoredConsent && !ageChecked) {
+      setFormError('You must confirm that you are at least 18 years old before proceeding.');
+      return;
+    }
+    const effectiveConsent = hasStoredConsent ? storedConsent : createAgePolicyConsentRecord();
+    if (!hasStoredConsent) {
+      await updatePreferences({ ageConsent: effectiveConsent });
+    }
     try {
       if (authTab === 'register') {
         await registerAccount({
@@ -77,9 +96,14 @@ export const ProfilePremiumSection: React.FC = () => {
           password,
           displayName: data?.profile.displayName || 'Explorer',
           handle: handle.trim() || undefined,
+          ageConsent: effectiveConsent,
         });
       } else {
-        await loginAccount({ email: email.trim(), password });
+        await loginAccount({
+          email: email.trim(),
+          password,
+          ageConsent: effectiveConsent,
+        });
       }
       setPassword('');
     } catch (err) {
@@ -400,6 +424,18 @@ export const ProfilePremiumSection: React.FC = () => {
                       placeholder="your-handle"
                       maxLength={28}
                     />
+                  )}
+                  {!isValidAgePolicyConsent(data?.preferences.ageConsent, AGE_POLICY_VERSION) && (
+                    <div className="sm:col-span-2">
+                      <AgeConfirmationCheckbox
+                        checked={ageChecked}
+                        onChange={(next) => {
+                          setAgeChecked(next);
+                          if (next) setFormError(null);
+                        }}
+                        testId="premium-auth-age-checkbox"
+                      />
+                    </div>
                   )}
                   <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 pt-1">
                     <div className="flex flex-col gap-1">

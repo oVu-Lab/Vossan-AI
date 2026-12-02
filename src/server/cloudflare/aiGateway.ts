@@ -84,6 +84,7 @@ export function normalizeWorkerProviderError(
       OFFLINE: 503,
       UNCONFIGURED: 412,
       AUTH_ERROR: 401,
+      AGE_CONFIRMATION_REQUIRED: 403,
       TURNSTILE_REQUIRED: 403,
       RATE_LIMITED: 429,
       QUOTA_EXHAUSTED: 429,

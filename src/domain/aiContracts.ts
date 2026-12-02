@@ -42,6 +42,8 @@ export interface AIConfigSnapshot {
     discoveredModels: CustomDiscoveredModel[];
     configured: boolean;
   };
+  ageConsentValid?: boolean;
+  requiredPolicyVersion?: number;
 }
 
 export interface AISaveConfigInput {
@@ -208,6 +210,8 @@ export interface AIHealthStatus {
   model?: string;
   latencyMs?: number;
   message: string;
+  ageConsentValid?: boolean;
+  requiredPolicyVersion?: number;
 }
 
 export type ModelHealthStatus = 'healthy' | 'degraded' | 'cooling_down' | 'disabled';
@@ -489,6 +493,7 @@ export type AIErrorCode =
   | 'OFFLINE'
   | 'UNCONFIGURED'
   | 'AUTH_ERROR'
+  | 'AGE_CONFIRMATION_REQUIRED'
   | 'TURNSTILE_REQUIRED'
   | 'RATE_LIMITED'
   | 'QUOTA_EXHAUSTED'

@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { APP_CONFIG } from '../../config/appConfig';
 import { ACHIEVEMENT_CATALOG, getUnlockedPalettes } from '../../domain/gamification';
-import { getBrowserPermissionExplainer } from '../../domain/permissions';
+import { AGE_POLICY_VERSION, getBrowserPermissionExplainer, isValidAgePolicyConsent } from '../../domain/permissions';
 import type { AccentPalette, ThemeMode } from '../../domain/types';
 import {
   buildExportPayload,
@@ -1169,6 +1169,25 @@ export const PrivacyPage: React.FC = () => {
           <p className="text-xs text-[var(--ink-muted)]">
             Current AI disclosure records: {Object.keys(data?.preferences.aiDisclosures ?? {}).length}. Advertising
             consent: {localState.adConsentState ?? (localState.adConsentGranted ? 'granted' : 'unknown')}.
+          </p>
+        </ChamferPanel>
+
+        <ChamferPanel chamfer="md" className="p-6 space-y-2.5">
+          <div className="flex items-center gap-2 text-[var(--accent-primary)]">
+            <Shield className="w-5 h-5 shrink-0" />
+            <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
+              6. Minimum Age Requirement (18+ Only)
+            </h2>
+          </div>
+          <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
+            Vossan AI is available only to users aged 18 or older. Protected features require an active, versioned 18+ confirmation record and require renewed confirmation whenever the policy version changes.
+          </p>
+          <p className="text-xs text-[var(--ink-muted)]" data-testid="privacy-age-consent-status">
+            {isValidAgePolicyConsent(data?.preferences.ageConsent, AGE_POLICY_VERSION)
+              ? `18+ confirmation recorded for policy v${data?.preferences.ageConsent?.policyVersion} at ${new Date(
+                  data?.preferences.ageConsent?.acceptedAt ?? '',
+                ).toLocaleString()}.`
+              : `18+ confirmation not yet recorded for policy v${AGE_POLICY_VERSION}.`}
           </p>
         </ChamferPanel>
       </div>

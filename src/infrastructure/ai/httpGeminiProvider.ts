@@ -173,6 +173,30 @@ export class HttpGeminiProvider implements AIProvider {
       identity,
       purpose ?? resolveDisclosurePurposeForCapability(capabilityId),
     );
+    await this.ensureServerAgeConsentSynced();
+  }
+
+  private async ensureServerAgeConsentSynced(): Promise<void> {
+    const ageConsent = this.disclosureGate?.getAgeConsent?.();
+    if (!ageConsent || this.lastConfigSnapshot?.ageConsentValid) return;
+    try {
+      const res = await this.fetchImpl(this.url('/api/ai/age-consent'), {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ ageConsent }),
+      });
+      if (res.ok) {
+        const data = (await res.json().catch(() => null)) as { snapshot?: AIConfigSnapshot } | null;
+        if (data?.snapshot) {
+          this.lastConfigSnapshot = data.snapshot;
+        } else if (this.lastConfigSnapshot) {
+          this.lastConfigSnapshot = { ...this.lastConfigSnapshot, ageConsentValid: true };
+        }
+      }
+    } catch {
+      // Server route will enforce independently if sync fails
+    }
   }
 
   private url(path: string): string {
@@ -226,6 +250,8 @@ export class HttpGeminiProvider implements AIProvider {
   }
 
   async saveConfig(input: AISaveConfigInput): Promise<AIConfigSnapshot> {
+    this.disclosureGate?.assertAgeConfirmed?.();
+    await this.ensureServerAgeConsentSynced();
     const res = await this.fetchImpl(this.url('/api/ai/config'), {
       method: 'POST',
       credentials: 'same-origin',
@@ -241,6 +267,8 @@ export class HttpGeminiProvider implements AIProvider {
   }
 
   async clearUserKey(provider: AIProviderType): Promise<AIConfigSnapshot> {
+    this.disclosureGate?.assertAgeConfirmed?.();
+    await this.ensureServerAgeConsentSynced();
     const res = await this.fetchImpl(this.url('/api/ai/config/key'), {
       method: 'DELETE',
       credentials: 'same-origin',

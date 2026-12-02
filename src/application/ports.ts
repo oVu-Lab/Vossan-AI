@@ -860,6 +860,7 @@ export interface PremiumBackendPort {
     deviceId: string;
     deviceLabel: string;
     platform: import('../domain/premiumContracts').DevicePlatform;
+    ageConsent?: import('../domain/types').AgePolicyConsentRecord | null;
   }): Promise<{
     user: import('../domain/premiumContracts').AuthenticatedAccount;
     deviceId: string;
@@ -871,6 +872,7 @@ export interface PremiumBackendPort {
     deviceId: string;
     deviceLabel: string;
     platform: import('../domain/premiumContracts').DevicePlatform;
+    ageConsent?: import('../domain/types').AgePolicyConsentRecord | null;
   }): Promise<{
     user: import('../domain/premiumContracts').AuthenticatedAccount;
     deviceId: string;
@@ -1052,6 +1054,12 @@ export interface ThirdPartyAIDisclosureGatePort {
   setConsentRecords(
     records: import('../domain/permissions').ThirdPartyDisclosureMap | undefined,
   ): void;
+  setAgeConsent?(
+    record: import('../domain/permissions').AgePolicyConsentRecord | null | undefined,
+  ): void;
+  getAgeConsent?(): import('../domain/permissions').AgePolicyConsentRecord | null | undefined;
+  isAgeConfirmed?(): boolean;
+  assertAgeConfirmed?(): void;
   isAllowed(
     provider: import('../domain/permissions').ProviderIdentityInput,
     purpose: import('../domain/permissions').ThirdPartyDisclosurePurpose,
@@ -1110,6 +1118,7 @@ export interface PremiumServicePort {
     displayName: string;
     handle?: string;
     platform?: import('../domain/premiumContracts').DevicePlatform;
+    ageConsent?: import('../domain/types').AgePolicyConsentRecord | null;
   }): Promise<{
     user: import('../domain/premiumContracts').AuthenticatedAccount;
     deviceId: string;
@@ -1119,6 +1128,7 @@ export interface PremiumServicePort {
     email: string;
     password: string;
     platform?: import('../domain/premiumContracts').DevicePlatform;
+    ageConsent?: import('../domain/types').AgePolicyConsentRecord | null;
   }): Promise<{
     user: import('../domain/premiumContracts').AuthenticatedAccount;
     deviceId: string;

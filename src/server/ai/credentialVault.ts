@@ -6,6 +6,11 @@ import {
   type AIProviderType,
   type CustomDiscoveredModel,
 } from '../../domain/aiContracts';
+import {
+  AGE_POLICY_VERSION,
+  isValidAgePolicyConsent,
+  type AgePolicyConsentRecord,
+} from '../../domain/permissions';
 
 /**
  * Server-Side Credential & Provider Session Vault (Server-Only).
@@ -35,6 +40,7 @@ export interface ServerAISessionState {
   customApiKey?: string;
   customModel: string;
   discoveredModels: CustomDiscoveredModel[];
+  ageConsent?: AgePolicyConsentRecord | null;
   updatedAt: number;
 }
 
@@ -44,6 +50,7 @@ function createEmptySession(): ServerAISessionState {
     customBaseUrl: '',
     customModel: '',
     discoveredModels: [],
+    ageConsent: null,
     updatedAt: Date.now(),
   };
 }
@@ -252,6 +259,8 @@ export class ServerCredentialVault {
         discoveredModels: state.discoveredModels,
         configured: Boolean(state.customBaseUrl && state.customModel),
       },
+      ageConsentValid: isValidAgePolicyConsent(state.ageConsent, AGE_POLICY_VERSION),
+      requiredPolicyVersion: AGE_POLICY_VERSION,
     };
   }
 

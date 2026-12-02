@@ -10,6 +10,11 @@ import type {
   SubscriptionStatus,
 } from '../../domain/premiumContracts';
 import { SYNC_PROTOCOL_LIMITS } from '../../domain/syncContracts';
+import {
+  AGE_POLICY_VERSION,
+  isValidAgePolicyConsent,
+  type AgePolicyConsentRecord,
+} from '../../domain/permissions';
 import { constantTimeEqual, generateSessionId, sha256Hex } from '../security/cryptoUtils';
 import { markE2eeDeviceRevoked } from './e2eeService';
 import type { D1DatabaseLike, DurableObjectNamespaceLike, MeridianWorkerEnv } from './types';
@@ -399,6 +404,9 @@ interface UserRow {
   subscription_provider: string | null;
   subscription_external_id: string | null;
   subscription_period_end_iso: string | null;
+  age_confirmed_18_plus?: number | null;
+  age_policy_version?: number | null;
+  age_confirmed_at_ms?: number | null;
   created_at_ms: number;
   updated_at_ms: number;
   deleted_at_ms: number | null;
@@ -439,6 +447,15 @@ function rowToAuthenticatedAccount(row: UserRow): AuthenticatedAccount {
     syncEpoch: row.current_sync_epoch,
     hasPremiumEntitlement: row.has_premium_entitlement === 1,
     subscriptionStatus: row.subscription_status,
+    ageConfirmed18Plus: row.age_confirmed_18_plus === 1,
+    agePolicyVersion:
+      row.age_policy_version !== null && row.age_policy_version !== undefined
+        ? Number(row.age_policy_version)
+        : null,
+    ageConfirmedAtIso:
+      row.age_confirmed_at_ms !== null && row.age_confirmed_at_ms !== undefined
+        ? new Date(Number(row.age_confirmed_at_ms)).toISOString()
+        : null,
     createdAtIso: new Date(row.created_at_ms).toISOString(),
   };
 }
@@ -517,9 +534,19 @@ export async function registerAccount(params: {
   deviceId?: string;
   deviceLabel?: string;
   platform?: DevicePlatform;
+  ageConsent?: unknown;
   nowMs?: number;
 }): Promise<{ ok: true; user: AuthenticatedAccount; sessionToken: string; deviceId: string } | { ok: false; status: number; code: string; message: string }> {
   const nowMs = params.nowMs ?? Date.now();
+  if (!isValidAgePolicyConsent(params.ageConsent, AGE_POLICY_VERSION)) {
+    return {
+      ok: false,
+      status: 403,
+      code: 'AGE_CONFIRMATION_REQUIRED',
+      message: 'You must confirm that you are at least 18 years old under the current policy version to create an account.',
+    };
+  }
+  const ageConfirmedAtMs = Date.parse(params.ageConsent.acceptedAt);
   const email = normalizeEmail(params.email);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 160) {
     return { ok: false, status: 400, code: 'INVALID_INPUT', message: 'Please enter a valid email address.' };
@@ -573,10 +600,12 @@ export async function registerAccount(params: {
         `INSERT INTO users (
           user_id, account_id_hash, email, password_hash, password_salt,
           display_name, handle, public_bio, status, current_sync_epoch,
-          has_premium_entitlement, subscription_status, created_at_ms, updated_at_ms
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, '', 'active', 1, 0, 'preview_free', ?, ?)`,
+          has_premium_entitlement, subscription_status,
+          age_confirmed_18_plus, age_policy_version, age_confirmed_at_ms,
+          created_at_ms, updated_at_ms
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, '', 'active', 1, 0, 'preview_free', 1, ?, ?, ?, ?)`,
       )
-      .bind(userId, accountIdHash, email, hashHex, saltHex, displayName, handle, nowMs, nowMs),
+      .bind(userId, accountIdHash, email, hashHex, saltHex, displayName, handle, AGE_POLICY_VERSION, ageConfirmedAtMs, nowMs, nowMs),
     params.db
       .prepare(
         `INSERT INTO devices (
@@ -627,6 +656,9 @@ export async function registerAccount(params: {
       syncEpoch: 1,
       hasPremiumEntitlement: false,
       subscriptionStatus: 'preview_free',
+      ageConfirmed18Plus: true,
+      agePolicyVersion: AGE_POLICY_VERSION,
+      ageConfirmedAtIso: new Date(ageConfirmedAtMs).toISOString(),
       createdAtIso: new Date(nowMs).toISOString(),
     },
     sessionToken,
@@ -641,6 +673,7 @@ export async function loginAccount(params: {
   deviceId?: string;
   deviceLabel?: string;
   platform?: DevicePlatform;
+  ageConsent?: unknown;
   nowMs?: number;
 }): Promise<{ ok: true; user: AuthenticatedAccount; sessionToken: string; deviceId: string } | { ok: false; status: number; code: string; message: string }> {
   const nowMs = params.nowMs ?? Date.now();
@@ -660,6 +693,25 @@ export async function loginAccount(params: {
   const valid = await verifyPassword(params.password, row.password_hash, row.password_salt);
   if (!valid) {
     return { ok: false, status: 401, code: 'INVALID_CREDENTIALS', message: 'Invalid email or password.' };
+  }
+
+  const rowHasCurrentAgeConsent =
+    row.age_confirmed_18_plus === 1 &&
+    Number(row.age_policy_version) === AGE_POLICY_VERSION &&
+    row.age_confirmed_at_ms !== null &&
+    row.age_confirmed_at_ms !== undefined;
+
+  let renewedAgeConsent: AgePolicyConsentRecord | null = null;
+  if (!rowHasCurrentAgeConsent) {
+    if (!isValidAgePolicyConsent(params.ageConsent, AGE_POLICY_VERSION)) {
+      return {
+        ok: false,
+        status: 403,
+        code: 'AGE_CONFIRMATION_REQUIRED',
+        message: 'Updated 18+ age confirmation for the current policy version is required before signing in.',
+      };
+    }
+    renewedAgeConsent = params.ageConsent;
   }
 
   const deviceId =
@@ -684,6 +736,15 @@ export async function loginAccount(params: {
   const sessionHash = await sha256Hex(sessionToken);
 
   const stmts = [
+    ...(renewedAgeConsent
+      ? [
+          params.db
+            .prepare(
+              `UPDATE users SET age_confirmed_18_plus = 1, age_policy_version = ?, age_confirmed_at_ms = ?, updated_at_ms = ? WHERE user_id = ?`,
+            )
+            .bind(renewedAgeConsent.policyVersion, Date.parse(renewedAgeConsent.acceptedAt), nowMs, row.user_id),
+        ]
+      : []),
     params.db
       .prepare(
         `INSERT INTO devices (device_id, user_id, label, platform, registered_at_ms, last_seen_at_ms)
@@ -701,11 +762,64 @@ export async function loginAccount(params: {
 
   await params.db.batch(stmts);
 
+  const effectiveRow: UserRow = renewedAgeConsent
+    ? {
+        ...row,
+        age_confirmed_18_plus: 1,
+        age_policy_version: renewedAgeConsent.policyVersion,
+        age_confirmed_at_ms: Date.parse(renewedAgeConsent.acceptedAt),
+      }
+    : row;
+
   return {
     ok: true,
-    user: rowToAuthenticatedAccount(row),
+    user: rowToAuthenticatedAccount(effectiveRow),
     sessionToken,
     deviceId: effectiveDeviceId,
+  };
+}
+
+export async function recordAccountAgeConsent(params: {
+  db: D1DatabaseLike;
+  userId: string;
+  accountIdHash: string;
+  ageConsent: unknown;
+  nowMs?: number;
+}): Promise<{ ok: true; ageConfirmed18Plus: true; agePolicyVersion: number; ageConfirmedAtIso: string } | { ok: false; status: number; code: string; message: string }> {
+  const nowMs = params.nowMs ?? Date.now();
+  if (!isValidAgePolicyConsent(params.ageConsent, AGE_POLICY_VERSION)) {
+    return {
+      ok: false,
+      status: 403,
+      code: 'AGE_CONFIRMATION_REQUIRED',
+      message: 'You must confirm that you are at least 18 years old under the current policy version.',
+    };
+  }
+  const confirmedAtMs = Date.parse(params.ageConsent.acceptedAt);
+  await params.db.batch([
+    params.db
+      .prepare(
+        `UPDATE users SET age_confirmed_18_plus = 1, age_policy_version = ?, age_confirmed_at_ms = ?, updated_at_ms = ? WHERE user_id = ?`,
+      )
+      .bind(AGE_POLICY_VERSION, confirmedAtMs, nowMs, params.userId),
+    params.db
+      .prepare(
+        `INSERT INTO account_lifecycle_events (id, user_id, account_id_hash, event_type, metadata_json, created_at_ms)
+         VALUES (?, ?, ?, 'age_consent_recorded', ?, ?)`,
+      )
+      .bind(
+        `evt_${generateSessionId().slice(0, 16)}`,
+        params.userId,
+        params.accountIdHash,
+        JSON.stringify({ policyVersion: AGE_POLICY_VERSION, acceptedAt: params.ageConsent.acceptedAt }),
+        nowMs,
+      ),
+  ]);
+  return {
+    ok: true,
+    ageConfirmed18Plus: true,
+    agePolicyVersion: AGE_POLICY_VERSION,
+    ageConfirmedAtIso: new Date(confirmedAtMs).toISOString(),
   };
 }
 

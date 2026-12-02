@@ -6,6 +6,7 @@ import type {
 import type { DevicePlatform, LeaderboardPeriod } from '../../domain/premiumContracts';
 import type { SyncPushBatchRequest } from '../../domain/syncContracts';
 import { readBoundedJsonBody } from '../security/corsAndCsrf';
+import { AGE_POLICY_VERSION } from '../../domain/permissions';
 import { ENDPOINT_POLICY_REGISTRY, type EndpointCategory } from '../security/policyRegistry';
 import {
   buildAuthSessionCookieHeader,
@@ -23,6 +24,7 @@ import {
   logoutSession,
   pruneExpiredAccountLifecycleEvents,
   pruneDeletedAccountTombstones,
+  recordAccountAgeConsent,
   registerAccount,
   registerOrUpdateDevice,
   requestAuthActionToken,
@@ -175,6 +177,7 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
       deviceId: typeof b.deviceId === 'string' ? b.deviceId : undefined,
       deviceLabel: typeof b.deviceLabel === 'string' ? b.deviceLabel : undefined,
       platform: (b.platform === 'pwa_desktop' || b.platform === 'pwa_mobile' ? b.platform : 'web') as DevicePlatform,
+      ageConsent: b.ageConsent,
       nowMs,
     });
     if (!reg.ok) {
@@ -206,6 +209,7 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
       deviceId: typeof b.deviceId === 'string' ? b.deviceId : undefined,
       deviceLabel: typeof b.deviceLabel === 'string' ? b.deviceLabel : undefined,
       platform: (b.platform === 'pwa_desktop' || b.platform === 'pwa_mobile' ? b.platform : 'web') as DevicePlatform,
+      ageConsent: b.ageConsent,
       nowMs,
     });
     if (!login.ok) {
@@ -322,6 +326,44 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
       { loggedOut: true, requestId },
       { 'Set-Cookie': buildClearAuthCookieHeader(request) },
     );
+  }
+
+  // POST /api/auth/age-consent — record or renew 18+ age confirmation for the current policy version
+  if (pathname === '/api/auth/age-consent' && method === 'POST') {
+    const bodyRes = await parseBody();
+    if (!bodyRes.ok) return bodyRes.response;
+    const res = await recordAccountAgeConsent({
+      db,
+      userId: auth.user.userId,
+      accountIdHash: auth.user.accountIdHash,
+      ageConsent: bodyRes.data.ageConsent ?? bodyRes.data,
+      nowMs,
+    });
+    if (!res.ok) {
+      return respondJson(res.status, {
+        code: res.code,
+        message: res.message,
+        requiredPolicyVersion: AGE_POLICY_VERSION,
+        retryable: false,
+        requestId,
+      });
+    }
+    return respondJson(200, res);
+  }
+
+  // Default-deny enforcement on all remaining protected account, sync, E2EE, leaderboard, and community endpoints
+  if (
+    auth.user.ageConfirmed18Plus !== true ||
+    auth.user.agePolicyVersion !== AGE_POLICY_VERSION ||
+    !auth.user.ageConfirmedAtIso
+  ) {
+    return respondJson(403, {
+      code: 'AGE_CONFIRMATION_REQUIRED',
+      message: 'Age confirmation (18+) for the current policy version is required to access this feature.',
+      requiredPolicyVersion: AGE_POLICY_VERSION,
+      retryable: false,
+      requestId,
+    });
   }
 
   // PATCH /api/auth/profile — update public displayName / bio / equippedBadgeId

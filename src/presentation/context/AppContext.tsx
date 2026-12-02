@@ -185,7 +185,8 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
 
   useEffect(() => {
     services.aiDisclosureGate?.setConsentRecords(data?.preferences.aiDisclosures);
-  }, [services, data?.preferences.aiDisclosures]);
+    services.aiDisclosureGate?.setAgeConsent?.(data?.preferences.ageConsent ?? null);
+  }, [services, data?.preferences.aiDisclosures, data?.preferences.ageConsent]);
 
   /**
    * Coalesced single-flight authoritative reload from IndexedDB.
@@ -481,6 +482,9 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
       };
       if (patch.aiDisclosures !== undefined) {
         services.aiDisclosureGate?.setConsentRecords(patch.aiDisclosures);
+      }
+      if (patch.ageConsent !== undefined) {
+        services.aiDisclosureGate?.setAgeConsent?.(patch.ageConsent);
       }
       await services.repository.savePreferences(nextPrefs);
       if (patch.timeZone && patch.timeZone !== snap.preferences.timeZone) {

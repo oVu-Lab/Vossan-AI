@@ -5,6 +5,7 @@ import { ThirdPartyAIDisclosureGate } from '../../application/aiDisclosureGate';
 import {
   buildDisclosureStorageKey,
   buildProviderIdentityKey,
+  createAgePolicyConsentRecord,
   hasValidDisclosureConsent,
   recordDisclosureConsent,
   revokeDisclosureConsent,
@@ -89,6 +90,7 @@ test('disclosure version validation rejects missing and outdated records and acc
 
 test('consent is provider- and endpoint-scoped, and revocation blocks subsequent requests', () => {
   const gate = new ThirdPartyAIDisclosureGate();
+  gate.setAgeConsent(createAgePolicyConsentRecord());
   const geminiOnly = recordDisclosureConsent(undefined, GEMINI, 'coach_conversation');
   gate.setConsentRecords(geminiOnly);
 
@@ -98,6 +100,7 @@ test('consent is provider- and endpoint-scoped, and revocation blocks subsequent
 
   const customAOnly = recordDisclosureConsent(undefined, CUSTOM_A, 'coach_conversation');
   const bothGate = new ThirdPartyAIDisclosureGate();
+  bothGate.setAgeConsent(createAgePolicyConsentRecord());
   bothGate.setConsentRecords(customAOnly);
   assert.equal(bothGate.isAllowed(CUSTOM_A, 'coach_conversation'), true);
   assert.equal(bothGate.isAllowed(CUSTOM_B, 'coach_conversation'), false);
@@ -124,6 +127,7 @@ test('blocked gate dispatch reports the provider and purpose to the disclosure U
 
   try {
     const gate = new ThirdPartyAIDisclosureGate();
+  gate.setAgeConsent(createAgePolicyConsentRecord());
     assert.throws(
       () => gate.assertAllowed(GEMINI, 'image_analysis'),
       ThirdPartyDisclosureRequiredError,
@@ -161,6 +165,7 @@ test('disclosure records contain provider identity metadata only and no credenti
 test('direct provider blocks testConnection before network I/O without valid consent', async () => {
   let outbound = 0;
   const gate = new ThirdPartyAIDisclosureGate();
+  gate.setAgeConsent(createAgePolicyConsentRecord());
   const provider = new DirectBrowserAIProvider({
     storage: memoryStorage(),
     disclosureGate: gate,
@@ -183,6 +188,7 @@ test('direct provider blocks testConnection before network I/O without valid con
 test('direct provider blocks fetchCustomModels before network I/O without valid consent and keeps custom endpoints isolated', async () => {
   let outbound = 0;
   const gate = new ThirdPartyAIDisclosureGate();
+  gate.setAgeConsent(createAgePolicyConsentRecord());
   const provider = new DirectBrowserAIProvider({
     storage: memoryStorage(),
     disclosureGate: gate,
@@ -220,6 +226,7 @@ test('direct provider blocks fetchCustomModels before network I/O without valid 
 test('direct provider generation, streaming, classification, and decision evaluation all enforce the gate', async () => {
   const outbound: string[] = [];
   const gate = new ThirdPartyAIDisclosureGate();
+  gate.setAgeConsent(createAgePolicyConsentRecord());
   const provider = new DirectBrowserAIProvider({
     storage: memoryStorage(),
     disclosureGate: gate,
@@ -286,6 +293,7 @@ test('direct provider generation, streaming, classification, and decision evalua
 test('HTTP proxy blocks testConnection, model discovery, generation, streaming, and classification before network I/O', async () => {
   const outbound: string[] = [];
   const gate = new ThirdPartyAIDisclosureGate();
+  gate.setAgeConsent(createAgePolicyConsentRecord());
   const provider = new HttpGeminiProvider({
     disclosureGate: gate,
     fetchImpl: async (input) => {

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { SYNC_PROTOCOL_LIMITS } from '../../domain/syncContracts';
 import { applyVerifiedEntitlementEvent } from './authService';
+import { createAgePolicyConsentRecord } from '../../domain/permissions';
 import { createMeridianWorkerHandler } from './worker';
 import type { MeridianWorkerEnv, WorkersRateLimitBinding } from './types';
 import { createInMemorySyncCoordinatorNamespace, LocalSqliteD1Database } from '../localD1Adapter';
@@ -62,10 +63,18 @@ async function apiReq(
   if (options?.cookie) headers.Cookie = options.cookie;
   if (options?.body !== undefined) headers['Content-Type'] = 'application/json';
 
+  const payload =
+    pathname === '/api/auth/register' &&
+    options?.body &&
+    typeof options.body === 'object' &&
+    !('ageConsent' in options.body)
+      ? { ...(options.body as Record<string, unknown>), ageConsent: createAgePolicyConsentRecord() }
+      : options?.body;
+
   const req = new Request(`https://meridian.test${pathname}`, {
     method,
     headers,
-    body: options?.body !== undefined ? JSON.stringify(options.body) : undefined,
+    body: payload !== undefined ? JSON.stringify(payload) : undefined,
   });
   const res = await handler.fetch(req, env);
   const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;

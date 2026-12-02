@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import express from 'express';
 import { createAIApiRouter, type AIGenerateDiagnosticEvent } from '../../../server';
+import { createAgePolicyConsentRecord } from '../../domain/permissions';
 import { createInMemoryFetch } from './testHttpBoundary';
 import { AIService } from '../../application/aiService';
 import {
@@ -413,6 +414,13 @@ async function createEndToEndHarness(options: {
     baseUrl,
     generateTimeoutMs: options.clientTimeoutMs ?? 5_000,
     fetchImpl: fetchWithCookies,
+  });
+
+  // Record 18+ age consent on the server session before saving config / running AI calls
+  await fetchWithCookies(`${baseUrl}/api/ai/age-consent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1' },
+    body: JSON.stringify({ ageConsent: createAgePolicyConsentRecord() }),
   });
 
   // Save a session Gemini API key into server RAM vault (never persisted client-side)

@@ -27,6 +27,7 @@ import {
   RESERVATION_IN_FLIGHT_TTL_MS,
   UserSyncCoordinatorDO,
 } from './userSyncCoordinatorDO';
+import { createAgePolicyConsentRecord } from '../../domain/permissions';
 import { createMeridianWorkerHandler } from './worker';
 
 const MIGRATIONS_DIR = path.resolve(process.cwd(), 'migrations');
@@ -194,10 +195,17 @@ async function apiJson(
   };
   if (opts?.cookie) headers.Cookie = opts.cookie;
   if (opts?.body !== undefined) headers['Content-Type'] = 'application/json';
+  const effectiveBody =
+    pathname === '/api/auth/register' &&
+    opts?.body &&
+    typeof opts.body === 'object' &&
+    !('ageConsent' in opts.body)
+      ? { ...(opts.body as Record<string, unknown>), ageConsent: createAgePolicyConsentRecord() }
+      : opts?.body;
   const req = new Request(`https://vossan.test${pathname}`, {
     method,
     headers,
-    body: opts?.body !== undefined ? JSON.stringify(opts.body) : undefined,
+    body: effectiveBody !== undefined ? JSON.stringify(effectiveBody) : undefined,
   });
   const res = await worker.fetch(req, env);
   const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
@@ -670,12 +678,18 @@ describe('Window 1 — Worker, D1, Durable Objects, Idempotency & XP Ledger Inte
       },
     });
 
+    const ageConsentRes = await apiJson(worker, env, 'POST', '/api/ai/age-consent', {
+      body: { ageConsent: createAgePolicyConsentRecord() },
+    });
+    assert.equal(ageConsentRes.res.status, 200);
+    const cookie = ageConsentRes.cookie;
+
     // Configure BYOK user key so GlobalQuotaCoordinatorDO receives 0 RPCs
     const saveKey = await apiJson(worker, env, 'POST', '/api/ai/config', {
+      cookie,
       body: { provider: 'gemini', geminiApiKey: SYNTHETIC_USER_KEY },
     });
     assert.equal(saveKey.res.status, 200);
-    const cookie = saveKey.cookie;
 
     // 1. Fire two concurrent requests with identical Idempotency-Key
     const req1Promise = apiJson(worker, env, 'POST', '/api/ai/generate', {

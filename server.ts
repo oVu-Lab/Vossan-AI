@@ -12,6 +12,7 @@ import {
   type AIProviderType,
 } from './src/domain/aiContracts';
 import { classifyAIErrorCategory } from './src/domain/aiRouting';
+import { AGE_POLICY_VERSION, isValidAgePolicyConsent } from './src/domain/permissions';
 import {
   ServerCredentialVault,
   verifyMutationOrigin,
@@ -218,6 +219,48 @@ export function createAIApiRouter(deps?: {
     res.status(200).json(vault.toSafeSnapshot(state));
   });
 
+  // Record 18+ age confirmation for the current policy version
+  router.post('/age-consent', (req: Request, res: Response) => {
+    const { sid } = vault.ensureSession(req, res);
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const candidate = body.ageConsent ?? body;
+    if (!isValidAgePolicyConsent(candidate, AGE_POLICY_VERSION)) {
+      res.status(403).json({
+        code: 'AGE_CONFIRMATION_REQUIRED',
+        message: 'You must confirm that you are at least 18 years old under the current policy version.',
+        requiredPolicyVersion: AGE_POLICY_VERSION,
+        retryable: false,
+      });
+      return;
+    }
+    const updated = vault.updateSession(sid, { ageConsent: candidate });
+    res.status(200).json({
+      ok: true,
+      ageConsentValid: true,
+      policyVersion: AGE_POLICY_VERSION,
+      snapshot: vault.toSafeSnapshot(updated),
+    });
+  });
+
+  // Default-deny enforcement on all protected AI API endpoints
+  router.use((req: Request, res: Response, next) => {
+    if (req.path === '/health' || req.path === '/config' && req.method === 'GET' || req.path === '/age-consent') {
+      next();
+      return;
+    }
+    const { state } = vault.ensureSession(req, res);
+    if (!isValidAgePolicyConsent(state.ageConsent, AGE_POLICY_VERSION)) {
+      res.status(403).json({
+        code: 'AGE_CONFIRMATION_REQUIRED',
+        message: 'You must confirm that you are at least 18 years old under the current policy version before using AI features.',
+        requiredPolicyVersion: AGE_POLICY_VERSION,
+        retryable: false,
+      });
+      return;
+    }
+    next();
+  });
+
   // Update active provider, credentials (stored strictly in server RAM), and custom model
   router.post('/config', (req: Request, res: Response) => {
     const { sid, state } = vault.ensureSession(req, res);
@@ -399,6 +442,8 @@ export function createAIApiRouter(deps?: {
           ? 'Google Gemini is ready with automatic model routing.'
           : `Custom provider (${snap.custom.selectedModel}) is ready.`
         : 'Open AI Setup to configure your AI provider.',
+      ageConsentValid: snap.ageConsentValid,
+      requiredPolicyVersion: snap.requiredPolicyVersion ?? AGE_POLICY_VERSION,
     });
   });
 

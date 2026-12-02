@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { createAgePolicyConsentRecord } from '../../domain/permissions';
 import { GlobalQuotaCoordinatorDO } from './globalQuotaCoordinatorDO';
 import { SessionCoordinatorDO } from './sessionCoordinatorDO';
 import type {
@@ -127,6 +128,28 @@ function extractCookie(res: Response): string {
   return raw.split(';')[0] ?? '';
 }
 
+async function grantWorkerAgeConsent(
+  worker: ReturnType<typeof createMeridianWorkerHandler>,
+  env: MeridianWorkerEnv,
+  cookie?: string,
+): Promise<string> {
+  const res = await worker.fetch(
+    new Request('https://meridian.example/api/ai/age-consent', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'https://meridian.example',
+        'X-Meridian-AI-Request': '1',
+        ...(cookie ? { Cookie: cookie } : {}),
+      },
+      body: JSON.stringify({ ageConsent: createAgePolicyConsentRecord() }),
+    }),
+    env,
+  );
+  assert.equal(res.status, 200);
+  return extractCookie(res) || cookie || '';
+}
+
 function createHarness(options?: {
   envOverrides?: Partial<MeridianWorkerEnv>;
   fetchImpl?: typeof fetch;
@@ -221,6 +244,7 @@ describe('Meridian Cloudflare Worker Backend — Runtime, Integration, Security 
       },
     });
 
+    const cookieAInit = await grantWorkerAgeConsent(worker, env);
     const saveRes = await worker.fetch(
       new Request('https://meridian.example/api/ai/config', {
         method: 'POST',
@@ -228,13 +252,14 @@ describe('Meridian Cloudflare Worker Backend — Runtime, Integration, Security 
           'Content-Type': 'application/json',
           Origin: 'https://meridian.example',
           'X-Meridian-AI-Request': '1',
+          Cookie: cookieAInit,
         },
         body: JSON.stringify({ provider: 'gemini', geminiApiKey: SYNTHETIC_USER_KEY }),
       }),
       env,
     );
     assert.equal(saveRes.status, 200);
-    const cookieA = extractCookie(saveRes);
+    const cookieA = extractCookie(saveRes) || cookieAInit;
     const snapA = (await saveRes.json()) as { gemini: { hasUserKey: boolean } };
     assert.equal(snapA.gemini.hasUserKey, true);
     assert.ok(!JSON.stringify(snapA).includes(SYNTHETIC_USER_KEY));
@@ -337,7 +362,7 @@ describe('Meridian Cloudflare Worker Backend — Runtime, Integration, Security 
     });
 
     const initRes = await worker.fetch(new Request('https://meridian.example/api/ai/config'), env);
-    const cookie = extractCookie(initRes);
+    const cookie = await grantWorkerAgeConsent(worker, env, extractCookie(initRes));
 
     const badModel = await worker.fetch(
       new Request('https://meridian.example/api/ai/generate', {
@@ -409,6 +434,7 @@ describe('Meridian Cloudflare Worker Backend — Runtime, Integration, Security 
       },
     });
 
+    const streamCookie = await grantWorkerAgeConsent(worker, env);
     const streamRes = await worker.fetch(
       new Request('https://meridian.example/api/ai/chat/stream', {
         method: 'POST',
@@ -416,6 +442,7 @@ describe('Meridian Cloudflare Worker Backend — Runtime, Integration, Security 
           'Content-Type': 'application/json',
           Origin: 'https://meridian.example',
           'X-Meridian-AI-Request': '1',
+          Cookie: streamCookie,
         },
         body: JSON.stringify({
           capabilityId: 'personal_coach_chat',
@@ -444,6 +471,7 @@ describe('Meridian Cloudflare Worker Backend — Runtime, Integration, Security 
           { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
         ),
     });
+    const emptyCookie = await grantWorkerAgeConsent(emptyHarness.worker, emptyHarness.env);
     const emptyRes = await emptyHarness.worker.fetch(
       new Request('https://meridian.example/api/ai/chat/stream', {
         method: 'POST',
@@ -451,6 +479,7 @@ describe('Meridian Cloudflare Worker Backend — Runtime, Integration, Security 
           'Content-Type': 'application/json',
           Origin: 'https://meridian.example',
           'X-Meridian-AI-Request': '1',
+          Cookie: emptyCookie,
         },
         body: JSON.stringify({
           messages: [{ role: 'user', content: 'Hello' }],
@@ -470,6 +499,7 @@ describe('Meridian Cloudflare Worker Backend — Runtime, Integration, Security 
           init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
         }),
     });
+    const slowCookie = await grantWorkerAgeConsent(slowHarness.worker, slowHarness.env);
     const slowRes = await slowHarness.worker.fetch(
       new Request('https://meridian.example/api/ai/chat/stream', {
         method: 'POST',
@@ -477,6 +507,7 @@ describe('Meridian Cloudflare Worker Backend — Runtime, Integration, Security 
           'Content-Type': 'application/json',
           Origin: 'https://meridian.example',
           'X-Meridian-AI-Request': '1',
+          Cookie: slowCookie,
         },
         body: JSON.stringify({
           messages: [{ role: 'user', content: 'Slow test' }],
@@ -514,7 +545,7 @@ describe('Meridian Cloudflare Worker Backend — Runtime, Integration, Security 
     });
 
     const init = await worker.fetch(new Request('https://meridian.example/api/ai/config'), env);
-    const cookie = extractCookie(init);
+    const cookie = await grantWorkerAgeConsent(worker, env, extractCookie(init));
 
     const noToken = await worker.fetch(
       new Request('https://meridian.example/api/ai/test', {
@@ -579,7 +610,7 @@ describe('Meridian Cloudflare Worker Backend — Runtime, Integration, Security 
     });
 
     const init = await worker.fetch(new Request('https://meridian.example/api/ai/config'), env);
-    const cookie = extractCookie(init);
+    const cookie = await grantWorkerAgeConsent(worker, env, extractCookie(init));
 
     let okCount = 0;
     let rateLimitedCount = 0;
@@ -604,6 +635,7 @@ describe('Meridian Cloudflare Worker Backend — Runtime, Integration, Security 
     assert.equal(rateLimitedCount, 4);
     assert.equal(upstreamCalls, 4);
 
+    const ssrfCookie = await grantWorkerAgeConsent(worker, env);
     const ssrfRes = await worker.fetch(
       new Request('https://meridian.example/api/ai/config', {
         method: 'POST',
@@ -611,6 +643,7 @@ describe('Meridian Cloudflare Worker Backend — Runtime, Integration, Security 
           'Content-Type': 'application/json',
           Origin: 'https://meridian.example',
           'X-Meridian-AI-Request': '1',
+          Cookie: ssrfCookie,
         },
         body: JSON.stringify({ provider: 'custom', customBaseUrl: `https://${METADATA_IP}/latest` }),
       }),
@@ -650,7 +683,7 @@ describe('Meridian Cloudflare Worker Backend — Runtime, Integration, Security 
     });
 
     const initRes = await worker.fetch(new Request('https://meridian.example/api/ai/config'), env);
-    const cookie = extractCookie(initRes);
+    const cookie = await grantWorkerAgeConsent(worker, env, extractCookie(initRes));
 
     // 1. Server-key generation increments strict RPD in GlobalQuotaCoordinatorDO
     const gen1 = await worker.fetch(
@@ -882,6 +915,7 @@ describe('Meridian Cloudflare Worker Backend — Runtime, Integration, Security 
     assert.equal(sEntry.storage.alarmWrites, 0);
 
     // Server-key POST /api/ai/generate -> 2 Session DO RPCs + 2 Global DO RPCs; 1 Session write (dailyCounters) + 1 Global write (strict RPD)
+    await grantWorkerAgeConsent(worker, env, cookie);
     const sRpcBefore = sEntry.rpcCount;
     const sWritesBefore = sEntry.storage.writes;
     await worker.fetch(

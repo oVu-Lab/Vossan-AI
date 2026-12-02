@@ -1,3 +1,4 @@
+import type { AgePolicyConsentRecord } from '../domain/permissions';
 import type {
   AccountDeletionResponse,
   AuthenticatedAccount,
@@ -314,6 +315,7 @@ export class PremiumService implements PremiumServicePort {
     displayName: string;
     handle?: string;
     platform?: DevicePlatform;
+    ageConsent?: AgePolicyConsentRecord | null;
   }): Promise<{ user: AuthenticatedAccount; deviceId: string; previewModeFreeForAll: boolean }> {
     const state = this.store.loadState();
     const res = await this.backend.register({
@@ -324,6 +326,7 @@ export class PremiumService implements PremiumServicePort {
       deviceId: state.deviceId,
       deviceLabel: state.deviceLabel,
       platform: params.platform ?? state.devicePlatform ?? 'web',
+      ageConsent: params.ageConsent,
     });
     this.store.saveState({
       deviceId: res.deviceId,
@@ -337,6 +340,7 @@ export class PremiumService implements PremiumServicePort {
     email: string;
     password: string;
     platform?: DevicePlatform;
+    ageConsent?: AgePolicyConsentRecord | null;
   }): Promise<{ user: AuthenticatedAccount; deviceId: string; previewModeFreeForAll: boolean }> {
     const state = this.store.loadState();
     const res = await this.backend.login({
@@ -345,6 +349,7 @@ export class PremiumService implements PremiumServicePort {
       deviceId: state.deviceId,
       deviceLabel: state.deviceLabel,
       platform: params.platform ?? state.devicePlatform ?? 'web',
+      ageConsent: params.ageConsent,
     });
     this.store.saveState({
       deviceId: res.deviceId,

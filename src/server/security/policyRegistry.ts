@@ -353,6 +353,9 @@ export function classifyEndpointCategory(
   if (pathname === '/api/ai/config') {
     return m === 'GET' ? 'public_metadata' : 'configuration';
   }
+  if (pathname === '/api/ai/age-consent') {
+    return 'configuration';
+  }
   if (pathname === '/api/ai/config/key' || pathname === '/api/ai/session/revoke') {
     return 'sensitive_state_change';
   }

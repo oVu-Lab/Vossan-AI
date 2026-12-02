@@ -1,4 +1,5 @@
 import type { AICapabilityId, AIProviderType } from './aiContracts';
+import type { AgePolicyConsentRecord } from './types';
 
 /**
  * Current third-party AI disclosure copy/document version.
@@ -8,6 +9,72 @@ import type { AICapabilityId, AIProviderType } from './aiContracts';
  * reconfirms the new disclosure.
  */
 export const THIRD_PARTY_DISCLOSURE_VERSION = 1 as const;
+
+/**
+ * Current Privacy Policy & Terms of Service age-requirement policy version.
+ *
+ * Consent records must carry this version. When the applicable policy version changes,
+ * previously accepted records become invalid until the user re-confirms that they are
+ * at least 18 years old under the new policy version.
+ */
+export const AGE_POLICY_VERSION = 1 as const;
+
+export const AGE_CONFIRMATION_CHECKBOX_TEXT = 'I confirm that I am at least 18 years old.' as const;
+
+export type { AgePolicyConsentRecord };
+
+export class AgeConfirmationRequiredError extends Error {
+  readonly code = 'AGE_CONFIRMATION_REQUIRED' as const;
+
+  constructor(
+    message: string = 'You must confirm that you are at least 18 years old under the current policy version before proceeding.',
+  ) {
+    super(message);
+    this.name = 'AgeConfirmationRequiredError';
+  }
+}
+
+export function isValidAgePolicyConsent(
+  record: unknown,
+  requiredVersion: number = AGE_POLICY_VERSION,
+): record is AgePolicyConsentRecord {
+  if (!record || typeof record !== 'object' || Array.isArray(record)) return false;
+  const candidate = record as Partial<AgePolicyConsentRecord>;
+  if (candidate.confirmed18Plus !== true) return false;
+  if (
+    typeof candidate.policyVersion !== 'number' ||
+    !Number.isInteger(candidate.policyVersion) ||
+    candidate.policyVersion !== requiredVersion
+  ) {
+    return false;
+  }
+  if (typeof candidate.acceptedAt !== 'string' || !candidate.acceptedAt.trim()) return false;
+  const parsedMs = Date.parse(candidate.acceptedAt);
+  if (!Number.isFinite(parsedMs)) return false;
+  return true;
+}
+
+export function createAgePolicyConsentRecord(
+  nowIso: string = new Date().toISOString(),
+  policyVersion: number = AGE_POLICY_VERSION,
+): AgePolicyConsentRecord {
+  const parsedMs = Date.parse(nowIso);
+  const safeIso = Number.isFinite(parsedMs) ? new Date(parsedMs).toISOString() : new Date().toISOString();
+  return {
+    confirmed18Plus: true,
+    policyVersion,
+    acceptedAt: safeIso,
+  };
+}
+
+export function assertAgePolicyConsentValid(
+  record: unknown,
+  requiredVersion: number = AGE_POLICY_VERSION,
+): asserts record is AgePolicyConsentRecord {
+  if (!isValidAgePolicyConsent(record, requiredVersion)) {
+    throw new AgeConfirmationRequiredError();
+  }
+}
 
 /**
  * Just-In-Time Browser Permissions & Third-Party AI Disclosure Domain Logic (L0).

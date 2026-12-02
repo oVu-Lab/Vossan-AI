@@ -18,7 +18,7 @@ Vossan AI is a local-first personal growth and planning application with three p
 
 In Free Local-First mode, the following are stored in browser IndexedDB (`MeridianLocalDB`) unless you explicitly enable cloud features:
 
-- profile and preferences;
+- profile and preferences (including your versioned 18+ age-confirmation record: confirmed status, policy version, and acceptance timestamp);
 - habits, habit logs, goals, milestones, tasks, and calendar events;
 - reflections, AI Coach conversations and messages;
 - XP ledger, day sessions, achievements, challenges, and progress snapshots;
@@ -50,7 +50,7 @@ The current client composition root selects direct browser-to-provider AI by def
 
 If you enable Free Premium account features, the service may process:
 
-- email address, display name, handle, public bio, password hash/salt, account status, and entitlement/subscription status;
+- email address, display name, handle, public bio, password hash/salt, account status, versioned 18+ age-confirmation status (confirmed flag, policy version, and acceptance timestamp), and entitlement/subscription status;
 - session hashes, device identifiers, device labels/platform, user-agent, and truncated IP hashes;
 - sync envelopes, ciphertext, nonces, entity identifiers, versions, sync epoch, timestamps, tombstones, and cursors;
 - E2EE device public keys, wrapped key envelopes, key metadata, and recovery blobs;
@@ -83,9 +83,11 @@ See [Data Retention & Deletion](./DATA_RETENTION_AND_DELETION.md). Local data pe
 
 See [Privacy Controls & User Rights](./PRIVACY_CONTROLS_AND_RIGHTS.md). Depending on your location, you may have rights to access, correct, delete, export, restrict, object, or withdraw consent. Requests can be sent to `[PRIVACY CONTACT EMAIL]`; identity verification may be required.
 
-## 8. Children
+## 8. Minimum Age (18+ Only) and Children
 
-The current source has no age gate or date-of-birth collection. The product is not represented as directed to children. Applicability of COPPA, GDPR Article 8, and US state child/teen rules requires a business and legal decision; see [Legal Applicability](./LEGAL_APPLICABILITY.md).
+Vossan AI is available only to users aged 18 or older. Individuals under 18 years of age are not permitted to access protected product functionality or create a Vossan AI account.
+
+Before first use of protected features or account registration, you must explicitly confirm that you are at least 18 years old. We record the accepted policy version and acceptance timestamp, and we deny access by default whenever age confirmation is missing, unchecked, invalid, or outdated after a policy version update. We do not knowingly collect or process personal data from anyone under 18. If we learn that a user or account holder is under 18, access will be denied and associated cloud account data will be deleted. See [Legal Applicability](./LEGAL_APPLICABILITY.md) and the [Terms of Service](./TERMS_OF_SERVICE_DRAFT.md).
 
 ## 9. International transfers
 

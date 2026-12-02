@@ -1,6 +1,8 @@
 import React, { Suspense, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { getAppContainer } from './bootstrap/container';
+import { isValidAgePolicyConsent } from './domain/permissions';
+import { AgeConfirmationGate } from './presentation/components/AgeConfirmationGate';
 import { AppProvider, useApp } from './presentation/context/AppContext';
 import { PremiumProvider } from './presentation/context/PremiumContext';
 import { AppShell } from './presentation/layout/AppShell';
@@ -227,6 +229,8 @@ const RootRouter: React.FC = () => {
       data.tasks.length === 0,
   );
 
+  const isAgeConfirmed = isValidAgePolicyConsent(data?.preferences.ageConsent);
+
   return (
     <BrowserRouter>
       <FirstLaunchRedirectHandler />
@@ -234,14 +238,38 @@ const RootRouter: React.FC = () => {
         <Routes>
           {/* Standalone Entry & Onboarding Flows */}
           <Route path="/welcome" element={<WelcomePage />} />
-          <Route path="/onboarding" element={<OnboardingPage />} />
+          <Route
+            path="/onboarding"
+            element={
+              isAgeConfirmed ? (
+                <OnboardingPage />
+              ) : (
+                <AgeConfirmationGate existingPolicyVersion={data?.preferences.ageConsent?.policyVersion} />
+              )
+            }
+          />
 
           {/* Main Application Shell */}
           <Route element={<AppShell />}>
-            <Route
-              path="/"
-              element={isFreshFirstLaunch ? <Navigate to="/welcome" replace /> : <DashboardPage />}
-            />
+            <Route path="/about" element={<AboutPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
+            {!isAgeConfirmed ? (
+              <Route
+                path="*"
+                element={
+                  isFreshFirstLaunch ? (
+                    <Navigate to="/welcome" replace />
+                  ) : (
+                    <AgeConfirmationGate existingPolicyVersion={data?.preferences.ageConsent?.policyVersion} />
+                  )
+                }
+              />
+            ) : (
+              <>
+                <Route
+                  path="/"
+                  element={isFreshFirstLaunch ? <Navigate to="/welcome" replace /> : <DashboardPage />}
+                />
             <Route path="/ai-setup" element={<AISetupPage />} />
             <Route path="/coach" element={<AICoachPage />} />
             <Route path="/planner" element={<DailyPlannerPage />} />
@@ -268,11 +296,11 @@ const RootRouter: React.FC = () => {
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/data" element={<DataManagementPage />} />
-            <Route path="/leaderboard" element={<LeaderboardPage />} />
-            <Route path="/community" element={<CommunityPage />} />
-            <Route path="/about" element={<AboutPage />} />
-            <Route path="/privacy" element={<PrivacyPage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
+                <Route path="/leaderboard" element={<LeaderboardPage />} />
+                <Route path="/community" element={<CommunityPage />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </>
+            )}
           </Route>
         </Routes>
       </Suspense>

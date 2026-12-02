@@ -145,8 +145,13 @@ export interface PremiumContextValue {
     password: string;
     displayName: string;
     handle?: string;
+    ageConsent?: import('../../domain/permissions').AgePolicyConsentRecord | null;
   }) => Promise<void>;
-  loginAccount: (params: { email: string; password: string }) => Promise<void>;
+  loginAccount: (params: {
+    email: string;
+    password: string;
+    ageConsent?: import('../../domain/permissions').AgePolicyConsentRecord | null;
+  }) => Promise<void>;
   logoutAccount: () => Promise<void>;
   refreshDevices: () => Promise<void>;
   revokeDevice: (deviceId: string) => Promise<DeviceRevokeResponse | void>;
@@ -642,11 +647,20 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   const registerAccount = useCallback(
-    async (params: { email: string; password: string; displayName: string; handle?: string }) => {
+    async (params: {
+      email: string;
+      password: string;
+      displayName: string;
+      handle?: string;
+      ageConsent?: import('../../domain/permissions').AgePolicyConsentRecord | null;
+    }) => {
       setAuthLoading(true);
       setAuthError(null);
       try {
-        const res = await premiumService.registerAccount(params);
+        const res = await premiumService.registerAccount({
+          ...params,
+          ageConsent: params.ageConsent ?? data?.preferences.ageConsent,
+        });
         setAccount(res.user);
         setPreviewModeFreeForAll(res.previewModeFreeForAll);
         setLocalState(premiumService.getLocalState());
@@ -672,15 +686,22 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setAuthLoading(false);
       }
     },
-    [premiumService, e2eeService, pushToast, broadcastAccountChange],
+    [premiumService, e2eeService, pushToast, broadcastAccountChange, data?.preferences.ageConsent],
   );
 
   const loginAccount = useCallback(
-    async (params: { email: string; password: string }) => {
+    async (params: {
+      email: string;
+      password: string;
+      ageConsent?: import('../../domain/permissions').AgePolicyConsentRecord | null;
+    }) => {
       setAuthLoading(true);
       setAuthError(null);
       try {
-        const res = await premiumService.loginAccount(params);
+        const res = await premiumService.loginAccount({
+          ...params,
+          ageConsent: params.ageConsent ?? data?.preferences.ageConsent,
+        });
         setAccount(res.user);
         setPreviewModeFreeForAll(res.previewModeFreeForAll);
         setLocalState(premiumService.getLocalState());

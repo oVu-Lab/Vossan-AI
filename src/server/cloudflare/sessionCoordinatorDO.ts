@@ -6,6 +6,11 @@ import {
   type AIProviderType,
   type CustomDiscoveredModel,
 } from '../../domain/aiContracts';
+import {
+  AGE_POLICY_VERSION,
+  isValidAgePolicyConsent,
+  type AgePolicyConsentRecord,
+} from '../../domain/permissions';
 import type { RequiredModelCapabilities } from '../../domain/aiRouting';
 import {
   GeminiQuotaManager,
@@ -108,6 +113,7 @@ interface PersistedSessionRecord {
   redeemedTurnstileHashes: Record<string, number>;
   idempotencyCache: Record<string, IdempotencyEntry>;
   calibrationTurnCount: number;
+  ageConsent?: AgePolicyConsentRecord | null;
   revoked: boolean;
   createdAtMs: number;
   updatedAtMs: number;
@@ -167,6 +173,8 @@ export function buildDefaultAnonymousSnapshot(env: MeridianWorkerEnv): AIConfigS
       discoveredModels: [],
       configured: false,
     },
+    ageConsentValid: false,
+    requiredPolicyVersion: AGE_POLICY_VERSION,
   };
 }
 
@@ -239,6 +247,7 @@ export class SessionCoordinatorDO {
       redeemedTurnstileHashes: {},
       idempotencyCache: {},
       calibrationTurnCount: 0,
+      ageConsent: null,
       revoked: false,
       createdAtMs: nowMs,
       updatedAtMs: nowMs,
@@ -326,6 +335,8 @@ export class SessionCoordinatorDO {
         discoveredModels: record.discoveredModels,
         configured: Boolean(record.customBaseUrl && record.customModel),
       },
+      ageConsentValid: isValidAgePolicyConsent(record.ageConsent, AGE_POLICY_VERSION),
+      requiredPolicyVersion: AGE_POLICY_VERSION,
     };
   }
 
@@ -360,6 +371,7 @@ export class SessionCoordinatorDO {
       category: EndpointCategory;
       isFallbackRetry?: boolean;
       isCalibrationTurn?: boolean;
+      isAgeConsentRoute?: boolean;
       turnstilePassed?: boolean;
       degradedTurnstileMode?: boolean;
     },
@@ -416,6 +428,22 @@ export class SessionCoordinatorDO {
           securityAction: 'cooldown',
           requireTurnstile: false,
           rateLimitDecision: 'session_limited',
+        },
+      };
+    }
+
+    if (!body.isAgeConsentRoute && !isValidAgePolicyConsent(record.ageConsent, AGE_POLICY_VERSION)) {
+      return {
+        durableChanged,
+        decision: {
+          allowed: false,
+          status: 403,
+          code: 'AGE_CONFIRMATION_REQUIRED',
+          message: 'You must confirm that you are at least 18 years old under the current policy version before using AI features.',
+          trustTier,
+          securityAction,
+          requireTurnstile: false,
+          rateLimitDecision: 'allowed',
         },
       };
     }
@@ -644,6 +672,7 @@ export class SessionCoordinatorDO {
           category: EndpointCategory;
           isFallbackRetry?: boolean;
           isCalibrationTurn?: boolean;
+          isAgeConsentRoute?: boolean;
           turnstilePassed?: boolean;
           degradedTurnstileMode?: boolean;
           includeCredentials?: boolean;
@@ -804,6 +833,18 @@ export class SessionCoordinatorDO {
       // Embedded BYOK Gemini quota routes (eliminates GlobalQuotaCoordinatorDO RPCs for server-proxied BYOK!)
       if (url.pathname.startsWith('/quota/')) {
         return this.handleByokQuotaRoute(url, request, sessionHash);
+      }
+
+      if (url.pathname === '/session/age-consent' && request.method === 'POST') {
+        const body = (await request.json()) as { ageConsent?: unknown };
+        const record = await this.loadRecord(sessionHash);
+        if (record.revoked) return jsonResponse({ error: 'session_revoked' }, 403);
+        if (!isValidAgePolicyConsent(body.ageConsent, AGE_POLICY_VERSION)) {
+          return jsonResponse({ error: 'invalid_age_consent' }, 403);
+        }
+        record.ageConsent = body.ageConsent;
+        await this.persistRecord(record, true);
+        return jsonResponse({ snapshot: this.toSafeSnapshot(record), ageConsentValid: true });
       }
 
       if (url.pathname === '/session/update' && request.method === 'POST') {

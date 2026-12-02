@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
+import { createAgePolicyConsentRecord } from '../src/domain/permissions';
 import { forwardApiRequest, onRequest } from '../functions/api/[[path]]';
 import { createMeridianWorkerHandler } from '../src/server/cloudflare/worker';
 import { LocalSqliteD1Database } from '../src/server/localD1Adapter';
@@ -137,6 +138,7 @@ describe('Cloudflare Pages Frontend + Service Binding API Proxy', () => {
         email: 'pages-proxy-e2e@example.com',
         password: 'StrongPagesPassword123!',
         displayName: 'Pages Tester',
+        ageConsent: createAgePolicyConsentRecord(),
       }),
     });
     const regRes = await onRequest({ request: regReq, env: { MERIDIAN_API: serviceBinding } });

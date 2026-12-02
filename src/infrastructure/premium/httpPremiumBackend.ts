@@ -6,6 +6,7 @@ import type {
   E2eePublicKeyJwk,
   RecoveryKeyBlob,
 } from '../../domain/e2eeContracts';
+import type { AgePolicyConsentRecord } from '../../domain/permissions';
 import type {
   AccountDeletionResponse,
   AuthenticatedAccount,
@@ -146,6 +147,7 @@ export class HttpPremiumBackendAdapter implements PremiumBackendPort {
     deviceId: string;
     deviceLabel: string;
     platform: DevicePlatform;
+    ageConsent?: AgePolicyConsentRecord | null;
   }) {
     return this.requestJson<{
       user: AuthenticatedAccount;
@@ -163,6 +165,7 @@ export class HttpPremiumBackendAdapter implements PremiumBackendPort {
     deviceId: string;
     deviceLabel: string;
     platform: DevicePlatform;
+    ageConsent?: AgePolicyConsentRecord | null;
   }) {
     return this.requestJson<{
       user: AuthenticatedAccount;
@@ -171,6 +174,18 @@ export class HttpPremiumBackendAdapter implements PremiumBackendPort {
     }>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify(params),
+    });
+  }
+
+  async recordAgeConsent(ageConsent: AgePolicyConsentRecord): Promise<{
+    ok: true;
+    ageConfirmed18Plus: true;
+    agePolicyVersion: number;
+    ageConfirmedAtIso: string;
+  }> {
+    return this.requestJson('/api/auth/age-consent', {
+      method: 'POST',
+      body: JSON.stringify({ ageConsent }),
     });
   }
 

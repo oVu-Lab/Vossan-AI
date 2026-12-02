@@ -14,6 +14,7 @@ import {
 } from '../../domain/aiRouting';
 import {
   buildProviderIdentityKey,
+  createAgePolicyConsentRecord,
   getThirdPartyDisclosureCopy,
   hasValidDisclosureConsent,
   recordDisclosureConsent,
@@ -385,8 +386,41 @@ test('Express /api/ai routes enforce CSRF, HttpOnly cookies, secret isolation, a
   const { router } = createAIApiRouter();
   app.use('/api/ai', router);
 
-  const { fetchImpl: localFetch, address: addr, close: closeServer } = createInMemoryFetch(app);
+  const { fetchImpl: rawFetch, address: addr, close: closeServer } = createInMemoryFetch(app);
   const base = `http://127.0.0.1:${addr.port}`;
+  let consentedCookie = '';
+  const localFetch: typeof fetch = async (input, init) => {
+    const reqUrl = String(input);
+    const headers = new Headers(init?.headers);
+    let createdConsentCookie = '';
+    if (!consentedCookie && headers.get('X-Meridian-AI-Request') === '1' && !reqUrl.endsWith('/age-consent')) {
+      const consentRes = await rawFetch(`${base}/api/ai/age-consent`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Meridian-AI-Request': '1',
+          ...(headers.get('Cookie') ? { Cookie: headers.get('Cookie')! } : {}),
+        },
+        body: JSON.stringify({ ageConsent: createAgePolicyConsentRecord() }),
+      });
+      createdConsentCookie = consentRes.headers.get('set-cookie') ?? '';
+      consentedCookie = createdConsentCookie.split(';')[0] ?? '';
+    }
+    if (consentedCookie && !headers.get('Cookie')) {
+      headers.set('Cookie', consentedCookie);
+    }
+    const res = await rawFetch(input, { ...init, headers });
+    if (createdConsentCookie && !res.headers.has('set-cookie')) {
+      const nextHeaders = new Headers(res.headers);
+      nextHeaders.set('set-cookie', createdConsentCookie);
+      return new Response(res.body, {
+        status: res.status,
+        statusText: res.statusText,
+        headers: nextHeaders,
+      });
+    }
+    return res;
+  };
 
   try {
     // 1. CSRF rejection
@@ -523,6 +557,7 @@ test('third-party AI disclosure consent is remembered per provider and purpose, 
 
 test('transmission-boundary disclosure gate blocks missing/revoked consent before any provider network request', async () => {
   const gate = new ThirdPartyAIDisclosureGate();
+  gate.setAgeConsent(createAgePolicyConsentRecord());
   const storageMap = new Map<string, string>();
   const storage = {
     getItem: (k: string) => storageMap.get(k) ?? null,
@@ -609,6 +644,7 @@ test('transmission-boundary disclosure gate blocks missing/revoked consent befor
 
 test('server-proxy disclosure identity is provider-scoped for custom providers', async () => {
   const gate = new ThirdPartyAIDisclosureGate();
+  gate.setAgeConsent(createAgePolicyConsentRecord());
   const calls: string[] = [];
   const provider = new HttpGeminiProvider({
     fetchImpl: async (input) => {
@@ -835,8 +871,41 @@ test('Express POST /api/ai/decision enforces CSRF, validates payloads, handles D
   });
   app.use('/api/ai', router);
 
-  const { fetchImpl: localFetch, address: addr, close: closeServer } = createInMemoryFetch(app);
+  const { fetchImpl: rawFetch, address: addr, close: closeServer } = createInMemoryFetch(app);
   const base = `http://127.0.0.1:${addr.port}`;
+  let consentedCookie = '';
+  const localFetch: typeof fetch = async (input, init) => {
+    const reqUrl = String(input);
+    const headers = new Headers(init?.headers);
+    let createdConsentCookie = '';
+    if (!consentedCookie && headers.get('X-Meridian-AI-Request') === '1' && !reqUrl.endsWith('/age-consent')) {
+      const consentRes = await rawFetch(`${base}/api/ai/age-consent`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Meridian-AI-Request': '1',
+          ...(headers.get('Cookie') ? { Cookie: headers.get('Cookie')! } : {}),
+        },
+        body: JSON.stringify({ ageConsent: createAgePolicyConsentRecord() }),
+      });
+      createdConsentCookie = consentRes.headers.get('set-cookie') ?? '';
+      consentedCookie = createdConsentCookie.split(';')[0] ?? '';
+    }
+    if (consentedCookie && !headers.get('Cookie')) {
+      headers.set('Cookie', consentedCookie);
+    }
+    const res = await rawFetch(input, { ...init, headers });
+    if (createdConsentCookie && !res.headers.has('set-cookie')) {
+      const nextHeaders = new Headers(res.headers);
+      nextHeaders.set('set-cookie', createdConsentCookie);
+      return new Response(res.body, {
+        status: res.status,
+        statusText: res.statusText,
+        headers: nextHeaders,
+      });
+    }
+    return res;
+  };
 
   try {
     // Save session key
@@ -1046,8 +1115,41 @@ test('Express POST /api/ai/chat/stream forwards multi-chunk SSE events cleanly a
   });
   app.use('/api/ai', router);
 
-  const { fetchImpl: localFetch, address: addr, close: closeServer } = createInMemoryFetch(app);
+  const { fetchImpl: rawFetch, address: addr, close: closeServer } = createInMemoryFetch(app);
   const base = `http://127.0.0.1:${addr.port}`;
+  let consentedCookie = '';
+  const localFetch: typeof fetch = async (input, init) => {
+    const reqUrl = String(input);
+    const headers = new Headers(init?.headers);
+    let createdConsentCookie = '';
+    if (!consentedCookie && headers.get('X-Meridian-AI-Request') === '1' && !reqUrl.endsWith('/age-consent')) {
+      const consentRes = await rawFetch(`${base}/api/ai/age-consent`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Meridian-AI-Request': '1',
+          ...(headers.get('Cookie') ? { Cookie: headers.get('Cookie')! } : {}),
+        },
+        body: JSON.stringify({ ageConsent: createAgePolicyConsentRecord() }),
+      });
+      createdConsentCookie = consentRes.headers.get('set-cookie') ?? '';
+      consentedCookie = createdConsentCookie.split(';')[0] ?? '';
+    }
+    if (consentedCookie && !headers.get('Cookie')) {
+      headers.set('Cookie', consentedCookie);
+    }
+    const res = await rawFetch(input, { ...init, headers });
+    if (createdConsentCookie && !res.headers.has('set-cookie')) {
+      const nextHeaders = new Headers(res.headers);
+      nextHeaders.set('set-cookie', createdConsentCookie);
+      return new Response(res.body, {
+        status: res.status,
+        statusText: res.statusText,
+        headers: nextHeaders,
+      });
+    }
+    return res;
+  };
 
   try {
     // Save session key so cookie is set
@@ -1380,8 +1482,41 @@ test('POST /api/ai/chat/stream executes pre-stream Gemini connection ping and di
   });
   app.use('/api/ai', router);
 
-  const { fetchImpl: localFetch, address: addr, close: closeServer } = createInMemoryFetch(app);
+  const { fetchImpl: rawFetch, address: addr, close: closeServer } = createInMemoryFetch(app);
   const base = `http://127.0.0.1:${addr.port}`;
+  let consentedCookie = '';
+  const localFetch: typeof fetch = async (input, init) => {
+    const reqUrl = String(input);
+    const headers = new Headers(init?.headers);
+    let createdConsentCookie = '';
+    if (!consentedCookie && headers.get('X-Meridian-AI-Request') === '1' && !reqUrl.endsWith('/age-consent')) {
+      const consentRes = await rawFetch(`${base}/api/ai/age-consent`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Meridian-AI-Request': '1',
+          ...(headers.get('Cookie') ? { Cookie: headers.get('Cookie')! } : {}),
+        },
+        body: JSON.stringify({ ageConsent: createAgePolicyConsentRecord() }),
+      });
+      createdConsentCookie = consentRes.headers.get('set-cookie') ?? '';
+      consentedCookie = createdConsentCookie.split(';')[0] ?? '';
+    }
+    if (consentedCookie && !headers.get('Cookie')) {
+      headers.set('Cookie', consentedCookie);
+    }
+    const res = await rawFetch(input, { ...init, headers });
+    if (createdConsentCookie && !res.headers.has('set-cookie')) {
+      const nextHeaders = new Headers(res.headers);
+      nextHeaders.set('set-cookie', createdConsentCookie);
+      return new Response(res.body, {
+        status: res.status,
+        statusText: res.statusText,
+        headers: nextHeaders,
+      });
+    }
+    return res;
+  };
 
   try {
     const cfgRes = await localFetch(`${base}/api/ai/config`, {
@@ -1721,8 +1856,41 @@ test('Express /api/ai/config and /api/ai/test accept AQ and AIza keys, reject ma
   });
   app.use('/api/ai', router);
 
-  const { fetchImpl: localFetch, address: addr, close: closeServer } = createInMemoryFetch(app);
+  const { fetchImpl: rawFetch, address: addr, close: closeServer } = createInMemoryFetch(app);
   const base = `http://127.0.0.1:${addr.port}`;
+  let consentedCookie = '';
+  const localFetch: typeof fetch = async (input, init) => {
+    const reqUrl = String(input);
+    const headers = new Headers(init?.headers);
+    let createdConsentCookie = '';
+    if (!consentedCookie && headers.get('X-Meridian-AI-Request') === '1' && !reqUrl.endsWith('/age-consent')) {
+      const consentRes = await rawFetch(`${base}/api/ai/age-consent`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Meridian-AI-Request': '1',
+          ...(headers.get('Cookie') ? { Cookie: headers.get('Cookie')! } : {}),
+        },
+        body: JSON.stringify({ ageConsent: createAgePolicyConsentRecord() }),
+      });
+      createdConsentCookie = consentRes.headers.get('set-cookie') ?? '';
+      consentedCookie = createdConsentCookie.split(';')[0] ?? '';
+    }
+    if (consentedCookie && !headers.get('Cookie')) {
+      headers.set('Cookie', consentedCookie);
+    }
+    const res = await rawFetch(input, { ...init, headers });
+    if (createdConsentCookie && !res.headers.has('set-cookie')) {
+      const nextHeaders = new Headers(res.headers);
+      nextHeaders.set('set-cookie', createdConsentCookie);
+      return new Response(res.body, {
+        status: res.status,
+        statusText: res.statusText,
+        headers: nextHeaders,
+      });
+    }
+    return res;
+  };
 
   try {
     // 1. Empty / whitespace / malformed keys rejected with 400 INVALID_INPUT before contacting provider

@@ -28,6 +28,11 @@ import {
 } from '../components/CalibrationConversationView';
 import type { CalibrationProcessingIntent } from '../components/calibrationProcessingState';
 import { CalibrationReviewView } from '../components/CalibrationReviewView';
+import { AgeConfirmationCheckbox, AgeConfirmationGate } from '../components/AgeConfirmationGate';
+import {
+  createAgePolicyConsentRecord,
+  isValidAgePolicyConsent,
+} from '../../domain/permissions';
 import { CalibrationWorkspaceAnimation } from '../components/CalibrationWorkspaceAnimation';
 import { useApp } from '../context/AppContext';
 import { AmbientCommandBackdrop, ChamferPanel, SegmentedGauge } from '../design-system/hud';
@@ -39,8 +44,30 @@ import { MeridianMark } from '../layout/AppShell';
 /* Screen 1: Welcome Page                                                     */
 /* -------------------------------------------------------------------------- */
 export const WelcomePage: React.FC = () => {
-  const { data, updateProfile } = useApp();
+  const { data, updateProfile, updatePreferences } = useApp();
   const navigate = useNavigate();
+
+  const existingAgeValid = isValidAgePolicyConsent(data?.preferences.ageConsent);
+  const [ageConfirmed, setAgeConfirmed] = useState(existingAgeValid);
+  const [ageError, setAgeError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (existingAgeValid) {
+      setAgeConfirmed(true);
+    }
+  }, [existingAgeValid]);
+
+  const ensureAgeConfirmed = async (): Promise<boolean> => {
+    if (!ageConfirmed) {
+      setAgeError('You must confirm that you are at least 18 years old before proceeding.');
+      return false;
+    }
+    setAgeError(null);
+    if (!isValidAgePolicyConsent(data?.preferences.ageConsent)) {
+      await updatePreferences({ ageConsent: createAgePolicyConsentRecord() });
+    }
+    return true;
+  };
 
   const hasInProgressCalibration = Boolean(
     data?.calibrationSession &&
@@ -48,7 +75,13 @@ export const WelcomePage: React.FC = () => {
       (data.calibrationSession.messages.length > 0 || data.calibrationSession.stage !== 'intro'),
   );
 
+  const handleStartCalibration = async () => {
+    if (!(await ensureAgeConfirmed())) return;
+    navigate('/onboarding');
+  };
+
   const handleSkipToDashboard = async () => {
+    if (!(await ensureAgeConfirmed())) return;
     await updateProfile({ onboardingCompleted: true });
     navigate('/');
   };
@@ -69,7 +102,7 @@ export const WelcomePage: React.FC = () => {
           >
             About
           </Link>
-          <Button size="sm" onClick={() => navigate('/onboarding')}>
+          <Button size="sm" onClick={() => void handleStartCalibration()} disabled={!ageConfirmed}>
             {hasInProgressCalibration ? 'Resume Calibration' : 'Begin Setup'}
           </Button>
         </div>
@@ -90,13 +123,35 @@ export const WelcomePage: React.FC = () => {
             {APP_CONFIG.name} pairs a personal AI Coach with date-aware habits, structured daily planning,
             goals, focus tools, and honest analytics — calibrated around your real schedule and stored privately on your device.
           </p>
+          <div className="pt-1 max-w-xl">
+            <AgeConfirmationCheckbox
+              checked={ageConfirmed}
+              onChange={(next) => {
+                setAgeConfirmed(next);
+                if (next) setAgeError(null);
+              }}
+              error={ageError}
+              testId="welcome-age-checkbox"
+            />
+          </div>
           <div className="flex flex-wrap items-center gap-3 pt-2">
-            <Button size="lg" onClick={() => navigate('/onboarding')}>
+            <Button
+              size="lg"
+              onClick={() => void handleStartCalibration()}
+              disabled={!ageConfirmed}
+              data-testid="welcome-start-calibration"
+            >
               <Sparkles className="w-4 h-4" />
               {hasInProgressCalibration ? 'Resume Personal Calibration' : 'Start Personal Calibration'}
               <ArrowRight className="w-4 h-4" />
             </Button>
-            <Button variant="secondary" size="lg" onClick={handleSkipToDashboard}>
+            <Button
+              variant="secondary"
+              size="lg"
+              onClick={() => void handleSkipToDashboard()}
+              disabled={!ageConfirmed}
+              data-testid="welcome-skip-dashboard"
+            >
               {data?.profile.onboardingCompleted ? 'Return to Dashboard' : 'Enter Dashboard Directly'}
             </Button>
           </div>
@@ -956,6 +1011,12 @@ export const OnboardingPage: React.FC = () => {
       setCreatingWorkspace(false);
     }
   };
+
+  if (data && !isValidAgePolicyConsent(data.preferences.ageConsent)) {
+    const existingVersion =
+      (data.preferences.ageConsent as { policyVersion?: number } | null | undefined)?.policyVersion ?? null;
+    return <AgeConfirmationGate existingPolicyVersion={existingVersion} />;
+  }
 
   const isWideStage =
     session.stage === 'connect_ai' || session.stage === 'conversation' || session.stage === 'review';
