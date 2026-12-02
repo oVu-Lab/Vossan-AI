@@ -114,6 +114,8 @@ export const LEGAL_ACCEPTANCE_TYPES: readonly AcceptanceType[] = [
 export const DEFAULT_OPTIONAL_ANALYTICS_NOTE =
   'No optional third-party analytics SDK is currently integrated in Vossan.';
 
+export const OFFICIAL_CONTACT_EMAIL = 'vossan.contact@gmail.com';
+
 const CURRENT_POLICY_VERSION = '2.0.0';
 const CURRENT_MATERIAL_REVISION = 2;
 const CURRENT_PUBLICATION_STATUS: PolicyPublicationStatus = 'pending_operator_approval';
@@ -135,7 +137,6 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
     pendingOperatorItems: [
       'Legal entity name of the operator',
       'Registered business or mailing address',
-      'Privacy contact email address',
       'Final effective date upon launch approval',
       'Data protection officer or regional representative designation',
     ],
@@ -151,38 +152,41 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
       {
         heading: 'Local-First Default Storage',
         paragraphs: [
-          'Vossan runs as a Local-First application by default. Your profile, preferences, goals, habits, tasks, calendar events, focus sessions, workouts, meals, reflections, and local AI conversation history are stored inside your browser in IndexedDB under the MeridianLocalDB database.',
-          'In Free Local-First mode, Vossan does not automatically upload your workspace records to Vossan servers.',
+          'Vossan runs as a local-first application by default. Your profile, preferences, goals, habits, tasks, calendar events, focus sessions, workouts, meals, reflections, and local AI conversation history are stored on your device inside your browser’s IndexedDB under the MeridianLocalDB database.',
+          'In the Free Plan (local-first mode), Vossan does not require an account and does not perform background cloud synchronization of your workspace records.',
         ],
       },
       {
-        heading: 'Optional Bring-Your-Own-Key (BYOK) AI Features and Provider Eligibility',
+        heading: 'AI Request Modes: Direct BYOK vs. Optional Server Proxy',
         paragraphs: [
-          'AI coaching and calibration features are optional and evaluated independently from platform eligibility. Each external AI provider sets its own minimum age, regional availability, and client-application terms.',
+          'Vossan is an independent AI-powered interface and productivity tool — not an AI model provider, and not Google, Gemini, or an official partner of any AI provider. External AI requests happen only when platform eligibility, independent provider eligibility, and separate third-party transmission disclosure consent are all satisfied.',
         ],
         bullets: [
-          'Google Gemini API imposes adult-only (18+) and API client restrictions under Google’s Gemini API Additional Terms; Vossan does not verify Google account age and restricts Gemini integration where client-level terms cannot be satisfied.',
-          'User-configured custom OpenAI-compatible HTTPS endpoints require reviewing that provider’s official terms and submitting a local eligibility declaration before connecting; Vossan does not independently verify custom provider declarations.',
-          'Before sending workspace data to any eligible third-party AI provider, Vossan also requires separate explicit transmission disclosure approval.',
+          'Direct browser-to-provider mode (BYOK): When you connect a supported provider directly from your browser, prompts, enabled workspace context, images, and your provider API key are sent directly from your browser to your chosen provider endpoint. Vossan does not control that provider’s privacy practices, retention, or billing.',
+          'Optional server-proxy mode: Where the server-proxy transport is explicitly used, requests pass through Vossan’s server/Worker before calling the upstream provider. In that mode, the server maintains temporary per-session encrypted credential storage (AES-256-GCM in SessionCoordinatorDO or server memory), a 10-minute idempotency cache to prevent duplicate generation retries, an essential HttpOnly session cookie (meridian_ai_sid), and automatic 24-hour session expiration and cleanup.',
+          'Google Gemini API imposes adult-only (18+) and API Client restrictions under Google’s Gemini API Additional Terms; Vossan does not verify Google account age and restricts Gemini integration while client-level compatibility remains unresolved.',
+          'Custom OpenAI-compatible HTTPS endpoints are evaluated independently and require reviewing that provider’s official terms and submitting a local eligibility declaration before connecting; Vossan does not independently verify custom provider declarations.',
         ],
       },
       {
-        heading: 'Optional Premium Cloud Account and End-to-End Encrypted Sync',
+        heading: 'Optional Cloud Sync and Sensitive Data Protection',
         paragraphs: [
-          'If you explicitly enable Premium Mode and register or sign in to a cloud account, Vossan processes your account credentials, device registration metadata, and synced workspace entities through Cloudflare Workers, Cloudflare D1, and Cloudflare Durable Objects.',
-          'Sensitive synced categories such as personal reflections and AI coach conversations use client-side AES-256-GCM end-to-end encryption before upload when sensitive sync is enabled.',
+          'IndexedDB remains the primary local store on your device. Where optional cloud accounts and multi-device sync are explicitly enabled, Vossan processes account credentials, device metadata, and selected workspace entities through Cloudflare Workers, Cloudflare D1, and Cloudflare Durable Objects.',
+          'Sensitive categories — specifically personal reflections and AI conversation history — are excluded from sync by default and require separate explicit opt-in plus client-side AES-256-GCM end-to-end encryption before upload.',
         ],
       },
       {
-        heading: 'Analytics and Advertising Status',
+        heading: 'External Web Services, Analytics, and Advertising Status',
         paragraphs: [
-          'Vossan does not integrate any third-party analytics SDK. Global advertising is disabled in this build, so no advertising scripts are loaded and no advertising cookies are set.',
+          'Loading the application in a browser involves standard network requests to hosting and asset services such as Cloudflare infrastructure (and Turnstile where server auth protection applies) and Google Fonts for typography. Vossan does not claim that zero network requests leave your device.',
+          'Vossan does not integrate any third-party analytics SDK. Advertising is disabled in this build, so no advertising scripts are loaded and no advertising cookies are set.',
         ],
       },
       {
-        heading: 'Your Data Controls',
+        heading: 'Your Data Controls and Privacy Contact',
         paragraphs: [
-          'You can export your local workspace data or clear local browser storage at any time from the Data Management view. If you created an optional Premium cloud account, you can export your cloud account records or permanently delete your cloud account from the Profile and Account settings.',
+          'You can export your local workspace as JSON or clear local browser storage at any time from Data Management. If you created an optional cloud account, you can export cloud account records or permanently delete your cloud account from Profile settings.',
+          `For privacy questions, data-handling inquiries, or rights requests, contact Vossan at ${OFFICIAL_CONTACT_EMAIL}.`,
         ],
       },
     ],
@@ -199,11 +203,10 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
     effectiveDate: null,
     requiresAffirmativeAcceptance: true,
     summary:
-      'Sets the rules for using Vossan in Free Local-First mode and optional Premium preview features, clarifies AI coaching limitations, and outlines BYOK responsibilities.',
+      'Sets the rules for using Vossan as an independent AI-powered interface and local-first productivity workspace, clarifies AI provider separation, and explains current plan and billing status.',
     pendingOperatorItems: [
       'Legal entity name of the operator',
       'Registered business or mailing address',
-      'Support contact email address',
       'Governing law and dispute venue',
       'Counsel-approved limitation of liability and warranty terms',
       'Final effective date upon launch approval',
@@ -217,10 +220,10 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
         ],
       },
       {
-        heading: 'Scope of Service',
+        heading: 'Independent Product Identity and Scope of Service',
         paragraphs: [
-          'Vossan provides personal productivity, habit tracking, goal planning, reflection, and optional AI coaching tools. The core workspace operates locally in your browser in Free Local-First mode.',
-          'Optional Premium preview features, including cloud accounts, multi-device sync, leaderboards, and community posts, are available only if you explicitly enable Premium Mode and create an account.',
+          'Vossan is an independent AI-powered interface and local-first productivity workspace for organizing workflows, habits, goals, planning, and structured reflection. Vossan is not an AI model provider and is not Google, Gemini, or an official partner of any AI provider.',
+          'Core local workflows operate on your device in the Free Plan without requiring an account. Optional cloud features remain separate and off by default unless explicitly enabled where supported.',
         ],
       },
       {
@@ -237,20 +240,22 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
       {
         heading: 'AI Output Disclaimer',
         paragraphs: [
-          'AI-generated coaching replies, plans, reflections, and suggestions are provided strictly for general informational and personal productivity coaching purposes. They are not medical, mental health, financial, tax, or legal advice.',
+          'AI-generated coaching replies, critiques, plans, reflections, and suggestions are provided strictly for general informational and personal productivity purposes. They are not medical, mental health, financial, tax, or legal advice.',
           'AI outputs may be incomplete or inaccurate. You are solely responsible for reviewing and confirming any action before applying it to your workspace or making real-world decisions.',
         ],
       },
       {
-        heading: 'Bring-Your-Own-Key (BYOK) AI Responsibility',
+        heading: 'Provider Accounts, API Keys, and Separate Charges',
         paragraphs: [
-          'When you supply your own API key for Google Gemini or a custom OpenAI-compatible HTTPS endpoint, you are responsible for safeguarding your credentials, complying with your chosen AI provider’s terms, and managing any usage charges billed by that provider.',
+          'When you connect your own API key for a supported AI provider or custom OpenAI-compatible HTTPS endpoint, you retain control of your provider account and credentials. You are responsible for complying with your chosen provider’s terms and for any usage charges billed directly by that provider.',
+          'Provider usage charges are completely separate from any Vossan subscription. Any future Vossan paid plan pays only for Vossan’s own features and online services — never for reselling your API key or including third-party AI model usage.',
         ],
       },
       {
-        heading: 'Billing and Subscription Status',
+        heading: 'Plans, Billing Status, and Purchases by Minors',
         paragraphs: [
-          'No paid billing, checkout flow, or paid subscription processor is currently active in Vossan. Optional Premium features are offered in preview mode without active payment collection.',
+          'Paid subscriptions, pricing schedules, and payment processing are not currently active in Vossan. When paid plans are introduced in the future, minors in applicable jurisdictions must have a parent or legal guardian handle purchases and subscription agreements.',
+          `For general questions, support, or terms inquiries, contact Vossan at ${OFFICIAL_CONTACT_EMAIL}.`,
         ],
       },
     ],
@@ -314,7 +319,6 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
     summary:
       'Provides a factual inventory of browser storage mechanisms, caches, and HttpOnly session cookies used by Vossan.',
     pendingOperatorItems: [
-      'Privacy contact email address for storage inquiries',
       'Final effective date upon launch approval',
     ],
     sections: [
@@ -351,8 +355,14 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
           'Vossan does not set any advertising or analytics cookies while advertising is disabled. Strictly necessary HttpOnly cookies are issued only when you opt into server-backed features:',
         ],
         bullets: [
-          'meridian_auth_sid — HttpOnly session cookie issued only when you register or sign in to an optional Premium cloud account.',
+          'meridian_auth_sid — HttpOnly session cookie issued only when you register or sign in to an optional cloud account.',
           'meridian_ai_sid — HttpOnly session cookie issued only when using the explicit server AI proxy transport.',
+        ],
+      },
+      {
+        heading: 'Storage Inquiries',
+        paragraphs: [
+          `If you have questions about browser storage or session cookies used by Vossan, email ${OFFICIAL_CONTACT_EMAIL}.`,
         ],
       },
     ],
@@ -463,6 +473,12 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
           'Security and lifecycle audit logs use a 90-day retention window for cleanup.',
           'Anonymized deleted-account tombstones use a 365-day retention window for cleanup.',
           'Cloudflare D1 point-in-time recovery backups are governed by Cloudflare platform recovery windows rather than application-level purge controls.',
+        ],
+      },
+      {
+        heading: 'Deletion and Retention Inquiries',
+        paragraphs: [
+          `For questions about local data deletion, optional cloud account deletion, or retention windows, contact ${OFFICIAL_CONTACT_EMAIL}.`,
         ],
       },
     ],
@@ -618,6 +634,8 @@ const PUBLIC_EXEMPT_EXACT_ROUTES = new Set<string>([
   '/legal',
   '/privacy',
   '/about',
+  '/contact',
+  '/pricing',
   '/data',
   '/welcome',
   '/onboarding',

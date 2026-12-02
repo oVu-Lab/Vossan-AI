@@ -7,6 +7,7 @@ import {
   getLegalPolicyBySlug,
   isPublicPolicyOrExemptRoute,
   LEGAL_POLICY_CATALOG,
+  OFFICIAL_CONTACT_EMAIL,
   recordPolicyAcceptance,
   validateTermsAcceptanceProof,
   type LegalPolicyDefinition,
@@ -182,6 +183,8 @@ describe('legalConsent — public policy catalog integrity & route exemptions', 
       '/legal/data-retention',
       '/privacy',
       '/about',
+      '/contact',
+      '/pricing',
       '/data',
       '/welcome',
       '/onboarding',
@@ -190,6 +193,12 @@ describe('legalConsent — public policy catalog integrity & route exemptions', 
     for (const route of exemptRoutes) {
       assert.equal(isPublicPolicyOrExemptRoute(route), true, `Expected ${route} to be public/exempt`);
     }
+
+    assert.equal(OFFICIAL_CONTACT_EMAIL, 'vossan.contact@gmail.com');
+    const privacyText = getLegalPolicyById('privacy')!.sections.flatMap((s) => s.paragraphs).join(' ');
+    const termsText = getLegalPolicyById('terms')!.sections.flatMap((s) => s.paragraphs).join(' ');
+    assert.ok(privacyText.includes(OFFICIAL_CONTACT_EMAIL));
+    assert.ok(termsText.includes(OFFICIAL_CONTACT_EMAIL));
 
     const gatedRoutes = ['/', '/coach', '/habits', '/settings'];
     for (const route of gatedRoutes) {

@@ -9,6 +9,7 @@ import {
   createPlatformEligibilityDeclaration,
   evaluateCombinedEligibility,
   evaluateLegacyAgeConsentMigration,
+  evaluatePaidPlanMinorGuidance,
   evaluatePlatformEligibility,
   evaluateProviderEligibility,
   getAgeBandOptionsForJurisdiction,
@@ -189,6 +190,26 @@ describe('Platform Eligibility Engine (L0 Domain)', () => {
     assert.ok(deBands.includes('18_plus'));
     const frBands = getAgeBandOptionsForJurisdiction('FR').map((o) => o.band);
     assert.ok(frBands.includes('15_to_17'));
+  });
+
+  it('flags parent/legal guardian requirement for future paid plan purchases when user is under 18 or undeclared', () => {
+    const undeclared = evaluatePaidPlanMinorGuidance(null);
+    assert.equal(undeclared.isMinorOrUnknown, true);
+    assert.equal(undeclared.requiresGuardianForPurchases, true);
+    assert.match(undeclared.notice, /parent or legal guardian/i);
+
+    const minor = evaluatePaidPlanMinorGuidance(
+      createPlatformEligibilityDeclaration({ jurisdictionCode: 'DE', ageBand: '16_to_17' }),
+    );
+    assert.equal(minor.isMinorOrUnknown, true);
+    assert.equal(minor.requiresGuardianForPurchases, true);
+    assert.match(minor.notice, /under 18/i);
+
+    const adult = evaluatePaidPlanMinorGuidance(
+      createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
+    );
+    assert.equal(adult.isMinorOrUnknown, false);
+    assert.equal(adult.requiresGuardianForPurchases, false);
   });
 });
 

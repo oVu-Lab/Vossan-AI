@@ -4,19 +4,19 @@
 
 **Effective date:** `[EFFECTIVE DATE]`  
 **Provider:** `[LEGAL ENTITY NAME]`, `[REGISTERED ADDRESS]`  
-**Contact:** `[SUPPORT EMAIL]`
+**Contact:** `vossan.contact@gmail.com`
 
 ## 1. Service scope and regional eligibility
 
-Vossan AI is a local-first personal planning and AI-assisted coaching application. Features may include local workspace tools, optional cloud sync, leaderboard, community, and optional third-party AI provider integrations. The service is provided on an as-available basis; uptime, availability, and data durability commitments are not made unless a separate written agreement says otherwise.
+Vossan AI is an independent AI-powered interface and local-first productivity workspace. Vossan AI is not an AI model provider and is not Google, Gemini, or an official partner of any AI provider. Features may include local workspace tools, optional cloud sync, leaderboard, community, and optional third-party AI provider integrations using user-provided credentials or supported server configurations. The service is provided on an as-available basis; uptime, availability, and data durability commitments are not made unless a separate written agreement says otherwise.
 
 Platform eligibility depends on your self-declared country/region, your age eligibility band, and the features you choose to use. Vossan AI does not collect full dates of birth by default and does not silently infer your legal jurisdiction from your IP address. Where your declared jurisdiction requires verified parent or guardian consent (which Vossan AI does not currently offer), where heightened youth safeguards apply, or where your jurisdiction is not yet mapped, cloud accounts, cloud sync, community, leaderboards, and external AI features are restricted while purely local browser storage remains available on your device. See [Eligibility & Provider Policy](./ELIGIBILITY_AND_PROVIDER_POLICY.md) and the [Privacy Policy](./PRIVACY_POLICY_DRAFT.md).
 
-## 2. Product tiers
+## 2. Plans
 
-- **Free Local-First:** local browser storage; no account required.
-- **Free Premium:** optional account and cloud features; live advertising is currently disabled.
-- **Paid Premium:** planned future tier; no payment provider, checkout, refund, or cancellation flow is implemented in the current source. No paid terms should be published until those flows and policies exist.
+- **Free Plan (Local-First):** local browser storage (`IndexedDB`); no account required; zero background cloud sync.
+- **Optional Cloud Preview (source implementation):** optional account and cloud features; live advertising is currently disabled.
+- **Premium Plan (future paid subscription):** planned future paid plan covering Vossan’s own features and optional online services (never reselling user API keys or third-party AI usage); no payment provider, pricing schedule, checkout, refund, or cancellation flow is implemented in the current source. No paid terms should be published until those flows and policies exist.
 
 ## 3. User responsibilities
 
@@ -48,7 +48,7 @@ TO THE MAXIMUM EXTENT PERMITTED BY LAW, THE SERVICE IS PROVIDED “AS IS” AND 
 
 ## 10. Paid subscriptions (future)
 
-No paid subscription terms are currently operative. Before launch, the following must be defined and legally reviewed: price, billing period, renewal, cancellation, refunds, taxes, chargebacks, entitlement timing, and consumer withdrawal rights.
+No paid subscription terms are currently operative. Any future Vossan subscription pays solely for Vossan’s own features and online services; third-party AI provider usage charges remain separate and billed by the user’s chosen provider. Before launch, the following must be defined and legally reviewed: price, billing period, renewal, cancellation, refunds, taxes, chargebacks, entitlement timing, minor purchase/guardian contract rules, and consumer withdrawal rights.
 
 ## 11. Governing law and disputes
 
@@ -56,4 +56,4 @@ Governing law: `[GOVERNING LAW]`. Venue and dispute-resolution terms require leg
 
 ## 12. Changes and contact
 
-Terms may be updated with a new effective date. Contact: `[SUPPORT EMAIL]`.
+Terms may be updated with a new effective date. Contact: `vossan.contact@gmail.com`.

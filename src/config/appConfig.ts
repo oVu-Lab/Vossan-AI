@@ -3,7 +3,8 @@ import { GEMINI_MODEL_POOL } from './aiGovernanceConfig';
 export const APP_CONFIG = {
   name: 'Vossan AI',
   shortName: 'Vossan',
-  tagline: 'A unified Personal Operating System for growth, planning, and execution.',
+  tagline: 'An independent AI-powered interface and local-first productivity workspace.',
+  contactEmail: 'vossan.contact@gmail.com',
   version: '1.0.0',
   dbName: 'MeridianLocalDB',
   dbVersion: 5,

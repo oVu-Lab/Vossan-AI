@@ -8,8 +8,8 @@ import {
   Download,
   FileText,
   Globe,
-  Info,
   Lock,
+  Mail,
   Moon,
   Palette,
   Shield,
@@ -22,6 +22,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { APP_CONFIG } from '../../config/appConfig';
+import { OFFICIAL_CONTACT_EMAIL } from '../../domain/legalConsent';
 import { ACHIEVEMENT_CATALOG, getUnlockedPalettes } from '../../domain/gamification';
 import {
   PLATFORM_ELIGIBILITY_POLICY_VERSION,
@@ -942,123 +943,9 @@ export const DataManagementPage: React.FC = () => {
 };
 
 /* -------------------------------------------------------------------------- */
-/* Screen 29: About Vossan AI                                                 */
+/* Screen 29: About Vossan AI (re-exported from standalone PublicPages)       */
 /* -------------------------------------------------------------------------- */
-export const AboutPage: React.FC = () => {
-  const { services } = useApp();
-  const capabilities = useMemo(() => {
-    const raw = services.platform.getCapabilities();
-    return [
-      {
-        id: 'storage',
-        label: 'Offline IndexedDB Storage',
-        status: raw.offlineStorageAvailable ? 'supported' : 'unavailable',
-        note: 'All habits, goals, tasks, workouts, meals, and reflections persist locally on-device.',
-      },
-      {
-        id: 'pwa',
-        label: 'Installable PWA',
-        status: raw.isInstalledPwa ? 'installed' : raw.pwaInstallSupported ? 'supported' : 'partial',
-        note: `Current runtime: ${raw.platform}. Installable on Chromium desktop/Android and iOS Safari.`,
-      },
-      {
-        id: 'audio',
-        label: 'Ambient Focus & Breathing Audio',
-        status: raw.webAudioAvailable ? 'supported' : 'unavailable',
-        note: 'Synthesized locally via the Web Audio API with zero external audio streaming.',
-      },
-      {
-        id: 'camera',
-        label: 'Local Camera Mirror',
-        status: raw.cameraAvailable ? 'supported' : 'unavailable',
-        note: 'Optional on-device posture mirror. Never uploads video frames; manual checklist always works.',
-      },
-      {
-        id: 'notifications',
-        label: 'Browser Reminders',
-        status: raw.notificationsAvailable ? 'partial' : 'unavailable',
-        note: `Permission: ${raw.notificationPermission}. Works while open; background push requires a native app.`,
-      },
-      {
-        id: 'blocker',
-        label: 'OS-Level App / Site Blocking',
-        status: raw.nativeAppBlockingAvailable ? 'supported' : 'web-limited',
-        note: 'Browsers cannot enforce system-wide app blocking; Vossan AI uses distraction logs and focus routines instead.',
-      },
-    ];
-  }, [services]);
-
-  return (
-    <div className="space-y-5">
-      <PageHeader
-        kicker="About"
-        title={APP_CONFIG.name}
-        subtitle={`${APP_CONFIG.tagline} — A free-to-use, local-first personal growth operating system designed for clarity and long-term consistency.`}
-      />
-
-      <ChamferPanel chamfer="lg" accentTop className="p-6 space-y-3.5">
-        <div className="flex items-center gap-2 text-[var(--accent-primary)]">
-          <Info className="w-5 h-5" />
-          <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
-            Product Philosophy
-          </h2>
-        </div>
-        <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-          Vossan AI brings daily planning, habit streaks, long-horizon goals, focus sessions, sustainable movement, mindful nutrition, communication rehearsal, and guided breathing into one cohesive workspace.
-        </p>
-        <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-          Every feature is free to use without paywalls, dark patterns, manipulative notifications, or judgmental body/appearance scoring.
-        </p>
-        <div className="pt-2 flex flex-wrap gap-3">
-          <Link to="/privacy">
-            <Button variant="secondary" size="sm">
-              <Shield className="w-4 h-4" />
-              Privacy Architecture
-            </Button>
-          </Link>
-          <Link to="/ai-setup">
-            <Button variant="secondary" size="sm">
-              <Sliders className="w-4 h-4" />
-              AI Setup
-            </Button>
-          </Link>
-        </div>
-      </ChamferPanel>
-
-      {/* Honest Platform Capability Disclosure */}
-      <ChamferPanel chamfer="lg" className="p-6">
-        <SectionHeader
-          title="Honest Browser & PWA Capabilities"
-          subtitle="What works natively on the web vs. what requires an OS-level native app"
-        />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {capabilities.map((cap) => (
-            <div
-              key={cap.id}
-              className="p-4 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)]"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-[var(--ink-primary)]">{cap.label}</p>
-                <span
-                  className={`text-[11px] font-mono uppercase tracking-[0.08em] ${
-                    cap.status === 'supported' || cap.status === 'installed'
-                      ? 'text-[var(--state-success)]'
-                      : cap.status === 'partial'
-                      ? 'text-[var(--state-warning)]'
-                      : 'text-[var(--ink-muted)]'
-                  }`}
-                >
-                  {cap.status}
-                </span>
-              </div>
-              <p className="text-xs text-[var(--ink-secondary)] mt-1.5 leading-relaxed">{cap.note}</p>
-            </div>
-          ))}
-        </div>
-      </ChamferPanel>
-    </div>
-  );
-};
+export { AboutPage } from './PublicPages';
 
 /* -------------------------------------------------------------------------- */
 /* Screen 30: Privacy Information                                             */
@@ -1066,12 +953,13 @@ export const AboutPage: React.FC = () => {
 export const PrivacyPage: React.FC = () => {
   const { data, updatePreferences, pushToast } = useApp();
   const { localState, setAdConsentGranted } = usePremium();
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-5" data-testid="privacy-page">
       <PageHeader
         kicker="Transparency & Control"
-        title="Privacy Information"
-        subtitle="Clear, plain-language explanation of where your data lives and when AI requests leave your device."
+        title="Privacy & Data Flows"
+        subtitle="An accurate, plain-language map of what stays on your device, what passes through servers or third-party services, and how you control your data."
       />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1079,11 +967,17 @@ export const PrivacyPage: React.FC = () => {
           <div className="flex items-center gap-2 text-[var(--accent-primary)]">
             <Database className="w-5 h-5 shrink-0" />
             <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
-              1. Local-First IndexedDB Storage
+              1. Local-First Storage (IndexedDB)
             </h2>
           </div>
           <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-            Your habits, goals, tasks, reflections, workouts, meals, focus logs, and achievements are stored locally in your browser&apos;s IndexedDB database. Vossan AI does not require an account and never uploads your full database to a remote server.
+            Your workspace — habits, goals, tasks, reflections, workouts, meals, focus sessions, and local AI
+            conversation history — is stored on your device in your browser&apos;s IndexedDB database (
+            <code className="font-mono text-xs text-[var(--ink-primary)]">{APP_CONFIG.dbName}</code>).
+          </p>
+          <p className="text-xs text-[var(--ink-muted)] leading-relaxed">
+            In the Free Plan, Vossan requires no account and performs zero background cloud synchronization of your
+            workspace records.
           </p>
         </ChamferPanel>
 
@@ -1091,14 +985,30 @@ export const PrivacyPage: React.FC = () => {
           <div className="flex items-center gap-2 text-[var(--accent-primary)]">
             <Sliders className="w-5 h-5 shrink-0" />
             <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
-              2. AI Provider &amp; Request Privacy
+              2. AI Request Modes: Direct BYOK vs. Server Proxy
             </h2>
           </div>
           <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-            For Free local-first users, AI requests go directly from your browser to your selected, eligible AI provider (such as an OpenAI-compatible HTTPS endpoint you configure) using your own API key stored locally on this device — bypassing Vossan AI servers completely. Browser-local key storage is accessible to this browser environment and is not equivalent to a server-side secret vault. For AI Coach conversations, only the relevant message context you enable is sent to your provider.
+            Vossan is an independent interface — not an AI model provider. When you enable AI features:
           </p>
+          <ul className="list-disc pl-5 space-y-1.5 text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
+            <li>
+              <strong className="text-[var(--ink-primary)]">Direct browser-to-provider (BYOK):</strong> Prompts,
+              enabled context categories, uploaded images, and your provider API key go directly from your browser to
+              your chosen provider endpoint. Browser-local key storage is accessible to this browser environment and is
+              not a server-side secret vault.
+            </li>
+            <li>
+              <strong className="text-[var(--ink-primary)]">Optional server-proxy mode:</strong> Where server proxy
+              routing is explicitly used, requests pass through Vossan&apos;s server/Worker before reaching the
+              provider. That path uses temporary per-session AES-256-GCM encrypted credential storage
+              (SessionCoordinatorDO or server memory), a 10-minute idempotency cache, an essential HttpOnly cookie (
+              <code className="font-mono text-xs">meridian_ai_sid</code>), and automatic 24-hour session expiration and
+              cleanup.
+            </li>
+          </ul>
           <p className="text-xs text-[var(--ink-muted)] pt-1">
-            Before your first AI Coach send or image upload to any provider, Vossan AI asks for explicit confirmation.{' '}
+            Before sending data to any eligible AI provider, Vossan requires explicit third-party disclosure approval.{' '}
             <Link to="/ai-setup" className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">
               Manage AI Setup
             </Link>
@@ -1107,13 +1017,21 @@ export const PrivacyPage: React.FC = () => {
 
         <ChamferPanel chamfer="md" className="p-6 space-y-2.5">
           <div className="flex items-center gap-2 text-[var(--accent-primary)]">
-            <Shield className="w-5 h-5 shrink-0" />
+            <Globe className="w-5 h-5 shrink-0" />
             <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
-              3. Camera &amp; Media Privacy
+              3. External Services &amp; On-Device Media
             </h2>
           </div>
           <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-            The Posture &amp; Ergonomics mirror processes video strictly on-device in your browser and never uploads camera frames. Photos uploaded to Food Scanner or Style Feedback are compressed client-side and sent only when you press Analyze.
+            Vossan does not claim that zero network traffic leaves your device. Loading the web app involves standard
+            browser requests to hosting and asset providers — including Cloudflare infrastructure (and Turnstile where
+            server protection applies) and Google Fonts for typography. External AI providers process requests under
+            their own privacy policies and terms, which Vossan does not control.
+          </p>
+          <p className="text-xs text-[var(--ink-muted)] leading-relaxed">
+            The Posture &amp; Ergonomics camera mirror runs strictly on-device and never uploads video frames. Photos
+            for Food Scanner or Style Feedback are sent only when you press Analyze. No third-party analytics SDK or
+            live ad scripts are loaded in this build.
           </p>
         </ChamferPanel>
 
@@ -1121,16 +1039,24 @@ export const PrivacyPage: React.FC = () => {
           <div className="flex items-center gap-2 text-[var(--accent-primary)]">
             <Lock className="w-5 h-5 shrink-0" />
             <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
-              4. Zero Trackers &amp; Full Portability
+              4. Optional Cloud Sync &amp; Local Portability
             </h2>
           </div>
           <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-            Vossan AI contains zero third-party analytics scripts, zero behavioral tracking pixels, and zero active third-party ad SDKs in Free Local-First mode. You can export or permanently erase your local records at any moment.
+            Even where optional multi-device cloud sync is used, IndexedDB remains your primary local store. Sync is
+            selective, and sensitive categories — personal reflections and AI conversation history — stay local by
+            default and require separate explicit opt-in plus client-side AES-256-GCM end-to-end encryption before
+            upload.
           </p>
-          <div className="pt-2">
+          <div className="pt-2 flex flex-wrap gap-2">
             <Link to="/data">
               <Button variant="secondary" size="sm">
                 Open Data Management
+              </Button>
+            </Link>
+            <Link to="/pricing">
+              <Button variant="ghost" size="sm">
+                Compare Plans
               </Button>
             </Link>
           </div>
@@ -1140,13 +1066,13 @@ export const PrivacyPage: React.FC = () => {
           <div className="flex items-center gap-2 text-[var(--accent-primary)]">
             <Shield className="w-5 h-5 shrink-0" />
             <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
-              5. Consent Withdrawal
+              5. Consent Withdrawal Controls
             </h2>
           </div>
           <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-            Withdrawing AI data-sharing consent blocks future third-party AI transmissions. It does not recall data
-            already processed by a provider. Advertising consent is separate from Premium Mode and can be withdrawn
-            at any time.
+            Withdrawing AI data-sharing consent immediately blocks future third-party AI transmissions (it does not
+            recall data already sent to an external provider). Optional advertising is disabled globally in this build,
+            and any stored preference can be cleared below.
           </p>
           <div className="flex flex-wrap gap-2 pt-1">
             <Button
@@ -1177,7 +1103,8 @@ export const PrivacyPage: React.FC = () => {
           </div>
           <p className="text-xs text-[var(--ink-muted)]">
             Current AI disclosure records: {Object.keys(data?.preferences.aiDisclosures ?? {}).length}. Advertising
-            consent: {localState.adConsentState ?? (localState.adConsentGranted ? 'granted' : 'unknown')}.
+            status: disabled in build (saved preference:{' '}
+            {localState.adConsentState ?? (localState.adConsentGranted ? 'granted' : 'unknown')}).
           </p>
         </ChamferPanel>
 
@@ -1185,11 +1112,14 @@ export const PrivacyPage: React.FC = () => {
           <div className="flex items-center gap-2 text-[var(--accent-primary)]">
             <Shield className="w-5 h-5 shrink-0" />
             <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
-              7. Platform Eligibility &amp; Independent AI Provider Rules
+              6. Platform Eligibility &amp; Independent AI Provider Rules
             </h2>
           </div>
           <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-            Vossan uses a data-minimizing, region-aware eligibility declaration (country/region and age range — never a date of birth) instead of a universal 18+ lock. Where verified guardian consent or regional rules restrict cloud accounts, sync, community, or external AI features, Vossan preserves local-only browser storage on your device. Third-party AI providers enforce separate terms and eligibility rules independently of Vossan.
+            Vossan uses a data-minimizing, jurisdiction-aware eligibility declaration (country/region and age band —
+            never a date of birth and never inferred from IP geolocation). Where regional rules or missing guardian
+            verification restrict cloud accounts, sync, community, or external AI features, local-only browser storage
+            remains available where permitted. External AI providers are evaluated independently.
           </p>
           <p className="text-xs text-[var(--ink-muted)]" data-testid="privacy-eligibility-status">
             {(() => {
@@ -1211,7 +1141,7 @@ export const PrivacyPage: React.FC = () => {
             <div className="flex items-center gap-2 text-[var(--accent-primary)]">
               <FileText className="w-5 h-5 shrink-0" />
               <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
-                6. Public Policy Center &amp; Consent Controls
+                7. Public Policy Center &amp; Privacy Contact
               </h2>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -1225,10 +1155,24 @@ export const PrivacyPage: React.FC = () => {
                   Privacy &amp; Consent Settings
                 </Button>
               </Link>
+              <a
+                href={`mailto:${OFFICIAL_CONTACT_EMAIL}`}
+                className="inline-flex items-center gap-1.5 min-h-[34px] px-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--border-strong)] transition-colors"
+              >
+                <Mail className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+                <span>{OFFICIAL_CONTACT_EMAIL}</span>
+              </a>
             </div>
           </div>
           <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-            Read the complete plain-language disclosures for every data boundary, optional service, and storage mechanism:
+            Read the full disclosures for every data boundary, third-party service, and storage mechanism, or email{' '}
+            <a
+              href={`mailto:${OFFICIAL_CONTACT_EMAIL}`}
+              className="font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+            >
+              {OFFICIAL_CONTACT_EMAIL}
+            </a>{' '}
+            for privacy requests:
           </p>
           <div className="flex flex-wrap gap-2 pt-1">
             <Link

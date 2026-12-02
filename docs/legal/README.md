@@ -14,14 +14,14 @@
 - [AI Data Flow & Disclosure](./AI_DATA_FLOW.md)
 - [Legal Applicability Assessment](./LEGAL_APPLICABILITY.md)
 
-## Business placeholders
+## Confirmed contact & unresolved operator items
 
-The following must be completed before publication:
+- General, support, and privacy contact email (confirmed): `vossan.contact@gmail.com`
+
+The following must still be completed by the operator / counsel before publication:
 
 - Legal entity name: `[LEGAL ENTITY NAME]`
 - Registered address: `[REGISTERED ADDRESS]`
-- Privacy contact: `[PRIVACY CONTACT EMAIL]`
-- Support contact: `[SUPPORT EMAIL]`
 - Governing law / venue: `[GOVERNING LAW]`
 - Effective date: `[EFFECTIVE DATE]`
 

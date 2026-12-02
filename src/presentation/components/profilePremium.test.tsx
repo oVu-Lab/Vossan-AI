@@ -201,8 +201,8 @@ function createTestServices(
   };
 }
 
-describe('Meridian UI Rendering — Profile Premium Section, E2EE Panel & AdSense Free-Mode Isolation', () => {
-  it('1. Renders ProfilePremiumSection in Free Mode with subscription placeholder and zero ads', () => {
+describe('Meridian UI Rendering — Profile Plan Section, E2EE Panel & AdSense Free-Mode Isolation', () => {
+  it('1. Renders ProfilePremiumSection on Free Plan with unavailable upgrade notice, API key separation, and zero ads', () => {
     const services = createTestServices(false);
     const html = renderToStaticMarkup(
       <MemoryRouter>
@@ -215,10 +215,12 @@ describe('Meridian UI Rendering — Profile Premium Section, E2EE Panel & AdSens
       </MemoryRouter>,
     );
 
-    assert.match(html, /Free Mode · Local-First/);
-    assert.match(html, /Enable Premium Mode \(Free Preview\)/);
-    assert.match(html, /Subscription &amp; Billing · Free During Preview/);
-    assert.match(html, /Free Preview \(No Paid Plan\)/);
+    assert.match(html, /Current Plan: Free/);
+    assert.match(html, /Upgrade to Premium · Paid Subscriptions Not Available Yet/);
+    assert.match(html, /data-testid="upgrade-to-premium-unavailable"/);
+    assert.match(html, /AI provider API keys and model usage charges are completely separate/i);
+    assert.match(html, /data-testid="minor-purchase-notice"/);
+    assert.match(html, /href="\/pricing"/);
     assert.doesNotMatch(html, /VITE_ADSENSE_PUBLISHER_ID/);
     assert.doesNotMatch(html, /preview_free/);
     assert.doesNotMatch(html, /adsense-slot-dashboard_footer/);
@@ -226,7 +228,7 @@ describe('Meridian UI Rendering — Profile Premium Section, E2EE Panel & AdSens
     assert.doesNotMatch(html, /Durable Object|MERIDIAN_DB|D1/);
   });
 
-  it('2. Renders ProfilePremiumSection, E2EE Panel (gated off by default), and clean user-facing Ad Placeholder in Premium Preview Mode', () => {
+  it('2. Renders ProfilePremiumSection in Cloud Preview with Switch to Free, E2EE Panel (gated off by default), and ad consent when adapter enabled', () => {
     const services = createTestServices(true);
     const html = renderToStaticMarkup(
       <MemoryRouter>
@@ -239,8 +241,8 @@ describe('Meridian UI Rendering — Profile Premium Section, E2EE Panel & AdSens
       </MemoryRouter>,
     );
 
-    assert.match(html, /Premium Mode · Free Preview/);
-    assert.match(html, /Switch to Free Mode/);
+    assert.match(html, /Current Plan: Premium \(Preview\)/);
+    assert.match(html, /Switch to Free/);
     assert.match(html, /Automatic Multi-Device Sync/);
     assert.match(html, /End-to-End Encrypted Private Sync/);
     assert.match(html, /Sync Reflections \(Private · Encrypted\)/);

@@ -19,7 +19,7 @@
 
 ## Rights request procedure
 
-Contact `[PRIVACY CONTACT EMAIL]`. Include enough information to identify the account and request type. Identity verification may be required. The current source provides in-product export and deletion for many workflows but does not implement a complete external rights-request portal or appeal workflow.
+Contact `vossan.contact@gmail.com`. Include enough information to identify the account and request type. Identity verification may be required. The current source provides in-product export and deletion for many workflows but does not implement a complete external rights-request portal or appeal workflow.
 
 ## Rights that may apply
 
@@ -27,4 +27,4 @@ Depending on jurisdiction: access, correction, deletion, portability, restrictio
 
 ## Complaints
 
-Users may contact `[PRIVACY CONTACT EMAIL]` and, where applicable, their local supervisory authority. This draft does not designate a representative or Data Protection Officer; that is a business/legal decision.
+Users may contact `vossan.contact@gmail.com` and, where applicable, their local supervisory authority. This draft does not designate a representative or Data Protection Officer; that is a business/legal decision.

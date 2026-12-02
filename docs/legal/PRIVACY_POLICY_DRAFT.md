@@ -4,15 +4,15 @@
 
 **Effective date:** `[EFFECTIVE DATE]`  
 **Controller / provider:** `[LEGAL ENTITY NAME]`, `[REGISTERED ADDRESS]`  
-**Privacy contact:** `[PRIVACY CONTACT EMAIL]`
+**Privacy contact:** `vossan.contact@gmail.com`
 
 ## 1. Scope and product modes
 
-Vossan AI is a local-first personal growth and planning application with three product modes:
+Vossan AI is an independent AI-powered interface and local-first productivity workspace (not an AI model provider, and not affiliated with Google or Gemini) with the following plan structure:
 
-1. **Free Local-First** — no account is required; personal workspace data is stored in the browser.
-2. **Free Premium** — optional account, cloud sync, leaderboard, and community features; live advertising is currently disabled.
-3. **Paid Premium (future)** — planned ad-free tier; payment processing is not implemented in the current source.
+1. **Free Plan (Local-First)** — available now; no account is required; personal workspace data is stored in browser IndexedDB (`MeridianLocalDB`).
+2. **Optional Cloud Preview (source implementation)** — optional account, cloud sync, leaderboard, and community code paths exist in source; live advertising is disabled and paid billing is not active.
+3. **Premium Plan (planned paid subscription)** — planned future paid plan for optional online services; pricing, billing intervals, and payment processing are not implemented or active.
 
 ## 2. Data that stays on your device
 
@@ -42,7 +42,7 @@ Before the first transmission for a provider/purpose, the app requires explicit 
 
 ### 3.2 Optional server-side AI proxy
 
-The source includes an explicit server-side AI proxy (`/api/ai/*`). When enabled by an operator or client configuration, prompts, messages, images, provider configuration, and related metadata transit Vossan AI’s Cloudflare Worker or Express server before being forwarded to the selected provider. API keys on this path are held in server memory or encrypted session storage and are not stored in browser storage, URLs, logs, or API responses.
+The source includes an explicit server-side AI proxy (`/api/ai/*`). When enabled by an operator or client configuration, prompts, messages, images, provider configuration, and related metadata transit Vossan AI’s Cloudflare Worker or Express server before being forwarded to the selected provider. On this path, the server maintains temporary per-session AES-256-GCM encrypted credential storage (`SessionCoordinatorDO` or server memory), a 10-minute idempotency cache, an essential HttpOnly cookie (`meridian_ai_sid`), and automatic 24-hour session expiration and cleanup. API keys on this path are not stored in browser storage, URLs, logs, or API responses.
 
 The current client composition root selects direct browser-to-provider AI by default. Whether a particular deployment enables the proxy is **NOT VERIFIED** by this draft.
 
@@ -81,7 +81,7 @@ See [Data Retention & Deletion](./DATA_RETENTION_AND_DELETION.md). Local data pe
 
 ## 7. Your controls and rights
 
-See [Privacy Controls & User Rights](./PRIVACY_CONTROLS_AND_RIGHTS.md). Depending on your location, you may have rights to access, correct, delete, export, restrict, object, or withdraw consent. Requests can be sent to `[PRIVACY CONTACT EMAIL]`; identity verification may be required.
+See [Privacy Controls & User Rights](./PRIVACY_CONTROLS_AND_RIGHTS.md). Depending on your location, you may have rights to access, correct, delete, export, restrict, object, or withdraw consent. Requests can be sent to `vossan.contact@gmail.com`; identity verification may be required.
 
 ## 8. Platform Age Eligibility, Minors, and Independent AI Provider Terms
 
@@ -97,4 +97,4 @@ See [International Data Transfers](./INTERNATIONAL_DATA_TRANSFERS.md). Google, C
 
 ## 10. Changes and contact
 
-Material changes will be reflected in an updated draft with a new effective date. Contact: `[PRIVACY CONTACT EMAIL]`.
+Material changes will be reflected in an updated draft with a new effective date. Contact: `vossan.contact@gmail.com`.

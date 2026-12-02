@@ -39,7 +39,7 @@ Source of truth: `JURISDICTION_ELIGIBILITY_REGISTRY` in `src/domain/eligibility.
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- | :--- |
 | `US` | United States (Federal — COPPA) | 13 | Yes | **No** | No | `verified` | 15 U.S.C. §§ 6501–6506; 16 CFR Part 312 (FTC COPPA Rule) | `2026-12-01` |
 | `US-CA` | United States — California | 13 | Yes | **No** | **Yes** (CCPA/CPRA 13–15 opt-in, minor safeguards) | `requires_operator_review` | Cal. Civ. Code § 1798.120(c) (CPPA); FTC COPPA Rule | `2026-12-01` |
-| `GB` | United Kingdom | 13 | Yes | **No** | **Yes** (ICO Age Appropriate Design Code for <18) | `requires_operator_review` | UK GDPR Art. 8; Data Protection Act 2018 s. 9; ICO Children’s Code | `2026-12-01` |
+| `GB` | United Kingdom | 13 | Yes | **No** | **Yes** (ICO Age Appropriate Design Code for <18 — cloud/AI restricted for 13–17 pending DPIA) | `verified` (statutory age 13; `<18` cloud restricted) | UK GDPR Art. 8; Data Protection Act 2018 s. 9; ICO Children’s Code | `2026-12-01` |
 | `DE` | Germany (EU) | 16 | Yes | **No** | No | `verified` | Regulation (EU) 2016/679 (GDPR) Art. 8 | `2026-12-01` |
 | `NL` | Netherlands (EU) | 16 | Yes | **No** | No | `verified` | EU GDPR Art. 8; UAVG Art. 5 | `2026-12-01` |
 | `FR` | France (EU) | 15 | Yes | **No** | No | `verified` | EU GDPR Art. 8; Loi Informatique et Libertés Art. 45 (CNIL) | `2026-12-01` |
@@ -81,11 +81,13 @@ Google Gemini cannot be treated as a simple `minimumAge: 18` toggle because the 
    - The Gemini API Additional Terms restrict using the Gemini API in an "API Client" directed toward or likely to be accessed by individuals under the age of 18. Because Vossan’s redesigned platform permits eligible minors in verified jurisdictions (and local-only workspace access), integrating Google Gemini directly into the same general-audience client raises an API Client terms conflict even if Vossan attempts to gate the Gemini button to users self-declaring `18+`.
 3. **Why BYOK Does Not Automatically Exempt Vossan:**
    - Bring-Your-Own-Key (BYOK) direct browser calls still route requests from Vossan’s client UI, prompt templates, and application code to Google’s Gemini API endpoints. A client application sending structured requests to the Gemini API may still be characterized as an "API Client" under Google’s terms. Accordingly, Vossan blocks Gemini by default across **both** Direct Browser BYOK (`ai_byok_gemini`) and Server Proxy (`ai_server_proxy`) paths.
-4. **Google Cloud / Vertex AI vs. Google AI Studio / Gemini API:**
+4. **Google AI Studio Onboarding Impact:**
+   - Google AI Studio enforces Google’s own 18+ developer onboarding rules for generating Gemini API keys. Vossan does not encourage, guide, or claim to qualify under-18 users to obtain a Google AI Studio key, and Vossan does **not** verify Google account age or claim to satisfy Google’s onboarding checks.
+5. **Google Cloud / Vertex AI vs. Google AI Studio / Gemini API:**
    - Enterprise Google Cloud / Vertex AI deployments operate under the Google Cloud Terms of Service and Service Specific Terms rather than the consumer/developer Google AI Studio Gemini API Additional Terms. Migrating server-hosted Gemini capabilities to Google Cloud / Vertex AI under an operator-executed Cloud agreement (with DPA/SCCs and appropriate age/safety governance) is a distinct contractual path from AI Studio BYOK and requires separate legal review and architecture work.
-5. **Google Workspace / Workspace for Education vs. Gemini API:**
+6. **Google Workspace / Workspace for Education vs. Gemini API:**
    - Google Workspace and Google Workspace for Education have separate domain-administrator contractual frameworks for youth/educational use. Those agreements do **not** apply to consumer/developer Gemini API keys issued via Google AI Studio.
-6. **Required Operator & Legal Counsel Actions Before Enabling Gemini:**
+7. **Required Operator & Legal Counsel Actions Before Enabling Gemini:**
    - Obtain written legal review (and, where appropriate, written clarification or commercial agreement with Google) confirming whether any of the following options is contractually compliant:
      - (a) Operating a separate adult-only API client deployment isolated from mixed-age Vossan;
      - (b) Migrating server-side Gemini access to Google Cloud / Vertex AI under executed enterprise terms; or
@@ -127,7 +129,7 @@ All eligibility denials use the exact structured error codes below (HTTP `403` o
 
 The following items remain intentionally open (no fabricated entity names, contact details, governing law, effective dates, or approvals):
 
-1. Legal operator entity name, registered address, and privacy/legal contact email.
+1. Legal operator entity name and registered business/mailing address (general, support, and privacy contact email is confirmed as `vossan.contact@gmail.com`).
 2. Governing law and dispute resolution venue for the public Terms of Service.
 3. Official effective date for Terms of Service / Privacy Policy `v2.0.0`.
 4. Legal counsel review of heightened minor safeguards in `US-CA`, `GB`, `CA` (including provincial split for Quebec Law 25), `AU`, and `BR` before opening cloud accounts or community features to under-18 users in those jurisdictions.

@@ -163,16 +163,28 @@ export const WelcomePage: React.FC = () => {
         </div>
         <div className="flex items-center gap-3">
           <Link
-            to="/legal"
-            className="text-sm text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors whitespace-nowrap"
-          >
-            Policies
-          </Link>
-          <Link
             to="/about"
             className="text-sm text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors whitespace-nowrap"
           >
             About
+          </Link>
+          <Link
+            to="/pricing"
+            className="text-sm text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors whitespace-nowrap"
+          >
+            Pricing
+          </Link>
+          <Link
+            to="/contact"
+            className="hidden sm:inline text-sm text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors whitespace-nowrap"
+          >
+            Contact
+          </Link>
+          <Link
+            to="/legal"
+            className="text-sm text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors whitespace-nowrap"
+          >
+            Policies
           </Link>
           <Button size="sm" onClick={() => void handleStartCalibration()} disabled={!canProceed || !eligibilityReady}>
             {hasInProgressCalibration ? 'Resume Calibration' : 'Begin Setup'}
@@ -183,17 +195,18 @@ export const WelcomePage: React.FC = () => {
       <main className="relative z-10 flex-1 max-w-6xl mx-auto w-full px-6 py-8 lg:py-12 grid lg:grid-cols-12 gap-8 lg:gap-10 items-center">
         <div className="lg:col-span-7 space-y-6">
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 bg-[var(--accent-primary)] inline-block shrink-0" aria-hidden="true" />
             <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-              Local-First · AI-Guided Personal Calibration
+              Independent AI Interface · Local-First Productivity Workspace
             </p>
           </div>
           <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-tight leading-[1.12] text-[var(--ink-primary)]">
-            Build steady days with clarity, not pressure.
+            Organize your daily work and AI critique in one local workspace.
           </h1>
           <p className="text-base leading-relaxed text-[var(--ink-secondary)] max-w-xl">
-            {APP_CONFIG.name} pairs a personal AI Coach with date-aware habits, structured daily planning,
-            goals, focus tools, and honest analytics — calibrated around your real schedule and stored privately on your device.
+            {APP_CONFIG.name} is an independent AI-powered interface and productivity tool for habits, daily planning,
+            goals, focus sessions, and structured reflection. Your workspace stays local on your device by default, and
+            optional AI features use your own provider credentials or supported server configurations — Vossan is not an
+            AI model provider and is not affiliated with Google or Gemini.
           </p>
           <div className="pt-1 max-w-xl">
             <PlatformEligibilitySelector

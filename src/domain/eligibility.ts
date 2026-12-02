@@ -1470,3 +1470,44 @@ export function evaluateCombinedEligibility(params: {
     message: provider.allowed ? provider.message : provider.message,
   };
 }
+
+export interface PaidPlanMinorGuidance {
+  isMinorOrUnknown: boolean;
+  requiresGuardianForPurchases: boolean;
+  notice: string;
+}
+
+/**
+ * Pure helper describing whether paid subscription purchases (when paid plans are eventually
+ * introduced) require a parent or legal guardian based on the user's declared age band.
+ * Does not unlock billing or claim contract validity in any jurisdiction.
+ */
+export function evaluatePaidPlanMinorGuidance(
+  declaration: PlatformEligibilityDeclaration | null | undefined,
+): PaidPlanMinorGuidance {
+  if (!declaration || !isValidPlatformEligibilityDeclaration(declaration)) {
+    return {
+      isMinorOrUnknown: true,
+      requiresGuardianForPurchases: true,
+      notice:
+        'Paid subscriptions are not currently available. When paid plans are introduced, a parent or legal guardian must handle purchases where required by applicable law for users under 18.',
+    };
+  }
+
+  if (declaration.ageBand !== '18_plus') {
+    return {
+      isMinorOrUnknown: true,
+      requiresGuardianForPurchases: true,
+      notice:
+        'Because your declared age band is under 18, a parent or legal guardian must handle any future paid subscription purchases and billing agreements where applicable.',
+    };
+  }
+
+  return {
+    isMinorOrUnknown: false,
+    requiresGuardianForPurchases: false,
+    notice:
+      'Paid subscriptions are not currently available. When paid plans launch, purchases by minors in applicable jurisdictions require a parent or legal guardian.',
+  };
+}
+

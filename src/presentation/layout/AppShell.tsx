@@ -8,6 +8,7 @@ import {
   Calendar,
   CheckSquare,
   Compass,
+  CreditCard,
   Database,
   Download,
   Dumbbell,
@@ -15,6 +16,7 @@ import {
   Flame,
   Info,
   LayoutDashboard,
+  Mail,
   Menu,
   MessageSquare,
   Moon,
@@ -107,7 +109,9 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/data', label: 'Data Management', icon: Database },
       { to: '/privacy', label: 'Privacy', icon: Shield },
       { to: '/legal', label: 'Policies', icon: FileText },
+      { to: '/pricing', label: 'Pricing', icon: CreditCard },
       { to: '/about', label: 'About', icon: Info },
+      { to: '/contact', label: 'Contact', icon: Mail },
     ],
   },
 ];
@@ -242,7 +246,7 @@ export const AppShell: React.FC = () => {
                 {APP_CONFIG.name}
               </span>
               <span className="font-mono text-[9px] tracking-[0.18em] uppercase text-[var(--ink-muted)] mt-0.5 block">
-                Personal OS
+                AI Workspace
               </span>
             </div>
           </Link>

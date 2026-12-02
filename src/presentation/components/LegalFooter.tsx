@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Shield, SlidersHorizontal } from 'lucide-react';
-import { LEGAL_POLICY_CATALOG } from '../../domain/legalConsent';
+import { Mail, Shield, SlidersHorizontal } from 'lucide-react';
+import { LEGAL_POLICY_CATALOG, OFFICIAL_CONTACT_EMAIL } from '../../domain/legalConsent';
 
 export interface LegalFooterProps {
   className?: string;
@@ -10,11 +10,32 @@ export interface LegalFooterProps {
 export const LegalFooter: React.FC<LegalFooterProps> = ({ className = '' }) => {
   return (
     <footer
-      aria-label="Legal and policy links"
-      className={`border-t border-[var(--border-subtle)] pt-4 pb-6 text-xs text-[var(--ink-muted)] ${className}`}
+      aria-label="Site, contact, and policy links"
+      className={`border-t border-[var(--border-subtle)] pt-4 pb-6 text-xs text-[var(--ink-muted)] space-y-3 ${className}`}
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
+          <Link
+            to="/about"
+            className="inline-flex items-center min-h-[36px] px-2 chamfer-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
+          >
+            About
+          </Link>
+          <Link
+            to="/pricing"
+            className="inline-flex items-center min-h-[36px] px-2 chamfer-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
+          >
+            Pricing
+          </Link>
+          <Link
+            to="/contact"
+            className="inline-flex items-center min-h-[36px] px-2 chamfer-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
+          >
+            Contact
+          </Link>
+          <span className="px-1 text-[var(--border-strong)]" aria-hidden="true">
+            ·
+          </span>
           <Link
             to="/legal"
             className="inline-flex items-center gap-1.5 min-h-[36px] px-2 chamfer-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
@@ -33,7 +54,14 @@ export const LegalFooter: React.FC<LegalFooterProps> = ({ className = '' }) => {
           ))}
         </div>
 
-        <div className="flex items-center shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <a
+            href={`mailto:${OFFICIAL_CONTACT_EMAIL}`}
+            className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 chamfer-xs text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
+          >
+            <Mail className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+            <span>{OFFICIAL_CONTACT_EMAIL}</span>
+          </a>
           <Link
             to="/settings#privacy-consent"
             className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--border-strong)] transition-colors"
@@ -46,3 +74,4 @@ export const LegalFooter: React.FC<LegalFooterProps> = ({ className = '' }) => {
     </footer>
   );
 };
+

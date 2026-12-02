@@ -17,16 +17,17 @@ import { useApp } from '../context/AppContext';
 import { useLegalConsent } from '../context/LegalConsentContext';
 import { usePremium } from '../context/PremiumContext';
 import { ChamferPanel } from '../design-system/hud';
-import { Button, Input, SectionHeader, SegmentedTabs } from '../design-system/primitives';
+import { Button, Dialog, Input, SectionHeader, SegmentedTabs } from '../design-system/primitives';
 import { playInterfaceSound } from '../design-system/sound';
 import {
+  evaluatePaidPlanMinorGuidance,
   evaluatePlatformEligibility,
 } from '../../domain/eligibility';
 import { AccountSecurityPanel } from './AccountSecurityPanel';
 import { E2eeSyncPanel } from './E2eeSyncPanel';
 
 export const ProfilePremiumSection: React.FC = () => {
-  const { data } = useApp();
+  const { data, services } = useApp();
   const { acceptTerms, acknowledgePrivacy } = useLegalConsent();
   const {
     localState,
@@ -67,11 +68,13 @@ export const ProfilePremiumSection: React.FC = () => {
   const [handle, setHandle] = useState('');
   const [registerTermsAccepted, setRegisterTermsAccepted] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [switchToFreeOpen, setSwitchToFreeOpen] = useState(false);
 
   const cloudEligibilityEval = evaluatePlatformEligibility({
     declaration: data?.preferences.platformEligibility ?? null,
     feature: 'cloud_account',
   });
+  const minorPaidGuidance = evaluatePaidPlanMinorGuidance(data?.preferences.platformEligibility ?? null);
 
   // Password recovery entry point (on Sign In tab)
   const [recoveryMode, setRecoveryMode] = useState(false);
@@ -169,87 +172,115 @@ export const ProfilePremiumSection: React.FC = () => {
   const unacknowledgedXpConflicts = xpConflicts.filter((c) => !c.acknowledged);
   const isPaidPremium = Boolean(entitlement?.hasPremiumEntitlement ?? account?.hasPremiumEntitlement);
 
-  const tierBadgeLabel = !localState.premiumModeEnabled
-    ? 'Free Mode · Local-First'
+  const currentPlanLabel = !localState.premiumModeEnabled
+    ? 'Free'
     : isPaidPremium
-      ? 'Paid Premium · Ad-Free'
-      : 'Premium Mode · Free Preview';
+      ? 'Premium'
+      : 'Premium (Preview)';
+
+  const handleConfirmSwitchToFree = async () => {
+    playInterfaceSound('toggle');
+    setSwitchToFreeOpen(false);
+    await setPremiumModeEnabled(false);
+  };
 
   return (
     <div className="space-y-4" data-testid="profile-premium-section">
-      {/* 1. Premium Mode Toggle + Future Subscription Placeholder */}
+      {/* 1. Plan Overview: Current Plan, Free vs Premium, Billing Status & API Key Separation */}
       <ChamferPanel chamfer="lg" accentTop className="p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 flex-wrap">
               <Sparkles className="w-5 h-5 text-[var(--accent-primary)]" />
               <h2 className="font-display text-base font-semibold tracking-wide text-[var(--ink-primary)]">
-                Premium Mode
+                Plan
               </h2>
               <span
-                data-testid="premium-mode-badge"
-                className={`px-2 py-0.5 chamfer-xs font-mono text-[10px] uppercase tracking-[0.12em] border ${
-                  localState.premiumModeEnabled
-                    ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-[var(--ink-muted)]'
-                }`}
+                data-testid="current-plan-label"
+                className="font-mono text-xs text-[var(--accent-strong)] dark:text-[var(--accent-primary)]"
               >
-                {tierBadgeLabel}
+                Current Plan: {currentPlanLabel}
               </span>
             </div>
             <p className="text-sm text-[var(--ink-secondary)] leading-relaxed max-w-2xl">
               {localState.premiumModeEnabled
-                ? isPaidPremium
-                  ? 'Paid Premium is active with an ad-free experience. Multi-Device Sync remains under your explicit control.'
-                  : 'Multi-Device Sync, Leaderboard, and Community are unlocked free during the preview period. Cloud sync stays off until you explicitly turn it on.'
-                : 'Vossan AI is running privately on this device with zero cloud sync and zero ads. Turn on Premium Mode anytime for free during the preview period.'}
+                ? 'Optional cloud workspace features are open on this device. Your local IndexedDB database remains the primary store, and multi-device sync stays off until you explicitly enable it.'
+                : 'You are on the Free Plan. Your workspace runs privately on this device in IndexedDB with no account required and zero background cloud sync.'}
             </p>
           </div>
 
-          <Button
-            data-testid="premium-mode-toggle"
-            variant={localState.premiumModeEnabled ? 'secondary' : 'primary'}
-            disabled={modeBusy}
-            onClick={() => {
-              playInterfaceSound('toggle');
-              void setPremiumModeEnabled(!localState.premiumModeEnabled);
-            }}
-          >
-            {modeBusy
-              ? 'Updating...'
-              : localState.premiumModeEnabled
-                ? 'Switch to Free Mode'
-                : 'Enable Premium Mode (Free Preview)'}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Link to="/pricing">
+              <Button variant="ghost" size="sm">
+                Compare Plans
+              </Button>
+            </Link>
+            {localState.premiumModeEnabled ? (
+              <Button
+                data-testid="switch-to-free-button"
+                variant="secondary"
+                disabled={modeBusy}
+                onClick={() => setSwitchToFreeOpen(true)}
+              >
+                {modeBusy ? 'Updating...' : 'Switch to Free'}
+              </Button>
+            ) : (
+              <Button
+                data-testid="premium-mode-toggle"
+                variant="secondary"
+                disabled={modeBusy}
+                onClick={() => {
+                  playInterfaceSound('toggle');
+                  void setPremiumModeEnabled(true);
+                }}
+              >
+                {modeBusy ? 'Updating...' : 'Open Cloud Preview'}
+              </Button>
+            )}
+          </div>
         </div>
 
-        {/* Subscription Placeholder (strictly separate from the mode toggle) */}
+        {/* Paid Subscription Status (honest — no fake billing or purchase flow) */}
         <div
           data-testid="subscription-placeholder"
-          className="chamfer-sm border border-dashed border-[var(--border-strong)] bg-[var(--surface-canvas)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          className="chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
           <div className="flex items-start gap-3">
             <CreditCard className="w-5 h-5 text-[var(--ink-muted)] shrink-0 mt-0.5" />
             <div className="space-y-1">
               <p className="text-xs font-semibold text-[var(--ink-primary)]">
-                Subscription &amp; Billing · Free During Preview
+                Upgrade to Premium · Paid Subscriptions Not Available Yet
               </p>
               <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-                No payment is required and no payment details are collected during the preview period. Current plan status:{' '}
+                Paid billing, pricing schedules, and payment checkout are not active yet. No payment details are
+                collected.{' '}
                 <strong className="text-[var(--ink-primary)]">
-                  {isPaidPremium ? 'Active Paid Subscription' : 'Free Preview (No Paid Plan)'}
+                  AI provider API keys and model usage charges are completely separate from any Vossan plan.
                 </strong>
-                .
               </p>
             </div>
           </div>
-          <span className="font-mono text-[10px] uppercase tracking-[0.12em] px-2.5 py-1 chamfer-xs border border-[var(--border-subtle)] text-[var(--ink-muted)] whitespace-nowrap self-start sm:self-center">
-            {isPaidPremium ? 'Ad-Free Active' : 'Paid Plans Coming Later'}
-          </span>
+          <Button
+            data-testid="upgrade-to-premium-unavailable"
+            variant="secondary"
+            size="sm"
+            disabled
+            className="shrink-0 self-start sm:self-center"
+          >
+            Upgrade Unavailable
+          </Button>
         </div>
 
-        {/* Advertising consent is a separate, optional choice. Premium Mode never grants it. */}
-        {localState.premiumModeEnabled && !isPaidPremium && (
+        {/* Minor Purchase Guidance (always honest; highlighted when declared age < 18 or undeclared) */}
+        <p
+          data-testid="minor-purchase-notice"
+          className="text-xs text-[var(--ink-muted)] leading-relaxed"
+        >
+          {minorPaidGuidance.notice}
+        </p>
+
+        {/* Advertising consent control only renders when ad adapter is explicitly enabled */}
+        {services.ads.enabled && localState.premiumModeEnabled && !isPaidPremium && (
           <label
             data-testid="toggle-ad-consent"
             className="chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-4 flex items-start gap-3 cursor-pointer"
@@ -268,14 +299,54 @@ export const ProfilePremiumSection: React.FC = () => {
                 Allow sponsored ads (optional)
               </span>
               <span className="block text-xs text-[var(--ink-secondary)] leading-relaxed">
-                Ads are off by default and live AdSense is currently disabled. If advertising is enabled later, this
-                choice controls whether ad scripts and ad network requests may load. Enabling Premium Mode does not
-                grant this consent.
+                Ads are off by default and live advertising is currently disabled. If advertising is enabled later, this
+                choice controls whether ad scripts and ad network requests may load.
               </span>
             </span>
           </label>
         )}
       </ChamferPanel>
+
+      {/* Switch to Free Confirmation Dialog */}
+      <Dialog
+        open={switchToFreeOpen}
+        onClose={() => setSwitchToFreeOpen(false)}
+        title="Switch to Free Plan?"
+        description="Your local workspace on this device is preserved and is never silently deleted."
+        maxWidthClass="max-w-md"
+      >
+        <div className="space-y-4 text-sm text-[var(--ink-secondary)]">
+          <ul className="list-disc pl-5 space-y-1.5 text-xs sm:text-sm leading-relaxed">
+            <li>Background multi-device cloud sync will pause on this device.</li>
+            <li>All local habits, goals, tasks, reflections, and history in IndexedDB stay intact on this device.</li>
+            <li>Your own AI provider settings and API keys remain separate from your Vossan Plan.</li>
+          </ul>
+          <p className="text-xs text-[var(--ink-muted)]">
+            Want a backup first?{' '}
+            <Link
+              to="/data"
+              onClick={() => setSwitchToFreeOpen(false)}
+              className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+            >
+              Export local JSON in Data Management
+            </Link>
+            .
+          </p>
+          <div className="flex flex-wrap justify-end gap-2 pt-2">
+            <Button variant="ghost" size="sm" onClick={() => setSwitchToFreeOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              data-testid="confirm-switch-to-free"
+              variant="primary"
+              size="sm"
+              onClick={() => void handleConfirmSwitchToFree()}
+            >
+              Switch to Free
+            </Button>
+          </div>
+        </div>
+      </Dialog>
 
       {/* 2. Premium Account, Multi-Device Sync, E2EE, Devices, Sessions, Conflicts & Privacy */}
       {localState.premiumModeEnabled && (

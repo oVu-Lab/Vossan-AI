@@ -7,12 +7,14 @@ import {
   Clock,
   FileText,
   Home,
+  Mail,
   Shield,
   SlidersHorizontal,
 } from 'lucide-react';
 import {
   getLegalPolicyBySlug,
   LEGAL_POLICY_CATALOG,
+  OFFICIAL_CONTACT_EMAIL,
 } from '../../domain/legalConsent';
 import { LegalFooter } from '../components/LegalFooter';
 import { ChamferPanel } from '../design-system/hud';
@@ -22,12 +24,29 @@ export const PolicyCenterPage: React.FC = () => {
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link to="/">
-          <Button variant="ghost" size="sm">
-            <Home className="w-4 h-4" />
-            <span>Back to Workspace</span>
-          </Button>
-        </Link>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Link to="/">
+            <Button variant="ghost" size="sm">
+              <Home className="w-4 h-4" />
+              <span>Back to Workspace</span>
+            </Button>
+          </Link>
+          <Link to="/about">
+            <Button variant="ghost" size="sm">
+              About
+            </Button>
+          </Link>
+          <Link to="/pricing">
+            <Button variant="ghost" size="sm">
+              Pricing
+            </Button>
+          </Link>
+          <Link to="/contact">
+            <Button variant="ghost" size="sm">
+              Contact
+            </Button>
+          </Link>
+        </div>
         <Link to="/settings#privacy-consent">
           <Button variant="secondary" size="sm">
             <SlidersHorizontal className="w-4 h-4" />
@@ -41,6 +60,25 @@ export const PolicyCenterPage: React.FC = () => {
         title="Public Policy Center"
         subtitle="Plain-language technical disclosures describing how Vossan stores local data, handles optional AI and cloud features, and manages consent."
       />
+
+      <ChamferPanel chamfer="sm" className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
+          Questions about privacy, data handling, or these disclosures? Contact Vossan at{' '}
+          <a
+            href={`mailto:${OFFICIAL_CONTACT_EMAIL}`}
+            className="font-semibold text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+          >
+            {OFFICIAL_CONTACT_EMAIL}
+          </a>
+          .
+        </p>
+        <Link to="/contact" className="shrink-0">
+          <Button variant="secondary" size="sm">
+            <Mail className="w-3.5 h-3.5" />
+            <span>Contact Page</span>
+          </Button>
+        </Link>
+      </ChamferPanel>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {LEGAL_POLICY_CATALOG.map((policy) => (

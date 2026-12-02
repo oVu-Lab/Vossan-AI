@@ -110,8 +110,16 @@ const DataManagementPage = lazyWithRecovery(
   'DataManagementPage',
 );
 const AboutPage = lazyWithRecovery(
-  () => import('./presentation/pages/WorkspacePages').then((m) => ({ default: m.AboutPage })),
+  () => import('./presentation/pages/PublicPages').then((m) => ({ default: m.AboutPage })),
   'AboutPage',
+);
+const ContactPage = lazyWithRecovery(
+  () => import('./presentation/pages/PublicPages').then((m) => ({ default: m.ContactPage })),
+  'ContactPage',
+);
+const PricingPage = lazyWithRecovery(
+  () => import('./presentation/pages/PublicPages').then((m) => ({ default: m.PricingPage })),
+  'PricingPage',
 );
 const PrivacyPage = lazyWithRecovery(
   () => import('./presentation/pages/WorkspacePages').then((m) => ({ default: m.PrivacyPage })),
@@ -265,12 +273,14 @@ const RootRouter: React.FC = () => {
               )
             }
           />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/contact" element={<ContactPage />} />
+          <Route path="/pricing" element={<PricingPage />} />
           <Route path="/legal" element={<PolicyCenterPage />} />
           <Route path="/legal/:slug" element={<LegalPolicyDetailPage />} />
 
           {/* Main Application Shell */}
           <Route element={<AppShell />}>
-            <Route path="/about" element={<AboutPage />} />
             <Route path="/privacy" element={<PrivacyPage />} />
             {!isPlatformEligibilityDeclared ? (
               <Route
