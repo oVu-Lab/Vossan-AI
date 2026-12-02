@@ -103,6 +103,7 @@ export interface AuthenticatedAccount {
   readonly ageConfirmed18Plus?: boolean;
   readonly agePolicyVersion?: number | null;
   readonly ageConfirmedAtIso?: string | null;
+  readonly platformEligibility?: import('./eligibility').PlatformEligibilityDeclaration | null;
   readonly createdAtIso: string;
 }
 

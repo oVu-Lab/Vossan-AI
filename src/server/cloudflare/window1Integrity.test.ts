@@ -27,7 +27,7 @@ import {
   RESERVATION_IN_FLIGHT_TTL_MS,
   UserSyncCoordinatorDO,
 } from './userSyncCoordinatorDO';
-import { createAgePolicyConsentRecord } from '../../domain/permissions';
+import { createPlatformEligibilityDeclaration } from '../../domain/eligibility';
 import { createMeridianWorkerHandler } from './worker';
 
 const MIGRATIONS_DIR = path.resolve(process.cwd(), 'migrations');
@@ -141,6 +141,7 @@ function createHarness(options?: {
     SESSION_ENCRYPTION_KEY: 'window1-test-encryption-key-32bytes',
     CSRF_SIGNING_SECRET: 'window1-test-csrf-secret-32bytes',
     GEMINI_API_KEY: SYNTHETIC_DEFAULT_KEY,
+    OPERATOR_APPROVED_PROVIDERS: 'gemini',
     PREVIEW_PREMIUM_FREE_FOR_ALL: 'true',
     MERIDIAN_DB: db,
     EDGE_API_RATE_LIMITER: edgeLimiter,
@@ -199,8 +200,11 @@ async function apiJson(
     pathname === '/api/auth/register' &&
     opts?.body &&
     typeof opts.body === 'object' &&
-    !('ageConsent' in opts.body)
-      ? { ...(opts.body as Record<string, unknown>), ageConsent: createAgePolicyConsentRecord() }
+    !('platformEligibility' in opts.body)
+      ? {
+          ...(opts.body as Record<string, unknown>),
+          platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
+        }
       : opts?.body;
   const req = new Request(`https://vossan.test${pathname}`, {
     method,
@@ -678,11 +682,13 @@ describe('Window 1 — Worker, D1, Durable Objects, Idempotency & XP Ledger Inte
       },
     });
 
-    const ageConsentRes = await apiJson(worker, env, 'POST', '/api/ai/age-consent', {
-      body: { ageConsent: createAgePolicyConsentRecord() },
+    const eligibilityRes = await apiJson(worker, env, 'POST', '/api/ai/eligibility', {
+      body: {
+        platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
+      },
     });
-    assert.equal(ageConsentRes.res.status, 200);
-    const cookie = ageConsentRes.cookie;
+    assert.equal(eligibilityRes.res.status, 200);
+    const cookie = eligibilityRes.cookie;
 
     // Configure BYOK user key so GlobalQuotaCoordinatorDO receives 0 RPCs
     const saveKey = await apiJson(worker, env, 'POST', '/api/ai/config', {

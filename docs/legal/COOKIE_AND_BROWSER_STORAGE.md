@@ -16,6 +16,7 @@ No advertising or analytics cookies are set by current client source.
 | Key | Data | Purpose | Retention | Essential? |
 |---|---|---|---|---|
 | `meridian_premium_state_v1` | Premium mode, tri-state ad consent + timestamp, sync toggles, device identity | Premium preferences | Until reset/cleared | Functional |
+| `vossan_eligibility_v1` | User-declared jurisdiction code, age eligibility band, policy version, timestamp, and local custom provider eligibility declarations (no DOB) | Cross-tab local-only eligibility sync (`BroadcastChannel` + `localStorage`) | Until reset/cleared | Essential / Functional |
 | `meridian_ui_sound_enabled` | `'true'`/`'false'` | UI sound preference | Until cleared | Optional |
 | Direct provider AI config key (implementation constant) | Provider, custom base URL/model, BYOK keys | Direct AI configuration | Until key deletion/reset | Functional for BYOK AI |
 

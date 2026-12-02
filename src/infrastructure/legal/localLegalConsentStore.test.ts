@@ -93,22 +93,28 @@ describe('LocalLegalConsentStore — persistence & fail-closed sanitization', ()
     const storeA = new LocalLegalConsentStore({ storage, windowTarget: null });
     const serviceA = new LegalConsentService({ store: storeA });
 
-    assert.equal(serviceA.evaluateTerms().status, 'acceptance_required');
-    serviceA.acceptTerms('first_use_terms', '2026-12-01T14:00:00.000Z');
+    try {
+      assert.equal(serviceA.evaluateTerms().status, 'acceptance_required');
+      serviceA.acceptTerms('first_use_terms', '2026-12-01T14:00:00.000Z');
 
-    const rawPersisted = storage.getItem(LEGAL_CONSENT_STORAGE_KEY);
-    assert.ok(rawPersisted, 'Expected vossan_legal_consent_v1 to be written to storage');
-    storeA.dispose();
+      const rawPersisted = storage.getItem(LEGAL_CONSENT_STORAGE_KEY);
+      assert.ok(rawPersisted, 'Expected vossan_legal_consent_v1 to be written to storage');
+    } finally {
+      storeA.dispose();
+    }
 
     // Brand-new store instance B reading from the same backing storage
     const storeB = new LocalLegalConsentStore({ storage, windowTarget: null });
-    const serviceB = new LegalConsentService({ store: storeB });
-    const evalB = serviceB.evaluateTerms();
-    assert.equal(evalB.status, 'accepted');
-    assert.equal(evalB.requiresAcceptance, false);
-    assert.equal(evalB.latestRecord?.policyVersion, '1.0.0-prelaunch');
-    assert.equal(evalB.latestRecord?.acceptedAtIso, '2026-12-01T14:00:00.000Z');
-    storeB.dispose();
+    try {
+      const serviceB = new LegalConsentService({ store: storeB });
+      const evalB = serviceB.evaluateTerms();
+      assert.equal(evalB.status, 'accepted');
+      assert.equal(evalB.requiresAcceptance, false);
+      assert.equal(evalB.latestRecord?.policyVersion, '2.0.0');
+      assert.equal(evalB.latestRecord?.acceptedAtIso, '2026-12-01T14:00:00.000Z');
+    } finally {
+      storeB.dispose();
+    }
   });
 
   it('fail-closed sanitizes corrupted JSON, invalid records, and tampered optionalAnalytics.granted: true', () => {
@@ -116,54 +122,57 @@ describe('LocalLegalConsentStore — persistence & fail-closed sanitization', ()
     storage.setItem(LEGAL_CONSENT_STORAGE_KEY, '{not-valid-json');
 
     const store = new LocalLegalConsentStore({ storage, windowTarget: null });
-    const corruptedState = store.loadState();
-    assert.deepEqual(corruptedState.acceptanceHistory, []);
-    assert.equal(corruptedState.optionalAnalytics.available, false);
-    assert.equal(corruptedState.optionalAnalytics.granted, false);
-    assert.equal(evaluateTermsAcceptance(corruptedState).status, 'acceptance_required');
+    try {
+      const corruptedState = store.loadState();
+      assert.deepEqual(corruptedState.acceptanceHistory, []);
+      assert.equal(corruptedState.optionalAnalytics.available, false);
+      assert.equal(corruptedState.optionalAnalytics.granted, false);
+      assert.equal(evaluateTermsAcceptance(corruptedState).status, 'acceptance_required');
 
-    // Tampered storage payload with optionalAnalytics.granted: true and invalid acceptance records
-    storage.setItem(
-      LEGAL_CONSENT_STORAGE_KEY,
-      JSON.stringify({
-        schemaVersion: 1,
-        acceptanceHistory: [
-          {
-            policyId: 'unknown_policy',
-            policyVersion: '1.0.0',
-            materialRevision: 1,
-            acceptedAtIso: '2026-12-01T00:00:00.000Z',
-            acceptanceType: 'first_use_terms',
+      // Tampered storage payload with optionalAnalytics.granted: true and invalid acceptance records
+      storage.setItem(
+        LEGAL_CONSENT_STORAGE_KEY,
+        JSON.stringify({
+          schemaVersion: 1,
+          acceptanceHistory: [
+            {
+              policyId: 'unknown_policy',
+              policyVersion: '1.0.0',
+              materialRevision: 1,
+              acceptedAtIso: '2026-12-01T00:00:00.000Z',
+              acceptanceType: 'first_use_terms',
+            },
+            {
+              policyId: 'terms',
+              policyVersion: '',
+              materialRevision: 0,
+              acceptedAtIso: '2026-12-01T00:00:00.000Z',
+              acceptanceType: 'first_use_terms',
+            },
+            {
+              policyId: 'terms',
+              policyVersion: '2.0.0',
+              materialRevision: 2,
+              acceptedAtIso: '2026-12-01T15:00:00.000Z',
+              acceptanceType: 'first_use_terms',
+            },
+          ],
+          optionalAnalytics: {
+            available: true,
+            granted: true,
+            note: 'Tampered',
           },
-          {
-            policyId: 'terms',
-            policyVersion: '',
-            materialRevision: 0,
-            acceptedAtIso: '2026-12-01T00:00:00.000Z',
-            acceptanceType: 'first_use_terms',
-          },
-          {
-            policyId: 'terms',
-            policyVersion: '1.0.0-prelaunch',
-            materialRevision: 1,
-            acceptedAtIso: '2026-12-01T15:00:00.000Z',
-            acceptanceType: 'first_use_terms',
-          },
-        ],
-        optionalAnalytics: {
-          available: true,
-          granted: true,
-          note: 'Tampered',
-        },
-      }),
-    );
+        }),
+      );
 
-    const sanitized = store.loadState();
-    assert.equal(sanitized.acceptanceHistory.length, 1);
-    assert.equal(sanitized.acceptanceHistory[0]!.policyId, 'terms');
-    assert.equal(sanitized.optionalAnalytics.available, false);
-    assert.equal(sanitized.optionalAnalytics.granted, false);
-    store.dispose();
+      const sanitized = store.loadState();
+      assert.equal(sanitized.acceptanceHistory.length, 1);
+      assert.equal(sanitized.acceptanceHistory[0]!.policyId, 'terms');
+      assert.equal(sanitized.optionalAnalytics.available, false);
+      assert.equal(sanitized.optionalAnalytics.granted, false);
+    } finally {
+      store.dispose();
+    }
   });
 });
 

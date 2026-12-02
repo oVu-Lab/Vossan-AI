@@ -17,7 +17,7 @@ import { InMemorySyncStateStore } from '../infrastructure/sync/dexieSyncStore';
 import type { EmailDeliveryProviderPort } from '../server/cloudflare/authService';
 import type { MeridianWorkerEnv, WorkersRateLimitBinding } from '../server/cloudflare/types';
 import { createMeridianWorkerHandler } from '../server/cloudflare/worker';
-import { createAgePolicyConsentRecord } from '../domain/permissions';
+import { createPlatformEligibilityDeclaration } from '../domain/eligibility';
 import { createInMemorySyncCoordinatorNamespace, LocalSqliteD1Database } from '../server/localD1Adapter';
 
 const MIGRATIONS_DIR = path.resolve(process.cwd(), 'migrations');
@@ -295,7 +295,7 @@ describe('Window 4 — Premium Entitlements, Account Lifecycle, E2EE Client & Se
     const regA = await devA.premiumService.registerAccount({
       email: 'w4user@example.com',
       password: 'StrongPassword123!',
-      ageConsent: createAgePolicyConsentRecord(),
+      platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
       displayName: 'Window 4 User',
     });
     const acctA: AuthenticatedAccount = regA.user;
@@ -384,7 +384,7 @@ describe('Window 4 — Premium Entitlements, Account Lifecycle, E2EE Client & Se
     const loginB = await devB.premiumService.loginAccount({
       email: 'w4user@example.com',
       password: 'StrongPassword123!',
-      ageConsent: createAgePolicyConsentRecord(),
+      platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
     });
     const reqB = await devB.e2eeService.requestDeviceEnrollment(loginB.user, loginB.deviceId);
     assert.equal(reqB.device.enrollmentStatus, 'pending_approval');
@@ -436,7 +436,7 @@ describe('Window 4 — Premium Entitlements, Account Lifecycle, E2EE Client & Se
     const loginC = await devC.premiumService.loginAccount({
       email: 'w4user@example.com',
       password: 'StrongPassword123!',
-      ageConsent: createAgePolicyConsentRecord(),
+      platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
     });
     await assert.rejects(
       () =>
@@ -472,7 +472,7 @@ describe('Window 4 — Premium Entitlements, Account Lifecycle, E2EE Client & Se
       email: 'acct@example.com',
       password: 'Password123!',
       displayName: 'Session Tester',
-      ageConsent: createAgePolicyConsentRecord(),
+      platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
     });
 
     await assert.rejects(
@@ -523,7 +523,7 @@ describe('Window 4 — Premium Entitlements, Account Lifecycle, E2EE Client & Se
       email: 'verify@example.com',
       password: 'Password123!',
       displayName: 'Verify User',
-      ageConsent: createAgePolicyConsentRecord(),
+      platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
     });
     assert.equal(reg3.user.emailVerifiedAtIso ?? null, null);
 
@@ -565,7 +565,7 @@ describe('Window 4 — Premium Entitlements, Account Lifecycle, E2EE Client & Se
     const reg = await client.premiumService.registerAccount({
       email: 'rechalt@example.com',
       password: 'StrongPassword123!',
-      ageConsent: createAgePolicyConsentRecord(),
+      platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
       displayName: 'Recovery Halt User',
     });
     client.premiumService.updateSyncConsents({ multiDeviceSyncEnabled: true });
@@ -625,7 +625,7 @@ describe('Window 4 — Premium Entitlements, Account Lifecycle, E2EE Client & Se
     const regA = await devA.premiumService.registerAccount({
       email: 'gateconflict@example.com',
       password: 'StrongPassword123!',
-      ageConsent: createAgePolicyConsentRecord(),
+      platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
       displayName: 'Gate User',
     });
 
@@ -644,7 +644,7 @@ describe('Window 4 — Premium Entitlements, Account Lifecycle, E2EE Client & Se
     const loginB = await devB.premiumService.loginAccount({
       email: 'gateconflict@example.com',
       password: 'StrongPassword123!',
-      ageConsent: createAgePolicyConsentRecord(),
+      platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
     });
     await devB.e2eeService.requestDeviceEnrollment(loginB.user, loginB.deviceId);
     const stA = await devA.e2eeService.refreshState(regA.user, regA.deviceId);
@@ -709,7 +709,7 @@ describe('Window 4 — Premium Entitlements, Account Lifecycle, E2EE Client & Se
     const regA = await devA.premiumService.registerAccount({
       email: 'aadcheck@example.com',
       password: 'StrongPassword123!',
-      ageConsent: createAgePolicyConsentRecord(),
+      platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
       displayName: 'AAD User',
     });
     const prep = await devA.e2eeService.prepareInitialEnrollment(regA.user, regA.deviceId);
@@ -771,7 +771,7 @@ describe('Window 4 — Premium Entitlements, Account Lifecycle, E2EE Client & Se
     const regA = await devA.premiumService.registerAccount({
       email: 'logoutclean@example.com',
       password: 'StrongPassword123!',
-      ageConsent: createAgePolicyConsentRecord(),
+      platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
       displayName: 'Logout User',
     });
     devA.premiumService.updateSyncConsents({ multiDeviceSyncEnabled: true });

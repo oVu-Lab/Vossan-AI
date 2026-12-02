@@ -8,15 +8,25 @@ import {
   Database,
   ExternalLink,
   FileText,
+  Globe,
   Lock,
   Megaphone,
   Shield,
   Sparkles,
   UserCheck,
 } from 'lucide-react';
+import {
+  PLATFORM_ELIGIBILITY_POLICY_VERSION,
+  createPlatformEligibilityDeclaration,
+  evaluatePlatformEligibility,
+  getAgeBandOptionsForJurisdiction,
+  getJurisdictionRule,
+  type AgeEligibilityBand,
+} from '../../domain/eligibility';
 import { useApp } from '../context/AppContext';
 import { useLegalConsent } from '../context/LegalConsentContext';
 import { usePremium } from '../context/PremiumContext';
+import { PlatformEligibilitySelector } from './AgeConfirmationGate';
 import { ChamferPanel } from '../design-system/hud';
 import { Button, SectionHeader } from '../design-system/primitives';
 
@@ -33,6 +43,28 @@ export const ConsentManagementSection: React.FC = () => {
   const { localState, account, e2eeStatus, setAdConsentGranted, updateSyncConsents } = usePremium();
   const [historyOpen, setHistoryOpen] = useState(false);
   const [withdrawingAi, setWithdrawingAi] = useState(false);
+  const [editingEligibility, setEditingEligibility] = useState(false);
+  const [savingEligibility, setSavingEligibility] = useState(false);
+
+  const platformDeclaration = data?.preferences.platformEligibility ?? null;
+  const [draftJurisdiction, setDraftJurisdiction] = useState<string>(
+    platformDeclaration?.declaredJurisdictionCode ?? '',
+  );
+  const [draftAgeBand, setDraftAgeBand] = useState<AgeEligibilityBand | ''>(
+    platformDeclaration?.ageBand ?? '',
+  );
+
+  const eligibilityRule = getJurisdictionRule(platformDeclaration?.declaredJurisdictionCode);
+  const cloudEligibilityEval = evaluatePlatformEligibility({
+    declaration: platformDeclaration,
+    feature: 'cloud_account',
+  });
+  const declaredBandOption = platformDeclaration
+    ? getAgeBandOptionsForJurisdiction(platformDeclaration.declaredJurisdictionCode).find(
+        (opt) => opt.band === platformDeclaration.ageBand,
+      )
+    : null;
+  const customProviderEntries = Object.values(data?.preferences.customProviderEligibility ?? {});
 
   const aiDisclosureEntries = Object.entries(data?.preferences.aiDisclosures ?? {});
   const adKillSwitchDisabled = !services.ads.enabled;
@@ -70,6 +102,47 @@ export const ConsentManagementSection: React.FC = () => {
     }
   };
 
+  const handleOpenEligibilityEditor = () => {
+    setDraftJurisdiction(platformDeclaration?.declaredJurisdictionCode ?? '');
+    setDraftAgeBand(platformDeclaration?.ageBand ?? '');
+    setEditingEligibility((prev) => !prev);
+  };
+
+  const handleSaveEligibility = async () => {
+    if (!draftJurisdiction || !draftAgeBand) return;
+    setSavingEligibility(true);
+    try {
+      const nextDeclaration = createPlatformEligibilityDeclaration({
+        jurisdictionCode: draftJurisdiction,
+        ageBand: draftAgeBand,
+      });
+      const prevHistory = Array.isArray(data?.preferences.eligibilityHistory)
+        ? data.preferences.eligibilityHistory
+        : [];
+      await updatePreferences({
+        platformEligibility: nextDeclaration,
+        eligibilityHistory: [...prevHistory.slice(-19), nextDeclaration],
+      });
+      setEditingEligibility(false);
+      pushToast({
+        title: 'Region & age eligibility updated',
+        description: 'Stored locally on this device with zero date-of-birth collection.',
+        tone: 'info',
+      });
+    } finally {
+      setSavingEligibility(false);
+    }
+  };
+
+  const handleClearCustomProviderDeclarations = async () => {
+    await updatePreferences({ customProviderEligibility: {} });
+    pushToast({
+      title: 'Custom provider eligibility declarations cleared',
+      description: 'Future custom AI requests will require a fresh terms declaration before connecting.',
+      tone: 'info',
+    });
+  };
+
   return (
     <section
       id="privacy-consent"
@@ -88,6 +161,109 @@ export const ConsentManagementSection: React.FC = () => {
           </Link>
         }
       />
+
+      {/* 0) Platform & AI Provider Eligibility (Independent from Legal Terms & Optional Consents) */}
+      <ChamferPanel chamfer="md" className="p-5 sm:p-6 space-y-4" data-testid="eligibility-management-section">
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <Globe className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+              <h3 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
+                Platform &amp; AI Provider Eligibility
+              </h3>
+            </div>
+            <p className="text-xs text-[var(--ink-secondary)]">
+              Region and age-range eligibility policy <span className="font-mono">v{PLATFORM_ELIGIBILITY_POLICY_VERSION}</span>. Managed separately from Terms acceptance and third-party AI provider rules.
+            </p>
+          </div>
+          <Button variant="secondary" size="sm" onClick={handleOpenEligibilityEditor}>
+            {editingEligibility ? 'Close Editor' : 'Update Region & Age Declaration'}
+          </Button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-[var(--surface-subtle)] border border-[var(--border-subtle)] chamfer-sm p-3.5">
+          <div>
+            <p className="text-[var(--ink-muted)] font-mono uppercase tracking-[0.06em]">Declared Region</p>
+            <p className="text-[var(--ink-primary)] font-medium mt-0.5">
+              {eligibilityRule?.displayName ?? 'Not declared yet'}
+            </p>
+          </div>
+          <div>
+            <p className="text-[var(--ink-muted)] font-mono uppercase tracking-[0.06em]">Age Range</p>
+            <p className="text-[var(--ink-primary)] font-medium mt-0.5">
+              {declaredBandOption?.label ?? platformDeclaration?.ageBand ?? 'Not declared yet'}
+            </p>
+          </div>
+          <div>
+            <p className="text-[var(--ink-muted)] font-mono uppercase tracking-[0.06em]">Cloud &amp; Account Status</p>
+            <p className="text-[var(--ink-primary)] font-medium mt-0.5">
+              {cloudEligibilityEval.allowed ? 'Eligible' : cloudEligibilityEval.status.replace(/_/g, ' ')}
+            </p>
+          </div>
+        </div>
+
+        <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+          {cloudEligibilityEval.message} Recorded at: {formatIsoTimestamp(platformDeclaration?.declaredAtIso)}.
+        </p>
+
+        {editingEligibility && (
+          <div className="space-y-3 pt-1">
+            <PlatformEligibilitySelector
+              compact
+              jurisdictionCode={draftJurisdiction}
+              ageBand={draftAgeBand}
+              onJurisdictionChange={(code) => {
+                setDraftJurisdiction(code);
+                const opts = getAgeBandOptionsForJurisdiction(code || 'OTHER');
+                if (draftAgeBand && !opts.some((o) => o.band === draftAgeBand)) {
+                  setDraftAgeBand('');
+                }
+              }}
+              onAgeBandChange={(band) => setDraftAgeBand(band)}
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={savingEligibility || !draftJurisdiction || !draftAgeBand}
+                onClick={handleSaveEligibility}
+              >
+                {savingEligibility ? 'Saving...' : 'Save Eligibility Declaration'}
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setEditingEligibility(false)}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        )}
+
+        <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-[var(--ink-primary)]">
+              Custom AI Provider Eligibility Declarations ({customProviderEntries.length})
+            </p>
+            {customProviderEntries.length === 0 ? (
+              <p className="text-xs text-[var(--ink-muted)]">
+                No custom AI provider declarations stored on this device.
+              </p>
+            ) : (
+              <ul className="space-y-1 text-xs text-[var(--ink-muted)]">
+                {customProviderEntries.map((entry) => (
+                  <li key={entry.providerKey} className="font-mono">
+                    {entry.providerHost} · min age:{' '}
+                    {entry.providerMinimumAgeKnown ? `${entry.providerMinimumAge ?? 0}+` : 'unknown'} · unverified by Vossan
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          {customProviderEntries.length > 0 && (
+            <Button variant="secondary" size="sm" onClick={handleClearCustomProviderDeclarations}>
+              Clear Provider Declarations
+            </Button>
+          )}
+        </div>
+      </ChamferPanel>
 
       {/* a) Legal Policy Acceptance & Versions */}
       <ChamferPanel chamfer="md" className="p-5 sm:p-6 space-y-4">

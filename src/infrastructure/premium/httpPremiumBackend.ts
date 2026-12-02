@@ -149,21 +149,21 @@ export class HttpPremiumBackendAdapter implements PremiumBackendPort {
     deviceLabel: string;
     platform: DevicePlatform;
     ageConsent?: AgePolicyConsentRecord | null;
+    platformEligibility?: import('../../domain/eligibility').PlatformEligibilityDeclaration | null;
     termsAcceptance?: TermsAcceptanceProof;
   }) {
-    const payload =
-      params.termsAcceptance !== undefined
-        ? params
-        : {
-            email: params.email,
-            password: params.password,
-            displayName: params.displayName,
-            handle: params.handle,
-            deviceId: params.deviceId,
-            deviceLabel: params.deviceLabel,
-            platform: params.platform,
-            ...(params.ageConsent ? { ageConsent: params.ageConsent } : {}),
-          };
+    const payload = {
+      email: params.email,
+      password: params.password,
+      displayName: params.displayName,
+      handle: params.handle,
+      deviceId: params.deviceId,
+      deviceLabel: params.deviceLabel,
+      platform: params.platform,
+      ...(params.platformEligibility ? { platformEligibility: params.platformEligibility } : {}),
+      ...(params.ageConsent ? { ageConsent: params.ageConsent } : {}),
+      ...(params.termsAcceptance !== undefined ? { termsAcceptance: params.termsAcceptance } : {}),
+    };
     return this.requestJson<{
       user: AuthenticatedAccount;
       deviceId: string;
@@ -181,6 +181,7 @@ export class HttpPremiumBackendAdapter implements PremiumBackendPort {
     deviceLabel: string;
     platform: DevicePlatform;
     ageConsent?: AgePolicyConsentRecord | null;
+    platformEligibility?: import('../../domain/eligibility').PlatformEligibilityDeclaration | null;
   }) {
     return this.requestJson<{
       user: AuthenticatedAccount;
@@ -189,6 +190,19 @@ export class HttpPremiumBackendAdapter implements PremiumBackendPort {
     }>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify(params),
+    });
+  }
+
+  async recordPlatformEligibility(
+    platformEligibility: import('../../domain/eligibility').PlatformEligibilityDeclaration,
+  ): Promise<{
+    ok: true;
+    platformEligibility: import('../../domain/eligibility').PlatformEligibilityDeclaration;
+    status: import('../../domain/eligibility').EligibilityStatus;
+  }> {
+    return this.requestJson('/api/auth/eligibility', {
+      method: 'POST',
+      body: JSON.stringify({ platformEligibility }),
     });
   }
 

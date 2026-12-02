@@ -317,6 +317,7 @@ export class PremiumService implements PremiumServicePort {
     handle?: string;
     platform?: DevicePlatform;
     ageConsent?: AgePolicyConsentRecord | null;
+    platformEligibility?: import('../domain/eligibility').PlatformEligibilityDeclaration | null;
     termsAcceptance?: TermsAcceptanceProof;
   }): Promise<{ user: AuthenticatedAccount; deviceId: string; previewModeFreeForAll: boolean }> {
     const state = this.store.loadState();
@@ -329,6 +330,7 @@ export class PremiumService implements PremiumServicePort {
       deviceLabel: state.deviceLabel,
       platform: params.platform ?? state.devicePlatform ?? 'web',
       ageConsent: params.ageConsent,
+      ...(params.platformEligibility ? { platformEligibility: params.platformEligibility } : {}),
       ...(params.termsAcceptance ? { termsAcceptance: params.termsAcceptance } : {}),
     });
     this.store.saveState({
@@ -344,6 +346,7 @@ export class PremiumService implements PremiumServicePort {
     password: string;
     platform?: DevicePlatform;
     ageConsent?: AgePolicyConsentRecord | null;
+    platformEligibility?: import('../domain/eligibility').PlatformEligibilityDeclaration | null;
   }): Promise<{ user: AuthenticatedAccount; deviceId: string; previewModeFreeForAll: boolean }> {
     const state = this.store.loadState();
     const res = await this.backend.login({
@@ -353,6 +356,7 @@ export class PremiumService implements PremiumServicePort {
       deviceLabel: state.deviceLabel,
       platform: params.platform ?? state.devicePlatform ?? 'web',
       ageConsent: params.ageConsent,
+      ...(params.platformEligibility ? { platformEligibility: params.platformEligibility } : {}),
     });
     this.store.saveState({
       deviceId: res.deviceId,

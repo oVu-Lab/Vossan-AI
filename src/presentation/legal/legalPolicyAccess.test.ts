@@ -115,6 +115,10 @@ describe('legalPolicyAccess — public routes, navigation, footer, onboarding, s
       'Pre-Launch Operator Terms Pending Approval',
       'Retention Schedules Pending Operator Approval',
       'Finalized Policy',
+      'Pre-Launch',
+      'prelaunch',
+      'Awaiting Review',
+      'Operator Review',
     ];
 
     const centerHtml = renderToStaticMarkup(

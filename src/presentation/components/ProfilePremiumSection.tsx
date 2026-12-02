@@ -20,16 +20,13 @@ import { ChamferPanel } from '../design-system/hud';
 import { Button, Input, SectionHeader, SegmentedTabs } from '../design-system/primitives';
 import { playInterfaceSound } from '../design-system/sound';
 import {
-  AGE_POLICY_VERSION,
-  createAgePolicyConsentRecord,
-  isValidAgePolicyConsent,
-} from '../../domain/permissions';
-import { AgeConfirmationCheckbox } from './AgeConfirmationGate';
+  evaluatePlatformEligibility,
+} from '../../domain/eligibility';
 import { AccountSecurityPanel } from './AccountSecurityPanel';
 import { E2eeSyncPanel } from './E2eeSyncPanel';
 
 export const ProfilePremiumSection: React.FC = () => {
-  const { data, updatePreferences } = useApp();
+  const { data } = useApp();
   const { acceptTerms, acknowledgePrivacy } = useLegalConsent();
   const {
     localState,
@@ -70,9 +67,11 @@ export const ProfilePremiumSection: React.FC = () => {
   const [handle, setHandle] = useState('');
   const [registerTermsAccepted, setRegisterTermsAccepted] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [ageChecked, setAgeChecked] = useState(() =>
-    isValidAgePolicyConsent(data?.preferences.ageConsent, AGE_POLICY_VERSION),
-  );
+
+  const cloudEligibilityEval = evaluatePlatformEligibility({
+    declaration: data?.preferences.platformEligibility ?? null,
+    feature: 'cloud_account',
+  });
 
   // Password recovery entry point (on Sign In tab)
   const [recoveryMode, setRecoveryMode] = useState(false);
@@ -84,15 +83,9 @@ export const ProfilePremiumSection: React.FC = () => {
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
-    const storedConsent = data?.preferences.ageConsent;
-    const hasStoredConsent = isValidAgePolicyConsent(storedConsent, AGE_POLICY_VERSION);
-    if (!hasStoredConsent && !ageChecked) {
-      setFormError('You must confirm that you are at least 18 years old before proceeding.');
+    if (!cloudEligibilityEval.allowed || !data?.preferences.platformEligibility) {
+      setFormError(cloudEligibilityEval.message);
       return;
-    }
-    const effectiveConsent = hasStoredConsent ? storedConsent : createAgePolicyConsentRecord();
-    if (!hasStoredConsent) {
-      await updatePreferences({ ageConsent: effectiveConsent });
     }
     try {
       if (authTab === 'register') {
@@ -110,7 +103,7 @@ export const ProfilePremiumSection: React.FC = () => {
           password,
           displayName: data?.profile.displayName || 'Explorer',
           handle: handle.trim() || undefined,
-          ageConsent: effectiveConsent,
+          platformEligibility: data.preferences.platformEligibility,
           termsAcceptance: {
             policyId: 'terms',
             policyVersion: termsPolicy.version,
@@ -124,7 +117,7 @@ export const ProfilePremiumSection: React.FC = () => {
         await loginAccount({
           email: email.trim(),
           password,
-          ageConsent: effectiveConsent,
+          platformEligibility: data.preferences.platformEligibility,
         });
       }
       setPassword('');
@@ -447,16 +440,30 @@ export const ProfilePremiumSection: React.FC = () => {
                       maxLength={28}
                     />
                   )}
-                  {!isValidAgePolicyConsent(data?.preferences.ageConsent, AGE_POLICY_VERSION) && (
-                    <div className="sm:col-span-2">
-                      <AgeConfirmationCheckbox
-                        checked={ageChecked}
-                        onChange={(next) => {
-                          setAgeChecked(next);
-                          if (next) setFormError(null);
-                        }}
-                        testId="premium-auth-age-checkbox"
-                      />
+                  {!cloudEligibilityEval.allowed && (
+                    <div
+                      role="alert"
+                      data-testid="cloud-account-eligibility-restriction"
+                      className="sm:col-span-2 chamfer-xs border border-[var(--state-warning)]/50 bg-[var(--state-warning)]/8 p-3.5 text-xs space-y-1.5"
+                    >
+                      <p className="font-semibold text-[var(--ink-primary)]">
+                        {cloudEligibilityEval.status === 'guardian_consent_required'
+                          ? 'Cloud Accounts Require Verified Parental Consent'
+                          : 'Cloud Accounts Unavailable for Current Eligibility Setting'}
+                      </p>
+                      <p className="text-[var(--ink-secondary)] leading-relaxed">
+                        {cloudEligibilityEval.message}
+                      </p>
+                      <p className="text-[11px] text-[var(--ink-muted)]">
+                        You can continue using Vossan locally on this device or review your region and age setting in{' '}
+                        <Link
+                          to="/settings#privacy-consent"
+                          className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                        >
+                          Privacy &amp; Consent Settings
+                        </Link>
+                        .
+                      </p>
                     </div>
                   )}
                   {authTab === 'register' && (
@@ -517,7 +524,11 @@ export const ProfilePremiumSection: React.FC = () => {
                     </div>
                     <Button
                       type="submit"
-                      disabled={authLoading || (authTab === 'register' && !registerTermsAccepted)}
+                      disabled={
+                        authLoading ||
+                        !cloudEligibilityEval.allowed ||
+                        (authTab === 'register' && !registerTermsAccepted)
+                      }
                     >
                       <UserPlus className="w-4 h-4" />
                       {authLoading ? 'Working...' : authTab === 'register' ? 'Create Account' : 'Sign In'}

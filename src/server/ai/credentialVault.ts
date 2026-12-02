@@ -7,10 +7,14 @@ import {
   type CustomDiscoveredModel,
 } from '../../domain/aiContracts';
 import {
-  AGE_POLICY_VERSION,
-  isValidAgePolicyConsent,
-  type AgePolicyConsentRecord,
-} from '../../domain/permissions';
+  PLATFORM_ELIGIBILITY_POLICY_VERSION,
+  PROVIDER_ELIGIBILITY_POLICY_VERSION,
+  evaluateCombinedEligibility,
+  evaluatePlatformEligibility,
+  type CustomProviderEligibilityDeclaration,
+  type PlatformEligibilityDeclaration,
+} from '../../domain/eligibility';
+import { getThirdPartyProviderKey, type AgePolicyConsentRecord } from '../../domain/permissions';
 
 /**
  * Server-Side Credential & Provider Session Vault (Server-Only).
@@ -40,6 +44,8 @@ export interface ServerAISessionState {
   customApiKey?: string;
   customModel: string;
   discoveredModels: CustomDiscoveredModel[];
+  platformEligibility?: PlatformEligibilityDeclaration | null;
+  customProviderDeclarations?: Record<string, CustomProviderEligibilityDeclaration>;
   ageConsent?: AgePolicyConsentRecord | null;
   updatedAt: number;
 }
@@ -50,6 +56,8 @@ function createEmptySession(): ServerAISessionState {
     customBaseUrl: '',
     customModel: '',
     discoveredModels: [],
+    platformEligibility: null,
+    customProviderDeclarations: {},
     ageConsent: null,
     updatedAt: Date.now(),
   };
@@ -240,10 +248,32 @@ export class ServerCredentialVault {
    * Builds a strictly secret-free configuration snapshot safe to send to the browser.
    * Contains ZERO API key characters.
    */
-  toSafeSnapshot(state: ServerAISessionState, env: NodeJS.ProcessEnv = process.env): AIConfigSnapshot {
+  toSafeSnapshot(
+    state: ServerAISessionState,
+    env: NodeJS.ProcessEnv = process.env,
+    options?: { operatorApprovedProviders?: { gemini?: boolean } },
+  ): AIConfigSnapshot {
     const hasServerDefaultKey = Boolean(getServerDefaultGeminiKey(env));
     const hasUserKey = Boolean(state.geminiApiKey?.trim());
     const hasCustomKey = Boolean(state.customApiKey?.trim());
+    const platformEval = evaluatePlatformEligibility({
+      declaration: state.platformEligibility ?? null,
+      feature: 'ai_server_proxy',
+    });
+    const activeProviderKey = getThirdPartyProviderKey({
+      provider: state.provider,
+      customBaseUrl: state.customBaseUrl,
+    });
+    const combinedEval = evaluateCombinedEligibility({
+      platformDeclaration: state.platformEligibility ?? null,
+      feature: 'ai_server_proxy',
+      provider: {
+        providerId: state.provider,
+        providerKey: activeProviderKey,
+        customProviderDeclaration: state.customProviderDeclarations?.[activeProviderKey] ?? null,
+      },
+      options: { operatorApprovedProviders: options?.operatorApprovedProviders },
+    });
 
     return {
       provider: state.provider,
@@ -259,8 +289,12 @@ export class ServerCredentialVault {
         discoveredModels: state.discoveredModels,
         configured: Boolean(state.customBaseUrl && state.customModel),
       },
-      ageConsentValid: isValidAgePolicyConsent(state.ageConsent, AGE_POLICY_VERSION),
-      requiredPolicyVersion: AGE_POLICY_VERSION,
+      platformEligibilityStatus: platformEval.status,
+      platformPolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
+      providerEligibilityStatus: combinedEval.provider?.status ?? combinedEval.status,
+      providerPolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
+      ageConsentValid: platformEval.allowed,
+      requiredPolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
     };
   }
 

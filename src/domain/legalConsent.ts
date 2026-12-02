@@ -114,8 +114,8 @@ export const LEGAL_ACCEPTANCE_TYPES: readonly AcceptanceType[] = [
 export const DEFAULT_OPTIONAL_ANALYTICS_NOTE =
   'No optional third-party analytics SDK is currently integrated in Vossan.';
 
-const CURRENT_POLICY_VERSION = '1.0.0-prelaunch';
-const CURRENT_MATERIAL_REVISION = 1;
+const CURRENT_POLICY_VERSION = '2.0.0';
+const CURRENT_MATERIAL_REVISION = 2;
 const CURRENT_PUBLICATION_STATUS: PolicyPublicationStatus = 'pending_operator_approval';
 
 export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
@@ -141,10 +141,11 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
     ],
     sections: [
       {
-        heading: 'Minimum Age (18+ Only)',
+        heading: 'Platform Eligibility and Regional Youth Protections',
         paragraphs: [
-          'Vossan is available only to users aged 18 or older. Before first use you must confirm that you are at least 18 years old, and Vossan denies access to protected features and server endpoints whenever that confirmation is missing, unchecked, invalid, or outdated.',
-          'Vossan stores your age confirmation as a versioned consent record containing the accepted policy version and acceptance timestamp. When the applicable policy version changes, you must confirm again. Vossan does not knowingly collect personal data from anyone under 18.',
+          'Vossan evaluates platform eligibility using your declared country or region and a data-minimizing age eligibility band rather than collecting full dates of birth or inferring legal jurisdiction from IP geolocation.',
+          'Applicable minimum age thresholds and parent or guardian consent rules vary by jurisdiction. Where a jurisdiction requires verifiable parental consent and Vossan does not currently offer a verified guardian-consent workflow, cloud accounts, cloud sync, community spaces, and external AI transmission remain unavailable while strictly local browser storage may remain available where permitted.',
+          'When a jurisdiction’s requirements are not yet established in Vossan’s registry, Vossan does not treat unknown rules as permission to process personal data in cloud accounts or external AI providers.',
         ],
       },
       {
@@ -155,14 +156,14 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
         ],
       },
       {
-        heading: 'Optional Bring-Your-Own-Key (BYOK) AI Features',
+        heading: 'Optional Bring-Your-Own-Key (BYOK) AI Features and Provider Eligibility',
         paragraphs: [
-          'AI coaching and calibration features are optional. If you configure an AI provider and choose to send a prompt, Vossan transmits the prompt and relevant coaching context to the provider you selected.',
+          'AI coaching and calibration features are optional and evaluated independently from platform eligibility. Each external AI provider sets its own minimum age, regional availability, and client-application terms.',
         ],
         bullets: [
-          'Google Gemini API when you configure a Gemini API key or use an explicit server AI proxy.',
-          'A user-configured OpenAI-compatible HTTPS endpoint if you supply a custom base URL and API key.',
-          'Before sending workspace data to a third-party AI provider, Vossan requires explicit transmission disclosure approval.',
+          'Google Gemini API imposes adult-only (18+) and API client restrictions under Google’s Gemini API Additional Terms; Vossan does not verify Google account age and restricts Gemini integration where client-level terms cannot be satisfied.',
+          'User-configured custom OpenAI-compatible HTTPS endpoints require reviewing that provider’s official terms and submitting a local eligibility declaration before connecting; Vossan does not independently verify custom provider declarations.',
+          'Before sending workspace data to any eligible third-party AI provider, Vossan also requires separate explicit transmission disclosure approval.',
         ],
       },
       {
@@ -209,10 +210,10 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
     ],
     sections: [
       {
-        heading: 'Eligibility (18+ Only)',
+        heading: 'Platform Eligibility and Independent AI Provider Terms',
         paragraphs: [
-          'Vossan is available only to users aged 18 or older. By using protected features or creating an account you confirm that you are at least 18 years old, using the confirmation: I confirm that I am at least 18 years old.',
-          'Access is denied by default if your age confirmation is missing, unchecked, invalid, or recorded under an earlier policy version. Vossan records the accepted policy version and acceptance timestamp, and asks you to confirm again whenever the policy version changes.',
+          'Access to Vossan depends on your declared country or region, your declared age eligibility band, and the specific features you choose to use. Self-declarations do not constitute verified age assurance or verifiable parental consent.',
+          'Cloud accounts, multi-device sync, community spaces, and external AI transmission are denied by default if your platform eligibility declaration is missing, outdated, from an unverified jurisdiction, or subject to unfulfilled parent or guardian consent requirements. External AI providers apply separate eligibility rules that are enforced independently from Vossan platform access.',
         ],
       },
       {
@@ -332,6 +333,7 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
           'meridian.local.ai.config.v1 — local BYOK AI provider selection and client-side AI configuration.',
           'meridian_premium_state_v1 — local Premium Mode toggle, explicit consent flags, and device sync preferences.',
           'vossan_legal_consent_v1 — local record of legal policy acceptance history and version metadata.',
+          'vossan_eligibility_v1 — local cross-tab mirror of your declared jurisdiction, age eligibility band, and custom AI provider declarations.',
           'meridian_ui_sound_enabled — local preference for optional UI sound effects.',
           'Legacy sync keys (such as meridian_premium_outbox_v1, meridian_premium_conflicts_v1, meridian_premium_entity_sync_state_v1, and meridian_e2ee_sync_key_v1) used only when optional Premium sync is enabled.',
         ],
@@ -388,11 +390,11 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
       {
         heading: 'Optional AI Providers',
         paragraphs: [
-          'External AI requests occur only when you configure an AI provider and initiate an AI action:',
+          'External AI requests occur only when both platform eligibility and independent provider eligibility are satisfied, and when you explicitly configure a provider and approve third-party transmission disclosure:',
         ],
         bullets: [
-          'Google Gemini API when selected as your AI provider.',
-          'User-configured custom OpenAI-compatible HTTPS endpoints when you explicitly supply an endpoint URL and key.',
+          'Google Gemini API — governed by Google’s Gemini API Additional Terms, which require API users to be 18+ and prohibit API clients directed toward or likely to be accessed by users under 18. Restricted in Vossan while client-level contractual compatibility is unresolved.',
+          'User-configured custom OpenAI-compatible HTTPS endpoints — governed by that provider’s own terms, subject to a local user eligibility declaration.',
         ],
       },
       {

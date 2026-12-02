@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import express from 'express';
 import { createAIApiRouter, type AIGenerateDiagnosticEvent } from '../../../server';
-import { createAgePolicyConsentRecord } from '../../domain/permissions';
+import { createPlatformEligibilityDeclaration } from '../../domain/eligibility';
 import { createInMemoryFetch } from './testHttpBoundary';
 import { AIService } from '../../application/aiService';
 import {
@@ -385,6 +385,7 @@ async function createEndToEndHarness(options: {
   const { router: aiRouter } = createAIApiRouter({
     vault,
     quotaManager,
+    operatorApprovedProviders: { gemini: true },
     createGeminiClient: () => mockGeminiClient,
     generateTimeoutMs: options.generateTimeoutMs ?? 500,
     complexGenerateTimeoutMs: options.generateTimeoutMs ?? 500,
@@ -416,11 +417,13 @@ async function createEndToEndHarness(options: {
     fetchImpl: fetchWithCookies,
   });
 
-  // Record 18+ age consent on the server session before saving config / running AI calls
-  await fetchWithCookies(`${baseUrl}/api/ai/age-consent`, {
+  // Record platform eligibility on the server session before saving config / running AI calls
+  await fetchWithCookies(`${baseUrl}/api/ai/eligibility`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1' },
-    body: JSON.stringify({ ageConsent: createAgePolicyConsentRecord() }),
+    body: JSON.stringify({
+      platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
+    }),
   });
 
   // Save a session Gemini API key into server RAM vault (never persisted client-side)

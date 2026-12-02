@@ -14,7 +14,6 @@ import {
 } from '../../domain/aiRouting';
 import {
   buildProviderIdentityKey,
-  createAgePolicyConsentRecord,
   getThirdPartyDisclosureCopy,
   hasValidDisclosureConsent,
   recordDisclosureConsent,
@@ -22,6 +21,10 @@ import {
   revokeDisclosureConsent,
   ThirdPartyDisclosureRequiredError,
 } from '../../domain/permissions';
+import {
+  createCustomProviderEligibilityDeclaration,
+  createPlatformEligibilityDeclaration,
+} from '../../domain/eligibility';
 import { getBrowserPermissionExplainer } from '../../domain/permissions';
 import { ThirdPartyAIDisclosureGate } from '../../application/aiDisclosureGate';
 import { DirectBrowserAIProvider } from '../../infrastructure/ai/directBrowserAIProvider';
@@ -383,7 +386,7 @@ test('ServerCredentialVault never exposes plaintext keys and redactSecrets strip
 test('Express /api/ai routes enforce CSRF, HttpOnly cookies, secret isolation, and server-side model allowlist rejection', async () => {
   const app = express();
   app.use(express.json());
-  const { router } = createAIApiRouter();
+  const { router } = createAIApiRouter({ operatorApprovedProviders: { gemini: true } });
   app.use('/api/ai', router);
 
   const { fetchImpl: rawFetch, address: addr, close: closeServer } = createInMemoryFetch(app);
@@ -393,15 +396,17 @@ test('Express /api/ai routes enforce CSRF, HttpOnly cookies, secret isolation, a
     const reqUrl = String(input);
     const headers = new Headers(init?.headers);
     let createdConsentCookie = '';
-    if (!consentedCookie && headers.get('X-Meridian-AI-Request') === '1' && !reqUrl.endsWith('/age-consent')) {
-      const consentRes = await rawFetch(`${base}/api/ai/age-consent`, {
+    if (!consentedCookie && headers.get('X-Meridian-AI-Request') === '1' && !reqUrl.endsWith('/eligibility')) {
+      const consentRes = await rawFetch(`${base}/api/ai/eligibility`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'X-Meridian-AI-Request': '1',
           ...(headers.get('Cookie') ? { Cookie: headers.get('Cookie')! } : {}),
         },
-        body: JSON.stringify({ ageConsent: createAgePolicyConsentRecord() }),
+        body: JSON.stringify({
+          platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
+        }),
       });
       createdConsentCookie = consentRes.headers.get('set-cookie') ?? '';
       consentedCookie = createdConsentCookie.split(';')[0] ?? '';
@@ -556,8 +561,19 @@ test('third-party AI disclosure consent is remembered per provider and purpose, 
 });
 
 test('transmission-boundary disclosure gate blocks missing/revoked consent before any provider network request', async () => {
-  const gate = new ThirdPartyAIDisclosureGate();
-  gate.setAgeConsent(createAgePolicyConsentRecord());
+  const gate = new ThirdPartyAIDisclosureGate(
+    undefined,
+    createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
+    {
+      'custom:api.example.com': createCustomProviderEligibilityDeclaration({
+        providerKey: 'custom:api.example.com',
+        providerHost: 'api.example.com',
+        providerMinimumAgeKnown: true,
+        providerMinimumAge: 13,
+      }),
+    },
+    { operatorApprovedProviders: { gemini: true } },
+  );
   const storageMap = new Map<string, string>();
   const storage = {
     getItem: (k: string) => storageMap.get(k) ?? null,
@@ -643,8 +659,19 @@ test('transmission-boundary disclosure gate blocks missing/revoked consent befor
 });
 
 test('server-proxy disclosure identity is provider-scoped for custom providers', async () => {
-  const gate = new ThirdPartyAIDisclosureGate();
-  gate.setAgeConsent(createAgePolicyConsentRecord());
+  const gate = new ThirdPartyAIDisclosureGate(
+    undefined,
+    createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
+    {
+      'custom:api.example.com': createCustomProviderEligibilityDeclaration({
+        providerKey: 'custom:api.example.com',
+        providerHost: 'api.example.com',
+        providerMinimumAgeKnown: true,
+        providerMinimumAge: 13,
+      }),
+    },
+    { operatorApprovedProviders: { gemini: true } },
+  );
   const calls: string[] = [];
   const provider = new HttpGeminiProvider({
     fetchImpl: async (input) => {
@@ -851,6 +878,7 @@ test('Express POST /api/ai/decision enforces CSRF, validates payloads, handles D
   const app = express();
   app.use(express.json());
   const { router } = createAIApiRouter({
+    operatorApprovedProviders: { gemini: true },
     quotaManager: new GeminiQuotaManager({
       env: { MERIDIAN_DECISION_TIMEOUT_MS: '40' },
     }),
@@ -878,15 +906,17 @@ test('Express POST /api/ai/decision enforces CSRF, validates payloads, handles D
     const reqUrl = String(input);
     const headers = new Headers(init?.headers);
     let createdConsentCookie = '';
-    if (!consentedCookie && headers.get('X-Meridian-AI-Request') === '1' && !reqUrl.endsWith('/age-consent')) {
-      const consentRes = await rawFetch(`${base}/api/ai/age-consent`, {
+    if (!consentedCookie && headers.get('X-Meridian-AI-Request') === '1' && !reqUrl.endsWith('/eligibility')) {
+      const consentRes = await rawFetch(`${base}/api/ai/eligibility`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'X-Meridian-AI-Request': '1',
           ...(headers.get('Cookie') ? { Cookie: headers.get('Cookie')! } : {}),
         },
-        body: JSON.stringify({ ageConsent: createAgePolicyConsentRecord() }),
+        body: JSON.stringify({
+          platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
+        }),
       });
       createdConsentCookie = consentRes.headers.get('set-cookie') ?? '';
       consentedCookie = createdConsentCookie.split(';')[0] ?? '';
@@ -1025,6 +1055,7 @@ test('Express POST /api/ai/chat/stream forwards multi-chunk SSE events cleanly a
   const app = express();
   app.use(express.json());
   const { router } = createAIApiRouter({
+    operatorApprovedProviders: { gemini: true },
     quotaManager: new GeminiQuotaManager({ env: {} }),
     streamTimeouts: {
       firstEventTimeoutMs: 120,
@@ -1122,15 +1153,17 @@ test('Express POST /api/ai/chat/stream forwards multi-chunk SSE events cleanly a
     const reqUrl = String(input);
     const headers = new Headers(init?.headers);
     let createdConsentCookie = '';
-    if (!consentedCookie && headers.get('X-Meridian-AI-Request') === '1' && !reqUrl.endsWith('/age-consent')) {
-      const consentRes = await rawFetch(`${base}/api/ai/age-consent`, {
+    if (!consentedCookie && headers.get('X-Meridian-AI-Request') === '1' && !reqUrl.endsWith('/eligibility')) {
+      const consentRes = await rawFetch(`${base}/api/ai/eligibility`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'X-Meridian-AI-Request': '1',
           ...(headers.get('Cookie') ? { Cookie: headers.get('Cookie')! } : {}),
         },
-        body: JSON.stringify({ ageConsent: createAgePolicyConsentRecord() }),
+        body: JSON.stringify({
+          platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
+        }),
       });
       createdConsentCookie = consentRes.headers.get('set-cookie') ?? '';
       consentedCookie = createdConsentCookie.split(';')[0] ?? '';
@@ -1439,6 +1472,7 @@ test('POST /api/ai/chat/stream executes pre-stream Gemini connection ping and di
   const app = express();
   app.use(express.json());
   const { router } = createAIApiRouter({
+    operatorApprovedProviders: { gemini: true },
     quotaManager,
     enablePreStreamPing: true,
     streamTimeouts: {
@@ -1489,15 +1523,17 @@ test('POST /api/ai/chat/stream executes pre-stream Gemini connection ping and di
     const reqUrl = String(input);
     const headers = new Headers(init?.headers);
     let createdConsentCookie = '';
-    if (!consentedCookie && headers.get('X-Meridian-AI-Request') === '1' && !reqUrl.endsWith('/age-consent')) {
-      const consentRes = await rawFetch(`${base}/api/ai/age-consent`, {
+    if (!consentedCookie && headers.get('X-Meridian-AI-Request') === '1' && !reqUrl.endsWith('/eligibility')) {
+      const consentRes = await rawFetch(`${base}/api/ai/eligibility`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'X-Meridian-AI-Request': '1',
           ...(headers.get('Cookie') ? { Cookie: headers.get('Cookie')! } : {}),
         },
-        body: JSON.stringify({ ageConsent: createAgePolicyConsentRecord() }),
+        body: JSON.stringify({
+          platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
+        }),
       });
       createdConsentCookie = consentRes.headers.get('set-cookie') ?? '';
       consentedCookie = createdConsentCookie.split(';')[0] ?? '';
@@ -1826,6 +1862,7 @@ test('Express /api/ai/config and /api/ai/test accept AQ and AIza keys, reject ma
   const app = express();
   app.use(express.json());
   const { router } = createAIApiRouter({
+    operatorApprovedProviders: { gemini: true },
     createGeminiClient: (apiKey) => {
       receivedKeys.push(apiKey);
       return {
@@ -1863,15 +1900,17 @@ test('Express /api/ai/config and /api/ai/test accept AQ and AIza keys, reject ma
     const reqUrl = String(input);
     const headers = new Headers(init?.headers);
     let createdConsentCookie = '';
-    if (!consentedCookie && headers.get('X-Meridian-AI-Request') === '1' && !reqUrl.endsWith('/age-consent')) {
-      const consentRes = await rawFetch(`${base}/api/ai/age-consent`, {
+    if (!consentedCookie && headers.get('X-Meridian-AI-Request') === '1' && !reqUrl.endsWith('/eligibility')) {
+      const consentRes = await rawFetch(`${base}/api/ai/eligibility`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'X-Meridian-AI-Request': '1',
           ...(headers.get('Cookie') ? { Cookie: headers.get('Cookie')! } : {}),
         },
-        body: JSON.stringify({ ageConsent: createAgePolicyConsentRecord() }),
+        body: JSON.stringify({
+          platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
+        }),
       });
       createdConsentCookie = consentRes.headers.get('set-cookie') ?? '';
       consentedCookie = createdConsentCookie.split(';')[0] ?? '';

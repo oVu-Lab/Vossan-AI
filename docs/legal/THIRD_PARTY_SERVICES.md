@@ -4,8 +4,8 @@
 
 | Provider / service | Role | Data that may be received | When | Current status |
 |---|---|---|---|---|
-| Google Gemini (`generativelanguage.googleapis.com`) | AI inference | Prompt/messages, enabled workspace context, images, model/settings, API key header | User-initiated AI actions with disclosure consent | Implemented direct path |
-| Custom OpenAI-compatible provider | AI inference | Prompt/messages, images, configured model, `Authorization` header | User configures and uses custom provider | Implemented direct path |
+| Google Gemini (`generativelanguage.googleapis.com`) | AI inference | Prompt/messages, enabled workspace context, images, model/settings, API key header | Only if provider eligibility clearance is granted + user disclosure consent | **Restricted by default** (`requires_operator_review` — Gemini API Additional Terms prohibit API clients accessible to under-18s; see `ELIGIBILITY_AND_PROVIDER_POLICY.md`) |
+| Custom OpenAI-compatible provider | AI inference | Prompt/messages, images, configured model, `Authorization` header | User configures custom endpoint, submits local eligibility declaration (`verifiedByVossan: false`), and grants disclosure consent | Implemented direct path (independent of Gemini 18+ restriction) |
 | Vossan AI Cloudflare Worker / Express proxy | Application backend / optional AI proxy | Auth data, sync envelopes, device/session metadata, prompts on explicit proxy path | Premium/account/sync or explicit proxy | Implemented in source + Worker config; deployment NOT VERIFIED |
 | Cloudflare D1 | Database | Account, session/device metadata, sync ciphertext/metadata, XP/community records, audit/receipts | Premium/account/sync use | Configured in `wrangler.worker.jsonc`; deployment NOT VERIFIED |
 | Cloudflare Durable Objects | Coordination | Session/quota/sync coordination state, encrypted key envelopes | Premium/account/sync/AI proxy use | Configured; deployment NOT VERIFIED |

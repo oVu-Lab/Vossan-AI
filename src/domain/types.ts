@@ -55,6 +55,11 @@ export type MeridianModuleId =
   | 'focus'
   | 'analytics';
 
+import type {
+  CustomProviderEligibilityDeclaration,
+  PlatformEligibilityDeclaration,
+} from './eligibility';
+
 export interface AgePolicyConsentRecord {
   confirmed18Plus: boolean;
   policyVersion: number;
@@ -68,7 +73,14 @@ export interface UserPreferences {
   selectedModel: string;
   coachingTone: CoachingTone;
   aiPrivacy: AIContextPrivacy;
+  /** Legacy 18+ self-declaration retained solely for safe migration */
   ageConsent?: AgePolicyConsentRecord | null;
+  /** Jurisdiction-aware, data-minimizing platform eligibility declaration */
+  platformEligibility?: PlatformEligibilityDeclaration | null;
+  /** Append-only local history of platform eligibility declarations */
+  eligibilityHistory?: PlatformEligibilityDeclaration[];
+  /** Local per-provider eligibility declarations for custom OpenAI-compatible endpoints (keyed by providerKey) */
+  customProviderEligibility?: Record<string, CustomProviderEligibilityDeclaration>;
   aiDisclosures?: Record<
     string,
     {

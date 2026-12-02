@@ -29,11 +29,17 @@ import {
 } from '../components/CalibrationConversationView';
 import type { CalibrationProcessingIntent } from '../components/calibrationProcessingState';
 import { CalibrationReviewView } from '../components/CalibrationReviewView';
-import { AgeConfirmationCheckbox, AgeConfirmationGate } from '../components/AgeConfirmationGate';
 import {
-  createAgePolicyConsentRecord,
-  isValidAgePolicyConsent,
-} from '../../domain/permissions';
+  PlatformEligibilityGate,
+  PlatformEligibilitySelector,
+} from '../components/AgeConfirmationGate';
+import {
+  createPlatformEligibilityDeclaration,
+  evaluateLegacyAgeConsentMigration,
+  evaluatePlatformEligibility,
+  getAgeBandOptionsForJurisdiction,
+  type AgeEligibilityBand,
+} from '../../domain/eligibility';
 import { CalibrationWorkspaceAnimation } from '../components/CalibrationWorkspaceAnimation';
 import { LegalFooter } from '../components/LegalFooter';
 import { useApp } from '../context/AppContext';
@@ -55,24 +61,65 @@ export const WelcomePage: React.FC = () => {
   const termsPolicy = getLegalPolicyById('terms');
   const canProceed = !termsEvaluation.requiresAcceptance || termsChecked;
 
-  const existingAgeValid = isValidAgePolicyConsent(data?.preferences.ageConsent);
-  const [ageConfirmed, setAgeConfirmed] = useState(existingAgeValid);
-  const [ageError, setAgeError] = useState<string | null>(null);
+  const existingDeclaration = data?.preferences.platformEligibility ?? null;
+  const legacyMigration = evaluateLegacyAgeConsentMigration(existingDeclaration, data?.preferences.ageConsent);
+
+  const [jurisdictionCode, setJurisdictionCode] = useState<string>(
+    existingDeclaration?.declaredJurisdictionCode ?? '',
+  );
+  const [ageBand, setAgeBand] = useState<AgeEligibilityBand | ''>(() => {
+    if (existingDeclaration?.ageBand) return existingDeclaration.ageBand;
+    if (legacyMigration.needsJurisdictionConfirmation) return '18_plus';
+    return '';
+  });
+  const [eligibilityError, setEligibilityError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (existingAgeValid) {
-      setAgeConfirmed(true);
+    if (existingDeclaration) {
+      setJurisdictionCode(existingDeclaration.declaredJurisdictionCode);
+      setAgeBand(existingDeclaration.ageBand);
     }
-  }, [existingAgeValid]);
+  }, [existingDeclaration]);
 
-  const ensureAgeConfirmed = async (): Promise<boolean> => {
-    if (!ageConfirmed) {
-      setAgeError('You must confirm that you are at least 18 years old before proceeding.');
+  const eligibilityReady = Boolean(jurisdictionCode && ageBand);
+
+  const handleJurisdictionChange = (nextCode: string) => {
+    setJurisdictionCode(nextCode);
+    setEligibilityError(null);
+    if (nextCode) {
+      const validBands = getAgeBandOptionsForJurisdiction(nextCode).map((o) => o.band);
+      if (ageBand && !validBands.includes(ageBand)) {
+        setAgeBand('');
+      }
+    }
+  };
+
+  const ensureEligibilityRecorded = async (): Promise<boolean> => {
+    if (!jurisdictionCode) {
+      setEligibilityError('Select your country or region before continuing.');
       return false;
     }
-    setAgeError(null);
-    if (!isValidAgePolicyConsent(data?.preferences.ageConsent)) {
-      await updatePreferences({ ageConsent: createAgePolicyConsentRecord() });
+    if (!ageBand) {
+      setEligibilityError('Select your age range before continuing.');
+      return false;
+    }
+    setEligibilityError(null);
+    const unchanged =
+      existingDeclaration &&
+      existingDeclaration.declaredJurisdictionCode === jurisdictionCode &&
+      existingDeclaration.ageBand === ageBand &&
+      evaluatePlatformEligibility({ declaration: existingDeclaration, feature: 'local_workspace' }).allowed;
+
+    if (!unchanged) {
+      const declaration = createPlatformEligibilityDeclaration({
+        jurisdictionCode,
+        ageBand,
+      });
+      const history = [...(data?.preferences.eligibilityHistory ?? []), declaration].slice(-12);
+      await updatePreferences({
+        platformEligibility: declaration,
+        eligibilityHistory: history,
+      });
     }
     return true;
   };
@@ -92,14 +139,14 @@ export const WelcomePage: React.FC = () => {
 
   const handleStartCalibration = async () => {
     if (!canProceed) return;
-    if (!(await ensureAgeConfirmed())) return;
+    if (!(await ensureEligibilityRecorded())) return;
     recordFirstUseLegalAcceptance();
     navigate('/onboarding');
   };
 
   const handleSkipToDashboard = async () => {
     if (!canProceed) return;
-    if (!(await ensureAgeConfirmed())) return;
+    if (!(await ensureEligibilityRecorded())) return;
     recordFirstUseLegalAcceptance();
     await updateProfile({ onboardingCompleted: true });
     navigate('/');
@@ -127,7 +174,7 @@ export const WelcomePage: React.FC = () => {
           >
             About
           </Link>
-          <Button size="sm" onClick={() => void handleStartCalibration()} disabled={!canProceed || !ageConfirmed}>
+          <Button size="sm" onClick={() => void handleStartCalibration()} disabled={!canProceed || !eligibilityReady}>
             {hasInProgressCalibration ? 'Resume Calibration' : 'Begin Setup'}
           </Button>
         </div>
@@ -149,14 +196,17 @@ export const WelcomePage: React.FC = () => {
             goals, focus tools, and honest analytics — calibrated around your real schedule and stored privately on your device.
           </p>
           <div className="pt-1 max-w-xl">
-            <AgeConfirmationCheckbox
-              checked={ageConfirmed}
-              onChange={(next) => {
-                setAgeConfirmed(next);
-                if (next) setAgeError(null);
+            <PlatformEligibilitySelector
+              compact
+              jurisdictionCode={jurisdictionCode}
+              ageBand={ageBand}
+              onJurisdictionChange={handleJurisdictionChange}
+              onAgeBandChange={(next) => {
+                setAgeBand(next);
+                setEligibilityError(null);
               }}
-              error={ageError}
-              testId="welcome-age-checkbox"
+              error={eligibilityError}
+              legacyAdultHint={legacyMigration.needsJurisdictionConfirmation}
             />
           </div>
 
@@ -207,7 +257,7 @@ export const WelcomePage: React.FC = () => {
             <Button
               size="lg"
               onClick={() => void handleStartCalibration()}
-              disabled={!canProceed || !ageConfirmed}
+              disabled={!canProceed || !eligibilityReady}
               data-testid="welcome-start-calibration"
             >
               <Sparkles className="w-4 h-4" />
@@ -218,7 +268,7 @@ export const WelcomePage: React.FC = () => {
               variant="secondary"
               size="lg"
               onClick={() => void handleSkipToDashboard()}
-              disabled={!canProceed || !ageConfirmed}
+              disabled={!canProceed || !eligibilityReady}
               data-testid="welcome-skip-dashboard"
             >
               {data?.profile.onboardingCompleted ? 'Return to Dashboard' : 'Enter Dashboard Directly'}
@@ -1085,10 +1135,18 @@ export const OnboardingPage: React.FC = () => {
     }
   };
 
-  if (data && !isValidAgePolicyConsent(data.preferences.ageConsent)) {
-    const existingVersion =
-      (data.preferences.ageConsent as { policyVersion?: number } | null | undefined)?.policyVersion ?? null;
-    return <AgeConfirmationGate existingPolicyVersion={existingVersion} />;
+  const onboardingLocalEval = evaluatePlatformEligibility({
+    declaration: data?.preferences.platformEligibility,
+    feature: 'local_workspace',
+  });
+  if (data && !onboardingLocalEval.allowed) {
+    return (
+      <PlatformEligibilityGate
+        existingDeclaration={data.preferences.platformEligibility}
+        existingPolicyVersion={data.preferences.platformEligibility?.policyVersion ?? data.preferences.ageConsent?.policyVersion}
+        legacyAgeConsent={data.preferences.ageConsent}
+      />
+    );
   }
 
   const isWideStage =

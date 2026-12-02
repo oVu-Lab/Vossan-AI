@@ -172,26 +172,45 @@ export class HttpGeminiProvider implements AIProvider {
     this.disclosureGate.assertAllowed(
       identity,
       purpose ?? resolveDisclosurePurposeForCapability(capabilityId),
+      'ai_server_proxy',
     );
-    await this.ensureServerAgeConsentSynced();
+    await this.ensureServerEligibilitySynced(identity);
   }
 
-  private async ensureServerAgeConsentSynced(): Promise<void> {
-    const ageConsent = this.disclosureGate?.getAgeConsent?.();
-    if (!ageConsent || this.lastConfigSnapshot?.ageConsentValid) return;
+  private async ensureServerEligibilitySynced(providerIdentity?: {
+    provider: AIProviderType;
+    customBaseUrl?: string;
+  }): Promise<void> {
+    const platformEligibility = this.disclosureGate?.getPlatformEligibility?.();
+    if (!platformEligibility) return;
+    const customKey =
+      providerIdentity?.provider === 'custom' && providerIdentity.customBaseUrl
+        ? (() => {
+            try {
+              return `custom:${new URL(providerIdentity.customBaseUrl).host.toLowerCase()}`;
+            } catch {
+              return 'custom:unconfigured';
+            }
+          })()
+        : null;
+    const customProviderDeclaration = customKey
+      ? this.disclosureGate?.getCustomProviderEligibility?.(customKey) ?? undefined
+      : undefined;
+
     try {
-      const res = await this.fetchImpl(this.url('/api/ai/age-consent'), {
+      const res = await this.fetchImpl(this.url('/api/ai/eligibility'), {
         method: 'POST',
         credentials: 'same-origin',
         headers: JSON_HEADERS,
-        body: JSON.stringify({ ageConsent }),
+        body: JSON.stringify({
+          platformEligibility,
+          ...(customProviderDeclaration ? { customProviderDeclaration } : {}),
+        }),
       });
       if (res.ok) {
         const data = (await res.json().catch(() => null)) as { snapshot?: AIConfigSnapshot } | null;
         if (data?.snapshot) {
           this.lastConfigSnapshot = data.snapshot;
-        } else if (this.lastConfigSnapshot) {
-          this.lastConfigSnapshot = { ...this.lastConfigSnapshot, ageConsentValid: true };
         }
       }
     } catch {
@@ -250,8 +269,12 @@ export class HttpGeminiProvider implements AIProvider {
   }
 
   async saveConfig(input: AISaveConfigInput): Promise<AIConfigSnapshot> {
-    this.disclosureGate?.assertAgeConfirmed?.();
-    await this.ensureServerAgeConsentSynced();
+    const identity =
+      input.provider === 'custom'
+        ? { provider: 'custom' as const, customBaseUrl: input.customBaseUrl }
+        : { provider: 'gemini' as const };
+    this.disclosureGate?.assertAIProviderEligible?.(identity, 'ai_server_proxy');
+    await this.ensureServerEligibilitySynced(identity);
     const res = await this.fetchImpl(this.url('/api/ai/config'), {
       method: 'POST',
       credentials: 'same-origin',
@@ -267,8 +290,7 @@ export class HttpGeminiProvider implements AIProvider {
   }
 
   async clearUserKey(provider: AIProviderType): Promise<AIConfigSnapshot> {
-    this.disclosureGate?.assertAgeConfirmed?.();
-    await this.ensureServerAgeConsentSynced();
+    await this.ensureServerEligibilitySynced();
     const res = await this.fetchImpl(this.url('/api/ai/config/key'), {
       method: 'DELETE',
       credentials: 'same-origin',

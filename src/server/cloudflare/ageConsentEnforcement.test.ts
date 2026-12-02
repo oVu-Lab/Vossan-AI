@@ -4,13 +4,11 @@ import { describe, it } from 'node:test';
 import express from 'express';
 import { APP_CONFIG } from '../../config/appConfig';
 import {
-  AGE_CONFIRMATION_CHECKBOX_TEXT,
-  AGE_POLICY_VERSION,
-  AgeConfirmationRequiredError,
-  assertAgePolicyConsentValid,
-  createAgePolicyConsentRecord,
-  isValidAgePolicyConsent,
-} from '../../domain/permissions';
+  EligibilityError,
+  PLATFORM_ELIGIBILITY_POLICY_VERSION,
+  createCustomProviderEligibilityDeclaration,
+  createPlatformEligibilityDeclaration,
+} from '../../domain/eligibility';
 import { ThirdPartyAIDisclosureGate } from '../../application/aiDisclosureGate';
 import { createAIApiRouter } from '../../../server';
 import { createInMemoryFetch } from '../ai/testHttpBoundary';
@@ -24,7 +22,6 @@ import type {
   MeridianWorkerEnv,
   WorkersRateLimitBinding,
 } from './types';
-import { UserSyncCoordinatorDO } from './userSyncCoordinatorDO';
 import { createInMemorySyncCoordinatorNamespace, LocalSqliteD1Database } from '../localD1Adapter';
 import { createMeridianWorkerHandler } from './worker';
 
@@ -72,36 +69,48 @@ function createMockDO<T extends { fetch(req: Request): Promise<Response> }>(
   };
 }
 
-function createTestEnv() {
+function createTestEnv(overrides?: Partial<MeridianWorkerEnv>) {
   const db = new LocalSqliteD1Database();
   db.applyMigrationsDir(path.resolve(process.cwd(), 'migrations'));
+  let upstreamFetchCalls = 0;
   const limiter: WorkersRateLimitBinding = { async limit() { return { success: true }; } };
   const env: MeridianWorkerEnv = {
     ENVIRONMENT: 'test',
     ALLOWED_ORIGINS: 'https://vossan.test',
-    SESSION_ENCRYPTION_KEY: 'age-test-encryption-key-32bytes-!!',
-    CSRF_SIGNING_SECRET: 'age-test-csrf-secret-32bytes-!!!!!',
-    GEMINI_API_KEY: 'AIzaSyFakeAgeTestKey1234567890',
+    SESSION_ENCRYPTION_KEY: 'elig-test-encryption-key-32bytes-!',
+    CSRF_SIGNING_SECRET: 'elig-test-csrf-secret-32bytes-!!!!',
+    GEMINI_API_KEY: 'AIzaSyFakeEligibilityKey123456789',
     PREVIEW_PREMIUM_FREE_FOR_ALL: 'true',
     MERIDIAN_DB: db,
     EDGE_API_RATE_LIMITER: limiter,
     EDGE_AI_RATE_LIMITER: limiter,
     EDGE_AUTH_TEST_RATE_LIMITER: limiter,
+    ...overrides,
   };
   env.SESSION_COORDINATOR = createMockDO((state) => new SessionCoordinatorDO(state, env));
   env.GLOBAL_QUOTA_COORDINATOR = createMockDO((state) => new GlobalQuotaCoordinatorDO(state, env));
   env.USER_SYNC_COORDINATOR = createInMemorySyncCoordinatorNamespace();
   const worker = createMeridianWorkerHandler({
-    fetchImpl: async () =>
-      new Response(
+    fetchImpl: async (input) => {
+      upstreamFetchCalls += 1;
+      const url = String(input);
+      if (url.includes('/models')) {
+        return new Response(JSON.stringify({ data: [{ id: 'custom-mini', name: 'Custom Mini' }] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(
         JSON.stringify({
           candidates: [{ content: { parts: [{ text: 'ok' }] } }],
+          choices: [{ message: { content: 'ok' } }],
           usageMetadata: { promptTokenCount: 5, candidatesTokenCount: 3, totalTokenCount: 8 },
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
-      ),
+      );
+    },
   });
-  return { db, env, worker };
+  return { db, env, worker, getUpstreamFetchCalls: () => upstreamFetchCalls };
 }
 
 async function req(
@@ -131,166 +140,228 @@ async function req(
   return { res, json, cookie };
 }
 
-describe('Age Requirement (18+) & Versioned Consent Enforcement', () => {
-  it('1. Domain contracts enforce exact checkbox text, versioned records, and default-deny validation', () => {
-    assert.equal(AGE_CONFIRMATION_CHECKBOX_TEXT, 'I confirm that I am at least 18 years old.');
+describe('Platform & Independent Provider Eligibility Server Enforcement', () => {
+  it('1. Keeps AdSense disabled and enforces combined eligibility on ThirdPartyAIDisclosureGate', () => {
     assert.equal(APP_CONFIG.ads.enabled, false);
 
-    assert.equal(isValidAgePolicyConsent(undefined), false);
-    assert.equal(isValidAgePolicyConsent(null), false);
-    assert.equal(
-      isValidAgePolicyConsent({ confirmed18Plus: false, policyVersion: AGE_POLICY_VERSION, acceptedAt: new Date().toISOString() }),
-      false,
-    );
-    assert.equal(
-      isValidAgePolicyConsent({ confirmed18Plus: true, policyVersion: AGE_POLICY_VERSION - 1, acceptedAt: new Date().toISOString() }),
-      false,
-    );
-    assert.equal(
-      isValidAgePolicyConsent({ confirmed18Plus: true, policyVersion: AGE_POLICY_VERSION, acceptedAt: 'not-a-date' }),
-      false,
-    );
-    assert.throws(() => assertAgePolicyConsentValid(null), AgeConfirmationRequiredError);
-
-    const valid = createAgePolicyConsentRecord('2026-12-01T12:00:00.000Z');
-    assert.equal(valid.confirmed18Plus, true);
-    assert.equal(valid.policyVersion, AGE_POLICY_VERSION);
-    assert.equal(valid.acceptedAt, '2026-12-01T12:00:00.000Z');
-    assert.equal(isValidAgePolicyConsent(valid), true);
-    assert.equal(isValidAgePolicyConsent(valid, AGE_POLICY_VERSION + 1), false);
-
     const gate = new ThirdPartyAIDisclosureGate();
-    assert.equal(gate.isAgeConfirmed(), false);
-    assert.throws(() => gate.assertAgeConfirmed(), AgeConfirmationRequiredError);
-    gate.setAgeConsent(valid);
-    assert.equal(gate.isAgeConfirmed(), true);
+    assert.throws(
+      () => gate.assertAIProviderEligible({ provider: 'gemini' }),
+      (err: unknown) => err instanceof EligibilityError && err.code === 'PLATFORM_ELIGIBILITY_REQUIRED',
+    );
+
+    const deTeen = createPlatformEligibilityDeclaration({ jurisdictionCode: 'DE', ageBand: '16_to_17' });
+    gate.setPlatformEligibility(deTeen);
+    // Gemini blocked for 16yo with PROVIDER_AGE_RESTRICTED
+    assert.throws(
+      () => gate.assertAIProviderEligible({ provider: 'gemini' }),
+      (err: unknown) => err instanceof EligibilityError && err.code === 'PROVIDER_AGE_RESTRICTED',
+    );
+    // Custom provider without declaration fails closed with PROVIDER_POLICY_UNKNOWN
+    assert.throws(
+      () => gate.assertAIProviderEligible({ provider: 'custom', customBaseUrl: 'https://api.custom.example/v1' }),
+      (err: unknown) => err instanceof EligibilityError && err.code === 'PROVIDER_POLICY_UNKNOWN',
+    );
+    // Custom provider with 16+ declaration succeeds independently of Gemini 18+
+    gate.setCustomProviderEligibility({
+      'custom:api.custom.example': createCustomProviderEligibilityDeclaration({
+        providerKey: 'custom:api.custom.example',
+        providerHost: 'api.custom.example',
+        providerMinimumAgeKnown: true,
+        providerMinimumAge: 16,
+        userRegionRestrictedByProvider: false,
+      }),
+    });
+    assert.doesNotThrow(() =>
+      gate.assertAIProviderEligible({ provider: 'custom', customBaseUrl: 'https://api.custom.example/v1' }),
+    );
   });
 
-  it('2. Account registration, login, and protected Premium routes enforce 18+ consent and policy version renewal', async () => {
+  it('2. Premium auth & protected routes enforce jurisdiction-aware eligibility (allowing eligible minors, blocking under-threshold/unknown, preserving export rights)', async () => {
     const { db, env, worker } = createTestEnv();
     try {
-      // Missing ageConsent -> 403 AGE_CONFIRMATION_REQUIRED
+      // Missing declaration -> 403 PLATFORM_ELIGIBILITY_REQUIRED
       const regMissing = await req(worker, env, 'POST', '/api/auth/register', {
-        body: { email: 'under18@example.com', password: 'StrongPassword123!', displayName: 'Test' },
+        body: { email: 'missing@example.com', password: 'StrongPassword123!', displayName: 'Missing' },
       });
       assert.equal(regMissing.res.status, 403);
-      assert.equal(regMissing.json.code, 'AGE_CONFIRMATION_REQUIRED');
+      assert.equal(regMissing.json.code, 'PLATFORM_ELIGIBILITY_REQUIRED');
 
-      // Unchecked ageConsent -> 403 AGE_CONFIRMATION_REQUIRED
-      const regUnchecked = await req(worker, env, 'POST', '/api/auth/register', {
+      // US under-13 -> 403 GUARDIAN_CONSENT_REQUIRED (no fake VPC checkbox)
+      const regChild = await req(worker, env, 'POST', '/api/auth/register', {
         body: {
-          email: 'under18@example.com',
+          email: 'child@example.com',
           password: 'StrongPassword123!',
-          displayName: 'Test',
-          ageConsent: { confirmed18Plus: false, policyVersion: AGE_POLICY_VERSION, acceptedAt: new Date().toISOString() },
+          displayName: 'Child',
+          platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: 'under_13' }),
         },
       });
-      assert.equal(regUnchecked.res.status, 403);
-      assert.equal(regUnchecked.json.code, 'AGE_CONFIRMATION_REQUIRED');
+      assert.equal(regChild.res.status, 403);
+      assert.equal(regChild.json.code, 'GUARDIAN_CONSENT_REQUIRED');
 
-      // Outdated policyVersion -> 403 AGE_CONFIRMATION_REQUIRED
-      const regStale = await req(worker, env, 'POST', '/api/auth/register', {
+      // Spoofed verifiedGuardianConsent: true -> rejected with 403 PLATFORM_ELIGIBILITY_REQUIRED
+      const regSpoof = await req(worker, env, 'POST', '/api/auth/register', {
         body: {
-          email: 'under18@example.com',
+          email: 'spoof@example.com',
           password: 'StrongPassword123!',
-          displayName: 'Test',
-          ageConsent: { confirmed18Plus: true, policyVersion: AGE_POLICY_VERSION - 1, acceptedAt: new Date().toISOString() },
+          displayName: 'Spoof',
+          platformEligibility: {
+            ...createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: 'under_13' }),
+            verifiedGuardianConsent: true,
+          },
         },
       });
-      assert.equal(regStale.res.status, 403);
-      assert.equal(regStale.json.code, 'AGE_CONFIRMATION_REQUIRED');
+      assert.equal(regSpoof.res.status, 403);
+      assert.equal(regSpoof.json.code, 'PLATFORM_ELIGIBILITY_REQUIRED');
 
-      // Valid ageConsent -> 201 and stored in D1
-      const consent = createAgePolicyConsentRecord('2026-12-01T10:00:00.000Z');
-      const regOk = await req(worker, env, 'POST', '/api/auth/register', {
+      // Unknown jurisdiction (OTHER) -> 403 PLATFORM_NOT_ELIGIBLE
+      const regUnknown = await req(worker, env, 'POST', '/api/auth/register', {
         body: {
-          email: 'adult@example.com',
+          email: 'other@example.com',
           password: 'StrongPassword123!',
-          displayName: 'Adult User',
-          ageConsent: consent,
+          displayName: 'Other',
+          platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'OTHER', ageBand: '18_plus' }),
         },
       });
-      assert.equal(regOk.res.status, 201);
-      const userObj = regOk.json.user as { userId: string; ageConfirmed18Plus?: boolean; agePolicyVersion?: number };
-      assert.equal(userObj.ageConfirmed18Plus, true);
-      assert.equal(userObj.agePolicyVersion, AGE_POLICY_VERSION);
+      assert.equal(regUnknown.res.status, 403);
+      assert.equal(regUnknown.json.code, 'PLATFORM_NOT_ELIGIBLE');
 
-      // Simulate policy version bump / outdated consent on existing user in D1
-      db.raw.prepare('UPDATE users SET age_policy_version = 0 WHERE user_id = ?').run(userObj.userId);
-
-      // Existing session is denied on protected routes until re-confirmed
-      for (const [method, path] of [
-        ['GET', '/api/entitlements'],
-        ['GET', '/api/leaderboard'],
-        ['GET', '/api/community/posts'],
-      ] as const) {
-        const denied = await req(worker, env, method, path, { cookie: regOk.cookie });
-        assert.equal(denied.res.status, 403, `${method} ${path} must deny outdated policyVersion`);
-        assert.equal(denied.json.code, 'AGE_CONFIRMATION_REQUIRED');
-      }
-
-      // Login without renewed ageConsent is denied when stored policyVersion is outdated
-      const loginDenied = await req(worker, env, 'POST', '/api/auth/login', {
-        body: { email: 'adult@example.com', password: 'StrongPassword123!' },
+      // Eligible minor (16-17 in Germany) -> 201 Created! (No universal 18+ lock!)
+      const regDeTeen = await req(worker, env, 'POST', '/api/auth/register', {
+        body: {
+          email: 'teen-de@example.com',
+          password: 'StrongPassword123!',
+          displayName: 'German Teen',
+          platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'DE', ageBand: '16_to_17' }),
+        },
       });
-      assert.equal(loginDenied.res.status, 403);
-      assert.equal(loginDenied.json.code, 'AGE_CONFIRMATION_REQUIRED');
+      assert.equal(regDeTeen.res.status, 201);
+      const userObj = regDeTeen.json.user as { userId: string; platformEligibility?: { declaredJurisdictionCode: string } };
+      assert.equal(userObj.platformEligibility?.declaredJurisdictionCode, 'DE');
 
-      // Renew consent via POST /api/auth/age-consent
-      const renew = await req(worker, env, 'POST', '/api/auth/age-consent', {
-        cookie: regOk.cookie,
-        body: { ageConsent: createAgePolicyConsentRecord() },
+      // Protected routes work for eligible 16-year-old in Germany
+      const entOk = await req(worker, env, 'GET', '/api/entitlements', { cookie: regDeTeen.cookie });
+      assert.equal(entOk.res.status, 200);
+
+      // Legacy /api/auth/age-consent endpoint is rejected with PLATFORM_ELIGIBILITY_REQUIRED
+      const legacyEndpoint = await req(worker, env, 'POST', '/api/auth/age-consent', {
+        cookie: regDeTeen.cookie,
+        body: {},
+      });
+      assert.equal(legacyEndpoint.res.status, 403);
+      assert.equal(legacyEndpoint.json.code, 'PLATFORM_ELIGIBILITY_REQUIRED');
+
+      // Simulate outdated policyVersion in D1 -> blocks leaderboard/community while preserving /api/account/export
+      db.raw.prepare('UPDATE users SET eligibility_json = NULL, age_policy_version = 1 WHERE user_id = ?').run(userObj.userId);
+
+      const deniedCommunity = await req(worker, env, 'GET', '/api/community/posts', { cookie: regDeTeen.cookie });
+      assert.equal(deniedCommunity.res.status, 403);
+      assert.equal(deniedCommunity.json.code, 'PLATFORM_ELIGIBILITY_REQUIRED');
+
+      const exportAllowed = await req(worker, env, 'GET', '/api/account/export', { cookie: regDeTeen.cookie });
+      assert.equal(exportAllowed.res.status, 200, 'Authenticated users must retain data export rights');
+
+      // Renew via POST /api/auth/eligibility
+      const renew = await req(worker, env, 'POST', '/api/auth/eligibility', {
+        cookie: regDeTeen.cookie,
+        body: {
+          platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'DE', ageBand: '16_to_17' }),
+        },
       });
       assert.equal(renew.res.status, 200);
-      assert.equal(renew.json.agePolicyVersion, AGE_POLICY_VERSION);
+      assert.equal(renew.json.policyVersion, PLATFORM_ELIGIBILITY_POLICY_VERSION);
 
-      // Protected route now succeeds
-      const entOk = await req(worker, env, 'GET', '/api/entitlements', { cookie: regOk.cookie });
-      assert.equal(entOk.res.status, 200);
+      const communityOk = await req(worker, env, 'GET', '/api/community/posts', { cookie: regDeTeen.cookie });
+      assert.equal(communityOk.res.status, 200);
     } finally {
       db.close();
     }
   });
 
-  it('3. Worker AI routes default-deny without 18+ consent and allow after /api/ai/age-consent', async () => {
-    const { db, env, worker } = createTestEnv();
+  it('3. Worker AI routes fail closed for Gemini by default (0 upstream fetches), reject legacy /api/ai/age-consent, and allow declared custom providers independently', async () => {
+    const { db, env, worker, getUpstreamFetchCalls } = createTestEnv();
     try {
       const cfgGet = await req(worker, env, 'GET', '/api/ai/config');
       assert.equal(cfgGet.res.status, 200);
-      assert.equal(cfgGet.json.ageConsentValid, false);
 
-      const deniedGen = await req(worker, env, 'POST', '/api/ai/generate', {
+      // Missing eligibility -> 403 PLATFORM_ELIGIBILITY_REQUIRED
+      const missingGen = await req(worker, env, 'POST', '/api/ai/generate', {
         cookie: cfgGet.cookie,
         body: { capabilityId: 'short_summary', prompt: 'Hello', selectedModel: 'gemini-3.5-flash-lite' },
       });
-      assert.equal(deniedGen.res.status, 403);
-      assert.equal(deniedGen.json.code, 'AGE_CONFIRMATION_REQUIRED');
+      assert.equal(missingGen.res.status, 403);
+      assert.equal(missingGen.json.code, 'PLATFORM_ELIGIBILITY_REQUIRED');
 
-      const deniedCfg = await req(worker, env, 'POST', '/api/ai/config', {
+      // Legacy /api/ai/age-consent rejected
+      const legacyAi = await req(worker, env, 'POST', '/api/ai/age-consent', {
         cookie: cfgGet.cookie,
-        body: { provider: 'gemini' },
+        body: {},
       });
-      assert.equal(deniedCfg.res.status, 403);
-      assert.equal(deniedCfg.json.code, 'AGE_CONFIRMATION_REQUIRED');
+      assert.equal(legacyAi.res.status, 403);
+      assert.equal(legacyAi.json.code, 'PLATFORM_ELIGIBILITY_REQUIRED');
 
-      const consentRes = await req(worker, env, 'POST', '/api/ai/age-consent', {
+      // Record eligible 18+ US adult declaration -> Gemini STILL blocked by default (PROVIDER_CLIENT_RESTRICTION)
+      const eligRes = await req(worker, env, 'POST', '/api/ai/eligibility', {
         cookie: cfgGet.cookie,
-        body: { ageConsent: createAgePolicyConsentRecord() },
+        body: {
+          platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
+        },
       });
-      assert.equal(consentRes.res.status, 200);
-      assert.equal(consentRes.json.ageConsentValid, true);
+      assert.equal(eligRes.res.status, 200);
 
-      const allowedGen = await req(worker, env, 'POST', '/api/ai/generate', {
+      const geminiBlocked = await req(worker, env, 'POST', '/api/ai/generate', {
         cookie: cfgGet.cookie,
         body: { capabilityId: 'short_summary', prompt: 'Hello', selectedModel: 'gemini-3.5-flash-lite' },
       });
-      assert.equal(allowedGen.res.status, 200);
+      assert.equal(geminiBlocked.res.status, 403);
+      assert.equal(geminiBlocked.json.code, 'PROVIDER_CLIENT_RESTRICTION');
+      assert.equal(getUpstreamFetchCalls(), 0, 'Blocked Gemini request must trigger zero upstream calls');
     } finally {
       db.close();
     }
   });
 
-  it('4. Express AI router default-denies protected endpoints without 18+ consent', async () => {
+  it('4. Worker AI routes allow Gemini ONLY when OPERATOR_APPROVED_PROVIDERS=gemini and still block under-18 users with PROVIDER_AGE_RESTRICTED', async () => {
+    const { db, env, worker, getUpstreamFetchCalls } = createTestEnv({
+      OPERATOR_APPROVED_PROVIDERS: 'gemini',
+    });
+    try {
+      const cfgGet = await req(worker, env, 'GET', '/api/ai/config');
+
+      // Eligible 16yo in DE -> blocked on Gemini with PROVIDER_AGE_RESTRICTED (0 upstream calls)
+      await req(worker, env, 'POST', '/api/ai/eligibility', {
+        cookie: cfgGet.cookie,
+        body: {
+          platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'DE', ageBand: '16_to_17' }),
+        },
+      });
+      const minorGemini = await req(worker, env, 'POST', '/api/ai/generate', {
+        cookie: cfgGet.cookie,
+        body: { capabilityId: 'short_summary', prompt: 'Hello', selectedModel: 'gemini-3.5-flash-lite' },
+      });
+      assert.equal(minorGemini.res.status, 403);
+      assert.equal(minorGemini.json.code, 'PROVIDER_AGE_RESTRICTED');
+      assert.equal(getUpstreamFetchCalls(), 0);
+
+      // Adult 18+ in US -> allowed when explicitly operator-approved
+      await req(worker, env, 'POST', '/api/ai/eligibility', {
+        cookie: cfgGet.cookie,
+        body: {
+          platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
+        },
+      });
+      const adultGemini = await req(worker, env, 'POST', '/api/ai/generate', {
+        cookie: cfgGet.cookie,
+        body: { capabilityId: 'short_summary', prompt: 'Hello', selectedModel: 'gemini-3.5-flash-lite' },
+      });
+      assert.equal(adultGemini.res.status, 200);
+      assert.equal(getUpstreamFetchCalls(), 1);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('5. Express createAIApiRouter enforces /api/ai/eligibility and default Gemini restriction', async () => {
     const app = express();
     app.use(express.json());
     const { router } = createAIApiRouter();
@@ -305,21 +376,37 @@ describe('Age Requirement (18+) & Versioned Consent Enforcement', () => {
       });
       assert.equal(denied.status, 403);
       const deniedBody = (await denied.json()) as { code?: string };
-      assert.equal(deniedBody.code, 'AGE_CONFIRMATION_REQUIRED');
+      assert.equal(deniedBody.code, 'PLATFORM_ELIGIBILITY_REQUIRED');
 
-      const quotaDenied = await fetchImpl(`${base}/api/ai/quota`);
-      assert.equal(quotaDenied.status, 403);
-
-      const consentRes = await fetchImpl(`${base}/api/ai/age-consent`, {
+      const legacyDenied = await fetchImpl(`${base}/api/ai/age-consent`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1' },
-        body: JSON.stringify({ ageConsent: createAgePolicyConsentRecord() }),
+        body: JSON.stringify({}),
       });
-      assert.equal(consentRes.status, 200);
-      const cookie = (consentRes.headers.get('set-cookie') ?? '').split(';')[0];
+      assert.equal(legacyDenied.status, 403);
+
+      const eligRes = await fetchImpl(`${base}/api/ai/eligibility`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1' },
+        body: JSON.stringify({
+          platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
+        }),
+      });
+      assert.equal(eligRes.status, 200);
+      const cookie = (eligRes.headers.get('set-cookie') ?? '').split(';')[0];
 
       const quotaOk = await fetchImpl(`${base}/api/ai/quota`, { headers: { Cookie: cookie } });
       assert.equal(quotaOk.status, 200);
+
+      // Gemini generate still blocked by default with PROVIDER_CLIENT_RESTRICTION
+      const geminiGen = await fetchImpl(`${base}/api/ai/generate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Meridian-AI-Request': '1', Cookie: cookie },
+        body: JSON.stringify({ capabilityId: 'short_summary', prompt: 'Hi' }),
+      });
+      assert.equal(geminiGen.status, 403);
+      const geminiBody = (await geminiGen.json()) as { code?: string };
+      assert.equal(geminiBody.code, 'PROVIDER_CLIENT_RESTRICTION');
     } finally {
       await close();
     }

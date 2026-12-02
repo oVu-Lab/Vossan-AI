@@ -23,7 +23,12 @@ import {
 } from 'lucide-react';
 import { APP_CONFIG } from '../../config/appConfig';
 import { ACHIEVEMENT_CATALOG, getUnlockedPalettes } from '../../domain/gamification';
-import { AGE_POLICY_VERSION, getBrowserPermissionExplainer, isValidAgePolicyConsent } from '../../domain/permissions';
+import {
+  PLATFORM_ELIGIBILITY_POLICY_VERSION,
+  evaluatePlatformEligibility,
+  getJurisdictionRule,
+} from '../../domain/eligibility';
+import { getBrowserPermissionExplainer } from '../../domain/permissions';
 import type { AccentPalette, ThemeMode } from '../../domain/types';
 import {
   buildExportPayload,
@@ -1090,7 +1095,7 @@ export const PrivacyPage: React.FC = () => {
             </h2>
           </div>
           <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-            For Free local-first users, AI requests go directly from your browser to your selected AI provider (Google Gemini by default, or your configured HTTPS custom provider) using your own API key stored locally on this device — bypassing Vossan AI servers completely. Browser-local key storage is accessible to this browser environment and is not equivalent to a server-side secret vault. For AI Coach conversations, only the relevant message context you enable is sent to your provider.
+            For Free local-first users, AI requests go directly from your browser to your selected, eligible AI provider (such as an OpenAI-compatible HTTPS endpoint you configure) using your own API key stored locally on this device — bypassing Vossan AI servers completely. Browser-local key storage is accessible to this browser environment and is not equivalent to a server-side secret vault. For AI Coach conversations, only the relevant message context you enable is sent to your provider.
           </p>
           <p className="text-xs text-[var(--ink-muted)] pt-1">
             Before your first AI Coach send or image upload to any provider, Vossan AI asks for explicit confirmation.{' '}
@@ -1180,18 +1185,24 @@ export const PrivacyPage: React.FC = () => {
           <div className="flex items-center gap-2 text-[var(--accent-primary)]">
             <Shield className="w-5 h-5 shrink-0" />
             <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
-              7. Minimum Age Requirement (18+ Only)
+              7. Platform Eligibility &amp; Independent AI Provider Rules
             </h2>
           </div>
           <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-            Vossan AI is available only to users aged 18 or older. Protected features require an active, versioned 18+ confirmation record and require renewed confirmation whenever the policy version changes.
+            Vossan uses a data-minimizing, region-aware eligibility declaration (country/region and age range — never a date of birth) instead of a universal 18+ lock. Where verified guardian consent or regional rules restrict cloud accounts, sync, community, or external AI features, Vossan preserves local-only browser storage on your device. Third-party AI providers enforce separate terms and eligibility rules independently of Vossan.
           </p>
-          <p className="text-xs text-[var(--ink-muted)]" data-testid="privacy-age-consent-status">
-            {isValidAgePolicyConsent(data?.preferences.ageConsent, AGE_POLICY_VERSION)
-              ? `18+ confirmation recorded for policy v${data?.preferences.ageConsent?.policyVersion} at ${new Date(
-                  data?.preferences.ageConsent?.acceptedAt ?? '',
-                ).toLocaleString()}.`
-              : `18+ confirmation not yet recorded for policy v${AGE_POLICY_VERSION}.`}
+          <p className="text-xs text-[var(--ink-muted)]" data-testid="privacy-eligibility-status">
+            {(() => {
+              const decl = data?.preferences.platformEligibility;
+              if (!decl) {
+                return `Regional eligibility declaration not yet recorded for policy v${PLATFORM_ELIGIBILITY_POLICY_VERSION}.`;
+              }
+              const rule = getJurisdictionRule(decl.declaredJurisdictionCode);
+              const cloudEval = evaluatePlatformEligibility({ declaration: decl, feature: 'cloud_account' });
+              return `Declared region: ${rule?.displayName ?? decl.declaredJurisdictionCode} · Cloud eligibility: ${
+                cloudEval.allowed ? 'eligible' : cloudEval.status.replace(/_/g, ' ')
+              } · Policy v${decl.policyVersion} recorded at ${new Date(decl.declaredAtIso).toLocaleString()}.`;
+            })()}
           </p>
         </ChamferPanel>
 

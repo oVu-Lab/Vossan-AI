@@ -1,4 +1,5 @@
 import { AIError } from './aiContracts';
+import { EligibilityError, type EligibilityErrorCode } from './eligibility';
 
 export type AIErrorUIContext =
   | 'calibration'
@@ -26,6 +27,52 @@ const TECHNICAL_LEAK_PATTERNS: readonly RegExp[] = [
   /\b(Decision\s*1|Cloudflare|Turnstile|Durable\s*Object|Worker|D1\s*database|Zod|JSON\s*schema|stack\s*trace)\b/i,
   /\bat\s+[A-Za-z0-9_$.]+\s+\([^)]+:\d+:\d+\)/,
 ];
+
+const ELIGIBILITY_USER_COPY: Record<EligibilityErrorCode, { title: string; message: string }> = {
+  PLATFORM_ELIGIBILITY_REQUIRED: {
+    title: 'Eligibility Declaration Needed',
+    message: 'Select your country or region and age eligibility band before using this feature.',
+  },
+  PLATFORM_NOT_ELIGIBLE: {
+    title: 'Feature Restricted',
+    message:
+      'This feature is unavailable for your declared jurisdiction and age eligibility band. Local-only workspace tools remain available where permitted.',
+  },
+  GUARDIAN_CONSENT_REQUIRED: {
+    title: 'Guardian Consent Required',
+    message:
+      'In your jurisdiction, verified parent or guardian consent is required for cloud accounts and external AI features. Because Vossan does not yet offer a verified guardian-consent workflow, this feature remains disabled.',
+  },
+  PROVIDER_AGE_RESTRICTED: {
+    title: 'Provider Age Restriction',
+    message:
+      'This AI provider imposes a higher minimum age requirement than your declared age band. You can continue using Vossan locally or connect a compatible custom provider.',
+  },
+  PROVIDER_REGION_RESTRICTED: {
+    title: 'Provider Unavailable in Region',
+    message:
+      'This AI provider is restricted in your declared region. You can continue using Vossan locally or connect an eligible custom provider.',
+  },
+  PROVIDER_POLICY_UNKNOWN: {
+    title: 'Provider Terms Declaration Needed',
+    message:
+      'Review your custom AI provider’s official terms and complete the local provider eligibility declaration in Settings before connecting.',
+  },
+  PROVIDER_CLIENT_RESTRICTION: {
+    title: 'Provider Unavailable',
+    message:
+      'This AI provider’s terms prohibit client applications that may be accessed by users under 18. You can continue using Vossan locally or connect a compatible custom provider.',
+  },
+  PROVIDER_REVIEW_REQUIRED: {
+    title: 'Provider Currently Restricted',
+    message:
+      'This AI provider is currently unavailable in Vossan while provider client-terms compatibility is unresolved. You can continue using Vossan locally or connect a compatible custom provider.',
+  },
+};
+
+function isEligibilityErrorCode(code: string): code is EligibilityErrorCode {
+  return Object.prototype.hasOwnProperty.call(ELIGIBILITY_USER_COPY, code);
+}
 
 /**
  * Checks whether a string contains technical/internal details that should
@@ -71,7 +118,43 @@ export function formatUserFacingAIError(
       ? navigator.onLine
       : true);
 
+  if (error instanceof EligibilityError) {
+    const copy = ELIGIBILITY_USER_COPY[error.code];
+    return {
+      title: copy.title,
+      message: copy.message,
+      isCancelled: false,
+      isAuthError: false,
+      isOffline: false,
+      retryable: false,
+    };
+  }
+
   if (error instanceof AIError) {
+    if (error.code === 'AGE_CONFIRMATION_REQUIRED') {
+      const copy = ELIGIBILITY_USER_COPY.PLATFORM_ELIGIBILITY_REQUIRED;
+      return {
+        title: copy.title,
+        message: copy.message,
+        isCancelled: false,
+        isAuthError: false,
+        isOffline: false,
+        retryable: false,
+      };
+    }
+
+    if (isEligibilityErrorCode(error.code)) {
+      const copy = ELIGIBILITY_USER_COPY[error.code];
+      return {
+        title: copy.title,
+        message: copy.message,
+        isCancelled: false,
+        isAuthError: false,
+        isOffline: false,
+        retryable: false,
+      };
+    }
+
     if (error.code === 'CANCELLED') {
       return {
         title: 'Request Cancelled',

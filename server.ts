@@ -12,7 +12,17 @@ import {
   type AIProviderType,
 } from './src/domain/aiContracts';
 import { classifyAIErrorCategory } from './src/domain/aiRouting';
-import { AGE_POLICY_VERSION, isValidAgePolicyConsent } from './src/domain/permissions';
+import {
+  PLATFORM_ELIGIBILITY_POLICY_VERSION,
+  PROVIDER_ELIGIBILITY_POLICY_VERSION,
+  evaluateCombinedEligibility,
+  evaluatePlatformEligibility,
+  isValidCustomProviderEligibilityDeclaration,
+  sanitizePlatformEligibilityDeclaration,
+  type CombinedEligibilityDecision,
+  type CustomProviderEligibilityDeclaration,
+} from './src/domain/eligibility';
+import { getThirdPartyProviderKey } from './src/domain/permissions';
 import {
   ServerCredentialVault,
   verifyMutationOrigin,
@@ -172,6 +182,7 @@ export function createAIApiRouter(deps?: {
   generateTimeoutMs?: number;
   complexGenerateTimeoutMs?: number;
   enablePreStreamPing?: boolean;
+  operatorApprovedProviders?: { gemini?: boolean };
   onStreamDiagnostic?: (event: AIStreamDiagnosticEvent) => void;
   onGenerateDiagnostic?: (event: AIGenerateDiagnosticEvent) => void;
 }) {
@@ -181,6 +192,11 @@ export function createAIApiRouter(deps?: {
   const customLimiter = deps?.customLimiter ?? new CustomProviderLimiter();
   const logStreamDiagnostic = deps?.onStreamDiagnostic ?? defaultStreamDiagnosticLogger;
   const logGenerateDiagnostic = deps?.onGenerateDiagnostic ?? defaultGenerateDiagnosticLogger;
+  const envApprovedGemini = (process.env.OPERATOR_APPROVED_PROVIDERS ?? '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .includes('gemini');
+  const operatorApprovedProviders = deps?.operatorApprovedProviders ?? (envApprovedGemini ? { gemini: true } : {});
   const pipeline = new ServerAIProviderPipeline(quotaManager, customLimiter, {
     createDecisionsClient: deps?.createDecisionsClient,
     createGeminiClient: deps?.createGeminiClient,
@@ -189,6 +205,40 @@ export function createAIApiRouter(deps?: {
     complexGenerateTimeoutMs: deps?.complexGenerateTimeoutMs,
     enablePreStreamPing: deps?.enablePreStreamPing,
   });
+
+  const evaluateProviderGate = (
+    state: ReturnType<ServerCredentialVault['getSession']>,
+    provider: AIProviderType,
+    customBaseUrl?: string,
+  ): CombinedEligibilityDecision => {
+    const effectiveBaseUrl = customBaseUrl?.trim() || state.customBaseUrl;
+    const providerKey = getThirdPartyProviderKey({
+      provider,
+      customBaseUrl: effectiveBaseUrl,
+    });
+    return evaluateCombinedEligibility({
+      platformDeclaration: state.platformEligibility ?? null,
+      feature: 'ai_server_proxy',
+      provider: {
+        providerId: provider,
+        providerKey,
+        customProviderDeclaration: state.customProviderDeclarations?.[providerKey] ?? null,
+      },
+      options: { operatorApprovedProviders },
+    });
+  };
+
+  const rejectIneligibleProvider = (res: Response, decision: CombinedEligibilityDecision, provider: AIProviderType) => {
+    res.status(403).json({
+      code: decision.primaryErrorCode ?? 'PLATFORM_ELIGIBILITY_REQUIRED',
+      status: decision.status,
+      reasonCodes: decision.reasonCodes,
+      applicablePolicyVersions: decision.applicablePolicyVersions,
+      provider,
+      message: decision.message,
+      retryable: false,
+    });
+  };
 
   // Never cache AI responses or config endpoints
   router.use((_req, res, next) => {
@@ -216,44 +266,107 @@ export function createAIApiRouter(deps?: {
   // Secret-free configuration status
   router.get('/config', (req: Request, res: Response) => {
     const { state } = vault.ensureSession(req, res);
-    res.status(200).json(vault.toSafeSnapshot(state));
+    res.status(200).json(vault.toSafeSnapshot(state, process.env, { operatorApprovedProviders }));
   });
 
-  // Record 18+ age confirmation for the current policy version
-  router.post('/age-consent', (req: Request, res: Response) => {
-    const { sid } = vault.ensureSession(req, res);
+  // Record jurisdiction-aware platform eligibility and optional custom provider declaration
+  router.post('/eligibility', (req: Request, res: Response) => {
+    const { sid, state } = vault.ensureSession(req, res);
     const body = (req.body ?? {}) as Record<string, unknown>;
-    const candidate = body.ageConsent ?? body;
-    if (!isValidAgePolicyConsent(candidate, AGE_POLICY_VERSION)) {
-      res.status(403).json({
-        code: 'AGE_CONFIRMATION_REQUIRED',
-        message: 'You must confirm that you are at least 18 years old under the current policy version.',
-        requiredPolicyVersion: AGE_POLICY_VERSION,
-        retryable: false,
-      });
-      return;
+
+    const rawPlatform =
+      body.platformEligibility !== undefined
+        ? body.platformEligibility
+        : body.declaredJurisdictionCode !== undefined
+          ? body
+          : undefined;
+
+    let nextPlatform = state.platformEligibility ?? null;
+    if (rawPlatform !== undefined) {
+      const sanitized = sanitizePlatformEligibilityDeclaration(rawPlatform);
+      if (!sanitized) {
+        res.status(403).json({
+          code: 'PLATFORM_ELIGIBILITY_REQUIRED',
+          message: 'A valid jurisdiction and age eligibility declaration for the current policy version is required.',
+          requiredPolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
+          retryable: false,
+        });
+        return;
+      }
+      nextPlatform = sanitized;
     }
-    const updated = vault.updateSession(sid, { ageConsent: candidate });
+
+    const nextCustomDeclarations: Record<string, CustomProviderEligibilityDeclaration> = {
+      ...(state.customProviderDeclarations ?? {}),
+    };
+    if (body.customProviderDeclaration !== undefined && body.customProviderDeclaration !== null) {
+      if (!isValidCustomProviderEligibilityDeclaration(body.customProviderDeclaration)) {
+        res.status(400).json({
+          code: 'PROVIDER_POLICY_UNKNOWN',
+          message: 'Custom provider eligibility declaration is incomplete or invalid.',
+          requiredPolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
+          retryable: false,
+        });
+        return;
+      }
+      const decl = body.customProviderDeclaration;
+      nextCustomDeclarations[decl.providerKey] = decl;
+    }
+
+    const updated = vault.updateSession(sid, {
+      platformEligibility: nextPlatform,
+      customProviderDeclarations: nextCustomDeclarations,
+    });
+    const platformEval = evaluatePlatformEligibility({
+      declaration: updated.platformEligibility ?? null,
+      feature: 'ai_server_proxy',
+    });
+
     res.status(200).json({
       ok: true,
-      ageConsentValid: true,
-      policyVersion: AGE_POLICY_VERSION,
-      snapshot: vault.toSafeSnapshot(updated),
+      platformEligibilityStatus: platformEval.status,
+      platformAllowedForProxy: platformEval.allowed,
+      reasonCodes: platformEval.reasonCodes,
+      policyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
+      snapshot: vault.toSafeSnapshot(updated, process.env, { operatorApprovedProviders }),
     });
   });
 
-  // Default-deny enforcement on all protected AI API endpoints
+  // Legacy 18+ endpoint superseded by /api/ai/eligibility
+  router.post('/age-consent', (_req: Request, res: Response) => {
+    res.status(403).json({
+      code: 'PLATFORM_ELIGIBILITY_REQUIRED',
+      message:
+        'A jurisdiction and age eligibility declaration under the current platform policy is required. Submit it via /api/ai/eligibility.',
+      requiredPolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
+      retryable: false,
+    });
+  });
+
+  // Default-deny platform eligibility enforcement on all protected AI API endpoints
   router.use((req: Request, res: Response, next) => {
-    if (req.path === '/health' || req.path === '/config' && req.method === 'GET' || req.path === '/age-consent') {
+    if (
+      req.path === '/health' ||
+      (req.path === '/config' && req.method === 'GET') ||
+      (req.path === '/config/key' && req.method === 'DELETE') ||
+      req.path === '/eligibility' ||
+      req.path === '/age-consent'
+    ) {
       next();
       return;
     }
     const { state } = vault.ensureSession(req, res);
-    if (!isValidAgePolicyConsent(state.ageConsent, AGE_POLICY_VERSION)) {
+    const platformEval = evaluatePlatformEligibility({
+      declaration: state.platformEligibility ?? null,
+      feature: 'ai_server_proxy',
+    });
+    if (!platformEval.allowed) {
       res.status(403).json({
-        code: 'AGE_CONFIRMATION_REQUIRED',
-        message: 'You must confirm that you are at least 18 years old under the current policy version before using AI features.',
-        requiredPolicyVersion: AGE_POLICY_VERSION,
+        code: platformEval.primaryErrorCode ?? 'PLATFORM_ELIGIBILITY_REQUIRED',
+        status: platformEval.status,
+        reasonCodes: platformEval.reasonCodes,
+        message: platformEval.message,
+        requiredPolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
         retryable: false,
       });
       return;
@@ -322,7 +435,7 @@ export function createAIApiRouter(deps?: {
     }
 
     const updated = vault.updateSession(sid, patch);
-    res.status(200).json(vault.toSafeSnapshot(updated));
+    res.status(200).json(vault.toSafeSnapshot(updated, process.env, { operatorApprovedProviders }));
   });
 
   // Clear saved user API key from server session memory
@@ -334,7 +447,7 @@ export function createAIApiRouter(deps?: {
       return;
     }
     const updated = vault.clearKey(sid, provider);
-    res.status(200).json(vault.toSafeSnapshot(updated));
+    res.status(200).json(vault.toSafeSnapshot(updated, process.env, { operatorApprovedProviders }));
   });
 
   // Discover models for a Custom OpenAI-compatible provider
@@ -353,6 +466,12 @@ export function createAIApiRouter(deps?: {
         message: 'Enter a valid HTTPS Base URL before fetching models.',
         retryable: false,
       });
+      return;
+    }
+
+    const providerDecision = evaluateProviderGate(state, 'custom', baseUrl);
+    if (!providerDecision.allowed) {
+      rejectIneligibleProvider(res, providerDecision, 'custom');
       return;
     }
 
@@ -391,8 +510,20 @@ export function createAIApiRouter(deps?: {
           ? body.customModel.trim()
           : state.customModel;
 
+      const customDecision = evaluateProviderGate(state, 'custom', baseUrl);
+      if (!customDecision.allowed) {
+        rejectIneligibleProvider(res, customDecision, 'custom');
+        return;
+      }
+
       const result = await pipeline.testCustomConnection(baseUrl, apiKey, model);
       res.status(200).json(result);
+      return;
+    }
+
+    const geminiDecision = evaluateProviderGate(state, 'gemini');
+    if (!geminiDecision.allowed) {
+      rejectIneligibleProvider(res, geminiDecision, 'gemini');
       return;
     }
 
@@ -429,7 +560,7 @@ export function createAIApiRouter(deps?: {
   // Backward-compatible health endpoint
   router.get('/health', (req: Request, res: Response) => {
     const { state } = vault.ensureSession(req, res);
-    const snap = vault.toSafeSnapshot(state);
+    const snap = vault.toSafeSnapshot(state, process.env, { operatorApprovedProviders });
     const configured = snap.provider === 'gemini' ? snap.gemini.configured : snap.custom.configured;
     res.status(200).json({
       provider: snap.provider,
@@ -439,17 +570,26 @@ export function createAIApiRouter(deps?: {
       model: snap.provider === 'gemini' ? 'auto' : snap.custom.selectedModel,
       message: configured
         ? snap.provider === 'gemini'
-          ? 'Google Gemini is ready with automatic model routing.'
+          ? 'Google Gemini is configured with automatic model routing.'
           : `Custom provider (${snap.custom.selectedModel}) is ready.`
         : 'Open AI Setup to configure your AI provider.',
+      platformEligibilityStatus: snap.platformEligibilityStatus,
+      platformPolicyVersion: snap.platformPolicyVersion,
+      providerEligibilityStatus: snap.providerEligibilityStatus,
+      providerPolicyVersion: snap.providerPolicyVersion,
       ageConsentValid: snap.ageConsentValid,
-      requiredPolicyVersion: snap.requiredPolicyVersion ?? AGE_POLICY_VERSION,
+      requiredPolicyVersion: snap.requiredPolicyVersion ?? PLATFORM_ELIGIBILITY_POLICY_VERSION,
     });
   });
 
   // Fast Gemini Decision 1 classification for AI Coach dual-model routing
   router.post('/decision', async (req: Request, res: Response) => {
     const { state } = vault.ensureSession(req, res);
+    const decisionGate = evaluateProviderGate(state, state.provider);
+    if (!decisionGate.allowed) {
+      rejectIneligibleProvider(res, decisionGate, state.provider);
+      return;
+    }
     const body = (req.body ?? {}) as Record<string, unknown>;
 
     if (typeof body.currentMessage !== 'string' || !body.currentMessage.trim()) {
@@ -518,6 +658,11 @@ export function createAIApiRouter(deps?: {
     const startedAtMs = Date.now();
     res.setHeader('X-Meridian-Request-Id', requestId);
     const { state } = vault.ensureSession(req, res);
+    const generateGate = evaluateProviderGate(state, state.provider);
+    if (!generateGate.allowed) {
+      rejectIneligibleProvider(res, generateGate, state.provider);
+      return;
+    }
     const capabilityId = resolveCapabilityId(body.capabilityId);
     const routedViaFallback = Boolean(body.routedViaFallback);
     const attemptNumber =
@@ -653,6 +798,11 @@ export function createAIApiRouter(deps?: {
     const startedAtMs = Date.now();
     res.setHeader('X-Meridian-Request-Id', streamId);
     const { state } = vault.ensureSession(req, res);
+    const streamGate = evaluateProviderGate(state, state.provider);
+    if (!streamGate.allowed) {
+      rejectIneligibleProvider(res, streamGate, state.provider);
+      return;
+    }
     const body = (req.body ?? {}) as Record<string, unknown>;
     const capabilityId = resolveCapabilityId(body.capabilityId);
     const calibrationTurnId = sanitizeTurnId(req.header('x-meridian-turn-id') ?? body.turnId);

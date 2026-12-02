@@ -13,7 +13,7 @@ import {
 import { LocalPremiumPreferencesStore } from '../../infrastructure/premium/localPremiumStore';
 import { PremiumService } from '../../application/premiumService';
 import type { EmailDeliveryProviderPort } from './authService';
-import { createAgePolicyConsentRecord } from '../../domain/permissions';
+import { createPlatformEligibilityDeclaration } from '../../domain/eligibility';
 import { createMeridianWorkerHandler } from './worker';
 import type { MeridianWorkerEnv, WorkersRateLimitBinding } from './types';
 import { createInMemorySyncCoordinatorNamespace, LocalSqliteD1Database } from '../localD1Adapter';
@@ -79,8 +79,11 @@ async function apiReq(
     pathname === '/api/auth/register' &&
     options?.body &&
     typeof options.body === 'object' &&
-    !('ageConsent' in options.body)
-      ? { ...(options.body as Record<string, unknown>), ageConsent: createAgePolicyConsentRecord() }
+    !('platformEligibility' in options.body)
+      ? {
+          ...(options.body as Record<string, unknown>),
+          platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
+        }
       : options?.body;
 
   const req = new Request(`https://vossan.test${pathname}`, {

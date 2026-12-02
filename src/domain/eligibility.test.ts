@@ -1,0 +1,375 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  JURISDICTION_ELIGIBILITY_REGISTRY,
+  PLATFORM_ELIGIBILITY_POLICY_VERSION,
+  PROVIDER_ELIGIBILITY_POLICY_VERSION,
+  PROVIDER_ELIGIBILITY_REGISTRY,
+  createCustomProviderEligibilityDeclaration,
+  createPlatformEligibilityDeclaration,
+  evaluateCombinedEligibility,
+  evaluateLegacyAgeConsentMigration,
+  evaluatePlatformEligibility,
+  evaluateProviderEligibility,
+  getAgeBandOptionsForJurisdiction,
+  getJurisdictionRule,
+  isValidCustomProviderEligibilityDeclaration,
+  isValidPlatformEligibilityDeclaration,
+  sanitizePlatformEligibilityDeclaration,
+} from './eligibility';
+
+describe('Platform Eligibility Engine (L0 Domain)', () => {
+  it('replaces universal 18+ with jurisdiction-aware rules and never stores full DOB', () => {
+    const usTeen = createPlatformEligibilityDeclaration({
+      jurisdictionCode: 'US',
+      ageBand: '13_to_15',
+      declaredAtIso: '2026-12-01T00:00:00.000Z',
+    });
+
+    assert.equal(usTeen.jurisdictionSource, 'user_declared');
+    assert.equal(usTeen.assuranceLevel, 'self_declared');
+    assert.equal(usTeen.verifiedGuardianConsent, false);
+    assert.equal('dateOfBirth' in (usTeen as unknown as Record<string, unknown>), false);
+    assert.equal('birthDate' in (usTeen as unknown as Record<string, unknown>), false);
+
+    const cloudResult = evaluatePlatformEligibility({ declaration: usTeen, feature: 'cloud_account' });
+    assert.equal(cloudResult.status, 'eligible');
+    assert.equal(cloudResult.allowed, true);
+    assert.equal(cloudResult.primaryErrorCode, null);
+  });
+
+  it('allows eligible minors across verified jurisdictions (DE 16+, NL 16+, FR 15+, ES 14+, IT 14+, SE 13+, KR 14+)', () => {
+    const cases: Array<{
+      code: string;
+      eligibleBand: '13_to_15' | '14_to_15' | '15_to_17' | '16_to_17';
+      belowBand: 'under_13' | '13_to_15' | '14_to_15';
+    }> = [
+      { code: 'DE', eligibleBand: '16_to_17', belowBand: '13_to_15' },
+      { code: 'NL', eligibleBand: '16_to_17', belowBand: '13_to_15' },
+      { code: 'FR', eligibleBand: '15_to_17', belowBand: '14_to_15' },
+      { code: 'ES', eligibleBand: '14_to_15', belowBand: 'under_13' },
+      { code: 'IT', eligibleBand: '14_to_15', belowBand: 'under_13' },
+      { code: 'SE', eligibleBand: '13_to_15', belowBand: 'under_13' },
+      { code: 'KR', eligibleBand: '14_to_15', belowBand: 'under_13' },
+    ];
+
+    for (const c of cases) {
+      const okDecl = createPlatformEligibilityDeclaration({ jurisdictionCode: c.code, ageBand: c.eligibleBand });
+      const okEval = evaluatePlatformEligibility({ declaration: okDecl, feature: 'cloud_account' });
+      assert.equal(okEval.status, 'eligible', `${c.code} eligible minor`);
+      assert.equal(okEval.allowed, true);
+
+      const belowDecl = createPlatformEligibilityDeclaration({ jurisdictionCode: c.code, ageBand: c.belowBand });
+      const belowCloud = evaluatePlatformEligibility({ declaration: belowDecl, feature: 'cloud_account' });
+      assert.equal(belowCloud.status, 'guardian_consent_required', `${c.code} below threshold`);
+      assert.equal(belowCloud.allowed, false);
+      assert.equal(belowCloud.primaryErrorCode, 'GUARDIAN_CONSENT_REQUIRED');
+      assert.equal(belowCloud.localOnlyFallbackPermitted, true);
+
+      const belowLocal = evaluatePlatformEligibility({ declaration: belowDecl, feature: 'local_workspace' });
+      assert.equal(belowLocal.allowed, true);
+      assert.equal(belowLocal.status, 'restricted');
+    }
+  });
+
+  it('never treats a checkbox as verifiable parental consent for US under-13 users', () => {
+    const usChild = createPlatformEligibilityDeclaration({
+      jurisdictionCode: 'US',
+      ageBand: 'under_13',
+    });
+
+    const rule = getJurisdictionRule('US');
+    assert.equal(rule?.verifiedGuardianConsentWorkflowAvailable, false);
+
+    for (const feature of [
+      'cloud_account',
+      'cloud_sync',
+      'community',
+      'leaderboard',
+      'ai_byok_custom',
+      'ai_server_proxy',
+    ] as const) {
+      const res = evaluatePlatformEligibility({ declaration: usChild, feature });
+      assert.equal(res.allowed, false);
+      assert.equal(res.status, 'guardian_consent_required');
+      assert.equal(res.primaryErrorCode, 'GUARDIAN_CONSENT_REQUIRED');
+    }
+
+    const localRes = evaluatePlatformEligibility({ declaration: usChild, feature: 'local_workspace' });
+    assert.equal(localRes.allowed, true);
+  });
+
+  it('restricts cloud/AI for minors in heightened-safeguard jurisdictions (GB, US-CA, CA, AU, BR) while allowing adults', () => {
+    for (const code of ['GB', 'US-CA', 'CA', 'AU', 'BR']) {
+      const minorDecl = createPlatformEligibilityDeclaration({ jurisdictionCode: code, ageBand: '16_to_17' });
+      const minorCloud = evaluatePlatformEligibility({ declaration: minorDecl, feature: 'cloud_account' });
+      assert.equal(minorCloud.allowed, false, `${code} minor cloud blocked`);
+      assert.equal(minorCloud.status, 'restricted');
+      assert.equal(minorCloud.primaryErrorCode, 'PLATFORM_NOT_ELIGIBLE');
+
+      const minorLocal = evaluatePlatformEligibility({ declaration: minorDecl, feature: 'local_workspace' });
+      assert.equal(minorLocal.allowed, true);
+
+      const adultDecl = createPlatformEligibilityDeclaration({ jurisdictionCode: code, ageBand: '18_plus' });
+      const adultCloud = evaluatePlatformEligibility({ declaration: adultDecl, feature: 'cloud_account' });
+      assert.equal(adultCloud.allowed, true, `${code} adult cloud allowed`);
+      assert.equal(adultCloud.status, 'eligible');
+    }
+  });
+
+  it('fails closed on unknown jurisdictions (OTHER) for cloud/AI while allowing local-only workspace', () => {
+    const otherAdult = createPlatformEligibilityDeclaration({
+      jurisdictionCode: 'OTHER',
+      ageBand: '18_plus',
+    });
+
+    const cloudEval = evaluatePlatformEligibility({ declaration: otherAdult, feature: 'cloud_account' });
+    assert.equal(cloudEval.allowed, false);
+    assert.equal(cloudEval.status, 'unknown');
+    assert.equal(cloudEval.primaryErrorCode, 'PLATFORM_NOT_ELIGIBLE');
+
+    const aiEval = evaluatePlatformEligibility({ declaration: otherAdult, feature: 'ai_byok_custom' });
+    assert.equal(aiEval.allowed, false);
+    assert.equal(aiEval.primaryErrorCode, 'PLATFORM_NOT_ELIGIBLE');
+
+    const localEval = evaluatePlatformEligibility({ declaration: otherAdult, feature: 'local_workspace' });
+    assert.equal(localEval.allowed, true);
+    assert.equal(localEval.status, 'unknown');
+  });
+
+  it('requires renewal when declaration is missing or outdated and rejects spoofed declarations', () => {
+    const missing = evaluatePlatformEligibility({ declaration: null, feature: 'local_workspace' });
+    assert.equal(missing.allowed, false);
+    assert.equal(missing.primaryErrorCode, 'PLATFORM_ELIGIBILITY_REQUIRED');
+
+    const stale = {
+      ...createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
+      policyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION - 1,
+    };
+    const staleEval = evaluatePlatformEligibility({ declaration: stale, feature: 'cloud_account' });
+    assert.equal(staleEval.allowed, false);
+    assert.equal(staleEval.requiresRenewal, true);
+    assert.equal(staleEval.primaryErrorCode, 'PLATFORM_ELIGIBILITY_REQUIRED');
+
+    const spoofedVpc = {
+      ...createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: 'under_13' }),
+      verifiedGuardianConsent: true,
+    };
+    assert.equal(isValidPlatformEligibilityDeclaration(spoofedVpc), false);
+    assert.equal(sanitizePlatformEligibilityDeclaration(spoofedVpc), null);
+
+    const spoofedIp = {
+      ...createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
+      jurisdictionSource: 'ip_inferred',
+    };
+    assert.equal(sanitizePlatformEligibilityDeclaration(spoofedIp), null);
+  });
+
+  it('supports safe migration from legacy 18+ self-declarations without treating them as jurisdiction or VPC', () => {
+    const migration = evaluateLegacyAgeConsentMigration(null, {
+      confirmed18Plus: true,
+      policyVersion: 1,
+      acceptedAt: '2026-01-01T00:00:00.000Z',
+    });
+
+    assert.equal(migration.hasLegacyAdultConsent, true);
+    assert.equal(migration.needsJurisdictionConfirmation, true);
+
+    const afterUpgrade = evaluateLegacyAgeConsentMigration(
+      createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
+      { confirmed18Plus: true, policyVersion: 1, acceptedAt: '2026-01-01T00:00:00.000Z' },
+    );
+    assert.equal(afterUpgrade.needsJurisdictionConfirmation, false);
+  });
+
+  it('returns jurisdiction-appropriate age band options and registry metadata for all entries', () => {
+    assert.ok(JURISDICTION_ELIGIBILITY_REGISTRY.length >= 14);
+    const deBands = getAgeBandOptionsForJurisdiction('DE').map((o) => o.band);
+    assert.ok(deBands.includes('16_to_17'));
+    assert.ok(deBands.includes('18_plus'));
+    const frBands = getAgeBandOptionsForJurisdiction('FR').map((o) => o.band);
+    assert.ok(frBands.includes('15_to_17'));
+  });
+});
+
+describe('Independent Provider Eligibility Engine (L0 Domain)', () => {
+  const usAdult = createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' });
+  const deTeen16 = createPlatformEligibilityDeclaration({ jurisdictionCode: 'DE', ageBand: '16_to_17' });
+  const usTeen13 = createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '13_to_15' });
+  const usChild = createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: 'under_13' });
+
+  it('blocks Google Gemini by default across BYOK and server proxy due to client-application restrictions', () => {
+    assert.equal(PROVIDER_ELIGIBILITY_REGISTRY.gemini.eligibilityStatus, 'requires_operator_review');
+
+    const byokDecision = evaluateCombinedEligibility({
+      platformDeclaration: usAdult,
+      feature: 'ai_byok_gemini',
+      provider: { providerId: 'gemini', providerKey: 'gemini' },
+    });
+    assert.equal(byokDecision.allowed, false);
+    assert.equal(byokDecision.platform.allowed, true);
+    assert.equal(byokDecision.provider?.allowed, false);
+    assert.ok(byokDecision.reasonCodes.includes('PROVIDER_CLIENT_RESTRICTION'));
+    assert.ok(byokDecision.reasonCodes.includes('PROVIDER_REVIEW_REQUIRED'));
+    assert.equal(byokDecision.primaryErrorCode, 'PROVIDER_CLIENT_RESTRICTION');
+
+    const proxyDecision = evaluateCombinedEligibility({
+      platformDeclaration: usAdult,
+      feature: 'ai_server_proxy',
+      provider: { providerId: 'gemini', providerKey: 'gemini' },
+    });
+    assert.equal(proxyDecision.allowed, false);
+    assert.equal(proxyDecision.primaryErrorCode, 'PROVIDER_CLIENT_RESTRICTION');
+  });
+
+  it('blocks under-18 users from Google Gemini with PROVIDER_AGE_RESTRICTED even if operator review flag is set', () => {
+    const decision = evaluateProviderEligibility({
+      providerId: 'gemini',
+      platformDeclaration: deTeen16,
+      options: { operatorApprovedProviders: { gemini: true } },
+    });
+    assert.equal(decision.allowed, false);
+    assert.equal(decision.status, 'not_eligible');
+    assert.equal(decision.primaryErrorCode, 'PROVIDER_AGE_RESTRICTED');
+  });
+
+  it('allows Google Gemini for an 18+ user ONLY when explicitly operator-approved and never claims Google account age verification', () => {
+    const decision = evaluateProviderEligibility({
+      providerId: 'gemini',
+      platformDeclaration: usAdult,
+      options: { operatorApprovedProviders: { gemini: true } },
+    });
+    assert.equal(decision.allowed, true);
+    assert.equal(decision.status, 'eligible');
+    assert.match(decision.message, /Vossan does not verify your Google account age/);
+  });
+
+  it('evaluates custom providers independently without inheriting Gemini 18+ restrictions', () => {
+    const customDecl = createCustomProviderEligibilityDeclaration({
+      providerKey: 'custom:api.example.com',
+      providerHost: 'api.example.com',
+      providerTermsUrl: 'https://api.example.com/terms',
+      providerMinimumAgeKnown: true,
+      providerMinimumAge: 16,
+      userRegionRestrictedByProvider: false,
+    });
+
+    assert.equal(isValidCustomProviderEligibilityDeclaration(customDecl, 'custom:api.example.com'), true);
+    assert.equal(customDecl.verifiedByVossan, false);
+
+    // Eligible 16-year-old in Germany can use custom provider with min age 16
+    const allowedDecision = evaluateCombinedEligibility({
+      platformDeclaration: deTeen16,
+      feature: 'ai_byok_custom',
+      provider: {
+        providerId: 'custom',
+        providerKey: 'custom:api.example.com',
+        customProviderDeclaration: customDecl,
+      },
+    });
+    assert.equal(allowedDecision.allowed, true);
+    assert.equal(allowedDecision.platform.allowed, true);
+    assert.equal(allowedDecision.provider?.allowed, true);
+    assert.equal(allowedDecision.provider?.verifiedByVossan, false);
+  });
+
+  it('fails closed for custom providers when declaration is missing, outdated, unknown age, age-restricted, or region-restricted', () => {
+    const missing = evaluateProviderEligibility({
+      providerId: 'custom',
+      providerKey: 'custom:api.example.com',
+      platformDeclaration: usAdult,
+      customProviderDeclaration: null,
+    });
+    assert.equal(missing.allowed, false);
+    assert.equal(missing.primaryErrorCode, 'PROVIDER_POLICY_UNKNOWN');
+
+    const unknownAge = createCustomProviderEligibilityDeclaration({
+      providerKey: 'custom:api.example.com',
+      providerHost: 'api.example.com',
+      providerMinimumAgeKnown: false,
+      providerMinimumAge: null,
+    });
+    const unknownAgeRes = evaluateProviderEligibility({
+      providerId: 'custom',
+      providerKey: 'custom:api.example.com',
+      platformDeclaration: usAdult,
+      customProviderDeclaration: unknownAge,
+    });
+    assert.equal(unknownAgeRes.allowed, false);
+    assert.equal(unknownAgeRes.primaryErrorCode, 'PROVIDER_POLICY_UNKNOWN');
+
+    const staleCustom = {
+      ...createCustomProviderEligibilityDeclaration({
+        providerKey: 'custom:api.example.com',
+        providerHost: 'api.example.com',
+        providerMinimumAgeKnown: true,
+        providerMinimumAge: 13,
+      }),
+      policyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION - 1,
+    };
+    const staleRes = evaluateProviderEligibility({
+      providerId: 'custom',
+      providerKey: 'custom:api.example.com',
+      platformDeclaration: usAdult,
+      customProviderDeclaration: staleCustom,
+    });
+    assert.equal(staleRes.allowed, false);
+    assert.equal(staleRes.requiresRenewal, true);
+    assert.equal(staleRes.primaryErrorCode, 'PROVIDER_POLICY_UNKNOWN');
+
+    const regionBlocked = createCustomProviderEligibilityDeclaration({
+      providerKey: 'custom:api.example.com',
+      providerHost: 'api.example.com',
+      providerMinimumAgeKnown: true,
+      providerMinimumAge: 13,
+      userRegionRestrictedByProvider: true,
+    });
+    const regionRes = evaluateProviderEligibility({
+      providerId: 'custom',
+      providerKey: 'custom:api.example.com',
+      platformDeclaration: usAdult,
+      customProviderDeclaration: regionBlocked,
+    });
+    assert.equal(regionRes.allowed, false);
+    assert.equal(regionRes.primaryErrorCode, 'PROVIDER_REGION_RESTRICTED');
+
+    const adultCustom = createCustomProviderEligibilityDeclaration({
+      providerKey: 'custom:api.example.com',
+      providerHost: 'api.example.com',
+      providerMinimumAgeKnown: true,
+      providerMinimumAge: 18,
+    });
+    const ageRes = evaluateProviderEligibility({
+      providerId: 'custom',
+      providerKey: 'custom:api.example.com',
+      platformDeclaration: usTeen13,
+      customProviderDeclaration: adultCustom,
+    });
+    assert.equal(ageRes.allowed, false);
+    assert.equal(ageRes.primaryErrorCode, 'PROVIDER_AGE_RESTRICTED');
+  });
+
+  it('never allows switching AI providers to bypass a platform-level restriction', () => {
+    const permissiveCustom = createCustomProviderEligibilityDeclaration({
+      providerKey: 'custom:open.example.com',
+      providerHost: 'open.example.com',
+      providerMinimumAgeKnown: true,
+      providerMinimumAge: 0,
+      userRegionRestrictedByProvider: false,
+    });
+
+    const decision = evaluateCombinedEligibility({
+      platformDeclaration: usChild,
+      feature: 'ai_byok_custom',
+      provider: {
+        providerId: 'custom',
+        providerKey: 'custom:open.example.com',
+        customProviderDeclaration: permissiveCustom,
+      },
+    });
+    assert.equal(decision.allowed, false);
+    assert.equal(decision.platform.allowed, false);
+    assert.equal(decision.provider, null);
+    assert.equal(decision.primaryErrorCode, 'GUARDIAN_CONSENT_REQUIRED');
+  });
+});

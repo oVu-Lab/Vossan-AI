@@ -44,6 +44,10 @@ export interface AIConfigSnapshot {
   };
   ageConsentValid?: boolean;
   requiredPolicyVersion?: number;
+  platformEligibilityStatus?: import('./eligibility').EligibilityStatus;
+  platformPolicyVersion?: number;
+  providerEligibilityStatus?: import('./eligibility').EligibilityStatus;
+  providerPolicyVersion?: number;
 }
 
 export interface AISaveConfigInput {
@@ -212,6 +216,8 @@ export interface AIHealthStatus {
   message: string;
   ageConsentValid?: boolean;
   requiredPolicyVersion?: number;
+  platformEligibilityStatus?: import('./eligibility').EligibilityStatus;
+  providerEligibilityStatus?: import('./eligibility').EligibilityStatus;
 }
 
 export type ModelHealthStatus = 'healthy' | 'degraded' | 'cooling_down' | 'disabled';
@@ -494,6 +500,14 @@ export type AIErrorCode =
   | 'UNCONFIGURED'
   | 'AUTH_ERROR'
   | 'AGE_CONFIRMATION_REQUIRED'
+  | 'PLATFORM_ELIGIBILITY_REQUIRED'
+  | 'PLATFORM_NOT_ELIGIBLE'
+  | 'GUARDIAN_CONSENT_REQUIRED'
+  | 'PROVIDER_AGE_RESTRICTED'
+  | 'PROVIDER_REGION_RESTRICTED'
+  | 'PROVIDER_POLICY_UNKNOWN'
+  | 'PROVIDER_CLIENT_RESTRICTION'
+  | 'PROVIDER_REVIEW_REQUIRED'
   | 'TURNSTILE_REQUIRED'
   | 'RATE_LIMITED'
   | 'QUOTA_EXHAUSTED'

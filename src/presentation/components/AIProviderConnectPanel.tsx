@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -14,6 +14,7 @@ import {
   MousePointerClick,
   Radio,
   RefreshCw,
+  ShieldAlert,
   ShieldCheck,
   Sliders,
   Sparkles,
@@ -28,10 +29,16 @@ import {
   type AIProviderType,
   type CustomDiscoveredModel,
 } from '../../domain/aiContracts';
+import {
+  EligibilityError,
+  PROVIDER_ELIGIBILITY_REGISTRY,
+  createCustomProviderEligibilityDeclaration,
+  evaluateCombinedEligibility,
+} from '../../domain/eligibility';
+import { getThirdPartyProviderKey, ThirdPartyDisclosureRequiredError } from '../../domain/permissions';
 import { useApp } from '../context/AppContext';
 import { Button, Input } from '../design-system/primitives';
 import { playInterfaceSound } from '../design-system/sound';
-import { ThirdPartyDisclosureRequiredError } from '../../domain/permissions';
 
 export interface AIProviderConnectPanelProps {
   mode: 'onboarding' | 'settings';
@@ -168,7 +175,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
   onConnectionStatusChange,
   onContinue,
 }) => {
-  const { services, pushToast } = useApp();
+  const { services, data, updatePreferences, pushToast } = useApp();
 
   const [config, setConfig] = useState<AIConfigSnapshot | null>(null);
   const [provider, setProvider] = useState<AIProviderType>('gemini');
@@ -188,12 +195,91 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
   const [manualModelEntry, setManualModelEntry] = useState(false);
   const [discoveryMessage, setDiscoveryMessage] = useState<string | null>(null);
 
+  // Custom provider local eligibility declaration form state
+  const [customTermsUrl, setCustomTermsUrl] = useState('');
+  const [customMinAgeChoice, setCustomMinAgeChoice] = useState<string>('unknown');
+  const [customRegionAllowedConfirmed, setCustomRegionAllowedConfirmed] = useState(false);
+  const [customTermsReviewedConfirmed, setCustomTermsReviewedConfirmed] = useState(false);
+  const [savingCustomDeclaration, setSavingCustomDeclaration] = useState(false);
+
   const [loadingConfig, setLoadingConfig] = useState(true);
   const [fetchingModels, setFetchingModels] = useState(false);
   const [testing, setTesting] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<AIHealthStatus | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [disclosureRequired, setDisclosureRequired] = useState(false);
+
+  const platformDeclaration = data?.preferences.platformEligibility ?? null;
+  const customProviderKey = useMemo(
+    () =>
+      getThirdPartyProviderKey({
+        provider: 'custom',
+        customBaseUrl: customBaseUrl.trim() || undefined,
+      }),
+    [customBaseUrl],
+  );
+  const customProviderHost = useMemo(() => {
+    const trimmed = customBaseUrl.trim();
+    if (!trimmed) return '';
+    try {
+      return new URL(trimmed).host.toLowerCase();
+    } catch {
+      return '';
+    }
+  }, [customBaseUrl]);
+
+  const savedCustomDeclaration =
+    customProviderHost && data?.preferences.customProviderEligibility
+      ? data.preferences.customProviderEligibility[customProviderKey] ?? null
+      : null;
+
+  useEffect(() => {
+    if (!savedCustomDeclaration) {
+      setCustomTermsUrl('');
+      setCustomMinAgeChoice('unknown');
+      setCustomRegionAllowedConfirmed(false);
+      setCustomTermsReviewedConfirmed(false);
+      return;
+    }
+    setCustomTermsUrl(savedCustomDeclaration.providerTermsUrl ?? '');
+    if (!savedCustomDeclaration.providerMinimumAgeKnown) {
+      setCustomMinAgeChoice('unknown');
+    } else {
+      setCustomMinAgeChoice(String(savedCustomDeclaration.providerMinimumAge ?? 0));
+    }
+    setCustomRegionAllowedConfirmed(!savedCustomDeclaration.userRegionRestrictedByProvider);
+    setCustomTermsReviewedConfirmed(savedCustomDeclaration.reviewedOfficialTerms);
+  }, [savedCustomDeclaration]);
+
+  const geminiEligibility = useMemo(
+    () =>
+      evaluateCombinedEligibility({
+        platformDeclaration,
+        feature: 'ai_byok_gemini',
+        provider: {
+          providerId: 'gemini',
+          providerKey: 'gemini',
+        },
+      }),
+    [platformDeclaration],
+  );
+
+  const customEligibility = useMemo(
+    () =>
+      evaluateCombinedEligibility({
+        platformDeclaration,
+        feature: 'ai_byok_custom',
+        provider: {
+          providerId: 'custom',
+          providerKey: customProviderKey,
+          customProviderDeclaration: savedCustomDeclaration,
+        },
+      }),
+    [platformDeclaration, customProviderKey, savedCustomDeclaration],
+  );
+
+  const activeEligibility = provider === 'gemini' ? geminiEligibility : customEligibility;
+  const geminiTermsUrl = PROVIDER_ELIGIBILITY_REGISTRY.gemini.officialTermsUrl ?? 'https://ai.google.dev/gemini-api/terms';
 
   const updateConnectionStatus = (next: AIHealthStatus | null) => {
     setConnectionStatus(next);
@@ -261,10 +347,72 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
     }
   };
 
+  const handleSaveCustomDeclaration = async () => {
+    setFormError(null);
+    if (!customProviderHost) {
+      setFormError('Enter a valid HTTPS Base URL before saving a provider eligibility declaration.');
+      return;
+    }
+    if (!customTermsReviewedConfirmed) {
+      setFormError('Confirm that you reviewed this provider’s official terms before saving.');
+      return;
+    }
+
+    const minAgeKnown = customMinAgeChoice !== 'unknown';
+    const parsedMinAge = minAgeKnown ? Number(customMinAgeChoice) : null;
+
+    setSavingCustomDeclaration(true);
+    try {
+      const nextDeclaration = createCustomProviderEligibilityDeclaration({
+        providerKey: customProviderKey,
+        providerHost: customProviderHost,
+        providerTermsUrl: customTermsUrl.trim() || null,
+        providerMinimumAgeKnown: minAgeKnown,
+        providerMinimumAge: parsedMinAge,
+        userRegionRestrictedByProvider: !customRegionAllowedConfirmed,
+      });
+
+      const nextMap = {
+        ...(data?.preferences.customProviderEligibility ?? {}),
+        [customProviderKey]: nextDeclaration,
+      };
+      await updatePreferences({ customProviderEligibility: nextMap });
+      pushToast({
+        title: 'Custom provider eligibility declaration saved',
+        description: 'Stored locally on this device for ' + customProviderHost + '.',
+        tone: 'info',
+      });
+    } catch (err) {
+      setFormError(formatUserFacingAIError(err, { context: 'connection' }).message);
+    } finally {
+      setSavingCustomDeclaration(false);
+    }
+  };
+
+  const handleClearCustomDeclaration = async () => {
+    if (!savedCustomDeclaration) return;
+    setSavingCustomDeclaration(true);
+    try {
+      const nextMap = { ...(data?.preferences.customProviderEligibility ?? {}) };
+      delete nextMap[customProviderKey];
+      await updatePreferences({ customProviderEligibility: nextMap });
+      pushToast({
+        title: 'Custom provider declaration removed',
+        tone: 'info',
+      });
+    } finally {
+      setSavingCustomDeclaration(false);
+    }
+  };
+
   const handleFetchCustomModels = async () => {
     setFormError(null);
     setDisclosureRequired(false);
     setDiscoveryMessage(null);
+    if (!customEligibility.allowed) {
+      setFormError(customEligibility.message);
+      return;
+    }
     const trimmedUrl = customBaseUrl.trim();
     if (!trimmedUrl) {
       setFormError('Enter an HTTPS Base URL before fetching models.');
@@ -309,6 +457,10 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
         setFormError('AI data-sharing consent is required before this provider request can be sent. Review the disclosure dialog, then retry manually.');
         return;
       }
+      if (err instanceof EligibilityError) {
+        setFormError(err.message);
+        return;
+      }
       setFormError(formatUserFacingAIError(err, { context: 'connection' }).message);
     } finally {
       setFetchingModels(false);
@@ -338,6 +490,18 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
   const handleTestConnection = async () => {
     setFormError(null);
     setDisclosureRequired(false);
+
+    if (!activeEligibility.allowed) {
+      setFormError(activeEligibility.message);
+      updateConnectionStatus({
+        provider,
+        configured: false,
+        connected: false,
+        status: 'error',
+        message: activeEligibility.message,
+      });
+      return;
+    }
 
     let normalizedGeminiKey: string | undefined;
     if (provider === 'gemini') {
@@ -474,12 +638,12 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
           >
             <div className="flex items-center justify-between gap-2">
               <span className="font-display text-sm font-semibold text-[var(--ink-primary)]">
-                Google Gemini (Recommended)
+                Google Gemini
               </span>
               {provider === 'gemini' && <CheckCircle2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />}
             </div>
             <p className="text-xs text-[var(--ink-secondary)] mt-1 leading-relaxed">
-              Free tier available via Google AI Studio with automatic model routing.
+              Subject to Google Gemini API Additional Terms (18+ API users and client-application restrictions).
             </p>
           </button>
 
@@ -501,7 +665,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
               {provider === 'custom' && <CheckCircle2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />}
             </div>
             <p className="text-xs text-[var(--ink-secondary)] mt-1 leading-relaxed">
-              Connect any OpenAI-compatible HTTPS endpoint with model discovery.
+              Connect any OpenAI-compatible HTTPS endpoint under its own terms and eligibility rules.
             </p>
           </button>
         </div>
@@ -511,6 +675,53 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
         <p className="text-xs font-mono text-[var(--ink-muted)] py-3">Loading provider configuration...</p>
       ) : provider === 'gemini' ? (
         <div className="space-y-3" data-testid="gemini-setup-stepper">
+          {/* Independent Provider Eligibility Notice for Google Gemini */}
+          <div
+            data-testid="gemini-provider-eligibility-notice"
+            className={`p-4 chamfer-sm border text-xs space-y-2 ${
+              geminiEligibility.allowed
+                ? 'border-[var(--border-strong)] bg-[var(--surface-canvas)]'
+                : 'border-[var(--state-warning)]/60 bg-[var(--state-warning)]/8'
+            }`}
+          >
+            <div className="flex items-start gap-2.5">
+              <ShieldAlert className="w-4 h-4 text-[var(--state-warning)] shrink-0 mt-0.5" />
+              <div className="space-y-1.5 leading-relaxed">
+                <p className="font-semibold text-[var(--ink-primary)]">
+                  {!geminiEligibility.platform.allowed
+                    ? 'Platform Eligibility Restriction'
+                    : geminiEligibility.allowed
+                      ? 'Google Gemini API Eligibility Notice'
+                      : 'Google Gemini API Currently Restricted in Vossan'}
+                </p>
+                <p className="text-[var(--ink-secondary)]">{geminiEligibility.message}</p>
+                <p className="text-[var(--ink-secondary)]">
+                  Google’s service terms impose additional eligibility requirements. Vossan does not verify your Google account age.
+                </p>
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <a
+                    href={geminiTermsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                  >
+                    Google Gemini API Additional Terms
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                  {!geminiEligibility.allowed && (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectProvider('custom')}
+                      className="inline-flex items-center gap-1 font-medium text-[var(--ink-primary)] underline hover:opacity-80 cursor-pointer"
+                    >
+                      Switch to a Custom Provider
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
           {/* STEP 1: GET GEMINI API KEY */}
           <div
             className={`p-4 chamfer-sm border transition-colors space-y-3 ${
@@ -686,7 +897,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                 type="button"
                 variant={isConnected ? 'secondary' : 'primary'}
                 onClick={handleTestConnection}
-                disabled={testing}
+                disabled={testing || !geminiEligibility.allowed}
                 className="shrink-0"
               >
                 {testing ? (
@@ -857,8 +1068,151 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
             </div>
           </div>
 
+          {/* Independent Custom Provider Terms & Eligibility Declaration */}
+          <div
+            data-testid="custom-provider-eligibility-form"
+            className="p-3.5 chamfer-sm border border-[var(--border-strong)] bg-[var(--surface-elevated)] space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+                <p className="font-display text-xs font-semibold uppercase tracking-[0.08em] text-[var(--ink-primary)]">
+                  Custom Provider Terms &amp; Eligibility
+                </p>
+              </div>
+              <span
+                data-testid="custom-provider-eligibility-status"
+                data-status={customEligibility.status}
+                className={`font-mono text-[10px] uppercase tracking-[0.08em] px-2 py-0.5 chamfer-xs border ${
+                  customEligibility.allowed
+                    ? 'border-[var(--state-success)]/45 bg-[var(--state-success)]/10 text-[var(--ink-primary)]'
+                    : 'border-[var(--state-warning)]/45 bg-[var(--state-warning)]/10 text-[var(--ink-primary)]'
+                }`}
+              >
+                {!customEligibility.platform.allowed
+                  ? 'Platform Restricted'
+                  : customEligibility.allowed
+                    ? 'Declared · Unverified by Vossan'
+                    : customEligibility.primaryErrorCode ?? 'Declaration Required'}
+              </span>
+            </div>
+
+            <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+              Custom providers are evaluated independently from Google Gemini and do not inherit Gemini’s 18+ restriction. Before connecting, review your chosen provider’s official terms and record its eligibility rules below. Vossan does not independently verify custom provider policies or account eligibility.
+            </p>
+
+            {!customEligibility.platform.allowed ? (
+              <div className="p-2.5 chamfer-xs border border-[var(--state-warning)]/50 bg-[var(--state-warning)]/8 text-xs text-[var(--ink-secondary)]">
+                <p className="font-semibold text-[var(--ink-primary)]">Platform Restriction Active</p>
+                <p className="mt-0.5">{customEligibility.platform.message}</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="custom-provider-min-age"
+                      className="block text-xs font-medium text-[var(--ink-secondary)]"
+                    >
+                      Provider’s minimum age requirement
+                    </label>
+                    <select
+                      id="custom-provider-min-age"
+                      data-testid="custom-provider-min-age"
+                      value={customMinAgeChoice}
+                      onChange={(e) => setCustomMinAgeChoice(e.target.value)}
+                      className="w-full chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-xs text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-primary)] min-h-[38px]"
+                    >
+                      <option value="unknown">Unknown / Not yet checked (blocks requests)</option>
+                      <option value="0">No minimum age floor stated in provider terms</option>
+                      <option value="13">13 or older</option>
+                      <option value="14">14 or older</option>
+                      <option value="15">15 or older</option>
+                      <option value="16">16 or older</option>
+                      <option value="18">18 or older</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="custom-provider-terms-url"
+                      className="block text-xs font-medium text-[var(--ink-secondary)]"
+                    >
+                      Provider official terms URL (optional)
+                    </label>
+                    <input
+                      id="custom-provider-terms-url"
+                      type="url"
+                      value={customTermsUrl}
+                      onChange={(e) => setCustomTermsUrl(e.target.value)}
+                      placeholder="https://provider.example/terms"
+                      className="w-full chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--accent-primary)] min-h-[38px]"
+                    />
+                  </div>
+                </div>
+
+                <label className="flex items-start gap-2.5 text-xs text-[var(--ink-secondary)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    data-testid="custom-provider-region-checkbox"
+                    checked={customRegionAllowedConfirmed}
+                    onChange={(e) => setCustomRegionAllowedConfirmed(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-[var(--accent-primary)] shrink-0"
+                  />
+                  <span>I confirmed that my declared country or region is not restricted by this provider.</span>
+                </label>
+
+                <label className="flex items-start gap-2.5 text-xs text-[var(--ink-secondary)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    data-testid="custom-provider-terms-checkbox"
+                    checked={customTermsReviewedConfirmed}
+                    onChange={(e) => setCustomTermsReviewedConfirmed(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-[var(--accent-primary)] shrink-0"
+                  />
+                  <span>I reviewed this custom provider’s official terms and confirm I meet its eligibility requirements.</span>
+                </label>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={savingCustomDeclaration || !customProviderHost || !customTermsReviewedConfirmed}
+                    onClick={handleSaveCustomDeclaration}
+                    data-testid="save-custom-provider-declaration"
+                  >
+                    {savingCustomDeclaration ? 'Saving...' : 'Save Provider Eligibility Declaration'}
+                  </Button>
+                  {savedCustomDeclaration && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={savingCustomDeclaration}
+                      onClick={handleClearCustomDeclaration}
+                    >
+                      Clear Declaration
+                    </Button>
+                  )}
+                </div>
+
+                {!customEligibility.allowed && (
+                  <p className="text-[11px] text-[var(--state-warning)] leading-relaxed">
+                    {customEligibility.message}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="button" variant="secondary" onClick={handleFetchCustomModels} disabled={fetchingModels}>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={handleFetchCustomModels}
+              disabled={fetchingModels || !customEligibility.allowed}
+            >
               <RefreshCw className={`w-4 h-4 ${fetchingModels ? 'animate-spin' : ''}`} />
               {fetchingModels ? 'Fetching Models...' : 'Fetch Models'}
             </Button>
@@ -918,7 +1272,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
               type="button"
               variant={isConnected ? 'secondary' : 'primary'}
               onClick={handleTestConnection}
-              disabled={testing || fetchingModels}
+              disabled={testing || fetchingModels || !customEligibility.allowed}
             >
               {testing ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Radio className="w-4 h-4" />}
               {testing ? 'Testing Connection...' : 'Test Connection'}

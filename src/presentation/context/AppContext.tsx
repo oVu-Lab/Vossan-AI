@@ -186,7 +186,15 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
   useEffect(() => {
     services.aiDisclosureGate?.setConsentRecords(data?.preferences.aiDisclosures);
     services.aiDisclosureGate?.setAgeConsent?.(data?.preferences.ageConsent ?? null);
-  }, [services, data?.preferences.aiDisclosures, data?.preferences.ageConsent]);
+    services.aiDisclosureGate?.setPlatformEligibility?.(data?.preferences.platformEligibility ?? null);
+    services.aiDisclosureGate?.setCustomProviderEligibility?.(data?.preferences.customProviderEligibility ?? {});
+  }, [
+    services,
+    data?.preferences.aiDisclosures,
+    data?.preferences.ageConsent,
+    data?.preferences.platformEligibility,
+    data?.preferences.customProviderEligibility,
+  ]);
 
   /**
    * Coalesced single-flight authoritative reload from IndexedDB.
@@ -412,11 +420,17 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
 
   // Cross-tab BroadcastChannel invalidation subscription (StrictMode-safe; zero BroadcastChannel logic in UI)
   useEffect(() => {
-    const unsubscribe = services.xpSync.subscribe(() => {
+    const unsubscribeXp = services.xpSync.subscribe(() => {
+      scheduleAuthoritativeSyncRefresh();
+    });
+    const unsubscribeEligibility = services.eligibilitySync?.subscribe((mirror) => {
+      services.aiDisclosureGate?.setPlatformEligibility?.(mirror.platformEligibility ?? null);
+      services.aiDisclosureGate?.setCustomProviderEligibility?.(mirror.customProviderEligibility ?? {});
       scheduleAuthoritativeSyncRefresh();
     });
     return () => {
-      unsubscribe();
+      unsubscribeXp();
+      unsubscribeEligibility?.();
       if (syncTimerRef.current !== null) {
         window.clearTimeout(syncTimerRef.current);
         syncTimerRef.current = null;
@@ -486,7 +500,19 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
       if (patch.ageConsent !== undefined) {
         services.aiDisclosureGate?.setAgeConsent?.(patch.ageConsent);
       }
+      if (patch.platformEligibility !== undefined) {
+        services.aiDisclosureGate?.setPlatformEligibility?.(patch.platformEligibility ?? null);
+      }
+      if (patch.customProviderEligibility !== undefined) {
+        services.aiDisclosureGate?.setCustomProviderEligibility?.(patch.customProviderEligibility ?? {});
+      }
       await services.repository.savePreferences(nextPrefs);
+      if (patch.platformEligibility !== undefined || patch.customProviderEligibility !== undefined) {
+        services.eligibilitySync?.broadcast({
+          platformEligibility: nextPrefs.platformEligibility ?? null,
+          customProviderEligibility: nextPrefs.customProviderEligibility ?? {},
+        });
+      }
       if (patch.timeZone && patch.timeZone !== snap.preferences.timeZone) {
         const reconciled = await services.xpService.reconcileSessions();
         setActiveDayClockKey(reconciled.activeDayId);

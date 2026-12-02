@@ -36,8 +36,8 @@ describe('legalConsent — first-use acceptance & auditable records', () => {
     assert.equal(evaluation.requiresAcceptance, true);
     assert.equal(evaluation.latestRecord, null);
     assert.equal(evaluation.previousVersion, null);
-    assert.equal(evaluation.currentPolicyVersion, '1.0.0-prelaunch');
-    assert.equal(evaluation.currentMaterialRevision, 1);
+    assert.equal(evaluation.currentPolicyVersion, '2.0.0');
+    assert.equal(evaluation.currentMaterialRevision, 2);
   });
 
   it('stores auditable acceptance record with zero PII fields', () => {
@@ -59,8 +59,8 @@ describe('legalConsent — first-use acceptance & auditable records', () => {
       'policyVersion',
     ]);
     assert.equal(record.policyId, 'terms');
-    assert.equal(record.policyVersion, '1.0.0-prelaunch');
-    assert.equal(record.materialRevision, 1);
+    assert.equal(record.policyVersion, '2.0.0');
+    assert.equal(record.materialRevision, 2);
     assert.equal(record.acceptedAtIso, acceptedAtIso);
     assert.equal(record.acceptanceType, 'first_use_terms');
     assert.equal(next.optionalAnalytics.available, false);
@@ -78,50 +78,50 @@ describe('legalConsent — policy version changes & renewal history', () => {
       acceptedAtIso: '2026-12-01T10:00:00.000Z',
     });
 
-    const evalV1 = evaluateTermsAcceptance(acceptedV1);
-    assert.equal(evalV1.status, 'accepted');
-    assert.equal(evalV1.requiresAcceptance, false);
-    assert.equal(evalV1.currentPolicyVersion, '1.0.0-prelaunch');
-    assert.equal(evalV1.currentMaterialRevision, 1);
-    assert.equal(evalV1.latestRecord?.policyVersion, '1.0.0-prelaunch');
+    const evalV2 = evaluateTermsAcceptance(acceptedV1);
+    assert.equal(evalV2.status, 'accepted');
+    assert.equal(evalV2.requiresAcceptance, false);
+    assert.equal(evalV2.currentPolicyVersion, '2.0.0');
+    assert.equal(evalV2.currentMaterialRevision, 2);
+    assert.equal(evalV2.latestRecord?.policyVersion, '2.0.0');
 
-    // Simulate material revision bump to v2
-    const catalogV2: LegalPolicyDefinition[] = LEGAL_POLICY_CATALOG.map((policy) =>
+    // Simulate material revision bump to v3
+    const catalogV3: LegalPolicyDefinition[] = LEGAL_POLICY_CATALOG.map((policy) =>
       policy.id === 'terms'
         ? {
             ...policy,
-            version: '2.0.0',
-            materialRevision: 2,
+            version: '3.0.0',
+            materialRevision: 3,
           }
         : policy,
     );
 
-    const evalRenewal = evaluateTermsAcceptance(acceptedV1, catalogV2);
+    const evalRenewal = evaluateTermsAcceptance(acceptedV1, catalogV3);
     assert.equal(evalRenewal.status, 'renewal_required');
     assert.equal(evalRenewal.requiresAcceptance, true);
-    assert.equal(evalRenewal.previousVersion, '1.0.0-prelaunch');
-    assert.equal(evalRenewal.currentPolicyVersion, '2.0.0');
-    assert.equal(evalRenewal.currentMaterialRevision, 2);
+    assert.equal(evalRenewal.previousVersion, '2.0.0');
+    assert.equal(evalRenewal.currentPolicyVersion, '3.0.0');
+    assert.equal(evalRenewal.currentMaterialRevision, 3);
 
-    // Re-accepting appends new record while preserving historical v1 record
-    const acceptedV2 = recordPolicyAcceptance(acceptedV1, {
+    // Re-accepting appends new record while preserving historical v2 record
+    const acceptedV3 = recordPolicyAcceptance(acceptedV1, {
       policyId: 'terms',
       acceptanceType: 'terms_renewal',
       acceptedAtIso: '2026-12-02T10:00:00.000Z',
-      catalog: catalogV2,
+      catalog: catalogV3,
     });
 
-    assert.equal(acceptedV2.acceptanceHistory.length, 2);
-    assert.equal(acceptedV2.acceptanceHistory[0]!.policyVersion, '1.0.0-prelaunch');
-    assert.equal(acceptedV2.acceptanceHistory[0]!.materialRevision, 1);
-    assert.equal(acceptedV2.acceptanceHistory[1]!.policyVersion, '2.0.0');
-    assert.equal(acceptedV2.acceptanceHistory[1]!.materialRevision, 2);
-    assert.equal(acceptedV2.acceptanceHistory[1]!.acceptanceType, 'terms_renewal');
+    assert.equal(acceptedV3.acceptanceHistory.length, 2);
+    assert.equal(acceptedV3.acceptanceHistory[0]!.policyVersion, '2.0.0');
+    assert.equal(acceptedV3.acceptanceHistory[0]!.materialRevision, 2);
+    assert.equal(acceptedV3.acceptanceHistory[1]!.policyVersion, '3.0.0');
+    assert.equal(acceptedV3.acceptanceHistory[1]!.materialRevision, 3);
+    assert.equal(acceptedV3.acceptanceHistory[1]!.acceptanceType, 'terms_renewal');
 
-    const evalAfterRenewal = evaluateTermsAcceptance(acceptedV2, catalogV2);
+    const evalAfterRenewal = evaluateTermsAcceptance(acceptedV3, catalogV3);
     assert.equal(evalAfterRenewal.status, 'accepted');
     assert.equal(evalAfterRenewal.requiresAcceptance, false);
-    assert.equal(evalAfterRenewal.latestRecord?.policyVersion, '2.0.0');
+    assert.equal(evalAfterRenewal.latestRecord?.policyVersion, '3.0.0');
   });
 });
 
@@ -206,8 +206,8 @@ describe('legalConsent — validateTermsAcceptanceProof', () => {
 
     const notAccepted = validateTermsAcceptanceProof({
       policyId: 'terms',
-      policyVersion: '1.0.0-prelaunch',
-      materialRevision: 1,
+      policyVersion: '2.0.0',
+      materialRevision: 2,
       accepted: false,
     });
     assert.equal(notAccepted.ok, false);
@@ -215,8 +215,8 @@ describe('legalConsent — validateTermsAcceptanceProof', () => {
 
     const wrongPolicy = validateTermsAcceptanceProof({
       policyId: 'privacy',
-      policyVersion: '1.0.0-prelaunch',
-      materialRevision: 1,
+      policyVersion: '2.0.0',
+      materialRevision: 2,
       accepted: true,
     });
     assert.equal(wrongPolicy.ok, false);
@@ -225,7 +225,7 @@ describe('legalConsent — validateTermsAcceptanceProof', () => {
     const staleRevision = validateTermsAcceptanceProof({
       policyId: 'terms',
       policyVersion: '1.0.0-prelaunch',
-      materialRevision: 0,
+      materialRevision: 1,
       accepted: true,
     });
     assert.equal(staleRevision.ok, false);
@@ -235,16 +235,16 @@ describe('legalConsent — validateTermsAcceptanceProof', () => {
   it('accepts valid current proof', () => {
     const valid = validateTermsAcceptanceProof({
       policyId: 'terms',
-      policyVersion: '1.0.0-prelaunch',
-      materialRevision: 1,
+      policyVersion: '2.0.0',
+      materialRevision: 2,
       accepted: true,
       acceptedAtIso: '2026-12-01T12:00:00.000Z',
     });
     assert.equal(valid.ok, true);
     if (valid.ok) {
       assert.equal(valid.record.policyId, 'terms');
-      assert.equal(valid.record.policyVersion, '1.0.0-prelaunch');
-      assert.equal(valid.record.materialRevision, 1);
+      assert.equal(valid.record.policyVersion, '2.0.0');
+      assert.equal(valid.record.materialRevision, 2);
       assert.equal(valid.record.accepted, true);
       assert.equal(valid.record.acceptedAtIso, '2026-12-01T12:00:00.000Z');
     }

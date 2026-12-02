@@ -3,9 +3,13 @@ import test from 'node:test';
 
 import { ThirdPartyAIDisclosureGate } from '../../application/aiDisclosureGate';
 import {
+  EligibilityError,
+  createCustomProviderEligibilityDeclaration,
+  createPlatformEligibilityDeclaration,
+} from '../../domain/eligibility';
+import {
   buildDisclosureStorageKey,
   buildProviderIdentityKey,
-  createAgePolicyConsentRecord,
   hasValidDisclosureConsent,
   recordDisclosureConsent,
   revokeDisclosureConsent,
@@ -22,6 +26,29 @@ const SYNTHETIC_GEMINI_KEY = ['AI', 'za', 'SyDisclosureRegression000000001'].joi
 const GEMINI: ProviderIdentityInput = { provider: 'gemini' };
 const CUSTOM_A: ProviderIdentityInput = { provider: 'custom', customBaseUrl: 'https://api.provider-a.example/v1' };
 const CUSTOM_B: ProviderIdentityInput = { provider: 'custom', customBaseUrl: 'https://api.provider-b.example/v1' };
+
+function createApprovedTestGate(): ThirdPartyAIDisclosureGate {
+  const adultUs = createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' });
+  const customDecls = {
+    [buildProviderIdentityKey(CUSTOM_A)]: createCustomProviderEligibilityDeclaration({
+      providerKey: buildProviderIdentityKey(CUSTOM_A),
+      providerHost: 'api.provider-a.example',
+      providerMinimumAgeKnown: true,
+      providerMinimumAge: 13,
+      userRegionRestrictedByProvider: false,
+    }),
+    [buildProviderIdentityKey(CUSTOM_B)]: createCustomProviderEligibilityDeclaration({
+      providerKey: buildProviderIdentityKey(CUSTOM_B),
+      providerHost: 'api.provider-b.example',
+      providerMinimumAgeKnown: true,
+      providerMinimumAge: 13,
+      userRegionRestrictedByProvider: false,
+    }),
+  };
+  return new ThirdPartyAIDisclosureGate(undefined, adultUs, customDecls, {
+    operatorApprovedProviders: { gemini: true },
+  });
+}
 
 function memoryStorage(): {
   getItem(key: string): string | null;
@@ -89,8 +116,7 @@ test('disclosure version validation rejects missing and outdated records and acc
 });
 
 test('consent is provider- and endpoint-scoped, and revocation blocks subsequent requests', () => {
-  const gate = new ThirdPartyAIDisclosureGate();
-  gate.setAgeConsent(createAgePolicyConsentRecord());
+  const gate = createApprovedTestGate();
   const geminiOnly = recordDisclosureConsent(undefined, GEMINI, 'coach_conversation');
   gate.setConsentRecords(geminiOnly);
 
@@ -99,8 +125,7 @@ test('consent is provider- and endpoint-scoped, and revocation blocks subsequent
   assert.equal(gate.isAllowed(GEMINI, 'image_analysis'), false);
 
   const customAOnly = recordDisclosureConsent(undefined, CUSTOM_A, 'coach_conversation');
-  const bothGate = new ThirdPartyAIDisclosureGate();
-  bothGate.setAgeConsent(createAgePolicyConsentRecord());
+  const bothGate = createApprovedTestGate();
   bothGate.setConsentRecords(customAOnly);
   assert.equal(bothGate.isAllowed(CUSTOM_A, 'coach_conversation'), true);
   assert.equal(bothGate.isAllowed(CUSTOM_B, 'coach_conversation'), false);
@@ -112,6 +137,35 @@ test('consent is provider- and endpoint-scoped, and revocation blocks subsequent
     () => bothGate.assertAllowed(CUSTOM_A, 'coach_conversation'),
     ThirdPartyDisclosureRequiredError,
   );
+});
+
+test('default gate blocks Gemini BYOK with PROVIDER_CLIENT_RESTRICTION and undeclared custom provider with PROVIDER_POLICY_UNKNOWN before network I/O', async () => {
+  let outbound = 0;
+  const adultUs = createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' });
+  const defaultGate = new ThirdPartyAIDisclosureGate(
+    recordDisclosureConsent(recordDisclosureConsent(undefined, GEMINI, 'coach_conversation'), CUSTOM_A, 'coach_conversation'),
+    adultUs,
+    {},
+  );
+  const provider = new DirectBrowserAIProvider({
+    storage: memoryStorage(),
+    disclosureGate: defaultGate,
+    fetchImpl: async () => {
+      outbound += 1;
+      return okGenerateResponse();
+    },
+  });
+  await provider.saveConfig({ provider: 'gemini', geminiApiKey: SYNTHETIC_GEMINI_KEY });
+
+  await assert.rejects(
+    () => provider.testConnection({ provider: 'gemini' }),
+    (err: unknown) => err instanceof EligibilityError && err.code === 'PROVIDER_CLIENT_RESTRICTION',
+  );
+  await assert.rejects(
+    () => provider.fetchCustomModels({ baseUrl: CUSTOM_A.customBaseUrl }),
+    (err: unknown) => err instanceof EligibilityError && err.code === 'PROVIDER_POLICY_UNKNOWN',
+  );
+  assert.equal(outbound, 0, 'blocked provider eligibility must produce zero outbound requests');
 });
 
 test('blocked gate dispatch reports the provider and purpose to the disclosure UI boundary', () => {
@@ -126,8 +180,7 @@ test('blocked gate dispatch reports the provider and purpose to the disclosure U
   };
 
   try {
-    const gate = new ThirdPartyAIDisclosureGate();
-  gate.setAgeConsent(createAgePolicyConsentRecord());
+    const gate = createApprovedTestGate();
     assert.throws(
       () => gate.assertAllowed(GEMINI, 'image_analysis'),
       ThirdPartyDisclosureRequiredError,
@@ -164,8 +217,7 @@ test('disclosure records contain provider identity metadata only and no credenti
 
 test('direct provider blocks testConnection before network I/O without valid consent', async () => {
   let outbound = 0;
-  const gate = new ThirdPartyAIDisclosureGate();
-  gate.setAgeConsent(createAgePolicyConsentRecord());
+  const gate = createApprovedTestGate();
   const provider = new DirectBrowserAIProvider({
     storage: memoryStorage(),
     disclosureGate: gate,
@@ -187,8 +239,7 @@ test('direct provider blocks testConnection before network I/O without valid con
 
 test('direct provider blocks fetchCustomModels before network I/O without valid consent and keeps custom endpoints isolated', async () => {
   let outbound = 0;
-  const gate = new ThirdPartyAIDisclosureGate();
-  gate.setAgeConsent(createAgePolicyConsentRecord());
+  const gate = createApprovedTestGate();
   const provider = new DirectBrowserAIProvider({
     storage: memoryStorage(),
     disclosureGate: gate,
@@ -225,8 +276,7 @@ test('direct provider blocks fetchCustomModels before network I/O without valid 
 
 test('direct provider generation, streaming, classification, and decision evaluation all enforce the gate', async () => {
   const outbound: string[] = [];
-  const gate = new ThirdPartyAIDisclosureGate();
-  gate.setAgeConsent(createAgePolicyConsentRecord());
+  const gate = createApprovedTestGate();
   const provider = new DirectBrowserAIProvider({
     storage: memoryStorage(),
     disclosureGate: gate,
@@ -292,8 +342,7 @@ test('direct provider generation, streaming, classification, and decision evalua
 
 test('HTTP proxy blocks testConnection, model discovery, generation, streaming, and classification before network I/O', async () => {
   const outbound: string[] = [];
-  const gate = new ThirdPartyAIDisclosureGate();
-  gate.setAgeConsent(createAgePolicyConsentRecord());
+  const gate = createApprovedTestGate();
   const provider = new HttpGeminiProvider({
     disclosureGate: gate,
     fetchImpl: async (input) => {

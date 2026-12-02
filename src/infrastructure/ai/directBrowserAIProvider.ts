@@ -304,9 +304,11 @@ export class DirectBrowserAIProvider implements AIProvider {
       (cfg.provider === 'custom'
         ? { provider: 'custom' as const, customBaseUrl: cfg.customBaseUrl }
         : { provider: 'gemini' as const });
+    const feature = identity.provider === 'gemini' ? 'ai_byok_gemini' : 'ai_byok_custom';
     this.disclosureGate.assertAllowed(
       identity,
       purpose ?? resolveDisclosurePurposeForCapability(capabilityId),
+      feature,
     );
   }
 
@@ -345,6 +347,14 @@ export class DirectBrowserAIProvider implements AIProvider {
 
   private toSnapshot(cfg: PersistedLocalAIConfig): AIConfigSnapshot {
     const hasUserKey = Boolean(cfg.geminiApiKey?.trim());
+    const identity =
+      cfg.provider === 'custom'
+        ? { provider: 'custom' as const, customBaseUrl: cfg.customBaseUrl }
+        : { provider: 'gemini' as const };
+    const evalDecision = this.disclosureGate?.evaluateAIProviderEligibility?.(
+      identity,
+      cfg.provider === 'gemini' ? 'ai_byok_gemini' : 'ai_byok_custom',
+    );
     return {
       provider: cfg.provider,
       gemini: {
@@ -359,6 +369,14 @@ export class DirectBrowserAIProvider implements AIProvider {
         discoveredModels: cfg.discoveredModels,
         configured: Boolean(cfg.customBaseUrl && cfg.customModel),
       },
+      ...(evalDecision
+        ? {
+            platformEligibilityStatus: evalDecision.platform.status,
+            platformPolicyVersion: evalDecision.applicablePolicyVersions.platformPolicyVersion,
+            providerEligibilityStatus: evalDecision.provider?.status,
+            providerPolicyVersion: evalDecision.applicablePolicyVersions.providerPolicyVersion,
+          }
+        : {}),
     };
   }
 

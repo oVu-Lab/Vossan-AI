@@ -7,9 +7,9 @@
 | Storage | Data category | Purpose | Retention rule | Deletion mechanism | Verification |
 |---|---|---|---|---|---|
 | Browser IndexedDB (`MeridianLocalDB`) | Workspace, AI history, XP, settings, local sync/E2EE state | Local app operation | Until user clears/resets or browser storage is cleared | Data Management reset; per-record delete | Implemented; tested in data portability/UI tests |
-| Browser `localStorage` | Premium/ad consent, UI sound, BYOK AI config | Preferences and local AI routing | Until cleared/reset | Reset flow / browser storage clear | Implemented |
+| Browser `localStorage` | Premium/ad consent, UI sound, BYOK AI config, regional eligibility mirror (`vossan_eligibility_v1`) | Preferences, local eligibility sync, and local AI routing | Until cleared/reset | Reset flow / browser storage clear | Implemented |
 | Browser Cache Storage | Fonts and PWA assets | Offline/performance | Workbox cache expiration (fonts 365 days; build assets per cache policy) | Browser cache clear / app reset | Configured in `vite.config.ts` |
-| D1 `users` | Account identity, password hash/salt, status, entitlement | Account/auth | Active account; after deletion, identifying fields replaced and row retained as non-identifying tombstone | Account deletion flow | Implemented; tested |
+| D1 `users` | Account identity, password hash/salt, status, entitlement, regional eligibility declaration (`eligibility_json`, no DOB) | Account/auth & server-side eligibility enforcement | Active account; after deletion, identifying fields replaced and row retained as non-identifying tombstone | Account deletion flow | Implemented; tested |
 | D1 `user_sessions` | Session hashes, device label, user-agent, IP hash | Auth/security | Expiry + revocation; rows deleted on account deletion | Expiry/revocation; account deletion | Implemented |
 | D1 `devices` | Device id/label/platform/key fingerprint | Device security/sync | Active; revoked tombstone retained after deletion | Revocation; account deletion scrubs identifiers | Implemented; tested |
 | D1 `sync_records`, `applied_mutations`, `sync_cursors`, `sync_metadata`, `expired_mutation_tombstones` | Sync ciphertext/metadata, idempotency, tombstones, cursors | Sync integrity | 90-day tombstone/idempotency windows where applicable; hard-deleted on account deletion | GC jobs + account deletion | Implemented; tested |

@@ -137,6 +137,8 @@ export function buildProviderIdentityKey(input: ProviderIdentityInput): string {
   }
 }
 
+export const getThirdPartyProviderKey = buildProviderIdentityKey;
+
 export function buildDisclosureStorageKey(
   providerKey: string,
   purpose: ThirdPartyDisclosurePurpose,

@@ -1,8 +1,8 @@
 import React, { Suspense, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { getAppContainer } from './bootstrap/container';
-import { isValidAgePolicyConsent } from './domain/permissions';
-import { AgeConfirmationGate } from './presentation/components/AgeConfirmationGate';
+import { evaluatePlatformEligibility } from './domain/eligibility';
+import { PlatformEligibilityGate } from './presentation/components/AgeConfirmationGate';
 import { AppProvider, useApp } from './presentation/context/AppContext';
 import { LegalConsentProvider } from './presentation/context/LegalConsentContext';
 import { PremiumProvider } from './presentation/context/PremiumContext';
@@ -238,7 +238,11 @@ const RootRouter: React.FC = () => {
       data.tasks.length === 0,
   );
 
-  const isAgeConfirmed = isValidAgePolicyConsent(data?.preferences.ageConsent);
+  const localEligibilityEval = evaluatePlatformEligibility({
+    declaration: data?.preferences.platformEligibility,
+    feature: 'local_workspace',
+  });
+  const isPlatformEligibilityDeclared = localEligibilityEval.allowed;
 
   return (
     <BrowserRouter>
@@ -250,10 +254,14 @@ const RootRouter: React.FC = () => {
           <Route
             path="/onboarding"
             element={
-              isAgeConfirmed ? (
+              isPlatformEligibilityDeclared ? (
                 <OnboardingPage />
               ) : (
-                <AgeConfirmationGate existingPolicyVersion={data?.preferences.ageConsent?.policyVersion} />
+                <PlatformEligibilityGate
+                  existingDeclaration={data?.preferences.platformEligibility}
+                  existingPolicyVersion={data?.preferences.platformEligibility?.policyVersion ?? data?.preferences.ageConsent?.policyVersion}
+                  legacyAgeConsent={data?.preferences.ageConsent}
+                />
               )
             }
           />
@@ -264,14 +272,18 @@ const RootRouter: React.FC = () => {
           <Route element={<AppShell />}>
             <Route path="/about" element={<AboutPage />} />
             <Route path="/privacy" element={<PrivacyPage />} />
-            {!isAgeConfirmed ? (
+            {!isPlatformEligibilityDeclared ? (
               <Route
                 path="*"
                 element={
                   isFreshFirstLaunch ? (
                     <Navigate to="/welcome" replace />
                   ) : (
-                    <AgeConfirmationGate existingPolicyVersion={data?.preferences.ageConsent?.policyVersion} />
+                    <PlatformEligibilityGate
+                      existingDeclaration={data?.preferences.platformEligibility}
+                      existingPolicyVersion={data?.preferences.platformEligibility?.policyVersion ?? data?.preferences.ageConsent?.policyVersion}
+                      legacyAgeConsent={data?.preferences.ageConsent}
+                    />
                   )
                 }
               />

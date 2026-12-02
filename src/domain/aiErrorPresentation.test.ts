@@ -66,4 +66,28 @@ describe('AI Error Presentation — Consumer-Safe Error Formatting', () => {
     assert.equal(cancelled.isCancelled, true);
     assert.match(cancelled.message, /progress is saved/i);
   });
+
+  it('4. Formats all 8 structured platform and provider eligibility error codes clearly without technical leaks', () => {
+    const codes = [
+      'PLATFORM_ELIGIBILITY_REQUIRED',
+      'PLATFORM_NOT_ELIGIBLE',
+      'GUARDIAN_CONSENT_REQUIRED',
+      'PROVIDER_AGE_RESTRICTED',
+      'PROVIDER_REGION_RESTRICTED',
+      'PROVIDER_POLICY_UNKNOWN',
+      'PROVIDER_CLIENT_RESTRICTION',
+      'PROVIDER_REVIEW_REQUIRED',
+    ] as const;
+
+    for (const code of codes) {
+      const formatted = formatUserFacingAIError(new AIError(code, `Blocked by ${code}`, false), {
+        context: 'connection',
+        isOnline: true,
+      });
+      assert.equal(formatted.retryable, false, `${code} must not be retryable`);
+      assert.equal(containsTechnicalErrorLeak(formatted.message), false, `No technical leak for ${code}`);
+      assert.ok(formatted.title.length > 3);
+      assert.ok(formatted.message.length > 15);
+    }
+  });
 });

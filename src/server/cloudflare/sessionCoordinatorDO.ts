@@ -7,7 +7,18 @@ import {
   type CustomDiscoveredModel,
 } from '../../domain/aiContracts';
 import {
+  evaluateCombinedEligibility,
+  evaluatePlatformEligibility,
+  isValidCustomProviderEligibilityDeclaration,
+  PLATFORM_ELIGIBILITY_POLICY_VERSION,
+  PROVIDER_ELIGIBILITY_POLICY_VERSION,
+  sanitizePlatformEligibilityDeclaration,
+  type CustomProviderEligibilityDeclaration,
+  type PlatformEligibilityDeclaration,
+} from '../../domain/eligibility';
+import {
   AGE_POLICY_VERSION,
+  getThirdPartyProviderKey,
   isValidAgePolicyConsent,
   type AgePolicyConsentRecord,
 } from '../../domain/permissions';
@@ -114,6 +125,8 @@ interface PersistedSessionRecord {
   idempotencyCache: Record<string, IdempotencyEntry>;
   calibrationTurnCount: number;
   ageConsent?: AgePolicyConsentRecord | null;
+  platformEligibility?: PlatformEligibilityDeclaration | null;
+  customProviderDeclarations?: Record<string, CustomProviderEligibilityDeclaration>;
   revoked: boolean;
   createdAtMs: number;
   updatedAtMs: number;
@@ -142,6 +155,8 @@ export interface ResolvedSessionCredentials {
   customApiKey?: string;
   customModel: string;
   discoveredModels: CustomDiscoveredModel[];
+  platformEligibility?: PlatformEligibilityDeclaration | null;
+  customProviderDeclarations?: Record<string, CustomProviderEligibilityDeclaration>;
   revoked: boolean;
 }
 
@@ -174,7 +189,11 @@ export function buildDefaultAnonymousSnapshot(env: MeridianWorkerEnv): AIConfigS
       configured: false,
     },
     ageConsentValid: false,
-    requiredPolicyVersion: AGE_POLICY_VERSION,
+    requiredPolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
+    platformEligibilityStatus: 'unknown',
+    platformPolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
+    providerEligibilityStatus: 'restricted',
+    providerPolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
   };
 }
 
@@ -321,6 +340,27 @@ export class SessionCoordinatorDO {
     const hasServerDefaultKey = Boolean(getServerDefaultGeminiKey(this.env));
     const hasUserKey = Boolean(record.encryptedGeminiKey);
     const hasCustomKey = Boolean(record.encryptedCustomKey);
+    const providerKey = getThirdPartyProviderKey({
+      provider: record.provider,
+      customBaseUrl: record.customBaseUrl,
+    });
+    const operatorApprovedProviders = (this.env.OPERATOR_APPROVED_PROVIDERS ?? '')
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .includes('gemini')
+      ? { gemini: true }
+      : {};
+    const decision = evaluateCombinedEligibility({
+      platformDeclaration: record.platformEligibility ?? null,
+      feature: 'ai_server_proxy',
+      provider: {
+        providerId: record.provider,
+        providerKey,
+        customProviderDeclaration: record.customProviderDeclarations?.[providerKey] ?? null,
+      },
+      options: { operatorApprovedProviders },
+    });
+
     return {
       provider: record.provider,
       gemini: {
@@ -335,8 +375,12 @@ export class SessionCoordinatorDO {
         discoveredModels: record.discoveredModels,
         configured: Boolean(record.customBaseUrl && record.customModel),
       },
-      ageConsentValid: isValidAgePolicyConsent(record.ageConsent, AGE_POLICY_VERSION),
-      requiredPolicyVersion: AGE_POLICY_VERSION,
+      ageConsentValid: decision.platform.allowed,
+      requiredPolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
+      platformEligibilityStatus: decision.platform.status,
+      platformPolicyVersion: PLATFORM_ELIGIBILITY_POLICY_VERSION,
+      providerEligibilityStatus: decision.provider?.status ?? 'unknown',
+      providerPolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
     };
   }
 
@@ -361,6 +405,8 @@ export class SessionCoordinatorDO {
       customApiKey,
       customModel: record.customModel,
       discoveredModels: record.discoveredModels,
+      platformEligibility: record.platformEligibility ?? null,
+      customProviderDeclarations: record.customProviderDeclarations ?? {},
       revoked: record.revoked,
     };
   }
@@ -372,6 +418,7 @@ export class SessionCoordinatorDO {
       isFallbackRetry?: boolean;
       isCalibrationTurn?: boolean;
       isAgeConsentRoute?: boolean;
+      isEligibilityExemptRoute?: boolean;
       turnstilePassed?: boolean;
       degradedTurnstileMode?: boolean;
     },
@@ -432,20 +479,26 @@ export class SessionCoordinatorDO {
       };
     }
 
-    if (!body.isAgeConsentRoute && !isValidAgePolicyConsent(record.ageConsent, AGE_POLICY_VERSION)) {
-      return {
-        durableChanged,
-        decision: {
-          allowed: false,
-          status: 403,
-          code: 'AGE_CONFIRMATION_REQUIRED',
-          message: 'You must confirm that you are at least 18 years old under the current policy version before using AI features.',
-          trustTier,
-          securityAction,
-          requireTurnstile: false,
-          rateLimitDecision: 'allowed',
-        },
-      };
+    if (!body.isAgeConsentRoute && !body.isEligibilityExemptRoute) {
+      const platformEval = evaluatePlatformEligibility({
+        declaration: record.platformEligibility ?? null,
+        feature: 'ai_server_proxy',
+      });
+      if (!platformEval.allowed) {
+        return {
+          durableChanged,
+          decision: {
+            allowed: false,
+            status: 403,
+            code: platformEval.primaryErrorCode ?? 'PLATFORM_ELIGIBILITY_REQUIRED',
+            message: platformEval.message,
+            trustTier,
+            securityAction,
+            requireTurnstile: false,
+            rateLimitDecision: 'allowed',
+          },
+        };
+      }
     }
 
     const needsTurnstile =
@@ -835,6 +888,45 @@ export class SessionCoordinatorDO {
         return this.handleByokQuotaRoute(url, request, sessionHash);
       }
 
+      if (url.pathname === '/session/eligibility' && request.method === 'POST') {
+        const body = (await request.json()) as {
+          platformEligibility?: unknown;
+          customProviderDeclaration?: unknown;
+        };
+        const record = await this.loadRecord(sessionHash);
+        if (record.revoked) return jsonResponse({ error: 'session_revoked' }, 403);
+
+        if (body.platformEligibility !== undefined) {
+          const sanitized = sanitizePlatformEligibilityDeclaration(body.platformEligibility);
+          if (!sanitized) {
+            return jsonResponse({ error: 'invalid_platform_eligibility' }, 400);
+          }
+          record.platformEligibility = sanitized;
+        }
+
+        if (body.customProviderDeclaration !== undefined) {
+          if (!isValidCustomProviderEligibilityDeclaration(body.customProviderDeclaration)) {
+            return jsonResponse({ error: 'invalid_custom_provider_declaration' }, 400);
+          }
+          record.customProviderDeclarations = {
+            ...(record.customProviderDeclarations ?? {}),
+            [body.customProviderDeclaration.providerKey]: body.customProviderDeclaration,
+          };
+        }
+
+        await this.persistRecord(record, true);
+        const platformEval = evaluatePlatformEligibility({
+          declaration: record.platformEligibility ?? null,
+          feature: 'ai_server_proxy',
+        });
+        return jsonResponse({
+          snapshot: this.toSafeSnapshot(record),
+          platformEligibility: record.platformEligibility ?? null,
+          platformStatus: platformEval.status,
+          platformAllowed: platformEval.allowed,
+        });
+      }
+
       if (url.pathname === '/session/age-consent' && request.method === 'POST') {
         const body = (await request.json()) as { ageConsent?: unknown };
         const record = await this.loadRecord(sessionHash);
@@ -844,7 +936,7 @@ export class SessionCoordinatorDO {
         }
         record.ageConsent = body.ageConsent;
         await this.persistRecord(record, true);
-        return jsonResponse({ snapshot: this.toSafeSnapshot(record), ageConsentValid: true });
+        return jsonResponse({ snapshot: this.toSafeSnapshot(record), ageConsentValid: false });
       }
 
       if (url.pathname === '/session/update' && request.method === 'POST') {

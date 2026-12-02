@@ -861,6 +861,7 @@ export interface PremiumBackendPort {
     deviceLabel: string;
     platform: import('../domain/premiumContracts').DevicePlatform;
     ageConsent?: import('../domain/types').AgePolicyConsentRecord | null;
+    platformEligibility?: import('../domain/eligibility').PlatformEligibilityDeclaration | null;
     termsAcceptance?: import('../domain/legalConsent').TermsAcceptanceProof;
   }): Promise<{
     user: import('../domain/premiumContracts').AuthenticatedAccount;
@@ -874,10 +875,18 @@ export interface PremiumBackendPort {
     deviceLabel: string;
     platform: import('../domain/premiumContracts').DevicePlatform;
     ageConsent?: import('../domain/types').AgePolicyConsentRecord | null;
+    platformEligibility?: import('../domain/eligibility').PlatformEligibilityDeclaration | null;
   }): Promise<{
     user: import('../domain/premiumContracts').AuthenticatedAccount;
     deviceId: string;
     previewModeFreeForAll: boolean;
+  }>;
+  recordPlatformEligibility?(
+    platformEligibility: import('../domain/eligibility').PlatformEligibilityDeclaration,
+  ): Promise<{
+    ok: true;
+    platformEligibility: import('../domain/eligibility').PlatformEligibilityDeclaration;
+    status: import('../domain/eligibility').EligibilityStatus;
   }>;
   logout(): Promise<void>;
   updateAccountProfile(patch: {
@@ -1055,6 +1064,24 @@ export interface ThirdPartyAIDisclosureGatePort {
   setConsentRecords(
     records: import('../domain/permissions').ThirdPartyDisclosureMap | undefined,
   ): void;
+  setPlatformEligibility?(
+    declaration: import('../domain/eligibility').PlatformEligibilityDeclaration | null | undefined,
+  ): void;
+  getPlatformEligibility?(): import('../domain/eligibility').PlatformEligibilityDeclaration | null;
+  setCustomProviderEligibility?(
+    records: Record<string, import('../domain/eligibility').CustomProviderEligibilityDeclaration> | undefined,
+  ): void;
+  getCustomProviderEligibility?(
+    providerKey: string,
+  ): import('../domain/eligibility').CustomProviderEligibilityDeclaration | null;
+  evaluateAIProviderEligibility?(
+    provider: import('../domain/permissions').ProviderIdentityInput,
+    feature?: import('../domain/eligibility').PlatformFeatureId,
+  ): import('../domain/eligibility').CombinedEligibilityDecision;
+  assertAIProviderEligible?(
+    provider: import('../domain/permissions').ProviderIdentityInput,
+    feature?: import('../domain/eligibility').PlatformFeatureId,
+  ): void;
   setAgeConsent?(
     record: import('../domain/permissions').AgePolicyConsentRecord | null | undefined,
   ): void;
@@ -1064,10 +1091,12 @@ export interface ThirdPartyAIDisclosureGatePort {
   isAllowed(
     provider: import('../domain/permissions').ProviderIdentityInput,
     purpose: import('../domain/permissions').ThirdPartyDisclosurePurpose,
+    feature?: import('../domain/eligibility').PlatformFeatureId,
   ): boolean;
   assertAllowed(
     provider: import('../domain/permissions').ProviderIdentityInput,
     purpose: import('../domain/permissions').ThirdPartyDisclosurePurpose,
+    feature?: import('../domain/eligibility').PlatformFeatureId,
   ): void;
 }
 
@@ -1120,6 +1149,7 @@ export interface PremiumServicePort {
     handle?: string;
     platform?: import('../domain/premiumContracts').DevicePlatform;
     ageConsent?: import('../domain/types').AgePolicyConsentRecord | null;
+    platformEligibility?: import('../domain/eligibility').PlatformEligibilityDeclaration | null;
     termsAcceptance?: import('../domain/legalConsent').TermsAcceptanceProof;
   }): Promise<{
     user: import('../domain/premiumContracts').AuthenticatedAccount;
@@ -1131,6 +1161,7 @@ export interface PremiumServicePort {
     password: string;
     platform?: import('../domain/premiumContracts').DevicePlatform;
     ageConsent?: import('../domain/types').AgePolicyConsentRecord | null;
+    platformEligibility?: import('../domain/eligibility').PlatformEligibilityDeclaration | null;
   }): Promise<{
     user: import('../domain/premiumContracts').AuthenticatedAccount;
     deviceId: string;
@@ -1248,6 +1279,20 @@ export interface LegalConsentServicePort {
   dispose(): void;
 }
 
+export interface EligibilitySyncPort {
+  broadcast(state: {
+    platformEligibility: import('../domain/eligibility').PlatformEligibilityDeclaration | null;
+    customProviderEligibility?: Record<string, import('../domain/eligibility').CustomProviderEligibilityDeclaration>;
+  }): void;
+  subscribe(
+    listener: (state: {
+      platformEligibility: import('../domain/eligibility').PlatformEligibilityDeclaration | null;
+      customProviderEligibility: Record<string, import('../domain/eligibility').CustomProviderEligibilityDeclaration>;
+      updatedAtIso: string;
+    }) => void,
+  ): () => void;
+}
+
 export interface AppServices {
   repository: MeridianRepository;
   xpService: XPServicePort;
@@ -1264,6 +1309,8 @@ export interface AppServices {
   adAvailability: AdAvailabilityPort;
   /** Optional transmission-boundary disclosure gate; wired by the composition root. */
   aiDisclosureGate?: ThirdPartyAIDisclosureGatePort;
+  /** Optional cross-tab local eligibility sync channel (zero network calls). */
+  eligibilitySync?: EligibilitySyncPort;
   premiumService: PremiumServicePort;
   e2eeService?: E2eeClientServicePort;
   legalConsentService?: LegalConsentServicePort;

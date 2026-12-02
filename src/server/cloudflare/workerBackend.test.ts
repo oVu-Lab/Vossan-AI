@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { createAgePolicyConsentRecord } from '../../domain/permissions';
+import { createPlatformEligibilityDeclaration } from '../../domain/eligibility';
 import { GlobalQuotaCoordinatorDO } from './globalQuotaCoordinatorDO';
 import { SessionCoordinatorDO } from './sessionCoordinatorDO';
 import type {
@@ -134,7 +134,7 @@ async function grantWorkerAgeConsent(
   cookie?: string,
 ): Promise<string> {
   const res = await worker.fetch(
-    new Request('https://meridian.example/api/ai/age-consent', {
+    new Request('https://meridian.example/api/ai/eligibility', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -142,7 +142,9 @@ async function grantWorkerAgeConsent(
         'X-Meridian-AI-Request': '1',
         ...(cookie ? { Cookie: cookie } : {}),
       },
-      body: JSON.stringify({ ageConsent: createAgePolicyConsentRecord() }),
+      body: JSON.stringify({
+        platformEligibility: createPlatformEligibilityDeclaration({ jurisdictionCode: 'US', ageBand: '18_plus' }),
+      }),
     }),
     env,
   );
@@ -173,6 +175,7 @@ function createHarness(options?: {
     TURNSTILE_SECRET_KEY: 'test-turnstile-secret-key',
     TURNSTILE_EXPECTED_HOSTNAME: 'meridian.example',
     GEMINI_API_KEY: SYNTHETIC_DEFAULT_KEY,
+    OPERATOR_APPROVED_PROVIDERS: 'gemini',
     EDGE_API_RATE_LIMITER: createMockEdgeRateLimiter(500),
     EDGE_AI_RATE_LIMITER: createMockEdgeRateLimiter(500),
     EDGE_AUTH_TEST_RATE_LIMITER: createMockEdgeRateLimiter(500),

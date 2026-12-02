@@ -16,6 +16,10 @@ import { DirectBrowserAIProvider } from '../infrastructure/ai/directBrowserAIPro
 import { HttpGeminiProvider } from '../infrastructure/ai/httpGeminiProvider';
 import { DexieE2eeKeyStore, WebCryptoE2eeAdapter } from '../infrastructure/crypto/dexieE2eeKeyStore';
 import { DexieMeridianRepository } from '../infrastructure/db/dexieRepository';
+import {
+  broadcastLocalEligibilityChange,
+  subscribeLocalEligibilityChanges,
+} from '../infrastructure/legal/localEligibilitySync';
 import { LocalLegalConsentStore } from '../infrastructure/legal/localLegalConsentStore';
 import { WebPlatformCapabilityService } from '../infrastructure/platform/webPlatformAdapter';
 import { HttpPremiumBackendAdapter } from '../infrastructure/premium/httpPremiumBackend';
@@ -112,6 +116,10 @@ export function getAppContainer(): AppServices {
       ads,
       adAvailability,
       aiDisclosureGate,
+      eligibilitySync: {
+        broadcast: broadcastLocalEligibilityChange,
+        subscribe: subscribeLocalEligibilityChanges,
+      },
       premiumService,
       e2eeService,
       legalConsentService,

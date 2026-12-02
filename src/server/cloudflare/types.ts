@@ -83,6 +83,8 @@ export interface MeridianWorkerEnv {
   VERIFY_CUSTOM_DNS_VIA_DOH?: string;
   REQUIRE_STRICT_CSRF_TOKEN?: string;
   TURNSTILE_ENABLED?: string;
+  /** Unset by default; only set if operator has documented contractual clearance for restricted providers */
+  OPERATOR_APPROVED_PROVIDERS?: string;
   TURNSTILE_FAIL_MODE?: 'closed' | 'degraded_strict_limit' | string;
   TURNSTILE_EXPECTED_HOSTNAME?: string;
   /** During the current free feature-preview release, defaults to 'true' */

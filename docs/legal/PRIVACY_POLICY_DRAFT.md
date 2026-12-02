@@ -18,7 +18,7 @@ Vossan AI is a local-first personal growth and planning application with three p
 
 In Free Local-First mode, the following are stored in browser IndexedDB (`MeridianLocalDB`) unless you explicitly enable cloud features:
 
-- profile and preferences (including your versioned 18+ age-confirmation record: confirmed status, policy version, and acceptance timestamp);
+- profile and preferences (including your data-minimizing regional eligibility declaration — declared country/region, age range band, policy version, and timestamp; never a date of birth — plus any local custom AI provider eligibility declarations);
 - habits, habit logs, goals, milestones, tasks, and calendar events;
 - reflections, AI Coach conversations and messages;
 - XP ledger, day sessions, achievements, challenges, and progress snapshots;
@@ -31,10 +31,10 @@ The app also uses browser `localStorage` for premium preferences, advertising co
 
 ### 3.1 Direct browser-to-provider AI (default Free BYOK path)
 
-When you configure your own API key, AI requests go directly from your browser to:
+When you configure an eligible third-party AI provider with your own API key, AI requests go directly from your browser to:
 
-- Google Gemini (`generativelanguage.googleapis.com`); or
-- a custom HTTPS OpenAI-compatible provider you configure.
+- a custom HTTPS OpenAI-compatible provider you configure after reviewing its official terms; or
+- Google Gemini (`generativelanguage.googleapis.com`), **only if** Gemini is enabled after contractual compatibility clearance and you satisfy Google’s independent 18+ and regional eligibility terms (currently restricted by default).
 
 The request may include your message, conversation history, and enabled workspace context categories (for example goals, habits, tasks, reflections, workouts, nutrition, or planning notes). Context toggles limit categories but do not guarantee complete removal of personal information. Your API key is sent to the provider in an authentication header, not in the URL. Vossan AI does not receive these requests on this path.
 
@@ -50,7 +50,7 @@ The current client composition root selects direct browser-to-provider AI by def
 
 If you enable Free Premium account features, the service may process:
 
-- email address, display name, handle, public bio, password hash/salt, account status, versioned 18+ age-confirmation status (confirmed flag, policy version, and acceptance timestamp), and entitlement/subscription status;
+- email address, display name, handle, public bio, password hash/salt, account status, data-minimizing regional eligibility declaration (`eligibility_json`: declared country/region, age band, policy version, timestamp; no date of birth), and entitlement/subscription status;
 - session hashes, device identifiers, device labels/platform, user-agent, and truncated IP hashes;
 - sync envelopes, ciphertext, nonces, entity identifiers, versions, sync epoch, timestamps, tombstones, and cursors;
 - E2EE device public keys, wrapped key envelopes, key metadata, and recovery blobs;
@@ -83,11 +83,13 @@ See [Data Retention & Deletion](./DATA_RETENTION_AND_DELETION.md). Local data pe
 
 See [Privacy Controls & User Rights](./PRIVACY_CONTROLS_AND_RIGHTS.md). Depending on your location, you may have rights to access, correct, delete, export, restrict, object, or withdraw consent. Requests can be sent to `[PRIVACY CONTACT EMAIL]`; identity verification may be required.
 
-## 8. Minimum Age (18+ Only) and Children
+## 8. Platform Age Eligibility, Minors, and Independent AI Provider Terms
 
-Vossan AI is available only to users aged 18 or older. Individuals under 18 years of age are not permitted to access protected product functionality or create a Vossan AI account.
+Vossan AI uses a data-minimizing, jurisdiction-aware eligibility policy rather than an unconditional global 18+ lock. We ask users to select their country/region and an age eligibility band — we do **not** collect full dates of birth by default and do **not** silently infer legal jurisdiction from IP geolocation.
 
-Before first use of protected features or account registration, you must explicitly confirm that you are at least 18 years old. We record the accepted policy version and acceptance timestamp, and we deny access by default whenever age confirmation is missing, unchecked, invalid, or outdated after a policy version update. We do not knowingly collect or process personal data from anyone under 18. If we learn that a user or account holder is under 18, access will be denied and associated cloud account data will be deleted. See [Legal Applicability](./LEGAL_APPLICABILITY.md) and the [Terms of Service](./TERMS_OF_SERVICE_DRAFT.md).
+Where a user’s declared age band is below the applicable statutory digital-consent age for their declared jurisdiction, cloud accounts, cloud sync, community, leaderboards, and external AI features require verified parent or guardian consent. Because Vossan AI does not currently offer a verified guardian-consent workflow, a simple checkbox is **never** treated as verified parental consent; affected cloud and AI features remain disabled while purely local browser storage remains available on the user’s device. Similarly, unmapped jurisdictions (`OTHER`) and minors in jurisdictions subject to heightened `<18` safeguards remain restricted from cloud accounts and external AI features pending legal review.
+
+Third-party AI providers enforce separate terms and eligibility rules independently of Vossan AI. In particular, Google Gemini API is currently restricted by default in Vossan AI due to Google’s 18+ API user and API Client restrictions; Vossan AI does not verify Google account age. See [Eligibility & Provider Policy](./ELIGIBILITY_AND_PROVIDER_POLICY.md) and [Legal Applicability](./LEGAL_APPLICABILITY.md).
 
 ## 9. International transfers
 
