@@ -52,6 +52,8 @@ import {
 } from '../design-system/motion';
 import { playInterfaceSound, useSoundSettings } from '../design-system/sound';
 import { ThirdPartyAIDisclosureDialog } from '../components/JustInTimeConsent';
+import { LegalAcceptanceGate } from '../components/LegalAcceptanceGate';
+import { LegalFooter } from '../components/LegalFooter';
 import {
   recordDisclosureConsent,
   type ProviderIdentityInput,
@@ -104,6 +106,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/settings', label: 'Settings', icon: Settings },
       { to: '/data', label: 'Data Management', icon: Database },
       { to: '/privacy', label: 'Privacy', icon: Shield },
+      { to: '/legal', label: 'Policies', icon: FileText },
       { to: '/about', label: 'About', icon: Info },
     ],
   },
@@ -416,6 +419,7 @@ export const AppShell: React.FC = () => {
           >
             <Outlet />
           </motion.div>
+          <LegalFooter className="mt-10" />
         </main>
       </div>
 
@@ -695,6 +699,8 @@ export const AppShell: React.FC = () => {
         onCancel={() => setPendingAiDisclosure(null)}
         onConfirm={() => void confirmAiDisclosure()}
       />
+
+      <LegalAcceptanceGate />
     </div>
   );
 };

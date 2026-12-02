@@ -18,6 +18,7 @@ import {
   normalizeCalibrationTopicId,
 } from '../../domain/calibrationPrompt';
 import { CalibrationResultSchema, type CalibrationResult } from '../../domain/calibrationSchemas';
+import { getLegalPolicyById } from '../../domain/legalConsent';
 import type { CalibrationSessionState, CoachingTone } from '../../domain/types';
 import { AIProviderConnectPanel } from '../components/AIProviderConnectPanel';
 import {
@@ -29,7 +30,9 @@ import {
 import type { CalibrationProcessingIntent } from '../components/calibrationProcessingState';
 import { CalibrationReviewView } from '../components/CalibrationReviewView';
 import { CalibrationWorkspaceAnimation } from '../components/CalibrationWorkspaceAnimation';
+import { LegalFooter } from '../components/LegalFooter';
 import { useApp } from '../context/AppContext';
+import { useLegalConsent } from '../context/LegalConsentContext';
 import { AmbientCommandBackdrop, ChamferPanel, SegmentedGauge } from '../design-system/hud';
 import { Button, Input, PageHeader, SectionHeader } from '../design-system/primitives';
 import { playInterfaceSound } from '../design-system/sound';
@@ -40,7 +43,12 @@ import { MeridianMark } from '../layout/AppShell';
 /* -------------------------------------------------------------------------- */
 export const WelcomePage: React.FC = () => {
   const { data, updateProfile } = useApp();
+  const { termsEvaluation, acceptTerms, acknowledgePrivacy } = useLegalConsent();
   const navigate = useNavigate();
+  const [termsChecked, setTermsChecked] = useState(false);
+
+  const termsPolicy = getLegalPolicyById('terms');
+  const canProceed = !termsEvaluation.requiresAcceptance || termsChecked;
 
   const hasInProgressCalibration = Boolean(
     data?.calibrationSession &&
@@ -48,7 +56,22 @@ export const WelcomePage: React.FC = () => {
       (data.calibrationSession.messages.length > 0 || data.calibrationSession.stage !== 'intro'),
   );
 
+  const recordFirstUseLegalAcceptance = () => {
+    if (termsEvaluation.requiresAcceptance) {
+      acceptTerms(termsEvaluation.status === 'renewal_required' ? 'terms_renewal' : 'first_use_terms');
+      acknowledgePrivacy();
+    }
+  };
+
+  const handleStartCalibration = () => {
+    if (!canProceed) return;
+    recordFirstUseLegalAcceptance();
+    navigate('/onboarding');
+  };
+
   const handleSkipToDashboard = async () => {
+    if (!canProceed) return;
+    recordFirstUseLegalAcceptance();
     await updateProfile({ onboardingCompleted: true });
     navigate('/');
   };
@@ -64,12 +87,18 @@ export const WelcomePage: React.FC = () => {
         </div>
         <div className="flex items-center gap-3">
           <Link
+            to="/legal"
+            className="text-sm text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors whitespace-nowrap"
+          >
+            Policies
+          </Link>
+          <Link
             to="/about"
             className="text-sm text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors whitespace-nowrap"
           >
             About
           </Link>
-          <Button size="sm" onClick={() => navigate('/onboarding')}>
+          <Button size="sm" onClick={handleStartCalibration} disabled={!canProceed}>
             {hasInProgressCalibration ? 'Resume Calibration' : 'Begin Setup'}
           </Button>
         </div>
@@ -90,13 +119,57 @@ export const WelcomePage: React.FC = () => {
             {APP_CONFIG.name} pairs a personal AI Coach with date-aware habits, structured daily planning,
             goals, focus tools, and honest analytics — calibrated around your real schedule and stored privately on your device.
           </p>
+
+          {!termsEvaluation.requiresAcceptance ? (
+            <div className="chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-4 py-3 text-xs text-[var(--ink-secondary)] flex items-center gap-2.5 max-w-xl">
+              <CheckCircle2 className="w-4 h-4 text-[var(--signal-emerald)] shrink-0" />
+              <span>
+                Terms of Service (v{termsEvaluation.currentPolicyVersion}) accepted.{' '}
+                <Link to="/legal/terms" className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">
+                  Terms of Service
+                </Link>
+                {' · '}
+                <Link to="/legal/privacy" className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">
+                  Privacy Policy
+                </Link>
+              </span>
+            </div>
+          ) : (
+            <label className="chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-4 flex items-start gap-3 cursor-pointer max-w-xl">
+              <input
+                type="checkbox"
+                data-testid="welcome-terms-checkbox"
+                checked={termsChecked}
+                onChange={(e) => setTermsChecked(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent-primary)] cursor-pointer"
+              />
+              <span className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
+                I have read and accept the{' '}
+                <Link
+                  to="/legal/terms"
+                  className="font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                >
+                  Terms of Service (v{termsPolicy?.version ?? termsEvaluation.currentPolicyVersion})
+                </Link>{' '}
+                and acknowledge the{' '}
+                <Link
+                  to="/legal/privacy"
+                  className="font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                >
+                  Privacy Policy
+                </Link>
+                . Accepting does not upload local data or enable optional cloud, AI, or ad features.
+              </span>
+            </label>
+          )}
+
           <div className="flex flex-wrap items-center gap-3 pt-2">
-            <Button size="lg" onClick={() => navigate('/onboarding')}>
+            <Button size="lg" onClick={handleStartCalibration} disabled={!canProceed}>
               <Sparkles className="w-4 h-4" />
               {hasInProgressCalibration ? 'Resume Personal Calibration' : 'Start Personal Calibration'}
               <ArrowRight className="w-4 h-4" />
             </Button>
-            <Button variant="secondary" size="lg" onClick={handleSkipToDashboard}>
+            <Button variant="secondary" size="lg" onClick={handleSkipToDashboard} disabled={!canProceed}>
               {data?.profile.onboardingCompleted ? 'Return to Dashboard' : 'Enter Dashboard Directly'}
             </Button>
           </div>
@@ -219,6 +292,10 @@ export const WelcomePage: React.FC = () => {
           </ChamferPanel>
         </div>
       </main>
+
+      <div className="relative z-10 max-w-6xl mx-auto w-full px-6">
+        <LegalFooter />
+      </div>
     </div>
   );
 };
@@ -961,7 +1038,7 @@ export const OnboardingPage: React.FC = () => {
     session.stage === 'connect_ai' || session.stage === 'conversation' || session.stage === 'review';
 
   return (
-    <div className="relative min-h-screen bg-[var(--surface-canvas)] text-[var(--ink-primary)] flex items-center justify-center p-4 sm:p-6 overflow-x-clip">
+    <div className="relative min-h-screen bg-[var(--surface-canvas)] text-[var(--ink-primary)] flex flex-col items-center justify-center gap-6 p-4 sm:p-6 overflow-x-clip">
       <AmbientCommandBackdrop />
 
       <ChamferPanel
@@ -1182,6 +1259,10 @@ export const OnboardingPage: React.FC = () => {
           />
         )}
       </ChamferPanel>
+
+      <div className={`relative z-10 w-full ${isWideStage ? 'max-w-3xl' : 'max-w-xl'}`}>
+        <LegalFooter />
+      </div>
     </div>
   );
 };

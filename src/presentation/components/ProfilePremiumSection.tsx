@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -11,7 +12,9 @@ import {
   Sparkles,
   UserPlus,
 } from 'lucide-react';
+import { getLegalPolicyById } from '../../domain/legalConsent';
 import { useApp } from '../context/AppContext';
+import { useLegalConsent } from '../context/LegalConsentContext';
 import { usePremium } from '../context/PremiumContext';
 import { ChamferPanel } from '../design-system/hud';
 import { Button, Input, SectionHeader, SegmentedTabs } from '../design-system/primitives';
@@ -21,6 +24,7 @@ import { E2eeSyncPanel } from './E2eeSyncPanel';
 
 export const ProfilePremiumSection: React.FC = () => {
   const { data } = useApp();
+  const { acceptTerms, acknowledgePrivacy } = useLegalConsent();
   const {
     localState,
     experience,
@@ -58,6 +62,7 @@ export const ProfilePremiumSection: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [handle, setHandle] = useState('');
+  const [registerTermsAccepted, setRegisterTermsAccepted] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   // Password recovery entry point (on Sign In tab)
@@ -72,12 +77,29 @@ export const ProfilePremiumSection: React.FC = () => {
     setFormError(null);
     try {
       if (authTab === 'register') {
+        if (!registerTermsAccepted) {
+          setFormError('Please accept the Terms of Service and acknowledge the Privacy Policy to create an account.');
+          return;
+        }
+        const termsPolicy = getLegalPolicyById('terms');
+        if (!termsPolicy) {
+          setFormError('Terms of Service policy metadata is unavailable.');
+          return;
+        }
         await registerAccount({
           email: email.trim(),
           password,
           displayName: data?.profile.displayName || 'Explorer',
           handle: handle.trim() || undefined,
+          termsAcceptance: {
+            policyId: 'terms',
+            policyVersion: termsPolicy.version,
+            materialRevision: termsPolicy.materialRevision,
+            accepted: true,
+          },
         });
+        acceptTerms('account_registration');
+        acknowledgePrivacy();
       } else {
         await loginAccount({ email: email.trim(), password });
       }
@@ -401,6 +423,37 @@ export const ProfilePremiumSection: React.FC = () => {
                       maxLength={28}
                     />
                   )}
+                  {authTab === 'register' && (
+                    <label className="sm:col-span-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-3 flex items-start gap-2.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        data-testid="register-terms-checkbox"
+                        checked={registerTermsAccepted}
+                        onChange={(e) => {
+                          setRegisterTermsAccepted(e.target.checked);
+                          if (formError) setFormError(null);
+                        }}
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent-primary)] cursor-pointer"
+                      />
+                      <span className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                        I accept the{' '}
+                        <Link
+                          to="/legal/terms"
+                          className="font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                        >
+                          Terms of Service
+                        </Link>{' '}
+                        and acknowledge the{' '}
+                        <Link
+                          to="/legal/privacy"
+                          className="font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                        >
+                          Privacy Policy
+                        </Link>
+                        .
+                      </span>
+                    </label>
+                  )}
                   <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 pt-1">
                     <div className="flex flex-col gap-1">
                       {formError ? (
@@ -426,7 +479,10 @@ export const ProfilePremiumSection: React.FC = () => {
                         </button>
                       )}
                     </div>
-                    <Button type="submit" disabled={authLoading}>
+                    <Button
+                      type="submit"
+                      disabled={authLoading || (authTab === 'register' && !registerTermsAccepted)}
+                    >
                       <UserPlus className="w-4 h-4" />
                       {authLoading ? 'Working...' : authTab === 'register' ? 'Create Account' : 'Sign In'}
                     </Button>

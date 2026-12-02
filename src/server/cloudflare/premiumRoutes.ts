@@ -175,6 +175,7 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
       deviceId: typeof b.deviceId === 'string' ? b.deviceId : undefined,
       deviceLabel: typeof b.deviceLabel === 'string' ? b.deviceLabel : undefined,
       platform: (b.platform === 'pwa_desktop' || b.platform === 'pwa_mobile' ? b.platform : 'web') as DevicePlatform,
+      termsAcceptance: b.termsAcceptance,
       nowMs,
     });
     if (!reg.ok) {
@@ -653,6 +654,15 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
 
   // POST /api/sync/push
   if (pathname === '/api/sync/push' && method === 'POST') {
+    const syncConsentHeader = (request.headers.get('x-vossan-sync-consent') ?? '').trim().toLowerCase();
+    if (syncConsentHeader === 'denied') {
+      return respondJson(403, {
+        code: 'SYNC_CONSENT_REQUIRED',
+        message: 'Cloud sync consent has been withdrawn on this device.',
+        retryable: false,
+        requestId,
+      });
+    }
     if (!env.USER_SYNC_COORDINATOR) {
       return respondJson(503, {
         code: 'SYNC_COORDINATOR_UNAVAILABLE',

@@ -3,6 +3,7 @@ import { ThirdPartyAIDisclosureGate } from '../application/aiDisclosureGate';
 import { CalibrationService } from '../application/calibrationService';
 import { CoachActionService } from '../application/coachActionService';
 import { E2eeClientService } from '../application/e2eeClientService';
+import { LegalConsentService } from '../application/legalConsentService';
 import { LocalAIRoutingService } from '../application/localRoutingService';
 import { PersonalContextEngine } from '../application/personalContextEngine';
 import type { AppServices } from '../application/ports';
@@ -15,6 +16,7 @@ import { DirectBrowserAIProvider } from '../infrastructure/ai/directBrowserAIPro
 import { HttpGeminiProvider } from '../infrastructure/ai/httpGeminiProvider';
 import { DexieE2eeKeyStore, WebCryptoE2eeAdapter } from '../infrastructure/crypto/dexieE2eeKeyStore';
 import { DexieMeridianRepository } from '../infrastructure/db/dexieRepository';
+import { LocalLegalConsentStore } from '../infrastructure/legal/localLegalConsentStore';
 import { WebPlatformCapabilityService } from '../infrastructure/platform/webPlatformAdapter';
 import { HttpPremiumBackendAdapter } from '../infrastructure/premium/httpPremiumBackend';
 import { LocalPremiumPreferencesStore } from '../infrastructure/premium/localPremiumStore';
@@ -83,10 +85,13 @@ export function getAppContainer(): AppServices {
       syncStorage,
       isSensitiveSyncReady: () => e2eeService.isSensitiveSyncReady(),
     });
+    const legalConsentStore = new LocalLegalConsentStore();
+    const legalConsentService = new LegalConsentService({ store: legalConsentStore });
 
     if (typeof window !== 'undefined') {
       const cleanup = () => {
         xpSync.dispose();
+        legalConsentService.dispose();
       };
       window.addEventListener('pagehide', cleanup, { once: true });
       window.addEventListener('beforeunload', cleanup, { once: true });
@@ -109,6 +114,7 @@ export function getAppContainer(): AppServices {
       aiDisclosureGate,
       premiumService,
       e2eeService,
+      legalConsentService,
     };
   }
   return singleton;
