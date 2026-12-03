@@ -124,7 +124,11 @@ export function normalizeWorkerProviderError(
   const raw = redactSecretsWeb(err instanceof Error ? err.message : String(err), secrets);
   const providerLabel = provider === 'gemini' ? 'Gemini' : 'custom AI provider';
 
-  if (/401|403|API_KEY_INVALID|UNAUTHENTICATED|PERMISSION_DENIED|Unauthorized/i.test(raw)) {
+  if (
+    /401|403|API_KEY_INVALID|API_KEY_EXPIRED|API key not valid|API key expired|API key not found|invalid_api_key|Incorrect API key|UNAUTHENTICATED|PERMISSION_DENIED|Unauthorized/i.test(
+      raw,
+    )
+  ) {
     return {
       status: /403|PERMISSION_DENIED/i.test(raw) ? 403 : 401,
       code: 'AUTH_ERROR',
@@ -786,7 +790,7 @@ export class WorkerAIGateway {
         });
       }
 
-      const json = (await res.json()) as {
+      let json: {
         candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
         usageMetadata?: {
           promptTokenCount?: number;
@@ -794,6 +798,17 @@ export class WorkerAIGateway {
           totalTokenCount?: number;
         };
       };
+      try {
+        const parsed = await res.json();
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          throw new Error('Unexpected response shape');
+        }
+        json = parsed as typeof json;
+      } catch {
+        throw new AIError('INVALID_RESPONSE', 'Google Gemini returned a malformed response. Please try again.', true, undefined, {
+          errorOrigin: 'gemini_upstream',
+        });
+      }
 
       const text = (json.candidates?.[0]?.content?.parts ?? [])
         .map((p) => (typeof p.text === 'string' ? p.text : ''))

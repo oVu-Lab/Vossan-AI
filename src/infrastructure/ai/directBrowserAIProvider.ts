@@ -152,7 +152,11 @@ function normalizeDirectProviderError(
   const label = provider === 'gemini' ? 'Google Gemini' : 'your custom AI provider';
   const origin = provider === 'gemini' ? 'gemini_upstream' : 'custom_upstream';
 
-  if (/401|403|API_KEY_INVALID|UNAUTHENTICATED|PERMISSION_DENIED|Unauthorized/i.test(raw)) {
+  if (
+    /401|403|API_KEY_INVALID|API_KEY_EXPIRED|API key not valid|API key expired|API key not found|invalid_api_key|Incorrect API key|UNAUTHENTICATED|PERMISSION_DENIED|Unauthorized/i.test(
+      raw,
+    )
+  ) {
     const status = /403|PERMISSION_DENIED/i.test(raw) ? 403 : 401;
     return new AIError(
       'AUTH_ERROR',
@@ -175,9 +179,20 @@ function normalizeDirectProviderError(
     );
   }
   if (/404|NOT_FOUND|model_not_found/i.test(raw)) {
+    const alternatives =
+      provider === 'gemini'
+        ? resolveGeminiModelPoolRuntime({})
+            .filter((m) => m.enabled)
+            .map((m) => m.id)
+            .slice(0, 3)
+        : [];
+    const altHint =
+      alternatives.length > 0
+        ? ` Compatible alternatives include ${alternatives.join(', ')}.`
+        : '';
     return new AIError(
       'MODEL_UNAVAILABLE',
-      `The requested ${label} model is unavailable.`,
+      `The requested ${label} model is unavailable.${altHint}`,
       false,
       undefined,
       { upstreamStatus: 404, errorOrigin: origin, requestId },
@@ -915,7 +930,7 @@ export class DirectBrowserAIProvider implements AIProvider {
         throw normalizeDirectProviderError(new Error(`HTTP ${res.status}: ${errText}`), 'gemini', [apiKey], request.requestId);
       }
 
-      const json = (await res.json()) as {
+      let json: {
         promptFeedback?: { blockReason?: string; blockReasonMessage?: string };
         candidates?: Array<{
           finishReason?: string;
@@ -927,6 +942,21 @@ export class DirectBrowserAIProvider implements AIProvider {
           totalTokenCount?: number;
         };
       };
+      try {
+        const parsed = await res.json();
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          throw new Error('Unexpected response shape');
+        }
+        json = parsed as typeof json;
+      } catch {
+        throw new AIError(
+          'INVALID_RESPONSE',
+          'Google Gemini returned a malformed response. Please try again.',
+          true,
+          undefined,
+          { errorOrigin: 'gemini_upstream', requestId: request.requestId },
+        );
+      }
 
       const blockReason = json.promptFeedback?.blockReason;
       if (blockReason && blockReason !== 'BLOCK_REASON_UNSPECIFIED') {
@@ -1215,7 +1245,7 @@ export class DirectBrowserAIProvider implements AIProvider {
         if (!trimmed.startsWith('data:')) return;
         const jsonText = trimmed.slice(5).trim();
         if (!jsonText || jsonText === '[DONE]') return;
-        const parsed = JSON.parse(jsonText) as {
+        let parsed: {
           promptFeedback?: { blockReason?: string; blockReasonMessage?: string };
           candidates?: Array<{
             finishReason?: string;
@@ -1227,6 +1257,21 @@ export class DirectBrowserAIProvider implements AIProvider {
             totalTokenCount?: number;
           };
         };
+        try {
+          const decoded = JSON.parse(jsonText);
+          if (!decoded || typeof decoded !== 'object' || Array.isArray(decoded)) {
+            throw new Error('Unexpected SSE chunk shape');
+          }
+          parsed = decoded as typeof parsed;
+        } catch {
+          throw new AIError(
+            'INVALID_RESPONSE',
+            'Google Gemini returned malformed streaming data. Please try again.',
+            true,
+            undefined,
+            { errorOrigin: 'gemini_upstream' },
+          );
+        }
         const blockReason = parsed.promptFeedback?.blockReason;
         if (blockReason && blockReason !== 'BLOCK_REASON_UNSPECIFIED') {
           throw new AIError(

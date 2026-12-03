@@ -1161,6 +1161,7 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
               ...apiHeaders,
               ...cors.headers,
               ...setCookieHeaders,
+              ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
               'Content-Type': 'text/event-stream; charset=utf-8',
               'Cache-Control': 'no-cache, no-store, no-transform, private',
               'X-Accel-Buffering': 'no',

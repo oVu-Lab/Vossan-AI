@@ -140,6 +140,7 @@ export const AICoachPage: React.FC = () => {
   const reducedMotion = useReducedMotionSafe();
 
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
+  const [respondingConvId, setRespondingConvId] = useState<string | null>(null);
   const [input, setInput] = useState(navState?.initialPrompt ?? '');
   const [isResponding, setIsResponding] = useState(false);
   const [streamingText, setStreamingText] = useState('');
@@ -163,6 +164,7 @@ export const AICoachPage: React.FC = () => {
   } | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+  const turnInFlightRef = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -231,53 +233,55 @@ export const AICoachPage: React.FC = () => {
 
   const executeCoachTurn = async (promptText: string, existingConvId?: string, skipUserPersist = false) => {
     const cleanPrompt = promptText.trim();
-    if (!cleanPrompt || isResponding) return;
+    if (!cleanPrompt || isResponding || turnInFlightRef.current) return;
 
+    turnInFlightRef.current = true;
     setLastError(null);
     let convId = existingConvId ?? activeConvId;
-    if (!convId) {
-      convId = await startNewConversation();
-    }
-
-    const now = new Date().toISOString();
-    const existingConv = data.conversations.find((c) => c.id === convId);
-    const prevMsgs = data.messages.filter((m) => m.conversationId === convId);
-
-    if (!skipUserPersist) {
-      const userMsg: AIMessage = {
-        id: `msg-${Date.now()}-u`,
-        conversationId: convId,
-        role: 'user',
-        content: cleanPrompt,
-        createdAt: now,
-      };
-      await saveMessage(userMsg);
-
-      if (!existingConv || existingConv.title === 'New Coaching Session') {
-        await saveConversation({
-          id: convId,
-          title: cleanPrompt.slice(0, 44) + (cleanPrompt.length > 44 ? '...' : ''),
-          createdAt: existingConv?.createdAt ?? now,
-          updatedAt: now,
-        });
-      } else {
-        await saveConversation({ ...existingConv, updatedAt: now });
-      }
-      setInput('');
-    }
-
-    const historyTurns = [
-      ...prevMsgs.map((m) => ({ role: m.role, content: m.content })),
-      ...(skipUserPersist ? [] : [{ role: 'user' as const, content: cleanPrompt }]),
-    ];
-
-    const controller = new AbortController();
-    abortRef.current = controller;
-    setIsResponding(true);
-    setStreamingText('');
-    setTurnPhase('selecting_context');
-
     try {
+      if (!convId) {
+        convId = await startNewConversation();
+      }
+
+      const now = new Date().toISOString();
+      const existingConv = data.conversations.find((c) => c.id === convId);
+      const prevMsgs = data.messages.filter((m) => m.conversationId === convId);
+
+      if (!skipUserPersist) {
+        const userMsg: AIMessage = {
+          id: `msg-${Date.now()}-u`,
+          conversationId: convId,
+          role: 'user',
+          content: cleanPrompt,
+          createdAt: now,
+        };
+        await saveMessage(userMsg);
+
+        if (!existingConv || existingConv.title === 'New Coaching Session') {
+          await saveConversation({
+            id: convId,
+            title: cleanPrompt.slice(0, 44) + (cleanPrompt.length > 44 ? '...' : ''),
+            createdAt: existingConv?.createdAt ?? now,
+            updatedAt: now,
+          });
+        } else {
+          await saveConversation({ ...existingConv, updatedAt: now });
+        }
+        setInput('');
+      }
+
+      const historyTurns = [
+        ...prevMsgs.map((m) => ({ role: m.role, content: m.content })),
+        ...(skipUserPersist ? [] : [{ role: 'user' as const, content: cleanPrompt }]),
+      ];
+
+      const controller = new AbortController();
+      abortRef.current = controller;
+      setRespondingConvId(convId);
+      setIsResponding(true);
+      setStreamingText('');
+      setTurnPhase('selecting_context');
+
       const assistantMessageId = `msg-${Date.now()}-a`;
       const result = await services.coachActionService.runCoachTurn({
         conversationId: convId,
@@ -326,7 +330,9 @@ export const AICoachPage: React.FC = () => {
         setLastError(formatted.message);
       }
     } finally {
+      turnInFlightRef.current = false;
       setIsResponding(false);
+      setRespondingConvId(null);
       setStreamingText('');
       setTurnPhase(null);
       abortRef.current = null;
@@ -335,7 +341,7 @@ export const AICoachPage: React.FC = () => {
 
   const runCoachTurn = async (promptText: string, existingConvId?: string, skipUserPersist = false) => {
     const cleanPrompt = promptText.trim();
-    if (!cleanPrompt || isResponding) return;
+    if (!cleanPrompt || isResponding || turnInFlightRef.current) return;
 
     let identity: ProviderIdentityInput = { provider: 'gemini' };
     try {
@@ -633,7 +639,10 @@ export const AICoachPage: React.FC = () => {
                       <div className="flex items-center justify-between gap-2">
                         <button
                           type="button"
-                          onClick={() => setActiveConvId(conv.id)}
+                          onClick={() => {
+                            setActiveConvId(conv.id);
+                            setLastError(null);
+                          }}
                           className="text-left text-xs font-medium text-[var(--ink-primary)] truncate flex-1 cursor-pointer py-1"
                         >
                           {conv.title}
@@ -755,7 +764,7 @@ export const AICoachPage: React.FC = () => {
           </AnimatePresence>
 
           <div className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-5">
-            {activeMessages.length === 0 && !isResponding ? (
+            {activeMessages.length === 0 && !(isResponding && respondingConvId === activeConvId) ? (
               <div className="py-6 space-y-6">
                 <EmptyState
                   title="What would you like clarity on today?"
@@ -861,7 +870,7 @@ export const AICoachPage: React.FC = () => {
                   </article>
                 ))}
 
-                {isResponding && streamingText.length > 0 && (
+                {isResponding && respondingConvId === activeConvId && streamingText.length > 0 && (
                   <motion.article
                     initial={reducedMotion ? false : { opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -879,7 +888,7 @@ export const AICoachPage: React.FC = () => {
                   </motion.article>
                 )}
 
-                {isResponding && streamingText.length === 0 && (() => {
+                {isResponding && respondingConvId === activeConvId && streamingText.length === 0 && (() => {
                   const activePhase = getPhaseMeta(turnPhase);
                   const visibleStages = PHASE_STEPS.slice(0, 4);
                   const activeIndex =

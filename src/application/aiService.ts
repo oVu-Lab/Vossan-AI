@@ -1596,7 +1596,11 @@ export class AIService {
           latencyMs: Math.max(0, this.nowProvider() - start),
         });
 
-        if (aiErr.code === 'CANCELLED' || aiErr.code === 'AUTH_ERROR' || aiErr.code === 'UNCONFIGURED') {
+        if (
+          aiErr.code === 'CANCELLED' ||
+          aiErr.code === 'UNCONFIGURED' ||
+          (aiErr.code === 'AUTH_ERROR' && aiErr.upstreamStatus !== 403)
+        ) {
           throw aiErr;
         }
 

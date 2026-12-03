@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -35,10 +35,17 @@ import {
   createProviderEligibilityDeclaration,
   evaluateCombinedEligibility,
 } from '../../domain/eligibility';
-import { getThirdPartyProviderKey, ThirdPartyDisclosureRequiredError } from '../../domain/permissions';
+import {
+  getThirdPartyProviderKey,
+  hasValidDisclosureConsent,
+  recordDisclosureConsent,
+  ThirdPartyDisclosureRequiredError,
+  type ProviderIdentityInput,
+} from '../../domain/permissions';
 import { useApp } from '../context/AppContext';
 import { Button, Input } from '../design-system/primitives';
 import { playInterfaceSound } from '../design-system/sound';
+import { ThirdPartyAIDisclosureDialog } from './JustInTimeConsent';
 
 export interface AIProviderConnectPanelProps {
   mode: 'onboarding' | 'settings';
@@ -210,6 +217,10 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
   const [connectionStatus, setConnectionStatus] = useState<AIHealthStatus | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [disclosureRequired, setDisclosureRequired] = useState(false);
+  const [disclosureDialogOpen, setDisclosureDialogOpen] = useState(false);
+  const [pendingDisclosureAction, setPendingDisclosureAction] = useState<'test_connection' | 'fetch_models' | null>(null);
+  const testInFlightRef = useRef(false);
+  const fetchModelsInFlightRef = useRef(false);
 
   const providerEligibility = data?.preferences.providerEligibility ?? {};
   const geminiProviderKey = getThirdPartyProviderKey({ provider: 'gemini' });
@@ -460,7 +471,8 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
     }
   };
 
-  const handleFetchCustomModels = async () => {
+  const executeFetchCustomModels = async () => {
+    if (fetchModelsInFlightRef.current) return;
     setFormError(null);
     setDisclosureRequired(false);
     setDiscoveryMessage(null);
@@ -474,6 +486,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
       return;
     }
 
+    fetchModelsInFlightRef.current = true;
     setFetchingModels(true);
     try {
       const result = await services.aiService.fetchCustomModels({
@@ -509,7 +522,8 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
     } catch (err) {
       if (err instanceof ThirdPartyDisclosureRequiredError) {
         setDisclosureRequired(true);
-        setFormError('AI data-sharing consent is required before this provider request can be sent. Review the disclosure dialog, then retry manually.');
+        setPendingDisclosureAction('fetch_models');
+        setDisclosureDialogOpen(true);
         return;
       }
       if (err instanceof EligibilityError) {
@@ -518,8 +532,35 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
       }
       setFormError(formatUserFacingAIError(err, { context: 'connection' }).message);
     } finally {
+      fetchModelsInFlightRef.current = false;
       setFetchingModels(false);
     }
+  };
+
+  const handleFetchCustomModels = async () => {
+    if (fetchModelsInFlightRef.current) return;
+    setFormError(null);
+    setDisclosureRequired(false);
+    setDiscoveryMessage(null);
+    if (!customEligibility.allowed) {
+      setFormError(customEligibility.message);
+      return;
+    }
+    const trimmedUrl = customBaseUrl.trim();
+    if (!trimmedUrl) {
+      setFormError('Enter an HTTPS Base URL before fetching models.');
+      return;
+    }
+    const customIdentity: ProviderIdentityInput = {
+      provider: 'custom',
+      customBaseUrl: trimmedUrl,
+    };
+    if (!hasValidDisclosureConsent(data?.preferences.aiDisclosures, customIdentity, 'coach_conversation')) {
+      setPendingDisclosureAction('fetch_models');
+      setDisclosureDialogOpen(true);
+      return;
+    }
+    await executeFetchCustomModels();
   };
 
   const handleSelectCustomModel = async (modelId: string) => {
@@ -542,7 +583,16 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
     }
   };
 
-  const handleTestConnection = async () => {
+  const activeDisclosureIdentity: ProviderIdentityInput = useMemo(
+    () =>
+      provider === 'custom'
+        ? { provider: 'custom', customBaseUrl: customBaseUrl.trim() || config?.custom.baseUrl }
+        : { provider: 'gemini' },
+    [provider, customBaseUrl, config?.custom.baseUrl],
+  );
+
+  const executeTestConnection = async () => {
+    if (testInFlightRef.current) return;
     setFormError(null);
     setDisclosureRequired(false);
 
@@ -575,6 +625,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
       }
     }
 
+    testInFlightRef.current = true;
     setTesting(true);
     try {
       if (provider === 'gemini') {
@@ -635,14 +686,8 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
     } catch (err) {
       if (err instanceof ThirdPartyDisclosureRequiredError) {
         setDisclosureRequired(true);
-        setFormError('AI data-sharing consent is required before this provider request can be sent. Review the disclosure dialog, then retry manually.');
-        updateConnectionStatus({
-          provider,
-          configured: false,
-          connected: false,
-          status: 'error',
-          message: 'Waiting for AI data-sharing consent. No provider request was sent.',
-        });
+        setPendingDisclosureAction('test_connection');
+        setDisclosureDialogOpen(true);
         return;
       }
       const msg = formatUserFacingAIError(err, { context: 'connection' }).message;
@@ -655,7 +700,78 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
         message: msg,
       });
     } finally {
+      testInFlightRef.current = false;
       setTesting(false);
+    }
+  };
+
+  const handleTestConnection = async () => {
+    if (testInFlightRef.current) return;
+    setFormError(null);
+    setDisclosureRequired(false);
+
+    if (!activeEligibility.allowed) {
+      setFormError(activeEligibility.message);
+      updateConnectionStatus({
+        provider,
+        configured: false,
+        connected: false,
+        status: 'error',
+        message: activeEligibility.message,
+      });
+      return;
+    }
+
+    if (provider === 'gemini') {
+      if (geminiKeyInput.length > 0) {
+        const validation = validateGeminiApiKeyFormat(geminiKeyInput);
+        if (!validation.valid) {
+          setFormError(validation.error);
+          updateConnectionStatus(null);
+          return;
+        }
+      } else if (!config?.gemini.hasUserKey && !config?.gemini.hasServerDefaultKey) {
+        setFormError('Paste your Gemini API key in Step 2 before testing the connection.');
+        updateConnectionStatus(null);
+        return;
+      }
+    } else {
+      if (!customBaseUrl.trim()) {
+        setFormError('Enter an HTTPS Base URL first.');
+        return;
+      }
+      if (!selectedCustomModel.trim()) {
+        setFormError('Fetch and choose a model (or enter a model ID) before testing.');
+        return;
+      }
+    }
+
+    if (!hasValidDisclosureConsent(data?.preferences.aiDisclosures, activeDisclosureIdentity, 'coach_conversation')) {
+      setPendingDisclosureAction('test_connection');
+      setDisclosureDialogOpen(true);
+      return;
+    }
+
+    await executeTestConnection();
+  };
+
+  const handleConfirmDisclosure = async () => {
+    setDisclosureDialogOpen(false);
+    setDisclosureRequired(false);
+    setFormError(null);
+    await updatePreferences({
+      aiDisclosures: recordDisclosureConsent(
+        data?.preferences.aiDisclosures,
+        activeDisclosureIdentity,
+        'coach_conversation',
+      ),
+    });
+    const nextAction = pendingDisclosureAction;
+    setPendingDisclosureAction(null);
+    if (nextAction === 'test_connection') {
+      await executeTestConnection();
+    } else if (nextAction === 'fetch_models') {
+      await executeFetchCustomModels();
     }
   };
 
@@ -1437,6 +1553,18 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
           </button>
         </div>
       )}
+
+      <ThirdPartyAIDisclosureDialog
+        open={disclosureDialogOpen}
+        provider={activeDisclosureIdentity}
+        purpose="coach_conversation"
+        onCancel={() => {
+          setDisclosureDialogOpen(false);
+          setPendingDisclosureAction(null);
+          setDisclosureRequired(true);
+        }}
+        onConfirm={() => void handleConfirmDisclosure()}
+      />
     </div>
   );
 };

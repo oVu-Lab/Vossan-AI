@@ -16,7 +16,7 @@ import {
   type AIStreamRequest,
   type CustomModelDiscoveryResult,
 } from '../../domain/aiContracts';
-import { GEMINI_DECISION_MODEL_CONFIG } from '../../config/aiGovernanceConfig';
+import { AI_GOVERNANCE_CONFIG, GEMINI_DECISION_MODEL_CONFIG } from '../../config/aiGovernanceConfig';
 import { APP_CONFIG } from '../../config/appConfig';
 import type { TurnstileTokenProvider } from '../security/turnstileClient';
 import {
@@ -26,6 +26,8 @@ import {
 } from '../../domain/permissions';
 import type { ThirdPartyAIDisclosureGatePort } from '../../application/ports';
 import {
+  getCsrfToken,
+  getCsrfTokenGeneration,
   rememberCsrfTokenFromResponse,
   withCsrfToken,
 } from '../security/csrfTokenStore';
@@ -208,14 +210,14 @@ export class HttpGeminiProvider implements AIProvider {
     if (!providerDeclaration) return;
 
     try {
-      const res = await this.fetchImpl(this.url('/api/ai/eligibility'), {
+      const res = await this.fetchMutatingWithCsrfRetry('/api/ai/eligibility', () => ({
         method: 'POST',
         credentials: 'same-origin',
         headers: csrfHeaders(JSON_HEADERS),
         body: JSON.stringify({
           providerDeclaration,
         }),
-      });
+      }));
       if (res.ok) {
         const data = (await res.json().catch(() => null)) as { snapshot?: AIConfigSnapshot } | null;
         if (data?.snapshot) {
@@ -225,6 +227,44 @@ export class HttpGeminiProvider implements AIProvider {
     } catch {
       // Server route will enforce independently if sync fails
     }
+  }
+
+  private async fetchMutatingWithCsrfRetry(
+    path: string,
+    buildInit: () => RequestInit,
+  ): Promise<Response> {
+    const generationBefore = getCsrfTokenGeneration();
+    const res = await this.fetchImpl(this.url(path), buildInit());
+    if (res.status !== 403) {
+      return res;
+    }
+
+    const cloned = res.clone();
+    const errBody = (await cloned.json().catch(() => ({}))) as { code?: string };
+    // Never retry non-CSRF 403 responses (Turnstile challenges or eligibility rejections).
+    if (errBody.code && errBody.code !== 'AUTH_ERROR') {
+      return res;
+    }
+
+    if (getCsrfTokenGeneration() !== generationBefore && getCsrfToken()) {
+      return this.fetchImpl(this.url(path), buildInit());
+    }
+
+    if (!getCsrfToken()) {
+      try {
+        await this.fetchImpl(this.url('/api/ai/config'), {
+          method: 'GET',
+          credentials: 'same-origin',
+        });
+      } catch {
+        return res;
+      }
+      if (getCsrfToken()) {
+        return this.fetchImpl(this.url(path), buildInit());
+      }
+    }
+
+    return res;
   }
 
   private url(path: string): string {
@@ -284,12 +324,12 @@ export class HttpGeminiProvider implements AIProvider {
         : { provider: 'gemini' as const };
     this.disclosureGate?.assertAIProviderEligible?.(identity, 'ai_server_proxy');
     await this.ensureServerEligibilitySynced(identity);
-    const res = await this.fetchImpl(this.url('/api/ai/config'), {
+    const res = await this.fetchMutatingWithCsrfRetry('/api/ai/config', () => ({
       method: 'POST',
       credentials: 'same-origin',
       headers: csrfHeaders(JSON_HEADERS),
       body: JSON.stringify(input),
-    });
+    }));
     if (!res.ok) {
       throw await parseErrorResponse(res, 'Unable to save AI provider configuration.');
     }
@@ -300,12 +340,12 @@ export class HttpGeminiProvider implements AIProvider {
 
   async clearUserKey(provider: AIProviderType): Promise<AIConfigSnapshot> {
     await this.ensureServerEligibilitySynced();
-    const res = await this.fetchImpl(this.url('/api/ai/config/key'), {
+    const res = await this.fetchMutatingWithCsrfRetry('/api/ai/config/key', () => ({
       method: 'DELETE',
       credentials: 'same-origin',
       headers: csrfHeaders(JSON_HEADERS),
       body: JSON.stringify({ provider }),
-    });
+    }));
     if (!res.ok) {
       throw await parseErrorResponse(res, 'Unable to clear saved API key.');
     }
@@ -325,7 +365,7 @@ export class HttpGeminiProvider implements AIProvider {
       customSelectedModel: this.lastConfigSnapshot?.custom?.selectedModel,
     });
     const run = async (token?: string) =>
-      this.fetchImpl(this.url('/api/ai/custom/models'), {
+      this.fetchMutatingWithCsrfRetry('/api/ai/custom/models', () => ({
         method: 'POST',
         credentials: 'same-origin',
         headers: csrfHeaders(this.buildJsonHeaders(token)),
@@ -334,7 +374,7 @@ export class HttpGeminiProvider implements AIProvider {
           apiKey: input?.apiKey,
           ...(token ? { turnstileToken: token } : {}),
         }),
-      });
+      }));
 
     let token = input?.turnstileToken?.trim() || undefined;
     let res = await run(token);
@@ -376,67 +416,115 @@ export class HttpGeminiProvider implements AIProvider {
       ...(input?.customModel !== undefined ? { customModel: input.customModel } : {}),
     };
 
+    const controller = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, AI_GOVERNANCE_CONFIG.geminiTimeouts.testConnectionTimeoutMs);
+
     const run = async (token?: string) =>
-      this.fetchImpl(this.url('/api/ai/test'), {
+      this.fetchMutatingWithCsrfRetry('/api/ai/test', () => ({
         method: 'POST',
         credentials: 'same-origin',
         headers: csrfHeaders(this.buildJsonHeaders(token)),
+        signal: controller.signal,
         body: JSON.stringify({
           ...payloadBase,
           ...(token ? { turnstileToken: token } : {}),
         }),
-      });
+      }));
 
-    let token = await this.resolveTurnstileToken('ai_connection_test', input?.turnstileToken, false);
-    let res = await run(token);
+    try {
+      let token = await this.resolveTurnstileToken('ai_connection_test', input?.turnstileToken, false);
+      let res = await run(token);
 
-    if (!res.ok && res.status === 403 && this.turnstileTokenProvider) {
-      const cloned = res.clone();
-      const errBody = (await cloned.json().catch(() => ({}))) as { code?: string };
-      if (errBody.code === 'TURNSTILE_REQUIRED') {
-        token = await this.resolveTurnstileToken('ai_connection_test', undefined, true);
-        if (token) {
-          res = await run(token);
+      if (!res.ok && res.status === 403 && this.turnstileTokenProvider) {
+        const cloned = res.clone();
+        const errBody = (await cloned.json().catch(() => ({}))) as { code?: string };
+        if (errBody.code === 'TURNSTILE_REQUIRED') {
+          token = await this.resolveTurnstileToken('ai_connection_test', undefined, true);
+          if (token) {
+            res = await run(token);
+          }
         }
       }
-    }
 
-    const body = (await res.json().catch(() => ({}))) as Partial<AIHealthStatus> & {
-      code?: AIErrorCode;
-      message?: string;
-      retryable?: boolean;
-      requestId?: string;
-    };
-    if (!res.ok && !('connected' in body)) {
-      const inferred = inferCodeFromHttpStatus(res.status);
-      const code = body.code ?? inferred.code;
-      const retryable =
-        typeof body.retryable === 'boolean'
-          ? body.retryable
-          : code === 'TURNSTILE_REQUIRED'
-            ? true
-            : inferred.retryable;
+      let rawBody: unknown;
+      let parseFailed = false;
+      try {
+        rawBody = await res.json();
+      } catch {
+        parseFailed = true;
+        rawBody = {};
+      }
+      if (res.ok && (parseFailed || !rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody))) {
+        throw new AIError(
+          'INVALID_RESPONSE',
+          'Received a malformed connection test response from the AI service.',
+          true,
+          undefined,
+          { errorOrigin: 'meridian_server', upstreamStatus: res.status },
+        );
+      }
+
+      const body = rawBody as Partial<AIHealthStatus> & {
+        code?: AIErrorCode;
+        message?: string;
+        retryable?: boolean;
+        requestId?: string;
+      };
+      if (!res.ok && !('connected' in body)) {
+        const inferred = inferCodeFromHttpStatus(res.status);
+        const code = body.code ?? inferred.code;
+        const retryable =
+          typeof body.retryable === 'boolean'
+            ? body.retryable
+            : code === 'TURNSTILE_REQUIRED'
+              ? true
+              : inferred.retryable;
+        throw new AIError(
+          code,
+          body.message || 'Unable to test AI connection.',
+          retryable,
+          undefined,
+          {
+            upstreamStatus: res.status,
+            errorOrigin: 'meridian_server',
+            requestId: body.requestId,
+          },
+        );
+      }
+      return {
+        provider: body.provider ?? input?.provider ?? 'gemini',
+        configured: Boolean(body.configured),
+        connected: Boolean(body.connected),
+        status: String(body.status ?? (res.ok ? 'ready' : 'error')),
+        model: typeof body.model === 'string' ? body.model : undefined,
+        latencyMs: typeof body.latencyMs === 'number' ? body.latencyMs : undefined,
+        message: String(body.message ?? 'Unable to reach AI health endpoint.'),
+      };
+    } catch (err) {
+      if (err instanceof AIError) throw err;
+      if (timedOut || isAbortError(err)) {
+        throw new AIError(
+          'TIMEOUT',
+          'The connection test timed out before completing. Please try again.',
+          true,
+          undefined,
+          { errorOrigin: 'client', upstreamStatus: 504 },
+        );
+      }
       throw new AIError(
-        code,
-        body.message || 'Unable to test AI connection.',
-        retryable,
+        'SERVICE_UNAVAILABLE',
+        err instanceof Error ? err.message : 'Network error testing AI connection.',
+        true,
         undefined,
-        {
-          upstreamStatus: res.status,
-          errorOrigin: 'meridian_server',
-          requestId: body.requestId,
-        },
+        { errorOrigin: 'client' },
       );
+    } finally {
+      clearTimeout(timer);
     }
-    return {
-      provider: body.provider ?? input?.provider ?? 'gemini',
-      configured: Boolean(body.configured),
-      connected: Boolean(body.connected),
-      status: String(body.status ?? (res.ok ? 'ready' : 'error')),
-      model: typeof body.model === 'string' ? body.model : undefined,
-      latencyMs: typeof body.latencyMs === 'number' ? body.latencyMs : undefined,
-      message: String(body.message ?? 'Unable to reach AI health endpoint.'),
-    };
   }
 
   async getQuotaStatus(): Promise<AIQuotaStatus> {
@@ -458,7 +546,7 @@ export class HttpGeminiProvider implements AIProvider {
     request.signal?.addEventListener('abort', onExternalAbort);
 
     try {
-      const res = await this.fetchImpl(this.url('/api/ai/decision'), {
+      const res = await this.fetchMutatingWithCsrfRetry('/api/ai/decision', () => ({
         method: 'POST',
         credentials: 'same-origin',
         headers: csrfHeaders(JSON_HEADERS),
@@ -469,7 +557,7 @@ export class HttpGeminiProvider implements AIProvider {
           contextOverview: request.contextOverview,
           hasAttachment: Boolean(request.hasAttachment),
         }),
-      });
+      }));
 
       if (!res.ok) {
         throw await parseErrorResponse(res, 'Decision classification request failed.');
@@ -522,7 +610,7 @@ export class HttpGeminiProvider implements AIProvider {
         : 'ai_generate';
 
     const dispatchGenerate = (token?: string) =>
-      this.fetchImpl(this.url('/api/ai/generate'), {
+      this.fetchMutatingWithCsrfRetry('/api/ai/generate', () => ({
         method: 'POST',
         credentials: 'same-origin',
         headers: csrfHeaders(this.buildJsonHeaders(token)),
@@ -542,7 +630,7 @@ export class HttpGeminiProvider implements AIProvider {
           fallbackReason: request.fallbackReason,
           ...(token ? { turnstileToken: token } : {}),
         }),
-      });
+      }));
 
     try {
       let token = request.turnstileToken?.trim() || undefined;
@@ -563,7 +651,28 @@ export class HttpGeminiProvider implements AIProvider {
         throw await parseErrorResponse(res, 'AI request failed.');
       }
 
-      const body = (await res.json().catch(() => ({}))) as Partial<AIResponse>;
+      let rawBody: unknown;
+      try {
+        rawBody = await res.json();
+      } catch {
+        throw new AIError(
+          'INVALID_RESPONSE',
+          'Received a malformed response from the AI service.',
+          true,
+          undefined,
+          { errorOrigin: 'meridian_server', requestId: request.requestId },
+        );
+      }
+      if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
+        throw new AIError(
+          'INVALID_RESPONSE',
+          'Received an unexpected response format from the AI service.',
+          true,
+          undefined,
+          { errorOrigin: 'meridian_server', requestId: request.requestId },
+        );
+      }
+      const body = rawBody as Partial<AIResponse>;
       return {
         text: String(body.text ?? ''),
         model: String(body.model ?? request.selectedModel ?? 'auto'),
@@ -619,7 +728,7 @@ export class HttpGeminiProvider implements AIProvider {
       request.capabilityId === 'onboarding_calibration_chat' ? 'calibration' : 'ai_stream';
 
     const dispatchStream = (token?: string) =>
-      this.fetchImpl(this.url('/api/ai/chat/stream'), {
+      this.fetchMutatingWithCsrfRetry('/api/ai/chat/stream', () => ({
         method: 'POST',
         credentials: 'same-origin',
         headers: csrfHeaders(this.buildJsonHeaders(token)),
@@ -633,7 +742,7 @@ export class HttpGeminiProvider implements AIProvider {
           estimatedInputTokens: request.estimatedInputTokens,
           ...(token ? { turnstileToken: token } : {}),
         }),
-      });
+      }));
 
     try {
       let token = request.turnstileToken?.trim() || undefined;
