@@ -1,5 +1,6 @@
 import {
   AI_GOVERNANCE_CONFIG,
+  resolveGeminiModelPoolRuntime,
   type ResolvedGeminiModelRuntimeConfig,
 } from '../../config/aiGovernanceConfig';
 import {
@@ -70,6 +71,50 @@ function parseRetryAfterMs(headerVal: string | null): number | undefined {
 
 function isDailyQuotaText(raw: string): boolean {
   return /per\s*day|daily|GenerateRequestsPerDay|RPD/i.test(raw);
+}
+
+function capChatTurnPreservingTail(content: string, maxChars = RESOURCE_COST_LIMITS.maxChatTurnChars): string {
+  if (content.length <= maxChars) return content;
+  return content.slice(-maxChars);
+}
+
+function extractGeminiVisibleText(parts?: Array<{ text?: unknown; thought?: unknown }>): string {
+  if (!Array.isArray(parts)) return '';
+  let out = '';
+  for (const part of parts) {
+    if (!part || part.thought === true) continue;
+    if (typeof part.text === 'string') {
+      out += part.text;
+    }
+  }
+  return out;
+}
+
+function isThinkingConfigRejectedError(status: number, errText: string): boolean {
+  return status === 400 && /thinking.?config|thinking.?level/i.test(errText);
+}
+
+function extractSseFrameData(rawFrame: string): string | null {
+  const dataLines: string[] = [];
+  for (const rawLine of rawFrame.split(/\r?\n/)) {
+    const trimmed = rawLine.trimEnd();
+    if (!trimmed || trimmed.startsWith(':')) continue;
+    if (trimmed.startsWith('data:')) {
+      const value = trimmed.slice(5);
+      dataLines.push(value.startsWith(' ') ? value.slice(1) : value);
+    }
+  }
+  if (dataLines.length === 0) return null;
+  const joined = dataLines.join('\n').trim();
+  return joined.length > 0 ? joined : null;
+}
+
+function extractStringEnv(env: MeridianWorkerEnv): Record<string, string | undefined> {
+  const out: Record<string, string | undefined> = {};
+  for (const [k, v] of Object.entries(env)) {
+    if (typeof v === 'string') out[k] = v;
+  }
+  return out;
 }
 
 export function normalizeWorkerProviderError(
@@ -316,7 +361,13 @@ export class WorkerAIGateway {
     }
 
     const { modelId } = await doJson<{ modelId: string | null }>(this.quotaStub, '/quota/test-model', 'GET');
-    if (!modelId) {
+    const pool = resolveGeminiModelPoolRuntime(extractStringEnv(this.env)).filter((m) => m.enabled);
+    const lite = pool.filter((m) => m.modelClass === 'flash_lite').map((m) => m.id);
+    const flash = pool.filter((m) => m.modelClass !== 'flash_lite').map((m) => m.id);
+    const candidateModels = Array.from(
+      new Set([...(modelId ? [modelId] : []), ...lite, ...flash]),
+    );
+    if (candidateModels.length === 0) {
       return {
         provider: 'gemini',
         configured: true,
@@ -327,40 +378,71 @@ export class WorkerAIGateway {
     }
 
     const start = Date.now();
-    try {
-      const response = await this.executeGeminiGenerate({
-        apiKey: formatCheck.normalizedKey,
-        capabilityId: 'short_summary',
-        systemInstruction: '',
-        prompt: 'Respond with the single word: ready',
-        jsonMode: false,
-        requestedModel: modelId,
-        routedViaFallback: false,
-        timeoutMsOverride: AI_GOVERNANCE_CONFIG.geminiTimeouts.testConnectionTimeoutMs,
-      });
-      const hasText = Boolean(response.text.trim());
-      return {
-        provider: 'gemini',
-        configured: true,
-        connected: hasText,
-        status: hasText ? 'connected' : 'invalid_response',
-        model: response.model,
-        latencyMs: Date.now() - start,
-        message: hasText
-          ? 'Connected to Google Gemini successfully.'
-          : 'Google Gemini returned an empty response. Please try testing again.',
-      };
-    } catch (err) {
-      const norm = normalizeWorkerProviderError(err, 'gemini', [formatCheck.normalizedKey]);
-      return {
-        provider: 'gemini',
-        configured: true,
-        connected: false,
-        status: norm.code.toLowerCase(),
-        model: modelId,
-        message: norm.message,
-      };
+    let lastError: NormalizedWorkerError | null = null;
+    let lastModelId = candidateModels[0];
+
+    for (const candidateId of candidateModels) {
+      lastModelId = candidateId;
+      try {
+        const response = await this.executeGeminiGenerate({
+          apiKey: formatCheck.normalizedKey,
+          capabilityId: 'short_summary',
+          systemInstruction: '',
+          prompt: 'Respond with the single word: ready',
+          jsonMode: false,
+          requestedModel: candidateId,
+          routedViaFallback: candidateId !== candidateModels[0],
+          timeoutMsOverride: AI_GOVERNANCE_CONFIG.geminiTimeouts.testConnectionTimeoutMs,
+        });
+        const hasText = Boolean(response.text.trim());
+        if (hasText) {
+          return {
+            provider: 'gemini',
+            configured: true,
+            connected: true,
+            status: 'connected',
+            model: response.model,
+            latencyMs: Date.now() - start,
+            message: 'Connected to Google Gemini successfully.',
+          };
+        }
+        lastError = {
+          status: 502,
+          code: 'INVALID_RESPONSE',
+          message: 'Google Gemini returned an empty response. Please try testing again.',
+          retryable: true,
+          errorOrigin: 'gemini_upstream',
+        };
+      } catch (err) {
+        const norm = normalizeWorkerProviderError(err, 'gemini', [formatCheck.normalizedKey]);
+        lastError = norm;
+        const fallbackEligible =
+          norm.code === 'MODEL_UNAVAILABLE' ||
+          norm.code === 'SERVICE_UNAVAILABLE' ||
+          norm.code === 'TIMEOUT' ||
+          norm.code === 'RATE_LIMITED';
+        if (!fallbackEligible) {
+          return {
+            provider: 'gemini',
+            configured: true,
+            connected: false,
+            status: norm.code.toLowerCase(),
+            model: candidateId,
+            message: norm.message,
+          };
+        }
+      }
     }
+
+    return {
+      provider: 'gemini',
+      configured: true,
+      connected: false,
+      status: lastError ? lastError.code.toLowerCase() : 'invalid_response',
+      model: lastModelId,
+      message:
+        lastError?.message ?? 'Google Gemini returned an empty response. Please try testing again.',
+    };
   }
 
   async discoverCustomModels(baseUrl: string, apiKey?: string): Promise<CustomModelDiscoveryResult> {
@@ -722,7 +804,13 @@ export class WorkerAIGateway {
       if (params.jsonMode) {
         generationConfig.responseMimeType = 'application/json';
       }
-      if (resv.modelConfig.supportsThinkingLevel) {
+      const preferMinimalThinking =
+        params.capabilityId === 'short_summary' ||
+        params.capabilityId === 'onboarding_calibration_chat' ||
+        params.capabilityId === 'social_roleplay_turn';
+      if (preferMinimalThinking && resv.modelConfig.supportsMinimalThinking) {
+        generationConfig.thinkingConfig = { thinkingLevel: 'MINIMAL' };
+      } else if (resv.modelConfig.supportsThinkingLevel) {
         generationConfig.thinkingConfig = { thinkingLevel: 'LOW' };
       }
 
@@ -735,63 +823,82 @@ export class WorkerAIGateway {
       }
 
       const endpoint = `${GEMINI_API_BASE}/models/${encodeURIComponent(resv.modelId)}:generateContent`;
-      const res = await this.fetchImpl(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': params.apiKey,
-        },
-        body: JSON.stringify(payload),
-        redirect: 'error',
-        signal: controller.signal,
-      });
+      const sendGenerate = (bodyPayload: Record<string, unknown>) =>
+        this.fetchImpl(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': params.apiKey!,
+          },
+          body: JSON.stringify(bodyPayload),
+          redirect: 'error',
+          signal: controller.signal,
+        });
 
+      let res = await sendGenerate(payload);
       if (!res.ok) {
-        const errText = await res.text().catch(() => '');
-        if (res.status === 429) {
-          const rl = await doJson<{ cooldownMs: number; isDailyExhausted: boolean }>(
-            this.quotaStub,
-            '/quota/record-rate-limit',
-            'POST',
-            {
-              modelId: resv.modelId,
-              retryAfterMs: parseRetryAfterMs(res.headers.get('retry-after')),
-              isDailyExhausted: isDailyQuotaText(errText),
-            },
-          );
-          throw new AIError(
-            rl.isDailyExhausted ? 'QUOTA_EXHAUSTED' : 'RATE_LIMITED',
-            rl.isDailyExhausted
-              ? 'Gemini daily quota has been reached.'
-              : 'Gemini rate limit reached. Please wait briefly.',
-            !rl.isDailyExhausted,
-            rl.cooldownMs,
-            { errorOrigin: 'gemini_upstream', upstreamStatus: 429 },
-          );
+        let errText = await res.text().catch(() => '');
+        if (generationConfig.thinkingConfig && isThinkingConfigRejectedError(res.status, errText)) {
+          const fallbackGenConfig = { ...generationConfig };
+          delete fallbackGenConfig.thinkingConfig;
+          res = await sendGenerate({
+            ...payload,
+            generationConfig: fallbackGenConfig,
+          });
+          if (!res.ok) {
+            errText = await res.text().catch(() => '');
+          }
         }
-        const norm = normalizeWorkerProviderError(new Error(`HTTP ${res.status}: ${errText}`), 'gemini', [
-          params.apiKey,
-        ]);
-        if (
-          norm.code === 'MODEL_UNAVAILABLE' ||
-          norm.code === 'AUTH_ERROR' ||
-          norm.code === 'INVALID_INPUT' ||
-          norm.code === 'CAPABILITY_UNSUPPORTED'
-        ) {
-          await doJson(this.quotaStub, '/quota/release-model', 'POST', { reservationId: resv.reservationId });
+        if (!res.ok) {
+          if (res.status === 429) {
+            const rl = await doJson<{ cooldownMs: number; isDailyExhausted: boolean }>(
+              this.quotaStub,
+              '/quota/record-rate-limit',
+              'POST',
+              {
+                modelId: resv.modelId,
+                retryAfterMs: parseRetryAfterMs(res.headers.get('retry-after')),
+                isDailyExhausted: isDailyQuotaText(errText),
+              },
+            );
+            throw new AIError(
+              rl.isDailyExhausted ? 'QUOTA_EXHAUSTED' : 'RATE_LIMITED',
+              rl.isDailyExhausted
+                ? 'Gemini daily quota has been reached.'
+                : 'Gemini rate limit reached. Please wait briefly.',
+              !rl.isDailyExhausted,
+              rl.cooldownMs,
+              { errorOrigin: 'gemini_upstream', upstreamStatus: 429 },
+            );
+          }
+          const norm = normalizeWorkerProviderError(new Error(`HTTP ${res.status}: ${errText}`), 'gemini', [
+            params.apiKey,
+          ]);
+          if (
+            norm.code === 'MODEL_UNAVAILABLE' ||
+            norm.code === 'AUTH_ERROR' ||
+            norm.code === 'INVALID_INPUT' ||
+            norm.code === 'CAPABILITY_UNSUPPORTED'
+          ) {
+            await doJson(this.quotaStub, '/quota/release-model', 'POST', { reservationId: resv.reservationId });
+          }
+          await doJson(this.quotaStub, '/quota/record-error', 'POST', {
+            modelId: resv.modelId,
+            code: norm.code,
+          });
+          throw new AIError(norm.code as AIErrorCode, norm.message, norm.retryable, norm.retryAfterMs, {
+            errorOrigin: 'gemini_upstream',
+            upstreamStatus: res.status,
+          });
         }
-        await doJson(this.quotaStub, '/quota/record-error', 'POST', {
-          modelId: resv.modelId,
-          code: norm.code,
-        });
-        throw new AIError(norm.code as AIErrorCode, norm.message, norm.retryable, norm.retryAfterMs, {
-          errorOrigin: 'gemini_upstream',
-          upstreamStatus: res.status,
-        });
       }
 
       let json: {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        promptFeedback?: { blockReason?: string; blockReasonMessage?: string };
+        candidates?: Array<{
+          finishReason?: string;
+          content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+        }>;
         usageMetadata?: {
           promptTokenCount?: number;
           candidatesTokenCount?: number;
@@ -810,9 +917,34 @@ export class WorkerAIGateway {
         });
       }
 
-      const text = (json.candidates?.[0]?.content?.parts ?? [])
-        .map((p) => (typeof p.text === 'string' ? p.text : ''))
-        .join('');
+      const blockReason = json.promptFeedback?.blockReason;
+      if (blockReason && blockReason !== 'BLOCK_REASON_UNSPECIFIED') {
+        throw new AIError(
+          'INVALID_INPUT',
+          `Google Gemini blocked the request due to safety filters (${blockReason}).`,
+          false,
+          undefined,
+          { upstreamStatus: 400, errorOrigin: 'gemini_upstream' },
+        );
+      }
+      const finishReason = json.candidates?.[0]?.finishReason;
+      if (
+        finishReason === 'SAFETY' ||
+        finishReason === 'PROHIBITED_CONTENT' ||
+        finishReason === 'BLOCKLIST' ||
+        finishReason === 'SPII' ||
+        finishReason === 'IMAGE_SAFETY'
+      ) {
+        throw new AIError(
+          'INVALID_INPUT',
+          `Google Gemini blocked the response due to safety filters (${finishReason}).`,
+          false,
+          undefined,
+          { upstreamStatus: 400, errorOrigin: 'gemini_upstream' },
+        );
+      }
+
+      const text = extractGeminiVisibleText(json.candidates?.[0]?.content?.parts);
 
       const usage: AIUsageMetadata | undefined = json.usageMetadata
         ? {
@@ -1025,6 +1157,7 @@ export class WorkerAIGateway {
     capabilityId: AICapabilityId;
     systemInstruction: string;
     messages: AIChatTurn[];
+    jsonMode?: boolean;
     requestedModel?: string;
     routedViaFallback: boolean;
     signal: AbortSignal;
@@ -1041,6 +1174,7 @@ export class WorkerAIGateway {
         model: targetModel,
         systemInstruction: params.systemInstruction,
         messages: params.messages,
+        jsonMode: Boolean(params.jsonMode),
         signal: params.signal,
         onDelta: params.onDelta,
       });
@@ -1051,6 +1185,7 @@ export class WorkerAIGateway {
       capabilityId: params.capabilityId,
       systemInstruction: params.systemInstruction,
       messages: params.messages,
+      jsonMode: Boolean(params.jsonMode),
       requestedModel: params.requestedModel,
       routedViaFallback: params.routedViaFallback,
       signal: params.signal,
@@ -1063,6 +1198,7 @@ export class WorkerAIGateway {
     capabilityId: AICapabilityId;
     systemInstruction: string;
     messages: AIChatTurn[];
+    jsonMode?: boolean;
     requestedModel?: string;
     routedViaFallback: boolean;
     signal: AbortSignal;
@@ -1131,11 +1267,14 @@ export class WorkerAIGateway {
     try {
       const contents = params.messages.slice(-16).map((m) => ({
         role: m.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: m.content.slice(0, 6_000) }],
+        parts: [{ text: capChatTurnPreservingTail(m.content) }],
       }));
       const generationConfig: Record<string, unknown> = {
         maxOutputTokens: RESOURCE_COST_LIMITS.maxOutputTokens,
       };
+      if (params.jsonMode) {
+        generationConfig.responseMimeType = 'application/json';
+      }
       const isDialogue =
         params.capabilityId === 'onboarding_calibration_chat' ||
         params.capabilityId === 'social_roleplay_turn';
@@ -1151,52 +1290,67 @@ export class WorkerAIGateway {
       }
 
       const endpoint = `${GEMINI_API_BASE}/models/${encodeURIComponent(resv.modelId)}:streamGenerateContent?alt=sse`;
-      const res = await this.fetchImpl(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': params.apiKey,
-        },
-        body: JSON.stringify(body),
-        redirect: 'error',
-        signal: controller.signal,
-      });
+      const sendStream = (streamBody: Record<string, unknown>) =>
+        this.fetchImpl(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': params.apiKey!,
+          },
+          body: JSON.stringify(streamBody),
+          redirect: 'error',
+          signal: controller.signal,
+        });
 
+      let res = await sendStream(body);
       if (!res.ok) {
-        const errText = await res.text().catch(() => '');
-        if (res.status === 429) {
-          const rl = await doJson<{ cooldownMs: number; isDailyExhausted: boolean }>(
-            this.quotaStub,
-            '/quota/record-rate-limit',
-            'POST',
-            {
-              modelId: resv.modelId,
-              retryAfterMs: parseRetryAfterMs(res.headers.get('retry-after')),
-              isDailyExhausted: isDailyQuotaText(errText),
-            },
-          );
-          throw new AIError(
-            rl.isDailyExhausted ? 'QUOTA_EXHAUSTED' : 'RATE_LIMITED',
-            'Gemini rate limit reached.',
-            !rl.isDailyExhausted,
-            rl.cooldownMs,
-            { errorOrigin: 'gemini_upstream', upstreamStatus: 429 },
-          );
+        let errText = await res.text().catch(() => '');
+        if (generationConfig.thinkingConfig && isThinkingConfigRejectedError(res.status, errText)) {
+          const fallbackGenConfig = { ...generationConfig };
+          delete fallbackGenConfig.thinkingConfig;
+          res = await sendStream({
+            ...body,
+            generationConfig: fallbackGenConfig,
+          });
+          if (!res.ok) {
+            errText = await res.text().catch(() => '');
+          }
         }
-        const norm = normalizeWorkerProviderError(new Error(`HTTP ${res.status}: ${errText}`), 'gemini', [
-          params.apiKey,
-        ]);
-        if (norm.code === 'MODEL_UNAVAILABLE' || norm.code === 'AUTH_ERROR') {
-          await doJson(this.quotaStub, '/quota/release-model', 'POST', { reservationId: resv.reservationId });
+        if (!res.ok) {
+          if (res.status === 429) {
+            const rl = await doJson<{ cooldownMs: number; isDailyExhausted: boolean }>(
+              this.quotaStub,
+              '/quota/record-rate-limit',
+              'POST',
+              {
+                modelId: resv.modelId,
+                retryAfterMs: parseRetryAfterMs(res.headers.get('retry-after')),
+                isDailyExhausted: isDailyQuotaText(errText),
+              },
+            );
+            throw new AIError(
+              rl.isDailyExhausted ? 'QUOTA_EXHAUSTED' : 'RATE_LIMITED',
+              'Gemini rate limit reached.',
+              !rl.isDailyExhausted,
+              rl.cooldownMs,
+              { errorOrigin: 'gemini_upstream', upstreamStatus: 429 },
+            );
+          }
+          const norm = normalizeWorkerProviderError(new Error(`HTTP ${res.status}: ${errText}`), 'gemini', [
+            params.apiKey,
+          ]);
+          if (norm.code === 'MODEL_UNAVAILABLE' || norm.code === 'AUTH_ERROR') {
+            await doJson(this.quotaStub, '/quota/release-model', 'POST', { reservationId: resv.reservationId });
+          }
+          await doJson(this.quotaStub, '/quota/record-error', 'POST', {
+            modelId: resv.modelId,
+            code: norm.code,
+          });
+          throw new AIError(norm.code as AIErrorCode, norm.message, norm.retryable, norm.retryAfterMs, {
+            errorOrigin: 'gemini_upstream',
+            upstreamStatus: res.status,
+          });
         }
-        await doJson(this.quotaStub, '/quota/record-error', 'POST', {
-          modelId: resv.modelId,
-          code: norm.code,
-        });
-        throw new AIError(norm.code as AIErrorCode, norm.message, norm.retryable, norm.retryAfterMs, {
-          errorOrigin: 'gemini_upstream',
-          upstreamStatus: res.status,
-        });
       }
 
       if (!res.body) {
@@ -1211,22 +1365,64 @@ export class WorkerAIGateway {
       let fullText = '';
       let usage: AIUsageMetadata | undefined;
 
-      const processLine = (line: string) => {
-        const trimmed = line.trim();
-        if (!trimmed.startsWith('data:')) return;
-        const jsonText = trimmed.slice(5).trim();
+      const processFrame = (rawFrame: string) => {
+        if (controller.signal.aborted) return;
+        const jsonText = extractSseFrameData(rawFrame);
         if (!jsonText || jsonText === '[DONE]') return;
-        const parsed = JSON.parse(jsonText) as {
-          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        let parsed: {
+          promptFeedback?: { blockReason?: string; blockReasonMessage?: string };
+          candidates?: Array<{
+            finishReason?: string;
+            content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+          }>;
           usageMetadata?: {
             promptTokenCount?: number;
             candidatesTokenCount?: number;
             totalTokenCount?: number;
           };
         };
-        const delta = (parsed.candidates?.[0]?.content?.parts ?? [])
-          .map((p) => (typeof p.text === 'string' ? p.text : ''))
-          .join('');
+        try {
+          const decoded = JSON.parse(jsonText);
+          if (!decoded || typeof decoded !== 'object' || Array.isArray(decoded)) {
+            throw new Error('Unexpected SSE chunk shape');
+          }
+          parsed = decoded as typeof parsed;
+        } catch {
+          throw new AIError(
+            'INVALID_RESPONSE',
+            'Google Gemini returned malformed streaming data. Please try again.',
+            true,
+            undefined,
+            { errorOrigin: 'gemini_upstream' },
+          );
+        }
+        const blockReason = parsed.promptFeedback?.blockReason;
+        if (blockReason && blockReason !== 'BLOCK_REASON_UNSPECIFIED') {
+          throw new AIError(
+            'INVALID_INPUT',
+            `Google Gemini blocked the request due to safety filters (${blockReason}).`,
+            false,
+            undefined,
+            { upstreamStatus: 400, errorOrigin: 'gemini_upstream' },
+          );
+        }
+        const finishReason = parsed.candidates?.[0]?.finishReason;
+        if (
+          finishReason === 'SAFETY' ||
+          finishReason === 'PROHIBITED_CONTENT' ||
+          finishReason === 'BLOCKLIST' ||
+          finishReason === 'SPII' ||
+          finishReason === 'IMAGE_SAFETY'
+        ) {
+          throw new AIError(
+            'INVALID_INPUT',
+            `Google Gemini blocked the response due to safety filters (${finishReason}).`,
+            false,
+            undefined,
+            { upstreamStatus: 400, errorOrigin: 'gemini_upstream' },
+          );
+        }
+        const delta = extractGeminiVisibleText(parsed.candidates?.[0]?.content?.parts);
         if (delta) {
           if (!firstVisibleSeen) {
             firstVisibleSeen = true;
@@ -1249,16 +1445,16 @@ export class WorkerAIGateway {
         const { done, value } = await reader.read();
         if (done) {
           buffer += decoder.decode();
-          for (const line of buffer.split('\n')) {
-            if (line.trim()) processLine(line);
+          if (buffer.trim()) {
+            processFrame(buffer);
           }
           break;
         }
         buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() ?? '';
-        for (const line of lines) {
-          processLine(line);
+        const frames = buffer.split(/\r?\n\r?\n/);
+        buffer = frames.pop() ?? '';
+        for (const frame of frames) {
+          processFrame(frame);
         }
       }
 
@@ -1338,6 +1534,7 @@ export class WorkerAIGateway {
     model: string;
     systemInstruction: string;
     messages: AIChatTurn[];
+    jsonMode?: boolean;
     signal: AbortSignal;
     onDelta: (delta: string) => void;
   }): Promise<AIResponse> {
@@ -1383,7 +1580,7 @@ export class WorkerAIGateway {
         messages.push({ role: 'system', content: params.systemInstruction.trim() });
       }
       for (const m of params.messages.slice(-16)) {
-        messages.push({ role: m.role, content: m.content.slice(0, 6_000) });
+        messages.push({ role: m.role, content: capChatTurnPreservingTail(m.content) });
       }
 
       const headers: Record<string, string> = {
@@ -1401,6 +1598,7 @@ export class WorkerAIGateway {
           messages,
           stream: true,
           max_tokens: RESOURCE_COST_LIMITS.maxOutputTokens,
+          ...(params.jsonMode ? { response_format: { type: 'json_object' } } : {}),
         }),
         redirect: 'error',
         signal: controller.signal,

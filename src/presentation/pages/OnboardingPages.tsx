@@ -19,8 +19,14 @@ import {
 } from '../../domain/calibrationPrompt';
 import { CalibrationResultSchema, type CalibrationResult } from '../../domain/calibrationSchemas';
 import { getLegalPolicyById } from '../../domain/legalConsent';
+import {
+  recordDisclosureConsent,
+  type ProviderIdentityInput,
+  type ThirdPartyDisclosurePurpose,
+} from '../../domain/permissions';
 import type { CalibrationSessionState, CoachingTone } from '../../domain/types';
 import { AIProviderConnectPanel } from '../components/AIProviderConnectPanel';
+import { ThirdPartyAIDisclosureDialog } from '../components/JustInTimeConsent';
 import {
   CalibrationConversationView,
   type CalibrationRetryAction,
@@ -347,11 +353,15 @@ function parseDraftPlan(rawJson: string | null): CalibrationResult | null {
 }
 
 export const OnboardingPage: React.FC = () => {
-  const { data, services, applyCalibrationPlan, refreshData, pushToast } = useApp();
+  const { data, services, applyCalibrationPlan, updatePreferences, refreshData, pushToast } = useApp();
   const navigate = useNavigate();
 
   const [session, setSession] = useState<CalibrationSessionState | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  const [pendingAiDisclosure, setPendingAiDisclosure] = useState<{
+    provider: ProviderIdentityInput;
+    purpose: ThirdPartyDisclosurePurpose;
+  } | null>(null);
 
   // Stage A local form state
   const [nameInput, setNameInput] = useState('');
@@ -408,6 +418,37 @@ export const OnboardingPage: React.FC = () => {
       abortRef.current?.abort();
     };
   }, []);
+
+  // Listen for transmission-boundary disclosure events while outside AppShell (e.g. Stage C resume)
+  useEffect(() => {
+    const onRequired = (event: Event) => {
+      const detail = (event as CustomEvent).detail as
+        | { provider: ProviderIdentityInput; purpose: ThirdPartyDisclosurePurpose }
+        | undefined;
+      if (detail?.provider && detail?.purpose) {
+        setPendingAiDisclosure(detail);
+      }
+    };
+    window.addEventListener('vossan:ai-disclosure-required', onRequired);
+    return () => window.removeEventListener('vossan:ai-disclosure-required', onRequired);
+  }, []);
+
+  const confirmOnboardingAiDisclosure = async () => {
+    if (!pendingAiDisclosure || !data) return;
+    await updatePreferences({
+      aiDisclosures: recordDisclosureConsent(
+        data.preferences.aiDisclosures,
+        pendingAiDisclosure.provider,
+        pendingAiDisclosure.purpose,
+      ),
+    });
+    setPendingAiDisclosure(null);
+    pushToast({
+      title: 'AI data sharing acknowledged',
+      description: 'You can now retry this calibration step.',
+      tone: 'info',
+    });
+  };
 
   // Hydrate persisted CalibrationSessionState from IndexedDB once on mount
   useEffect(() => {
@@ -1291,6 +1332,16 @@ export const OnboardingPage: React.FC = () => {
       <div className={`relative z-10 w-full ${isWideStage ? 'max-w-3xl' : 'max-w-xl'}`}>
         <LegalFooter />
       </div>
+
+      {pendingAiDisclosure && (
+        <ThirdPartyAIDisclosureDialog
+          open={Boolean(pendingAiDisclosure)}
+          provider={pendingAiDisclosure.provider}
+          purpose={pendingAiDisclosure.purpose}
+          onCancel={() => setPendingAiDisclosure(null)}
+          onConfirm={() => void confirmOnboardingAiDisclosure()}
+        />
+      )}
     </div>
   );
 };

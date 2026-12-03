@@ -737,6 +737,7 @@ export class HttpGeminiProvider implements AIProvider {
           capabilityId: request.capabilityId,
           systemInstruction: request.systemInstruction,
           messages: request.messages,
+          ...(request.jsonMode !== undefined ? { jsonMode: Boolean(request.jsonMode) } : {}),
           selectedModel: request.selectedModel,
           routedViaFallback: Boolean(request.routedViaFallback),
           estimatedInputTokens: request.estimatedInputTokens,

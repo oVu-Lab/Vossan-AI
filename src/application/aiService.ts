@@ -30,6 +30,8 @@ import {
   isFallbackEligibleError,
 } from '../domain/aiRouting';
 import type { CoachingTone } from '../domain/types';
+import { EligibilityError } from '../domain/eligibility';
+import { ThirdPartyDisclosureRequiredError } from '../domain/permissions';
 import {
   buildDecisionClassificationInput,
   buildTargetedCoachingContext,
@@ -257,6 +259,9 @@ export class AIService {
     const snapshot = await this.provider.saveConfig(input);
     this.providerHydrated = true;
     await this.localRouter.syncLocalProviderConfig(snapshot);
+    if (input.geminiApiKey !== undefined) {
+      await this.localRouter.clearGeminiHealthCooldowns();
+    }
     return snapshot;
   }
 
@@ -292,7 +297,18 @@ export class AIService {
         message: 'You are currently offline. Local features work normally; AI requires an internet connection.',
       };
     }
-    return this.provider.testConnection(input);
+    const result = await this.provider.testConnection(input);
+    if (result.connected && result.provider === 'gemini') {
+      await this.localRouter.clearGeminiHealthCooldowns();
+      try {
+        const snapshot = await this.provider.getConfig();
+        this.providerHydrated = true;
+        await this.localRouter.syncLocalProviderConfig(snapshot);
+      } catch {
+        // Keep connection test result even if secondary snapshot sync is unavailable
+      }
+    }
+    return result;
   }
 
   async getQuotaStatus(): Promise<AIQuotaStatus> {
@@ -1586,6 +1602,13 @@ export class AIService {
 
         return { result: { ...result, cached: false } };
       } catch (err) {
+        if (err instanceof EligibilityError || err instanceof ThirdPartyDisclosureRequiredError) {
+          await this.localRouter.reconcileDecisionFailure(lease, {
+            error: new AIError('CANCELLED', 'Classification blocked before dispatch.', false),
+            latencyMs: Math.max(0, this.nowProvider() - start),
+          });
+          throw err;
+        }
         const aiErr =
           err instanceof AIError
             ? err

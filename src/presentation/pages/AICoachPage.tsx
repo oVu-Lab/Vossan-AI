@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Check,
@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { AIError, type AICoachRoutingSummary } from '../../domain/aiContracts';
 import { formatUserFacingAIError } from '../../domain/aiErrorPresentation';
+import { EligibilityError } from '../../domain/eligibility';
 import type { CoachTurnPhase } from '../../application/ports';
 import { toDateKey } from '../../domain/dates';
 import {
@@ -136,6 +137,7 @@ export const AICoachPage: React.FC = () => {
     pushToast,
   } = useApp();
   const location = useLocation();
+  const navigate = useNavigate();
   const navState = location.state as { initialPrompt?: string } | null;
   const reducedMotion = useReducedMotionSafe();
 
@@ -145,7 +147,12 @@ export const AICoachPage: React.FC = () => {
   const [isResponding, setIsResponding] = useState(false);
   const [streamingText, setStreamingText] = useState('');
   const [turnPhase, setTurnPhase] = useState<CoachTurnPhase | null>(null);
-  const [lastError, setLastError] = useState<string | null>(null);
+  const [errorState, setErrorState] = useState<{
+    convId: string | null;
+    title: string;
+    message: string;
+    needsSetup: boolean;
+  } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
@@ -211,7 +218,7 @@ export const AICoachPage: React.FC = () => {
     };
     await saveConversation(conv);
     setActiveConvId(conv.id);
-    setLastError(null);
+    setErrorState(null);
     return conv.id;
   };
 
@@ -236,7 +243,7 @@ export const AICoachPage: React.FC = () => {
     if (!cleanPrompt || isResponding || turnInFlightRef.current) return;
 
     turnInFlightRef.current = true;
-    setLastError(null);
+    setErrorState(null);
     let convId = existingConvId ?? activeConvId;
     try {
       if (!convId) {
@@ -270,8 +277,22 @@ export const AICoachPage: React.FC = () => {
         setInput('');
       }
 
+      let baseMsgs = prevMsgs;
+      if (skipUserPersist) {
+        let lastUserIdx = -1;
+        for (let i = prevMsgs.length - 1; i >= 0; i -= 1) {
+          if (prevMsgs[i].role === 'user') {
+            lastUserIdx = i;
+            break;
+          }
+        }
+        if (lastUserIdx >= 0) {
+          baseMsgs = prevMsgs.slice(0, lastUserIdx + 1);
+        }
+      }
+
       const historyTurns = [
-        ...prevMsgs.map((m) => ({ role: m.role, content: m.content })),
+        ...baseMsgs.map((m) => ({ role: m.role, content: m.content })),
         ...(skipUserPersist ? [] : [{ role: 'user' as const, content: cleanPrompt }]),
       ];
 
@@ -327,7 +348,15 @@ export const AICoachPage: React.FC = () => {
       if (formatted.isCancelled) {
         pushToast({ title: 'Coach response cancelled', description: 'No workspace changes were made.', tone: 'info' });
       } else {
-        setLastError(formatted.message);
+        const isEligibility =
+          err instanceof EligibilityError ||
+          (err instanceof AIError && err.code.startsWith('PROVIDER_'));
+        setErrorState({
+          convId,
+          title: 'AI Coach request failed',
+          message: formatted.message,
+          needsSetup: formatted.isAuthError || isEligibility,
+        });
       }
     } finally {
       turnInFlightRef.current = false;
@@ -641,7 +670,6 @@ export const AICoachPage: React.FC = () => {
                           type="button"
                           onClick={() => {
                             setActiveConvId(conv.id);
-                            setLastError(null);
                           }}
                           className="text-left text-xs font-medium text-[var(--ink-primary)] truncate flex-1 cursor-pointer py-1"
                         >
@@ -952,8 +980,19 @@ export const AICoachPage: React.FC = () => {
               </>
             )}
 
-            {lastError && (
-              <ErrorState title="AI Coach request failed" message={lastError} onRetry={handleRegenerate} />
+            {errorState && errorState.convId === activeConvId && (
+              <ErrorState
+                title={errorState.title}
+                message={errorState.message}
+                action={
+                  errorState.needsSetup ? (
+                    <Button variant="primary" size="sm" onClick={() => navigate('/ai-setup')}>
+                      Open AI Setup
+                    </Button>
+                  ) : undefined
+                }
+                onRetry={handleRegenerate}
+              />
             )}
             <div ref={endRef} />
           </div>

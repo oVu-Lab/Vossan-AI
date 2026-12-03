@@ -1005,6 +1005,40 @@ export class LocalAIRoutingService {
     });
   }
 
+  async clearGeminiHealthCooldowns(): Promise<void> {
+    await this.store.withExclusiveLock(async () => {
+      const nowMs = this.nowProvider();
+      const stored = await this.store.getAllModelStates();
+      const targetIds = [...this.pool.map((m) => m.id), GEMINI_DECISION_MODEL_ID];
+      for (const modelId of targetIds) {
+        const existing = stored[modelId];
+        if (!existing) continue;
+        const needsReset =
+          existing.cooldownUntilMs > 0 ||
+          existing.dailyExhaustedDateKey !== null ||
+          existing.health.disabledUntilMs > 0 ||
+          existing.health.consecutiveFailures > 0 ||
+          existing.health.notFoundErrors > 0 ||
+          existing.health.authErrors > 0;
+        if (!needsReset) continue;
+        await this.store.saveModelState({
+          ...existing,
+          cooldownUntilMs: 0,
+          dailyExhaustedDateKey: null,
+          health: {
+            ...existing.health,
+            authErrors: 0,
+            notFoundErrors: 0,
+            consecutiveFailures: 0,
+            disabledUntilMs: 0,
+            disabledReason: undefined,
+          },
+          updatedAtMs: nowMs,
+        });
+      }
+    });
+  }
+
   async resetLocalState(): Promise<void> {
     await this.store.withExclusiveLock(async () => {
       await this.store.clearAll();

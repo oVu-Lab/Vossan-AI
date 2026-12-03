@@ -295,8 +295,8 @@ export const RESOURCE_COST_LIMITS = {
   maxSystemInstructionChars: 40_000,
   /** Max messages in /api/ai/chat/stream */
   maxChatMessages: 16,
-  /** Max characters per chat turn */
-  maxChatTurnChars: 6_000,
+  /** Max characters per chat turn (aligned with maxPromptChars; total conversation still capped by maxTotalChatChars) */
+  maxChatTurnChars: 36_000,
   /** Max total conversation characters across all turns */
   maxTotalChatChars: 48_000,
   /** Max JSON nesting depth for request bodies */

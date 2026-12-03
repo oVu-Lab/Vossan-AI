@@ -1102,6 +1102,7 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
                 capabilityId,
                 systemInstruction: input.systemInstruction ?? '',
                 messages: input.messages,
+                jsonMode: Boolean(input.jsonMode),
                 requestedModel: input.selectedModel ?? undefined,
                 routedViaFallback: Boolean(input.routedViaFallback),
                 signal: streamAbortController.signal,

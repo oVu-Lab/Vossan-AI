@@ -128,6 +128,44 @@ function isDailyQuotaText(raw: string): boolean {
   return /per\s*day|daily|GenerateRequestsPerDay|RPD/i.test(raw);
 }
 
+const MAX_STREAM_MESSAGE_CHARS = 36_000;
+
+function capStreamMessagePreservingTail(content: string, maxChars = MAX_STREAM_MESSAGE_CHARS): string {
+  if (content.length <= maxChars) return content;
+  return content.slice(-maxChars);
+}
+
+function extractGeminiVisibleText(parts?: Array<{ text?: unknown; thought?: unknown }>): string {
+  if (!Array.isArray(parts)) return '';
+  let out = '';
+  for (const part of parts) {
+    if (!part || part.thought === true) continue;
+    if (typeof part.text === 'string') {
+      out += part.text;
+    }
+  }
+  return out;
+}
+
+function isThinkingConfigRejectedError(status: number, errText: string): boolean {
+  return status === 400 && /thinking.?config|thinking.?level/i.test(errText);
+}
+
+function extractSseFrameData(rawFrame: string): string | null {
+  const dataLines: string[] = [];
+  for (const rawLine of rawFrame.split(/\r?\n/)) {
+    const trimmed = rawLine.trimEnd();
+    if (!trimmed || trimmed.startsWith(':')) continue;
+    if (trimmed.startsWith('data:')) {
+      const value = trimmed.slice(5);
+      dataLines.push(value.startsWith(' ') ? value.slice(1) : value);
+    }
+  }
+  if (dataLines.length === 0) return null;
+  const joined = dataLines.join('\n').trim();
+  return joined.length > 0 ? joined : null;
+}
+
 function normalizeDirectProviderError(
   err: unknown,
   provider: AIProviderType,
@@ -399,7 +437,7 @@ export class DirectBrowserAIProvider implements AIProvider {
     const lite = enabled.filter((m) => m.modelClass === 'flash_lite').map((m) => m.id);
     const flash = enabled.filter((m) => m.modelClass !== 'flash_lite').map((m) => m.id);
     const ordered = Array.from(new Set([...lite, ...flash]));
-    return ordered.length > 0 ? ordered.slice(0, 3) : ['gemini-3.5-flash-lite'];
+    return ordered.length > 0 ? ordered : ['gemini-3.5-flash-lite'];
   }
 
   private pickTestGeminiModelId(): string {
@@ -892,7 +930,13 @@ export class DirectBrowserAIProvider implements AIProvider {
       if (request.jsonMode) {
         generationConfig.responseMimeType = 'application/json';
       }
-      if (modelCfg?.supportsThinkingLevel) {
+      const preferMinimalThinking =
+        request.capabilityId === 'short_summary' ||
+        request.capabilityId === 'onboarding_calibration_chat' ||
+        request.capabilityId === 'social_roleplay_turn';
+      if (preferMinimalThinking && modelCfg?.supportsMinimalThinking) {
+        generationConfig.thinkingConfig = { thinkingLevel: 'MINIMAL' };
+      } else if (modelCfg?.supportsThinkingLevel) {
         generationConfig.thinkingConfig = { thinkingLevel: 'LOW' };
       }
 
@@ -905,36 +949,51 @@ export class DirectBrowserAIProvider implements AIProvider {
       }
 
       const endpoint = `${GEMINI_API_BASE}/models/${encodeURIComponent(modelId)}:generateContent`;
-      const res = await this.fetchImpl(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
-        },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      });
+      const sendGenerateRequest = (bodyPayload: Record<string, unknown>) =>
+        this.fetchImpl(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
+          body: JSON.stringify(bodyPayload),
+          signal: controller.signal,
+        });
 
+      let res = await sendGenerateRequest(payload);
       if (!res.ok) {
-        const errText = await res.text().catch(() => '');
-        if (res.status === 429) {
-          const daily = isDailyQuotaText(errText);
-          throw new AIError(
-            daily ? 'QUOTA_EXHAUSTED' : 'RATE_LIMITED',
-            daily ? 'Gemini daily quota has been reached.' : 'Gemini rate limit reached. Please wait briefly.',
-            !daily,
-            parseRetryAfterMs(res.headers.get('retry-after')),
-            { upstreamStatus: 429, errorOrigin: 'gemini_upstream', requestId: request.requestId },
-          );
+        let errText = await res.text().catch(() => '');
+        if (generationConfig.thinkingConfig && isThinkingConfigRejectedError(res.status, errText)) {
+          const fallbackGenerationConfig = { ...generationConfig };
+          delete fallbackGenerationConfig.thinkingConfig;
+          res = await sendGenerateRequest({
+            ...payload,
+            generationConfig: fallbackGenerationConfig,
+          });
+          if (!res.ok) {
+            errText = await res.text().catch(() => '');
+          }
         }
-        throw normalizeDirectProviderError(new Error(`HTTP ${res.status}: ${errText}`), 'gemini', [apiKey], request.requestId);
+        if (!res.ok) {
+          if (res.status === 429) {
+            const daily = isDailyQuotaText(errText);
+            throw new AIError(
+              daily ? 'QUOTA_EXHAUSTED' : 'RATE_LIMITED',
+              daily ? 'Gemini daily quota has been reached.' : 'Gemini rate limit reached. Please wait briefly.',
+              !daily,
+              parseRetryAfterMs(res.headers.get('retry-after')),
+              { upstreamStatus: 429, errorOrigin: 'gemini_upstream', requestId: request.requestId },
+            );
+          }
+          throw normalizeDirectProviderError(new Error(`HTTP ${res.status}: ${errText}`), 'gemini', [apiKey], request.requestId);
+        }
       }
 
       let json: {
         promptFeedback?: { blockReason?: string; blockReasonMessage?: string };
         candidates?: Array<{
           finishReason?: string;
-          content?: { parts?: Array<{ text?: string }> };
+          content?: { parts?: Array<{ text?: string; thought?: boolean }> };
         }>;
         usageMetadata?: {
           promptTokenCount?: number;
@@ -985,9 +1044,7 @@ export class DirectBrowserAIProvider implements AIProvider {
         );
       }
 
-      const text = (json.candidates?.[0]?.content?.parts ?? [])
-        .map((p) => (typeof p.text === 'string' ? p.text : ''))
-        .join('');
+      const text = extractGeminiVisibleText(json.candidates?.[0]?.content?.parts);
 
       const usage: AIUsageMetadata | undefined = json.usageMetadata
         ? {
@@ -1180,7 +1237,7 @@ export class DirectBrowserAIProvider implements AIProvider {
     try {
       const contents = request.messages.slice(-16).map((m) => ({
         role: m.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: m.content.slice(0, 6_000) }],
+        parts: [{ text: capStreamMessagePreservingTail(m.content) }],
       }));
 
       const generationConfig: Record<string, unknown> = {};
@@ -1202,29 +1259,44 @@ export class DirectBrowserAIProvider implements AIProvider {
       }
 
       const endpoint = `${GEMINI_API_BASE}/models/${encodeURIComponent(modelId)}:streamGenerateContent?alt=sse`;
-      const res = await this.fetchImpl(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
-        },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      });
+      const sendStreamRequest = (streamBody: Record<string, unknown>) =>
+        this.fetchImpl(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
+          body: JSON.stringify(streamBody),
+          signal: controller.signal,
+        });
 
+      let res = await sendStreamRequest(body);
       if (!res.ok) {
-        const errText = await res.text().catch(() => '');
-        if (res.status === 429) {
-          const daily = isDailyQuotaText(errText);
-          throw new AIError(
-            daily ? 'QUOTA_EXHAUSTED' : 'RATE_LIMITED',
-            daily ? 'Gemini daily quota has been reached.' : 'Gemini rate limit reached.',
-            !daily,
-            parseRetryAfterMs(res.headers.get('retry-after')),
-            { upstreamStatus: 429, errorOrigin: 'gemini_upstream' },
-          );
+        let errText = await res.text().catch(() => '');
+        if (generationConfig.thinkingConfig && isThinkingConfigRejectedError(res.status, errText)) {
+          const fallbackGenerationConfig = { ...generationConfig };
+          delete fallbackGenerationConfig.thinkingConfig;
+          res = await sendStreamRequest({
+            ...body,
+            generationConfig: fallbackGenerationConfig,
+          });
+          if (!res.ok) {
+            errText = await res.text().catch(() => '');
+          }
         }
-        throw normalizeDirectProviderError(new Error(`HTTP ${res.status}: ${errText}`), 'gemini', [apiKey]);
+        if (!res.ok) {
+          if (res.status === 429) {
+            const daily = isDailyQuotaText(errText);
+            throw new AIError(
+              daily ? 'QUOTA_EXHAUSTED' : 'RATE_LIMITED',
+              daily ? 'Gemini daily quota has been reached.' : 'Gemini rate limit reached.',
+              !daily,
+              parseRetryAfterMs(res.headers.get('retry-after')),
+              { upstreamStatus: 429, errorOrigin: 'gemini_upstream' },
+            );
+          }
+          throw normalizeDirectProviderError(new Error(`HTTP ${res.status}: ${errText}`), 'gemini', [apiKey]);
+        }
       }
 
       if (!res.body) {
@@ -1239,17 +1311,15 @@ export class DirectBrowserAIProvider implements AIProvider {
       let fullText = '';
       let usage: AIUsageMetadata | undefined;
 
-      const processLine = (line: string) => {
+      const processFrame = (rawFrame: string) => {
         if (controller.signal.aborted) return;
-        const trimmed = line.trim();
-        if (!trimmed.startsWith('data:')) return;
-        const jsonText = trimmed.slice(5).trim();
+        const jsonText = extractSseFrameData(rawFrame);
         if (!jsonText || jsonText === '[DONE]') return;
         let parsed: {
           promptFeedback?: { blockReason?: string; blockReasonMessage?: string };
           candidates?: Array<{
             finishReason?: string;
-            content?: { parts?: Array<{ text?: string }> };
+            content?: { parts?: Array<{ text?: string; thought?: boolean }> };
           }>;
           usageMetadata?: {
             promptTokenCount?: number;
@@ -1298,9 +1368,7 @@ export class DirectBrowserAIProvider implements AIProvider {
             { upstreamStatus: 400, errorOrigin: 'gemini_upstream' },
           );
         }
-        const delta = (parsed.candidates?.[0]?.content?.parts ?? [])
-          .map((p) => (typeof p.text === 'string' ? p.text : ''))
-          .join('');
+        const delta = extractGeminiVisibleText(parsed.candidates?.[0]?.content?.parts);
         if (delta && !controller.signal.aborted) {
           if (!firstVisibleSeen) {
             firstVisibleSeen = true;
@@ -1323,16 +1391,16 @@ export class DirectBrowserAIProvider implements AIProvider {
         const { done, value } = await reader.read();
         if (done) {
           buffer += decoder.decode();
-          for (const line of buffer.split('\n')) {
-            if (line.trim()) processLine(line);
+          if (buffer.trim()) {
+            processFrame(buffer);
           }
           break;
         }
         buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() ?? '';
-        for (const line of lines) {
-          processLine(line);
+        const frames = buffer.split(/\r?\n\r?\n/);
+        buffer = frames.pop() ?? '';
+        for (const frame of frames) {
+          processFrame(frame);
         }
       }
 
@@ -1411,7 +1479,7 @@ export class DirectBrowserAIProvider implements AIProvider {
         messages.push({ role: 'system', content: request.systemInstruction.trim() });
       }
       for (const m of request.messages.slice(-16)) {
-        messages.push({ role: m.role, content: m.content.slice(0, 6_000) });
+        messages.push({ role: m.role, content: capStreamMessagePreservingTail(m.content) });
       }
 
       const headers: Record<string, string> = {

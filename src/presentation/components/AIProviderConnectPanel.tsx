@@ -220,7 +220,9 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
   const [disclosureDialogOpen, setDisclosureDialogOpen] = useState(false);
   const [pendingDisclosureAction, setPendingDisclosureAction] = useState<'test_connection' | 'fetch_models' | null>(null);
   const testInFlightRef = useRef(false);
+  const testRequestSeqRef = useRef(0);
   const fetchModelsInFlightRef = useRef(false);
+  const geminiEligibilityCheckboxRef = useRef<HTMLInputElement | null>(null);
 
   const providerEligibility = data?.preferences.providerEligibility ?? {};
   const geminiProviderKey = getThirdPartyProviderKey({ provider: 'gemini' });
@@ -328,6 +330,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
 
   const handleSelectProvider = async (next: AIProviderType) => {
     playInterfaceSound('toggle');
+    testRequestSeqRef.current += 1;
     setProvider(next);
     setShowCustomPath(next === 'custom');
     setFormError(null);
@@ -343,6 +346,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
 
 
   const handleClearKey = async (target: AIProviderType) => {
+    testRequestSeqRef.current += 1;
     setFormError(null);
     updateConnectionStatus(null);
     try {
@@ -420,6 +424,26 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
     }
   };
 
+  const saveGeminiDeclarationRecord = async () => {
+    const declaration = createProviderEligibilityDeclaration({
+      providerKey: geminiProviderKey,
+      providerHost: 'generativelanguage.googleapis.com',
+      providerLabel: 'Google Gemini API',
+      providerTermsUrl: geminiTermsUrl,
+      providerMinimumAgeKnown: true,
+      providerMinimumAge: 18,
+      userRegionRestrictedByProvider: false,
+      verifiedByVossan: true,
+    });
+    await updatePreferences({
+      providerEligibility: {
+        ...providerEligibility,
+        [geminiProviderKey]: declaration,
+      },
+    });
+    setGeminiTermsReviewedConfirmed(false);
+  };
+
   const handleSaveGeminiDeclaration = async () => {
     setFormError(null);
     if (!geminiTermsReviewedConfirmed) {
@@ -428,23 +452,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
     }
     setSavingGeminiDeclaration(true);
     try {
-      const declaration = createProviderEligibilityDeclaration({
-        providerKey: geminiProviderKey,
-        providerHost: 'generativelanguage.googleapis.com',
-        providerLabel: 'Google Gemini API',
-        providerTermsUrl: geminiTermsUrl,
-        providerMinimumAgeKnown: true,
-        providerMinimumAge: 18,
-        userRegionRestrictedByProvider: false,
-        verifiedByVossan: true,
-      });
-      await updatePreferences({
-        providerEligibility: {
-          ...providerEligibility,
-          [geminiProviderKey]: declaration,
-        },
-      });
-      setGeminiTermsReviewedConfirmed(false);
+      await saveGeminiDeclarationRecord();
       pushToast({
         title: 'Gemini eligibility confirmed',
         description: 'Google’s 18+ API-user rule recorded for this device.',
@@ -591,12 +599,16 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
     [provider, customBaseUrl, config?.custom.baseUrl],
   );
 
-  const executeTestConnection = async () => {
+  const executeTestConnection = async (options?: { eligibilityConfirmedNow?: boolean }) => {
     if (testInFlightRef.current) return;
     setFormError(null);
     setDisclosureRequired(false);
 
-    if (!activeEligibility.allowed) {
+    const gateAllowed =
+      services.aiDisclosureGate?.evaluateAIProviderEligibility?.(activeDisclosureIdentity)?.allowed;
+    const isEligibleNow =
+      gateAllowed ?? (activeEligibility.allowed || Boolean(options?.eligibilityConfirmedNow));
+    if (!isEligibleNow) {
       setFormError(activeEligibility.message);
       updateConnectionStatus({
         provider,
@@ -625,18 +637,23 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
       }
     }
 
+    const requestSeq = testRequestSeqRef.current + 1;
+    testRequestSeqRef.current = requestSeq;
     testInFlightRef.current = true;
     setTesting(true);
+    updateConnectionStatus(null);
     try {
       if (provider === 'gemini') {
         const result = await services.aiService.testConnection({
           provider: 'gemini',
           geminiApiKey: normalizedGeminiKey,
         });
+        if (testRequestSeqRef.current !== requestSeq) return;
         updateConnectionStatus(result);
         if (result.connected) {
           playInterfaceSound('complete');
           const refreshed = await services.aiService.getConfig();
+          if (testRequestSeqRef.current !== requestSeq) return;
           setConfig(refreshed);
           if (normalizedGeminiKey) {
             setGeminiKeyInput('');
@@ -666,6 +683,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
           customApiKey: customKeyInput.trim() || undefined,
           customModel: trimmedModel,
         });
+        if (testRequestSeqRef.current !== requestSeq) return;
         setConfig(updated);
         if (customKeyInput.trim()) {
           setCustomKeyInput('');
@@ -673,6 +691,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
         }
 
         const result = await services.aiService.testConnection({ provider: 'custom' });
+        if (testRequestSeqRef.current !== requestSeq) return;
         updateConnectionStatus(result);
         if (result.connected) {
           playInterfaceSound('complete');
@@ -684,6 +703,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
         });
       }
     } catch (err) {
+      if (testRequestSeqRef.current !== requestSeq) return;
       if (err instanceof ThirdPartyDisclosureRequiredError) {
         setDisclosureRequired(true);
         setPendingDisclosureAction('test_connection');
@@ -710,7 +730,29 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
     setFormError(null);
     setDisclosureRequired(false);
 
-    if (!activeEligibility.allowed) {
+    let eligibilityConfirmedNow = false;
+    if (provider === 'gemini' && !geminiEligibility.allowed) {
+      if (geminiTermsReviewedConfirmed) {
+        setSavingGeminiDeclaration(true);
+        try {
+          await saveGeminiDeclarationRecord();
+          eligibilityConfirmedNow = true;
+        } catch (err) {
+          setFormError(formatUserFacingAIError(err, { context: 'connection' }).message);
+          return;
+        } finally {
+          setSavingGeminiDeclaration(false);
+        }
+      } else {
+        const msg =
+          'Confirm that you are 18 or older and have reviewed Google’s Gemini API Additional Terms above before testing your connection.';
+        setFormError(msg);
+        updateConnectionStatus(null);
+        geminiEligibilityCheckboxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        geminiEligibilityCheckboxRef.current?.focus();
+        return;
+      }
+    } else if (!activeEligibility.allowed) {
       setFormError(activeEligibility.message);
       updateConnectionStatus({
         provider,
@@ -752,7 +794,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
       return;
     }
 
-    await executeTestConnection();
+    await executeTestConnection({ eligibilityConfirmedNow });
   };
 
   const handleConfirmDisclosure = async () => {
@@ -888,10 +930,14 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                   <div className="space-y-2 pt-1">
                     <label className="flex items-start gap-2.5 text-[var(--ink-secondary)] cursor-pointer">
                       <input
+                        ref={geminiEligibilityCheckboxRef}
                         type="checkbox"
                         data-testid="gemini-provider-terms-checkbox"
                         checked={geminiTermsReviewedConfirmed}
-                        onChange={(e) => setGeminiTermsReviewedConfirmed(e.target.checked)}
+                        onChange={(e) => {
+                          setGeminiTermsReviewedConfirmed(e.target.checked);
+                          if (e.target.checked) setFormError(null);
+                        }}
                         className="mt-0.5 h-4 w-4 accent-[var(--accent-primary)] shrink-0"
                       />
                       <span>
@@ -1012,8 +1058,16 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                       Ready to test (or paste yours)
                     </span>
                   ) : hasValidTypedGeminiKey ? (
-                    <span className="font-mono text-[11px] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                      Ready to test
+                    <span
+                      className={`font-mono text-[11px] ${
+                        geminiEligibility.allowed || geminiTermsReviewedConfirmed
+                          ? 'text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
+                          : 'text-[var(--state-warning)]'
+                      }`}
+                    >
+                      {geminiEligibility.allowed || geminiTermsReviewedConfirmed
+                        ? 'Ready to test'
+                        : 'Confirm 18+ eligibility above'}
                     </span>
                   ) : null}
                 </div>
@@ -1025,6 +1079,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                       type={showGeminiKey ? 'text' : 'password'}
                       value={geminiKeyInput}
                       onChange={(e) => {
+                        testRequestSeqRef.current += 1;
                         setGeminiKeyInput(e.target.value);
                         setFormError(null);
                         if (connectionStatus) {
@@ -1100,7 +1155,11 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                       ? 'Checking your key with Google Gemini...'
                       : isConnected
                         ? `Verified and ready${connectionStatus?.latencyMs ? ` (${connectionStatus.latencyMs} ms)` : ''}.`
-                        : 'Verify your key works before starting calibration.'}
+                        : !geminiEligibility.allowed
+                          ? geminiTermsReviewedConfirmed
+                            ? 'Click Test Connection to save your 18+ confirmation and verify your key with Google Gemini.'
+                            : 'Confirm the 18+ Gemini eligibility check above, then test your key.'
+                          : 'Verify your key works before starting calibration.'}
                   </p>
                 </div>
               </div>
@@ -1109,7 +1168,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                 type="button"
                 variant={isConnected ? 'secondary' : 'primary'}
                 onClick={handleTestConnection}
-                disabled={testing || !geminiEligibility.allowed}
+                disabled={testing || savingGeminiDeclaration}
                 className="shrink-0"
               >
                 {testing ? (

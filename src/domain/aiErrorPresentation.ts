@@ -176,7 +176,21 @@ export function formatUserFacingAIError(
       };
     }
 
-    if (error.code === 'RATE_LIMITED' || error.code === 'QUOTA_EXHAUSTED') {
+    if (error.code === 'QUOTA_EXHAUSTED') {
+      return {
+        title: 'AI Daily Limit Reached',
+        message:
+          context === 'connection'
+            ? 'This API key has reached its daily quota limit. Try again after the daily reset or test a different key.'
+            : 'Your AI provider daily quota has been reached. Your progress is saved. Try again after the daily reset or switch keys in Settings.',
+        isCancelled: false,
+        isAuthError: false,
+        isOffline: false,
+        retryable: false,
+      };
+    }
+
+    if (error.code === 'RATE_LIMITED') {
       return {
         title: 'AI Temporarily Busy',
         message:
@@ -185,6 +199,62 @@ export function formatUserFacingAIError(
         isAuthError: false,
         isOffline: false,
         retryable: true,
+      };
+    }
+
+    if (error.code === 'MODEL_UNAVAILABLE') {
+      return {
+        title: 'AI Model Unavailable',
+        message:
+          context === 'connection'
+            ? 'The configured AI model is currently unavailable for this key. Verify your provider access or try again later.'
+            : 'The selected AI model is currently unavailable. Your progress is saved. Please try again shortly or check Settings.',
+        isCancelled: false,
+        isAuthError: false,
+        isOffline: false,
+        retryable: false,
+      };
+    }
+
+    if (error.code === 'INVALID_RESPONSE') {
+      return {
+        title: 'Unexpected AI Response',
+        message:
+          context === 'connection'
+            ? 'The AI provider returned an unexpected response during verification. Please try again.'
+            : 'The AI returned an incomplete response. Your progress is saved. Please try again.',
+        isCancelled: false,
+        isAuthError: false,
+        isOffline: false,
+        retryable: true,
+      };
+    }
+
+    if (error.code === 'SERVICE_UNAVAILABLE') {
+      return {
+        title: 'AI Service Unreachable',
+        message:
+          context === 'connection'
+            ? 'Could not reach the AI provider. Check your internet connection or browser network blockers and try again.'
+            : 'Could not reach the AI service right now. Your progress is saved. Please try again shortly.',
+        isCancelled: false,
+        isAuthError: false,
+        isOffline: false,
+        retryable: true,
+      };
+    }
+
+    if (error.code === 'INVALID_INPUT') {
+      return {
+        title: 'Request Rejected',
+        message:
+          context === 'connection'
+            ? 'The AI provider rejected this connection check. Verify your key and provider settings, then try again.'
+            : 'This request could not be processed by the AI provider. Try rephrasing and send again.',
+        isCancelled: false,
+        isAuthError: false,
+        isOffline: false,
+        retryable: false,
       };
     }
 

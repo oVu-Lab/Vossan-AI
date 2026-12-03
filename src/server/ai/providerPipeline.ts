@@ -1361,6 +1361,7 @@ export class ServerAIProviderPipeline {
     capabilityId: AICapabilityId;
     systemInstruction: string;
     messages: AIChatTurn[];
+    jsonMode?: boolean;
     isAborted: () => boolean;
     onDelta: (text: string) => void;
     requestedModel?: string;
@@ -1383,6 +1384,7 @@ export class ServerAIProviderPipeline {
         model: targetModel,
         systemInstruction: params.systemInstruction,
         messages: params.messages,
+        jsonMode: Boolean(params.jsonMode),
         isAborted: params.isAborted,
         onDelta: params.onDelta,
         signal: params.signal,
@@ -1395,6 +1397,7 @@ export class ServerAIProviderPipeline {
       capabilityId: params.capabilityId,
       systemInstruction: params.systemInstruction,
       messages: params.messages,
+      jsonMode: Boolean(params.jsonMode),
       isAborted: params.isAborted,
       onDelta: params.onDelta,
       requestedModel: params.requestedModel,
@@ -1409,6 +1412,7 @@ export class ServerAIProviderPipeline {
     capabilityId: AICapabilityId;
     systemInstruction: string;
     messages: AIChatTurn[];
+    jsonMode?: boolean;
     isAborted: () => boolean;
     onDelta: (text: string) => void;
     requestedModel?: string;
@@ -1456,7 +1460,7 @@ export class ServerAIProviderPipeline {
     const { lease } = acquired;
     const formattedContents = params.messages.slice(-16).map((m) => ({
       role: m.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: m.content.slice(0, 6000) }],
+      parts: [{ text: m.content.length > 36_000 ? m.content.slice(-36_000) : m.content }],
     }));
 
     if (params.isAborted() || params.signal?.aborted) {
@@ -1614,6 +1618,9 @@ export class ServerAIProviderPipeline {
       const streamConfig: Record<string, unknown> = {
         abortSignal: streamController.signal,
       };
+      if (params.jsonMode) {
+        streamConfig.responseMimeType = 'application/json';
+      }
       if (params.systemInstruction.trim()) {
         streamConfig.systemInstruction = params.systemInstruction.trim();
       }
@@ -1800,6 +1807,7 @@ export class ServerAIProviderPipeline {
     model: string;
     systemInstruction: string;
     messages: AIChatTurn[];
+    jsonMode?: boolean;
     isAborted: () => boolean;
     onDelta: (text: string) => void;
     signal?: AbortSignal;
@@ -1871,7 +1879,10 @@ export class ServerAIProviderPipeline {
         messages.push({ role: 'system', content: params.systemInstruction.trim() });
       }
       for (const m of params.messages.slice(-16)) {
-        messages.push({ role: m.role, content: m.content.slice(0, 6000) });
+        messages.push({
+          role: m.role,
+          content: m.content.length > 36_000 ? m.content.slice(-36_000) : m.content,
+        });
       }
 
       const headers: Record<string, string> = {
@@ -1891,7 +1902,12 @@ export class ServerAIProviderPipeline {
         fetch(endpoint, {
           method: 'POST',
           headers,
-          body: JSON.stringify({ model: params.model, messages, stream: true }),
+          body: JSON.stringify({
+            model: params.model,
+            messages,
+            stream: true,
+            ...(params.jsonMode ? { response_format: { type: 'json_object' } } : {}),
+          }),
           redirect: 'error',
           signal: controller.signal,
         }),

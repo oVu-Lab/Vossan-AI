@@ -914,6 +914,7 @@ export function createAIApiRouter(deps?: {
         capabilityId,
         systemInstruction: typeof body.systemInstruction === 'string' ? body.systemInstruction : '',
         messages,
+        jsonMode: Boolean(body.jsonMode),
         requestedModel,
         routedViaFallback: Boolean(body.routedViaFallback),
         signal: clientAbortController.signal,

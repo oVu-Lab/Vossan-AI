@@ -84,7 +84,7 @@ export class ThirdPartyAIDisclosureGate implements ThirdPartyAIDisclosureGatePor
       provider: {
         providerId: provider.provider,
         providerKey,
-        declaration: this.providerEligibility[providerKey] ?? null,
+        declaration: this.getProviderEligibility(providerKey),
       },
       options: this.options,
     });

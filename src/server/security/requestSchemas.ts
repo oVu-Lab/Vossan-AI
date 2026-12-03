@@ -137,6 +137,7 @@ export const ChatStreamRequestSchema = z
       )
       .min(1, 'At least one message is required.')
       .max(RESOURCE_COST_LIMITS.maxChatMessages),
+    jsonMode: z.boolean().optional(),
     selectedModel: z.string().trim().max(200).nullable().optional(),
     routedViaFallback: z.boolean().optional(),
     estimatedInputTokens: z.number().int().min(0).max(500_000).optional(),

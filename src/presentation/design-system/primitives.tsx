@@ -601,7 +601,8 @@ export const ErrorState: React.FC<{
   title?: string;
   message: string;
   onRetry?: () => void;
-}> = ({ title = 'Something went wrong', message, onRetry }) => (
+  action?: React.ReactNode;
+}> = ({ title = 'Something went wrong', message, onRetry, action }) => (
   <div
     role="alert"
     className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 chamfer-sm border border-[var(--state-danger)] bg-[var(--state-danger-soft)]"
@@ -613,10 +614,15 @@ export const ErrorState: React.FC<{
         <p className="text-xs text-[var(--ink-secondary)] mt-0.5">{message}</p>
       </div>
     </div>
-    {onRetry && (
-      <Button variant="secondary" size="sm" onClick={onRetry}>
-        Try again
-      </Button>
+    {(action || onRetry) && (
+      <div className="flex flex-wrap items-center gap-2 shrink-0">
+        {action}
+        {onRetry && (
+          <Button variant="secondary" size="sm" onClick={onRetry}>
+            Try again
+          </Button>
+        )}
+      </div>
     )}
   </div>
 );
