@@ -6,6 +6,7 @@ import {
 } from '../../domain/aiContracts';
 import {
   evaluateCombinedEligibility,
+  resolveProviderEligibilityDeclaration,
   PROVIDER_ELIGIBILITY_POLICY_VERSION,
   sanitizeProviderEligibilityDeclaration,
   type CombinedEligibilityDecision,
@@ -645,7 +646,10 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
           provider: {
             providerId: provider,
             providerKey,
-            declaration: creds.providerEligibilityDeclarations?.[providerKey] ?? null,
+            declaration: resolveProviderEligibilityDeclaration(
+              creds.providerEligibilityDeclarations,
+              providerKey,
+            ),
           },
           options: { operatorApprovedProviders },
         });

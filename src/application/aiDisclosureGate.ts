@@ -1,6 +1,7 @@
 import {
   EligibilityError,
   evaluateCombinedEligibility,
+  resolveProviderEligibilityDeclaration,
   type CombinedEligibilityDecision,
   type EligibilityEvaluationOptions,
   type PlatformFeatureId,
@@ -54,10 +55,7 @@ export class ThirdPartyAIDisclosureGate implements ThirdPartyAIDisclosureGatePor
   }
 
   getProviderEligibility(providerKey: string): ProviderEligibilityDeclaration | null {
-    return (
-      this.providerEligibility[providerKey] ??
-      (providerKey === 'gemini:google' ? this.providerEligibility.gemini ?? null : null)
-    );
+    return resolveProviderEligibilityDeclaration(this.providerEligibility, providerKey);
   }
 
   /** Backward-compatible aliases for custom-provider call sites. */

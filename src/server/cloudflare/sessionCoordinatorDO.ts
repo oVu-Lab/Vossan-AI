@@ -8,6 +8,7 @@ import {
 } from '../../domain/aiContracts';
 import {
   evaluateCombinedEligibility,
+  resolveProviderEligibilityDeclaration,
   PROVIDER_ELIGIBILITY_POLICY_VERSION,
   sanitizeProviderEligibilityDeclaration,
   type ProviderEligibilityDeclaration,
@@ -339,7 +340,10 @@ export class SessionCoordinatorDO {
       provider: {
         providerId: record.provider,
         providerKey,
-        declaration: record.providerEligibilityDeclarations?.[providerKey] ?? null,
+        declaration: resolveProviderEligibilityDeclaration(
+          record.providerEligibilityDeclarations,
+          providerKey,
+        ),
       },
       options: { operatorApprovedProviders },
     });

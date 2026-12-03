@@ -1,5 +1,6 @@
 import { AIError } from './aiContracts';
 import { EligibilityError, type EligibilityErrorCode } from './eligibility';
+import { ThirdPartyDisclosureRequiredError } from './permissions';
 
 export type AIErrorUIContext =
   | 'calibration'
@@ -10,10 +11,14 @@ export type AIErrorUIContext =
   | 'general';
 
 export interface UserFacingAIError {
+  readonly code?: string;
   readonly title: string;
   readonly message: string;
   readonly isCancelled: boolean;
   readonly isAuthError: boolean;
+  readonly isEligibilityError: boolean;
+  readonly isGeminiEligibilityRequired: boolean;
+  readonly isDisclosureRequired: boolean;
   readonly isOffline: boolean;
   readonly retryable: boolean;
 }
@@ -29,6 +34,11 @@ const TECHNICAL_LEAK_PATTERNS: readonly RegExp[] = [
 ];
 
 const ELIGIBILITY_USER_COPY: Record<EligibilityErrorCode, { title: string; message: string }> = {
+  GEMINI_ELIGIBILITY_REQUIRED: {
+    title: 'Gemini Eligibility Required',
+    message:
+      'Gemini is unavailable because the required 18+ eligibility confirmation has not been completed. Open AI Setup to review the eligibility requirements.',
+  },
   PROVIDER_AGE_RESTRICTED: {
     title: 'Provider Age Restriction',
     message:
@@ -107,10 +117,29 @@ export function formatUserFacingAIError(
   if (error instanceof EligibilityError) {
     const copy = ELIGIBILITY_USER_COPY[error.code];
     return {
+      code: error.code,
       title: copy.title,
       message: copy.message,
       isCancelled: false,
       isAuthError: false,
+      isEligibilityError: true,
+      isGeminiEligibilityRequired: error.code === 'GEMINI_ELIGIBILITY_REQUIRED',
+      isDisclosureRequired: false,
+      isOffline: false,
+      retryable: false,
+    };
+  }
+
+  if (error instanceof ThirdPartyDisclosureRequiredError) {
+    return {
+      code: 'DISCLOSURE_REQUIRED',
+      title: 'AI Data Disclosure Required',
+      message: 'Review and accept the third-party AI data-sharing disclosure before sending requests to this provider.',
+      isCancelled: false,
+      isAuthError: false,
+      isEligibilityError: false,
+      isGeminiEligibilityRequired: false,
+      isDisclosureRequired: true,
       isOffline: false,
       retryable: false,
     };
@@ -120,10 +149,14 @@ export function formatUserFacingAIError(
     if (isEligibilityErrorCode(error.code)) {
       const copy = ELIGIBILITY_USER_COPY[error.code];
       return {
+        code: error.code,
         title: copy.title,
         message: copy.message,
         isCancelled: false,
         isAuthError: false,
+        isEligibilityError: true,
+        isGeminiEligibilityRequired: error.code === 'GEMINI_ELIGIBILITY_REQUIRED',
+        isDisclosureRequired: false,
         isOffline: false,
         retryable: false,
       };
@@ -131,10 +164,14 @@ export function formatUserFacingAIError(
 
     if (error.code === 'CANCELLED') {
       return {
+        code: error.code,
         title: 'Request Cancelled',
         message: 'Your progress is saved. You can try again whenever you are ready.',
         isCancelled: true,
         isAuthError: false,
+        isEligibilityError: false,
+        isGeminiEligibilityRequired: false,
+        isDisclosureRequired: false,
         isOffline: false,
         retryable: true,
       };
@@ -142,10 +179,14 @@ export function formatUserFacingAIError(
 
     if (error.code === 'OFFLINE' || !online) {
       return {
+        code: 'OFFLINE',
         title: "You're Offline",
         message: "You're offline. Your local data is safe.",
         isCancelled: false,
         isAuthError: false,
+        isEligibilityError: false,
+        isGeminiEligibilityRequired: false,
+        isDisclosureRequired: false,
         isOffline: true,
         retryable: true,
       };
@@ -153,6 +194,7 @@ export function formatUserFacingAIError(
 
     if (error.code === 'AUTH_ERROR' || error.code === 'UNCONFIGURED') {
       return {
+        code: error.code,
         title: 'AI Connection Needs Attention',
         message:
           context === 'connection'
@@ -160,6 +202,9 @@ export function formatUserFacingAIError(
             : 'Your AI connection needs attention. Check your API key in Settings.',
         isCancelled: false,
         isAuthError: true,
+        isEligibilityError: false,
+        isGeminiEligibilityRequired: false,
+        isDisclosureRequired: false,
         isOffline: false,
         retryable: false,
       };
@@ -167,10 +212,14 @@ export function formatUserFacingAIError(
 
     if (error.code === 'TURNSTILE_REQUIRED') {
       return {
+        code: error.code,
         title: 'Verification Needed',
         message: 'Please complete the quick verification check and try again.',
         isCancelled: false,
         isAuthError: false,
+        isEligibilityError: false,
+        isGeminiEligibilityRequired: false,
+        isDisclosureRequired: false,
         isOffline: false,
         retryable: true,
       };
@@ -178,6 +227,7 @@ export function formatUserFacingAIError(
 
     if (error.code === 'QUOTA_EXHAUSTED') {
       return {
+        code: error.code,
         title: 'AI Daily Limit Reached',
         message:
           context === 'connection'
@@ -185,6 +235,9 @@ export function formatUserFacingAIError(
             : 'Your AI provider daily quota has been reached. Your progress is saved. Try again after the daily reset or switch keys in Settings.',
         isCancelled: false,
         isAuthError: false,
+        isEligibilityError: false,
+        isGeminiEligibilityRequired: false,
+        isDisclosureRequired: false,
         isOffline: false,
         retryable: false,
       };
@@ -192,11 +245,15 @@ export function formatUserFacingAIError(
 
     if (error.code === 'RATE_LIMITED') {
       return {
+        code: error.code,
         title: 'AI Temporarily Busy',
         message:
           'The AI service is temporarily busy. Your progress is saved. Please wait a moment and try again.',
         isCancelled: false,
         isAuthError: false,
+        isEligibilityError: false,
+        isGeminiEligibilityRequired: false,
+        isDisclosureRequired: false,
         isOffline: false,
         retryable: true,
       };
@@ -204,6 +261,7 @@ export function formatUserFacingAIError(
 
     if (error.code === 'MODEL_UNAVAILABLE') {
       return {
+        code: error.code,
         title: 'AI Model Unavailable',
         message:
           context === 'connection'
@@ -211,6 +269,9 @@ export function formatUserFacingAIError(
             : 'The selected AI model is currently unavailable. Your progress is saved. Please try again shortly or check Settings.',
         isCancelled: false,
         isAuthError: false,
+        isEligibilityError: false,
+        isGeminiEligibilityRequired: false,
+        isDisclosureRequired: false,
         isOffline: false,
         retryable: false,
       };
@@ -218,6 +279,7 @@ export function formatUserFacingAIError(
 
     if (error.code === 'INVALID_RESPONSE') {
       return {
+        code: error.code,
         title: 'Unexpected AI Response',
         message:
           context === 'connection'
@@ -225,6 +287,9 @@ export function formatUserFacingAIError(
             : 'The AI returned an incomplete response. Your progress is saved. Please try again.',
         isCancelled: false,
         isAuthError: false,
+        isEligibilityError: false,
+        isGeminiEligibilityRequired: false,
+        isDisclosureRequired: false,
         isOffline: false,
         retryable: true,
       };
@@ -232,6 +297,7 @@ export function formatUserFacingAIError(
 
     if (error.code === 'SERVICE_UNAVAILABLE') {
       return {
+        code: error.code,
         title: 'AI Service Unreachable',
         message:
           context === 'connection'
@@ -239,6 +305,9 @@ export function formatUserFacingAIError(
             : 'Could not reach the AI service right now. Your progress is saved. Please try again shortly.',
         isCancelled: false,
         isAuthError: false,
+        isEligibilityError: false,
+        isGeminiEligibilityRequired: false,
+        isDisclosureRequired: false,
         isOffline: false,
         retryable: true,
       };
@@ -246,6 +315,7 @@ export function formatUserFacingAIError(
 
     if (error.code === 'INVALID_INPUT') {
       return {
+        code: error.code,
         title: 'Request Rejected',
         message:
           context === 'connection'
@@ -253,6 +323,9 @@ export function formatUserFacingAIError(
             : 'This request could not be processed by the AI provider. Try rephrasing and send again.',
         isCancelled: false,
         isAuthError: false,
+        isEligibilityError: false,
+        isGeminiEligibilityRequired: false,
+        isDisclosureRequired: false,
         isOffline: false,
         retryable: false,
       };
@@ -260,10 +333,14 @@ export function formatUserFacingAIError(
 
     if (error.code === 'TIMEOUT') {
       return {
+        code: error.code,
         title: 'Request Timed Out',
         message: 'This request took longer than expected. Your progress is saved. Please try again.',
         isCancelled: false,
         isAuthError: false,
+        isEligibilityError: false,
+        isGeminiEligibilityRequired: false,
+        isDisclosureRequired: false,
         isOffline: false,
         retryable: true,
       };
@@ -271,20 +348,28 @@ export function formatUserFacingAIError(
 
     if (error.code === 'INVALID_ENDPOINT') {
       return {
+        code: error.code,
         title: 'Check Provider Address',
         message: 'Please enter a valid HTTPS provider address and try again.',
         isCancelled: false,
         isAuthError: false,
+        isEligibilityError: false,
+        isGeminiEligibilityRequired: false,
+        isDisclosureRequired: false,
         isOffline: false,
         retryable: false,
       };
     }
 
     return {
+      code: error.code,
       title: 'Could Not Complete Request',
       message: getDefaultContextMessage(context),
       isCancelled: false,
       isAuthError: false,
+      isEligibilityError: false,
+      isGeminiEligibilityRequired: false,
+      isDisclosureRequired: false,
       isOffline: false,
       retryable: error.retryable,
     };
@@ -292,10 +377,14 @@ export function formatUserFacingAIError(
 
   if (!online) {
     return {
+      code: 'OFFLINE',
       title: "You're Offline",
       message: "You're offline. Your local data is safe.",
       isCancelled: false,
       isAuthError: false,
+      isEligibilityError: false,
+      isGeminiEligibilityRequired: false,
+      isDisclosureRequired: false,
       isOffline: true,
       retryable: true,
     };
@@ -304,10 +393,14 @@ export function formatUserFacingAIError(
   const rawMsg = error instanceof Error ? error.message : '';
   if (/abort|cancel/i.test(rawMsg)) {
     return {
+      code: 'CANCELLED',
       title: 'Request Cancelled',
       message: 'Your progress is saved. You can try again whenever you are ready.',
       isCancelled: true,
       isAuthError: false,
+      isEligibilityError: false,
+      isGeminiEligibilityRequired: false,
+      isDisclosureRequired: false,
       isOffline: false,
       retryable: true,
     };
@@ -315,6 +408,7 @@ export function formatUserFacingAIError(
 
   if (/401|403|api.?key|unauthenticated|permission_denied/i.test(rawMsg)) {
     return {
+      code: 'AUTH_ERROR',
       title: 'AI Connection Needs Attention',
       message:
         context === 'connection'
@@ -322,6 +416,9 @@ export function formatUserFacingAIError(
           : 'Your AI connection needs attention. Check your API key in Settings.',
       isCancelled: false,
       isAuthError: true,
+      isEligibilityError: false,
+      isGeminiEligibilityRequired: false,
+      isDisclosureRequired: false,
       isOffline: false,
       retryable: false,
     };
@@ -329,11 +426,15 @@ export function formatUserFacingAIError(
 
   if (/429|rate.?limit|quota|resource_exhausted/i.test(rawMsg)) {
     return {
+      code: 'RATE_LIMITED',
       title: 'AI Temporarily Busy',
       message:
         'The AI service is temporarily busy. Your progress is saved. Please wait a moment and try again.',
       isCancelled: false,
       isAuthError: false,
+      isEligibilityError: false,
+      isGeminiEligibilityRequired: false,
+      isDisclosureRequired: false,
       isOffline: false,
       retryable: true,
     };
@@ -341,20 +442,28 @@ export function formatUserFacingAIError(
 
   if (/timeout|timed out/i.test(rawMsg)) {
     return {
+      code: 'TIMEOUT',
       title: 'Request Timed Out',
       message: 'This request took longer than expected. Your progress is saved. Please try again.',
       isCancelled: false,
       isAuthError: false,
+      isEligibilityError: false,
+      isGeminiEligibilityRequired: false,
+      isDisclosureRequired: false,
       isOffline: false,
       retryable: true,
     };
   }
 
   return {
+    code: 'AI_ERROR',
     title: 'Could Not Complete Request',
     message: getDefaultContextMessage(context),
     isCancelled: false,
     isAuthError: false,
+    isEligibilityError: false,
+    isGeminiEligibilityRequired: false,
+    isDisclosureRequired: false,
     isOffline: false,
     retryable: true,
   };

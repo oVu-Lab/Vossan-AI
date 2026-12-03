@@ -211,13 +211,37 @@ await page.route('https://generativelanguage.googleapis.com/**', async (route) =
 });
 
 try {
-  // 1. Test Connection blocks before 18+ check with clear alert (zero dead silent button, zero requests)
-  await runStep('1. /ai-setup explains 18+ eligibility when Test Connection is clicked early (0 outbound calls)', async () => {
-    await page.goto(`${ORIGIN}/ai-setup`, { waitUntil: 'networkidle' });
+  // 0. AI Coach before completing Gemini 18+ eligibility shows clear explanation + Open AI Setup button (0 outbound calls)
+  await runStep('0. AI Coach blocks cleanly with GEMINI_ELIGIBILITY_REQUIRED message and navigates to /ai-setup#gemini-eligibility (0 outbound calls)', async () => {
+    await page.goto(`${ORIGIN}/coach`, { waitUntil: 'networkidle' });
     await acceptLegalGateIfVisible(page);
 
+    const textarea = page.getByLabel('Message AI Personal Coach');
+    await textarea.waitFor({ state: 'visible', timeout: 10000 });
+    await textarea.fill('Can you help me review my morning habits?');
+    await page.getByRole('button', { name: /^Send$/i }).click();
+
+    await page.getByText('Gemini Eligibility Required').waitFor({ state: 'visible', timeout: 5000 });
+    await page
+      .getByText(/Gemini is unavailable because the required 18\+ eligibility confirmation has not been completed/i)
+      .waitFor({ state: 'visible', timeout: 5000 });
+    check(geminiCalls.length === 0, `Expected 0 outbound Gemini calls when eligibility missing, got ${geminiCalls.length}`);
+    // Loading state must not remain stuck on Stop
+    await page.getByRole('button', { name: /^Send$/i }).waitFor({ state: 'visible', timeout: 5000 });
+
+    const setupBtn = page.getByRole('button', { name: /Open AI Setup/i });
+    await setupBtn.waitFor({ state: 'visible', timeout: 5000 });
+    await setupBtn.click();
+    await page.waitForURL(/\/ai-setup#gemini-eligibility$/, { timeout: 10000 });
+    await page.locator('#gemini-eligibility').waitFor({ state: 'visible', timeout: 10000 });
+  });
+
+  // 1. Test Connection blocks before 18+ check with clear inline notice, Review button, and focus on click (0 outbound calls)
+  await runStep('1. /ai-setup explains 18+ eligibility inline and on Test Connection click (0 outbound calls)', async () => {
+    await page.locator('[data-testid="gemini-eligibility-inline-notice"]').waitFor({ state: 'visible', timeout: 5000 });
+    await page.locator('[data-testid="review-gemini-eligibility-btn"]').waitFor({ state: 'visible', timeout: 5000 });
+
     await page.locator('#gemini-api-key-input').fill(SYNTHETIC_AQ_KEY);
-    // Must not falsely show "Ready to test" before 18+ check
     await page.getByText(/Confirm 18\+ eligibility above/i).waitFor({ state: 'visible', timeout: 5000 });
 
     const testBtn = page.getByRole('button', { name: /Test Connection/i });
@@ -227,7 +251,15 @@ try {
     const statusBox = page.locator('[data-testid="ai-connection-status"]');
     await statusBox.waitFor({ state: 'visible', timeout: 5000 });
     const txt = await statusBox.textContent();
-    check(txt && /18 or older/i.test(txt), `Expected 18+ guidance message, got: ${txt}`);
+    check(txt && /Gemini Eligibility Required/i.test(txt), `Expected Gemini Eligibility Required heading, got: ${txt}`);
+    check(
+      txt && /18\+ eligibility confirmation has not been completed/i.test(txt),
+      `Expected clear 18+ eligibility explanation, got: ${txt}`,
+    );
+    const checkboxFocused = await page
+      .locator('[data-testid="gemini-provider-terms-checkbox"]')
+      .evaluate((el) => document.activeElement === el);
+    check(checkboxFocused, 'Expected clicking Test Connection without eligibility to focus the 18+ checkbox');
     check(geminiCalls.length === 0, `Expected 0 outbound calls before eligibility confirmation, got ${geminiCalls.length}`);
   });
 

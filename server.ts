@@ -15,6 +15,7 @@ import { classifyAIErrorCategory } from './src/domain/aiRouting';
 import {
   PROVIDER_ELIGIBILITY_POLICY_VERSION,
   evaluateCombinedEligibility,
+  resolveProviderEligibilityDeclaration,
   sanitizeProviderEligibilityDeclaration,
   type CombinedEligibilityDecision,
   type ProviderEligibilityDeclaration,
@@ -218,7 +219,10 @@ export function createAIApiRouter(deps?: {
       provider: {
         providerId: provider,
         providerKey,
-        declaration: state.providerEligibilityDeclarations?.[providerKey] ?? null,
+        declaration: resolveProviderEligibilityDeclaration(
+          state.providerEligibilityDeclarations,
+          providerKey,
+        ),
       },
       options: { operatorApprovedProviders },
     });

@@ -666,12 +666,15 @@ describe('Gemini Deep Investigation — Thinking Parts, SSE Framing, Prompt Sizi
     const after = await router.getLocalQuotaStatus();
     assert.equal(after.models[lease.modelId].cooldownActive, false);
 
-    // Ensure EligibilityError from Decision 1 is not swallowed or misrecorded as a server error
+    // Ensure EligibilityError (GEMINI_ELIGIBILITY_REQUIRED) is propagated untouched from both
+    // streamCoachConversation and generateCoachStructuredTurn with zero network fetches
+    let blockedFetchCount = 0;
     const blockedGate = new ThirdPartyAIDisclosureGate();
     const blockedProvider = new DirectBrowserAIProvider({
       storage,
       disclosureGate: blockedGate,
       fetchImpl: async () => {
+        blockedFetchCount += 1;
         throw new Error('Must not fetch when ineligible');
       },
     });
@@ -684,8 +687,18 @@ describe('Gemini Deep Investigation — Thinking Parts, SSE Framing, Prompt Sizi
           messages: [{ role: 'user', content: 'Hello' }],
           onDelta: () => {},
         }),
-      (err: unknown) => err instanceof EligibilityError,
+      (err: unknown) => err instanceof EligibilityError && err.code === 'GEMINI_ELIGIBILITY_REQUIRED',
     );
+    await assert.rejects(
+      () =>
+        blockedService.generateRawJson({
+          capabilityId: 'personal_coach_chat',
+          systemInstruction: 'Return JSON',
+          prompt: 'Hello',
+        }),
+      (err: unknown) => err instanceof EligibilityError && err.code === 'GEMINI_ELIGIBILITY_REQUIRED',
+    );
+    assert.equal(blockedFetchCount, 0, 'Must send 0 requests when Gemini eligibility is missing');
   });
 
   it('validates ChatStreamRequestSchema with jsonMode and 36k single-turn prompts while enforcing 48k total cap', () => {

@@ -35,7 +35,9 @@ import {
   type GeminiDecisionsApiRequest,
   type GeminiDecisionsApiResponse,
 } from '../../domain/geminiDecisions';
+import { EligibilityError } from '../../domain/eligibility';
 import {
+  ThirdPartyDisclosureRequiredError,
   resolveDisclosurePurposeForCapability,
   type ThirdPartyDisclosurePurpose,
 } from '../../domain/permissions';
@@ -172,6 +174,9 @@ function normalizeDirectProviderError(
   secrets: Array<string | undefined | null>,
   requestId?: string,
 ): AIError {
+  if (err instanceof EligibilityError || err instanceof ThirdPartyDisclosureRequiredError) {
+    throw err;
+  }
   if (err instanceof AIError) {
     return new AIError(
       err.code,

@@ -42,6 +42,7 @@ export type PlatformFeatureId =
   | 'ai_server_proxy';
 
 export type EligibilityErrorCode =
+  | 'GEMINI_ELIGIBILITY_REQUIRED'
   | 'PROVIDER_AGE_RESTRICTED'
   | 'PROVIDER_REGION_RESTRICTED'
   | 'PROVIDER_POLICY_UNKNOWN'
@@ -340,6 +341,31 @@ export function sanitizeProviderEligibilityDeclaration(
   };
 }
 
+/**
+ * Resolves a provider eligibility declaration from a map, honoring canonical keys
+ * (`gemini:google`) as well as legacy `gemini` identifiers consistently across
+ * browser UI, disclosure gate, cross-tab sync, and server/Worker handlers.
+ */
+export function resolveProviderEligibilityDeclaration(
+  records: Readonly<Record<string, ProviderEligibilityDeclaration>> | null | undefined,
+  providerKey: string,
+): ProviderEligibilityDeclaration | null {
+  if (!records) return null;
+  const direct = records[providerKey];
+  if (direct && isValidProviderEligibilityDeclaration(direct)) {
+    return direct;
+  }
+  if (providerKey === 'gemini:google' || providerKey === 'gemini') {
+    const legacy = records.gemini ?? records['gemini:google'];
+    if (legacy && isValidProviderEligibilityDeclaration(legacy)) {
+      return legacy.providerKey === 'gemini:google'
+        ? legacy
+        : { ...legacy, providerKey: 'gemini:google' };
+    }
+  }
+  return null;
+}
+
 /** Backward-compatible aliases for existing custom-provider call sites. */
 export type CustomProviderEligibilityDeclaration = ProviderEligibilityDeclaration;
 export const createCustomProviderEligibilityDeclaration = createProviderEligibilityDeclaration;
@@ -385,9 +411,9 @@ export function evaluateProviderEligibility(params: {
   if (!declaration || !isValidProviderEligibilityDeclaration(declaration)) {
     if (providerId === 'gemini') {
       return deny(
-        'PROVIDER_AGE_RESTRICTED',
+        'GEMINI_ELIGIBILITY_REQUIRED',
         'not_eligible',
-        'Confirm that you are 18 or older and not located in a region restricted by Google before connecting or using Google Gemini API. Vossan does not verify your Google account age.',
+        'Gemini is unavailable because the required 18+ eligibility confirmation has not been completed. Open AI Setup to review the eligibility requirements.',
       );
     }
     return deny(

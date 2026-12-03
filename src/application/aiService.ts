@@ -409,6 +409,9 @@ export class AIService {
         });
         return response;
       } catch (err) {
+        if (err instanceof EligibilityError || err instanceof ThirdPartyDisclosureRequiredError) {
+          throw err;
+        }
         const durationMs = Math.max(0, this.nowProvider() - start);
         const aiErr =
           err instanceof AIError
@@ -616,6 +619,17 @@ export class AIService {
         };
       } catch (err) {
         const durationMs = Math.max(0, this.nowProvider() - start);
+        if (err instanceof EligibilityError || err instanceof ThirdPartyDisclosureRequiredError) {
+          await this.localRouter.reconcileFailure(lease, {
+            capabilityId: params.capabilityId,
+            error: new AIError('CANCELLED', 'Request blocked before dispatch.', false),
+            latencyMs: durationMs,
+            requestId,
+            attemptNumber,
+            fallbackReason: lastFallbackReason,
+          });
+          throw err;
+        }
         const aiErr =
           err instanceof AIError
             ? err
@@ -734,6 +748,9 @@ export class AIService {
         });
         return response;
       } catch (err) {
+        if (err instanceof EligibilityError || err instanceof ThirdPartyDisclosureRequiredError) {
+          throw err;
+        }
         const aiErr =
           err instanceof AIError
             ? err
@@ -818,6 +835,16 @@ export class AIService {
         };
       } catch (err) {
         attemptActive = false;
+        if (err instanceof EligibilityError || err instanceof ThirdPartyDisclosureRequiredError) {
+          await this.localRouter.reconcileFailure(lease, {
+            capabilityId: params.capabilityId,
+            error: new AIError('CANCELLED', 'Stream blocked before dispatch.', false),
+            latencyMs: Date.now() - start,
+            attemptNumber: attempt + 1,
+            fallbackReason: lastFallbackReason,
+          });
+          throw err;
+        }
         const aiErr =
           err instanceof AIError
             ? err
@@ -935,6 +962,9 @@ export class AIService {
           },
         };
       } catch (err) {
+        if (err instanceof EligibilityError || err instanceof ThirdPartyDisclosureRequiredError) {
+          throw err;
+        }
         const aiErr =
           err instanceof AIError
             ? err
@@ -1127,6 +1157,17 @@ export class AIService {
         };
       } catch (err) {
         attemptActive = false;
+        if (err instanceof EligibilityError || err instanceof ThirdPartyDisclosureRequiredError) {
+          await this.localRouter.reconcileFailure(lease, {
+            capabilityId,
+            error: new AIError('CANCELLED', 'Stream blocked before dispatch.', false),
+            latencyMs: this.nowProvider() - start,
+            attemptNumber: attempt + 1,
+            fallbackReason: lastFallbackReason,
+            decisionMetadata,
+          });
+          throw err;
+        }
         const aiErr =
           err instanceof AIError
             ? err
@@ -1251,6 +1292,9 @@ export class AIService {
           },
         };
       } catch (err) {
+        if (err instanceof EligibilityError || err instanceof ThirdPartyDisclosureRequiredError) {
+          throw err;
+        }
         const aiErr =
           err instanceof AIError
             ? err
@@ -1447,6 +1491,18 @@ export class AIService {
       } catch (err) {
         attemptActive = false;
         const durationMs = Math.max(0, this.nowProvider() - start);
+        if (err instanceof EligibilityError || err instanceof ThirdPartyDisclosureRequiredError) {
+          await this.localRouter.reconcileFailure(lease, {
+            capabilityId,
+            error: new AIError('CANCELLED', 'Coach turn blocked before dispatch.', false),
+            latencyMs: durationMs,
+            requestId,
+            attemptNumber,
+            fallbackReason: lastFallbackReason,
+            decisionMetadata,
+          });
+          throw err;
+        }
         const aiErr =
           err instanceof AIError
             ? err

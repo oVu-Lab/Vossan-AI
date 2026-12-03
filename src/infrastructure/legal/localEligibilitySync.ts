@@ -34,8 +34,11 @@ function sanitizeProviderMap(raw: unknown): Record<string, ProviderEligibilityDe
   const next: Record<string, ProviderEligibilityDeclaration> = {};
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return next;
   for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
-    if (isValidProviderEligibilityDeclaration(value, key)) {
-      next[key] = value;
+    const canonicalKey = key === 'gemini' ? 'gemini:google' : key;
+    if (isValidProviderEligibilityDeclaration(value, canonicalKey)) {
+      next[canonicalKey] = value;
+    } else if (key === 'gemini' && isValidProviderEligibilityDeclaration(value, 'gemini')) {
+      next['gemini:google'] = { ...value, providerKey: 'gemini:google' };
     }
   }
   return next;

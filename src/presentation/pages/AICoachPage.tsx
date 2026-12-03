@@ -152,6 +152,8 @@ export const AICoachPage: React.FC = () => {
     title: string;
     message: string;
     needsSetup: boolean;
+    setupPath: string;
+    retryable: boolean;
   } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -348,14 +350,13 @@ export const AICoachPage: React.FC = () => {
       if (formatted.isCancelled) {
         pushToast({ title: 'Coach response cancelled', description: 'No workspace changes were made.', tone: 'info' });
       } else {
-        const isEligibility =
-          err instanceof EligibilityError ||
-          (err instanceof AIError && err.code.startsWith('PROVIDER_'));
         setErrorState({
           convId,
-          title: 'AI Coach request failed',
+          title: formatted.isEligibilityError ? formatted.title : 'AI Coach request failed',
           message: formatted.message,
-          needsSetup: formatted.isAuthError || isEligibility,
+          needsSetup: formatted.isAuthError || formatted.isEligibilityError,
+          setupPath: formatted.isGeminiEligibilityRequired ? '/ai-setup#gemini-eligibility' : '/ai-setup',
+          retryable: formatted.retryable,
         });
       }
     } finally {
@@ -380,6 +381,27 @@ export const AICoachPage: React.FC = () => {
       // Keep default identity label when offline or unhydrated
     }
     setActiveProvider(identity);
+
+    const eligibilityDecision = services.aiDisclosureGate?.evaluateAIProviderEligibility?.(identity);
+    if (eligibilityDecision && !eligibilityDecision.allowed) {
+      const eligibilityErr = new EligibilityError(
+        eligibilityDecision.primaryErrorCode ?? 'PROVIDER_POLICY_UNKNOWN',
+        eligibilityDecision.message,
+        eligibilityDecision.status,
+        'provider',
+        eligibilityDecision,
+      );
+      const formatted = formatUserFacingAIError(eligibilityErr, { context: 'coach' });
+      setErrorState({
+        convId: existingConvId ?? activeConvId,
+        title: formatted.title,
+        message: formatted.message,
+        needsSetup: true,
+        setupPath: formatted.isGeminiEligibilityRequired ? '/ai-setup#gemini-eligibility' : '/ai-setup',
+        retryable: false,
+      });
+      return;
+    }
 
     if (!hasValidDisclosureConsent(data.preferences.aiDisclosures, identity, 'coach_conversation')) {
       setPendingTurn({ promptText: cleanPrompt, existingConvId, skipUserPersist });
@@ -986,12 +1008,12 @@ export const AICoachPage: React.FC = () => {
                 message={errorState.message}
                 action={
                   errorState.needsSetup ? (
-                    <Button variant="primary" size="sm" onClick={() => navigate('/ai-setup')}>
+                    <Button variant="primary" size="sm" onClick={() => navigate(errorState.setupPath)}>
                       Open AI Setup
                     </Button>
                   ) : undefined
                 }
-                onRetry={handleRegenerate}
+                onRetry={errorState.retryable ? handleRegenerate : undefined}
               />
             )}
             <div ref={endRef} />

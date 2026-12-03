@@ -10,6 +10,7 @@ import {
   evaluateProviderEligibility,
   isValidPremiumAgeOfMajorityDeclaration,
   isValidProviderEligibilityDeclaration,
+  resolveProviderEligibilityDeclaration,
   sanitizeProviderEligibilityDeclaration,
   type ProviderEligibilityRule,
 } from './eligibility';
@@ -64,12 +65,31 @@ test('non-AI features have no platform eligibility declaration requirement', () 
   assert.equal(cloud.provider, null);
 });
 
-test('Gemini fails closed without a provider declaration', () => {
+test('Gemini fails closed with GEMINI_ELIGIBILITY_REQUIRED without a provider declaration', () => {
   const result = evaluateProviderEligibility({ providerId: 'gemini' });
   assert.equal(result.allowed, false);
   assert.equal(result.status, 'not_eligible');
-  assert.equal(result.primaryErrorCode, 'PROVIDER_AGE_RESTRICTED');
-  assert.match(result.message, /18 or older/);
+  assert.equal(result.primaryErrorCode, 'GEMINI_ELIGIBILITY_REQUIRED');
+  assert.match(result.message, /18\+ eligibility confirmation has not been completed/i);
+  assert.match(result.message, /Open AI Setup/i);
+});
+
+test('resolveProviderEligibilityDeclaration normalizes legacy gemini provider keys consistently', () => {
+  const legacyKeyDecl = createProviderEligibilityDeclaration({
+    providerKey: 'gemini',
+    providerHost: 'generativelanguage.googleapis.com',
+    providerMinimumAgeKnown: true,
+    providerMinimumAge: 18,
+    verifiedByVossan: true,
+    declaredAtIso: '2026-12-02T12:00:00.000Z',
+  });
+  const resolved = resolveProviderEligibilityDeclaration({ gemini: legacyKeyDecl }, 'gemini:google');
+  assert.ok(resolved);
+  assert.equal(resolved.providerKey, 'gemini:google');
+  assert.equal(
+    evaluateProviderEligibility({ providerId: 'gemini', providerKey: 'gemini:google', declaration: resolved }).allowed,
+    true,
+  );
 });
 
 test('Gemini permits only an explicit 18+ provider-scoped declaration', () => {

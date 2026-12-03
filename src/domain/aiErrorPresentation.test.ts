@@ -69,6 +69,7 @@ describe('AI Error Presentation — Consumer-Safe Error Formatting', () => {
 
   it('4. Formats provider eligibility error codes clearly without technical leaks', () => {
     const codes = [
+      'GEMINI_ELIGIBILITY_REQUIRED',
       'PROVIDER_AGE_RESTRICTED',
       'PROVIDER_REGION_RESTRICTED',
       'PROVIDER_POLICY_UNKNOWN',
@@ -82,9 +83,22 @@ describe('AI Error Presentation — Consumer-Safe Error Formatting', () => {
         isOnline: true,
       });
       assert.equal(formatted.retryable, false, `${code} must not be retryable`);
+      assert.equal(formatted.isEligibilityError, true);
+      assert.equal(formatted.isAuthError, false, `${code} must never be classified as an API key auth error`);
       assert.equal(containsTechnicalErrorLeak(formatted.message), false, `No technical leak for ${code}`);
       assert.ok(formatted.title.length > 3);
       assert.ok(formatted.message.length > 15);
     }
+
+    const geminiMissing = formatUserFacingAIError(
+      new AIError('GEMINI_ELIGIBILITY_REQUIRED', 'Missing Gemini eligibility', false),
+      { context: 'coach', isOnline: true },
+    );
+    assert.equal(geminiMissing.code, 'GEMINI_ELIGIBILITY_REQUIRED');
+    assert.equal(geminiMissing.isGeminiEligibilityRequired, true);
+    assert.equal(geminiMissing.isAuthError, false);
+    assert.equal(geminiMissing.title, 'Gemini Eligibility Required');
+    assert.match(geminiMissing.message, /18\+ eligibility confirmation has not been completed/i);
+    assert.match(geminiMissing.message, /Open AI Setup/i);
   });
 });

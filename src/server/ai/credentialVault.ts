@@ -9,6 +9,7 @@ import {
 import {
   PROVIDER_ELIGIBILITY_POLICY_VERSION,
   evaluateCombinedEligibility,
+  resolveProviderEligibilityDeclaration,
   type ProviderEligibilityDeclaration,
 } from '../../domain/eligibility';
 import { getThirdPartyProviderKey } from '../../domain/permissions';
@@ -258,7 +259,10 @@ export class ServerCredentialVault {
       provider: {
         providerId: state.provider,
         providerKey: activeProviderKey,
-        declaration: state.providerEligibilityDeclarations?.[activeProviderKey] ?? null,
+        declaration: resolveProviderEligibilityDeclaration(
+          state.providerEligibilityDeclarations,
+          activeProviderKey,
+        ),
       },
       options: { operatorApprovedProviders: options?.operatorApprovedProviders },
     });

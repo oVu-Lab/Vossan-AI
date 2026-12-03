@@ -197,6 +197,8 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
       const snap = hasDataRef.current
         ? await services.repository.loadAll()
         : await services.repository.initialize();
+      services.aiDisclosureGate?.setConsentRecords(snap.preferences.aiDisclosures);
+      services.aiDisclosureGate?.setProviderEligibility?.(snap.preferences.providerEligibility ?? {});
       setData(snap);
       setError(null);
       const tz = resolveTimezone(snap.preferences.timeZone ?? getDefaultTimezone());
@@ -376,6 +378,10 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
         const reconciled = await services.xpService.reconcileSessions();
         if (!active) return;
 
+        services.aiDisclosureGate?.setConsentRecords(reconciled.snapshot.preferences.aiDisclosures);
+        services.aiDisclosureGate?.setProviderEligibility?.(
+          reconciled.snapshot.preferences.providerEligibility ?? {},
+        );
         setData(reconciled.snapshot);
         setActiveDayClockKey(reconciled.activeDayId);
         setError(null);

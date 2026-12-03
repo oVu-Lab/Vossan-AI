@@ -34,6 +34,7 @@ import {
   PROVIDER_ELIGIBILITY_REGISTRY,
   createProviderEligibilityDeclaration,
   evaluateCombinedEligibility,
+  resolveProviderEligibilityDeclaration,
 } from '../../domain/eligibility';
 import {
   getThirdPartyProviderKey,
@@ -148,6 +149,9 @@ const StepBadge: React.FC<StepBadgeProps> = ({ step, done, active }) => (
 
 function getActionableConnectionHint(message: string, provider: AIProviderType): string {
   const lower = message.toLowerCase();
+  if (lower.includes('eligibility') || lower.includes('18+')) {
+    return 'Review the Google Gemini API 18+ eligibility section above and confirm your eligibility before testing.';
+  }
   if (lower.includes('verification') || lower.includes('turnstile')) {
     return 'Complete the human verification check and click Test Connection again.';
   }
@@ -222,12 +226,15 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
   const testInFlightRef = useRef(false);
   const testRequestSeqRef = useRef(0);
   const fetchModelsInFlightRef = useRef(false);
+  const geminiEligibilitySectionRef = useRef<HTMLDivElement | null>(null);
   const geminiEligibilityCheckboxRef = useRef<HTMLInputElement | null>(null);
 
   const providerEligibility = data?.preferences.providerEligibility ?? {};
   const geminiProviderKey = getThirdPartyProviderKey({ provider: 'gemini' });
-  const savedGeminiDeclaration =
-    providerEligibility[geminiProviderKey] ?? providerEligibility.gemini ?? null;
+  const savedGeminiDeclaration = resolveProviderEligibilityDeclaration(
+    providerEligibility,
+    geminiProviderKey,
+  );
   const customProviderKey = useMemo(
     () =>
       getThirdPartyProviderKey({
@@ -327,6 +334,26 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
       active = false;
     };
   }, [services]);
+
+  const focusGeminiEligibilitySection = () => {
+    geminiEligibilitySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (geminiEligibilityCheckboxRef.current) {
+      geminiEligibilityCheckboxRef.current.focus();
+    } else {
+      geminiEligibilitySectionRef.current?.focus();
+    }
+  };
+
+  useEffect(() => {
+    if (
+      !loadingConfig &&
+      provider === 'gemini' &&
+      typeof window !== 'undefined' &&
+      window.location.hash === '#gemini-eligibility'
+    ) {
+      focusGeminiEligibilitySection();
+    }
+  }, [loadingConfig, provider]);
 
   const handleSelectProvider = async (next: AIProviderType) => {
     playInterfaceSound('toggle');
@@ -745,11 +772,10 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
         }
       } else {
         const msg =
-          'Confirm that you are 18 or older and have reviewed Google’s Gemini API Additional Terms above before testing your connection.';
+          'Gemini is unavailable because the required 18+ eligibility confirmation has not been completed. Review and confirm the eligibility requirements above before testing your connection.';
         setFormError(msg);
         updateConnectionStatus(null);
-        geminiEligibilityCheckboxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        geminiEligibilityCheckboxRef.current?.focus();
+        focusGeminiEligibilitySection();
         return;
       }
     } else if (!activeEligibility.allowed) {
@@ -890,8 +916,11 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
         <div className="space-y-3" data-testid="gemini-setup-stepper">
           {/* Gemini has its own independent eligibility requirements. No global age/region declaration is used. */}
           <div
+            id="gemini-eligibility"
+            ref={geminiEligibilitySectionRef}
+            tabIndex={-1}
             data-testid="gemini-provider-eligibility"
-            className="p-4 chamfer-sm border border-[var(--border-strong)] bg-[var(--surface-elevated)] text-xs space-y-3"
+            className="p-4 chamfer-sm border border-[var(--border-strong)] bg-[var(--surface-elevated)] text-xs space-y-3 focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
           >
             <div className="flex items-start gap-2.5">
               {geminiEligibility.allowed ? (
@@ -1182,6 +1211,39 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
               </Button>
             </div>
 
+            {!geminiEligibility.allowed && (
+              <div
+                role="status"
+                aria-live="polite"
+                data-testid="gemini-eligibility-inline-notice"
+                className="ml-0 sm:ml-10 p-3 chamfer-xs border border-[var(--state-warning)]/50 bg-[var(--state-warning)]/10 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <ShieldAlert className="w-4 h-4 text-[var(--state-warning)] shrink-0 mt-0.5" />
+                  <div className="space-y-0.5 min-w-0">
+                    <p className="font-semibold text-[var(--ink-primary)]">
+                      Gemini Eligibility Required
+                    </p>
+                    <p className="text-[var(--ink-secondary)] leading-relaxed">
+                      {geminiTermsReviewedConfirmed
+                        ? 'Your 18+ confirmation is checked above. Click Save Gemini Eligibility or Test Connection to save it and verify your key.'
+                        : 'Gemini is unavailable because the required 18+ eligibility confirmation has not been completed. No API request will be sent until you confirm.'}
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  data-testid="review-gemini-eligibility-btn"
+                  onClick={focusGeminiEligibilitySection}
+                  className="shrink-0"
+                >
+                  Review Eligibility Requirements
+                </Button>
+              </div>
+            )}
+
             {disclosureRequired && (
               <div
                 role="alert"
@@ -1215,7 +1277,9 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                 <div className="space-y-1">
                   <p className="font-semibold">
                     {formError
-                      ? 'Connection Check Needed'
+                      ? /18\+|eligibility/i.test(formError)
+                        ? 'Gemini Eligibility Required'
+                        : 'Connection Check Needed'
                       : connectionStatus?.connected
                         ? `Gemini Connected${connectionStatus.latencyMs ? ` · ${connectionStatus.latencyMs} ms` : ''}`
                         : 'Connection Failed'}
