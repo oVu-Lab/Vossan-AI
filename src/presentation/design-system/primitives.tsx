@@ -72,6 +72,8 @@ export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> 
 export const Input: React.FC<InputProps> = ({ label, error, hint, id, className = '', ...rest }) => {
   const autoId = useId();
   const inputId = id || (label ? `field-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${autoId}` : undefined);
+  const messageId = `${inputId ?? autoId}-message`;
+  const describedBy = error || hint ? messageId : rest['aria-describedby'];
   return (
     <div className="flex flex-col gap-1.5">
       {label && (
@@ -81,6 +83,8 @@ export const Input: React.FC<InputProps> = ({ label, error, hint, id, className 
       )}
       <input
         id={inputId}
+        aria-invalid={error ? true : rest['aria-invalid']}
+        aria-describedby={describedBy}
         className={`w-full chamfer-xs border bg-[var(--surface-elevated)] px-3.5 py-2 text-base sm:text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors min-h-[44px] sm:min-h-[42px] focus:outline-none ${
           error
             ? 'border-[var(--state-danger)]'
@@ -88,12 +92,15 @@ export const Input: React.FC<InputProps> = ({ label, error, hint, id, className 
         } ${className}`}
         {...rest}
       />
-      {error && (
-        <p role="alert" className="text-xs text-[var(--state-danger)]">
-          {error}
+      {(error || hint) && (
+        <p
+          id={messageId}
+          role={error ? 'alert' : undefined}
+          className={`text-xs ${error ? 'text-[var(--state-danger)]' : 'text-[var(--ink-muted)]'}`}
+        >
+          {error ?? hint}
         </p>
       )}
-      {hint && !error && <p className="text-xs text-[var(--ink-muted)]">{hint}</p>}
     </div>
   );
 };
@@ -101,11 +108,14 @@ export const Input: React.FC<InputProps> = ({ label, error, hint, id, className 
 export interface TextAreaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
   label?: string;
   error?: string;
+  hint?: string;
 }
 
-export const TextArea: React.FC<TextAreaProps> = ({ label, error, id, className = '', ...rest }) => {
+export const TextArea: React.FC<TextAreaProps> = ({ label, error, hint, id, className = '', ...rest }) => {
   const autoId = useId();
   const inputId = id || (label ? `textarea-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${autoId}` : undefined);
+  const messageId = `${inputId ?? autoId}-message`;
+  const describedBy = error || hint ? messageId : rest['aria-describedby'];
   return (
     <div className="flex flex-col gap-1.5">
       {label && (
@@ -115,6 +125,8 @@ export const TextArea: React.FC<TextAreaProps> = ({ label, error, id, className 
       )}
       <textarea
         id={inputId}
+        aria-invalid={error ? true : rest['aria-invalid']}
+        aria-describedby={describedBy}
         className={`w-full chamfer-xs border bg-[var(--surface-elevated)] px-3.5 py-2.5 text-base sm:text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors focus:outline-none ${
           error
             ? 'border-[var(--state-danger)]'
@@ -122,9 +134,13 @@ export const TextArea: React.FC<TextAreaProps> = ({ label, error, id, className 
         } ${className}`}
         {...rest}
       />
-      {error && (
-        <p role="alert" className="text-xs text-[var(--state-danger)]">
-          {error}
+      {(error || hint) && (
+        <p
+          id={messageId}
+          role={error ? 'alert' : undefined}
+          className={`text-xs ${error ? 'text-[var(--state-danger)]' : 'text-[var(--ink-muted)]'}`}
+        >
+          {error ?? hint}
         </p>
       )}
     </div>
@@ -134,11 +150,15 @@ export const TextArea: React.FC<TextAreaProps> = ({ label, error, id, className 
 export interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
   label?: string;
   options: Array<{ value: string; label: string }>;
+  error?: string;
+  hint?: string;
 }
 
-export const Select: React.FC<SelectProps> = ({ label, options, id, className = '', ...rest }) => {
+export const Select: React.FC<SelectProps> = ({ label, options, error, hint, id, className = '', ...rest }) => {
   const autoId = useId();
   const selectId = id || (label ? `select-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${autoId}` : undefined);
+  const messageId = `${selectId ?? autoId}-message`;
+  const describedBy = error || hint ? messageId : rest['aria-describedby'];
   return (
     <div className="flex flex-col gap-1.5">
       {label && (
@@ -148,7 +168,13 @@ export const Select: React.FC<SelectProps> = ({ label, options, id, className = 
       )}
       <select
         id={selectId}
-        className={`w-full chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 py-2 text-base sm:text-sm text-[var(--ink-primary)] min-h-[44px] sm:min-h-[42px] focus:outline-none focus:border-[var(--accent-primary)] ${className}`}
+        aria-invalid={error ? true : rest['aria-invalid']}
+        aria-describedby={describedBy}
+        className={`w-full chamfer-xs border bg-[var(--surface-elevated)] px-3 py-2 text-base sm:text-sm text-[var(--ink-primary)] min-h-[44px] sm:min-h-[42px] focus:outline-none ${
+          error
+            ? 'border-[var(--state-danger)]'
+            : 'border-[var(--border-strong)] focus:border-[var(--accent-primary)]'
+        } ${className}`}
         {...rest}
       >
         {options.map((opt) => (
@@ -157,6 +183,15 @@ export const Select: React.FC<SelectProps> = ({ label, options, id, className = 
           </option>
         ))}
       </select>
+      {(error || hint) && (
+        <p
+          id={messageId}
+          role={error ? 'alert' : undefined}
+          className={`text-xs ${error ? 'text-[var(--state-danger)]' : 'text-[var(--ink-muted)]'}`}
+        >
+          {error ?? hint}
+        </p>
+      )}
     </div>
   );
 };
@@ -194,15 +229,6 @@ export const Dialog: React.FC<DialogProps> = ({
 
   useEffect(() => {
     if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCloseRef.current();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
     const activeElement = document.activeElement as HTMLElement | null;
     previouslyFocusedRef.current =
       activeElement && activeElement !== document.body && !panelRef.current?.contains(activeElement)
@@ -218,29 +244,34 @@ export const Dialog: React.FC<DialogProps> = ({
       previouslyFocusedRef.current = null;
       return;
     }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Tab') return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
       const focusable = Array.from(
         panelRef.current?.querySelectorAll<HTMLElement>(
           'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
         ) ?? [],
-      ).filter((el) => {
-        if (typeof el.getClientRects === 'function') return el.getClientRects().length > 0;
+      ).filter((element) => {
+        if (typeof element.getClientRects === 'function') return element.getClientRects().length > 0;
         return true;
       });
       if (focusable.length === 0) {
-        e.preventDefault();
+        event.preventDefault();
         closeRef.current?.focus();
         return;
       }
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
       const active = document.activeElement;
-      if (e.shiftKey && (active === first || !panelRef.current?.contains(active))) {
-        e.preventDefault();
+      if (event.shiftKey && (active === first || !panelRef.current?.contains(active))) {
+        event.preventDefault();
         last.focus();
-      } else if (!e.shiftKey && (active === last || !panelRef.current?.contains(active))) {
-        e.preventDefault();
+      } else if (!event.shiftKey && (active === last || !panelRef.current?.contains(active))) {
+        event.preventDefault();
         first.focus();
       }
     };
@@ -262,15 +293,16 @@ export const Dialog: React.FC<DialogProps> = ({
           exit={{ opacity: 0 }}
           transition={reducedMotion ? { duration: 0 } : MOTION_TRANSITIONS.fast}
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-[4px] p-0 sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={titleId}
           onClick={(e) => {
             if (e.target === e.currentTarget) onCloseRef.current();
           }}
         >
           <motion.div
             ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            tabIndex={-1}
             variants={reducedMotion ? undefined : DIALOG_VARIANTS}
             initial={reducedMotion ? undefined : 'hidden'}
             animate={reducedMotion ? undefined : 'visible'}

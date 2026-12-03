@@ -249,6 +249,16 @@ class MiniElement extends MiniNode {
       if (tagWithNot) {
         return this.tagName === tagWithNot[1].toUpperCase() && !this.attributes.has(tagWithNot[2]);
       }
+      const tagWithTwoNots = trimmed.match(
+        /^([a-z]+):not\(\[([a-z-]+)\]\):not\(\[([a-z-]+)="[^"]*"\]\)$/i,
+      );
+      if (tagWithTwoNots) {
+        return (
+          this.tagName === tagWithTwoNots[1].toUpperCase() &&
+          !this.attributes.has(tagWithTwoNots[2]) &&
+          !this.attributes.has(tagWithTwoNots[3])
+        );
+      }
       return false;
     });
   }

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -44,6 +44,7 @@ import { useApp } from '../context/AppContext';
 import { usePremium } from '../context/PremiumContext';
 import { useOnlineStatus, usePWAInstall, usePwaUpdate } from '../hooks/usePlatformHooks';
 import { Button, Dialog } from '../design-system/primitives';
+import { useModalFocus } from '../design-system/modalFocus';
 import { AmbientCommandBackdrop, DualXpGauge } from '../design-system/hud';
 import { OrbitalSignalSigil } from '../design-system/OrbitalSignalSigil';
 import { mapLevelToSigilTier, ORBITAL_SIGIL_SPECS } from '../design-system/orbitalSigilSpec';
@@ -187,6 +188,12 @@ export const AppShell: React.FC = () => {
   const { soundEnabled, toggleSound } = useSoundSettings();
   const reducedMotion = useReducedMotionSafe();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileMenuRef = useRef<HTMLDivElement>(null);
+  const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);
+  useModalFocus(mobileMenuOpen, mobileMenuRef, () => {
+    setMobileMenuOpen(false);
+    mobileMenuTriggerRef.current?.focus();
+  });
   const [pendingAiDisclosure, setPendingAiDisclosure] = useState<{
     provider: ProviderIdentityInput;
     purpose: ThirdPartyDisclosurePurpose;
@@ -481,6 +488,7 @@ export const AppShell: React.FC = () => {
           })}
           <button
             type="button"
+            ref={mobileMenuTriggerRef}
             onClick={() => setMobileMenuOpen(true)}
             aria-label="Open all modules menu"
             className="flex flex-col items-center justify-center min-h-[44px] text-[10px] font-mono tracking-[0.04em] uppercase text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
@@ -500,14 +508,16 @@ export const AppShell: React.FC = () => {
             exit={{ opacity: 0 }}
             transition={reducedMotion ? { duration: 0 } : MOTION_TRANSITIONS.fast}
             className="lg:hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-[3px] flex justify-end"
-            role="dialog"
-            aria-modal="true"
-            aria-label="All Vossan modules"
             onClick={(e) => {
               if (e.target === e.currentTarget) setMobileMenuOpen(false);
             }}
           >
             <motion.div
+              ref={mobileMenuRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label="All Vossan modules"
+              tabIndex={-1}
               initial={reducedMotion ? undefined : { x: '100%' }}
               animate={reducedMotion ? undefined : { x: 0 }}
               exit={reducedMotion ? undefined : { x: '100%' }}

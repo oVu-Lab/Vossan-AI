@@ -513,3 +513,86 @@
 All production configuration and runtime verification steps have been documented. Execution requires authorized access to the deployed production environment and production secrets. Verification results will determine whether production deployment is authorized.
 
 **Release Decision:** PRODUCTION VERIFICATION REQUIREMENTS NOT MET — Cannot deploy without executing this verification checklist with authorized deployment access.
+
+---
+
+## Coverage Addendum — Final Release Readiness
+
+All procedures in this document are **PRODUCTION-ONLY** unless explicitly marked “local”. No procedure in this plan was executed during this release-readiness phase. No staging, production, remote migration, live Stripe, or production-data operation was performed.
+
+### Required Coverage Matrix
+
+| Required area | Covered section | Status | Production-only? |
+|---|---|---|---|
+| Pre-deployment configuration review | Pre-Deployment Authorization; Production Configuration Verification | PARTIAL — checklist exists, execution pending | Yes |
+| Authentication and CSRF verification | Authentication Configuration Verification; CSRF Protection Verification | PARTIAL — local E2E passes 33/33; remote pending | Yes |
+| Worker and Durable Object health | Durable Object Bindings; Health Check Verification | PARTIAL — local tests pass; health endpoint check pending | Yes |
+| D1 schema compatibility | Database Bindings | PARTIAL — local schema reviewed; remote migration state pending | Yes |
+| Premium entitlement checks | Billing Configuration Verification; Sync and Backup Boundaries Verification | PARTIAL — source/tests pass; live posture pending | Yes |
+| Sync and backup verification | Sync and Backup Boundaries Verification | PARTIAL — source/tests pass; recovery drill pending | Yes |
+| Account deletion | New below | PARTIAL — in-product flow exists; purge verification pending | Yes |
+| Monitoring and incident response | New below | BLOCKED — no verified external monitoring or staffed incident ownership | Yes |
+| Backup and recovery | New below | PARTIAL — integrity check exists; restore-apply/recovery drill unverified | Yes |
+| Rollback conditions | Post-Verification Actions | PARTIAL — high-level; exact rollback owner and command set pending | Yes |
+| Explicit stop conditions | New below | PARTIAL — list defined below; owner must confirm authority | Yes |
+
+### Account Deletion Verification — PRODUCTION-ONLY
+
+1. Use a disposable authorized test account only. Do not use live user data.
+2. Record the account ID, request ID, and timestamp without recording cookies, tokens, or secrets.
+3. Confirm the in-product authenticated export works before deletion (`GET /api/account/export`).
+4. Trigger authenticated deletion with explicit confirmation (`DELETE /api/account`).
+5. Verify session and device revocation by attempting authenticated access with the deleted account’s credentials; access must fail.
+6. Verify the deletion receipt and any documented delayed-cleanup status through the authorized internal path.
+7. Confirm backup row cleanup status. Do not claim object/backup erasure unless the implemented cleanup path is verified.
+8. Stop immediately if the deletion flow returns partial success without a receipt or if any secret appears in logs.
+
+### Monitoring and Incident Response Verification — PRODUCTION-ONLY
+
+1. Confirm Worker observability is enabled and log retention is approved by the owner.
+2. Confirm the designated incident owner and escalation contact exist before enabling production traffic.
+3. Trigger only a harmless, pre-approved test event that produces a structured audit log.
+4. Verify the event can be located by request ID, route, category, and timestamp.
+5. Verify no cookies, bearer tokens, API keys, passwords, recovery tokens, Stripe secrets, or webhook signatures appear in logs.
+6. Execute the documented containment steps (session/device revocation, configuration access) against the test account only.
+7. Record root cause, timeline, impact, actions, and restoration as a post-incident note.
+8. If no owner, escalation path, or verified log access exists, stop; this is a release blocker.
+
+### Backup and Recovery Verification — PRODUCTION-ONLY
+
+1. Use a disposable authorized test account only.
+2. Create an encrypted backup through the implemented backup endpoint.
+3. Retrieve the backup in preview mode and verify checksum/integrity validation.
+4. If a restore-apply path is implemented and authorized, dry-run restore against isolated test data.
+5. Verify schema compatibility, conflict handling, and audit-log generation.
+6. Do not restore into a live user account or production database state.
+7. Record recovery evidence and any gaps. Do not claim RPO/RTO without an executed, measured drill.
+
+### Rollback Conditions — PRODUCTION-ONLY
+
+Roll back or halt release if any of the following occurs:
+
+- Authentication, CSRF, Origin, or Referer enforcement fails.
+- D1 migration/schema compatibility fails.
+- Durable Object binding, alarm, or sync coordinator health fails.
+- Premium entitlement enforcement or account isolation fails.
+- Advertising requests are observed.
+- New personal information collection appears.
+- Secrets appear in logs, responses, or browser storage.
+- Account deletion or export fails for the authorized test account.
+- Billing webhook verification fails or duplicate events cause inconsistent entitlement state.
+- No incident owner or verified log access is available.
+- Any production data is changed without explicit authorization.
+
+### Explicit Stop Conditions — PRODUCTION-ONLY
+
+Stop verification immediately and do not deploy if:
+
+1. The owner has not approved the monetization posture.
+2. Qualified legal review is absent.
+3. Production access is not explicitly authorized.
+4. Any live Stripe operation is proposed without separate authorization.
+5. Any remote migration is proposed.
+6. Any procedure would modify production user data outside the disposable test account.
+7. Any step requires inventing operator identity, contact information, support coverage, or monitoring capability.
+8. The application is observed collecting prohibited new personal information.

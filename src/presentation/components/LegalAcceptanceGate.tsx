@@ -1,9 +1,10 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight, Database, FileText, ShieldCheck } from 'lucide-react';
 import { isPublicPolicyOrExemptRoute } from '../../domain/legalConsent';
 import { useLegalConsent } from '../context/LegalConsentContext';
 import { CornerBrackets } from '../design-system/hud';
+import { useModalFocus } from '../design-system/modalFocus';
 import { Button } from '../design-system/primitives';
 
 export const LegalAcceptanceGate: React.FC = () => {
@@ -12,10 +13,19 @@ export const LegalAcceptanceGate: React.FC = () => {
   const [checked, setChecked] = useState(false);
   const titleId = useId();
   const checkboxId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setChecked(false);
   }, [termsEvaluation.currentMaterialRevision, termsEvaluation.status]);
+
+  useModalFocus(
+    !isPublicPolicyOrExemptRoute(location.pathname) && termsEvaluation.requiresAcceptance,
+    panelRef,
+    () => {
+      setChecked(false);
+    },
+  );
 
   if (isPublicPolicyOrExemptRoute(location.pathname) || !termsEvaluation.requiresAcceptance) {
     return null;
@@ -32,12 +42,16 @@ export const LegalAcceptanceGate: React.FC = () => {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-[4px] p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
       data-testid="legal-acceptance-gate"
     >
-      <div className="relative w-full max-w-xl max-h-[92vh] overflow-y-auto overscroll-contain hud-surface chamfer-md p-6 shadow-[var(--shadow-elevated)] space-y-5">
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="relative w-full max-w-xl max-h-[92vh] overflow-y-auto overscroll-contain hud-surface chamfer-md p-6 shadow-[var(--shadow-elevated)] space-y-5"
+      >
         <CornerBrackets />
         <span
           aria-hidden="true"
