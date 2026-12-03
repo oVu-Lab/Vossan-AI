@@ -28,6 +28,12 @@ import type {
 } from '../../domain/premiumContracts';
 import type { TermsAcceptanceProof } from '../../domain/legalConsent';
 import type { SyncPullResponse, SyncPushBatchRequest } from '../../domain/syncContracts';
+import {
+  clearCsrfToken,
+  getCsrfTokenGeneration,
+  rememberCsrfTokenFromResponse,
+  withCsrfToken,
+} from '../security/csrfTokenStore';
 
 /**
  * HTTP Adapter for Meridian Premium Backend APIs (L2 Infrastructure).
@@ -98,15 +104,35 @@ export class HttpPremiumBackendAdapter implements PremiumBackendPort {
   }
 
   private async requestJson<T>(path: string, init?: RequestInit): Promise<T> {
-    const res = await this.fetchImpl(`${this.baseUrl}${path}`, {
+    const isStateChanging = (init?.method ?? 'GET').toUpperCase() !== 'GET';
+    const generationBefore = getCsrfTokenGeneration();
+    let res = await this.fetchImpl(`${this.baseUrl}${path}`, {
       ...init,
       credentials: 'include',
-      headers: {
+      headers: withCsrfToken({
         'X-Meridian-Requested-With': 'meridian-web',
         ...(init?.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(init?.headers ?? {}),
-      },
+      }),
     });
+    rememberCsrfTokenFromResponse(res);
+
+    if (
+      isStateChanging &&
+      res.status === 403 &&
+      getCsrfTokenGeneration() !== generationBefore
+    ) {
+      res = await this.fetchImpl(`${this.baseUrl}${path}`, {
+        ...init,
+        credentials: 'include',
+        headers: withCsrfToken({
+          'X-Meridian-Requested-With': 'meridian-web',
+          ...(init?.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+          ...(init?.headers ?? {}),
+        }),
+      });
+      rememberCsrfTokenFromResponse(res);
+    }
 
     const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     if (!res.ok) {
@@ -188,6 +214,7 @@ export class HttpPremiumBackendAdapter implements PremiumBackendPort {
 
   async logout(): Promise<void> {
     await this.requestJson('/api/auth/logout', { method: 'POST', body: JSON.stringify({}) });
+    clearCsrfToken();
   }
 
   async updateAccountProfile(patch: {

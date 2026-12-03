@@ -14,7 +14,9 @@ import { getThirdPartyProviderKey } from '../../domain/permissions';
 import {
   buildClearSessionCookieHeader,
   buildSessionCookieHeader,
+  CSRF_HEADER_NAME,
   evaluateCors,
+  extractAuthSessionIdFromCookie,
   extractSessionIdFromCookie,
   getTrustedClientIp,
   IDEMPOTENCY_HEADER_NAME,
@@ -209,6 +211,11 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
       const apiHeaders = buildApiSecurityHeaders(isHttps);
       const allowedOrigins = parseAllowedOrigins(env.ALLOWED_ORIGINS, environment);
       const cors = evaluateCors(request, { allowedOrigins, allowCredentials: true });
+      const existingSid = extractSessionIdFromCookie(request);
+      const existingAuthSid = extractAuthSessionIdFromCookie(request);
+      const sid = existingSid ?? generateSessionId();
+      const csrfSessionId = existingAuthSid ?? sid;
+      const csrfToken = await maybeIssueCsrfHeader(csrfSessionId, env.CSRF_SIGNING_SECRET, nowProvider());
 
       const respondJson = (
         status: number,
@@ -221,6 +228,7 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
           ...cors.headers,
           'Content-Type': 'application/json; charset=utf-8',
           'X-Meridian-Request-Id': requestId,
+          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
           ...(extraHeaders ?? {}),
         });
         emitSafeAuditLog(
@@ -286,8 +294,6 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
         }
       }
 
-      const existingSid = extractSessionIdFromCookie(request);
-
       // Verify CSRF & Origin BEFORE touching any Durable Object.
       // Signed payment provider webhooks (/api/billing/webhook) are server-to-server HMAC-SHA256 authenticated,
       // not browser cookie requests, so they bypass browser CSRF checks and verify Stripe-Signature instead.
@@ -296,9 +302,11 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
         const csrfCheck = await verifyCsrfAndOrigin({
           request,
           sessionId: existingSid,
+          authSessionId: existingAuthSid,
           allowedOrigins,
           csrfSigningSecret: env.CSRF_SIGNING_SECRET,
           requireStrictCsrfToken: env.REQUIRE_STRICT_CSRF_TOKEN === 'true',
+          nowMs: nowProvider(),
         });
         if (!csrfCheck.ok) {
           // Record abuse ONLY if caller already holds a session DO (never create a DO for cookie-less bots!)
@@ -363,15 +371,9 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
         );
       }
 
-      // Issue session cookie + CSRF header if needed (does NOT create a DO until required!)
-      const sid = existingSid ?? generateSessionId();
       const setCookieHeaders: Record<string, string> = !existingSid
         ? { 'Set-Cookie': buildSessionCookieHeader(sid, request) }
         : {};
-      const csrfHeaderValue = await maybeIssueCsrfHeader(sid, env.CSRF_SIGNING_SECRET);
-      if (csrfHeaderValue) {
-        setCookieHeaders['X-Meridian-CSRF-Token'] = csrfHeaderValue;
-      }
 
       // ZERO-DO FAST PATH for cookie-less read-only GET /api/ai/health & GET /api/ai/config
       if (!existingSid && method === 'GET' && (pathname === '/api/ai/health' || pathname === '/api/ai/config')) {

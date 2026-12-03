@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { SYNC_PROTOCOL_LIMITS } from '../../domain/syncContracts';
+import { CSRF_HEADER_NAME } from '../security/corsAndCsrf';
+import { createCsrfToken } from '../security/cryptoUtils';
 import { applyVerifiedEntitlementEvent } from './authService';
 import { createMeridianWorkerHandler } from './worker';
 import type { MeridianWorkerEnv, WorkersRateLimitBinding } from './types';
@@ -34,6 +36,7 @@ function createTestWorkerEnv(options?: {
     ENVIRONMENT: 'test',
     ALLOWED_ORIGINS: 'https://meridian.test',
     PREVIEW_PREMIUM_FREE_FOR_ALL: options?.previewFree === false ? 'false' : 'true',
+    CSRF_SIGNING_SECRET: 'unit-test-csrf-signing-secret',
     MERIDIAN_DB: db,
     USER_SYNC_COORDINATOR: syncDo,
     EDGE_API_RATE_LIMITER: edgeLimiter,
@@ -120,6 +123,16 @@ describe('Meridian Premium Backend — D1 Migrations, Auth, Sync, DO, Leaderboar
     });
     assert.equal(reg.res.status, 201);
     assert.ok(reg.cookie.startsWith('meridian_auth_sid='));
+    const authSid = reg.cookie.split('=')[1]?.split(';')[0] ?? '';
+    const csrfToken = reg.res.headers.get(CSRF_HEADER_NAME);
+    assert.ok(csrfToken);
+    assert.equal(
+      csrfToken,
+      await createCsrfToken(
+        `${authSid}:${Math.floor(Date.now() / 900_000)}`,
+        env.CSRF_SIGNING_SECRET ?? '',
+      ),
+    );
     const user = reg.json.user as { userId: string; accountIdHash: string; hasPremiumEntitlement: boolean; subscriptionStatus: string };
     assert.equal(user.hasPremiumEntitlement, false);
     assert.equal(user.subscriptionStatus, 'preview_free');

@@ -81,7 +81,7 @@
 		"TURNSTILE_ENABLED": "false",
 		"TURNSTILE_FAIL_MODE": "closed",
 		"VERIFY_CUSTOM_DNS_VIA_DOH": "false",
-		"REQUIRE_STRICT_CSRF_TOKEN": "false"
+		"REQUIRE_STRICT_CSRF_TOKEN": "true"
 	},
 	"env": {
 		"preview": {
@@ -145,7 +145,7 @@
 				"TURNSTILE_FAIL_MODE": "closed",
 				"TURNSTILE_EXPECTED_HOSTNAME": "REPLACE_WITH_PREVIEW_BRANCH.vossan-ai.pages.dev",
 				"VERIFY_CUSTOM_DNS_VIA_DOH": "true",
-				"REQUIRE_STRICT_CSRF_TOKEN": "false"
+				"REQUIRE_STRICT_CSRF_TOKEN": "true"
 			}
 		},
 		"production": {
@@ -209,7 +209,7 @@
 				"TURNSTILE_FAIL_MODE": "closed",
 				"TURNSTILE_EXPECTED_HOSTNAME": "vossan-ai.pages.dev",
 				"VERIFY_CUSTOM_DNS_VIA_DOH": "true",
-				"REQUIRE_STRICT_CSRF_TOKEN": "false"
+				"REQUIRE_STRICT_CSRF_TOKEN": "true"
 			}
 		}
 	}

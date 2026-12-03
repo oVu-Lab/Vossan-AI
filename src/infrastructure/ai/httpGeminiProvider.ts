@@ -25,6 +25,10 @@ import {
   type ThirdPartyDisclosurePurpose,
 } from '../../domain/permissions';
 import type { ThirdPartyAIDisclosureGatePort } from '../../application/ports';
+import {
+  rememberCsrfTokenFromResponse,
+  withCsrfToken,
+} from '../security/csrfTokenStore';
 
 /**
  * L2 Infrastructure Adapter for Meridian's Server-Side AI Proxy (/api/ai/*).
@@ -44,6 +48,10 @@ const JSON_HEADERS = {
 } as const;
 
 const TURNSTILE_HEADER = 'X-Meridian-Turnstile-Token';
+
+function csrfHeaders(headers: HeadersInit = {}): HeadersInit {
+  return withCsrfToken(headers);
+}
 
 function parseRetryAfterHeaderMs(headerVal: string | null): number | undefined {
   if (!headerVal) return undefined;
@@ -146,7 +154,12 @@ export class HttpGeminiProvider implements AIProvider {
     this.baseUrl = (options.baseUrl ?? '').replace(/\/+$/, '');
     this.generateTimeoutMs = options.generateTimeoutMs ?? APP_CONFIG.ai.requestTimeoutMs;
     this.streamTimeoutMs = options.streamTimeoutMs ?? 70_000;
-    this.fetchImpl = options.fetchImpl ?? ((...args) => fetch(...args));
+    const baseFetch = options.fetchImpl ?? ((...args) => fetch(...args));
+    this.fetchImpl = async (...args) => {
+      const response = await baseFetch(...args);
+      rememberCsrfTokenFromResponse(response);
+      return response;
+    };
     this.turnstileTokenProvider = options.turnstileTokenProvider;
     this.disclosureGate = options.disclosureGate;
   }
@@ -198,7 +211,7 @@ export class HttpGeminiProvider implements AIProvider {
       const res = await this.fetchImpl(this.url('/api/ai/eligibility'), {
         method: 'POST',
         credentials: 'same-origin',
-        headers: JSON_HEADERS,
+        headers: csrfHeaders(JSON_HEADERS),
         body: JSON.stringify({
           providerDeclaration,
         }),
@@ -274,7 +287,7 @@ export class HttpGeminiProvider implements AIProvider {
     const res = await this.fetchImpl(this.url('/api/ai/config'), {
       method: 'POST',
       credentials: 'same-origin',
-      headers: JSON_HEADERS,
+      headers: csrfHeaders(JSON_HEADERS),
       body: JSON.stringify(input),
     });
     if (!res.ok) {
@@ -290,7 +303,7 @@ export class HttpGeminiProvider implements AIProvider {
     const res = await this.fetchImpl(this.url('/api/ai/config/key'), {
       method: 'DELETE',
       credentials: 'same-origin',
-      headers: JSON_HEADERS,
+      headers: csrfHeaders(JSON_HEADERS),
       body: JSON.stringify({ provider }),
     });
     if (!res.ok) {
@@ -315,7 +328,7 @@ export class HttpGeminiProvider implements AIProvider {
       this.fetchImpl(this.url('/api/ai/custom/models'), {
         method: 'POST',
         credentials: 'same-origin',
-        headers: this.buildJsonHeaders(token),
+        headers: csrfHeaders(this.buildJsonHeaders(token)),
         body: JSON.stringify({
           baseUrl: input?.baseUrl,
           apiKey: input?.apiKey,
@@ -367,7 +380,7 @@ export class HttpGeminiProvider implements AIProvider {
       this.fetchImpl(this.url('/api/ai/test'), {
         method: 'POST',
         credentials: 'same-origin',
-        headers: this.buildJsonHeaders(token),
+        headers: csrfHeaders(this.buildJsonHeaders(token)),
         body: JSON.stringify({
           ...payloadBase,
           ...(token ? { turnstileToken: token } : {}),
@@ -448,7 +461,7 @@ export class HttpGeminiProvider implements AIProvider {
       const res = await this.fetchImpl(this.url('/api/ai/decision'), {
         method: 'POST',
         credentials: 'same-origin',
-        headers: JSON_HEADERS,
+        headers: csrfHeaders(JSON_HEADERS),
         signal: controller.signal,
         body: JSON.stringify({
           currentMessage: request.currentMessage,
@@ -512,7 +525,7 @@ export class HttpGeminiProvider implements AIProvider {
       this.fetchImpl(this.url('/api/ai/generate'), {
         method: 'POST',
         credentials: 'same-origin',
-        headers: this.buildJsonHeaders(token),
+        headers: csrfHeaders(this.buildJsonHeaders(token)),
         signal: controller.signal,
         body: JSON.stringify({
           capabilityId: request.capabilityId,
@@ -609,7 +622,7 @@ export class HttpGeminiProvider implements AIProvider {
       this.fetchImpl(this.url('/api/ai/chat/stream'), {
         method: 'POST',
         credentials: 'same-origin',
-        headers: this.buildJsonHeaders(token),
+        headers: csrfHeaders(this.buildJsonHeaders(token)),
         signal: controller.signal,
         body: JSON.stringify({
           capabilityId: request.capabilityId,

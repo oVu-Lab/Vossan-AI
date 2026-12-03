@@ -7,6 +7,9 @@ export const CSRF_HEADER_NAME = 'x-meridian-csrf-token';
 export const AI_REQUEST_HEADER_NAME = 'x-meridian-ai-request';
 export const TURNSTILE_HEADER_NAME = 'x-meridian-turnstile-token';
 export const IDEMPOTENCY_HEADER_NAME = 'idempotency-key';
+export const AUTH_SESSION_COOKIE_NAME = 'meridian_auth_sid';
+
+const CSRF_TOKEN_TTL_MS = 15 * 60 * 1000;
 
 export interface CorsConfig {
   allowedOrigins: readonly string[];
@@ -52,8 +55,8 @@ export function evaluateCors(
     Vary: 'Origin',
     'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
     'Access-Control-Allow-Headers':
-      'Content-Type, X-Meridian-AI-Request, X-Meridian-Requested-With, X-Meridian-CSRF-Token, X-Meridian-Turnstile-Token, X-Meridian-Turn-Id, Idempotency-Key',
-    'Access-Control-Expose-Headers': 'X-Meridian-Request-Id, X-Meridian-CSRF-Token, Retry-After',
+      `Content-Type, X-Meridian-AI-Request, X-Meridian-Requested-With, ${CSRF_HEADER_NAME}, X-Meridian-Turnstile-Token, X-Meridian-Turn-Id, Idempotency-Key`,
+    'Access-Control-Expose-Headers': `X-Meridian-Request-Id, ${CSRF_HEADER_NAME}, Retry-After`,
     'Access-Control-Max-Age': '600',
   };
   if (config.allowCredentials) {
@@ -90,6 +93,13 @@ export function parseCookieHeader(cookieHeader: string | null): Record<string, s
 export function extractSessionIdFromCookie(request: Request): string | null {
   const cookies = parseCookieHeader(request.headers.get('cookie'));
   const sid = cookies[SESSION_COOKIE_NAME];
+  if (!sid || !/^[a-f0-9]{64}$/.test(sid)) return null;
+  return sid;
+}
+
+export function extractAuthSessionIdFromCookie(request: Request): string | null {
+  const cookies = parseCookieHeader(request.headers.get('cookie'));
+  const sid = cookies[AUTH_SESSION_COOKIE_NAME];
   if (!sid || !/^[a-f0-9]{64}$/.test(sid)) return null;
   return sid;
 }
@@ -136,8 +146,18 @@ export async function verifyCsrfAndOrigin(params: {
   allowedOrigins: readonly string[];
   csrfSigningSecret?: string;
   requireStrictCsrfToken?: boolean;
+  authSessionId?: string | null;
+  nowMs?: number;
 }): Promise<{ ok: boolean; reason?: string }> {
-  const { request, sessionId, allowedOrigins, csrfSigningSecret, requireStrictCsrfToken } = params;
+  const {
+    request,
+    sessionId,
+    allowedOrigins,
+    csrfSigningSecret,
+    requireStrictCsrfToken,
+    authSessionId,
+    nowMs = Date.now(),
+  } = params;
   const method = request.method.toUpperCase();
   if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') {
     return { ok: true };
@@ -160,9 +180,36 @@ export async function verifyCsrfAndOrigin(params: {
     return { ok: false, reason: 'cross_site_without_allowed_origin' };
   }
 
+  const refererHeader = request.headers.get('referer')?.trim();
+  if (refererHeader) {
+    let refererOrigin: string;
+    try {
+      refererOrigin = new URL(refererHeader).origin.toLowerCase();
+    } catch {
+      return { ok: false, reason: 'invalid_referer' };
+    }
+    const isSameReferer = refererOrigin === requestOrigin.toLowerCase();
+    const isAllowedReferer = allowedOrigins.some(
+      (o) => o.replace(/\/+$/, '').toLowerCase() === refererOrigin,
+    );
+    if (!isSameReferer && !isAllowedReferer) {
+      return { ok: false, reason: 'referer_not_allowed' };
+    }
+  }
+
   const csrfToken = request.headers.get(CSRF_HEADER_NAME);
-  if (csrfToken && sessionId && csrfSigningSecret) {
-    const valid = await verifyCsrfToken(csrfToken, sessionId, csrfSigningSecret);
+  const bearerToken =
+    request.headers.get('authorization')?.toLowerCase().startsWith('bearer ') ?? false;
+  if (bearerToken) {
+    return { ok: true };
+  }
+  const sessionToken = authSessionId ?? sessionId;
+  if (csrfToken && sessionToken && csrfSigningSecret) {
+    const valid = await verifyCsrfToken(
+      csrfToken,
+      `${sessionToken}:${Math.floor(nowMs / CSRF_TOKEN_TTL_MS)}`,
+      csrfSigningSecret,
+    );
     if (!valid) return { ok: false, reason: 'invalid_csrf_token' };
     return { ok: true };
   }
@@ -181,9 +228,10 @@ export async function verifyCsrfAndOrigin(params: {
 export async function maybeIssueCsrfHeader(
   sessionId: string,
   csrfSigningSecret?: string,
+  nowMs: number = Date.now(),
 ): Promise<string | null> {
   if (!csrfSigningSecret) return null;
-  return createCsrfToken(sessionId, csrfSigningSecret);
+  return createCsrfToken(`${sessionId}:${Math.floor(nowMs / CSRF_TOKEN_TTL_MS)}`, csrfSigningSecret);
 }
 
 export async function readBoundedJsonBody(

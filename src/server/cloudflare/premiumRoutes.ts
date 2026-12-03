@@ -5,7 +5,7 @@ import type {
 } from '../../domain/e2eeContracts';
 import type { DevicePlatform, LeaderboardPeriod } from '../../domain/premiumContracts';
 import type { SyncPushBatchRequest } from '../../domain/syncContracts';
-import { readBoundedJsonBody } from '../security/corsAndCsrf';
+import { CSRF_HEADER_NAME, maybeIssueCsrfHeader, readBoundedJsonBody } from '../security/corsAndCsrf';
 import { ENDPOINT_POLICY_REGISTRY, type EndpointCategory } from '../security/policyRegistry';
 import {
   buildAuthSessionCookieHeader,
@@ -119,6 +119,18 @@ export interface PremiumRouteContext {
 export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<Response> {
   const { request, url, method, pathname, env, category, requestId, nowMs, respondJson } = ctx;
   const db = env.MERIDIAN_DB;
+
+  const authSessionHeaders = async (sessionToken: string): Promise<Record<string, string>> => {
+    const csrfToken = await maybeIssueCsrfHeader(
+      sessionToken,
+      env.CSRF_SIGNING_SECRET,
+      ctx.nowMs,
+    );
+    return {
+      'Set-Cookie': buildAuthSessionCookieHeader(sessionToken, request),
+      ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
+    };
+  };
 
   if (!db) {
     return respondJson(503, {
@@ -253,7 +265,7 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
         deviceId: reg.deviceId,
         previewModeFreeForAll: isPreviewPremiumFreeForAll(env),
       },
-      { 'Set-Cookie': buildAuthSessionCookieHeader(reg.sessionToken, request) },
+      await authSessionHeaders(reg.sessionToken),
     );
   }
 
@@ -289,7 +301,7 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
         deviceId: login.deviceId,
         previewModeFreeForAll: isPreviewPremiumFreeForAll(env),
       },
-      { 'Set-Cookie': buildAuthSessionCookieHeader(login.sessionToken, request) },
+      await authSessionHeaders(login.sessionToken),
     );
   }
 
