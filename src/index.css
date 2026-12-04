@@ -1686,6 +1686,57 @@
   animation: cal-core-text-crossfade 200ms var(--ease-out) both;
 }
 
+/* ==========================================================================
+   Contextual Far-Left Utility Surface (Translucent, Zero Backdrop-Blur)
+   ========================================================================== */
+.hud-left-utility-surface {
+  background: rgba(248, 250, 252, 0.80);
+  border: 1px solid rgba(2, 132, 199, 0.24);
+  box-shadow:
+    0 6px 20px -12px rgba(15, 23, 42, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.82);
+}
+
+.dark .hud-left-utility-surface {
+  background: rgba(6, 13, 24, 0.68);
+  border: 1px solid rgba(34, 211, 238, 0.28);
+  box-shadow:
+    0 10px 26px -12px rgba(2, 6, 16, 0.86),
+    0 0 18px -8px rgba(34, 211, 238, 0.24),
+    inset 0 1px 0 rgba(34, 211, 238, 0.16);
+}
+
+.hud-left-utility-item {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-secondary);
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+
+.hud-left-utility-item:hover:not(:disabled) {
+  background: rgba(2, 132, 199, 0.09);
+  border-color: rgba(2, 132, 199, 0.28);
+  color: var(--ink-primary);
+}
+
+.dark .hud-left-utility-item:hover:not(:disabled) {
+  background: rgba(34, 211, 238, 0.10);
+  border-color: rgba(34, 211, 238, 0.34);
+  color: var(--ink-primary);
+}
+
+.hud-left-utility-item-active {
+  background: var(--accent-soft);
+  border-color: var(--accent-primary);
+  color: var(--accent-strong);
+}
+
+.dark .hud-left-utility-item-active {
+  background: rgba(34, 211, 238, 0.14);
+  border-color: rgba(34, 211, 238, 0.52);
+  color: var(--accent-primary);
+}
+
 /* Contain scroll in overlays */
 .overscroll-contain {
   overscroll-behavior: contain;

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Award,
@@ -37,6 +37,7 @@ import {
 } from '../../application/dataPortability';
 import { COMMON_TIMEZONES, getDefaultTimezone, toDateKey } from '../../domain/dates';
 import { useApp } from '../context/AppContext';
+import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
 import { usePremium } from '../context/PremiumContext';
 import { usePWAInstall, usePwaUpdate, useStoragePersistence } from '../hooks/usePlatformHooks';
 import { PwaInstallGuideDialog } from '../components/PwaInstallExperience';
@@ -89,6 +90,32 @@ export const ProfilePage: React.FC = () => {
   const [saving, setSaving] = useState(false);
 
   const syncStatus = useMemo(() => services.sync.getStatus(), [services]);
+
+  const profileUtilityConfig = useMemo(
+    () =>
+      data
+        ? {
+            id: 'profile',
+            title: 'Workspace',
+            subtitle: 'Identity & Sync',
+            groups: [
+              {
+                id: 'profile-workspace',
+                title: 'Configuration',
+                items: [
+                  { id: 'ws-profile', kind: 'link' as const, label: 'Profile', icon: 'user' as const, to: '/profile', active: true },
+                  { id: 'ws-settings', kind: 'link' as const, label: 'Settings', icon: 'settings' as const, to: '/settings' },
+                  { id: 'ws-ai', kind: 'link' as const, label: 'AI Setup', icon: 'sliders' as const, to: '/ai-setup' },
+                  { id: 'ws-data', kind: 'link' as const, label: 'Data Backup', icon: 'database' as const, to: '/data' },
+                  { id: 'ws-privacy', kind: 'link' as const, label: 'Privacy', icon: 'shield' as const, to: '/privacy' },
+                ],
+              },
+            ],
+          }
+        : null,
+    [data],
+  );
+  useRegisterContextualUtility(profileUtilityConfig);
 
   if (!data) {
     return <SkeletonBlock className="h-64" />;
@@ -307,6 +334,42 @@ export const SettingsPage: React.FC = () => {
   );
   const [notifExplainerOpen, setNotifExplainerOpen] = useState(false);
 
+  const settingsUtilityConfig = useMemo(
+    () =>
+      data
+        ? {
+            id: 'settings',
+            title: 'Settings',
+            subtitle: 'Jump to section',
+            groups: [
+              {
+                id: 'settings-sections',
+                title: 'Sections',
+                items: [
+                  { id: 'sec-appearance', kind: 'anchor' as const, label: 'Appearance', icon: 'palette' as const, targetId: 'settings-appearance' },
+                  { id: 'sec-ai', kind: 'anchor' as const, label: 'AI Voice', icon: 'sliders' as const, targetId: 'settings-ai' },
+                  { id: 'sec-tz', kind: 'anchor' as const, label: 'Timezone', icon: 'globe' as const, targetId: 'settings-timezone' },
+                  { id: 'sec-reminders', kind: 'anchor' as const, label: 'Reminders', icon: 'bell' as const, targetId: 'settings-reminders' },
+                  { id: 'sec-updates', kind: 'anchor' as const, label: 'App Updates', icon: 'smartphone' as const, targetId: 'settings-updates' },
+                  { id: 'sec-consent', kind: 'anchor' as const, label: 'Consent', icon: 'shield' as const, targetId: 'privacy-consent' },
+                ],
+              },
+              {
+                id: 'settings-related',
+                title: 'Workspace',
+                items: [
+                  { id: 'set-ai-setup', kind: 'link' as const, label: 'AI Setup', icon: 'sliders' as const, to: '/ai-setup' },
+                  { id: 'set-data', kind: 'link' as const, label: 'Data Backup', icon: 'database' as const, to: '/data' },
+                  { id: 'set-privacy', kind: 'link' as const, label: 'Privacy', icon: 'shield' as const, to: '/privacy' },
+                ],
+              },
+            ],
+          }
+        : null,
+    [data],
+  );
+  useRegisterContextualUtility(settingsUtilityConfig);
+
   if (!data) return <SkeletonBlock className="h-64" />;
 
   const unlockedPalettes = getUnlockedPalettes(data.userAchievements, levelInfo.level);
@@ -398,7 +461,7 @@ export const SettingsPage: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
         {/* Left Column: Appearance, Audio, Palettes & AI Voice */}
         <div className="space-y-3">
-          <ChamferPanel chamfer="md" accentTop className="p-3.5 space-y-3">
+          <ChamferPanel id="settings-appearance" chamfer="md" accentTop className="p-3.5 space-y-3 scroll-mt-2">
             <SectionHeader title="Appearance & Audio" subtitle="Themes, sound cues, and signal palettes" />
 
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -489,7 +552,7 @@ export const SettingsPage: React.FC = () => {
           </ChamferPanel>
 
           {/* AI Provider & Coaching Voice */}
-          <ChamferPanel chamfer="md" className="p-3.5 space-y-2.5">
+          <ChamferPanel id="settings-ai" chamfer="md" className="p-3.5 space-y-2.5 scroll-mt-2">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 min-w-0">
                 <Sliders className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
@@ -526,7 +589,7 @@ export const SettingsPage: React.FC = () => {
 
         {/* Right Column: Timezone, Local Reminders & App Updates */}
         <div className="space-y-3">
-          <ChamferPanel chamfer="md" className="p-3.5">
+          <ChamferPanel id="settings-timezone" chamfer="md" className="p-3.5 scroll-mt-2">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="flex items-start gap-2 min-w-0">
                 <Globe className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
@@ -558,7 +621,7 @@ export const SettingsPage: React.FC = () => {
             </div>
           </ChamferPanel>
 
-          <ChamferPanel chamfer="md" className="p-3.5 space-y-2.5">
+          <ChamferPanel id="settings-reminders" chamfer="md" className="p-3.5 space-y-2.5 scroll-mt-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-start gap-2 min-w-0">
                 <Bell className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
@@ -638,7 +701,7 @@ export const SettingsPage: React.FC = () => {
             </div>
           </ChamferPanel>
 
-          <ChamferPanel chamfer="md" className="p-3.5">
+          <ChamferPanel id="settings-updates" chamfer="md" className="p-3.5 scroll-mt-2">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex items-center gap-2 min-w-0">
                 <Smartphone className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
@@ -745,9 +808,8 @@ export const DataManagementPage: React.FC = () => {
   const [confirmResetAll, setConfirmResetAll] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  if (!data) return <SkeletonBlock className="h-64" />;
-
-  const handleExport = () => {
+  const handleExport = useCallback(() => {
+    if (!data) return;
     const payload = buildExportPayload(data);
     const json = JSON.stringify(payload, null, 2);
     const blob = new Blob([json], { type: 'application/json' });
@@ -760,7 +822,46 @@ export const DataManagementPage: React.FC = () => {
     link.remove();
     URL.revokeObjectURL(url);
     pushToast({ title: 'JSON backup exported', description: 'Zero secrets included.', tone: 'success' });
-  };
+  }, [data, pushToast]);
+
+  const dataUtilityConfig = useMemo(
+    () =>
+      data
+        ? {
+            id: 'data-management',
+            title: 'Data Tools',
+            subtitle: 'Local-first storage',
+            groups: [
+              {
+                id: 'data-actions',
+                items: [
+                  {
+                    id: 'data-export',
+                    kind: 'action' as const,
+                    label: 'Export Backup',
+                    icon: 'database' as const,
+                    emphasis: 'primary' as const,
+                    onSelect: handleExport,
+                  },
+                ],
+              },
+              {
+                id: 'data-workspace',
+                title: 'Workspace',
+                items: [
+                  { id: 'dt-settings', kind: 'link' as const, label: 'Settings', icon: 'settings' as const, to: '/settings' },
+                  { id: 'dt-privacy', kind: 'link' as const, label: 'Privacy', icon: 'shield' as const, to: '/privacy' },
+                  { id: 'dt-ai', kind: 'link' as const, label: 'AI Setup', icon: 'sliders' as const, to: '/ai-setup' },
+                ],
+              },
+            ],
+          }
+        : null,
+    [data, handleExport],
+  );
+  useRegisterContextualUtility(dataUtilityConfig);
+
+  if (!data) return <SkeletonBlock className="h-64" />;
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -1136,6 +1237,28 @@ export const PrivacyPage: React.FC = () => {
       : localState.adConsentGranted
         ? 'ad units published, consent granted'
         : 'ad units published, consent not granted';
+
+  const privacyUtilityConfig = useMemo(
+    () => ({
+      id: 'privacy',
+      title: 'Privacy',
+      subtitle: 'Controls & Policies',
+      groups: [
+        {
+          id: 'priv-controls',
+          title: 'Workspace',
+          items: [
+            { id: 'priv-settings', kind: 'link' as const, label: 'Consent Settings', icon: 'settings' as const, to: '/settings#privacy-consent' },
+            { id: 'priv-data', kind: 'link' as const, label: 'Data Backup', icon: 'database' as const, to: '/data' },
+            { id: 'priv-ai', kind: 'link' as const, label: 'AI Setup', icon: 'sliders' as const, to: '/ai-setup' },
+            { id: 'priv-legal', kind: 'link' as const, label: 'Policy Center', icon: 'fileText' as const, to: '/legal' },
+          ],
+        },
+      ],
+    }),
+    [],
+  );
+  useRegisterContextualUtility(privacyUtilityConfig);
 
   return (
     <div className="space-y-3" data-testid="privacy-page">

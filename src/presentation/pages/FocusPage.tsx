@@ -14,6 +14,7 @@ import {
 import { getLastNDays, toDateKey } from '../../domain/dates';
 import type { FocusSession } from '../../domain/types';
 import { useApp } from '../context/AppContext';
+import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
 import { Button, Input, PageHeader, SectionHeader, SegmentedTabs } from '../design-system/primitives';
 import { ChamferPanel, SegmentedGauge } from '../design-system/hud';
 import { playInterfaceSound } from '../design-system/sound';
@@ -155,6 +156,89 @@ export const FocusPage: React.FC = () => {
     logFocusSession,
     data?.preferences.timeZone,
   ]);
+
+  const focusUtilityConfig = useMemo(
+    () =>
+      data
+        ? {
+            id: 'focus',
+            title: 'Focus Deck',
+            subtitle: running ? 'Session active' : 'Standby',
+            groups: [
+              {
+                id: 'focus-mode',
+                title: 'Mode',
+                layout: 'chips' as const,
+                items: [
+                  {
+                    id: 'focus-short',
+                    kind: 'action' as const,
+                    label: `${preferredFocusMin}m`,
+                    icon: 'timer' as const,
+                    active: mode === 'short',
+                    disabled: running,
+                    onSelect: () => setMode('short'),
+                  },
+                  {
+                    id: 'focus-deep',
+                    kind: 'action' as const,
+                    label: `${Math.max(50, preferredFocusMin * 2)}m`,
+                    active: mode === 'deep',
+                    disabled: running,
+                    onSelect: () => setMode('deep'),
+                  },
+                  {
+                    id: 'focus-custom',
+                    kind: 'action' as const,
+                    label: 'Custom',
+                    active: mode === 'custom',
+                    disabled: running,
+                    onSelect: () => setMode('custom'),
+                  },
+                  {
+                    id: 'focus-break',
+                    kind: 'action' as const,
+                    label: `Break ${preferredBreakMin}m`,
+                    shortLabel: `${preferredBreakMin}m`,
+                    active: mode === 'break',
+                    disabled: running,
+                    onSelect: () => setMode('break'),
+                  },
+                ],
+              },
+              {
+                id: 'focus-related',
+                title: 'Related',
+                items: [
+                  {
+                    id: 'focus-breathing',
+                    kind: 'link' as const,
+                    label: 'Breathing Reset',
+                    icon: 'wind' as const,
+                    to: '/breathing',
+                  },
+                  {
+                    id: 'focus-planner',
+                    kind: 'link' as const,
+                    label: 'Daily Planner',
+                    icon: 'checkSquare' as const,
+                    to: '/planner',
+                  },
+                  {
+                    id: 'focus-analytics',
+                    kind: 'link' as const,
+                    label: 'Focus Trends',
+                    icon: 'barChart' as const,
+                    to: '/analytics',
+                  },
+                ],
+              },
+            ],
+          }
+        : null,
+    [data, running, mode, preferredFocusMin, preferredBreakMin],
+  );
+  useRegisterContextualUtility(focusUtilityConfig);
 
   if (!data) return null;
 

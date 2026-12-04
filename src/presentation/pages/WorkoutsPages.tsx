@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Activity,
@@ -14,6 +14,7 @@ import {
 import { toDateKey } from '../../domain/dates';
 import type { WorkoutExerciseLog, WorkoutSession, WorkoutTemplate } from '../../domain/types';
 import { useApp } from '../context/AppContext';
+import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
 import {
   Button,
   ConfirmDialog,
@@ -43,6 +44,62 @@ export const WorkoutsDashboardPage: React.FC = () => {
   const [actNotes, setActNotes] = useState('');
   const [loggingActivity, setLoggingActivity] = useState(false);
   const [confirmDeleteSession, setConfirmDeleteSession] = useState<WorkoutSession | null>(null);
+
+  const workoutsUtilityConfig = useMemo(
+    () =>
+      data
+        ? {
+            id: 'workouts-dashboard',
+            title: 'Movement',
+            subtitle: `${data.workoutTemplates.length} templates`,
+            groups: [
+              {
+                id: 'workouts-actions',
+                items: [
+                  {
+                    id: 'wk-log-movement',
+                    kind: 'action' as const,
+                    label: 'Log Movement',
+                    icon: 'plus' as const,
+                    emphasis: 'primary' as const,
+                    onSelect: () => setActivityModal(true),
+                  },
+                  {
+                    id: 'wk-start-session',
+                    kind: 'link' as const,
+                    label: 'Start Session',
+                    icon: 'play' as const,
+                    to: '/workouts/session',
+                  },
+                ],
+              },
+              {
+                id: 'workouts-nav',
+                title: 'Section',
+                items: [
+                  {
+                    id: 'wk-overview',
+                    kind: 'link' as const,
+                    label: 'Overview',
+                    icon: 'dumbbell' as const,
+                    to: '/workouts',
+                    active: true,
+                  },
+                  {
+                    id: 'wk-library',
+                    kind: 'link' as const,
+                    label: 'Exercise Library',
+                    icon: 'compass' as const,
+                    to: '/workouts/library',
+                  },
+                ],
+              },
+            ],
+          }
+        : null,
+    [data],
+  );
+  useRegisterContextualUtility(workoutsUtilityConfig);
 
   if (!data) return null;
 
@@ -261,6 +318,67 @@ export const WorkoutLibraryPage: React.FC = () => {
   const [selectedExIds, setSelectedExIds] = useState<string[]>(['ex-bodyweight-squat', 'ex-pushup']);
   const [confirmDeleteTemplate, setConfirmDeleteTemplate] = useState<WorkoutTemplate | null>(null);
   const [savingTemplate, setSavingTemplate] = useState(false);
+
+  const libraryUtilityConfig = useMemo(
+    () =>
+      data
+        ? {
+            id: 'workouts-library',
+            title: 'Library',
+            subtitle: `${data.exercises.length} movements`,
+            groups: [
+              {
+                id: 'wk-lib-actions',
+                items: [
+                  {
+                    id: 'wk-lib-new-tpl',
+                    kind: 'action' as const,
+                    label: 'New Template',
+                    icon: 'plus' as const,
+                    emphasis: 'primary' as const,
+                    onSelect: () => setTplModal(true),
+                  },
+                ],
+              },
+              {
+                id: 'wk-lib-filter',
+                title: 'Movement Type',
+                layout: 'chips' as const,
+                items: ['all', 'bodyweight', 'strength', 'mobility', 'balance', 'cardio'].map((cat) => ({
+                  id: `wk-ex-${cat}`,
+                  kind: 'action' as const,
+                  label: cat === 'all' ? 'All' : cat.charAt(0).toUpperCase() + cat.slice(1),
+                  shortLabel: cat === 'all' ? 'All' : cat === 'bodyweight' ? 'Body' : cat.slice(0, 6),
+                  active: exFilter === cat,
+                  onSelect: () => setExFilter(cat),
+                })),
+              },
+              {
+                id: 'wk-lib-nav',
+                title: 'Section',
+                items: [
+                  {
+                    id: 'wk-lib-back',
+                    kind: 'link' as const,
+                    label: 'Workouts Home',
+                    icon: 'arrowLeft' as const,
+                    to: '/workouts',
+                  },
+                  {
+                    id: 'wk-lib-session',
+                    kind: 'link' as const,
+                    label: 'Start Session',
+                    icon: 'play' as const,
+                    to: '/workouts/session',
+                  },
+                ],
+              },
+            ],
+          }
+        : null,
+    [data, exFilter],
+  );
+  useRegisterContextualUtility(libraryUtilityConfig);
 
   if (!data) return null;
 

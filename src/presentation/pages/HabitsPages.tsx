@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Archive,
@@ -25,6 +25,7 @@ import { HabitCreateSchema } from '../../domain/schemas';
 import type { Habit, HabitFrequencyType } from '../../domain/types';
 import { HabitProgressControl } from '../components/HabitProgressControl';
 import { useApp } from '../context/AppContext';
+import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
 import {
   Button,
   ConfirmDialog,
@@ -83,9 +84,7 @@ export const HabitsPage: React.FC = () => {
       .filter((h) => categoryFilter === 'all' || h.category === categoryFilter);
   }, [data, filterTab, categoryFilter]);
 
-  if (!data) return null;
-
-  const openNew = () => {
+  const openNew = useCallback(() => {
     setEditing(null);
     setName('');
     setDescription('');
@@ -103,7 +102,105 @@ export const HabitsPage: React.FC = () => {
     setNotes('');
     setFormError(null);
     setModalOpen(true);
-  };
+  }, [today]);
+
+  const categories = useMemo(
+    () => (data ? ['all', ...Array.from(new Set(data.habits.map((h) => h.category)))] : ['all']),
+    [data],
+  );
+  const activeCount = useMemo(() => (data ? data.habits.filter((h) => !h.archived).length : 0), [data]);
+  const archivedCount = useMemo(() => (data ? data.habits.filter((h) => h.archived).length : 0), [data]);
+
+  const habitsUtilityConfig = useMemo(
+    () =>
+      data
+        ? {
+            id: 'habits',
+            title: 'Habit Tools',
+            subtitle: `${filteredHabits.length} shown`,
+            groups: [
+              {
+                id: 'habit-actions',
+                items: [
+                  {
+                    id: 'habit-new',
+                    kind: 'action' as const,
+                    label: 'New Habit',
+                    icon: 'plus' as const,
+                    emphasis: 'primary' as const,
+                    onSelect: openNew,
+                  },
+                ],
+              },
+              {
+                id: 'habit-status',
+                title: 'Status',
+                layout: 'chips' as const,
+                items: [
+                  {
+                    id: 'habit-active',
+                    kind: 'action' as const,
+                    label: `Active (${activeCount})`,
+                    shortLabel: `Active ${activeCount}`,
+                    icon: 'repeat' as const,
+                    active: filterTab === 'active',
+                    onSelect: () => setFilterTab('active'),
+                  },
+                  {
+                    id: 'habit-archived',
+                    kind: 'action' as const,
+                    label: `Archived (${archivedCount})`,
+                    shortLabel: `Arch ${archivedCount}`,
+                    icon: 'archive' as const,
+                    active: filterTab === 'archived',
+                    onSelect: () => setFilterTab('archived'),
+                  },
+                ],
+              },
+              ...(categories.length > 2
+                ? [
+                    {
+                      id: 'habit-categories',
+                      title: 'Category',
+                      layout: 'chips' as const,
+                      items: categories.slice(0, 6).map((cat) => ({
+                        id: `habit-cat-${cat}`,
+                        kind: 'action' as const,
+                        label: cat === 'all' ? 'All' : cat,
+                        active: categoryFilter === cat,
+                        onSelect: () => setCategoryFilter(cat),
+                      })),
+                    },
+                  ]
+                : []),
+              {
+                id: 'habit-related',
+                title: 'Related',
+                items: [
+                  {
+                    id: 'habit-analytics',
+                    kind: 'link' as const,
+                    label: 'Consistency',
+                    icon: 'barChart' as const,
+                    to: '/analytics',
+                  },
+                  {
+                    id: 'habit-planner',
+                    kind: 'link' as const,
+                    label: 'Daily Planner',
+                    icon: 'checkSquare' as const,
+                    to: '/planner',
+                  },
+                ],
+              },
+            ],
+          }
+        : null,
+    [data, filteredHabits.length, openNew, activeCount, archivedCount, filterTab, categories, categoryFilter],
+  );
+  useRegisterContextualUtility(habitsUtilityConfig);
+
+  if (!data) return null;
 
   const openEdit = (h: Habit) => {
     setEditing(h);
@@ -194,8 +291,6 @@ export const HabitsPage: React.FC = () => {
       setDeletingHabit(false);
     }
   };
-
-  const categories = ['all', ...Array.from(new Set(data.habits.map((h) => h.category)))];
 
   return (
     <div className="space-y-2.5">
@@ -550,6 +645,28 @@ export const HabitDetailPage: React.FC = () => {
   const [selectedCellDate, setSelectedCellDate] = useState(toDateKey());
   const [selectedDateAmount, setSelectedDateAmount] = useState('');
   const [selectedDateError, setSelectedDateError] = useState<string | null>(null);
+
+  const habitDetailUtilityConfig = useMemo(
+    () =>
+      data && id
+        ? {
+            id: `habit-detail-${id}`,
+            title: 'Habit Detail',
+            groups: [
+              {
+                id: 'habit-detail-nav',
+                items: [
+                  { id: 'hd-back', kind: 'link' as const, label: 'All Habits', icon: 'arrowLeft' as const, to: '/habits' },
+                  { id: 'hd-analytics', kind: 'link' as const, label: 'Analytics', icon: 'barChart' as const, to: '/analytics' },
+                  { id: 'hd-planner', kind: 'link' as const, label: 'Daily Planner', icon: 'checkSquare' as const, to: '/planner' },
+                ],
+              },
+            ],
+          }
+        : null,
+    [data, id],
+  );
+  useRegisterContextualUtility(habitDetailUtilityConfig);
 
   if (!data) return null;
   const habit = data.habits.find((h) => h.id === id);

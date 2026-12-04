@@ -30,6 +30,7 @@ import { AdSenseSlot } from '../components/AdSenseSlot';
 import { DailyAffirmationCard } from '../components/DailyAffirmationCard';
 import { HabitProgressControl } from '../components/HabitProgressControl';
 import { useApp } from '../context/AppContext';
+import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
 import { Button, Dialog, EmptyState, ProgressRing, SectionHeader } from '../design-system/primitives';
 import {
   ChamferPanel,
@@ -115,6 +116,87 @@ export const DashboardPage: React.FC = () => {
       range7.end,
     );
   }, [data, today]);
+
+  const pendingTasksCount = guidance
+    ? Math.max(0, guidance.dailySummary.tasksTotalToday - guidance.dailySummary.tasksCompleted)
+    : 0;
+  const habitsLeftCount = guidance
+    ? Math.max(0, guidance.dailySummary.habitsScheduled - guidance.dailySummary.habitsCompleted)
+    : 0;
+
+  const dashboardUtilityConfig = useMemo(
+    () =>
+      data && guidance
+        ? {
+            id: 'dashboard',
+            title: 'Command Deck',
+            subtitle: guidance.currentBlock,
+            summary: [
+              {
+                label: 'Tasks Left',
+                value: String(pendingTasksCount),
+                accent: pendingTasksCount > 0 ? ('amber' as const) : ('emerald' as const),
+              },
+              {
+                label: 'Habits Due',
+                value: String(habitsLeftCount),
+                accent: habitsLeftCount > 0 ? ('cyan' as const) : ('emerald' as const),
+              },
+            ],
+            groups: [
+              {
+                id: 'quick-launch',
+                title: 'Quick Actions',
+                items: [
+                  {
+                    id: 'dash-focus',
+                    kind: 'link' as const,
+                    label: 'Start Focus',
+                    icon: 'timer' as const,
+                    to: '/focus',
+                  },
+                  {
+                    id: 'dash-planner',
+                    kind: 'link' as const,
+                    label: 'Daily Planner',
+                    icon: 'checkSquare' as const,
+                    to: '/planner',
+                  },
+                  {
+                    id: 'dash-habits',
+                    kind: 'link' as const,
+                    label: 'Log Habits',
+                    icon: 'repeat' as const,
+                    to: '/habits',
+                  },
+                  {
+                    id: 'dash-weekly',
+                    kind: 'link' as const,
+                    label: 'Weekly Report',
+                    icon: 'fileText' as const,
+                    to: '/reports/weekly',
+                  },
+                ],
+              },
+              {
+                id: 'layout-tools',
+                title: 'View',
+                items: [
+                  {
+                    id: 'dash-customize',
+                    kind: 'action' as const,
+                    label: 'Customize Grid',
+                    icon: 'sliders' as const,
+                    onSelect: () => setCustomizeOpen(true),
+                  },
+                ],
+              },
+            ],
+          }
+        : null,
+    [data, guidance, pendingTasksCount, habitsLeftCount],
+  );
+  useRegisterContextualUtility(dashboardUtilityConfig);
 
   if (!data || !guidance || !weekAnalytics) return null;
 

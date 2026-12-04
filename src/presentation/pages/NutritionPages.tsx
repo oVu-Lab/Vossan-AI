@@ -13,6 +13,7 @@ import {
 import { AIFoodRecognitionSchema } from '../../domain/schemas';
 import type { MealCategory, MealEntry } from '../../domain/types';
 import { useApp } from '../context/AppContext';
+import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
 import { ThirdPartyAIDisclosureDialog } from '../components/JustInTimeConsent';
 import {
   Button,
@@ -54,6 +55,55 @@ export const NutritionJournalPage: React.FC = () => {
     const uniqueDays = new Set(data.meals.map((m) => m.date)).size;
     return { varietyCount: allIngredients.size, uniqueDays };
   }, [data]);
+
+  const nutritionUtilityConfig = useMemo(
+    () =>
+      data
+        ? {
+            id: 'nutrition-journal',
+            title: 'Nutrition',
+            subtitle: `${data.meals.length} logged`,
+            groups: [
+              {
+                id: 'nut-actions',
+                items: [
+                  {
+                    id: 'nut-log-meal',
+                    kind: 'action' as const,
+                    label: 'Log Meal',
+                    icon: 'plus' as const,
+                    emphasis: 'primary' as const,
+                    onSelect: () => setModalOpen(true),
+                  },
+                ],
+              },
+              {
+                id: 'nut-views',
+                title: 'Section',
+                items: [
+                  {
+                    id: 'nut-journal',
+                    kind: 'link' as const,
+                    label: 'Meal Journal',
+                    icon: 'utensils' as const,
+                    to: '/nutrition',
+                    active: true,
+                  },
+                  {
+                    id: 'nut-scanner',
+                    kind: 'link' as const,
+                    label: 'Food Scanner',
+                    icon: 'camera' as const,
+                    to: '/nutrition/scanner',
+                  },
+                ],
+              },
+            ],
+          }
+        : null,
+    [data],
+  );
+  useRegisterContextualUtility(nutritionUtilityConfig);
 
   if (!data || !summary) return null;
 
@@ -235,6 +285,41 @@ export const FoodScannerPage: React.FC = () => {
   const [category, setCategory] = useState<MealCategory>('lunch');
   const [notes, setNotes] = useState('');
   const [hasResult, setHasResult] = useState(false);
+
+  const scannerUtilityConfig = useMemo(
+    () =>
+      data
+        ? {
+            id: 'nutrition-scanner',
+            title: 'Food Scanner',
+            groups: [
+              {
+                id: 'scanner-views',
+                title: 'Section',
+                items: [
+                  {
+                    id: 'scanner-journal',
+                    kind: 'link' as const,
+                    label: 'Meal Journal',
+                    icon: 'utensils' as const,
+                    to: '/nutrition',
+                  },
+                  {
+                    id: 'scanner-active',
+                    kind: 'link' as const,
+                    label: 'Food Scanner',
+                    icon: 'camera' as const,
+                    to: '/nutrition/scanner',
+                    active: true,
+                  },
+                ],
+              },
+            ],
+          }
+        : null,
+    [data],
+  );
+  useRegisterContextualUtility(scannerUtilityConfig);
 
   if (!data) return null;
 

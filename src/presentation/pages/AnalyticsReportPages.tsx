@@ -29,6 +29,7 @@ import { AIWeeklyReviewSchema } from '../../domain/schemas';
 import { buildProgressReviewContext } from '../../application/contextBuilders';
 import type { ProgressSnapshot } from '../../domain/types';
 import { useApp } from '../context/AppContext';
+import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
 import { AdSenseSlot } from '../components/AdSenseSlot';
 import {
   Button,
@@ -83,6 +84,68 @@ export const AnalyticsPage: React.FC = () => {
       range.end,
     );
   }, [data, range.start, range.end]);
+
+  const analyticsUtilityConfig = useMemo(
+    () =>
+      data && overview
+        ? {
+            id: 'analytics',
+            title: 'Analytics',
+            subtitle: `${overview.daysCount}d window`,
+            groups: [
+              {
+                id: 'analytics-range',
+                title: 'Time Range',
+                layout: 'chips' as const,
+                items: (
+                  [
+                    ['7d', '7D'],
+                    ['30d', '30D'],
+                    ['90d', '90D'],
+                    ['custom', 'Custom'],
+                  ] as const
+                ).map(([id, label]) => ({
+                  id: `range-${id}`,
+                  kind: 'action' as const,
+                  label,
+                  icon: id === '7d' ? ('barChart' as const) : undefined,
+                  active: preset === id,
+                  onSelect: () => setPreset(id),
+                })),
+              },
+              {
+                id: 'analytics-reports',
+                title: 'Reports & Modules',
+                items: [
+                  {
+                    id: 'analytics-weekly',
+                    kind: 'link' as const,
+                    label: 'Weekly Report',
+                    icon: 'fileText' as const,
+                    to: '/reports/weekly',
+                  },
+                  {
+                    id: 'analytics-habits',
+                    kind: 'link' as const,
+                    label: 'Habits',
+                    icon: 'repeat' as const,
+                    to: '/habits',
+                  },
+                  {
+                    id: 'analytics-goals',
+                    kind: 'link' as const,
+                    label: 'Goals',
+                    icon: 'target' as const,
+                    to: '/goals',
+                  },
+                ],
+              },
+            ],
+          }
+        : null,
+    [data, overview, preset],
+  );
+  useRegisterContextualUtility(analyticsUtilityConfig);
 
   if (!data || !overview) {
     return (
@@ -434,6 +497,63 @@ export const WeeklyReportPage: React.FC = () => {
       weekEnd,
     );
   }, [data, weekStart, weekEnd]);
+
+  const weeklyUtilityConfig = useMemo(
+    () =>
+      data && weeklyStats
+        ? {
+            id: 'weekly-report',
+            title: 'Weekly Report',
+            subtitle: `${weekStart.slice(5)} → ${weekEnd.slice(5)}`,
+            groups: [
+              {
+                id: 'weekly-window',
+                title: 'Window',
+                layout: 'chips' as const,
+                items: [
+                  {
+                    id: 'wk-current',
+                    kind: 'action' as const,
+                    label: 'Last 7d',
+                    icon: 'calendar' as const,
+                    active: weekOffset === 0,
+                    onSelect: () => setWeekOffset(0),
+                  },
+                  {
+                    id: 'wk-previous',
+                    kind: 'action' as const,
+                    label: 'Prior Wk',
+                    active: weekOffset === -7,
+                    onSelect: () => setWeekOffset(-7),
+                  },
+                ],
+              },
+              {
+                id: 'weekly-nav',
+                title: 'Related',
+                items: [
+                  {
+                    id: 'wk-analytics',
+                    kind: 'link' as const,
+                    label: 'Analytics',
+                    icon: 'barChart' as const,
+                    to: '/analytics',
+                  },
+                  {
+                    id: 'wk-planner',
+                    kind: 'link' as const,
+                    label: 'Daily Planner',
+                    icon: 'checkSquare' as const,
+                    to: '/planner',
+                  },
+                ],
+              },
+            ],
+          }
+        : null,
+    [data, weeklyStats, weekStart, weekEnd, weekOffset],
+  );
+  useRegisterContextualUtility(weeklyUtilityConfig);
 
   if (!data || !weeklyStats) {
     return (

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -27,6 +27,7 @@ import { isHabitScheduledOnDate } from '../../domain/habits';
 import { AIDailyPlanResponseSchema, TaskCreateSchema } from '../../domain/schemas';
 import type { CalendarEvent, DayBlock, PriorityLevel, RecurrenceRule, Task } from '../../domain/types';
 import { useApp } from '../context/AppContext';
+import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
 import {
   Button,
   ConfirmDialog,
@@ -114,9 +115,105 @@ export const DailyPlannerPage: React.FC = () => {
     }>;
   } | null>(null);
 
+  const todayKey = xpSummary.activeDayId || toDateKey();
+
+  const openNewTask = useCallback((defaultBlock: DayBlock = 'morning') => {
+    setEditingTask(null);
+    setTitle('');
+    setNotes('');
+    setBlock(defaultBlock);
+    setPriority('medium');
+    setCategory('Focus');
+    setEstimatedMinutes('30');
+    setRecurrence('none');
+    setGoalId('');
+    setFormError(null);
+    setDialogOpen(true);
+  }, []);
+
+  const plannerUtilityConfig = useMemo(
+    () =>
+      data
+        ? {
+            id: 'planner',
+            title: 'Planner Tools',
+            subtitle: selectedDate === todayKey ? 'Today' : formatShortDate(selectedDate),
+            groups: [
+              {
+                id: 'planner-actions',
+                items: [
+                  {
+                    id: 'planner-new-task',
+                    kind: 'action' as const,
+                    label: 'Add Task',
+                    icon: 'plus' as const,
+                    emphasis: 'primary' as const,
+                    onSelect: () => openNewTask('morning'),
+                  },
+                  {
+                    id: 'planner-ai-plan',
+                    kind: 'action' as const,
+                    label: 'AI Daily Plan',
+                    icon: 'sparkles' as const,
+                    onSelect: () => setAiModalOpen(true),
+                  },
+                ],
+              },
+              {
+                id: 'planner-date',
+                title: 'Date',
+                layout: 'chips' as const,
+                items: [
+                  {
+                    id: 'planner-prev',
+                    kind: 'action' as const,
+                    label: 'Prev',
+                    onSelect: () => setSelectedDate(addDays(selectedDate, -1)),
+                  },
+                  {
+                    id: 'planner-today',
+                    kind: 'action' as const,
+                    label: 'Today',
+                    active: selectedDate === todayKey,
+                    onSelect: () => setSelectedDate(todayKey),
+                  },
+                  {
+                    id: 'planner-next',
+                    kind: 'action' as const,
+                    label: 'Next',
+                    onSelect: () => setSelectedDate(addDays(selectedDate, 1)),
+                  },
+                ],
+              },
+              {
+                id: 'planner-related',
+                title: 'Switch View',
+                items: [
+                  {
+                    id: 'planner-calendar',
+                    kind: 'link' as const,
+                    label: 'Calendar',
+                    icon: 'calendar' as const,
+                    to: '/calendar',
+                  },
+                  {
+                    id: 'planner-focus',
+                    kind: 'link' as const,
+                    label: 'Focus Timer',
+                    icon: 'timer' as const,
+                    to: '/focus',
+                  },
+                ],
+              },
+            ],
+          }
+        : null,
+    [data, selectedDate, todayKey, openNewTask],
+  );
+  useRegisterContextualUtility(plannerUtilityConfig);
+
   if (!data) return null;
 
-  const todayKey = xpSummary.activeDayId || toDateKey();
   const overdueTasks = data.tasks
     .filter((t) => !t.completed && t.date < todayKey)
     .sort((a, b) => a.date.localeCompare(b.date));
@@ -143,20 +240,6 @@ export const DailyPlannerPage: React.FC = () => {
     });
     setSelectedDate(todayKey);
     pushToast({ title: `Moved "${task.title}" to today`, tone: 'info' });
-  };
-
-  const openNewTask = (defaultBlock: DayBlock = 'morning') => {
-    setEditingTask(null);
-    setTitle('');
-    setNotes('');
-    setBlock(defaultBlock);
-    setPriority('medium');
-    setCategory('Focus');
-    setEstimatedMinutes('30');
-    setRecurrence('none');
-    setGoalId('');
-    setFormError(null);
-    setDialogOpen(true);
   };
 
   const openEditTask = (task: Task) => {
@@ -872,6 +955,82 @@ export const CalendarPage: React.FC = () => {
     const [y, m] = anchorDate.split('-').map(Number);
     return { year: y, monthIndex: (m || 1) - 1 };
   }, [anchorDate]);
+
+  const calendarUtilityConfig = useMemo(
+    () =>
+      data
+        ? {
+            id: 'calendar',
+            title: 'Schedule',
+            subtitle: `${view.toUpperCase()} view`,
+            groups: [
+              {
+                id: 'cal-actions',
+                items: [
+                  {
+                    id: 'cal-new-event',
+                    kind: 'action' as const,
+                    label: 'New Event',
+                    icon: 'plus' as const,
+                    emphasis: 'primary' as const,
+                    onSelect: () => {
+                      setEvDate(anchorDate);
+                      setEventModalOpen(true);
+                    },
+                  },
+                  {
+                    id: 'cal-today',
+                    kind: 'action' as const,
+                    label: 'Jump to Today',
+                    icon: 'calendar' as const,
+                    onSelect: () => setAnchorDate(toDateKey()),
+                  },
+                ],
+              },
+              {
+                id: 'cal-view',
+                title: 'View Mode',
+                layout: 'chips' as const,
+                items: (
+                  [
+                    ['day', 'Day'],
+                    ['week', 'Week'],
+                    ['month', 'Month'],
+                  ] as const
+                ).map(([id, label]) => ({
+                  id: `cal-view-${id}`,
+                  kind: 'action' as const,
+                  label,
+                  active: view === id,
+                  onSelect: () => setView(id),
+                })),
+              },
+              {
+                id: 'cal-related',
+                title: 'Related',
+                items: [
+                  {
+                    id: 'cal-planner',
+                    kind: 'link' as const,
+                    label: 'Daily Planner',
+                    icon: 'checkSquare' as const,
+                    to: '/planner',
+                  },
+                  {
+                    id: 'cal-focus',
+                    kind: 'link' as const,
+                    label: 'Focus Timer',
+                    icon: 'timer' as const,
+                    to: '/focus',
+                  },
+                ],
+              },
+            ],
+          }
+        : null,
+    [data, view, anchorDate],
+  );
+  useRegisterContextualUtility(calendarUtilityConfig);
 
   if (!data) return null;
 

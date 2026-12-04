@@ -49,6 +49,11 @@ import {
   HudViewport,
   type HudNavCluster,
 } from './HudCommandDeck';
+import { ContextualUtilityProvider } from '../context/ContextualUtilityContext';
+import {
+  ContextualLeftUtility,
+  ContextualUtilityHeaderTrigger,
+} from './ContextualLeftUtility';
 import { OrbitalSignalSigil } from '../design-system/OrbitalSignalSigil';
 import { mapLevelToSigilTier, ORBITAL_SIGIL_SPECS } from '../design-system/orbitalSigilSpec';
 import {
@@ -235,10 +240,11 @@ export const AppShell: React.FC = () => {
   })();
 
   return (
-    <div
-      className="relative h-[100dvh] overflow-hidden flex flex-col bg-[var(--surface-canvas)] text-[var(--ink-primary)]"
-      style={{ '--hud-dock-h': `${dockHeight}px` } as React.CSSProperties}
-    >
+    <ContextualUtilityProvider>
+      <div
+        className="relative h-[100dvh] overflow-hidden flex flex-col bg-[var(--surface-canvas)] text-[var(--ink-primary)]"
+        style={{ '--hud-dock-h': `${dockHeight}px` } as React.CSSProperties}
+      >
       {/* Atmospheric Technical Environment (suppressed on serene Breathing module) */}
       {!isBreathingRoute && (
         <AmbientCommandBackdrop pathname={location.pathname} reducedMotion={reducedMotion} />
@@ -268,6 +274,7 @@ export const AppShell: React.FC = () => {
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 pr-2.5 sm:pr-4">
+          <ContextualUtilityHeaderTrigger reducedMotion={reducedMotion} />
           <Link
             to="/achievements"
             data-testid="sidebar-xp-card"
@@ -356,6 +363,9 @@ export const AppShell: React.FC = () => {
           </HudViewport>
         </div>
       </div>
+
+      {/* Contextual Far-Left Utility Layer (floats over animated left wing when relevant) */}
+      <ContextualLeftUtility dockHeight={dockHeight} reducedMotion={reducedMotion} />
 
       {/* Bottom Floating HUD Command Dock — Pure Symmetric Icon-Only Controls + Central HUD Info Display */}
       <HudCommandDock
@@ -535,6 +545,7 @@ export const AppShell: React.FC = () => {
       />
 
       <LegalAcceptanceGate />
-    </div>
+      </div>
+    </ContextualUtilityProvider>
   );
 };

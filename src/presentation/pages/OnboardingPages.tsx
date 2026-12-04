@@ -38,6 +38,7 @@ import { CalibrationReviewView } from '../components/CalibrationReviewView';
 import { CalibrationWorkspaceAnimation } from '../components/CalibrationWorkspaceAnimation';
 import { LegalFooter } from '../components/LegalFooter';
 import { useApp } from '../context/AppContext';
+import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
 import { useLegalConsent } from '../context/LegalConsentContext';
 import { AmbientCommandBackdrop, ChamferPanel, SegmentedGauge } from '../design-system/hud';
 import { Button, Input, PageHeader, SectionHeader } from '../design-system/primitives';
@@ -1353,6 +1354,29 @@ export const OnboardingPage: React.FC = () => {
 /* Screen 3: AI Setup (Provider Configuration & Privacy Notice)               */
 /* -------------------------------------------------------------------------- */
 export const AISetupPage: React.FC = () => {
+  const aiSetupUtilityConfig = useMemo(
+    () => ({
+      id: 'ai-setup',
+      title: 'Workspace',
+      subtitle: 'AI Provider',
+      groups: [
+        {
+          id: 'ai-setup-workspace',
+          title: 'Configuration',
+          items: [
+            { id: 'ai-ws-setup', kind: 'link' as const, label: 'AI Setup', icon: 'sliders' as const, to: '/ai-setup', active: true },
+            { id: 'ai-ws-settings', kind: 'link' as const, label: 'Settings', icon: 'settings' as const, to: '/settings' },
+            { id: 'ai-ws-privacy', kind: 'link' as const, label: 'Privacy', icon: 'shield' as const, to: '/privacy' },
+            { id: 'ai-ws-data', kind: 'link' as const, label: 'Data Backup', icon: 'database' as const, to: '/data' },
+            { id: 'ai-ws-profile', kind: 'link' as const, label: 'Profile', icon: 'user' as const, to: '/profile' },
+          ],
+        },
+      ],
+    }),
+    [],
+  );
+  useRegisterContextualUtility(aiSetupUtilityConfig);
+
   return (
     <div className="space-y-3">
       <PageHeader

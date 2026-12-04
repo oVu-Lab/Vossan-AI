@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -18,6 +18,7 @@ import { calculateGoalProgress } from '../../domain/goals';
 import { AIGoalBreakdownSchema, GoalCreateSchema } from '../../domain/schemas';
 import type { Goal, GoalHorizon, GoalMilestone, GoalStatus, PriorityLevel } from '../../domain/types';
 import { useApp } from '../context/AppContext';
+import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
 import {
   Button,
   ConfirmDialog,
@@ -66,6 +67,133 @@ export const GoalsPage: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [confirmDeleteGoal, setConfirmDeleteGoal] = useState<Goal | null>(null);
   const [deletingGoal, setDeletingGoal] = useState(false);
+
+  const activeGoalsCount = useMemo(
+    () => (data ? data.goals.filter((g) => g.status === 'active').length : 0),
+    [data],
+  );
+  const completedGoalsCount = useMemo(
+    () => (data ? data.goals.filter((g) => g.status === 'completed').length : 0),
+    [data],
+  );
+
+  const goalsUtilityConfig = useMemo(
+    () =>
+      data
+        ? {
+            id: 'goals',
+            title: 'Goal Tools',
+            subtitle: `${activeGoalsCount} active`,
+            groups: [
+              {
+                id: 'goal-actions',
+                items: [
+                  {
+                    id: 'goal-new',
+                    kind: 'action' as const,
+                    label: 'New Goal',
+                    icon: 'plus' as const,
+                    emphasis: 'primary' as const,
+                    onSelect: () => {
+                      setFormError(null);
+                      setModalOpen(true);
+                    },
+                  },
+                ],
+              },
+              {
+                id: 'goal-status',
+                title: 'Status',
+                layout: 'chips' as const,
+                items: [
+                  {
+                    id: 'goal-st-active',
+                    kind: 'action' as const,
+                    label: `Active (${activeGoalsCount})`,
+                    shortLabel: `Act ${activeGoalsCount}`,
+                    icon: 'target' as const,
+                    active: statusTab === 'active',
+                    onSelect: () => setStatusTab('active'),
+                  },
+                  {
+                    id: 'goal-st-completed',
+                    kind: 'action' as const,
+                    label: `Completed (${completedGoalsCount})`,
+                    shortLabel: `Done ${completedGoalsCount}`,
+                    active: statusTab === 'completed',
+                    onSelect: () => setStatusTab('completed'),
+                  },
+                  {
+                    id: 'goal-st-all',
+                    kind: 'action' as const,
+                    label: 'All',
+                    active: statusTab === 'all',
+                    onSelect: () => setStatusTab('all'),
+                  },
+                ],
+              },
+              {
+                id: 'goal-horizon',
+                title: 'Horizon',
+                layout: 'chips' as const,
+                items: [
+                  {
+                    id: 'goal-hz-all',
+                    kind: 'action' as const,
+                    label: 'All',
+                    active: horizonFilter === 'all',
+                    onSelect: () => setHorizonFilter('all'),
+                  },
+                  {
+                    id: 'goal-hz-short',
+                    kind: 'action' as const,
+                    label: 'Short',
+                    active: horizonFilter === 'short',
+                    onSelect: () => setHorizonFilter('short'),
+                  },
+                  {
+                    id: 'goal-hz-medium',
+                    kind: 'action' as const,
+                    label: 'Medium',
+                    shortLabel: 'Med',
+                    active: horizonFilter === 'medium',
+                    onSelect: () => setHorizonFilter('medium'),
+                  },
+                  {
+                    id: 'goal-hz-long',
+                    kind: 'action' as const,
+                    label: 'Long',
+                    active: horizonFilter === 'long',
+                    onSelect: () => setHorizonFilter('long'),
+                  },
+                ],
+              },
+              {
+                id: 'goal-related',
+                title: 'Related',
+                items: [
+                  {
+                    id: 'goal-planner',
+                    kind: 'link' as const,
+                    label: 'Daily Planner',
+                    icon: 'checkSquare' as const,
+                    to: '/planner',
+                  },
+                  {
+                    id: 'goal-analytics',
+                    kind: 'link' as const,
+                    label: 'Analytics',
+                    icon: 'barChart' as const,
+                    to: '/analytics',
+                  },
+                ],
+              },
+            ],
+          }
+        : null,
+    [data, activeGoalsCount, completedGoalsCount, statusTab, horizonFilter],
+  );
+  useRegisterContextualUtility(goalsUtilityConfig);
 
   if (!data) return null;
 
@@ -324,6 +452,42 @@ export const GoalDetailPage: React.FC = () => {
     suggestedHabits: Array<{ name: string; frequencyType: 'daily' | 'weekdays' | 'weekly_target'; weeklyTarget: number; unit: string; targetValue: number; selected: boolean }>;
     reviewCheckpoints: string[];
   } | null>(null);
+
+  const goalDetailUtilityConfig = useMemo(
+    () =>
+      data && id
+        ? {
+            id: `goal-detail-${id}`,
+            title: 'Goal Detail',
+            groups: [
+              {
+                id: 'goal-detail-actions',
+                items: [
+                  {
+                    id: 'gd-ai-breakdown',
+                    kind: 'action' as const,
+                    label: 'AI Breakdown',
+                    icon: 'sparkles' as const,
+                    emphasis: 'primary' as const,
+                    onSelect: () => setAiOpen(true),
+                  },
+                ],
+              },
+              {
+                id: 'goal-detail-nav',
+                title: 'Related',
+                items: [
+                  { id: 'gd-back', kind: 'link' as const, label: 'All Goals', icon: 'arrowLeft' as const, to: '/goals' },
+                  { id: 'gd-planner', kind: 'link' as const, label: 'Daily Planner', icon: 'checkSquare' as const, to: '/planner' },
+                  { id: 'gd-habits', kind: 'link' as const, label: 'Habits', icon: 'repeat' as const, to: '/habits' },
+                ],
+              },
+            ],
+          }
+        : null,
+    [data, id],
+  );
+  useRegisterContextualUtility(goalDetailUtilityConfig);
 
   if (!data) return null;
   const goal = data.goals.find((g) => g.id === id);
