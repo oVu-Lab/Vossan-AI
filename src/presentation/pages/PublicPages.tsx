@@ -62,30 +62,25 @@ interface PublicPageShellProps {
 
 const PublicPageShell: React.FC<PublicPageShellProps> = ({
   children,
-  maxWidthClass = 'max-w-5xl',
+  maxWidthClass = 'max-w-6xl',
 }) => (
   <div className="min-h-screen flex flex-col bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
-    <header className="sticky top-0 z-20 border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)] backdrop-blur-md">
-      <div className={`${maxWidthClass} mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3`}>
-        <Link to="/welcome" className="inline-flex min-h-[44px] items-center gap-2.5 shrink-0">
-          <BrandMark className="w-7 h-7" />
-          <div className="leading-none">
-            <span className="font-display text-sm sm:text-base font-bold tracking-[0.12em] uppercase text-[var(--ink-primary)] block">
-              {APP_CONFIG.name}
-            </span>
-            <span className="font-mono text-[9px] tracking-[0.16em] uppercase text-[var(--ink-muted)] mt-0.5 block">
-              Independent AI Workspace
-            </span>
-          </div>
+    <header className="sticky top-0 z-20 border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)]">
+      <div className={`${maxWidthClass} mx-auto px-4 sm:px-6 h-11 flex items-center justify-between gap-3`}>
+        <Link to="/welcome" className="inline-flex min-h-[44px] sm:min-h-[28px] items-center gap-2 shrink-0">
+          <BrandMark className="w-6 h-6" />
+          <span className="font-display text-sm font-bold tracking-[0.12em] uppercase text-[var(--ink-primary)]">
+            {APP_CONFIG.name}
+          </span>
         </Link>
 
-        <nav aria-label="Public navigation" className="flex items-center gap-1 sm:gap-2 overflow-x-auto">
+        <nav aria-label="Public navigation" className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto">
           {PUBLIC_NAV_ITEMS.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
-                `inline-flex items-center min-h-[44px] px-2.5 sm:px-3 chamfer-xs text-xs sm:text-sm font-medium whitespace-nowrap transition-colors ${
+                `inline-flex items-center min-h-[44px] sm:min-h-[28px] px-2.5 chamfer-xs text-xs font-medium whitespace-nowrap transition-colors ${
                   isActive
                     ? 'bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
                     : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
@@ -104,9 +99,9 @@ const PublicPageShell: React.FC<PublicPageShellProps> = ({
       </div>
     </header>
 
-    <main className={`flex-1 w-full ${maxWidthClass} mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-8`}>
+    <main className={`flex-1 w-full ${maxWidthClass} mx-auto px-4 sm:px-6 py-3.5 sm:py-4 space-y-3`}>
       {children}
-      <LegalFooter className="mt-10" />
+      <LegalFooter className="mt-4" />
     </main>
   </div>
 );
@@ -118,11 +113,11 @@ const PublicPageShell: React.FC<PublicPageShellProps> = ({
 export const AboutPage: React.FC = () => {
   return (
     <PublicPageShell>
-      <div className="space-y-6" data-testid="about-page">
+      <div className="space-y-3" data-testid="about-page">
         <PageHeader
           kicker="About Vossan"
           title="An independent AI-powered interface and local-first productivity workspace"
-          subtitle="Vossan helps you organize daily workflows, habits, goals, planning, and structured AI critique — while keeping your workspace local on your device and keeping your AI provider accounts under your control."
+          subtitle="Organize habits, goals, planning, and structured AI critique locally on your device while keeping your AI provider accounts under your control."
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <Link to="/pricing">
@@ -133,7 +128,7 @@ export const AboutPage: React.FC = () => {
               <Link to="/">
                 <Button variant="primary" size="sm">
                   Open Workspace
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </Button>
               </Link>
             </div>
@@ -141,14 +136,14 @@ export const AboutPage: React.FC = () => {
         />
 
         {/* Immediate Clarity Banner */}
-        <ChamferPanel chamfer="lg" accentTop className="p-6 sm:p-7 space-y-4">
-          <div className="flex items-start gap-3">
-            <Layers className="w-5 h-5 text-[var(--accent-primary)] shrink-0 mt-0.5" />
-            <div className="space-y-2">
-              <h2 className="font-display text-lg font-semibold tracking-tight text-[var(--ink-primary)]">
+        <ChamferPanel chamfer="lg" accentTop className="p-3.5 sm:p-4 space-y-2.5">
+          <div className="flex items-start gap-2.5">
+            <Layers className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <h2 className="font-display text-sm font-semibold tracking-tight text-[var(--ink-primary)]">
                 What Vossan Is — and What It Is Not
               </h2>
-              <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
+              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
                 Vossan provides the interface, workflow structure, local storage, and user experience for personal
                 planning, habit execution, reflection, and AI-assisted critique.{' '}
                 <strong className="text-[var(--ink-primary)]">Vossan is not an AI model provider.</strong> Vossan is
@@ -158,28 +153,28 @@ export const AboutPage: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-[var(--border-subtle)] text-xs text-[var(--ink-secondary)]">
-            <div className="space-y-1">
+            <div className="space-y-0.5">
               <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
                 Interface &amp; Workflow
               </p>
-              <p className="leading-relaxed">
+              <p className="leading-snug">
                 Vossan builds the workspace, daily planning routines, context controls, and structured critique views.
               </p>
             </div>
-            <div className="space-y-1">
+            <div className="space-y-0.5">
               <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
                 Your Provider Accounts
               </p>
-              <p className="leading-relaxed">
+              <p className="leading-snug">
                 AI generation can use your own API credentials (BYOK) or supported server-side configurations where
                 enabled. You keep control of your accounts and keys.
               </p>
             </div>
-            <div className="space-y-1">
+            <div className="space-y-0.5">
               <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
                 Separate Billing
               </p>
-              <p className="leading-relaxed">
+              <p className="leading-snug">
                 AI provider usage charges are billed separately by your provider. Any Vossan subscription pays only for
                 Vossan&apos;s own features and online services.
               </p>
@@ -188,118 +183,105 @@ export const AboutPage: React.FC = () => {
         </ChamferPanel>
 
         {/* Core Pillars Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <ChamferPanel chamfer="md" className="p-6 space-y-3">
-            <div className="flex items-center gap-2.5">
-              <Sparkles className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-              <h2 className="font-display text-base font-semibold tracking-tight text-[var(--ink-primary)]">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <ChamferPanel chamfer="md" className="p-3.5 space-y-2">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+              <h2 className="font-display text-xs font-semibold tracking-tight text-[var(--ink-primary)]">
                 The Problem Vossan Aims to Solve
               </h2>
             </div>
-            <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-              Most productivity setups split habits, goals, calendars, focus timers, and AI chat across disconnected
-              tabs. Every new AI conversation starts from scratch, forcing you to paste the same context repeatedly or
-              hand over your entire history to an opaque cloud service.
-            </p>
-            <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-              Vossan brings daily execution and structured AI feedback together in one local workspace where you choose
-              which categories of context — if any — are shared on each AI request.
+            <p className="text-xs text-[var(--ink-secondary)] leading-snug">
+              Most setups split habits, goals, calendars, focus timers, and AI chat across disconnected tabs. Vossan
+              brings daily execution and structured AI feedback into one local workspace where you choose which context
+              categories are shared on each request.
             </p>
           </ChamferPanel>
 
-          <ChamferPanel chamfer="md" className="p-6 space-y-3">
-            <div className="flex items-center gap-2.5">
-              <Cpu className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-              <h2 className="font-display text-base font-semibold tracking-tight text-[var(--ink-primary)]">
-                How the AI Interface &amp; Provider Connections Work
+          <ChamferPanel chamfer="md" className="p-3.5 space-y-2">
+            <div className="flex items-center gap-2">
+              <Cpu className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+              <h2 className="font-display text-xs font-semibold tracking-tight text-[var(--ink-primary)]">
+                AI Interface &amp; Provider Connections
               </h2>
             </div>
-            <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-              You can use Vossan completely without AI. When you want AI-assisted planning, coaching, or critique, you
-              connect a supported AI provider using your own API key (such as a custom OpenAI-compatible HTTPS
-              endpoint) or a supported server-side configuration where available.
-            </p>
-            <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-              Before any request leaves your browser to an external AI provider, Vossan checks the selected
-              provider&apos;s eligibility rules and your explicit third-party data-sharing approval.
+            <p className="text-xs text-[var(--ink-secondary)] leading-snug">
+              Use Vossan without AI, or connect a supported provider via your own API key (such as a custom
+              OpenAI-compatible HTTPS endpoint) or supported server-side setup. Eligibility rules and explicit
+              third-party disclosure approval are verified before any request leaves your browser.
             </p>
           </ChamferPanel>
 
-          <ChamferPanel chamfer="md" className="p-6 space-y-3">
-            <div className="flex items-center gap-2.5">
-              <KeyRound className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-              <h2 className="font-display text-base font-semibold tracking-tight text-[var(--ink-primary)]">
+          <ChamferPanel chamfer="md" className="p-3.5 space-y-2">
+            <div className="flex items-center gap-2">
+              <KeyRound className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+              <h2 className="font-display text-xs font-semibold tracking-tight text-[var(--ink-primary)]">
                 Vossan vs. External AI Providers
               </h2>
             </div>
-            <ul className="space-y-2 text-sm text-[var(--ink-secondary)] leading-relaxed list-disc pl-5">
+            <ul className="space-y-1 text-xs text-[var(--ink-secondary)] leading-snug list-disc pl-4">
               <li>
-                <strong className="text-[var(--ink-primary)]">Vossan&apos;s services:</strong> The user interface,
-                local IndexedDB workspace, planning modules, context controls, and optional online sync architecture.
+                <strong className="text-[var(--ink-primary)]">Vossan:</strong> UI, local IndexedDB workspace, planning
+                modules, context controls, optional sync.
               </li>
               <li>
-                <strong className="text-[var(--ink-primary)]">External AI provider services:</strong> Model hosting,
-                inference, rate limits, provider terms of service, provider age rules, and API usage billing.
+                <strong className="text-[var(--ink-primary)]">Providers:</strong> Model hosting, inference, rate limits,
+                provider terms, age rules, and API billing.
               </li>
               <li>
-                <strong className="text-[var(--ink-primary)]">No resold API usage:</strong> A Vossan subscription does
-                not resell your API key or bundle third-party AI provider usage.
+                <strong className="text-[var(--ink-primary)]">No resold API usage:</strong> Subscriptions never resell
+                keys or bundle third-party AI usage.
               </li>
             </ul>
           </ChamferPanel>
 
-          <ChamferPanel chamfer="md" className="p-6 space-y-3">
-            <div className="flex items-center gap-2.5">
-              <Database className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-              <h2 className="font-display text-base font-semibold tracking-tight text-[var(--ink-primary)]">
+          <ChamferPanel chamfer="md" className="p-3.5 space-y-2">
+            <div className="flex items-center gap-2">
+              <Database className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+              <h2 className="font-display text-xs font-semibold tracking-tight text-[var(--ink-primary)]">
                 Local-First Product Philosophy
               </h2>
             </div>
-            <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-              Your primary database lives directly on your device in your browser&apos;s{' '}
-              <code className="font-mono text-xs text-[var(--ink-primary)]">IndexedDB</code> (
-              <code className="font-mono text-xs text-[var(--ink-primary)]">{APP_CONFIG.dbName}</code>). Core local
-              workflows run offline without requiring an account or background server sync.
-            </p>
-            <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-              You can export your local workspace as JSON or clear local storage whenever you choose. Loading the app
-              still involves standard browser network requests for web assets (such as hosting and fonts), and optional
-              AI requests transmit data to your selected provider.
+            <p className="text-xs text-[var(--ink-secondary)] leading-snug">
+              Your primary database lives directly on your device in{' '}
+              <code className="font-mono text-[11px] text-[var(--ink-primary)]">IndexedDB</code> (
+              <code className="font-mono text-[11px] text-[var(--ink-primary)]">{APP_CONFIG.dbName}</code>). Core
+              workflows run offline without an account, with full JSON export and local storage reset controls.
             </p>
           </ChamferPanel>
         </div>
 
         {/* Free vs Future Premium Summary */}
-        <ChamferPanel chamfer="md" className="p-6 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="space-y-1">
-              <h2 className="font-display text-base font-semibold tracking-tight text-[var(--ink-primary)]">
+        <ChamferPanel chamfer="md" className="p-3.5 space-y-2.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="space-y-0.5">
+              <h2 className="font-display text-xs sm:text-sm font-semibold tracking-tight text-[var(--ink-primary)]">
                 Free Plan Today &amp; Planned Premium Capabilities
               </h2>
-              <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-                The current Free Plan gives you the full local-first workspace on your device without requiring an
-                account. A future paid Premium Plan is planned for optional online services such as selective
-                multi-device sync with end-to-end encrypted sensitive categories — paid billing is not active today.
+              <p className="text-xs text-[var(--ink-secondary)] leading-snug">
+                The current Free Plan gives you the full local-first workspace on your device without an account. A
+                future paid Premium Plan is planned for optional selective multi-device sync with end-to-end encrypted
+                sensitive categories — paid billing is not active today.
               </p>
             </div>
             <Link to="/pricing" className="shrink-0">
               <Button variant="secondary" size="sm">
                 Compare Plans
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-3.5 h-3.5" />
               </Button>
             </Link>
           </div>
 
-          <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center gap-4 text-xs text-[var(--ink-secondary)]">
-            <Link to="/privacy" className="inline-flex min-h-[44px] items-center gap-1.5 hover:text-[var(--ink-primary)] hover:underline">
+          <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-wrap items-center gap-4 text-xs text-[var(--ink-secondary)]">
+            <Link to="/privacy" className="inline-flex min-h-[44px] sm:min-h-[24px] items-center gap-1.5 hover:text-[var(--ink-primary)] hover:underline">
               <Shield className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
               <span>Privacy &amp; Data Flows</span>
             </Link>
-            <Link to="/legal" className="inline-flex min-h-[44px] items-center gap-1.5 hover:text-[var(--ink-primary)] hover:underline">
+            <Link to="/legal" className="inline-flex min-h-[44px] sm:min-h-[24px] items-center gap-1.5 hover:text-[var(--ink-primary)] hover:underline">
               <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
               <span>Public Policy Center</span>
             </Link>
-            <Link to="/contact" className="inline-flex min-h-[44px] items-center gap-1.5 hover:text-[var(--ink-primary)] hover:underline">
+            <Link to="/contact" className="inline-flex min-h-[44px] sm:min-h-[24px] items-center gap-1.5 hover:text-[var(--ink-primary)] hover:underline">
               <Mail className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
               <span>Contact ({OFFICIAL_CONTACT_EMAIL})</span>
             </Link>
@@ -355,80 +337,78 @@ export const ContactPage: React.FC = () => {
   };
 
   return (
-    <PublicPageShell maxWidthClass="max-w-4xl">
-      <div className="space-y-6" data-testid="contact-page">
+    <PublicPageShell maxWidthClass="max-w-5xl">
+      <div className="space-y-3" data-testid="contact-page">
         <PageHeader
           kicker="Contact"
           title="Contact Vossan"
-          subtitle="Reach out directly by email for general inquiries, technical support, product feedback, or privacy-related requests."
+          subtitle="Reach out directly by email for general inquiries, technical support, product feedback, or privacy requests."
         />
 
         {/* Primary Email Card */}
-        <ChamferPanel chamfer="lg" accentTop className="p-6 sm:p-7 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-1.5">
+        <ChamferPanel chamfer="lg" accentTop className="p-3.5 sm:p-4 space-y-2.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1">
               <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
                 Official Contact Email
               </p>
               <a
                 href={`mailto:${OFFICIAL_CONTACT_EMAIL}`}
                 data-testid="contact-mailto-link"
-                className="inline-flex min-h-[44px] items-center font-display text-lg sm:text-xl font-bold tracking-tight text-[var(--ink-primary)] hover:text-[var(--accent-strong)] dark:hover:text-[var(--accent-primary)] break-all transition-colors"
+                className="inline-flex min-h-[44px] sm:min-h-[28px] items-center font-display text-base sm:text-lg font-bold tracking-tight text-[var(--ink-primary)] hover:text-[var(--accent-strong)] dark:hover:text-[var(--accent-primary)] break-all transition-colors"
               >
                 {OFFICIAL_CONTACT_EMAIL}
               </a>
-              <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed max-w-xl">
-                Clicking the button below opens your device&apos;s default email app. Vossan does not run an automated
-                contact-form submission backend on this page.
+              <p className="text-xs text-[var(--ink-secondary)] leading-snug max-w-xl">
+                Opens your device&apos;s default email app. Vossan does not run an automated contact-form backend here.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <a
                 href={`mailto:${OFFICIAL_CONTACT_EMAIL}`}
-                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 chamfer-sm text-sm font-semibold bg-[var(--accent-primary)] text-[var(--accent-ink)] hover:bg-[var(--accent-hover)] transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[30px] px-3 py-1.5 chamfer-sm text-xs font-semibold bg-[var(--accent-primary)] text-[var(--accent-ink)] hover:bg-[var(--accent-hover)] transition-colors"
               >
-                <Mail className="w-4 h-4" />
+                <Mail className="w-3.5 h-3.5" />
                 <span>Send Email</span>
               </a>
-              <Button variant="secondary" size="lg" onClick={() => void handleCopyEmail()}>
-                {copied ? <Check className="w-4 h-4 text-[var(--signal-emerald)]" /> : <Copy className="w-4 h-4" />}
+              <Button variant="secondary" size="sm" onClick={() => void handleCopyEmail()}>
+                {copied ? <Check className="w-3.5 h-3.5 text-[var(--signal-emerald)]" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copied ? 'Copied' : 'Copy Address'}</span>
               </Button>
             </div>
           </div>
 
-          <div className="pt-3 border-t border-[var(--border-subtle)] text-xs text-[var(--ink-muted)] leading-relaxed">
-            Please do not include your private AI provider API keys, passwords, or sensitive personal credentials in any
-            email.
+          <div className="pt-2 border-t border-[var(--border-subtle)] text-[11px] text-[var(--ink-muted)] leading-snug">
+            Please do not include your private AI provider API keys, passwords, or sensitive personal credentials in any email.
           </div>
         </ChamferPanel>
 
         {/* Topic Quick-Links */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           {CONTACT_TOPICS.map((topic) => {
             const Icon = topic.icon;
             const mailtoHref = `mailto:${OFFICIAL_CONTACT_EMAIL}?subject=${encodeURIComponent(topic.subject)}`;
             return (
-              <ChamferPanel key={topic.title} chamfer="md" className="p-5 flex flex-col justify-between gap-4">
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <Icon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-                    <h2 className="font-display text-sm sm:text-base font-semibold tracking-tight text-[var(--ink-primary)]">
+              <ChamferPanel key={topic.title} chamfer="md" className="p-3.5 flex flex-col justify-between gap-2.5">
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <Icon className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+                    <h2 className="font-display text-xs font-semibold tracking-tight text-[var(--ink-primary)]">
                       {topic.title}
                     </h2>
                   </div>
-                  <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
+                  <p className="text-xs text-[var(--ink-secondary)] leading-snug">
                     {topic.description}
                   </p>
                 </div>
                 <div>
                   <a
                     href={mailtoHref}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline min-h-[44px]"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline min-h-[44px] sm:min-h-[24px]"
                   >
                     <span>Email about {topic.title.toLowerCase()}</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
+                    <ExternalLink className="w-3 h-3" />
                   </a>
                 </div>
               </ChamferPanel>
@@ -437,24 +417,24 @@ export const ContactPage: React.FC = () => {
         </div>
 
         {/* Helpful Self-Service Links */}
-        <ChamferPanel chamfer="sm" className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <p className="text-xs sm:text-sm text-[var(--ink-secondary)]">
+        <ChamferPanel chamfer="sm" className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <p className="text-xs text-[var(--ink-secondary)]">
             Looking for documentation on how data, browser storage, or plans work?
           </p>
           <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
-            <Link to="/about" className="inline-flex min-h-[44px] items-center text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">
+            <Link to="/about" className="inline-flex min-h-[44px] sm:min-h-[24px] items-center text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">
               About Vossan
             </Link>
             <span className="text-[var(--border-strong)]" aria-hidden="true">
               ·
             </span>
-            <Link to="/pricing" className="inline-flex min-h-[44px] items-center text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">
+            <Link to="/pricing" className="inline-flex min-h-[44px] sm:min-h-[24px] items-center text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">
               Plans &amp; Pricing
             </Link>
             <span className="text-[var(--border-strong)]" aria-hidden="true">
               ·
             </span>
-            <Link to="/legal" className="inline-flex min-h-[44px] items-center text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">
+            <Link to="/legal" className="inline-flex min-h-[44px] sm:min-h-[24px] items-center text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">
               Public Policy Center
             </Link>
           </div>
@@ -487,53 +467,52 @@ const PREMIUM_PLAN_PLANNED_FEATURES = [
 export const PricingPage: React.FC = () => {
   return (
     <PublicPageShell>
-      <div className="space-y-6" data-testid="pricing-page">
+      <div className="space-y-3" data-testid="pricing-page">
         <PageHeader
           kicker="Plans"
           title="Simple, transparent Plans"
-          subtitle="Use Vossan Free on your device today. Paid Premium subscriptions are planned for optional cloud sync services and are not currently available for purchase."
+          subtitle="Use Vossan Free locally today. Paid Premium subscriptions for optional cloud sync are planned and not currently available."
         />
 
         {/* Free vs Premium Plan Comparison */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-stretch">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
           {/* Free Plan */}
-          <ChamferPanel chamfer="lg" accentTop className="p-6 sm:p-7 flex flex-col justify-between gap-6">
-            <div className="space-y-4">
-              <div className="space-y-1.5">
+          <ChamferPanel chamfer="lg" accentTop className="p-3.5 sm:p-4 flex flex-col justify-between gap-3">
+            <div className="space-y-2.5">
+              <div className="space-y-1">
                 <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--signal-emerald)]">
                   Available Now · Local-First
                 </p>
                 <div className="flex items-baseline justify-between gap-2">
-                  <h2 className="font-display text-2xl font-bold tracking-tight text-[var(--ink-primary)]">
+                  <h2 className="font-display text-lg font-bold tracking-tight text-[var(--ink-primary)]">
                     Free Plan
                   </h2>
-                  <span className="font-display text-xl font-bold text-[var(--ink-primary)]">$0</span>
+                  <span className="font-display text-lg font-bold text-[var(--ink-primary)]">$0</span>
                 </div>
-                <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-                  Private, local-first productivity on your device with no account required and zero background cloud
-                  sync.
+                <p className="text-xs text-[var(--ink-secondary)] leading-snug">
+                  Private, local-first productivity on your device with no account required and zero background cloud sync.
                 </p>
               </div>
 
-              <ul className="space-y-2.5 pt-3 border-t border-[var(--border-subtle)] text-sm text-[var(--ink-secondary)]">
+              <ul className="space-y-1.5 pt-2 border-t border-[var(--border-subtle)] text-xs text-[var(--ink-secondary)]">
                 {FREE_PLAN_FEATURES.map((item) => (
-                  <li key={item} className="flex items-start gap-2.5">
-                    <CheckCircle2 className="w-4 h-4 text-[var(--signal-emerald)] shrink-0 mt-0.5" />
-                    <span className="leading-relaxed">{item}</span>
+                  <li key={item} className="flex items-start gap-2">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[var(--signal-emerald)] shrink-0 mt-0.5" />
+                    <span className="leading-snug">{item}</span>
                   </li>
                 ))}
               </ul>
             </div>
 
-            <div className="pt-4 border-t border-[var(--border-subtle)] flex flex-wrap items-center gap-2.5">
+            <div className="pt-2.5 border-t border-[var(--border-subtle)] flex flex-wrap items-center gap-2">
               <Link to="/" className="w-full sm:w-auto">
-                <Button variant="primary" size="lg" className="w-full sm:w-auto">
+                <Button variant="primary" size="sm" className="w-full sm:w-auto">
                   Use Free Plan
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </Button>
               </Link>
               <Link to="/profile" className="w-full sm:w-auto">
-                <Button variant="ghost" size="lg" className="w-full sm:w-auto">
+                <Button variant="ghost" size="sm" className="w-full sm:w-auto">
                   View Current Plan in Profile
                 </Button>
               </Link>
@@ -541,57 +520,55 @@ export const PricingPage: React.FC = () => {
           </ChamferPanel>
 
           {/* Premium Plan (Planned / Unavailable) */}
-          <ChamferPanel chamfer="lg" className="p-6 sm:p-7 flex flex-col justify-between gap-6">
-            <div className="space-y-4">
-              <div className="space-y-1.5">
+          <ChamferPanel chamfer="lg" className="p-3.5 sm:p-4 flex flex-col justify-between gap-3">
+            <div className="space-y-2.5">
+              <div className="space-y-1">
                 <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--ink-muted)]">
                   Planned · Not Currently Available
                 </p>
                 <div className="flex items-baseline justify-between gap-2 flex-wrap">
-                  <h2 className="font-display text-2xl font-bold tracking-tight text-[var(--ink-primary)]">
+                  <h2 className="font-display text-lg font-bold tracking-tight text-[var(--ink-primary)]">
                     Premium Plan
                   </h2>
-                  <span className="font-mono text-xs uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+                  <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
                     Pricing not yet published
                   </span>
                 </div>
-                <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-                  Planned optional online services for users who want selective multi-device synchronization while
-                  keeping IndexedDB as their primary local store.
+                <p className="text-xs text-[var(--ink-secondary)] leading-snug">
+                  Planned optional online services for selective multi-device synchronization while keeping IndexedDB as your primary local store.
                 </p>
               </div>
 
-              <ul className="space-y-2.5 pt-3 border-t border-[var(--border-subtle)] text-sm text-[var(--ink-secondary)]">
+              <ul className="space-y-1.5 pt-2 border-t border-[var(--border-subtle)] text-xs text-[var(--ink-secondary)]">
                 {PREMIUM_PLAN_PLANNED_FEATURES.map((item) => (
-                  <li key={item} className="flex items-start gap-2.5">
-                    <Lock className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
-                    <span className="leading-relaxed">{item}</span>
+                  <li key={item} className="flex items-start gap-2">
+                    <Lock className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0 mt-0.5" />
+                    <span className="leading-snug">{item}</span>
                   </li>
                 ))}
               </ul>
             </div>
 
-            <div className="pt-4 border-t border-[var(--border-subtle)] space-y-2.5">
-              <Button variant="secondary" size="lg" disabled className="w-full">
+            <div className="pt-2.5 border-t border-[var(--border-subtle)] space-y-1.5">
+              <Button variant="secondary" size="sm" disabled className="w-full">
                 Paid Subscriptions Not Available Yet
               </Button>
-              <p className="text-xs text-[var(--ink-muted)] leading-relaxed">
-                No payment method is collected and no paid checkout is active. Paid plan pricing and billing terms will
-                be published before subscriptions ever open.
+              <p className="text-[11px] text-[var(--ink-muted)] leading-snug">
+                No payment method is collected and no paid checkout is active. Pricing and billing terms will be published before subscriptions open.
               </p>
             </div>
           </ChamferPanel>
         </div>
 
         {/* Subscription vs. AI Provider Usage Separation */}
-        <ChamferPanel chamfer="md" className="p-6 space-y-4">
-          <div className="flex items-start gap-3">
-            <KeyRound className="w-5 h-5 text-[var(--accent-primary)] shrink-0 mt-0.5" />
-            <div className="space-y-1.5">
-              <h2 className="font-display text-base font-semibold tracking-tight text-[var(--ink-primary)]">
+        <ChamferPanel chamfer="md" className="p-3.5 space-y-2.5">
+          <div className="flex items-start gap-2.5">
+            <KeyRound className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <h2 className="font-display text-xs sm:text-sm font-semibold tracking-tight text-[var(--ink-primary)]">
                 How Vossan Plans Relate to Your AI Provider API Keys
               </h2>
-              <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
+              <p className="text-xs text-[var(--ink-secondary)] leading-snug">
                 Vossan is an independent interface and productivity tool — not an AI model provider. Whether you use
                 the Free Plan or a future Premium Plan,{' '}
                 <strong className="text-[var(--ink-primary)]">
@@ -603,17 +580,17 @@ export const PricingPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="pt-3 border-t border-[var(--border-subtle)] grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs text-[var(--ink-secondary)]">
-            <div className="space-y-1">
+          <div className="pt-2 border-t border-[var(--border-subtle)] grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-[var(--ink-secondary)]">
+            <div className="space-y-0.5">
               <p className="font-semibold text-[var(--ink-primary)]">Local Data Safety</p>
-              <p className="leading-relaxed">
+              <p className="leading-snug">
                 Switching between plans never silently deletes your local IndexedDB workspace. You can always export a
                 local JSON backup from Data Management.
               </p>
             </div>
-            <div className="space-y-1">
+            <div className="space-y-0.5">
               <p className="font-semibold text-[var(--ink-primary)]">Premium Purchase Eligibility</p>
-              <p className="leading-relaxed">
+              <p className="leading-snug">
                 Paid subscriptions are not active today. When checkout is available, you will confirm that you have
                 reached the age of majority applicable in your jurisdiction. That declaration is not proof of age;
                 The payment provider handles payment and any verification it requires, and specific legal requirements
@@ -624,11 +601,11 @@ export const PricingPage: React.FC = () => {
         </ChamferPanel>
 
         {/* Questions CTA */}
-        <ChamferPanel chamfer="sm" className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <p className="text-xs sm:text-sm text-[var(--ink-secondary)]">
+        <ChamferPanel chamfer="sm" className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <p className="text-xs text-[var(--ink-secondary)]">
             Have a question about Plans or how local-first storage works?
           </p>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             <Link to="/privacy">
               <Button variant="ghost" size="sm">
                 Privacy &amp; Data Flows
@@ -636,7 +613,7 @@ export const PricingPage: React.FC = () => {
             </Link>
             <Link to="/contact">
               <Button variant="secondary" size="sm">
-                <Mail className="w-4 h-4" />
+                <Mail className="w-3.5 h-3.5" />
                 <span>Contact Vossan</span>
               </Button>
             </Link>

@@ -92,55 +92,56 @@ export const ChallengesPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <PageHeader
         kicker="Structured Commitments"
         title="Challenges"
-        subtitle="Build steady momentum through daily, weekly, and personal challenges designed around sustainable progress."
+        subtitle="Daily, weekly, and personal challenges for steady momentum."
         actions={
-          <Button onClick={() => { setError(null); setModalOpen(true); }}>
-            <Plus className="w-4 h-4" />
-            New Challenge
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <SegmentedTabs
+              active={scopeFilter}
+              onChange={setScopeFilter}
+              items={[
+                { id: 'all', label: 'All' },
+                { id: 'daily', label: 'Daily' },
+                { id: 'weekly', label: 'Weekly' },
+                { id: 'personal', label: 'Personal' },
+                { id: 'custom', label: 'Custom' },
+              ]}
+            />
+            <Button size="sm" onClick={() => { setError(null); setModalOpen(true); }}>
+              <Plus className="w-3.5 h-3.5" />
+              New Challenge
+            </Button>
+          </div>
         }
-      />
-
-      <SegmentedTabs
-        active={scopeFilter}
-        onChange={setScopeFilter}
-        items={[
-          { id: 'all', label: 'All' },
-          { id: 'daily', label: 'Daily' },
-          { id: 'weekly', label: 'Weekly' },
-          { id: 'personal', label: 'Personal' },
-          { id: 'custom', label: 'Custom' },
-        ]}
       />
 
       {visible.length === 0 ? (
         <EmptyState
-          icon={<Flame className="w-8 h-8" />}
+          icon={<Flame className="w-6 h-6" />}
           title="No challenges in this scope"
           description="Create a sustainable personal challenge to build focus or consistency."
-          action={<Button onClick={() => setModalOpen(true)}>Create Challenge</Button>}
+          action={<Button size="sm" onClick={() => setModalOpen(true)}>Create Challenge</Button>}
         />
       ) : (
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-2.5">
           {visible.map((ch) => {
             const pct = Math.min(100, Math.round((ch.currentCount / Math.max(1, ch.targetCount)) * 100));
             return (
               <ChamferPanel
                 as="article"
                 key={ch.id}
-                chamfer="md"
+                chamfer="sm"
                 accentTop
                 accentColor={ch.completed ? 'var(--signal-emerald)' : 'var(--accent-primary)'}
                 interactive
-                className="p-4 sm:p-5 flex flex-col justify-between gap-3"
+                className="p-3 flex flex-col justify-between gap-2"
               >
-                <div className="space-y-2">
+                <div className="space-y-1">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--ink-muted)]">
                       {ch.scope} · {ch.category} ·{' '}
                       <span className="text-[var(--highlight-primary)] font-semibold">
                         +{ch.xpReward} {ch.completed ? 'XP' : 'pending XP'}
@@ -151,18 +152,18 @@ export const ChallengesPage: React.FC = () => {
                         type="button"
                         onClick={() => setConfirmDeleteChallenge(ch)}
                         aria-label={`Delete challenge ${ch.title}`}
-                        className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                        className="p-0.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer shrink-0"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     )}
                   </div>
-                  <h2 className="font-display text-lg font-semibold text-[var(--ink-primary)]">{ch.title}</h2>
-                  <p className="text-sm text-[var(--ink-secondary)]">{ch.description}</p>
+                  <h2 className="font-display text-sm sm:text-base font-semibold text-[var(--ink-primary)] leading-snug">{ch.title}</h2>
+                  <p className="text-xs text-[var(--ink-secondary)] line-clamp-2">{ch.description}</p>
                 </div>
 
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between text-xs font-mono tabular-nums">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-mono tabular-nums">
                     <span className="text-[var(--ink-secondary)]">
                       Progress: {ch.currentCount}/{ch.targetCount}
                     </span>
@@ -171,14 +172,14 @@ export const ChallengesPage: React.FC = () => {
                   <SegmentedGauge
                     percent={pct}
                     segments={14}
-                    height={8}
+                    height={6}
                     color={ch.completed ? 'var(--signal-emerald)' : 'var(--accent-primary)'}
                     label={`${ch.title} progress`}
                   />
-                  <div className="flex items-center justify-between pt-1">
+                  <div className="flex items-center justify-between pt-0.5">
                     {ch.completed ? (
-                      <span className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.06em] text-[var(--signal-emerald)]">
-                        <CheckCircle2 className="w-4 h-4" />
+                      <span className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--signal-emerald)]">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
                         Completed {ch.completedAt ?? ''}
                       </span>
                     ) : (
@@ -275,20 +276,20 @@ export const AchievementsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <PageHeader
         kicker="Experience Command Deck"
         title="Experience & Progression"
-        subtitle="Permanent standing, today's reversible pending XP, auditable activity ledger, and upcoming milestones."
+        subtitle="Permanent standing, pending XP, auditable activity ledger, and milestones."
       />
 
       {/* 4-Zone Experience Command Deck */}
       <ExperienceCommandDeck />
 
       {/* Unlockable Signal Palettes */}
-      <ChamferPanel chamfer="md" className="p-6 space-y-4">
-        <SectionHeader title="Unlockable Signal Palettes" subtitle="Cosmetic interface themes unlocked through real consistency" />
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <ChamferPanel chamfer="md" className="p-3 space-y-2">
+        <SectionHeader title="Unlockable Signal Palettes" subtitle="Cosmetic themes unlocked through real consistency" />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
           {PALETTE_META.map((pal) => {
             const unlocked = unlockedPalettes.includes(pal.id);
             const active = data.preferences.accent === pal.id;
@@ -301,7 +302,7 @@ export const AchievementsPage: React.FC = () => {
                   playInterfaceSound('toggle');
                   setAccent(pal.id);
                 }}
-                className={`text-left p-4 chamfer-sm border transition-colors ${
+                className={`text-left p-2.5 chamfer-xs border transition-colors ${
                   active
                     ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
                     : unlocked
@@ -309,16 +310,18 @@ export const AchievementsPage: React.FC = () => {
                       : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] opacity-55 cursor-not-allowed'
                 }`}
               >
-                <div className="flex items-center justify-between mb-3">
-                  <span className="w-7 h-7 chamfer-xs border border-white/15" style={{ backgroundColor: pal.swatch }} />
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-4 h-4 chamfer-xs border border-white/15 shrink-0" style={{ backgroundColor: pal.swatch }} />
+                    <p className="font-display text-xs font-semibold text-[var(--ink-primary)] truncate">{pal.name}</p>
+                  </div>
                   {!unlocked ? (
-                    <Lock className="w-4 h-4 text-[var(--ink-muted)]" />
+                    <Lock className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
                   ) : active ? (
-                    <CheckCircle2 className="w-4 h-4 text-[var(--accent-primary)]" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
                   ) : null}
                 </div>
-                <p className="font-display text-sm font-semibold text-[var(--ink-primary)]">{pal.name}</p>
-                <p className="text-xs text-[var(--ink-muted)] mt-1">{pal.unlockHint}</p>
+                <p className="text-[11px] text-[var(--ink-muted)] line-clamp-1">{pal.unlockHint}</p>
               </button>
             );
           })}
@@ -326,19 +329,19 @@ export const AchievementsPage: React.FC = () => {
       </ChamferPanel>
 
       {/* Achievement Gallery */}
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <section className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <SectionHeader
             title="Achievement Gallery"
             subtitle={`${data.userAchievements.length} of ${ACHIEVEMENT_CATALOG.length} unlocked`}
           />
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1">
             {['all', 'consistency', 'focus', 'planning', 'reflection', 'goals', 'learning', 'exploration'].map((c) => (
               <button
                 key={c}
                 type="button"
                 onClick={() => setCatFilter(c)}
-                className={`px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] chamfer-xs cursor-pointer transition-colors ${
+                className={`px-2 py-1 font-mono text-[10px] uppercase tracking-[0.06em] chamfer-xs cursor-pointer transition-colors ${
                   catFilter === c
                     ? 'bg-[var(--accent-primary)] text-[var(--accent-ink)] font-semibold'
                     : 'bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -350,7 +353,7 @@ export const AchievementsPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-2.5">
           {filtered.map((ach) => {
             const unlockedAt = unlockedMap.get(ach.id);
             const isEquipped = data.profile.equippedBadgeId === ach.id;
@@ -358,43 +361,43 @@ export const AchievementsPage: React.FC = () => {
               <ChamferPanel
                 as="article"
                 key={ach.id}
-                chamfer="md"
+                chamfer="sm"
                 accentTop={Boolean(unlockedAt)}
                 accentColor="var(--highlight-primary)"
-                className={`p-5 flex flex-col justify-between gap-4 ${
+                className={`p-3 flex flex-col justify-between gap-2 ${
                   unlockedAt ? '' : 'opacity-70'
                 }`}
               >
-                <div className="space-y-2.5">
+                <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                    <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
                       {ach.category}
                     </span>
-                    <span className="text-xs font-mono font-semibold text-[var(--highlight-primary)]">
+                    <span className="text-[11px] font-mono font-semibold text-[var(--highlight-primary)]">
                       +{ach.xpReward} XP
                     </span>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <HexBadge size={38} active={Boolean(unlockedAt)} color="var(--highlight-primary)">
-                      {unlockedAt ? <Trophy className="w-4 h-4" /> : <Award className="w-4 h-4" />}
+                  <div className="flex items-center gap-2">
+                    <HexBadge size={30} active={Boolean(unlockedAt)} color="var(--highlight-primary)">
+                      {unlockedAt ? <Trophy className="w-3.5 h-3.5" /> : <Award className="w-3.5 h-3.5" />}
                     </HexBadge>
-                    <h3 className="font-display text-sm sm:text-base font-semibold text-[var(--ink-primary)]">
+                    <h3 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)] leading-snug">
                       {ach.title}
                     </h3>
                   </div>
-                  <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{ach.description}</p>
+                  <p className="text-[11px] text-[var(--ink-secondary)] leading-snug line-clamp-2">{ach.description}</p>
                 </div>
-                <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs gap-2">
-                  <span className="font-mono text-[11px] text-[var(--ink-muted)] truncate">
+                <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between text-[11px] gap-2">
+                  <span className="font-mono text-[10px] text-[var(--ink-muted)] truncate">
                     {unlockedAt ? `Unlocked ${unlockedAt.slice(0, 10)}` : ach.unlockConditionText}
                   </span>
                   {unlockedAt && (
                     <button
                       type="button"
                       onClick={() => equipBadge(ach.id)}
-                      className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer shrink-0"
+                      className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer shrink-0"
                     >
-                      {isEquipped ? 'Equipped' : 'Equip Badge'}
+                      {isEquipped ? 'Equipped' : 'Equip'}
                     </button>
                   )}
                 </div>

@@ -129,20 +129,20 @@ export const GoalsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       <PageHeader
         kicker="Long-Term Direction"
         title="Goals & Milestones"
-        subtitle="Connect long-term ambitions to measurable milestones, weekly habits, and concrete daily tasks."
-          actions={
-          <Button onClick={() => { setFormError(null); setModalOpen(true); }}>
-            <Plus className="w-4 h-4" />
+        subtitle="Connect ambitions to measurable milestones, habits, and daily tasks."
+        actions={
+          <Button size="sm" onClick={() => { setFormError(null); setModalOpen(true); }}>
+            <Plus className="w-3.5 h-3.5" />
             New Goal
           </Button>
         }
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <SegmentedTabs
           active={statusTab}
           onChange={setStatusTab}
@@ -157,76 +157,75 @@ export const GoalsPage: React.FC = () => {
           onChange={setHorizonFilter}
           items={[
             { id: 'all', label: 'All Horizons' },
-            { id: 'short', label: 'Short-Term' },
-            { id: 'medium', label: 'Medium-Term' },
-            { id: 'long', label: 'Long-Term' },
+            { id: 'short', label: 'Short' },
+            { id: 'medium', label: 'Medium' },
+            { id: 'long', label: 'Long' },
           ]}
         />
       </div>
 
       {visibleGoals.length === 0 ? (
         <EmptyState
-          icon={<Target className="w-8 h-8" />}
+          compact
+          icon={<Target className="w-6 h-6" />}
           title="No goals in this view"
-          description="Set a meaningful goal and use AI Goal Breakdown to draft realistic milestones."
-          action={<Button onClick={() => setModalOpen(true)}>Create First Goal</Button>}
+          description="Set a goal and use AI Goal Breakdown to draft milestones."
+          action={<Button size="sm" onClick={() => setModalOpen(true)}>Create First Goal</Button>}
         />
       ) : (
-        <div className="grid md:grid-cols-2 gap-4">
+        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-2.5">
           {visibleGoals.map((goal) => {
             const prog = calculateGoalProgress(goal, data.milestones, data.tasks, today);
+            const accent = goal.status === 'completed' ? 'var(--signal-emerald)' : 'var(--accent-primary)';
             return (
               <ChamferPanel
                 as="article"
                 key={goal.id}
                 chamfer="md"
                 accentTop
-                accentColor={goal.status === 'completed' ? 'var(--signal-emerald)' : 'var(--accent-primary)'}
+                accentColor={accent}
                 interactive
-                className="p-4 sm:p-5 flex flex-col justify-between gap-3"
+                className="p-3 flex flex-col justify-between gap-2"
               >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                      {goal.category} · {goal.horizon}-term · {goal.priority} priority
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)] truncate">
+                      {goal.category} · {goal.horizon}-term · {goal.priority}
                     </p>
-                    <Link
-                      to={`/goals/${goal.id}`}
-                      className="mt-1.5 block font-display text-lg sm:text-xl font-semibold text-[var(--ink-primary)] hover:text-[var(--accent-primary)] transition-colors"
-                    >
-                      {goal.title}
-                    </Link>
-                    {goal.description && (
-                      <p className="mt-2 text-sm text-[var(--ink-secondary)] line-clamp-2">{goal.description}</p>
-                    )}
+                    <span className="font-mono text-xs font-bold tabular-nums shrink-0" style={{ color: accent }}>
+                      {prog.percentComplete}%
+                    </span>
                   </div>
-                  <ProgressRing
-                    percent={prog.percentComplete}
-                    size={58}
-                    strokeWidth={4.5}
-                    color={goal.status === 'completed' ? 'var(--signal-emerald)' : 'var(--accent-primary)'}
-                  />
+                  <Link
+                    to={`/goals/${goal.id}`}
+                    className="block font-display text-sm sm:text-base font-semibold text-[var(--ink-primary)] hover:text-[var(--accent-primary)] transition-colors leading-snug"
+                  >
+                    {goal.title}
+                  </Link>
+                  {goal.description && (
+                    <p className="text-xs text-[var(--ink-secondary)] line-clamp-2 leading-snug">{goal.description}</p>
+                  )}
                 </div>
 
                 <SegmentedGauge
                   percent={prog.percentComplete}
                   segments={14}
-                  height={7}
-                  color={goal.status === 'completed' ? 'var(--signal-emerald)' : 'var(--accent-primary)'}
+                  height={5}
+                  color={accent}
                   label={`${goal.title} completion`}
                 />
 
-                <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-3 text-xs">
-                  <div className="font-mono tabular-nums text-[var(--ink-muted)]">
-                    {prog.completedMilestones}/{prog.totalMilestones} milestones · Target {goal.targetDate}
-                    {prog.isOverdue ? ' (Past target)' : ''}
+                <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-[11px]">
+                  <div className="font-mono tabular-nums text-[var(--ink-muted)] truncate">
+                    {prog.completedMilestones}/{prog.totalMilestones} ms · {goal.targetDate}
+                    {prog.isOverdue ? ' (Past)' : ''}
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <Link
                       to={`/goals/${goal.id}`}
-                      className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                      className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
                     >
-                      Open Details
+                      Open
                     </Link>
                     <button
                       type="button"
@@ -491,30 +490,30 @@ export const GoalDetailPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-2.5">
       <div>
-        <Link to="/goals" className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--accent-primary)] mb-4">
-          <ArrowLeft className="w-3.5 h-3.5" />
+        <Link to="/goals" className="inline-flex items-center gap-1 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--accent-primary)] mb-1">
+          <ArrowLeft className="w-3 h-3" />
           Back to Goals
         </Link>
         <PageHeader
           kicker={`${goal.category} · ${goal.horizon}-term · Target ${goal.targetDate}`}
           title={goal.title}
           subtitle={goal.description}
-        actions={
+          actions={
             <>
-              <Button variant="secondary" onClick={runAIBreakdown}>
-                <Sparkles className="w-4 h-4" />
-                AI Goal Breakdown
+              <Button size="sm" variant="secondary" onClick={runAIBreakdown}>
+                <Sparkles className="w-3.5 h-3.5" />
+                AI Breakdown
               </Button>
               {goal.status !== 'completed' ? (
-                <Button onClick={() => handleStatusChange('completed')}>
-                  <Flag className="w-4 h-4" />
-                  Mark Completed (+120 pending XP)
+                <Button size="sm" onClick={() => handleStatusChange('completed')}>
+                  <Flag className="w-3.5 h-3.5" />
+                  Complete (+120 XP)
                 </Button>
               ) : (
-                <Button variant="secondary" onClick={() => handleStatusChange('active')}>
-                  Reopen Goal
+                <Button size="sm" variant="secondary" onClick={() => handleStatusChange('active')}>
+                  Reopen
                 </Button>
               )}
             </>
@@ -523,17 +522,17 @@ export const GoalDetailPage: React.FC = () => {
       </div>
 
       {/* Milestone Track & Progress */}
-      <div className="grid lg:grid-cols-12 gap-6">
-        <ChamferPanel chamfer="md" brackets accentTop className="lg:col-span-7 p-6 space-y-5">
-          <div className="flex items-center justify-between gap-4">
+      <div className="grid lg:grid-cols-12 gap-3 items-start">
+        <ChamferPanel chamfer="md" brackets accentTop className="lg:col-span-7 p-3.5 space-y-3">
+          <div className="flex items-center justify-between gap-3">
             <SectionHeader
               title="Milestones"
               subtitle={`${prog.completedMilestones} of ${prog.totalMilestones} reached`}
             />
-            <ProgressRing percent={prog.percentComplete} size={52} strokeWidth={4} />
+            <ProgressRing percent={prog.percentComplete} size={40} strokeWidth={3.5} />
           </div>
 
-          <SegmentedGauge percent={prog.percentComplete} segments={16} height={7} label="Goal milestone progress" />
+          <SegmentedGauge percent={prog.percentComplete} segments={16} height={5} label="Goal milestone progress" />
 
           <form onSubmit={handleAddMilestone} className="flex gap-2">
             <div className="flex-1">
@@ -544,43 +543,43 @@ export const GoalDetailPage: React.FC = () => {
                 onChange={(e) => setNewMilestoneTitle(e.target.value)}
               />
             </div>
-            <Button type="submit" disabled={!newMilestoneTitle.trim() || savingMilestone}>
+            <Button size="sm" type="submit" disabled={!newMilestoneTitle.trim() || savingMilestone}>
               {savingMilestone ? 'Adding...' : 'Add'}
             </Button>
           </form>
 
           {milestones.length === 0 ? (
-            <p className="text-sm text-[var(--ink-muted)] py-4">
-              No milestones yet. Add one above or use AI Goal Breakdown to draft a structured path.
+            <p className="text-xs text-[var(--ink-muted)] py-2">
+              No milestones yet. Add one above or use AI Breakdown.
             </p>
           ) : (
-            <ul className="space-y-2">
+            <ul className="space-y-1.5 max-h-[300px] overflow-y-auto overscroll-contain pr-0.5">
               {milestones.map((m) => (
-                <li key={m.id} className="px-3.5 py-2.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)] flex items-center justify-between gap-3">
+                <li key={m.id} className="px-2.5 py-1.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)] flex items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => toggleMilestone(m)}
-                    className="flex items-center gap-3 text-left flex-1 cursor-pointer min-h-[36px]"
+                    className="flex items-center gap-2 text-left flex-1 cursor-pointer min-h-[28px]"
                   >
                     {m.completed ? (
-                      <CheckCircle2 className="w-5 h-5 text-[var(--signal-emerald)] shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-[var(--signal-emerald)] shrink-0" />
                     ) : (
-                      <Circle className="w-5 h-5 text-[var(--ink-muted)] shrink-0" />
+                      <Circle className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />
                     )}
-                    <div>
-                      <p className={`text-sm font-medium ${m.completed ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'}`}>
+                    <div className="min-w-0">
+                      <p className={`text-xs font-medium ${m.completed ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'}`}>
                         {m.title}
                       </p>
-                      {m.dueDate && <p className="text-xs font-mono text-[var(--ink-muted)]">Checkpoint: {m.dueDate}</p>}
+                      {m.dueDate && <p className="text-[10px] font-mono text-[var(--ink-muted)]">Checkpoint: {m.dueDate}</p>}
                     </div>
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmDeleteMilestone(m)}
                     aria-label={`Delete milestone ${m.title}`}
-                    className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                    className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </li>
               ))}
@@ -588,26 +587,26 @@ export const GoalDetailPage: React.FC = () => {
           )}
         </ChamferPanel>
 
-        <div className="lg:col-span-5 space-y-6">
-          <ChamferPanel chamfer="md" className="p-6 space-y-3">
+        <div className="lg:col-span-5 space-y-3">
+          <ChamferPanel chamfer="md" className="p-3.5 space-y-2">
             <SectionHeader title="Linked Action Tasks" subtitle={`${linkedTasks.length} connected`} />
             {linkedTasks.length === 0 ? (
-              <p className="text-xs text-[var(--ink-muted)]">Link tasks to this goal from the Daily Planner or AI Breakdown.</p>
+              <p className="text-xs text-[var(--ink-muted)]">Link tasks from the Daily Planner or AI Breakdown.</p>
             ) : (
-              <ul className="space-y-2 text-sm">
+              <ul className="space-y-1 text-xs max-h-[140px] overflow-y-auto overscroll-contain">
                 {linkedTasks.map((t) => (
-                  <li key={t.id} className="flex items-center justify-between py-1.5 border-b border-[var(--border-subtle)] last:border-0">
+                  <li key={t.id} className="flex items-center justify-between py-1 border-b border-[var(--border-subtle)] last:border-0">
                     <span className={t.completed ? 'line-through text-[var(--ink-muted)]' : ''}>{t.title}</span>
-                    <span className="text-xs font-mono text-[var(--ink-muted)]">{t.date}</span>
+                    <span className="text-[10.5px] font-mono text-[var(--ink-muted)] shrink-0 ml-2">{t.date}</span>
                   </li>
                 ))}
               </ul>
             )}
           </ChamferPanel>
 
-          <ChamferPanel chamfer="md" className="p-6 space-y-4">
-            <SectionHeader title="Goal Reflections" subtitle="Track adjustments along the way" />
-            <form onSubmit={handleAddReflection} className="space-y-2.5">
+          <ChamferPanel chamfer="md" className="p-3.5 space-y-2.5">
+            <SectionHeader title="Goal Reflections" subtitle="Notes & adjustments" />
+            <form onSubmit={handleAddReflection} className="space-y-2">
               <TextArea
                 rows={2}
                 placeholder="Note a lesson learned or next adjustment..."
@@ -615,14 +614,14 @@ export const GoalDetailPage: React.FC = () => {
                 onChange={(e) => setReflectionText(e.target.value)}
               />
               <Button size="sm" type="submit" disabled={!reflectionText.trim() || savingReflection}>
-                {savingReflection ? 'Saving...' : 'Add Reflection Note'}
+                {savingReflection ? 'Saving...' : 'Add Note'}
               </Button>
             </form>
             {goal.reflections.length > 0 && (
-              <ul className="space-y-2.5 pt-2">
+              <ul className="space-y-1.5 pt-1 max-h-[130px] overflow-y-auto overscroll-contain">
                 {goal.reflections.map((r) => (
-                  <li key={r.id} className="p-3 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)] text-xs space-y-1">
-                    <span className="font-mono text-[var(--ink-muted)]">{r.date}</span>
+                  <li key={r.id} className="p-2 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)] text-xs space-y-0.5">
+                    <span className="font-mono text-[10px] text-[var(--ink-muted)]">{r.date}</span>
                     <p className="text-[var(--ink-primary)]">{r.text}</p>
                   </li>
                 ))}

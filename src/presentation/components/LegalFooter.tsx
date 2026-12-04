@@ -11,25 +11,25 @@ export const LegalFooter: React.FC<LegalFooterProps> = ({ className = '' }) => {
   return (
     <footer
       aria-label="Site, contact, and policy links"
-      className={`border-t border-[var(--border-subtle)] pt-3 pb-3 text-[11px] text-[var(--ink-muted)] space-y-2 ${className}`}
+      className={`border-t border-[var(--border-subtle)] pt-2 pb-1.5 text-[10px] text-[var(--ink-muted)] ${className}`}
     >
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-1.5 lg:flex-row lg:items-center lg:justify-between">
         <nav aria-label="Secondary site links" className="flex flex-wrap items-center gap-x-0.5 gap-y-0.5">
           <Link
             to="/about"
-            className="inline-flex items-center min-h-[44px] sm:min-h-[26px] px-1.5 chamfer-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
+            className="inline-flex items-center min-h-[44px] sm:min-h-[22px] px-1.5 chamfer-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
           >
             About
           </Link>
           <Link
             to="/pricing"
-            className="inline-flex items-center min-h-[44px] sm:min-h-[26px] px-1.5 chamfer-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
+            className="inline-flex items-center min-h-[44px] sm:min-h-[22px] px-1.5 chamfer-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
           >
             Pricing
           </Link>
           <Link
             to="/contact"
-            className="inline-flex items-center min-h-[44px] sm:min-h-[26px] px-1.5 chamfer-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
+            className="inline-flex items-center min-h-[44px] sm:min-h-[22px] px-1.5 chamfer-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
           >
             Contact
           </Link>
@@ -38,35 +38,35 @@ export const LegalFooter: React.FC<LegalFooterProps> = ({ className = '' }) => {
           </span>
           <Link
             to="/legal"
-            className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[26px] px-1.5 chamfer-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
+            className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[22px] px-1.5 chamfer-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
           >
-            <Shield className="w-3 h-3 text-[var(--accent-primary)] shrink-0" />
+            <Shield className="w-2.5 h-2.5 text-[var(--accent-primary)] shrink-0" />
             <span>Policy Center</span>
           </Link>
           {LEGAL_POLICY_CATALOG.map((policy) => (
             <Link
               key={policy.id}
               to={policy.route}
-              className="inline-flex items-center min-h-[44px] sm:min-h-[26px] px-1.5 chamfer-xs text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
+              className="inline-flex items-center min-h-[44px] sm:min-h-[22px] px-1.5 chamfer-xs text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
             >
               {policy.title}
             </Link>
           ))}
         </nav>
 
-        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-1 shrink-0">
           <a
             href={`mailto:${OFFICIAL_CONTACT_EMAIL}`}
-            className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[26px] px-2 chamfer-xs text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
+            className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[22px] px-1.5 chamfer-xs text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
           >
-            <Mail className="w-3 h-3 text-[var(--accent-primary)] shrink-0" />
+            <Mail className="w-2.5 h-2.5 text-[var(--accent-primary)] shrink-0" />
             <span>{OFFICIAL_CONTACT_EMAIL}</span>
           </a>
           <Link
             to="/settings#privacy-consent"
-            className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[26px] px-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--border-strong)] transition-colors"
+            className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[22px] px-1.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--border-strong)] transition-colors"
           >
-            <SlidersHorizontal className="w-3 h-3 shrink-0" />
+            <SlidersHorizontal className="w-2.5 h-2.5 shrink-0" />
             <span>Privacy &amp; Consent Settings</span>
           </Link>
         </div>

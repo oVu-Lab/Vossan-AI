@@ -123,47 +123,47 @@ export const ProfilePage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <PageHeader
         kicker="Personal Identity"
         title="Your Profile"
-        subtitle="Stored strictly on your device. Customize your identity, focus pillars, and earned badges."
+        subtitle="Stored locally on your device. Manage identity, focus pillars, badges, and optional sync."
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
-        {/* Identity Summary Card with 96px Hero Profile Level Crest */}
-        <ChamferPanel chamfer="lg" brackets accentTop className={`sigil-tier-${liveSigil.tier} p-5 flex flex-col justify-between gap-4`}>
-          <div className="flex flex-col items-center text-center gap-2.5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        {/* Identity Summary Card with Compact 64px Crest */}
+        <ChamferPanel chamfer="md" brackets accentTop className={`lg:col-span-4 sigil-tier-${liveSigil.tier} p-3.5 flex flex-col justify-between gap-2.5`}>
+          <div className="flex items-center gap-3">
             <OrbitalSignalSigil
-              size={96}
+              size={64}
               tier={liveSigil.tier}
               subTier={liveSigil.subTier}
               progressPercent={levelInfo.progressPercent}
               ascensionTriggerId={ascensionTriggerId}
             />
-            <div className="min-w-0 w-full">
-              <h2 className="font-display text-lg font-bold tracking-tight text-[var(--ink-primary)] truncate">
+            <div className="min-w-0 flex-1">
+              <h2 className="font-display text-base font-bold tracking-tight text-[var(--ink-primary)] truncate">
                 {data.profile.displayName}
               </h2>
-              <p className="font-mono text-[11px] uppercase tracking-[0.12em] mt-0.5 text-[var(--sigil-primary)]">
-                Level {String(levelInfo.level).padStart(2, '0')} · {levelInfo.title} · {liveSpec.code}
+              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--sigil-primary)] truncate">
+                Lvl {String(levelInfo.level).padStart(2, '0')} · {levelInfo.title} · {liveSpec.code}
               </p>
               {equippedBadge && (
-                <p className="text-xs font-medium text-[var(--highlight-primary)] mt-1 inline-flex items-center gap-1.5">
-                  <Award className="w-3.5 h-3.5 shrink-0" />
+                <p className="text-[11px] font-medium text-[var(--highlight-primary)] mt-0.5 inline-flex items-center gap-1 truncate">
+                  <Award className="w-3 h-3 shrink-0" />
                   <span className="truncate">{equippedBadge.title}</span>
                 </p>
               )}
             </div>
           </div>
 
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-mono uppercase tracking-[0.12em] text-[var(--ink-muted)]">Experience</span>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="font-mono uppercase tracking-[0.1em] text-[var(--ink-muted)]">Experience</span>
               <span className="font-mono tabular-nums text-[var(--ink-primary)]">
                 {xpSummary.displayedXp} XP
                 {xpSummary.pendingXp > 0 && (
-                  <span className="text-[var(--highlight-primary)] ml-1">(+{xpSummary.pendingXp} pending)</span>
+                  <span className="text-[var(--highlight-primary)] ml-1">(+{xpSummary.pendingXp})</span>
                 )}
               </span>
             </div>
@@ -171,29 +171,28 @@ export const ProfilePage: React.FC = () => {
               committedPercent={levelInfo.progressPercent}
               pendingPercent={xpSummary.pendingBarPercent}
               segments={16}
-              height={7}
+              height={6}
               committedColor="var(--sigil-primary)"
               pendingColor="var(--highlight-primary)"
               label={`Profile XP progression: ${xpSummary.committedXp} permanent, ${xpSummary.pendingXp} pending`}
             />
-            <p className="text-xs text-[var(--ink-muted)] tabular-nums pt-0.5">
-              {xpSummary.committedXp} permanent XP · {data.profile.streakShields} streak{' '}
+            <p className="text-[11px] text-[var(--ink-muted)] tabular-nums">
+              {xpSummary.committedXp} perm. XP · {data.profile.streakShields}{' '}
               {data.profile.streakShields === 1 ? 'shield' : 'shields'} · {unlockedAchievements.length}/
-              {ACHIEVEMENT_CATALOG.length} achievements
+              {ACHIEVEMENT_CATALOG.length} badges
             </p>
           </div>
 
-          {/* Equipped Badge Picker */}
-          <div className="pt-4 border-t border-[var(--border-subtle)]">
-            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)] mb-2.5">
-              Equipped Achievement Badge
+          <div className="pt-2.5 border-t border-[var(--border-subtle)]">
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] mb-1.5">
+              Equipped Badge
             </p>
             {unlockedAchievements.length === 0 ? (
-              <p className="text-xs text-[var(--ink-muted)] leading-relaxed">
-                Complete habits, focus sessions, or reflections to unlock equippable badges.
+              <p className="text-[11px] text-[var(--ink-muted)]">
+                Complete habits or focus sessions to unlock equippable badges.
               </p>
             ) : (
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-1.5">
                 {unlockedAchievements.map((ach) => {
                   const selected = data.profile.equippedBadgeId === ach.id;
                   return (
@@ -204,7 +203,7 @@ export const ProfilePage: React.FC = () => {
                         playInterfaceSound('toggle');
                         updateProfile({ equippedBadgeId: selected ? null : ach.id });
                       }}
-                      className={`px-2.5 py-1.5 chamfer-xs text-xs font-medium border transition-colors cursor-pointer ${
+                      className={`px-2 py-1 chamfer-xs text-[11px] font-medium border transition-colors cursor-pointer ${
                         selected
                           ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
                           : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]'
@@ -220,32 +219,34 @@ export const ProfilePage: React.FC = () => {
         </ChamferPanel>
 
         {/* Editable Profile Form */}
-        <ChamferPanel chamfer="lg" className="lg:col-span-2 p-6">
+        <ChamferPanel chamfer="md" className="lg:col-span-8 p-3.5">
           <SectionHeader
             title="Profile Details"
-            subtitle="Used to personalize your dashboard greeting and AI coaching context"
+            subtitle="Personalizes dashboard greeting and AI coaching context"
           />
-          <form onSubmit={handleSave} className="space-y-5">
-            <Input
-              label="Display Name"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              placeholder="How should Vossan AI address you?"
-              maxLength={60}
-            />
-            <TextArea
-              label="Personal Intention or Bio"
-              value={bio}
-              onChange={(e) => setBio(e.target.value)}
-              rows={3}
-              placeholder="A brief reminder of what you are building this season..."
-              maxLength={240}
-            />
+          <form onSubmit={handleSave} className="space-y-2.5">
+            <div className="grid sm:grid-cols-2 gap-2.5">
+              <Input
+                label="Display Name"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                placeholder="How should Vossan AI address you?"
+                maxLength={60}
+              />
+              <TextArea
+                label="Personal Intention or Bio"
+                value={bio}
+                onChange={(e) => setBio(e.target.value)}
+                rows={1}
+                placeholder="What are you building this season?"
+                maxLength={240}
+              />
+            </div>
             <div>
-              <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-secondary)] mb-2.5">
+              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)] mb-1.5">
                 Focus Pillars
               </p>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-1.5">
                 {FOCUS_AREA_OPTIONS.map((area) => {
                   const active = focusAreas.includes(area);
                   return (
@@ -254,21 +255,21 @@ export const ProfilePage: React.FC = () => {
                       type="button"
                       onClick={() => toggleFocusArea(area)}
                       aria-pressed={active}
-                      className={`px-3 py-1.5 chamfer-xs text-xs font-medium border transition-colors cursor-pointer min-h-[36px] ${
+                      className={`px-2.5 py-1 chamfer-xs text-xs font-medium border transition-colors cursor-pointer min-h-[34px] sm:min-h-[28px] ${
                         active
                           ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
                           : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
                       }`}
                     >
-                      {active && <Check className="w-3.5 h-3.5 inline mr-1" />}
+                      {active && <Check className="w-3 h-3 inline mr-1" />}
                       {area}
                     </button>
                   );
                 })}
               </div>
             </div>
-            <div className="flex justify-end pt-1">
-              <Button type="submit" disabled={saving}>
+            <div className="flex justify-end">
+              <Button type="submit" size="sm" disabled={saving}>
                 {saving ? 'Saving...' : 'Save Profile'}
               </Button>
             </div>
@@ -386,329 +387,325 @@ export const SettingsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <PageHeader
         kicker="Workspace Preferences"
         title="Settings"
-        subtitle="Personalize Vossan AI's appearance, audio feedback, reminder cadence, and local workspace preferences."
+        subtitle="Appearance, audio feedback, timezone, reminders, and consent controls."
       />
 
-      {/* Appearance & Unlockable Signal Palettes */}
-      <ChamferPanel chamfer="lg" accentTop className="p-6 space-y-6">
-        <SectionHeader title="Appearance & Audio" subtitle="High-contrast dark and light themes with unlockable signal palettes" />
+      {/* Compact 2-Column Bento Settings Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
+        {/* Left Column: Appearance, Audio, Palettes & AI Voice */}
+        <div className="space-y-3">
+          <ChamferPanel chamfer="md" accentTop className="p-3.5 space-y-3">
+            <SectionHeader title="Appearance & Audio" subtitle="Themes, sound cues, and signal palettes" />
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <p className="text-sm font-medium text-[var(--ink-primary)]">Color Mode</p>
-            <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-              Follow your device preference or pin Obsidian Dark or Daylight Crisp mode.
-            </p>
-          </div>
-          <SegmentedTabs<ThemeMode>
-            ariaLabel="Theme mode"
-            active={data.preferences.theme}
-            onChange={(mode) => setTheme(mode)}
-            items={[
-              { id: 'light', label: 'Light' },
-              { id: 'dark', label: 'Dark' },
-              { id: 'system', label: 'System' },
-            ]}
-          />
-        </div>
-
-        {/* Optional Synthesized Interface Sound Effects */}
-        <div className="pt-5 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            {soundEnabled ? (
-              <Volume2 className="w-5 h-5 text-[var(--accent-primary)] shrink-0 mt-0.5" />
-            ) : (
-              <VolumeX className="w-5 h-5 text-[var(--ink-muted)] shrink-0 mt-0.5" />
-            )}
-            <div>
-              <p className="text-sm font-medium text-[var(--ink-primary)]">Interface Sound Effects</p>
-              <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-                Optional local Web Audio feedback for completions, focus timers, and level milestones. Disabled by default.
-              </p>
-            </div>
-          </div>
-          <Button
-            variant={soundEnabled ? 'primary' : 'secondary'}
-            size="sm"
-            onClick={handleToggleSound}
-            aria-pressed={soundEnabled}
-          >
-            {soundEnabled ? 'Sound Effects: On' : 'Sound Effects: Off'}
-          </Button>
-        </div>
-
-        <div className="pt-5 border-t border-[var(--border-subtle)]">
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <p className="text-sm font-medium text-[var(--ink-primary)]">Signal Accent Palette</p>
-              <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-                Earn new signal palettes naturally as you level up and unlock achievements.
-              </p>
-            </div>
-            <Palette className="w-4 h-4 text-[var(--ink-muted)]" />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {PALETTE_SWATCHES.map((swatch) => {
-              const isUnlocked = unlockedPalettes.includes(swatch.id);
-              const isActive = data.preferences.accent === swatch.id;
-              return (
-                <button
-                  key={swatch.id}
-                  type="button"
-                  disabled={!isUnlocked}
-                  onClick={() => {
-                    playInterfaceSound('toggle');
-                    setAccent(swatch.id);
-                  }}
-                  className={`text-left p-3.5 chamfer-sm border transition-all ${
-                    isActive
-                      ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
-                      : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)]'
-                  } ${isUnlocked ? 'cursor-pointer hover:border-[var(--border-strong)]' : 'opacity-60 cursor-not-allowed'}`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span
-                      className="w-5 h-5 chamfer-xs border border-black/15 dark:border-white/20"
-                      style={{ backgroundColor: swatch.color }}
-                    />
-                    {isActive ? (
-                      <Check className="w-4 h-4 text-[var(--accent-primary)]" />
-                    ) : !isUnlocked ? (
-                      <Lock className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
-                    ) : null}
-                  </div>
-                  <p className="mt-2.5 font-display text-xs font-semibold tracking-wide text-[var(--ink-primary)]">
-                    {swatch.label}
-                  </p>
-                  <p className="text-xs text-[var(--ink-muted)] mt-0.5">{swatch.unlockHint}</p>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </ChamferPanel>
-
-      {/* Session Day & Timezone (XP Settlement Boundary) */}
-      <ChamferPanel chamfer="lg" className="p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <Globe className="w-5 h-5 text-[var(--accent-primary)] shrink-0 mt-0.5" />
-            <div>
-              <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
-                Session Day &amp; Local Timezone
-              </h2>
-              <p className="text-xs text-[var(--ink-secondary)] mt-0.5 max-w-xl">
-                Controls your daily midnight boundary, daylight-saving transitions, and when pending XP settles into permanent XP. Active day:{' '}
-                <span className="font-mono text-[var(--ink-primary)]">{xpSummary.activeDayId}</span>.
-              </p>
-            </div>
-          </div>
-          <div className="sm:w-64 shrink-0">
-            <Select
-              label="Timezone"
-              value={currentTz}
-              onChange={async (e) => {
-                const nextTz = e.target.value;
-                await updatePreferences({ timeZone: nextTz });
-                pushToast({
-                  title: 'Session timezone updated',
-                  description: `Day boundaries now follow ${nextTz}.`,
-                  tone: 'success',
-                });
-              }}
-              options={timezoneOptions}
-            />
-          </div>
-        </div>
-      </ChamferPanel>
-
-      {/* Reminders & Quiet Hours */}
-      <ChamferPanel chamfer="lg" className="p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <Bell className="w-5 h-5 text-[var(--accent-primary)] shrink-0 mt-0.5" />
-            <div>
-              <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
-                Local Reminders &amp; Quiet Hours
-              </h2>
-              <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-                Browser permission: <span className="font-mono text-[var(--ink-primary)]">{notifStatus}</span>. Web reminders deliver while the app is open; background push is not enabled. On iOS, web notifications require iOS 16.4+ and adding Vossan to your Home Screen.
-              </p>
-            </div>
-          </div>
-          {notifStatus !== 'granted' && notifStatus !== 'unsupported' && (
-            <Button variant="secondary" size="sm" onClick={requestNotificationPermission}>
-              Enable Browser Reminders
-            </Button>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-1">
-          {(
-            [
-              ['habits', 'Habit Reminders'],
-              ['tasks', 'Planner Tasks'],
-              ['focus', 'Focus Completion'],
-              ['reflections', 'Evening Reflection'],
-              ['weeklyReviews', 'Weekly Report'],
-              ['challenges', 'Challenge Milestones'],
-            ] as const
-          ).map(([key, label]) => (
-            <label
-              key={key}
-              className="flex items-center justify-between gap-3 p-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
-            >
-              <span className="text-sm text-[var(--ink-primary)]">{label}</span>
-              <input
-                type="checkbox"
-                checked={notif[key]}
-                onChange={() => toggleNotifField(key)}
-                className="w-4 h-4 accent-[var(--accent-primary)] cursor-pointer"
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs sm:text-sm font-medium text-[var(--ink-primary)]">Color Mode</p>
+                <p className="text-[11px] text-[var(--ink-secondary)]">Obsidian Dark, Daylight Crisp, or System</p>
+              </div>
+              <SegmentedTabs<ThemeMode>
+                ariaLabel="Theme mode"
+                active={data.preferences.theme}
+                onChange={(mode) => setTheme(mode)}
+                items={[
+                  { id: 'light', label: 'Light' },
+                  { id: 'dark', label: 'Dark' },
+                  { id: 'system', label: 'System' },
+                ]}
               />
-            </label>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-4 pt-3 border-t border-[var(--border-subtle)]">
-          <div className="flex items-center gap-2">
-            <Moon className="w-4 h-4 text-[var(--ink-muted)]" />
-            <label htmlFor="quiet-start" className="text-xs font-medium text-[var(--ink-secondary)]">
-              Quiet Hours Start
-            </label>
-            <input
-              id="quiet-start"
-              type="time"
-              value={notif.quietHoursStart}
-              onChange={(e) =>
-                updatePreferences({ notifications: { ...notif, quietHoursStart: e.target.value } })
-              }
-              className="chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2.5 py-1.5 text-xs font-mono text-[var(--ink-primary)]"
-            />
-          </div>
-          <div className="flex items-center gap-2">
-            <Sun className="w-4 h-4 text-[var(--ink-muted)]" />
-            <label htmlFor="quiet-end" className="text-xs font-medium text-[var(--ink-secondary)]">
-              Quiet Hours End
-            </label>
-            <input
-              id="quiet-end"
-              type="time"
-              value={notif.quietHoursEnd}
-              onChange={(e) =>
-                updatePreferences({ notifications: { ...notif, quietHoursEnd: e.target.value } })
-              }
-              className="chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2.5 py-1.5 text-xs font-mono text-[var(--ink-primary)]"
-            />
-          </div>
-        </div>
-      </ChamferPanel>
-
-      {/* AI Provider & Coaching Voice */}
-      <ChamferPanel chamfer="md" className="p-5 space-y-4">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <Sliders className="w-5 h-5 text-[var(--accent-primary)] mt-0.5 shrink-0" />
-            <div>
-              <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
-                AI Provider &amp; Setup
-              </h3>
-              <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-                Automatic model routing · Local-first BYOK key configuration
-              </p>
             </div>
-          </div>
-          <Link to="/ai-setup">
-            <Button variant="secondary" size="sm">
-              AI Setup
-            </Button>
-          </Link>
-        </div>
-        <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <span className="text-xs text-[var(--ink-secondary)]">Coaching Voice</span>
-          <SegmentedTabs
-            ariaLabel="Coaching voice"
-            active={data.preferences.coachingTone}
-            onChange={(tone) => updatePreferences({ coachingTone: tone })}
-            items={[
-              { id: 'direct', label: 'Direct' },
-              { id: 'warm', label: 'Warm' },
-              { id: 'analytical', label: 'Analytical' },
-            ]}
-          />
-        </div>
-      </ChamferPanel>
 
-      {/* App Installation & Offline Updates */}
-      <ChamferPanel chamfer="md" className="p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <Smartphone className="w-5 h-5 text-[var(--accent-primary)] mt-0.5 shrink-0" />
-            <div>
-              <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
-                App Installation &amp; Offline Updates
-              </h3>
-              <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-                Mode: <span className="font-mono text-[var(--ink-primary)]">{isInstalled ? 'Installed (Standalone)' : 'Browser Tab'}</span>
-                {' · '}
-                Offline cache: <span className="font-mono text-[var(--ink-primary)]">{updateState.registered ? 'Ready' : updateState.swSupported ? 'Initializing' : 'Unavailable'}</span>
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {!isInstalled && offer.kind === 'native_prompt' && (
-              <Button variant="primary" size="sm" onClick={() => void promptInstall()}>
-                <Download className="w-4 h-4" />
-                Install App
-              </Button>
-            )}
-            {!isInstalled && isIOS && (
-              <Button variant="secondary" size="sm" onClick={openGuide}>
-                <Download className="w-4 h-4" />
-                iOS Install Guide
-              </Button>
-            )}
-            {updateState.needRefresh ? (
+            <div className="pt-2.5 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                {soundEnabled ? (
+                  <Volume2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+                ) : (
+                  <VolumeX className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />
+                )}
+                <div>
+                  <p className="text-xs sm:text-sm font-medium text-[var(--ink-primary)]">Interface Sound Effects</p>
+                  <p className="text-[11px] text-[var(--ink-secondary)]">Optional local Web Audio cues (off by default)</p>
+                </div>
+              </div>
               <Button
-                variant="primary"
+                variant={soundEnabled ? 'primary' : 'secondary'}
                 size="sm"
-                disabled={updateState.applyingUpdate}
-                onClick={() => void applyUpdate()}
+                onClick={handleToggleSound}
+                aria-pressed={soundEnabled}
               >
-                <RefreshCw className="w-4 h-4" />
-                {updateState.applyingUpdate ? 'Updating...' : 'Apply Update'}
+                {soundEnabled ? 'Sound: On' : 'Sound: Off'}
               </Button>
-            ) : (
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={checkingUpdate || !updateState.swSupported}
-                onClick={async () => {
-                  setCheckingUpdate(true);
-                  try {
-                    const found = await checkForUpdate();
+            </div>
+
+            <div className="pt-2.5 border-t border-[var(--border-subtle)] space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-medium text-[var(--ink-primary)]">Signal Accent Palette</p>
+                <Palette className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {PALETTE_SWATCHES.map((swatch) => {
+                  const isUnlocked = unlockedPalettes.includes(swatch.id);
+                  const isActive = data.preferences.accent === swatch.id;
+                  return (
+                    <button
+                      key={swatch.id}
+                      type="button"
+                      disabled={!isUnlocked}
+                      onClick={() => {
+                        playInterfaceSound('toggle');
+                        setAccent(swatch.id);
+                      }}
+                      className={`text-left p-2 chamfer-xs border transition-all ${
+                        isActive
+                          ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
+                          : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)]'
+                      } ${isUnlocked ? 'cursor-pointer hover:border-[var(--border-strong)]' : 'opacity-60 cursor-not-allowed'}`}
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span
+                            className="w-3.5 h-3.5 chamfer-xs border border-black/15 dark:border-white/20 shrink-0"
+                            style={{ backgroundColor: swatch.color }}
+                          />
+                          <p className="font-display text-xs font-semibold text-[var(--ink-primary)] truncate">
+                            {swatch.label}
+                          </p>
+                        </div>
+                        {isActive ? (
+                          <Check className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+                        ) : !isUnlocked ? (
+                          <Lock className="w-3 h-3 text-[var(--ink-muted)] shrink-0" />
+                        ) : null}
+                      </div>
+                      <p className="text-[10px] text-[var(--ink-muted)] mt-0.5 truncate">{swatch.unlockHint}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </ChamferPanel>
+
+          {/* AI Provider & Coaching Voice */}
+          <ChamferPanel chamfer="md" className="p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <Sliders className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+                <div className="min-w-0">
+                  <h3 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
+                    AI Provider &amp; Setup
+                  </h3>
+                  <p className="text-[11px] text-[var(--ink-secondary)] truncate">
+                    Automatic routing · Local-first BYOK configuration
+                  </p>
+                </div>
+              </div>
+              <Link to="/ai-setup" className="shrink-0">
+                <Button variant="secondary" size="sm">
+                  AI Setup
+                </Button>
+              </Link>
+            </div>
+            <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs text-[var(--ink-secondary)]">Coaching Voice</span>
+              <SegmentedTabs
+                ariaLabel="Coaching voice"
+                active={data.preferences.coachingTone}
+                onChange={(tone) => updatePreferences({ coachingTone: tone })}
+                items={[
+                  { id: 'direct', label: 'Direct' },
+                  { id: 'warm', label: 'Warm' },
+                  { id: 'analytical', label: 'Analytical' },
+                ]}
+              />
+            </div>
+          </ChamferPanel>
+        </div>
+
+        {/* Right Column: Timezone, Local Reminders & App Updates */}
+        <div className="space-y-3">
+          <ChamferPanel chamfer="md" className="p-3.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex items-start gap-2 min-w-0">
+                <Globe className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
+                    Session Day &amp; Timezone
+                  </h2>
+                  <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
+                    Active day: <span className="font-mono text-[var(--ink-primary)]">{xpSummary.activeDayId}</span> · controls midnight XP settlement.
+                  </p>
+                </div>
+              </div>
+              <div className="sm:w-56 shrink-0">
+                <Select
+                  label="Timezone"
+                  value={currentTz}
+                  onChange={async (e) => {
+                    const nextTz = e.target.value;
+                    await updatePreferences({ timeZone: nextTz });
                     pushToast({
-                      title: found ? 'Update ready to apply' : 'Vossan AI is up to date',
-                      description: found
-                        ? 'Use Apply Update when you are ready to reload safely.'
-                        : 'No newer application bundle was found.',
-                      tone: found ? 'success' : 'info',
+                      title: 'Session timezone updated',
+                      description: `Day boundaries now follow ${nextTz}.`,
+                      tone: 'success',
                     });
-                  } finally {
-                    setCheckingUpdate(false);
+                  }}
+                  options={timezoneOptions}
+                />
+              </div>
+            </div>
+          </ChamferPanel>
+
+          <ChamferPanel chamfer="md" className="p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-start gap-2 min-w-0">
+                <Bell className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
+                    Local Reminders &amp; Quiet Hours
+                  </h2>
+                  <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
+                    Permission: <span className="font-mono text-[var(--ink-primary)]">{notifStatus}</span> · Active while app is open (iOS 16.4+ requires Home Screen).
+                  </p>
+                </div>
+              </div>
+              {notifStatus !== 'granted' && notifStatus !== 'unsupported' && (
+                <Button variant="secondary" size="sm" onClick={requestNotificationPermission}>
+                  Enable
+                </Button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              {(
+                [
+                  ['habits', 'Habits'],
+                  ['tasks', 'Tasks'],
+                  ['focus', 'Focus'],
+                  ['reflections', 'Reflections'],
+                  ['weeklyReviews', 'Weekly'],
+                  ['challenges', 'Challenges'],
+                ] as const
+              ).map(([key, label]) => (
+                <label
+                  key={key}
+                  className="flex items-center justify-between gap-2 px-2.5 py-1.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
+                >
+                  <span className="text-xs text-[var(--ink-primary)] truncate">{label}</span>
+                  <input
+                    type="checkbox"
+                    checked={notif[key]}
+                    onChange={() => toggleNotifField(key)}
+                    className="w-3.5 h-3.5 accent-[var(--accent-primary)] cursor-pointer shrink-0"
+                  />
+                </label>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-[var(--border-subtle)]">
+              <div className="flex items-center gap-1.5">
+                <Moon className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+                <label htmlFor="quiet-start" className="text-[11px] font-medium text-[var(--ink-secondary)]">
+                  Quiet Start
+                </label>
+                <input
+                  id="quiet-start"
+                  type="time"
+                  value={notif.quietHoursStart}
+                  onChange={(e) =>
+                    updatePreferences({ notifications: { ...notif, quietHoursStart: e.target.value } })
                   }
-                }}
-              >
-                <RefreshCw className="w-4 h-4" />
-                {checkingUpdate ? 'Checking...' : 'Check for Updates'}
-              </Button>
-            )}
-          </div>
+                  className="chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2 py-1 text-xs font-mono text-[var(--ink-primary)]"
+                />
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Sun className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+                <label htmlFor="quiet-end" className="text-[11px] font-medium text-[var(--ink-secondary)]">
+                  Quiet End
+                </label>
+                <input
+                  id="quiet-end"
+                  type="time"
+                  value={notif.quietHoursEnd}
+                  onChange={(e) =>
+                    updatePreferences({ notifications: { ...notif, quietHoursEnd: e.target.value } })
+                  }
+                  className="chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2 py-1 text-xs font-mono text-[var(--ink-primary)]"
+                />
+              </div>
+            </div>
+          </ChamferPanel>
+
+          <ChamferPanel chamfer="md" className="p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2 min-w-0">
+                <Smartphone className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+                <div className="min-w-0">
+                  <h3 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
+                    App &amp; Offline Updates
+                  </h3>
+                  <p className="text-[11px] text-[var(--ink-secondary)] truncate">
+                    <span className="font-mono text-[var(--ink-primary)]">{isInstalled ? 'Installed' : 'Browser'}</span>
+                    {' · Cache: '}
+                    <span className="font-mono text-[var(--ink-primary)]">{updateState.registered ? 'Ready' : updateState.swSupported ? 'Init' : 'N/A'}</span>
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {!isInstalled && offer.kind === 'native_prompt' && (
+                  <Button variant="primary" size="sm" onClick={() => void promptInstall()}>
+                    <Download className="w-3.5 h-3.5" />
+                    Install
+                  </Button>
+                )}
+                {!isInstalled && isIOS && (
+                  <Button variant="secondary" size="sm" onClick={openGuide}>
+                    <Download className="w-3.5 h-3.5" />
+                    iOS Guide
+                  </Button>
+                )}
+                {updateState.needRefresh ? (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    disabled={updateState.applyingUpdate}
+                    onClick={() => void applyUpdate()}
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    {updateState.applyingUpdate ? 'Updating...' : 'Apply Update'}
+                  </Button>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={checkingUpdate || !updateState.swSupported}
+                    onClick={async () => {
+                      setCheckingUpdate(true);
+                      try {
+                        const found = await checkForUpdate();
+                        pushToast({
+                          title: found ? 'Update ready to apply' : 'Vossan AI is up to date',
+                          description: found
+                            ? 'Use Apply Update when you are ready to reload safely.'
+                            : 'No newer application bundle was found.',
+                          tone: found ? 'success' : 'info',
+                        });
+                      } finally {
+                        setCheckingUpdate(false);
+                      }
+                    }}
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    {checkingUpdate ? 'Checking...' : 'Check Updates'}
+                  </Button>
+                )}
+              </div>
+            </div>
+          </ChamferPanel>
         </div>
-      </ChamferPanel>
+      </div>
 
       <ConsentManagementSection />
 
@@ -818,27 +815,27 @@ export const DataManagementPage: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <PageHeader
         kicker="Data Ownership"
         title="Data Management"
-        subtitle="Your personal development journal belongs to you. Export, inspect, import, or reset local IndexedDB storage anytime."
+        subtitle="Export, inspect, import, or reset local IndexedDB storage anytime."
       />
 
       {/* Local Storage Inventory */}
-      <ChamferPanel chamfer="lg" accentTop className="p-6">
+      <ChamferPanel chamfer="md" accentTop className="p-3.5 space-y-2.5">
         <SectionHeader
           title="On-Device Storage Inventory"
-          subtitle="Stored locally on your device"
+          subtitle="Stored locally in IndexedDB"
         />
-        <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-1.5">
           {inventory.map((item) => (
             <div
               key={item.label}
-              className="p-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-center"
+              className="px-2 py-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-center"
             >
-              <p className="font-display text-xl font-bold tabular-nums text-[var(--ink-primary)]">{item.count}</p>
-              <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)] mt-1">
+              <p className="font-display text-base font-bold tabular-nums text-[var(--ink-primary)]">{item.count}</p>
+              <p className="font-mono text-[9px] uppercase tracking-[0.06em] text-[var(--ink-muted)] mt-0.5 truncate">
                 {item.label}
               </p>
             </div>
@@ -846,15 +843,15 @@ export const DataManagementPage: React.FC = () => {
         </div>
 
         {storageInfo && (
-          <div className="mt-4 pt-4 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="space-y-1 min-w-0">
-              <p className="text-xs font-mono uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                Browser Storage Persistence:{' '}
+          <div className="pt-2.5 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="space-y-0.5 min-w-0">
+              <p className="text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--ink-muted)]">
+                Persistence:{' '}
                 <span className="text-[var(--ink-primary)]">
                   {storageInfo.persisted === true
                     ? 'Persistent'
                     : storageInfo.persisted === false
-                      ? 'Best-effort (subject to eviction)'
+                      ? 'Best-effort'
                       : 'Unknown'}
                 </span>
                 {storageInfo.usageBytes !== null && (
@@ -864,7 +861,7 @@ export const DataManagementPage: React.FC = () => {
                   </>
                 )}
               </p>
-              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+              <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
                 {storageInfo.evictionRiskNote}
               </p>
             </div>
@@ -891,38 +888,38 @@ export const DataManagementPage: React.FC = () => {
         )}
       </ChamferPanel>
 
-      {/* Export & Import */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <ChamferPanel chamfer="md" className="p-6 flex flex-col justify-between gap-4">
+      {/* Single-Row 3-Column Operations: Export, Import, Deletion */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+        <ChamferPanel chamfer="md" className="p-3.5 flex flex-col justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2 text-[var(--accent-primary)] mb-2">
-              <Download className="w-5 h-5" />
-              <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
+            <div className="flex items-center gap-1.5 text-[var(--accent-primary)] mb-1">
+              <Download className="w-4 h-4" />
+              <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
                 Export JSON Backup
               </h2>
             </div>
-            <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-              Download a versioned JSON archive containing your habits, logs, goals, tasks, focus sessions, workouts, meals, reflections, and achievements. Sensitive keys are defensively stripped.
+            <p className="text-xs text-[var(--ink-secondary)] leading-snug">
+              Download a versioned archive of your habits, logs, goals, tasks, focus, workouts, meals, reflections, and achievements. Secrets stripped.
             </p>
           </div>
           <div>
-            <Button onClick={handleExport}>
-              <Download className="w-4 h-4" />
+            <Button size="sm" onClick={handleExport}>
+              <Download className="w-3.5 h-3.5" />
               Download Backup (.json)
             </Button>
           </div>
         </ChamferPanel>
 
-        <ChamferPanel chamfer="md" className="p-6 flex flex-col justify-between gap-4">
+        <ChamferPanel chamfer="md" className="p-3.5 flex flex-col justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2 text-[var(--accent-primary)] mb-2">
-              <Upload className="w-5 h-5" />
-              <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
+            <div className="flex items-center gap-1.5 text-[var(--accent-primary)] mb-1">
+              <Upload className="w-4 h-4" />
+              <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
                 Import JSON Backup
               </h2>
             </div>
-            <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-              Restore from a Vossan AI backup file. Every file is validated and previewed with conflict-resolution options before saving.
+            <p className="text-xs text-[var(--ink-secondary)] leading-snug">
+              Restore from a Vossan AI backup file. Validated and previewed with conflict-resolution options before saving.
             </p>
           </div>
           <div>
@@ -933,9 +930,31 @@ export const DataManagementPage: React.FC = () => {
               className="hidden"
               onChange={handleFileChange}
             />
-            <Button variant="secondary" onClick={() => fileInputRef.current?.click()}>
-              <Upload className="w-4 h-4" />
+            <Button size="sm" variant="secondary" onClick={() => fileInputRef.current?.click()}>
+              <Upload className="w-3.5 h-3.5" />
               Choose Backup File
+            </Button>
+          </div>
+        </ChamferPanel>
+
+        <ChamferPanel chamfer="md" className="p-3.5 flex flex-col justify-between gap-3 border-l-2 border-l-[var(--state-danger)]">
+          <div>
+            <div className="flex items-center gap-1.5 text-[var(--state-danger)] mb-1">
+              <Trash2 className="w-4 h-4" />
+              <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
+                Deletion Controls
+              </h2>
+            </div>
+            <p className="text-xs text-[var(--ink-secondary)] leading-snug">
+              Remove AI chat threads or wipe all local IndexedDB tables permanently. Export a backup first.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setConfirmClearAI(true)}>
+              Clear AI Chat
+            </Button>
+            <Button variant="danger" size="sm" onClick={() => setConfirmResetAll(true)}>
+              Reset All Data
             </Button>
           </div>
         </ChamferPanel>
@@ -943,9 +962,9 @@ export const DataManagementPage: React.FC = () => {
 
       {/* Import Preview Panel */}
       {importPreview && (
-        <ChamferPanel chamfer="lg" brackets accentTop className="p-6 space-y-4">
+        <ChamferPanel chamfer="md" brackets accentTop className="p-3.5 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="font-display text-base font-semibold text-[var(--ink-primary)]">Backup Import Preview</h3>
+            <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)]">Backup Import Preview</h3>
             <Button variant="ghost" size="sm" onClick={() => setImportPreview(null)}>
               Cancel
             </Button>
@@ -954,26 +973,26 @@ export const DataManagementPage: React.FC = () => {
             <ErrorState title="Invalid Backup File" message={importPreview.error ?? 'Could not parse backup.'} />
           ) : (
             <>
-              <p className="text-sm text-[var(--ink-secondary)]">
+              <p className="text-xs text-[var(--ink-secondary)]">
                 Backup v{importPreview.schemaVersion} · Exported{' '}
                 {importPreview.exportedAt ? new Date(importPreview.exportedAt).toLocaleString() : 'Unknown'} ·{' '}
                 <span className="font-mono text-[var(--ink-primary)]">{importPreview.duplicateIdsCount ?? 0}</span> overlapping IDs detected.
               </p>
               {importPreview.counts && (
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs font-mono">
-                  <div className="p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-xs font-mono">
+                  <div className="p-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
                     Habits: {importPreview.counts.habits}
                   </div>
-                  <div className="p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
+                  <div className="p-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
                     Logs: {importPreview.counts.habitLogs}
                   </div>
-                  <div className="p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
+                  <div className="p-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
                     Goals: {importPreview.counts.goals}
                   </div>
-                  <div className="p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
+                  <div className="p-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
                     Tasks: {importPreview.counts.tasks}
                   </div>
-                  <div className="p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
+                  <div className="p-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
                     Workouts: {importPreview.counts.workouts}
                   </div>
                 </div>
@@ -981,7 +1000,7 @@ export const DataManagementPage: React.FC = () => {
               {importPreview.warnings && importPreview.warnings.length > 0 && (
                 <div
                   role="status"
-                  className="p-3 chamfer-xs border border-[var(--state-warning)] bg-[var(--surface-canvas)] text-xs text-[var(--ink-secondary)] space-y-1"
+                  className="p-2.5 chamfer-xs border border-[var(--state-warning)] bg-[var(--surface-canvas)] text-xs text-[var(--ink-secondary)] space-y-0.5"
                 >
                   <p className="font-semibold text-[var(--ink-primary)]">Integrity warnings</p>
                   {importPreview.warnings.map((warning) => (
@@ -992,14 +1011,14 @@ export const DataManagementPage: React.FC = () => {
               {conflictStrategy === 'replace_all' && (
                 <p
                   role="alert"
-                  className="p-3 chamfer-xs border border-[var(--state-danger)] bg-[var(--surface-canvas)] text-xs text-[var(--ink-secondary)]"
+                  className="p-2.5 chamfer-xs border border-[var(--state-danger)] bg-[var(--surface-canvas)] text-xs text-[var(--ink-secondary)]"
                 >
                   Replace Entire Local Database clears all current local records before importing this backup.
                   The replace runs in one IndexedDB transaction; if it fails, your existing data is rolled back.
                 </p>
               )}
-              <div className="space-y-2 pt-2">
-                <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+              <div className="space-y-1.5">
+                <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
                   Conflict Resolution Strategy
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -1012,7 +1031,7 @@ export const DataManagementPage: React.FC = () => {
                   ).map(([value, label]) => (
                     <label
                       key={value}
-                      className={`flex items-center gap-2 p-3 chamfer-xs border text-xs cursor-pointer transition-colors ${
+                      className={`flex items-center gap-2 p-2 chamfer-xs border text-xs cursor-pointer transition-colors ${
                         conflictStrategy === value
                           ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] font-medium text-[var(--ink-primary)]'
                           : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)]'
@@ -1030,11 +1049,11 @@ export const DataManagementPage: React.FC = () => {
                   ))}
                 </div>
               </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <Button variant="secondary" onClick={() => setImportPreview(null)}>
+              <div className="flex justify-end gap-2">
+                <Button size="sm" variant="secondary" onClick={() => setImportPreview(null)}>
                   Cancel
                 </Button>
-                <Button onClick={handleConfirmImport} disabled={busy}>
+                <Button size="sm" onClick={handleConfirmImport} disabled={busy}>
                   {busy ? 'Importing...' : 'Apply Import'}
                 </Button>
               </div>
@@ -1042,27 +1061,6 @@ export const DataManagementPage: React.FC = () => {
           )}
         </ChamferPanel>
       )}
-
-      {/* Deletion Controls */}
-      <ChamferPanel chamfer="md" className="p-6 space-y-4 border-l-2 border-l-[var(--state-danger)]">
-        <div className="flex items-center gap-2 text-[var(--state-danger)]">
-          <Trash2 className="w-5 h-5" />
-          <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
-            Deletion Controls
-          </h2>
-        </div>
-        <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-          Remove AI chat threads or wipe all local IndexedDB tables permanently. Consider exporting a JSON backup first.
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <Button variant="secondary" size="sm" onClick={() => setConfirmClearAI(true)}>
-            Clear AI Chat History
-          </Button>
-          <Button variant="danger" size="sm" onClick={() => setConfirmResetAll(true)}>
-            Reset All Local Data
-          </Button>
-        </div>
-      </ChamferPanel>
 
       {/* Accessible Confirmation Dialogs */}
       <Dialog
@@ -1140,103 +1138,94 @@ export const PrivacyPage: React.FC = () => {
         : 'ad units published, consent not granted';
 
   return (
-    <div className="space-y-5" data-testid="privacy-page">
+    <div className="space-y-3" data-testid="privacy-page">
       <PageHeader
         kicker="Transparency & Control"
         title="Privacy & Data Flows"
-        subtitle="An accurate, plain-language map of what stays on your device, what passes through servers or third-party services, and how you control your data."
+        subtitle="Plain-language map of what stays on-device, what reaches external services, and your controls."
       />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <ChamferPanel chamfer="md" className="p-6 space-y-2.5">
-          <div className="flex items-center gap-2 text-[var(--accent-primary)]">
-            <Database className="w-5 h-5 shrink-0" />
-            <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+        <ChamferPanel chamfer="sm" className="p-3 space-y-1.5">
+          <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
+            <Database className="w-4 h-4 shrink-0" />
+            <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
               1. Local-First Storage (IndexedDB)
             </h2>
           </div>
-          <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
+          <p className="text-xs text-[var(--ink-secondary)] leading-snug">
             Your workspace — habits, goals, tasks, reflections, workouts, meals, focus sessions, and local AI
-            conversation history — is stored on your device in your browser&apos;s IndexedDB database (
-            <code className="font-mono text-xs text-[var(--ink-primary)]">{APP_CONFIG.dbName}</code>).
+            conversation history — is stored on your device in IndexedDB (
+            <code className="font-mono text-[11px] text-[var(--ink-primary)]">{APP_CONFIG.dbName}</code>).
           </p>
-          <p className="text-xs text-[var(--ink-muted)] leading-relaxed">
-            In the Free Plan, Vossan requires no account and performs zero background cloud synchronization of your
-            workspace records.
+          <p className="text-[11px] text-[var(--ink-muted)] leading-snug">
+            Free Plan requires no account and performs zero background cloud sync.
           </p>
         </ChamferPanel>
 
-        <ChamferPanel chamfer="md" className="p-6 space-y-2.5">
-          <div className="flex items-center gap-2 text-[var(--accent-primary)]">
-            <Sliders className="w-5 h-5 shrink-0" />
-            <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
-              2. AI Request Modes: Direct BYOK vs. Server Proxy
+        <ChamferPanel chamfer="sm" className="p-3 space-y-1.5">
+          <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
+            <Sliders className="w-4 h-4 shrink-0" />
+            <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
+              2. AI Request Modes: Direct BYOK vs. Proxy
             </h2>
           </div>
-          <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-            Vossan is an independent interface — not an AI model provider. When you enable AI features:
+          <p className="text-xs text-[var(--ink-secondary)] leading-snug">
+            Vossan is an independent interface — not an AI model provider.
           </p>
-          <ul className="list-disc pl-5 space-y-1.5 text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
+          <ul className="list-disc pl-4 space-y-1 text-[11px] text-[var(--ink-secondary)] leading-snug">
             <li>
-              <strong className="text-[var(--ink-primary)]">Direct browser-to-provider (BYOK):</strong> Prompts,
-              enabled context categories, uploaded images, and your provider API key go directly from your browser to
-              your chosen provider endpoint. Browser-local key storage is accessible to this browser environment and is
-              not a server-side secret vault.
+              <strong className="text-[var(--ink-primary)]">Direct BYOK:</strong> Prompts, enabled context, images, and
+              API key go directly from your browser to your provider endpoint (browser-local storage, not a server vault).
             </li>
             <li>
-              <strong className="text-[var(--ink-primary)]">Optional server-proxy mode:</strong> Where server proxy
-              routing is explicitly used, requests pass through Vossan&apos;s server/Worker before reaching the
-              provider. That path uses temporary per-session AES-256-GCM encrypted credential storage
-              (SessionCoordinatorDO or server memory), a 10-minute idempotency cache, an essential HttpOnly cookie (
-              <code className="font-mono text-xs">meridian_ai_sid</code>), and automatic 24-hour session expiration and
-              cleanup.
+              <strong className="text-[var(--ink-primary)]">Server-proxy mode:</strong> Uses temporary per-session
+              AES-256-GCM storage, a 10-min idempotency cache, HttpOnly cookie (
+              <code className="font-mono text-[10px]">meridian_ai_sid</code>), and 24-hour expiration.
             </li>
           </ul>
-          <p className="text-xs text-[var(--ink-muted)] pt-1">
-            Before sending data to any eligible AI provider, Vossan requires explicit third-party disclosure approval.{' '}
+          <p className="text-[11px] text-[var(--ink-muted)]">
+            Explicit disclosure approval required.{' '}
             <Link to="/ai-setup" className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">
               Manage AI Setup
             </Link>
           </p>
         </ChamferPanel>
 
-        <ChamferPanel chamfer="md" className="p-6 space-y-2.5">
-          <div className="flex items-center gap-2 text-[var(--accent-primary)]">
-            <Globe className="w-5 h-5 shrink-0" />
-            <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
+        <ChamferPanel chamfer="sm" className="p-3 space-y-1.5">
+          <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
+            <Globe className="w-4 h-4 shrink-0" />
+            <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
               3. External Services &amp; On-Device Media
             </h2>
           </div>
-          <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-            Vossan does not claim that zero network traffic leaves your device. Loading the web app involves standard
-            browser requests to hosting and asset providers — including Cloudflare infrastructure (and Turnstile where
-            server protection applies) and Google Fonts for typography. External AI providers process requests under
-            their own privacy policies and terms, which Vossan does not control.
+          <p className="text-xs text-[var(--ink-secondary)] leading-snug">
+            Loading the web app involves standard hosting/asset requests (Cloudflare infrastructure, Turnstile where
+            applicable, Google Fonts). External AI providers process requests under their own terms.
           </p>
-          <p className="text-xs text-[var(--ink-muted)] leading-relaxed">
-            The Posture &amp; Ergonomics camera mirror runs strictly on-device and never uploads video frames. Photos
-            for Food Scanner or Style Feedback are sent only when you press Analyze. No third-party analytics SDK or
-            live ad scripts are loaded in this build.
+          <p className="text-[11px] text-[var(--ink-muted)] leading-snug">
+            Posture camera mirror stays strictly on-device. Food/Outfit photos send only on Analyze. No analytics SDK or
+            live ad scripts load in this build.
           </p>
         </ChamferPanel>
 
-        <ChamferPanel chamfer="md" className="p-6 space-y-2.5">
-          <div className="flex items-center gap-2 text-[var(--accent-primary)]">
-            <Lock className="w-5 h-5 shrink-0" />
-            <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
-              4. Optional Cloud Sync &amp; Local Portability
-            </h2>
+        <ChamferPanel chamfer="sm" className="p-3 space-y-1.5 flex flex-col justify-between">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
+              <Lock className="w-4 h-4 shrink-0" />
+              <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
+                4. Optional Cloud Sync &amp; Portability
+              </h2>
+            </div>
+            <p className="text-xs text-[var(--ink-secondary)] leading-snug">
+              IndexedDB remains primary. Optional sync is selective; reflections and AI chat history stay local by
+              default and require separate opt-in plus client-side AES-256-GCM end-to-end encryption.
+            </p>
           </div>
-          <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-            Even where optional multi-device cloud sync is used, IndexedDB remains your primary local store. Sync is
-            selective, and sensitive categories — personal reflections and AI conversation history — stay local by
-            default and require separate explicit opt-in plus client-side AES-256-GCM end-to-end encryption before
-            upload.
-          </p>
-          <div className="pt-2 flex flex-wrap gap-2">
+          <div className="pt-1 flex flex-wrap gap-1.5">
             <Link to="/data">
               <Button variant="secondary" size="sm">
-                Open Data Management
+                Data Management
               </Button>
             </Link>
             <Link to="/pricing">
@@ -1247,166 +1236,152 @@ export const PrivacyPage: React.FC = () => {
           </div>
         </ChamferPanel>
 
-        <ChamferPanel chamfer="md" className="p-6 space-y-2.5">
-          <div className="flex items-center gap-2 text-[var(--accent-primary)]">
-            <Shield className="w-5 h-5 shrink-0" />
-            <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
-              5. Consent Withdrawal Controls
-            </h2>
-          </div>
-          <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-            Withdrawing AI data-sharing consent immediately blocks future third-party AI transmissions (it does not
-            recall data already sent to an external provider). Optional advertising is disabled globally in this build,
-            and any stored preference can be cleared below.
-          </p>
-          <div className="flex flex-wrap gap-2 pt-1">
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={Object.keys(data?.preferences.aiDisclosures ?? {}).length === 0}
-              onClick={async () => {
-                const current = data?.preferences.aiDisclosures ?? {};
-                let next = current;
-                for (const record of Object.values(current)) {
-                  const identity =
-                    record.providerKey === 'gemini:google'
-                      ? ({ provider: 'gemini' } as const)
-                      : ({
-                          provider: 'custom',
-                          customBaseUrl: `https://${record.providerKey.slice('custom:'.length)}`,
-                        } as const);
-                  next = revokeDisclosureConsent(next, identity, record.purpose);
-                }
-                if (Object.keys(next).length === Object.keys(current).length) {
+        <ChamferPanel chamfer="sm" className="p-3 space-y-1.5 flex flex-col justify-between">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
+              <Shield className="w-4 h-4 shrink-0" />
+              <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
+                5. Consent Withdrawal Controls
+              </h2>
+            </div>
+            <p className="text-xs text-[var(--ink-secondary)] leading-snug">
+              Withdrawing AI consent immediately blocks future transmissions. Advertising is disabled globally in this build.
+            </p>
+            <div className="flex flex-wrap gap-1.5 pt-0.5">
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={Object.keys(data?.preferences.aiDisclosures ?? {}).length === 0}
+                onClick={async () => {
+                  const current = data?.preferences.aiDisclosures ?? {};
+                  let next = current;
+                  for (const record of Object.values(current)) {
+                    const identity =
+                      record.providerKey === 'gemini:google'
+                        ? ({ provider: 'gemini' } as const)
+                        : ({
+                            provider: 'custom',
+                            customBaseUrl: `https://${record.providerKey.slice('custom:'.length)}`,
+                          } as const);
+                    next = revokeDisclosureConsent(next, identity, record.purpose);
+                  }
+                  if (Object.keys(next).length === Object.keys(current).length) {
+                    pushToast({
+                      title: 'No active AI consent records to withdraw',
+                      description: 'All disclosure approvals are already withdrawn.',
+                      tone: 'info',
+                    });
+                    return;
+                  }
+                  await updatePreferences({ aiDisclosures: next });
                   pushToast({
-                    title: 'No active AI consent records to withdraw',
-                    description: 'All disclosure approvals are already withdrawn.',
+                    title: 'AI data-sharing consent withdrawn',
+                    description:
+                      'Every saved provider and purpose approval now requires explicit disclosure consent again.',
                     tone: 'info',
                   });
-                  return;
-                }
-                await updatePreferences({ aiDisclosures: next });
-                pushToast({
-                  title: 'AI data-sharing consent withdrawn',
-                  description:
-                    'Every saved provider and purpose approval now requires explicit disclosure consent again.',
-                  tone: 'info',
-                });
-              }}
-            >
-              Withdraw all AI consent
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={!localState.adConsentGranted}
-              onClick={() => {
-                setAdConsentGranted(false);
-                pushToast({ title: 'Advertising consent withdrawn', tone: 'info' });
-              }}
-            >
-              Withdraw ad consent
-            </Button>
+                }}
+              >
+                Withdraw all AI consent
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={!localState.adConsentGranted}
+                onClick={() => {
+                  setAdConsentGranted(false);
+                  pushToast({ title: 'Advertising consent withdrawn', tone: 'info' });
+                }}
+              >
+                Withdraw ad consent
+              </Button>
+            </div>
           </div>
-          <p className="text-xs text-[var(--ink-muted)]">
-            Current AI disclosure records: {Object.keys(data?.preferences.aiDisclosures ?? {}).length}. Advertising
-            status: {advertisingStatusLabel} (saved preference:{' '}
+          <p className="text-[11px] text-[var(--ink-muted)] leading-snug">
+            AI records: {Object.keys(data?.preferences.aiDisclosures ?? {}).length} · Ads: {advertisingStatusLabel} (
             {localState.adConsentState ?? (localState.adConsentGranted ? 'granted' : 'unknown')}).
           </p>
         </ChamferPanel>
 
-        <ChamferPanel chamfer="md" className="p-6 space-y-2.5">
-          <div className="flex items-center gap-2 text-[var(--accent-primary)]">
-            <Shield className="w-5 h-5 shrink-0" />
-            <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
+        <ChamferPanel chamfer="sm" className="p-3 space-y-1.5">
+          <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
+            <Shield className="w-4 h-4 shrink-0" />
+            <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
               6. AI Provider Eligibility
             </h2>
           </div>
-          <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-            Vossan does not require a global country or age declaration to use the local-first workspace or optional
-            cloud account features. Each third-party AI provider is evaluated independently only when you connect to or
-            use it. Google Gemini enforces its own 18+ API-user and regional terms; custom providers follow their own
-            terms, and unknown or unverified providers remain blocked. Vossan never collects a date of birth or infers
-            legal jurisdiction from your IP address.
+          <p className="text-xs text-[var(--ink-secondary)] leading-snug">
+            No global country or age declaration is required for the local workspace. Each third-party AI provider is
+            evaluated independently when connected. Google Gemini enforces its own 18+ and regional terms; Vossan never
+            collects DOB or infers jurisdiction from IP.
           </p>
-          <p className="text-xs text-[var(--ink-muted)]" data-testid="privacy-eligibility-status">
-            Provider declarations are stored only for the providers you choose to connect. No global eligibility
-            declaration is collected.
+          <p className="text-[11px] text-[var(--ink-muted)] leading-snug" data-testid="privacy-eligibility-status">
+            Provider declarations are stored only for connected providers. No global eligibility declaration is collected.
           </p>
         </ChamferPanel>
 
-        <ChamferPanel chamfer="md" className="p-6 space-y-3 md:col-span-2">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-[var(--accent-primary)]">
-              <FileText className="w-5 h-5 shrink-0" />
-              <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
+        <ChamferPanel chamfer="sm" className="p-3 space-y-2 md:col-span-2 lg:col-span-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
+              <FileText className="w-4 h-4 shrink-0" />
+              <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
                 7. Public Policy Center &amp; Privacy Contact
               </h2>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <Link to="/legal">
                 <Button variant="primary" size="sm">
-                  Open Public Policy Center
+                  Policy Center
                 </Button>
               </Link>
               <Link to="/settings#privacy-consent">
                 <Button variant="secondary" size="sm">
-                  Privacy &amp; Consent Settings
+                  Consent Settings
                 </Button>
               </Link>
               <a
                 href={`mailto:${OFFICIAL_CONTACT_EMAIL}`}
-                className="inline-flex items-center gap-1.5 min-h-[34px] px-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--border-strong)] transition-colors"
+                className="inline-flex items-center gap-1 min-h-[28px] px-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[11px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--border-strong)] transition-colors"
               >
-                <Mail className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+                <Mail className="w-3 h-3 text-[var(--accent-primary)] shrink-0" />
                 <span>{OFFICIAL_CONTACT_EMAIL}</span>
               </a>
             </div>
           </div>
-          <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-            Read the full disclosures for every data boundary, third-party service, and storage mechanism, or email{' '}
-            <a
-              href={`mailto:${OFFICIAL_CONTACT_EMAIL}`}
-              className="font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
-            >
-              {OFFICIAL_CONTACT_EMAIL}
-            </a>{' '}
-            for privacy requests:
-          </p>
-          <div className="flex flex-wrap gap-2 pt-1">
+          <div className="flex flex-wrap gap-1.5">
             <Link
               to="/legal/privacy"
-              className="inline-flex items-center min-h-[36px] px-3 text-xs font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
+              className="inline-flex items-center min-h-[28px] px-2.5 text-[11px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
             >
               Privacy Policy
             </Link>
             <Link
               to="/legal/terms"
-              className="inline-flex items-center min-h-[36px] px-3 text-xs font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
+              className="inline-flex items-center min-h-[28px] px-2.5 text-[11px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
             >
               Terms of Service
             </Link>
             <Link
               to="/legal/cookies"
-              className="inline-flex items-center min-h-[36px] px-3 text-xs font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
+              className="inline-flex items-center min-h-[28px] px-2.5 text-[11px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
             >
               Cookie &amp; Local Storage Notice
             </Link>
             <Link
               to="/legal/advertising"
-              className="inline-flex items-center min-h-[36px] px-3 text-xs font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
+              className="inline-flex items-center min-h-[28px] px-2.5 text-[11px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
             >
               Advertising Disclosure
             </Link>
             <Link
               to="/legal/third-party-services"
-              className="inline-flex items-center min-h-[36px] px-3 text-xs font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
+              className="inline-flex items-center min-h-[28px] px-2.5 text-[11px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
             >
               Third-Party Services
             </Link>
             <Link
               to="/legal/data-retention"
-              className="inline-flex items-center min-h-[36px] px-3 text-xs font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
+              className="inline-flex items-center min-h-[28px] px-2.5 text-[11px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
             >
               Data Retention &amp; Deletion
             </Link>

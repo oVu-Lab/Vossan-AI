@@ -318,18 +318,18 @@ export const CommunityPage: React.FC = () => {
 
   if (!experience.showPremiumFeatures) {
     return (
-      <div className="space-y-5">
+      <div className="space-y-3">
         <PageHeader
           kicker="Premium Mode"
           title="Community"
           subtitle="Enable Premium Mode in your Profile to join the Vossan AI Community."
         />
-        <ChamferPanel chamfer="lg" className="p-6 space-y-3">
-          <p className="text-sm text-[var(--ink-secondary)]">
+        <ChamferPanel chamfer="lg" className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p className="text-xs sm:text-sm text-[var(--ink-secondary)]">
             Vossan AI is currently running in Free Local-First Mode. Enable Premium Mode (free during preview) from your Profile page to access Community discussions.
           </p>
-          <Link to="/profile">
-            <Button>Go to Profile</Button>
+          <Link to="/profile" className="shrink-0">
+            <Button size="sm">Go to Profile</Button>
           </Link>
         </ChamferPanel>
       </div>
@@ -337,144 +337,155 @@ export const CommunityPage: React.FC = () => {
   }
 
   return (
-    <div className="space-y-5" data-testid="community-page">
+    <div className="space-y-3" data-testid="community-page">
       <PageHeader
         kicker="Premium · Peer Accountability"
         title="Community"
-        subtitle="Share milestones, habit systems, and questions with other Vossan AI members. Only your public handle, display name, and level are shown."
+        subtitle="Share milestones, habit systems, and questions. Only your public handle, display name, and level are shown."
+        actions={
+          account ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Category Filter"
+                value={categoryFilter}
+                onChange={(e) => {
+                  setCategoryFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="min-h-[44px] sm:min-h-[28px] px-2.5 py-1 chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-elevated)] text-xs text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
+              >
+                <option value="">All Categories</option>
+                {CATEGORY_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <Button size="sm" onClick={() => setComposerOpen(true)} data-testid="new-post-button">
+                <Plus className="w-3.5 h-3.5" />
+                New Post
+              </Button>
+            </div>
+          ) : undefined
+        }
       />
 
       <AdBlockPremiumGate featureName="Community">
         {!account ? (
-          <ChamferPanel chamfer="lg" className="p-6 space-y-3">
-            <p className="text-sm text-[var(--ink-secondary)]">
+          <ChamferPanel chamfer="lg" className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-xs sm:text-sm text-[var(--ink-secondary)]">
               Sign in to a Vossan AI cloud account in your Profile to view the community feed, publish posts, and join discussions.
             </p>
-            <Link to="/profile">
-              <Button>Sign In on Profile</Button>
+            <Link to="/profile" className="shrink-0">
+              <Button size="sm">Sign In on Profile</Button>
             </Link>
           </ChamferPanel>
         ) : (
-          <div className="space-y-4">
-            {/* Toolbar */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="w-56">
-                <Select
-                  label="Category Filter"
-                  value={categoryFilter}
-                  onChange={(e) => {
-                    setCategoryFilter(e.target.value);
-                    setPage(1);
-                  }}
-                  options={[{ value: '', label: 'All Categories' }, ...CATEGORY_OPTIONS]}
-                />
-              </div>
-              <Button onClick={() => setComposerOpen(true)} data-testid="new-post-button">
-                <Plus className="w-4 h-4" />
-                New Post
-              </Button>
-            </div>
-
+          <div className="space-y-3">
             {/* Feed */}
             {loading && !feed ? (
-              <SkeletonBlock className="h-64" />
+              <SkeletonBlock className="h-48" />
             ) : error ? (
               <ErrorState title="Could not load community feed" message={error} onRetry={loadFeed} />
             ) : !feed || feed.posts.length === 0 ? (
-              <ChamferPanel chamfer="lg" className="p-8 text-center space-y-2">
-                <MessageSquare className="w-8 h-8 text-[var(--ink-muted)] mx-auto" />
-                <h2 className="font-display text-base font-semibold text-[var(--ink-primary)]">
+              <ChamferPanel chamfer="lg" className="p-5 text-center space-y-1.5">
+                <MessageSquare className="w-6 h-6 text-[var(--ink-muted)] mx-auto" />
+                <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
                   No posts yet
                 </h2>
-                <p className="text-sm text-[var(--ink-secondary)]">
+                <p className="text-xs text-[var(--ink-secondary)]">
                   Start the conversation by sharing a milestone, habit tip, or reflection prompt.
                 </p>
               </ChamferPanel>
             ) : (
               <div className="space-y-3">
-                {feed.posts.map((post) => (
-                  <ChamferPanel key={post.id} chamfer="md" className="p-5 space-y-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2 flex-wrap text-xs">
-                          <span className="px-2 py-0.5 chamfer-xs font-mono text-[10px] uppercase tracking-[0.1em] border border-[var(--accent-primary)]/50 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                            {post.category.replace('_', ' ')}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => void handleOpenProfile(post.author.handle)}
-                            className="font-medium text-[var(--ink-primary)] hover:text-[var(--accent-primary)] cursor-pointer"
-                          >
-                            {post.author.displayName}{' '}
-                            <span className="font-mono text-[var(--ink-muted)]">@{post.author.handle}</span>
-                          </button>
-                          <span className="font-mono text-[10px] text-[var(--ink-muted)]">
-                            LV {post.author.level} · {new Date(post.createdAtIso).toLocaleDateString()}
-                            {post.edited ? ' · edited' : ''}
-                          </span>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+                  {feed.posts.map((post) => (
+                    <ChamferPanel key={post.id} chamfer="md" className="p-3 flex flex-col justify-between gap-2">
+                      <div className="space-y-1.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+                              <span className="px-1.5 py-0.5 chamfer-xs font-mono text-[10px] uppercase tracking-[0.08em] border border-[var(--accent-primary)]/50 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                                {post.category.replace('_', ' ')}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => void handleOpenProfile(post.author.handle)}
+                                className="font-medium text-[var(--ink-primary)] hover:text-[var(--accent-primary)] cursor-pointer truncate"
+                              >
+                                {post.author.displayName}{' '}
+                                <span className="font-mono text-[var(--ink-muted)]">@{post.author.handle}</span>
+                              </button>
+                              <span className="font-mono text-[10px] text-[var(--ink-muted)]">
+                                LV {post.author.level} · {new Date(post.createdAtIso).toLocaleDateString()}
+                                {post.edited ? ' · edited' : ''}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => void openPostDetail(post.id)}
+                              className="text-left font-display text-sm font-semibold text-[var(--ink-primary)] hover:text-[var(--accent-primary)] cursor-pointer block truncate w-full"
+                            >
+                              {post.title}
+                            </button>
+                          </div>
+
+                          <div className="flex items-center gap-1 shrink-0">
+                            {post.isOwnPost ? (
+                              <>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => {
+                                    setEditingPost(post);
+                                    setEditPostTitle(post.title);
+                                    setEditPostBody(post.body);
+                                  }}
+                                  aria-label="Edit post"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => void handleDeletePost(post.id)}
+                                  disabled={Boolean(deletingItemId)}
+                                  aria-label="Delete post"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5 text-[var(--state-danger)]" />
+                                </Button>
+                              </>
+                            ) : (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setReportTarget({ type: 'post', id: post.id })}
+                                aria-label="Report post"
+                              >
+                                <Flag className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+                              </Button>
+                            )}
+                          </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => void openPostDetail(post.id)}
-                          className="text-left font-display text-base font-semibold text-[var(--ink-primary)] hover:text-[var(--accent-primary)] cursor-pointer block"
-                        >
-                          {post.title}
-                        </button>
+
+                        <p className="text-xs text-[var(--ink-secondary)] whitespace-pre-wrap leading-snug line-clamp-3">
+                          {post.body}
+                        </p>
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        {post.isOwnPost ? (
-                          <>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => {
-                                setEditingPost(post);
-                                setEditPostTitle(post.title);
-                                setEditPostBody(post.body);
-                              }}
-                              aria-label="Edit post"
-                            >
-                              <Edit3 className="w-3.5 h-3.5" />
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => void handleDeletePost(post.id)}
-                              disabled={Boolean(deletingItemId)}
-                              aria-label="Delete post"
-                            >
-                              <Trash2 className="w-3.5 h-3.5 text-[var(--state-danger)]" />
-                            </Button>
-                          </>
-                        ) : (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => setReportTarget({ type: 'post', id: post.id })}
-                            aria-label="Report post"
-                          >
-                            <Flag className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
-                          </Button>
-                        )}
+                      <div className="pt-1.5 border-t border-[var(--border-subtle)] flex items-center justify-between">
+                        <Button size="sm" variant="secondary" onClick={() => void openPostDetail(post.id)}>
+                          <MessageSquare className="w-3.5 h-3.5" />
+                          {post.commentCount} {post.commentCount === 1 ? 'Comment' : 'Comments'}
+                        </Button>
                       </div>
-                    </div>
-
-                    <p className="text-sm text-[var(--ink-secondary)] whitespace-pre-wrap leading-relaxed">
-                      {post.body}
-                    </p>
-
-                    <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between">
-                      <Button size="sm" variant="secondary" onClick={() => void openPostDetail(post.id)}>
-                        <MessageSquare className="w-3.5 h-3.5" />
-                        {post.commentCount} {post.commentCount === 1 ? 'Comment' : 'Comments'}
-                      </Button>
-                    </div>
-                  </ChamferPanel>
-                ))}
+                    </ChamferPanel>
+                  ))}
+                </div>
 
                 {/* Pagination */}
-                <div className="flex items-center justify-end gap-2 pt-2">
+                <div className="flex items-center justify-end gap-1.5">
                   <Button
                     size="sm"
                     variant="secondary"
@@ -484,7 +495,7 @@ export const CommunityPage: React.FC = () => {
                     <ChevronLeft className="w-3.5 h-3.5" />
                     Prev
                   </Button>
-                  <span className="font-mono text-xs text-[var(--ink-muted)]">Page {feed.page}</span>
+                  <span className="font-mono text-xs text-[var(--ink-muted)] px-1">Page {feed.page}</span>
                   <Button
                     size="sm"
                     variant="secondary"

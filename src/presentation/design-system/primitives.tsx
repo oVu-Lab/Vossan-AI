@@ -24,7 +24,7 @@ export const Button: React.FC<ButtonProps> = ({
   ...rest
 }) => {
   const base =
-    'inline-flex items-center justify-center gap-2 font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.985] select-none';
+    'inline-flex items-center justify-center gap-1.5 font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.985] select-none';
   const variants: Record<NonNullable<ButtonProps['variant']>, string> = {
     primary:
       'chamfer-sm bg-[var(--accent-primary)] text-[var(--accent-ink)] font-semibold border border-[var(--accent-primary)] hover:bg-[var(--accent-hover)] shadow-[var(--shadow-subtle)]',
@@ -36,9 +36,9 @@ export const Button: React.FC<ButtonProps> = ({
       'chamfer-sm bg-[var(--state-danger)] text-white font-semibold border border-[var(--state-danger)] hover:opacity-90',
   };
   const sizes: Record<NonNullable<ButtonProps['size']>, string> = {
-    sm: 'text-[11px] px-2.5 py-1 min-h-[44px] sm:min-h-[28px] tracking-[0.02em]',
-    md: 'text-xs px-3 py-1.5 min-h-[40px] sm:min-h-[32px] tracking-[0.01em]',
-    lg: 'text-xs px-4 py-2 min-h-[44px] sm:min-h-[36px] tracking-[0.02em]',
+    sm: 'text-[11px] px-2.5 py-0.5 min-h-[44px] sm:min-h-[26px] tracking-[0.02em]',
+    md: 'text-xs px-3 py-1 min-h-[40px] sm:min-h-[30px] tracking-[0.01em]',
+    lg: 'text-xs px-3.5 py-1.5 min-h-[44px] sm:min-h-[34px] tracking-[0.02em]',
   };
 
   const handleClick: React.MouseEventHandler<HTMLButtonElement> = (e) => {
@@ -75,9 +75,9 @@ export const Input: React.FC<InputProps> = ({ label, error, hint, id, className 
   const messageId = `${inputId ?? autoId}-message`;
   const describedBy = error || hint ? messageId : rest['aria-describedby'];
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-0.5">
       {label && (
-        <label htmlFor={inputId} className="text-[10.5px] font-mono tracking-[0.08em] uppercase text-[var(--ink-secondary)]">
+        <label htmlFor={inputId} className="text-[10px] font-mono tracking-[0.08em] uppercase text-[var(--ink-secondary)]">
           {label}
         </label>
       )}
@@ -85,7 +85,7 @@ export const Input: React.FC<InputProps> = ({ label, error, hint, id, className 
         id={inputId}
         aria-invalid={error ? true : rest['aria-invalid']}
         aria-describedby={describedBy}
-        className={`w-full chamfer-xs border bg-[var(--surface-elevated)] px-2.5 py-1.5 text-sm sm:text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors min-h-[40px] sm:min-h-[34px] focus:outline-none ${
+        className={`w-full chamfer-xs border bg-[var(--surface-elevated)] px-2.5 py-1 text-sm sm:text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors min-h-[38px] sm:min-h-[30px] focus:outline-none ${
           error
             ? 'border-[var(--state-danger)]'
             : 'border-[var(--border-subtle)] focus:border-[var(--accent-primary)] focus:bg-[var(--surface-hover)]'
@@ -96,7 +96,7 @@ export const Input: React.FC<InputProps> = ({ label, error, hint, id, className 
         <p
           id={messageId}
           role={error ? 'alert' : undefined}
-          className={`text-[11px] ${error ? 'text-[var(--state-danger)]' : 'text-[var(--ink-muted)]'}`}
+          className={`text-[10.5px] ${error ? 'text-[var(--state-danger)]' : 'text-[var(--ink-muted)]'}`}
         >
           {error ?? hint}
         </p>
@@ -117,9 +117,9 @@ export const TextArea: React.FC<TextAreaProps> = ({ label, error, hint, id, clas
   const messageId = `${inputId ?? autoId}-message`;
   const describedBy = error || hint ? messageId : rest['aria-describedby'];
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-0.5">
       {label && (
-        <label htmlFor={inputId} className="text-[10.5px] font-mono tracking-[0.08em] uppercase text-[var(--ink-secondary)]">
+        <label htmlFor={inputId} className="text-[10px] font-mono tracking-[0.08em] uppercase text-[var(--ink-secondary)]">
           {label}
         </label>
       )}
@@ -127,7 +127,7 @@ export const TextArea: React.FC<TextAreaProps> = ({ label, error, hint, id, clas
         id={inputId}
         aria-invalid={error ? true : rest['aria-invalid']}
         aria-describedby={describedBy}
-        className={`w-full chamfer-xs border bg-[var(--surface-elevated)] px-2.5 py-2 text-sm sm:text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors focus:outline-none ${
+        className={`w-full chamfer-xs border bg-[var(--surface-elevated)] px-2.5 py-1.5 text-sm sm:text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors focus:outline-none ${
           error
             ? 'border-[var(--state-danger)]'
             : 'border-[var(--border-subtle)] focus:border-[var(--accent-primary)] focus:bg-[var(--surface-hover)]'
@@ -138,7 +138,7 @@ export const TextArea: React.FC<TextAreaProps> = ({ label, error, hint, id, clas
         <p
           id={messageId}
           role={error ? 'alert' : undefined}
-          className={`text-[11px] ${error ? 'text-[var(--state-danger)]' : 'text-[var(--ink-muted)]'}`}
+          className={`text-[10.5px] ${error ? 'text-[var(--state-danger)]' : 'text-[var(--ink-muted)]'}`}
         >
           {error ?? hint}
         </p>
@@ -160,9 +160,9 @@ export const Select: React.FC<SelectProps> = ({ label, options, error, hint, id,
   const messageId = `${selectId ?? autoId}-message`;
   const describedBy = error || hint ? messageId : rest['aria-describedby'];
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-0.5">
       {label && (
-        <label htmlFor={selectId} className="text-[10.5px] font-mono tracking-[0.08em] uppercase text-[var(--ink-secondary)]">
+        <label htmlFor={selectId} className="text-[10px] font-mono tracking-[0.08em] uppercase text-[var(--ink-secondary)]">
           {label}
         </label>
       )}
@@ -170,7 +170,7 @@ export const Select: React.FC<SelectProps> = ({ label, options, error, hint, id,
         id={selectId}
         aria-invalid={error ? true : rest['aria-invalid']}
         aria-describedby={describedBy}
-        className={`w-full chamfer-xs border bg-[var(--surface-elevated)] px-2.5 py-1.5 text-sm sm:text-xs text-[var(--ink-primary)] min-h-[40px] sm:min-h-[34px] focus:outline-none ${
+        className={`w-full chamfer-xs border bg-[var(--surface-elevated)] px-2.5 py-1 text-sm sm:text-xs text-[var(--ink-primary)] min-h-[38px] sm:min-h-[30px] focus:outline-none ${
           error
             ? 'border-[var(--state-danger)]'
             : 'border-[var(--border-subtle)] focus:border-[var(--accent-primary)]'
@@ -187,7 +187,7 @@ export const Select: React.FC<SelectProps> = ({ label, options, error, hint, id,
         <p
           id={messageId}
           role={error ? 'alert' : undefined}
-          className={`text-[11px] ${error ? 'text-[var(--state-danger)]' : 'text-[var(--ink-muted)]'}`}
+          className={`text-[10.5px] ${error ? 'text-[var(--state-danger)]' : 'text-[var(--ink-muted)]'}`}
         >
           {error ?? hint}
         </p>
@@ -292,7 +292,7 @@ export const Dialog: React.FC<DialogProps> = ({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={reducedMotion ? { duration: 0 } : MOTION_TRANSITIONS.fast}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-[4px] p-0 sm:p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 p-0 sm:p-4"
           onClick={(e) => {
             if (e.target === e.currentTarget) onCloseRef.current();
           }}
@@ -307,7 +307,7 @@ export const Dialog: React.FC<DialogProps> = ({
             initial={reducedMotion ? undefined : 'hidden'}
             animate={reducedMotion ? undefined : 'visible'}
             exit={reducedMotion ? undefined : 'exit'}
-            className={`relative w-full ${maxWidthClass} max-h-[90dvh] sm:max-h-[86dvh] overflow-y-auto overscroll-contain hud-surface chamfer-md p-3.5 sm:p-4 pb-safe shadow-[var(--shadow-elevated)]`}
+            className={`relative w-full ${maxWidthClass} max-h-[90dvh] sm:max-h-[86dvh] overflow-y-auto overscroll-contain hud-surface chamfer-md p-3 sm:p-3.5 pb-safe shadow-[var(--shadow-elevated)]`}
           >
             <CornerBrackets size={8} />
             <span
@@ -318,24 +318,24 @@ export const Dialog: React.FC<DialogProps> = ({
                 opacity: 0.78,
               }}
             />
-            <div className="flex items-start justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
+            <div className="flex items-start justify-between gap-2.5 pb-2 border-b border-[var(--border-subtle)]">
               <div className="min-w-0">
-                <h2 id={titleId} className="font-display text-sm sm:text-base font-semibold tracking-tight text-[var(--ink-primary)]">
+                <h2 id={titleId} className="font-display text-sm sm:text-[15px] font-semibold tracking-tight text-[var(--ink-primary)]">
                   {title}
                 </h2>
-                {description && <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">{description}</p>}
+                {description && <p className="mt-0.5 text-[11px] text-[var(--ink-secondary)]">{description}</p>}
               </div>
               <button
                 ref={closeRef}
                 type="button"
                 onClick={onClose}
                 aria-label="Close dialog"
-                className="min-h-[36px] min-w-[36px] flex items-center justify-center chamfer-xs border border-transparent text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors shrink-0"
+                className="min-h-[32px] min-w-[32px] flex items-center justify-center chamfer-xs border border-transparent text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="pt-3.5">{children}</div>
+            <div className="pt-2.5">{children}</div>
           </motion.div>
         </motion.div>
       )}
@@ -431,7 +431,7 @@ export function SegmentedTabs<T extends string>({
               if (!isSelected) playInterfaceSound('toggle');
               onChange(item.id);
             }}
-            className={`relative px-2.5 py-1 text-[10.5px] font-mono tracking-[0.06em] uppercase chamfer-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[38px] sm:min-h-[28px] ${
+            className={`relative px-2 py-0.5 text-[10px] font-mono tracking-[0.06em] uppercase chamfer-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[36px] sm:min-h-[25px] ${
               isSelected
                 ? 'text-[var(--ink-primary)] font-semibold'
                 : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -466,42 +466,42 @@ export const PageHeader: React.FC<{
   const words = title.split(/\s+/).filter(Boolean);
 
   return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between pb-2.5 border-b border-[var(--border-subtle)]">
+    <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between pb-1.5 border-b border-[var(--border-subtle)]">
       <div className="min-w-0">
-        {kicker && (
-          <div className="flex items-center gap-1.5 mb-0.5">
-            <span
-              aria-hidden="true"
-              className="w-1 h-2.5 bg-[var(--accent-primary)] shrink-0"
-              style={{ clipPath: 'polygon(0 0, 100% 18%, 100% 82%, 0 100%)' }}
-            />
-            <p className="text-[10px] font-mono tracking-[0.14em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <h1 className="font-display text-sm sm:text-base lg:text-[17px] font-bold tracking-tight text-[var(--ink-primary)] leading-tight">
+            {reducedMotion ? (
+              title
+            ) : (
+              words.map((word, index) => (
+                <motion.span
+                  key={`${title}-${index}`}
+                  initial={{ opacity: 0, y: 3 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: 0.16,
+                    delay: index * 0.04,
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
+                  className="inline-block mr-[0.24em] last:mr-0"
+                >
+                  {word}
+                </motion.span>
+              ))
+            )}
+          </h1>
+          {kicker && (
+            <span className="inline-flex items-center gap-1 text-[9.5px] font-mono tracking-[0.12em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+              <span aria-hidden="true" className="text-[var(--border-strong)]">/</span>
               {kicker}
-            </p>
-          </div>
-        )}
-        <h1 className="font-display text-base sm:text-lg lg:text-xl font-bold tracking-tight text-[var(--ink-primary)] leading-tight">
-          {reducedMotion ? (
-            title
-          ) : (
-            words.map((word, index) => (
-              <motion.span
-                key={`${title}-${index}`}
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: 0.18,
-                  delay: index * 0.05,
-                  ease: [0.16, 1, 0.3, 1],
-                }}
-                className="inline-block mr-[0.26em] last:mr-0"
-              >
-                {word}
-              </motion.span>
-            ))
+            </span>
           )}
-        </h1>
-        {subtitle && <p className="mt-0.5 text-xs text-[var(--ink-secondary)] max-w-2xl leading-snug">{subtitle}</p>}
+        </div>
+        {subtitle && (
+          <p className="mt-0.5 text-[11px] text-[var(--ink-secondary)] max-w-3xl leading-snug">
+            {subtitle}
+          </p>
+        )}
       </div>
       {actions && <div className="flex items-center gap-1.5 flex-wrap shrink-0">{actions}</div>}
     </div>
@@ -513,12 +513,12 @@ export const SectionHeader: React.FC<{
   subtitle?: string;
   action?: React.ReactNode;
 }> = ({ title, subtitle, action }) => (
-  <div className="flex items-baseline justify-between gap-2 mb-2">
+  <div className="flex items-center justify-between gap-2 mb-1.5">
     <div className="min-w-0">
-      <h2 className="font-display text-xs sm:text-[13px] font-semibold tracking-tight text-[var(--ink-primary)]">
+      <h2 className="font-display text-xs font-semibold tracking-tight text-[var(--ink-primary)] leading-snug">
         {title}
       </h2>
-      {subtitle && <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">{subtitle}</p>}
+      {subtitle && <p className="text-[10.5px] text-[var(--ink-muted)] leading-tight">{subtitle}</p>}
     </div>
     {action && <div className="shrink-0">{action}</div>}
   </div>
@@ -584,16 +584,16 @@ export const ProgressRing: React.FC<{
 export const EmptyState: React.FC<{
   icon?: React.ReactNode;
   title: string;
-  description: string;
+  description?: string;
   action?: React.ReactNode;
   compact?: boolean;
 }> = ({ icon, title, description, action, compact = false }) => (
-  <div className={`relative flex flex-col items-center justify-center text-center ${compact ? 'py-3.5 px-3' : 'py-4 px-3.5'} hud-surface chamfer-sm border-dashed`}>
+  <div className={`relative flex flex-col items-center justify-center text-center ${compact ? 'py-2.5 px-3' : 'py-3 px-3.5'} hud-surface chamfer-sm border-dashed`}>
     <CornerBrackets size={6} />
-    {icon && <div className="mb-1.5 text-[var(--accent-primary)]">{icon}</div>}
-    <h3 className="font-display text-xs sm:text-[13px] font-semibold text-[var(--ink-primary)]">{title}</h3>
-    <p className="mt-0.5 text-xs text-[var(--ink-secondary)] max-w-sm">{description}</p>
-    {action && <div className="mt-2.5">{action}</div>}
+    {icon && <div className="mb-1 text-[var(--accent-primary)]">{icon}</div>}
+    <h3 className="font-display text-xs font-semibold text-[var(--ink-primary)]">{title}</h3>
+    {description && <p className="mt-0.5 text-[11px] text-[var(--ink-secondary)] max-w-sm leading-snug">{description}</p>}
+    {action && <div className="mt-2">{action}</div>}
   </div>
 );
 

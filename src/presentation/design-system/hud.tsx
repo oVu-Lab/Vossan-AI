@@ -290,9 +290,9 @@ export const TelemetryMetric: React.FC<{
   accentColor?: string;
   icon?: React.ReactNode;
 }> = ({ label, value, detail, accentColor = 'var(--accent-primary)', icon }) => (
-  <div className="hud-surface chamfer-xs px-2.5 py-2 flex flex-col justify-between gap-1 min-w-0">
+  <div className="hud-surface chamfer-xs px-2.5 py-1.5 flex flex-col justify-between gap-0.5 min-w-0">
     <div className="flex items-center justify-between gap-1.5">
-      <span className="text-[9.5px] font-mono tracking-[0.11em] uppercase text-[var(--ink-muted)] truncate">
+      <span className="text-[9px] font-mono tracking-[0.1em] uppercase text-[var(--ink-muted)] truncate">
         {label}
       </span>
       {icon && (
@@ -301,11 +301,11 @@ export const TelemetryMetric: React.FC<{
         </span>
       )}
     </div>
-    <div>
-      <p className="font-display text-base sm:text-lg font-bold tabular-nums text-[var(--ink-primary)] tracking-tight leading-tight">
+    <div className="flex items-baseline justify-between gap-1.5 min-w-0">
+      <p className="font-display text-sm sm:text-base font-bold tabular-nums text-[var(--ink-primary)] tracking-tight leading-tight">
         {value}
       </p>
-      {detail && <p className="text-[10.5px] text-[var(--ink-secondary)] mt-0.5 truncate">{detail}</p>}
+      {detail && <p className="text-[10px] text-[var(--ink-secondary)] truncate">{detail}</p>}
     </div>
   </div>
 );
@@ -318,7 +318,8 @@ export const HexReactorDial: React.FC<{
   taskPct: number;
   focusPct: number;
   overallPct: number;
-}> = ({ habitPct, taskPct, focusPct, overallPct }) => {
+  size?: 'sm' | 'md';
+}> = ({ habitPct, taskPct, focusPct, overallPct, size = 'md' }) => {
   const clamp = (v: number) => Math.max(0, Math.min(100, v));
 
   const hexPoints = (r: number) => {
@@ -340,10 +341,11 @@ export const HexReactorDial: React.FC<{
   const outerPerim = hexPerimeter(outerR);
   const midPerim = hexPerimeter(midR);
   const innerPerim = hexPerimeter(innerR);
+  const dialDim = size === 'sm' ? 'w-[108px] h-[108px]' : 'w-[120px] h-[120px] sm:w-[130px] sm:h-[130px]';
 
   return (
     <div className="flex flex-col items-center" data-testid="hex-momentum-reactor">
-      <div className="relative w-[132px] h-[132px] sm:w-[144px] sm:h-[144px] flex items-center justify-center">
+      <div className={`relative ${dialDim} flex items-center justify-center`}>
         <svg
           viewBox="0 0 260 260"
           className="w-full h-full"

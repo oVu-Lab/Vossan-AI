@@ -802,36 +802,46 @@
 
 /* --- Compact Workspace Rhythm across all Sections ---------------------- */
 .hud-workspace {
-  font-size: 0.875rem;
-  line-height: 1.45;
+  --density-page-gap: 0.625rem;
+  --density-section-gap: 0.5rem;
+  --density-panel-pad: 0.75rem;
+  --density-panel-pad-sm: 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.4;
 }
 
-/* Compact calibration for legacy oversized spacing inside existing sections */
+/* Unified density normalization inside the HUD display plate */
 .hud-workspace .space-y-6 > :not(:first-child) {
-  margin-top: 0.9rem;
+  margin-top: 0.625rem;
 }
 .hud-workspace .space-y-5 > :not(:first-child) {
-  margin-top: 0.8rem;
+  margin-top: 0.5625rem;
+}
+.hud-workspace .space-y-4 > :not(:first-child) {
+  margin-top: 0.5rem;
 }
 .hud-workspace .gap-6 {
-  gap: 0.9rem;
+  gap: 0.625rem;
+}
+.hud-workspace .gap-5 {
+  gap: 0.5625rem;
 }
 .hud-workspace .hud-surface.p-8 {
-  padding: 1rem 1.125rem;
+  padding: 0.875rem 1rem;
 }
 .hud-workspace .hud-surface.p-6,
 .hud-workspace .hud-surface.sm\:p-7,
 .hud-workspace .hud-surface.sm\:p-6 {
-  padding: 0.85rem 1rem;
+  padding: 0.75rem 0.875rem;
 }
 .hud-workspace .hud-surface.p-5,
 .hud-workspace .hud-surface.sm\:p-5 {
-  padding: 0.75rem 0.9rem;
+  padding: 0.625rem 0.75rem;
 }
 
 /* --- Floating Bottom Command Dock (Icon-Only + Central HUD Readout) ---- */
 .hud-console-shell {
-  --hud-console-cut: 14px;
+  --hud-console-cut: 11px;
   isolation: isolate;
 }
 .hud-console-frame {

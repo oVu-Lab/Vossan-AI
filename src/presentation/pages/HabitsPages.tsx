@@ -198,20 +198,20 @@ export const HabitsPage: React.FC = () => {
   const categories = ['all', ...Array.from(new Set(data.habits.map((h) => h.category)))];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       <PageHeader
         kicker="Daily Rhythms"
         title="Habit Tracker"
-        subtitle="Date-aware streaks that respect rest days, paused seasons, and partial progress without rewriting your history."
+        subtitle="Date-aware streaks respecting rest days, paused seasons, and partial progress."
         actions={
-          <Button onClick={openNew}>
-            <Plus className="w-4 h-4" />
+          <Button size="sm" onClick={openNew}>
+            <Plus className="w-3.5 h-3.5" />
             New Habit
           </Button>
         }
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <SegmentedTabs
           active={filterTab}
           onChange={setFilterTab}
@@ -220,19 +220,19 @@ export const HabitsPage: React.FC = () => {
             { id: 'archived', label: `Archived (${data.habits.filter((h) => h.archived).length})` },
           ]}
         />
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        <div className="flex items-center gap-1.5 overflow-x-auto">
           {categories.map((cat) => (
             <button
               key={cat}
               type="button"
               onClick={() => setCategoryFilter(cat)}
-              className={`px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] chamfer-xs transition-colors whitespace-nowrap cursor-pointer min-h-[34px] ${
+              className={`px-2 py-1 font-mono text-[10px] uppercase tracking-[0.06em] chamfer-xs transition-colors whitespace-nowrap cursor-pointer min-h-[34px] sm:min-h-[25px] ${
                 categoryFilter === cat
                   ? 'bg-[var(--accent-primary)] text-[var(--accent-ink)] font-semibold'
                   : 'bg-[var(--surface-elevated)] text-[var(--ink-secondary)] border border-[var(--border-subtle)] hover:text-[var(--ink-primary)]'
               }`}
             >
-              {cat === 'all' ? 'All Categories' : cat}
+              {cat === 'all' ? 'All' : cat}
             </button>
           ))}
         </div>
@@ -240,21 +240,22 @@ export const HabitsPage: React.FC = () => {
 
       {filteredHabits.length === 0 ? (
         <EmptyState
-          icon={<Flame className="w-8 h-8" />}
+          compact
+          icon={<Flame className="w-6 h-6" />}
           title={filterTab === 'archived' ? 'No archived habits' : 'No habits match this filter'}
           description={
             filterTab === 'archived'
-              ? 'Habits you archive preserve their complete historical logs here.'
-              : 'Create a realistic habit with a daily, weekday, or weekly frequency.'
+              ? 'Archived habits preserve their complete historical logs here.'
+              : 'Create a habit with a daily, weekday, or weekly schedule.'
           }
           action={
             filterTab === 'active' ? (
-              <Button onClick={openNew}>Create Your First Habit</Button>
+              <Button size="sm" onClick={openNew}>Create First Habit</Button>
             ) : undefined
           }
         />
       ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-2 items-start gap-3.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 items-start gap-2.5">
           {filteredHabits.map((habit) => {
             const stats = calculateHabitStats(habit, data.habitLogs, today);
             const pct = Math.min(100, Math.round((stats.todayValue / Math.max(0.01, habit.targetValue)) * 100));
@@ -266,40 +267,40 @@ export const HabitsPage: React.FC = () => {
                 accentTop={stats.todayCompleted}
                 accentColor={habit.color}
                 interactive
-                className="p-4 flex flex-col justify-between gap-3"
+                className="p-3 flex flex-col justify-between gap-2"
               >
-                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5 min-w-0">
-                  <div className="flex items-start gap-3 min-w-0 flex-1">
-                    <ProgressRing percent={pct} size={44} strokeWidth={3.5} color={habit.color} />
+                <div className="flex items-start justify-between gap-2 min-w-0">
+                  <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                    <ProgressRing percent={pct} size={36} strokeWidth={3} color={habit.color} />
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-baseline gap-2">
+                      <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
                         <Link
                           to={`/habits/${habit.id}`}
-                          className="font-display text-base font-semibold text-[var(--ink-primary)] hover:text-[var(--accent-primary)] transition-colors"
+                          className="font-display text-sm font-semibold text-[var(--ink-primary)] hover:text-[var(--accent-primary)] transition-colors truncate"
                         >
                           {habit.name}
                         </Link>
-                        <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--ink-muted)]">
+                        <span className="font-mono text-[9.5px] uppercase tracking-[0.06em] text-[var(--ink-muted)]">
                           {habit.category} · {habit.frequencyType.replace('_', ' ')}
                           {habit.paused ? ' · Paused' : ''}
                         </span>
                       </div>
                       {habit.description && (
-                        <p className="text-xs text-[var(--ink-secondary)] mt-1">{habit.description}</p>
+                        <p className="text-[11px] text-[var(--ink-secondary)] mt-0.5 line-clamp-1">{habit.description}</p>
                       )}
-                      <div className="mt-2 flex flex-wrap items-center gap-3.5 text-xs font-mono tabular-nums text-[var(--ink-secondary)]">
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10.5px] font-mono tabular-nums text-[var(--ink-secondary)]">
                         <span>
-                          Streak: <strong className="text-[var(--ink-primary)]">{stats.currentStreak}</strong> {stats.streakUnit}
+                          Streak <strong className="text-[var(--ink-primary)]">{stats.currentStreak}</strong>{stats.streakUnit === 'weeks' ? 'w' : 'd'}
                         </span>
                         <span>
-                          Best: <strong className="text-[var(--ink-primary)]">{stats.bestStreak}</strong>
+                          Best <strong className="text-[var(--ink-primary)]">{stats.bestStreak}</strong>
                         </span>
                         <span>
-                          30d: <strong className="text-[var(--ink-primary)]">{stats.completionRate30d}%</strong>
+                          30d <strong className="text-[var(--ink-primary)]">{stats.completionRate30d}%</strong>
                         </span>
                         <span>
-                          7d: <strong className="text-[var(--ink-primary)]">{stats.completedLast7d}/{stats.scheduledLast7d}</strong>
+                          7d <strong className="text-[var(--ink-primary)]">{stats.completedLast7d}/{stats.scheduledLast7d}</strong>
                         </span>
                       </div>
                     </div>
@@ -309,41 +310,41 @@ export const HabitsPage: React.FC = () => {
                   <div className="flex items-center gap-0.5 shrink-0">
                     <Link
                       to={`/habits/${habit.id}`}
-                      className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline px-2 py-1.5"
+                      className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline px-1.5 py-1"
                     >
-                      History
+                      Log
                     </Link>
                     <button
                       type="button"
                       onClick={() => openEdit(habit)}
                       aria-label={`Edit ${habit.name}`}
-                      className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+                      className="p-1 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
                     >
-                      <Edit3 className="w-3.5 h-3.5" />
+                      <Edit3 className="w-3 h-3" />
                     </button>
                     <button
                       type="button"
                       onClick={() => saveHabit({ ...habit, paused: !habit.paused, updatedAt: new Date().toISOString() })}
                       aria-label={habit.paused ? `Resume ${habit.name}` : `Pause ${habit.name}`}
-                      className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+                      className="p-1 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
                     >
-                      {habit.paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+                      {habit.paused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
                     </button>
                     <button
                       type="button"
                       onClick={() => saveHabit({ ...habit, archived: !habit.archived, updatedAt: new Date().toISOString() })}
                       aria-label={habit.archived ? `Restore ${habit.name}` : `Archive ${habit.name}`}
-                      className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+                      className="p-1 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
                     >
-                      {habit.archived ? <RotateCcw className="w-3.5 h-3.5" /> : <Archive className="w-3.5 h-3.5" />}
+                      {habit.archived ? <RotateCcw className="w-3 h-3" /> : <Archive className="w-3 h-3" />}
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteHabit(habit)}
                       aria-label={`Delete ${habit.name}`}
-                      className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                      className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-3 h-3" />
                     </button>
                   </div>
                 </div>
@@ -604,10 +605,10 @@ export const HabitDetailPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-2.5">
       <div>
-        <Link to="/habits" className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--accent-primary)] mb-4">
-          <ArrowLeft className="w-3.5 h-3.5" />
+        <Link to="/habits" className="inline-flex items-center gap-1 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--accent-primary)] mb-1">
+          <ArrowLeft className="w-3 h-3" />
           Back to Habits
         </Link>
         <PageHeader
@@ -616,157 +617,156 @@ export const HabitDetailPage: React.FC = () => {
           subtitle={habit.description || `Target: ${formatHabitNumber(habit.targetValue)} ${habit.unit}`}
           actions={
             canShieldYesterday ? (
-              <Button variant="secondary" onClick={() => useStreakShield(habit.id, yesterday)}>
-                <Shield className="w-4 h-4" />
-                Shield Yesterday ({data.profile.streakShields} left)
+              <Button size="sm" variant="secondary" onClick={() => useStreakShield(habit.id, yesterday)}>
+                <Shield className="w-3.5 h-3.5" />
+                Shield Yesterday ({data.profile.streakShields})
               </Button>
             ) : undefined
           }
         />
       </div>
 
-      {/* Fast Today Progress Input */}
-      <ChamferPanel chamfer="md" accentTop accentColor={habit.color} className="p-5 space-y-2">
-        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-          Log Today&apos;s Progress ({formatShortDate(today)})
-        </p>
-        <HabitProgressControl
-          habit={habit}
-          currentValue={stats.todayValue}
-          completed={stats.todayCompleted}
-          onCommitValue={(nextVal) => logHabitProgress(habit, today, nextVal)}
-          variant="full"
-        />
-      </ChamferPanel>
+      <div className="grid lg:grid-cols-12 gap-3 items-start">
+        <div className="lg:col-span-7 space-y-2.5">
+          {/* Fast Today Progress Input */}
+          <ChamferPanel chamfer="md" accentTop accentColor={habit.color} className="p-3 space-y-1.5">
+            <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+              Today&apos;s Progress ({formatShortDate(today)})
+            </p>
+            <HabitProgressControl
+              habit={habit}
+              currentValue={stats.todayValue}
+              completed={stats.todayCompleted}
+              onCommitValue={(nextVal) => logHabitProgress(habit, today, nextVal)}
+              variant="full"
+            />
+          </ChamferPanel>
 
-      {/* Key Metrics */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <TelemetryMetric label="Current Streak" value={`${stats.currentStreak} ${stats.streakUnit}`} accentColor={habit.color} />
-        <TelemetryMetric label="Best Streak" value={`${stats.bestStreak} ${stats.streakUnit}`} accentColor="var(--highlight-primary)" />
-        <TelemetryMetric label="30-Day Consistency" value={`${stats.completionRate30d}%`} accentColor="var(--signal-emerald)" />
-        <TelemetryMetric label="Total Completions" value={stats.totalCompletions} accentColor="var(--accent-primary)" />
-      </section>
+          {/* Key Metrics */}
+          <section className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <TelemetryMetric label="Current" value={`${stats.currentStreak} ${stats.streakUnit}`} accentColor={habit.color} />
+            <TelemetryMetric label="Best" value={`${stats.bestStreak} ${stats.streakUnit}`} accentColor="var(--highlight-primary)" />
+            <TelemetryMetric label="30-Day" value={`${stats.completionRate30d}%`} accentColor="var(--signal-emerald)" />
+            <TelemetryMetric label="Total" value={stats.totalCompletions} accentColor="var(--accent-primary)" />
+          </section>
 
-      {/* 13-Week (91-Day) Consistency Matrix */}
-      <ChamferPanel chamfer="md" brackets accentTop accentColor={habit.color} className="p-6 space-y-5">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <SectionHeader
-            title="91-Day Consistency Matrix"
-            subtitle="Click any day to record an exact amount or attach a note without rewriting unrelated history."
-          />
-          <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase text-[var(--ink-muted)] mb-4">
-            <span>Less</span>
-            {[0, 0.25, 0.5, 0.75, 1].map((op, i) => (
-              <span
-                key={i}
-                className="w-3 h-3 border border-[var(--border-subtle)]"
-                style={{
-                  backgroundColor: i === 0 ? 'var(--surface-subtle)' : habit.color,
-                  opacity: i === 0 ? 1 : op,
-                }}
-              />
-            ))}
-            <span>Full</span>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-13 gap-1.5 overflow-x-auto pb-2">
-          {heatmap.map((cell) => {
-            const bgOpacity =
-              cell.intensity === 4
-                ? 1
-                : cell.intensity === 3
-                  ? 0.74
-                  : cell.intensity === 2
-                    ? 0.48
-                    : cell.intensity === 1
-                      ? 0.24
-                      : 0;
-            const isSelected = cell.date === selectedCellDate;
-            return (
-              <button
-                key={cell.date}
-                type="button"
-                onClick={() => handleSelectMatrixDate(cell.date)}
-                title={`${cell.date}: ${formatHabitProgressLabel(cell.value, habit.targetValue, habit.unit)}${cell.shieldUsed ? ' (Shielded)' : ''}`}
-                aria-label={`${cell.date} ${cell.completed ? 'completed' : 'not completed'}`}
-                className={`h-6 w-full min-w-[16px] border transition-transform cursor-pointer ${
-                  isSelected
-                    ? 'ring-2 ring-[var(--ink-primary)] scale-110 z-10'
-                    : cell.shieldUsed
-                      ? 'border-[var(--highlight-primary)]'
-                      : 'border-[var(--border-subtle)]'
-                }`}
-                style={{
-                  backgroundColor: cell.intensity > 0 ? habit.color : 'var(--surface-subtle)',
-                  opacity: cell.intensity > 0 ? bgOpacity : 1,
-                }}
-              />
-            );
-          })}
-        </div>
-
-        <form onSubmit={handleSaveSelectedDate} className="space-y-2.5 pt-3 border-t border-[var(--border-subtle)]">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-mono uppercase tracking-[0.08em] text-[var(--ink-secondary)]">
-              Selected: <strong className="text-[var(--ink-primary)]">{formatShortDate(selectedCellDate)}</strong>
-              {selectedLog ? ` · Recorded: ${formatHabitProgressLabel(selectedLog.value, habit.targetValue, habit.unit)}` : ' · No entry yet'}
-            </span>
-          </div>
-          <div className="flex flex-col sm:flex-row gap-2.5">
-            <div className="sm:w-44">
-              <Input
-                type="number"
-                inputMode={allowDecimals ? 'decimal' : 'numeric'}
-                step={allowDecimals ? 'any' : '1'}
-                min="0"
-                aria-label={`Amount in ${habit.unit} for ${selectedCellDate}`}
-                placeholder={`Amount (${formatHabitNumber(habit.targetValue)} ${habit.unit})`}
-                value={selectedDateAmount}
-                onChange={(e) => {
-                  setSelectedDateAmount(e.target.value);
-                  setSelectedDateError(null);
-                }}
-              />
+          {/* 13-Week (91-Day) Consistency Matrix */}
+          <ChamferPanel chamfer="md" brackets accentTop accentColor={habit.color} className="p-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <SectionHeader title="91-Day Consistency Matrix" subtitle="Select any day to edit entry" />
+              <div className="flex items-center gap-1 font-mono text-[9.5px] uppercase text-[var(--ink-muted)]">
+                <span>Less</span>
+                {[0, 0.25, 0.5, 0.75, 1].map((op, i) => (
+                  <span
+                    key={i}
+                    className="w-2.5 h-2.5 border border-[var(--border-subtle)]"
+                    style={{
+                      backgroundColor: i === 0 ? 'var(--surface-subtle)' : habit.color,
+                      opacity: i === 0 ? 1 : op,
+                    }}
+                  />
+                ))}
+                <span>Full</span>
+              </div>
             </div>
-            <div className="flex-1">
-              <Input
-                aria-label="Note for selected date"
-                placeholder={`Optional note for ${formatShortDate(selectedCellDate)}...`}
-                value={noteInput}
-                onChange={(e) => setNoteInput(e.target.value)}
-              />
-            </div>
-            <Button type="submit">Save {formatShortDate(selectedCellDate)}</Button>
-          </div>
-          {selectedDateError && <p className="text-xs text-[var(--state-danger)]">{selectedDateError}</p>}
-        </form>
-      </ChamferPanel>
 
-      {/* Recorded History */}
-      <ChamferPanel chamfer="md" className="p-6">
-        <SectionHeader title="Recorded History" subtitle={`${logs.length} entries saved locally`} />
-        {logs.length === 0 ? (
-          <p className="text-sm text-[var(--ink-muted)]">No check-ins recorded yet.</p>
-        ) : (
-          <ul className="divide-y divide-[var(--border-subtle)]">
-            {logs.slice(0, 20).map((l) => (
-              <li key={l.id} className="py-3 flex items-center justify-between gap-4 text-sm">
-                <div>
-                  <span className="font-mono tabular-nums font-medium text-[var(--ink-primary)]">{l.date}</span>
-                  <span className="text-xs font-mono uppercase text-[var(--ink-muted)] ml-3">
-                    {l.completed ? 'Completed' : l.shieldUsed ? 'Streak Shield Applied' : 'Partial'}
-                  </span>
-                  {l.note && <p className="text-xs text-[var(--ink-secondary)] mt-0.5">{l.note}</p>}
+            <div className="grid grid-cols-13 gap-1 overflow-x-auto pb-1">
+              {heatmap.map((cell) => {
+                const bgOpacity =
+                  cell.intensity === 4
+                    ? 1
+                    : cell.intensity === 3
+                      ? 0.74
+                      : cell.intensity === 2
+                        ? 0.48
+                        : cell.intensity === 1
+                          ? 0.24
+                          : 0;
+                const isSelected = cell.date === selectedCellDate;
+                return (
+                  <button
+                    key={cell.date}
+                    type="button"
+                    onClick={() => handleSelectMatrixDate(cell.date)}
+                    title={`${cell.date}: ${formatHabitProgressLabel(cell.value, habit.targetValue, habit.unit)}${cell.shieldUsed ? ' (Shielded)' : ''}`}
+                    aria-label={`${cell.date} ${cell.completed ? 'completed' : 'not completed'}`}
+                    className={`h-5 w-full min-w-[14px] border transition-transform cursor-pointer ${
+                      isSelected
+                        ? 'ring-2 ring-[var(--ink-primary)] scale-110 z-10'
+                        : cell.shieldUsed
+                          ? 'border-[var(--highlight-primary)]'
+                          : 'border-[var(--border-subtle)]'
+                    }`}
+                    style={{
+                      backgroundColor: cell.intensity > 0 ? habit.color : 'var(--surface-subtle)',
+                      opacity: cell.intensity > 0 ? bgOpacity : 1,
+                    }}
+                  />
+                );
+              })}
+            </div>
+
+            <form onSubmit={handleSaveSelectedDate} className="space-y-1.5 pt-2 border-t border-[var(--border-subtle)]">
+              <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--ink-secondary)]">
+                Selected: <strong className="text-[var(--ink-primary)]">{formatShortDate(selectedCellDate)}</strong>
+                {selectedLog ? ` · ${formatHabitProgressLabel(selectedLog.value, habit.targetValue, habit.unit)}` : ' · No entry'}
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <div className="sm:w-36">
+                  <Input
+                    type="number"
+                    inputMode={allowDecimals ? 'decimal' : 'numeric'}
+                    step={allowDecimals ? 'any' : '1'}
+                    min="0"
+                    aria-label={`Amount in ${habit.unit} for ${selectedCellDate}`}
+                    placeholder={`${formatHabitNumber(habit.targetValue)} ${habit.unit}`}
+                    value={selectedDateAmount}
+                    onChange={(e) => {
+                      setSelectedDateAmount(e.target.value);
+                      setSelectedDateError(null);
+                    }}
+                  />
                 </div>
-                <span className="font-mono tabular-nums text-xs text-[var(--ink-secondary)]">
-                  {formatHabitProgressLabel(l.value, habit.targetValue, habit.unit)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </ChamferPanel>
+                <div className="flex-1">
+                  <Input
+                    aria-label="Note for selected date"
+                    placeholder={`Optional note for ${formatShortDate(selectedCellDate)}...`}
+                    value={noteInput}
+                    onChange={(e) => setNoteInput(e.target.value)}
+                  />
+                </div>
+                <Button size="sm" type="submit">Save {formatShortDate(selectedCellDate)}</Button>
+              </div>
+              {selectedDateError && <p className="text-xs text-[var(--state-danger)]">{selectedDateError}</p>}
+            </form>
+          </ChamferPanel>
+        </div>
+
+        {/* Recorded History */}
+        <ChamferPanel chamfer="md" className="lg:col-span-5 p-3">
+          <SectionHeader title="Recorded History" subtitle={`${logs.length} entries`} />
+          {logs.length === 0 ? (
+            <p className="text-xs text-[var(--ink-muted)]">No check-ins recorded yet.</p>
+          ) : (
+            <ul className="divide-y divide-[var(--border-subtle)] max-h-[420px] overflow-y-auto overscroll-contain pr-1">
+              {logs.slice(0, 25).map((l) => (
+                <li key={l.id} className="py-1.5 flex items-center justify-between gap-2 text-xs">
+                  <div className="min-w-0">
+                    <span className="font-mono tabular-nums font-medium text-[var(--ink-primary)]">{l.date}</span>
+                    <span className="text-[10px] font-mono uppercase text-[var(--ink-muted)] ml-2">
+                      {l.completed ? 'Done' : l.shieldUsed ? 'Shielded' : 'Partial'}
+                    </span>
+                    {l.note && <p className="text-[11px] text-[var(--ink-secondary)] truncate">{l.note}</p>}
+                  </div>
+                  <span className="font-mono tabular-nums text-[11px] text-[var(--ink-secondary)] shrink-0">
+                    {formatHabitProgressLabel(l.value, habit.targetValue, habit.unit)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </ChamferPanel>
+      </div>
     </div>
   );
 };

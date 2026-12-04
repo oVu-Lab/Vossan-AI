@@ -321,7 +321,7 @@ export const DailyPlannerPage: React.FC = () => {
   const dayReflections = data.reflections.filter((r) => r.date === selectedDate);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-2.5">
       <PageHeader
         kicker="Structured Execution"
         title="Daily Planner"
@@ -333,14 +333,14 @@ export const DailyPlannerPage: React.FC = () => {
                 type="button"
                 aria-label="Previous day"
                 onClick={() => setSelectedDate(addDays(selectedDate, -1))}
-                className="p-2 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer min-h-[38px]"
+                className="px-1.5 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer min-h-[34px] sm:min-h-[26px]"
               >
-                <ChevronLeft className="w-4 h-4" />
+                <ChevronLeft className="w-3.5 h-3.5" />
               </button>
               <button
                 type="button"
                 onClick={() => setSelectedDate(todayKey)}
-                className="px-3 text-xs font-mono uppercase tracking-[0.08em] text-[var(--ink-primary)] cursor-pointer min-h-[38px]"
+                className="px-2 text-[11px] font-mono uppercase tracking-[0.08em] text-[var(--ink-primary)] cursor-pointer min-h-[34px] sm:min-h-[26px]"
               >
                 Today
               </button>
@@ -348,165 +348,157 @@ export const DailyPlannerPage: React.FC = () => {
                 type="button"
                 aria-label="Next day"
                 onClick={() => setSelectedDate(addDays(selectedDate, 1))}
-                className="p-2 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer min-h-[38px]"
+                className="px-1.5 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer min-h-[34px] sm:min-h-[26px]"
               >
-                <ChevronRight className="w-4 h-4" />
+                <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
-            <Button variant="secondary" onClick={() => setAiModalOpen(true)}>
-              <Sparkles className="w-4 h-4" />
-              AI Plan Day
+            <Button size="sm" variant="secondary" onClick={() => setAiModalOpen(true)}>
+              <Sparkles className="w-3.5 h-3.5" />
+              AI Plan
             </Button>
-            <Button onClick={() => openNewTask('morning')}>
-              <Plus className="w-4 h-4" />
+            <Button size="sm" onClick={() => openNewTask('morning')}>
+              <Plus className="w-3.5 h-3.5" />
               Add Task
             </Button>
           </>
         }
       />
 
-      {/* Mission Execution & Experience Ledger Strip */}
-      <ChamferPanel chamfer="md" accentTop className="p-4 space-y-3.5" data-testid="planner-summary-panel">
-        <div className="grid sm:grid-cols-3 gap-3">
-          <div className="flex items-center gap-3.5">
-            <ProgressRing percent={pct} size={50} strokeWidth={4.5} />
-            <div>
-              <p className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--ink-muted)]">Completion</p>
-              <p className="font-display text-base sm:text-lg font-bold tabular-nums">
-                {completedCount}/{dayTasks.length} tasks
+      {/* Unified Compact Telemetry & Dual-Balance XP Strip */}
+      <ChamferPanel chamfer="md" accentTop className="p-2.5 space-y-2" data-testid="planner-summary-panel">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="flex items-center gap-4 flex-wrap">
+            <div className="flex items-center gap-2">
+              <ProgressRing percent={pct} size={34} strokeWidth={3.5} />
+              <div>
+                <p className="font-mono text-[9.5px] tracking-[0.11em] uppercase text-[var(--ink-muted)]">Tasks</p>
+                <p className="font-display text-sm font-bold tabular-nums leading-tight">
+                  {completedCount}/{dayTasks.length}
+                </p>
+              </div>
+            </div>
+            <div className="border-l border-[var(--border-subtle)] pl-3">
+              <p className="font-mono text-[9.5px] tracking-[0.11em] uppercase text-[var(--ink-muted)]">Workload</p>
+              <p className="font-display text-sm font-bold tabular-nums leading-tight">
+                {Math.floor(totalMinutes / 60)}h {totalMinutes % 60}m
+              </p>
+            </div>
+            <div className="border-l border-[var(--border-subtle)] pl-3">
+              <p className="font-mono text-[9.5px] tracking-[0.11em] uppercase text-[var(--ink-muted)]">Habits</p>
+              <p className="font-display text-sm font-bold tabular-nums leading-tight">
+                {data.habits.filter((h) => !h.archived && isHabitScheduledOnDate(h, selectedDate)).length} due
               </p>
             </div>
           </div>
-          <div className="flex flex-col justify-center sm:border-l sm:border-[var(--border-subtle)] sm:pl-4">
-            <p className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--ink-muted)]">Planned Workload</p>
-            <p className="font-display text-base sm:text-lg font-bold tabular-nums">
-              {Math.floor(totalMinutes / 60)}h {totalMinutes % 60}m
-            </p>
-            <p className="text-xs text-[var(--ink-muted)]">Drag tasks between blocks to rebalance</p>
-          </div>
-          <div className="flex flex-col justify-center sm:border-l sm:border-[var(--border-subtle)] sm:pl-4">
-            <p className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--ink-muted)]">Scheduled Habits</p>
-            <p className="font-display text-base sm:text-lg font-bold tabular-nums">
-              {data.habits.filter((h) => !h.archived && isHabitScheduledOnDate(h, selectedDate)).length} rhythms
-            </p>
-          </div>
-        </div>
-        <SegmentedGauge percent={pct} segments={18} height={6} label={`Daily planner completion ${pct}%`} />
 
-        {/* Dual-Balance XP Status & Day Settlement Bar */}
-        <div
-          className="pt-3 border-t border-[var(--border-subtle)] flex flex-col md:flex-row md:items-center justify-between gap-3"
-          data-testid="planner-xp-strip"
-        >
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-xs tabular-nums">
-            <div>
-              <span className="text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)] block">Displayed XP</span>
-              <span className="font-bold text-[var(--ink-primary)]" data-testid="planner-displayed-xp">
+          <div
+            className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 font-mono text-[11px] tabular-nums"
+            data-testid="planner-xp-strip"
+          >
+            <span>
+              <span className="text-[9.5px] uppercase text-[var(--ink-muted)] mr-1">XP</span>
+              <strong className="text-[var(--ink-primary)]" data-testid="planner-displayed-xp">
                 {xpSummary.displayedXp} XP
-              </span>
-            </div>
-            <div>
-              <span className="text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)] block">Permanent XP</span>
-              <span className="font-bold text-[var(--accent-strong)] dark:text-[var(--accent-primary)]" data-testid="planner-permanent-xp">
+              </strong>
+            </span>
+            <span>
+              <span className="text-[9.5px] uppercase text-[var(--ink-muted)] mr-1">Perm</span>
+              <strong className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)]" data-testid="planner-permanent-xp">
                 {xpSummary.committedXp} XP
-              </span>
-            </div>
-            <div>
-              <span className="text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)] block">Pending XP</span>
-              <span className="font-bold text-[var(--highlight-primary)]" data-testid="planner-pending-xp">
+              </strong>
+            </span>
+            <span>
+              <span className="text-[9.5px] uppercase text-[var(--ink-muted)] mr-1">Pend</span>
+              <strong className="text-[var(--highlight-primary)]" data-testid="planner-pending-xp">
                 +{xpSummary.pendingXp} XP
-              </span>
-            </div>
-            <div className="min-w-[120px] flex-1 max-w-[180px]">
-              <span className="text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)] block mb-1">
+              </strong>
+            </span>
+            <div className="hidden xl:flex items-center gap-1.5 w-[132px]">
+              <span className="text-[9.5px] uppercase text-[var(--ink-muted)] shrink-0">
                 LV {xpSummary.permanentLevel.level}
-                {xpSummary.hasProvisionalLevelPreview ? ` → LV ${xpSummary.provisionalLevel.level} preview` : ''}
+                {xpSummary.hasProvisionalLevelPreview ? `→${xpSummary.provisionalLevel.level}` : ''}
               </span>
-              <DualXpGauge
-                committedPercent={xpSummary.permanentLevel.progressPercent}
-                pendingPercent={xpSummary.pendingBarPercent}
-                segments={12}
-                height={5}
-                label="Experience balance"
-              />
+              <div className="flex-1">
+                <DualXpGauge
+                  committedPercent={xpSummary.permanentLevel.progressPercent}
+                  pendingPercent={xpSummary.pendingBarPercent}
+                  segments={10}
+                  height={4}
+                  label="Experience balance"
+                />
+              </div>
             </div>
-          </div>
 
-          <div className="flex items-center gap-3 shrink-0">
             {xpSummary.activeDayClosed ? (
               <span
                 data-testid="planner-day-settled-status"
-                className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--signal-emerald)]"
+                className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--signal-emerald)]"
               >
-                <Lock className="w-3.5 h-3.5" />
-                Day Settled ({todayKey})
+                <Lock className="w-3 h-3" />
+                Settled ({todayKey})
               </span>
             ) : (
-              <>
-                <span className="hidden sm:inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                  <Clock className="w-3.5 h-3.5" />
-                  {xpSummary.awaitingCommitmentCount} pending · commits at midnight
-                </span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={closingDay}
-                  onClick={handleCloseDay}
-                  data-testid="planner-close-day-btn"
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  {closingDay ? 'Settling...' : 'Close Day & Commit XP'}
-                </Button>
-              </>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={closingDay}
+                onClick={handleCloseDay}
+                data-testid="planner-close-day-btn"
+              >
+                <CheckCircle2 className="w-3 h-3" />
+                {closingDay ? 'Settling...' : 'Close Day & Commit XP'}
+              </Button>
             )}
           </div>
         </div>
+        <SegmentedGauge percent={pct} segments={20} height={4} label={`Daily planner completion ${pct}%`} />
       </ChamferPanel>
 
       {/* Overdue Tasks Recovery Tray */}
       {overdueTasks.length > 0 && (
         <ChamferPanel
-          chamfer="md"
+          chamfer="sm"
           accentTop
           accentColor="var(--signal-coral)"
-          className="p-4 space-y-2.5"
+          className="p-2.5 space-y-1.5"
         >
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-[var(--signal-coral)] shrink-0" />
-              <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
-                Overdue Tasks ({overdueTasks.length})
+            <div className="flex items-center gap-1.5">
+              <AlertTriangle className="w-3.5 h-3.5 text-[var(--signal-coral)] shrink-0" />
+              <h2 className="font-display text-xs font-semibold text-[var(--ink-primary)]">
+                Overdue ({overdueTasks.length})
               </h2>
             </div>
-            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
-              Complete or move to today
+            <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+              Complete or reschedule
             </span>
           </div>
-          <ul className="space-y-1.5">
-            {overdueTasks.slice(0, 5).map((task) => (
+          <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
+            {overdueTasks.slice(0, 6).map((task) => (
               <li
                 key={task.id}
-                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]"
+                className="flex items-center justify-between gap-2 px-2 py-1 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]"
               >
-                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 min-w-0 flex-1">
                   <button
                     type="button"
                     onClick={() => toggleTask(task)}
                     aria-label={`Complete overdue task ${task.title}`}
                     className="shrink-0 text-[var(--ink-muted)] hover:text-[var(--signal-emerald)] cursor-pointer"
                   >
-                    <Circle className="w-4 h-4" />
+                    <Circle className="w-3.5 h-3.5" />
                   </button>
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-[var(--ink-primary)] truncate">{task.title}</p>
-                    <p className="text-[11px] font-mono text-[var(--ink-muted)]">
-                      Due {formatShortDate(task.date)} · {task.priority} priority · {task.estimatedMinutes}m
+                    <p className="text-xs font-medium text-[var(--ink-primary)] truncate">{task.title}</p>
+                    <p className="text-[9.5px] font-mono text-[var(--ink-muted)]">
+                      {formatShortDate(task.date)} · {task.estimatedMinutes}m
                     </p>
                   </div>
                 </div>
-                <Button size="sm" variant="secondary" onClick={() => handleMoveOverdueToToday(task)}>
-                  Move to Today
-                  <ArrowRight className="w-3.5 h-3.5" />
+                <Button size="sm" variant="ghost" onClick={() => handleMoveOverdueToToday(task)}>
+                  Today
+                  <ArrowRight className="w-3 h-3" />
                 </Button>
               </li>
             ))}
@@ -515,9 +507,10 @@ export const DailyPlannerPage: React.FC = () => {
       )}
 
       {/* Morning / Afternoon / Evening Columns */}
-      <div className="grid lg:grid-cols-3 gap-4 items-start">
+      <div className="grid lg:grid-cols-3 gap-2.5 items-stretch">
         {BLOCKS.map((blk) => {
           const items = dayTasks.filter((t) => t.block === blk.id);
+          const blockMins = items.reduce((sum, t) => sum + t.estimatedMinutes, 0);
           return (
             <ChamferPanel
               key={blk.id}
@@ -526,27 +519,31 @@ export const DailyPlannerPage: React.FC = () => {
               accentColor={blk.accent}
               onDragOver={(e) => e.preventDefault()}
               onDrop={() => handleDropOnBlock(blk.id)}
-              className="p-4 flex flex-col"
+              className="p-2.5 flex flex-col"
             >
-              <div className="flex items-start justify-between gap-2 pb-4 border-b border-[var(--border-subtle)]">
-                <div>
-                  <h2 className="font-display text-base font-semibold text-[var(--ink-primary)]">{blk.label}</h2>
-                  <p className="text-xs text-[var(--ink-muted)] mt-0.5">{blk.hint}</p>
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
+                <div className="flex items-baseline gap-2 min-w-0">
+                  <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)] truncate">
+                    {blk.label}
+                  </h2>
+                  <span className="font-mono text-[10px] tabular-nums text-[var(--ink-muted)] shrink-0">
+                    {items.length} · {blockMins}m
+                  </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => openNewTask(blk.id)}
                   aria-label={`Add task to ${blk.label}`}
-                  className="min-h-[36px] min-w-[36px] flex items-center justify-center chamfer-xs border border-[var(--border-subtle)] text-[var(--ink-muted)] hover:border-[var(--accent-primary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
+                  className="min-h-[30px] min-w-[30px] sm:min-h-[24px] sm:min-w-[24px] flex items-center justify-center chamfer-xs border border-[var(--border-subtle)] text-[var(--ink-muted)] hover:border-[var(--accent-primary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
                 >
-                  <Plus className="w-4 h-4" />
+                  <Plus className="w-3.5 h-3.5" />
                 </button>
               </div>
 
-              <div className="pt-4 space-y-2.5 flex-1">
+              <div className="pt-2 space-y-1.5 flex-1 max-h-[280px] overflow-y-auto overscroll-contain">
                 {items.length === 0 ? (
-                  <p className="text-xs text-[var(--ink-muted)] py-6 text-center">
-                    No tasks here yet. Drop a task or add one above.
+                  <p className="text-[11px] text-[var(--ink-muted)] py-3 text-center">
+                    Drop a task or click +
                   </p>
                 ) : (
                   items.map((task) => (
@@ -559,17 +556,17 @@ export const DailyPlannerPage: React.FC = () => {
                         e.stopPropagation();
                         handleDropOnBlock(blk.id, task.id);
                       }}
-                      className="relative group p-3 pl-4 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)] hud-interactive transition-colors"
+                      className="relative group px-2 py-1.5 pl-3 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)] hud-interactive transition-colors"
                     >
                       <span
                         aria-hidden="true"
-                        className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px]"
+                        className="absolute left-0 top-1 bottom-1 w-[2.5px]"
                         style={{
                           backgroundColor: task.completed ? 'var(--signal-emerald)' : PRIORITY_STRIPE[task.priority],
                         }}
                       />
-                      <div className="flex items-start gap-2.5">
-                        <GripVertical className="w-4 h-4 text-[var(--ink-muted)] mt-0.5 shrink-0 cursor-grab" aria-hidden="true" />
+                      <div className="flex items-start gap-1.5">
+                        <GripVertical className="w-3.5 h-3.5 text-[var(--ink-muted)] mt-0.5 shrink-0 cursor-grab" aria-hidden="true" />
                         <button
                           type="button"
                           onClick={() => toggleTask(task)}
@@ -577,34 +574,33 @@ export const DailyPlannerPage: React.FC = () => {
                           className="mt-0.5 shrink-0 cursor-pointer"
                         >
                           {task.completed ? (
-                            <CheckCircle2 className="w-4 h-4 text-[var(--signal-emerald)]" />
+                            <CheckCircle2 className="w-3.5 h-3.5 text-[var(--signal-emerald)]" />
                           ) : (
-                            <Circle className="w-4 h-4 text-[var(--ink-muted)]" />
+                            <Circle className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
                           )}
                         </button>
                         <div className="min-w-0 flex-1">
                           <button
                             type="button"
                             onClick={() => openEditTask(task)}
-                            className={`text-left text-sm font-medium block w-full cursor-pointer ${
+                            className={`text-left text-xs font-medium block w-full cursor-pointer leading-snug ${
                               task.completed ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'
                             }`}
                           >
                             {task.title}
                           </button>
-                          <p className="text-[11px] font-mono text-[var(--ink-muted)] mt-1">
+                          <p className="text-[10px] font-mono text-[var(--ink-muted)] mt-0.5">
                             {task.priority} · {task.category} · <span className="tabular-nums">{task.estimatedMinutes}m</span>
-                            {task.recurrence !== 'none' ? ` · repeats ${task.recurrence}` : ''}
+                            {task.recurrence !== 'none' ? ` · ${task.recurrence}` : ''}
                           </p>
-                          {task.notes && <p className="text-xs text-[var(--ink-secondary)] mt-1 line-clamp-2">{task.notes}</p>}
                         </div>
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteTask(task)}
                           aria-label={`Delete task ${task.title}`}
-                          className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                          className="p-0.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-3 h-3" />
                         </button>
                       </div>
                     </div>
@@ -616,66 +612,73 @@ export const DailyPlannerPage: React.FC = () => {
         })}
       </div>
 
-      {/* Daily Reflection Workspace */}
-      <ChamferPanel chamfer="md" className="p-6">
-        <SectionHeader
-          title="Daily Reflection"
-          subtitle="Brief factual check-ins help you and your AI Coach recognize real energy patterns."
-        />
-        <div className="grid lg:grid-cols-2 gap-6">
-          <form onSubmit={handleSaveReflection} className="space-y-4">
-            <TextArea
-              label="What stood out today?"
-              rows={3}
-              placeholder="Write 2–3 grounded sentences about what worked or what felt heavy..."
-              value={reflContent}
-              onChange={(e) => setReflContent(e.target.value)}
-            />
-            <div className="grid sm:grid-cols-2 gap-4">
-              <Input
-                label="One win or gratitude"
-                placeholder="Finished my morning focus block"
-                value={reflWin}
-                onChange={(e) => setReflWin(e.target.value)}
-              />
-              <Select
-                label="Energy level"
-                value={String(reflEnergy)}
-                onChange={(e) => setReflEnergy(Number(e.target.value) as 1 | 2 | 3 | 4 | 5)}
-                options={[
-                  { value: '1', label: '1 — Low / Drained' },
-                  { value: '2', label: '2 — Below Steady' },
-                  { value: '3', label: '3 — Steady' },
-                  { value: '4', label: '4 — Good Momentum' },
-                  { value: '5', label: '5 — High Clarity' },
-                ]}
-              />
+      {/* Compact Horizontal Daily Reflection Strip */}
+      <ChamferPanel chamfer="md" className="p-3">
+        <div className="grid lg:grid-cols-12 gap-3 items-start">
+          <form onSubmit={handleSaveReflection} className="lg:col-span-8 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] font-semibold">
+                Daily Reflection
+              </p>
+              <Button size="sm" type="submit" disabled={!reflContent.trim() || savingReflection}>
+                {savingReflection
+                  ? 'Saving...'
+                  : dayReflections.length > 0
+                    ? 'Add Reflection'
+                    : 'Save Reflection (+15 pending XP)'}
+              </Button>
             </div>
-            <Button type="submit" disabled={!reflContent.trim() || savingReflection}>
-              {savingReflection
-                ? 'Saving...'
-                : dayReflections.length > 0
-                  ? 'Save Additional Reflection'
-                  : 'Save Reflection (+15 pending XP)'}
-            </Button>
+            <div className="grid sm:grid-cols-12 gap-2">
+              <div className="sm:col-span-6">
+                <Input
+                  aria-label="What stood out today?"
+                  placeholder="What stood out today or deserves focus tomorrow?"
+                  value={reflContent}
+                  onChange={(e) => setReflContent(e.target.value)}
+                />
+              </div>
+              <div className="sm:col-span-3">
+                <Input
+                  aria-label="One win or gratitude"
+                  placeholder="One win / gratitude"
+                  value={reflWin}
+                  onChange={(e) => setReflWin(e.target.value)}
+                />
+              </div>
+              <div className="sm:col-span-3">
+                <Select
+                  aria-label="Energy level"
+                  value={String(reflEnergy)}
+                  onChange={(e) => setReflEnergy(Number(e.target.value) as 1 | 2 | 3 | 4 | 5)}
+                  options={[
+                    { value: '1', label: 'Energy 1/5' },
+                    { value: '2', label: 'Energy 2/5' },
+                    { value: '3', label: 'Energy 3/5' },
+                    { value: '4', label: 'Energy 4/5' },
+                    { value: '5', label: 'Energy 5/5' },
+                  ]}
+                />
+              </div>
+            </div>
           </form>
 
-          <div className="space-y-3">
-            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-              Saved for {formatShortDate(selectedDate)}
+          <div className="lg:col-span-4 lg:border-l lg:border-[var(--border-subtle)] lg:pl-3 space-y-1.5">
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+              Logged ({formatShortDate(selectedDate)})
             </p>
             {dayReflections.length === 0 ? (
-              <p className="text-sm text-[var(--ink-secondary)]">No reflection logged for this date yet.</p>
+              <p className="text-xs text-[var(--ink-muted)]">No reflection logged for this date yet.</p>
             ) : (
-              dayReflections.map((r) => (
-                <div key={r.id} className="p-4 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)] space-y-1.5">
-                  <p className="text-sm text-[var(--ink-primary)]">{r.content}</p>
-                  {r.gratitudeOrWin && (
-                    <p className="text-xs text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">Win: {r.gratitudeOrWin}</p>
-                  )}
-                  <p className="text-xs font-mono text-[var(--ink-muted)]">Energy {r.energyLevel}/5</p>
-                </div>
-              ))
+              <div className="space-y-1 max-h-[84px] overflow-y-auto overscroll-contain">
+                {dayReflections.map((r) => (
+                  <div key={r.id} className="px-2 py-1.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]">
+                    <p className="text-xs text-[var(--ink-primary)] line-clamp-2">{r.content}</p>
+                    <p className="text-[10px] font-mono text-[var(--ink-muted)] mt-0.5">
+                      Energy {r.energyLevel}/5{r.gratitudeOrWin ? ` · Win: ${r.gratitudeOrWin}` : ''}
+                    </p>
+                  </div>
+                ))}
+              </div>
             )}
           </div>
         </div>
@@ -929,13 +932,43 @@ export const CalendarPage: React.FC = () => {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-2.5">
       <PageHeader
         kicker="Unified Schedule"
-        title="Calendar"
-        subtitle="Planned tasks, habits, and events"
+        title={
+          view === 'day'
+            ? formatDisplayDate(anchorDate)
+            : view === 'week'
+              ? `Week of ${formatShortDate(weekStart)}`
+              : monthLabel
+        }
         actions={
           <>
+            <div className="inline-flex items-center chamfer-sm border border-[var(--border-strong)] bg-[var(--surface-elevated)]">
+              <button
+                type="button"
+                aria-label="Previous period"
+                onClick={() => shiftAnchor(-1)}
+                className="px-1.5 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer min-h-[34px] sm:min-h-[26px]"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setAnchorDate(toDateKey())}
+                className="px-2 text-[11px] font-mono uppercase tracking-[0.08em] text-[var(--ink-primary)] cursor-pointer min-h-[34px] sm:min-h-[26px]"
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                aria-label="Next period"
+                onClick={() => shiftAnchor(1)}
+                className="px-1.5 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer min-h-[34px] sm:min-h-[26px]"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
             <SegmentedTabs
               active={view}
               onChange={setView}
@@ -945,34 +978,17 @@ export const CalendarPage: React.FC = () => {
                 { id: 'month', label: 'Month' },
               ]}
             />
-            <Button onClick={() => { setEvDate(anchorDate); setEventModalOpen(true); }}>
-              <Plus className="w-4 h-4" />
-              Add Event
+            <Button size="sm" onClick={() => { setEvDate(anchorDate); setEventModalOpen(true); }}>
+              <Plus className="w-3.5 h-3.5" />
+              Event
             </Button>
           </>
         }
       />
 
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <h2 className="font-display text-xl font-semibold text-[var(--ink-primary)]">
-          {view === 'day' ? formatDisplayDate(anchorDate) : view === 'week' ? `Week of ${formatShortDate(weekStart)}` : monthLabel}
-        </h2>
-        <div className="flex items-center gap-1.5">
-          <Button size="sm" variant="secondary" onClick={() => shiftAnchor(-1)} aria-label="Previous period">
-            <ChevronLeft className="w-4 h-4" />
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => setAnchorDate(toDateKey())}>
-            Today
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => shiftAnchor(1)} aria-label="Next period">
-            <ChevronRight className="w-4 h-4" />
-          </Button>
-        </div>
-      </div>
-
       {view === 'month' && (
         <ChamferPanel chamfer="md" className="overflow-hidden">
-          <div className="grid grid-cols-7 border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)] font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.06em] sm:tracking-[0.1em] text-[var(--ink-muted)]">
+          <div className="grid grid-cols-7 border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)] font-mono text-[9.5px] sm:text-[10px] uppercase tracking-[0.06em] sm:tracking-[0.1em] text-[var(--ink-muted)]">
             {[
               ['M', 'Mon'],
               ['T', 'Tue'],
@@ -982,7 +998,7 @@ export const CalendarPage: React.FC = () => {
               ['S', 'Sat'],
               ['S', 'Sun'],
             ].map(([shortDay, fullDay]) => (
-              <div key={fullDay} className="px-0.5 sm:px-2 py-2 text-center">
+              <div key={fullDay} className="px-0.5 sm:px-2 py-1 text-center">
                 <span className="sm:hidden" aria-hidden="true">{shortDay}</span>
                 <span className="hidden sm:inline">{fullDay}</span>
                 <span className="sr-only sm:hidden">{fullDay}</span>
@@ -1001,12 +1017,12 @@ export const CalendarPage: React.FC = () => {
                     setAnchorDate(cell.dateKey);
                     setView('day');
                   }}
-                  className={`min-w-0 min-h-[60px] sm:min-h-[78px] p-1 sm:p-2 text-left flex flex-col justify-between transition-colors hover:bg-[var(--surface-subtle)] cursor-pointer overflow-hidden ${
+                  className={`min-w-0 min-h-[54px] sm:min-h-[64px] xl:min-h-[78px] p-1 sm:p-1.5 text-left flex flex-col justify-between transition-colors hover:bg-[var(--surface-subtle)] cursor-pointer overflow-hidden ${
                     !cell.inMonth ? 'opacity-40' : ''
                   } ${isToday ? 'bg-[var(--accent-soft)]/50' : ''}`}
                 >
                   <span
-                    className={`text-[11px] sm:text-xs font-mono tabular-nums inline-flex items-center justify-center w-6 h-6 chamfer-xs ${
+                    className={`text-[10.5px] sm:text-[11px] font-mono tabular-nums inline-flex items-center justify-center w-5 h-5 chamfer-xs ${
                       isToday ? 'bg-[var(--accent-primary)] text-[var(--accent-ink)] font-bold' : 'text-[var(--ink-primary)]'
                     }`}
                   >
@@ -1014,22 +1030,15 @@ export const CalendarPage: React.FC = () => {
                   </span>
                   <div className="space-y-0.5 w-full min-w-0">
                     {info.events.slice(0, 1).map((ev) => (
-                      <p key={ev.id} className="text-[10px] sm:text-[11px] truncate text-[var(--accent-strong)] dark:text-[var(--accent-primary)] font-medium">
+                      <p key={ev.id} className="text-[9.5px] sm:text-[10px] truncate text-[var(--accent-strong)] dark:text-[var(--accent-primary)] font-medium">
                         <span className="hidden sm:inline">{ev.startTime} </span>{ev.title}
                       </p>
                     ))}
-                    {info.tasks.length > 0 && (
-                      <p className="text-[10px] font-mono tabular-nums text-[var(--ink-muted)] truncate">
-                        {info.tasks.filter((t) => t.completed).length}/{info.tasks.length}
-                        <span className="hidden sm:inline"> tasks</span>
-                        <span className="sm:hidden">t</span>
-                      </p>
-                    )}
-                    {info.habitsScheduled > 0 && (
-                      <p className="text-[10px] font-mono tabular-nums text-[var(--ink-muted)] truncate">
-                        {info.habitsDone}/{info.habitsScheduled}
-                        <span className="hidden sm:inline"> habits</span>
-                        <span className="sm:hidden">h</span>
+                    {(info.tasks.length > 0 || info.habitsScheduled > 0) && (
+                      <p className="text-[9.5px] font-mono tabular-nums text-[var(--ink-muted)] truncate">
+                        {info.tasks.length > 0 ? `${info.tasks.filter((t) => t.completed).length}/${info.tasks.length}t` : ''}
+                        {info.tasks.length > 0 && info.habitsScheduled > 0 ? ' · ' : ''}
+                        {info.habitsScheduled > 0 ? `${info.habitsDone}/${info.habitsScheduled}h` : ''}
                       </p>
                     )}
                   </div>
@@ -1041,7 +1050,7 @@ export const CalendarPage: React.FC = () => {
       )}
 
       {view === 'week' && (
-        <div className="grid md:grid-cols-7 gap-3">
+        <div className="grid md:grid-cols-7 gap-2">
           {weekDays.map((day) => {
             const info = getItemsForDate(day);
             const isToday = day === toDateKey();
@@ -1050,7 +1059,7 @@ export const CalendarPage: React.FC = () => {
                 key={day}
                 chamfer="sm"
                 accentTop={isToday}
-                className={`p-3.5 space-y-3 ${isToday ? 'border-[var(--accent-primary)]' : ''}`}
+                className={`p-2.5 space-y-2 ${isToday ? 'border-[var(--accent-primary)]' : ''}`}
               >
                 <button
                   type="button"
@@ -1061,19 +1070,19 @@ export const CalendarPage: React.FC = () => {
                   className="text-left w-full cursor-pointer"
                 >
                   <p className="font-display text-xs font-semibold text-[var(--ink-primary)]">{formatShortDate(day)}</p>
-                  <p className="text-[11px] font-mono text-[var(--ink-muted)]">
+                  <p className="text-[10px] font-mono text-[var(--ink-muted)]">
                     {info.habitsDone}/{info.habitsScheduled} habits
                   </p>
                 </button>
-                <div className="space-y-1.5">
+                <div className="space-y-1">
                   {info.events.map((ev) => (
-                    <div key={ev.id} className="text-xs p-2 chamfer-xs bg-[var(--accent-soft)] border border-[var(--accent-primary)]/30 text-[var(--ink-primary)]">
-                      <span className="font-mono text-[10px] block text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">{ev.startTime}</span>
+                    <div key={ev.id} className="text-[11px] p-1.5 chamfer-xs bg-[var(--accent-soft)] border border-[var(--accent-primary)]/30 text-[var(--ink-primary)]">
+                      <span className="font-mono text-[9.5px] block text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">{ev.startTime}</span>
                       <span className="font-medium line-clamp-2">{ev.title}</span>
                     </div>
                   ))}
                   {info.tasks.map((t) => (
-                    <div key={t.id} className="text-xs text-[var(--ink-secondary)] truncate">
+                    <div key={t.id} className="text-[11px] text-[var(--ink-secondary)] truncate">
                       {t.completed ? '✓ ' : '○ '}
                       {t.title}
                     </div>
@@ -1088,13 +1097,14 @@ export const CalendarPage: React.FC = () => {
       {view === 'day' && (() => {
         const info = getItemsForDate(anchorDate);
         return (
-          <div className="grid lg:grid-cols-2 gap-6">
-            <ChamferPanel chamfer="md" className="p-6 space-y-4">
+          <div className="grid lg:grid-cols-2 gap-3">
+            <ChamferPanel chamfer="md" className="p-3.5 space-y-2.5">
               <SectionHeader title="Scheduled Events" subtitle={`${info.events.length} events`} />
               {info.events.length === 0 ? (
                 <EmptyState
+                  compact
                   title="No events on this day"
-                  description="Add time-blocked commitments or review checkpoints."
+                  description="Add time-blocked commitments or checkpoints."
                   action={
                     <Button size="sm" onClick={() => { setEvDate(anchorDate); setEventModalOpen(true); }}>
                       Add Event
@@ -1104,21 +1114,21 @@ export const CalendarPage: React.FC = () => {
               ) : (
                 <ul className="divide-y divide-[var(--border-subtle)]">
                   {info.events.map((ev) => (
-                    <li key={ev.id} className="py-3 flex items-start justify-between gap-3">
+                    <li key={ev.id} className="py-2 flex items-start justify-between gap-2.5">
                       <div>
-                        <p className="text-sm font-semibold text-[var(--ink-primary)]">{ev.title}</p>
-                        <p className="text-xs font-mono text-[var(--ink-muted)]">
+                        <p className="text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">{ev.title}</p>
+                        <p className="text-[11px] font-mono text-[var(--ink-muted)]">
                           {ev.startTime} – {ev.endTime} · {ev.category}
                         </p>
-                        {ev.notes && <p className="text-xs text-[var(--ink-secondary)] mt-1">{ev.notes}</p>}
+                        {ev.notes && <p className="text-xs text-[var(--ink-secondary)] mt-0.5">{ev.notes}</p>}
                       </div>
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteEvent(ev)}
                         aria-label={`Delete event ${ev.title}`}
-                        className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                        className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </li>
                   ))}
@@ -1126,21 +1136,21 @@ export const CalendarPage: React.FC = () => {
               )}
             </ChamferPanel>
 
-            <ChamferPanel chamfer="md" className="p-6 space-y-4">
+            <ChamferPanel chamfer="md" className="p-3.5 space-y-2.5">
               <SectionHeader
                 title="Tasks & Habits"
                 subtitle={`${info.tasks.length} tasks · ${info.habitsDone}/${info.habitsScheduled} habits done`}
               />
               {info.tasks.length === 0 ? (
-                <p className="text-sm text-[var(--ink-muted)]">No tasks scheduled for {formatShortDate(anchorDate)}.</p>
+                <p className="text-xs text-[var(--ink-muted)]">No tasks scheduled for {formatShortDate(anchorDate)}.</p>
               ) : (
-                <ul className="space-y-2">
+                <ul className="space-y-1">
                   {info.tasks.map((t) => (
-                    <li key={t.id} className="text-sm flex items-center justify-between py-2 border-b border-[var(--border-subtle)]">
+                    <li key={t.id} className="text-xs flex items-center justify-between py-1.5 border-b border-[var(--border-subtle)] last:border-0">
                       <span className={t.completed ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'}>
                         {t.title}
                       </span>
-                      <span className="text-xs font-mono text-[var(--ink-muted)]">{t.block} · {t.estimatedMinutes}m</span>
+                      <span className="text-[10.5px] font-mono text-[var(--ink-muted)]">{t.block} · {t.estimatedMinutes}m</span>
                     </li>
                   ))}
                 </ul>

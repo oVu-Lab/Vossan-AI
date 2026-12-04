@@ -117,21 +117,21 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
   // Binary habits: crisp 1-tap toggle
   if (kind === 'binary') {
     return (
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5">
         <button
           type="button"
           disabled={disabled}
           onClick={handleCompleteOrUndo}
           aria-pressed={completed}
           aria-label={`${completed ? 'Undo completion for' : 'Mark complete'} ${habit.name}`}
-          className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 chamfer-xs text-xs font-semibold transition-all cursor-pointer active:scale-95 disabled:opacity-50 ${
+          className={`inline-flex items-center gap-1 min-h-[34px] sm:min-h-[26px] px-2.5 py-0.5 chamfer-xs text-[11px] font-semibold transition-all cursor-pointer active:scale-95 disabled:opacity-50 ${
             completed
               ? 'text-[#020810] border border-transparent'
               : 'border border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-primary)] hover:border-[var(--accent-primary)]'
           }`}
           style={completed ? { backgroundColor: habit.color } : undefined}
         >
-          <Check className="w-3.5 h-3.5" />
+          <Check className="w-3 h-3" />
           <span>{completed ? 'Completed' : 'Mark Done'}</span>
         </button>
       </div>
@@ -142,15 +142,15 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
   if (variant === 'compact') {
     const primaryStep = quickIncrements[Math.min(1, quickIncrements.length - 1)] ?? quickIncrements[0];
     return (
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center gap-1">
           {!completed && primaryStep !== undefined && (
             <button
               type="button"
               disabled={disabled}
               onClick={() => handleQuickAdd(primaryStep)}
               aria-label={`Add ${formatHabitNumber(primaryStep)} ${habit.unit} to ${habit.name}`}
-              className="min-h-[32px] px-2.5 py-1 chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-elevated)] text-xs font-mono tabular-nums text-[var(--ink-primary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] transition-colors cursor-pointer"
+              className="min-h-[30px] sm:min-h-[24px] px-2 py-0.5 chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-elevated)] text-[11px] font-mono tabular-nums text-[var(--ink-primary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] transition-colors cursor-pointer"
             >
               +{formatHabitNumber(primaryStep)}
             </button>
@@ -162,7 +162,7 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
             onClick={() => (entryOpen ? setEntryOpen(false) : openDirectEntry('set'))}
             aria-expanded={entryOpen}
             aria-label={`Enter exact progress for ${habit.name}`}
-            className={`min-h-[32px] px-2.5 py-1 chamfer-xs border text-xs font-medium transition-colors cursor-pointer ${
+            className={`min-h-[30px] sm:min-h-[24px] px-2 py-0.5 chamfer-xs border text-[11px] font-medium transition-colors cursor-pointer ${
               entryOpen
                 ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--ink-primary)]'
                 : 'border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -180,13 +180,13 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
                 ? `Undo completion for ${habit.name}`
                 : `Complete ${habit.name} (${formatHabitTargetShort(habit.targetValue, habit.unit)})`
             }
-            className={`inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 chamfer-xs text-xs font-semibold transition-all cursor-pointer active:scale-95 ${
+            className={`inline-flex items-center gap-1 min-h-[30px] sm:min-h-[24px] px-2 py-0.5 chamfer-xs text-[11px] font-semibold transition-all cursor-pointer active:scale-95 ${
               completed
                 ? 'bg-[var(--signal-emerald)]/15 border border-[var(--signal-emerald)]/50 text-[var(--signal-emerald)]'
                 : 'bg-[var(--accent-primary)] text-[var(--accent-ink)] hover:opacity-95'
             }`}
           >
-            {completed ? <RotateCcw className="w-3 h-3" /> : <Check className="w-3.5 h-3.5" />}
+            {completed ? <RotateCcw className="w-3 h-3" /> : <Check className="w-3 h-3" />}
             <span>{completed ? 'Undo' : `Done (${formatHabitNumber(habit.targetValue)})`}</span>
           </button>
         </div>
@@ -256,13 +256,13 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
   // Full variant (used on HabitsPage cards & HabitDetailPage)
   return (
     <div
-      className="space-y-2.5 pt-3 border-t border-[var(--border-subtle)]"
+      className="space-y-1.5 pt-2 border-t border-[var(--border-subtle)]"
       data-testid={`habit-progress-control-${habit.id}`}
     >
       {/* Progress Readout & Animated Bar */}
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2 min-w-0">
+      <div className="space-y-1">
+        <div className="flex items-center justify-between gap-2 text-[11px]">
+          <div className="flex items-center gap-1.5 min-w-0">
             <span className="font-mono font-semibold tabular-nums text-[var(--ink-primary)]">
               {formatHabitProgressLabel(currentValue, habit.targetValue, habit.unit)}
             </span>
@@ -271,7 +271,7 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
             )}
           </div>
           <span
-            className={`font-mono text-[11px] tabular-nums ${
+            className={`font-mono text-[10.5px] tabular-nums ${
               completed ? 'text-[var(--signal-emerald)] font-semibold' : 'text-[var(--ink-muted)]'
             }`}
           >
@@ -283,7 +283,7 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
           </span>
         </div>
 
-        <div className="h-2 w-full bg-[var(--surface-subtle)] border border-[var(--border-subtle)] overflow-hidden">
+        <div className="h-1.5 w-full bg-[var(--surface-subtle)] border border-[var(--border-subtle)] overflow-hidden">
           <motion.div
             className="h-full"
             style={{ backgroundColor: completed ? 'var(--signal-emerald)' : habit.color }}
@@ -298,8 +298,8 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
       </div>
 
       {/* Fast Input Row: Quick Increments + Direct Numeric Entry Toggle + Complete Shortcut */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <div className="flex flex-wrap items-center gap-1">
           {quickIncrements.map((step) => (
             <button
               key={step}
@@ -307,9 +307,9 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
               disabled={disabled}
               onClick={() => handleQuickAdd(step)}
               aria-label={`Add ${formatHabitNumber(step)} ${habit.unit} to ${habit.name}`}
-              className="inline-flex items-center gap-0.5 min-h-[34px] px-2.5 py-1 chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] text-xs font-mono tabular-nums text-[var(--ink-primary)] hover:border-[var(--accent-primary)] hover:bg-[var(--accent-soft)] transition-colors cursor-pointer active:scale-95 disabled:opacity-50"
+              className="inline-flex items-center gap-0.5 min-h-[30px] sm:min-h-[24px] px-2 py-0.5 chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[11px] font-mono tabular-nums text-[var(--ink-primary)] hover:border-[var(--accent-primary)] hover:bg-[var(--accent-soft)] transition-colors cursor-pointer active:scale-95 disabled:opacity-50"
             >
-              <Plus className="w-3 h-3 text-[var(--accent-primary)]" />
+              <Plus className="w-2.5 h-2.5 text-[var(--accent-primary)]" />
               {formatHabitNumber(step)}
             </button>
           ))}
@@ -320,14 +320,14 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
             onClick={() => (entryOpen ? setEntryOpen(false) : openDirectEntry('set'))}
             aria-expanded={entryOpen}
             aria-label={`Enter exact ${habit.unit} for ${habit.name}`}
-            className={`inline-flex items-center gap-1.5 min-h-[34px] px-2.5 py-1 chamfer-xs border text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 ${
+            className={`inline-flex items-center gap-1 min-h-[30px] sm:min-h-[24px] px-2 py-0.5 chamfer-xs border text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 ${
               entryOpen
                 ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--ink-primary)]'
                 : 'border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)]'
             }`}
           >
-            <Edit3 className="w-3.5 h-3.5" />
-            <span>{currentValue > 0 ? 'Set / Edit' : 'Log Amount'}</span>
+            <Edit3 className="w-3 h-3" />
+            <span>{currentValue > 0 ? 'Edit' : 'Log'}</span>
           </button>
         </div>
 
@@ -341,7 +341,7 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
               ? `Reset today's progress for ${habit.name}`
               : `Complete target ${formatHabitTargetShort(habit.targetValue, habit.unit)} for ${habit.name}`
           }
-          className={`inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 chamfer-xs text-xs font-semibold transition-all cursor-pointer active:scale-95 disabled:opacity-50 ${
+          className={`inline-flex items-center gap-1 min-h-[30px] sm:min-h-[24px] px-2.5 py-0.5 chamfer-xs text-[11px] font-semibold transition-all cursor-pointer active:scale-95 disabled:opacity-50 ${
             completed
               ? 'border border-[var(--signal-emerald)]/50 bg-[var(--signal-emerald)]/12 text-[var(--signal-emerald)] hover:bg-[var(--signal-emerald)]/20'
               : 'bg-[var(--accent-primary)] text-[var(--accent-ink)] hover:opacity-95'
@@ -349,12 +349,12 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
         >
           {completed ? (
             <>
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Completed · Undo</span>
+              <RotateCcw className="w-3 h-3" />
+              <span>Done · Undo</span>
             </>
           ) : (
             <>
-              <Check className="w-3.5 h-3.5" />
+              <Check className="w-3 h-3" />
               <span>Complete ({formatHabitTargetShort(habit.targetValue, habit.unit)})</span>
             </>
           )}

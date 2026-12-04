@@ -86,33 +86,33 @@ export const WelcomePage: React.FC = () => {
     <div className="relative min-h-screen bg-[var(--surface-canvas)] text-[var(--ink-primary)] flex flex-col overflow-x-clip">
       <AmbientCommandBackdrop />
 
-      <header className="relative z-10 h-16 px-6 lg:px-12 flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)]/90 backdrop-blur-md">
-        <div className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
-          <MeridianMark className="w-7 h-7" />
-          <span className="font-display text-base font-bold tracking-[0.14em] uppercase">{APP_CONFIG.name}</span>
+      <header className="relative z-10 h-11 px-4 lg:px-8 flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)]">
+        <div className="flex items-center gap-2 whitespace-nowrap shrink-0">
+          <MeridianMark className="w-6 h-6" />
+          <span className="font-display text-sm font-bold tracking-[0.14em] uppercase">{APP_CONFIG.name}</span>
         </div>
-        <nav aria-label="Welcome page links" className="flex items-center gap-3">
+        <nav aria-label="Welcome page links" className="flex items-center gap-2 sm:gap-3">
           <Link
             to="/about"
-            className="inline-flex min-h-[44px] items-center text-sm text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors whitespace-nowrap"
+            className="inline-flex min-h-[44px] sm:min-h-[28px] items-center text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors whitespace-nowrap"
           >
             About
           </Link>
           <Link
             to="/pricing"
-            className="inline-flex min-h-[44px] items-center text-sm text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors whitespace-nowrap"
+            className="inline-flex min-h-[44px] sm:min-h-[28px] items-center text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors whitespace-nowrap"
           >
             Pricing
           </Link>
           <Link
             to="/contact"
-            className="hidden sm:inline-flex sm:min-h-[44px] sm:items-center text-sm text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors whitespace-nowrap"
+            className="hidden sm:inline-flex sm:min-h-[28px] sm:items-center text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors whitespace-nowrap"
           >
             Contact
           </Link>
           <Link
             to="/legal"
-            className="inline-flex min-h-[44px] items-center text-sm text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors whitespace-nowrap"
+            className="inline-flex min-h-[44px] sm:min-h-[28px] items-center text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors whitespace-nowrap"
           >
             Policies
           </Link>
@@ -122,30 +122,30 @@ export const WelcomePage: React.FC = () => {
         </nav>
       </header>
 
-      <main className="relative z-10 flex-1 max-w-6xl mx-auto w-full px-6 py-8 lg:py-12 grid lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-        <div className="lg:col-span-7 space-y-6">
+      <main className="relative z-10 flex-1 max-w-6xl mx-auto w-full px-4 lg:px-8 py-4 lg:py-6 grid lg:grid-cols-12 gap-5 lg:gap-6 items-center">
+        <div className="lg:col-span-7 space-y-3.5">
           <div className="flex items-center gap-2">
-            <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
               Independent AI Interface · Local-First Productivity Workspace
             </p>
           </div>
-          <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-tight leading-[1.12] text-[var(--ink-primary)]">
+          <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight leading-[1.1] text-[var(--ink-primary)]">
             Organize your daily work and AI critique in one local workspace.
           </h1>
-          <p className="text-base leading-relaxed text-[var(--ink-secondary)] max-w-xl">
+          <p className="text-xs sm:text-sm leading-relaxed text-[var(--ink-secondary)] max-w-xl">
             {APP_CONFIG.name} is an independent AI-powered interface and productivity tool for habits, daily planning,
             goals, focus sessions, and structured reflection. Your workspace stays local on your device by default, and
             optional AI features use your own provider credentials or supported server configurations — Vossan is not an
             AI model provider and is not affiliated with Google or Gemini.
           </p>
-          <div className="pt-1 max-w-xl chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-4 py-3 text-xs text-[var(--ink-secondary)] leading-relaxed">
+          <div className="max-w-xl chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 py-2 text-[11px] text-[var(--ink-secondary)] leading-snug">
             No country or age declaration is required to use Vossan locally. Individual AI providers apply their own
             eligibility rules only when you choose to connect or use them.
           </div>
 
           {!termsEvaluation.requiresAcceptance ? (
-            <div className="chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-4 py-3 text-xs text-[var(--ink-secondary)] flex items-center gap-2.5 max-w-xl">
-              <CheckCircle2 className="w-4 h-4 text-[var(--signal-emerald)] shrink-0" />
+            <div className="chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 py-2 text-xs text-[var(--ink-secondary)] flex items-center gap-2 max-w-xl">
+              <CheckCircle2 className="w-3.5 h-3.5 text-[var(--signal-emerald)] shrink-0" />
               <span>
                 Terms of Service (v{termsEvaluation.currentPolicyVersion}) accepted.{' '}
                 <Link to="/legal/terms" className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">
@@ -158,7 +158,7 @@ export const WelcomePage: React.FC = () => {
               </span>
             </div>
           ) : (
-            <label className="chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-4 flex items-start gap-3 cursor-pointer max-w-xl min-h-[44px]">
+            <label className="chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 py-2.5 flex items-start gap-2.5 cursor-pointer max-w-xl min-h-[44px]">
               <input
                 type="checkbox"
                 data-testid="welcome-terms-checkbox"
@@ -167,18 +167,18 @@ export const WelcomePage: React.FC = () => {
                 onChange={(e) => setTermsChecked(e.target.checked)}
                 className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent-primary)] cursor-pointer"
               />
-              <span className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
+              <span className="text-xs text-[var(--ink-secondary)] leading-snug">
                 I have read and accept the{' '}
                 <Link
                   to="/legal/terms"
-                  className="inline-flex min-h-[44px] items-center font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                  className="inline-flex min-h-[44px] sm:min-h-0 items-center font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
                 >
                   Terms of Service (v{termsPolicy?.version ?? termsEvaluation.currentPolicyVersion})
                 </Link>{' '}
                 and acknowledge the{' '}
                 <Link
                   to="/legal/privacy"
-                  className="inline-flex min-h-[44px] items-center font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                  className="inline-flex min-h-[44px] sm:min-h-0 items-center font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
                 >
                   Privacy Policy
                 </Link>
@@ -187,20 +187,20 @@ export const WelcomePage: React.FC = () => {
             </label>
           )}
 
-          <div className="flex flex-wrap items-center gap-3 pt-2">
+          <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
             <Button
-              size="lg"
+              size="md"
               onClick={() => void handleStartCalibration()}
               disabled={!canProceed}
               data-testid="welcome-start-calibration"
             >
-              <Sparkles className="w-4 h-4" />
+              <Sparkles className="w-3.5 h-3.5" />
               {hasInProgressCalibration ? 'Resume Personal Calibration' : 'Start Personal Calibration'}
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-3.5 h-3.5" />
             </Button>
             <Button
               variant="secondary"
-              size="lg"
+              size="md"
               onClick={() => void handleSkipToDashboard()}
               disabled={!canProceed}
               data-testid="welcome-skip-dashboard"
@@ -208,28 +208,28 @@ export const WelcomePage: React.FC = () => {
               {data?.profile.onboardingCompleted ? 'Return to Dashboard' : 'Enter Dashboard Directly'}
             </Button>
           </div>
-          <div className="pt-6 border-t border-[var(--border-subtle)] grid sm:grid-cols-3 gap-5 text-sm">
+          <div className="pt-3.5 border-t border-[var(--border-subtle)] grid sm:grid-cols-3 gap-3.5 text-xs">
             <div>
-              <p className="font-display text-xs font-semibold tracking-wider uppercase text-[var(--ink-primary)]">
+              <p className="font-display text-[11px] font-semibold tracking-wider uppercase text-[var(--ink-primary)]">
                 AI Personal Setup
               </p>
-              <p className="text-xs text-[var(--ink-secondary)] mt-1.5 leading-relaxed">
+              <p className="text-[11px] text-[var(--ink-secondary)] mt-1 leading-snug">
                 A short guided conversation turns your goals, habits, and routine into a tailored workspace.
               </p>
             </div>
             <div>
-              <p className="font-display text-xs font-semibold tracking-wider uppercase text-[var(--ink-primary)]">
+              <p className="font-display text-[11px] font-semibold tracking-wider uppercase text-[var(--ink-primary)]">
                 Local-First Privacy
               </p>
-              <p className="text-xs text-[var(--ink-secondary)] mt-1.5 leading-relaxed">
+              <p className="text-[11px] text-[var(--ink-secondary)] mt-1 leading-snug">
                 IndexedDB storage on your device with full JSON export and deletion controls.
               </p>
             </div>
             <div>
-              <p className="font-display text-xs font-semibold tracking-wider uppercase text-[var(--ink-primary)]">
+              <p className="font-display text-[11px] font-semibold tracking-wider uppercase text-[var(--ink-primary)]">
                 Your Own AI Key
               </p>
-              <p className="text-xs text-[var(--ink-secondary)] mt-1.5 leading-relaxed">
+              <p className="text-[11px] text-[var(--ink-secondary)] mt-1 leading-snug">
                 Store your Google Gemini or Custom Provider key locally on this device—sent directly to your provider, never uploaded to Vossan AI servers.
               </p>
             </div>
@@ -238,8 +238,8 @@ export const WelcomePage: React.FC = () => {
 
         {/* Vossan AI Hex-Core Alignment Schematic */}
         <div className="lg:col-span-5">
-          <ChamferPanel chamfer="lg" brackets accentTop className="p-6 sm:p-8">
-            <svg viewBox="0 0 320 320" className="w-full h-auto" aria-label="Vossan AI daily alignment schematic">
+          <ChamferPanel chamfer="lg" brackets accentTop className="p-4 sm:p-5">
+            <svg viewBox="0 0 320 320" className="w-full max-w-[240px] lg:max-w-[270px] mx-auto h-auto" aria-label="Vossan AI daily alignment schematic">
               <defs>
                 <linearGradient id="meridianCoreArc" x1="0%" y1="0%" x2="100%" y2="100%">
                   <stop offset="0%" stopColor="var(--accent-primary)" />
@@ -328,7 +328,7 @@ export const WelcomePage: React.FC = () => {
         </div>
       </main>
 
-      <div className="relative z-10 max-w-6xl mx-auto w-full px-6">
+      <div className="relative z-10 max-w-6xl mx-auto w-full px-4 lg:px-8">
         <LegalFooter />
       </div>
     </div>
@@ -1108,46 +1108,46 @@ export const OnboardingPage: React.FC = () => {
     session.stage === 'connect_ai' || session.stage === 'conversation' || session.stage === 'review';
 
   return (
-    <div className="relative min-h-screen bg-[var(--surface-canvas)] text-[var(--ink-primary)] flex flex-col items-center justify-center gap-6 p-4 sm:p-6 overflow-x-clip">
+    <div className="relative min-h-screen bg-[var(--surface-canvas)] text-[var(--ink-primary)] flex flex-col items-center justify-center gap-3 p-3 sm:p-4 overflow-x-clip">
       <AmbientCommandBackdrop />
 
       <ChamferPanel
         chamfer="lg"
         brackets
         accentTop
-        className={`relative z-10 w-full transition-all duration-300 p-5 sm:p-8 ${
-          isWideStage ? 'max-w-3xl' : 'max-w-xl'
+        className={`relative z-10 w-full transition-all duration-300 p-4 sm:p-5 ${
+          isWideStage ? 'max-w-4xl' : 'max-w-2xl'
         }`}
       >
         {/* Top Calibration Stage Progress Bar */}
-        <div className="space-y-3 pb-5 border-b border-[var(--border-subtle)]">
+        <div className="space-y-2 pb-3.5 border-b border-[var(--border-subtle)]">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <MeridianMark className="w-6 h-6" />
-              <span className="font-display text-sm font-bold tracking-[0.12em] uppercase">
+            <div className="flex items-center gap-2">
+              <MeridianMark className="w-5 h-5" />
+              <span className="font-display text-xs sm:text-sm font-bold tracking-[0.12em] uppercase">
                 {APP_CONFIG.name} Calibration
               </span>
             </div>
-            <span className="text-xs font-mono tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+            <span className="text-[11px] font-mono tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
               {stageMeta.label}
             </span>
           </div>
           <SegmentedGauge
             percent={Math.round((stageMeta.number / 3) * 100)}
             segments={3}
-            height={6}
+            height={5}
             label={stageMeta.label}
           />
         </div>
 
         {/* STAGE A: PERSONAL INTRODUCTION */}
         {session.stage === 'intro' && (
-          <div className="py-6 space-y-6">
-            <div className="space-y-1.5">
-              <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight">
+          <div className="py-3.5 space-y-3.5">
+            <div className="space-y-1">
+              <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight">
                 Let&apos;s set up your personal coach
               </h1>
-              <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
+              <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-snug">
                 Start with two essentials—your Vossan AI Coach will learn everything else through a short guided conversation.
               </p>
             </div>
@@ -1159,11 +1159,11 @@ export const OnboardingPage: React.FC = () => {
               onChange={(e) => setNameInput(e.target.value)}
             />
 
-            <div className="space-y-2.5">
-              <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+            <div className="space-y-2">
+              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
                 Preferred coaching voice
               </p>
-              <div className="space-y-2.5">
+              <div className="grid sm:grid-cols-3 gap-2">
                 {(
                   [
                     {
@@ -1190,32 +1190,32 @@ export const OnboardingPage: React.FC = () => {
                       playInterfaceSound('toggle');
                       setToneInput(opt.id);
                     }}
-                    className={`w-full text-left p-3.5 chamfer-sm border transition-colors cursor-pointer ${
+                    className={`w-full text-left p-2.5 chamfer-sm border transition-colors cursor-pointer ${
                       toneInput === opt.id
                         ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
                         : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] hover:border-[var(--border-strong)]'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-display text-sm font-semibold text-[var(--ink-primary)]">{opt.title}</p>
+                    <div className="flex items-center justify-between gap-1.5">
+                      <p className="font-display text-xs font-semibold text-[var(--ink-primary)]">{opt.title}</p>
                       {toneInput === opt.id && (
-                        <CheckCircle2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
                       )}
                     </div>
-                    <p className="text-xs text-[var(--ink-secondary)] mt-1 leading-relaxed">{opt.desc}</p>
+                    <p className="text-[11px] text-[var(--ink-secondary)] mt-1 leading-snug">{opt.desc}</p>
                   </button>
                 ))}
               </div>
             </div>
 
-            <div className="flex justify-between pt-3">
-              <Button variant="ghost" onClick={() => navigate('/welcome')}>
-                <ArrowLeft className="w-4 h-4" />
+            <div className="flex justify-between pt-2">
+              <Button variant="ghost" size="sm" onClick={() => navigate('/welcome')}>
+                <ArrowLeft className="w-3.5 h-3.5" />
                 Back
               </Button>
-              <Button onClick={handleContinueFromIntro}>
+              <Button size="sm" onClick={handleContinueFromIntro}>
                 Next: Connect Your AI
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-3.5 h-3.5" />
               </Button>
             </div>
           </div>
@@ -1223,16 +1223,18 @@ export const OnboardingPage: React.FC = () => {
 
         {/* STAGE B: CONNECT YOUR AI (API KEY SETUP) */}
         {session.stage === 'connect_ai' && (
-          <div className="py-5 space-y-4">
-            <div className="space-y-1">
-              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                API Key Setup · Required Once Before Calibration
-              </p>
-              <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight">
-                Connect Google Gemini
-              </h1>
-              <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
-                Vossan AI stores your Gemini API key locally and sends requests directly to Google Gemini.
+          <div className="py-3 space-y-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                  API Key Setup · Required Once Before Calibration
+                </p>
+                <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight">
+                  Connect Google Gemini
+                </h1>
+              </div>
+              <p className="text-xs text-[var(--ink-secondary)]">
+                Stored locally; requests go directly to Google Gemini.
               </p>
             </div>
 
@@ -1242,7 +1244,7 @@ export const OnboardingPage: React.FC = () => {
               onContinue={handleContinueFromConnectAI}
             />
 
-            <div className="flex items-center justify-between gap-3 pt-2">
+            <div className="flex items-center justify-between gap-3 pt-1">
               <Button
                 variant="ghost"
                 size="sm"
@@ -1254,7 +1256,7 @@ export const OnboardingPage: React.FC = () => {
                   setSession(back);
                 }}
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft className="w-3.5 h-3.5" />
                 Back to Introduction
               </Button>
               <span className="text-[11px] font-mono text-[var(--ink-muted)]">
@@ -1266,7 +1268,7 @@ export const OnboardingPage: React.FC = () => {
 
         {/* STAGE C (1): INTERACTIVE AI PERSONAL CALIBRATION CONVERSATION */}
         {session.stage === 'conversation' && (
-          <div className="pt-5">
+          <div className="pt-3">
             <CalibrationConversationView
               session={session}
               streamingText={streamingText}
@@ -1293,7 +1295,7 @@ export const OnboardingPage: React.FC = () => {
 
         {/* STAGE C (2): FINAL REVIEW SCREEN */}
         {session.stage === 'review' && reviewPlan && (
-          <div className="pt-5">
+          <div className="pt-3">
             <CalibrationReviewView
               plan={reviewPlan}
               missingCoreTopics={evaluateCalibrationSufficiency(session).missingCoreTopics}
@@ -1330,7 +1332,7 @@ export const OnboardingPage: React.FC = () => {
         )}
       </ChamferPanel>
 
-      <div className={`relative z-10 w-full ${isWideStage ? 'max-w-3xl' : 'max-w-xl'}`}>
+      <div className={`relative z-10 w-full ${isWideStage ? 'max-w-4xl' : 'max-w-2xl'}`}>
         <LegalFooter />
       </div>
 
@@ -1352,38 +1354,40 @@ export const OnboardingPage: React.FC = () => {
 /* -------------------------------------------------------------------------- */
 export const AISetupPage: React.FC = () => {
   return (
-    <div className="space-y-5 max-w-3xl">
+    <div className="space-y-3">
       <PageHeader
         kicker="AI Configuration"
         title="AI Setup"
-        subtitle="Connect your AI provider. Requests go directly from your browser to Google Gemini or a custom HTTPS provider."
+        subtitle="Connect Google Gemini or a custom HTTPS provider directly from your browser."
       />
 
-      <ChamferPanel chamfer="lg" accentTop className="p-6 space-y-6">
-        <SectionHeader
-          title="AI Provider"
-          subtitle="Choose Google Gemini (recommended) or connect an OpenAI-compatible HTTPS endpoint."
-        />
-        <AIProviderConnectPanel mode="settings" />
-      </ChamferPanel>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        <ChamferPanel chamfer="lg" accentTop className="lg:col-span-8 p-3.5 sm:p-4 space-y-3">
+          <SectionHeader
+            title="AI Provider"
+            subtitle="Choose Google Gemini (recommended) or an OpenAI-compatible HTTPS endpoint."
+          />
+          <AIProviderConnectPanel mode="settings" />
+        </ChamferPanel>
 
-      <ChamferPanel chamfer="md" className="p-6 space-y-3">
-        <div className="flex items-center gap-2 text-[var(--accent-primary)]">
-          <ShieldCheck className="w-4 h-4 shrink-0" />
-          <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
-            Privacy &amp; Credential Handling
-          </h2>
-        </div>
-        <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-          Free local-first API keys are stored locally in this browser on your device and sent directly to your chosen
-          provider — never uploaded to Vossan AI servers or included in JSON data exports. Browser-local storage is
-          accessible to this browser environment and is not equivalent to a hardware enclave or server-side secret vault.
-        </p>
-        <div className="flex items-center gap-2 text-xs text-[var(--ink-muted)] pt-1">
-          <Cpu className="w-3.5 h-3.5 shrink-0" />
-          <span>Model selection, quota balancing, and fallback routing are managed automatically for Google Gemini.</span>
-        </div>
-      </ChamferPanel>
+        <ChamferPanel chamfer="md" className="lg:col-span-4 p-3.5 space-y-2.5">
+          <div className="flex items-center gap-2 text-[var(--accent-primary)]">
+            <ShieldCheck className="w-4 h-4 shrink-0" />
+            <h2 className="font-display text-xs font-semibold uppercase tracking-[0.06em] text-[var(--ink-primary)]">
+              Privacy &amp; Credential Handling
+            </h2>
+          </div>
+          <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+            Free local-first API keys are stored locally in this browser on your device and sent directly to your chosen
+            provider — never uploaded to Vossan AI servers or included in JSON data exports. Browser-local storage is
+            accessible to this browser environment and is not equivalent to a hardware enclave or server-side secret vault.
+          </p>
+          <div className="flex items-start gap-2 text-[11px] text-[var(--ink-muted)] pt-2 border-t border-[var(--border-subtle)] leading-snug">
+            <Cpu className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--accent-primary)]" />
+            <span>Model selection, quota balancing, and fallback routing are managed automatically for Google Gemini.</span>
+          </div>
+        </ChamferPanel>
+      </div>
     </div>
   );
 };

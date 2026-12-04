@@ -96,73 +96,73 @@ export const NutritionJournalPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <PageHeader
         kicker="Balanced Nourishment"
         title="Nutrition Journal"
-        subtitle="Build calm awareness around meal consistency, food variety, and how meals support steady energy — without restrictive targets or calorie pressure."
+        subtitle="Meal consistency, food variety, and steady energy — without restrictive calorie pressure."
         actions={
           <>
             <Button variant="secondary" size="sm" onClick={() => navigate('/nutrition/scanner')}>
-              <Camera className="w-4 h-4" />
+              <Camera className="w-3.5 h-3.5" />
               AI Food Scanner
             </Button>
             <Button size="sm" onClick={() => setModalOpen(true)}>
-              <Plus className="w-4 h-4" />
+              <Plus className="w-3.5 h-3.5" />
               Log Meal
             </Button>
           </>
         }
       />
 
-      <section className="grid sm:grid-cols-3 gap-3.5">
+      <section className="grid grid-cols-3 gap-2.5">
         <TelemetryMetric label="Meals Logged" value={meals.length} accentColor="var(--accent-primary)" />
         <TelemetryMetric
           label="Distinct Ingredients"
           value={summary.varietyCount}
-          detail="Educational variety observation"
+          detail="Variety observation"
           accentColor="var(--signal-emerald)"
         />
         <TelemetryMetric label="Days Recorded" value={summary.uniqueDays} accentColor="var(--signal-teal)" />
       </section>
 
-      <ChamferPanel chamfer="md" className="p-4 sm:p-5">
-        <SectionHeader title="Meal History" subtitle="Your recorded meals and personal energy notes" />
+      <ChamferPanel chamfer="md" className="p-3.5 space-y-2.5">
+        <SectionHeader title="Meal History" subtitle={`${meals.length} recorded meals`} />
         {meals.length === 0 ? (
           <EmptyState
-            icon={<Utensils className="w-8 h-8" />}
+            icon={<Utensils className="w-6 h-6" />}
             title="No meals recorded yet"
-            description="Record a meal manually or try the AI Food Scanner to identify approximate ingredients from a photo."
-            action={<Button onClick={() => setModalOpen(true)}>Record First Meal</Button>}
+            description="Record a meal manually or try the AI Food Scanner."
+            action={<Button size="sm" onClick={() => setModalOpen(true)}>Record First Meal</Button>}
           />
         ) : (
-          <ul className="grid md:grid-cols-2 gap-3">
+          <ul className="grid md:grid-cols-2 xl:grid-cols-3 gap-2.5">
             {meals.map((m) => (
-              <li key={m.id} className="p-3.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)] flex items-start justify-between gap-3">
-                <div className="space-y-1 min-w-0">
-                  <div className="flex flex-wrap items-baseline gap-2">
-                    <p className="text-sm font-semibold text-[var(--ink-primary)]">{m.name}</p>
-                    <span className="text-[11px] font-mono text-[var(--ink-muted)]">
+              <li key={m.id} className="p-2.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)] flex items-start justify-between gap-2">
+                <div className="space-y-0.5 min-w-0">
+                  <div className="flex flex-wrap items-baseline gap-1.5">
+                    <p className="text-xs sm:text-sm font-semibold text-[var(--ink-primary)] truncate">{m.name}</p>
+                    <span className="text-[10px] font-mono text-[var(--ink-muted)]">
                       {m.date} · {m.time} · {m.category}
-                      {m.aiAnalyzed ? ` · AI Estimate (${m.uncertaintyLevel ?? 'medium'})` : ''}
+                      {m.aiAnalyzed ? ` · AI (${m.uncertaintyLevel ?? 'medium'})` : ''}
                     </span>
                   </div>
-                  {m.description && <p className="text-xs text-[var(--ink-secondary)]">{m.description}</p>}
+                  {m.description && <p className="text-[11px] text-[var(--ink-secondary)] line-clamp-2">{m.description}</p>}
                   {m.ingredients.length > 0 && (
-                    <p className="text-xs text-[var(--ink-muted)]">Ingredients: {m.ingredients.join(', ')}</p>
+                    <p className="text-[11px] text-[var(--ink-muted)] truncate">Ingredients: {m.ingredients.join(', ')}</p>
                   )}
                   {m.nutritionSummary && (
-                    <p className="text-xs text-[var(--ink-secondary)]">{m.nutritionSummary}</p>
+                    <p className="text-[11px] text-[var(--ink-secondary)] line-clamp-2">{m.nutritionSummary}</p>
                   )}
-                  {m.notes && <p className="text-xs italic text-[var(--ink-muted)]">Note: {m.notes}</p>}
+                  {m.notes && <p className="text-[11px] italic text-[var(--ink-muted)] truncate">Note: {m.notes}</p>}
                 </div>
                 <button
                   type="button"
                   onClick={() => setConfirmDeleteMeal(m)}
                   aria-label={`Delete meal ${m.name}`}
-                  className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer shrink-0"
+                  className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer shrink-0"
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </li>
             ))}
@@ -339,37 +339,37 @@ export const FoodScannerPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-4">
-      <div>
-        <Link to="/nutrition" className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--accent-primary)] mb-2.5">
-          <ArrowLeft className="w-3.5 h-3.5" />
+    <div className="space-y-3">
+      <div className="space-y-1.5">
+        <Link to="/nutrition" className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--accent-primary)]">
+          <ArrowLeft className="w-3 h-3" />
           Back to Nutrition Journal
         </Link>
         <PageHeader
           kicker="Visual Food Awareness"
           title="AI Meal Photo Scanner"
-          subtitle="Upload a meal photo for approximate food identification and educational nutrition notes. Photographs cannot measure exact calories or portion weights — always review and edit before saving."
+          subtitle="Approximate food identification from photos — always review and edit before saving."
         />
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-4 items-start">
-        <ChamferPanel chamfer="md" className="p-6 space-y-4">
-          <SectionHeader title="1. Choose Photograph" subtitle="JPEG, PNG, or WebP up to 5 MB · Photo is not stored in local DB" />
-          <label className="flex flex-col items-center justify-center p-8 chamfer-sm border border-dashed border-[var(--border-strong)] bg-[var(--surface-canvas)] hover:border-[var(--accent-primary)] transition-colors cursor-pointer text-center">
-            <Upload className="w-7 h-7 text-[var(--ink-muted)] mb-2" />
-            <span className="text-sm font-medium text-[var(--ink-primary)]">Select a meal photo</span>
-            <span className="text-xs text-[var(--ink-muted)] mt-1">Sent to your selected AI provider only when you press Analyze</span>
+      <div className="grid lg:grid-cols-12 gap-3 items-start">
+        <ChamferPanel chamfer="md" className="lg:col-span-5 p-3.5 space-y-2.5">
+          <SectionHeader title="1. Choose Photograph" subtitle="JPEG/PNG/WebP · Max 5 MB · Not stored locally" />
+          <label className="flex flex-col items-center justify-center p-4 chamfer-sm border border-dashed border-[var(--border-strong)] bg-[var(--surface-canvas)] hover:border-[var(--accent-primary)] transition-colors cursor-pointer text-center">
+            <Upload className="w-5 h-5 text-[var(--ink-muted)] mb-1" />
+            <span className="text-xs font-medium text-[var(--ink-primary)]">Select a meal photo</span>
+            <span className="text-[11px] text-[var(--ink-muted)] mt-0.5">Sent to your AI provider only on Analyze</span>
             <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFileChange} className="sr-only" />
           </label>
 
           {previewUrl && (
-            <div className="space-y-3">
+            <div className="space-y-2">
               <img
                 src={previewUrl}
                 alt="Selected meal preview"
-                className="w-full max-h-64 object-cover image-frame-inset"
+                className="w-full max-h-48 object-cover image-frame-inset"
               />
-              <Button onClick={handleAnalyze} disabled={analyzing} className="w-full">
+              <Button size="sm" onClick={handleAnalyze} disabled={analyzing} className="w-full">
                 {analyzing ? 'Estimating Ingredients...' : 'Analyze Photograph'}
               </Button>
             </div>
@@ -378,36 +378,42 @@ export const FoodScannerPage: React.FC = () => {
           {error && <ErrorState message={error} onRetry={imagePayload ? handleAnalyze : undefined} />}
         </ChamferPanel>
 
-        <ChamferPanel chamfer="md" className="p-6 space-y-4">
+        <ChamferPanel chamfer="md" className="lg:col-span-7 p-3.5 space-y-2.5">
           <SectionHeader
             title="2. Review & Edit Estimate"
-            subtitle={hasResult ? `AI Uncertainty Level: ${uncertainty.toUpperCase()}` : 'Upload and analyze a photo, or enter details manually.'}
+            subtitle={hasResult ? `Uncertainty: ${uncertainty.toUpperCase()}` : 'Analyze a photo or enter details manually.'}
           />
           {corrections.length > 0 && (
-            <div className="p-3 chamfer-xs bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-xs text-[var(--ink-secondary)] space-y-1">
+            <div className="p-2.5 chamfer-xs bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[11px] text-[var(--ink-secondary)] space-y-0.5">
               <p className="font-semibold text-[var(--ink-primary)]">Suggested Checks:</p>
               {corrections.map((c, idx) => (
                 <p key={idx}>• {c}</p>
               ))}
             </div>
           )}
-          <form onSubmit={handleSaveToJournal} className="space-y-4">
-            <Input label="Meal name" value={mealName} onChange={(e) => setMealName(e.target.value)} required />
-            <Select
-              label="Meal category"
-              value={category}
-              onChange={(e) => setCategory(e.target.value as MealCategory)}
-              options={[
-                { value: 'breakfast', label: 'Breakfast' },
-                { value: 'lunch', label: 'Lunch' },
-                { value: 'dinner', label: 'Dinner' },
-                { value: 'snack', label: 'Snack' },
-              ]}
-            />
+          <form onSubmit={handleSaveToJournal} className="space-y-2.5">
+            <div className="grid sm:grid-cols-3 gap-2.5">
+              <div className="sm:col-span-2">
+                <Input label="Meal name" value={mealName} onChange={(e) => setMealName(e.target.value)} required />
+              </div>
+              <Select
+                label="Category"
+                value={category}
+                onChange={(e) => setCategory(e.target.value as MealCategory)}
+                options={[
+                  { value: 'breakfast', label: 'Breakfast' },
+                  { value: 'lunch', label: 'Lunch' },
+                  { value: 'dinner', label: 'Dinner' },
+                  { value: 'snack', label: 'Snack' },
+                ]}
+              />
+            </div>
             <Input label="Approximate ingredients" value={ingredientsText} onChange={(e) => setIngredientsText(e.target.value)} />
-            <TextArea label="General nutrition observation" rows={3} value={nutritionSummary} onChange={(e) => setNutritionSummary(e.target.value)} />
-            <TextArea label="Personal notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
-            <Button type="submit" disabled={!mealName.trim()}>
+            <div className="grid sm:grid-cols-2 gap-2.5">
+              <TextArea label="General nutrition observation" rows={2} value={nutritionSummary} onChange={(e) => setNutritionSummary(e.target.value)} />
+              <TextArea label="Personal notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+            </div>
+            <Button type="submit" size="sm" disabled={!mealName.trim()}>
               Save Reviewed Meal to Journal
             </Button>
           </form>

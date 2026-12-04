@@ -710,33 +710,33 @@ export const AICoachPage: React.FC = () => {
     : 0;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       <PageHeader
-        kicker="Personal Context Engine · Structured Actions"
+        kicker="Personal Context Engine"
         title="AI Personal Coach"
-        subtitle="Coaching grounded in your calibration and local Vossan AI records. Workspace changes are proposed clearly and only saved when you confirm."
+        subtitle="Grounded in your local records; proposed workspace changes always require confirmation."
         actions={
           <Button size="sm" onClick={startNewConversation}>
-            <MessageSquarePlus className="w-4 h-4" />
-            New Conversation
+            <MessageSquarePlus className="w-3.5 h-3.5" />
+            New Thread
           </Button>
         }
       />
 
-      <div className="grid lg:grid-cols-12 gap-3.5 lg:h-[440px] xl:h-[470px]">
+      <div className="grid lg:grid-cols-12 gap-2.5 lg:h-[calc(100dvh-210px)] lg:min-h-[430px] lg:max-h-[780px]">
         {/* Conversation Thread Rail */}
-        <ChamferPanel as="aside" chamfer="md" className="lg:col-span-3 p-3 flex flex-col max-h-[220px] lg:max-h-full lg:h-full">
-          <div className="flex items-center justify-between pb-3 mb-3 border-b border-[var(--border-subtle)]">
-            <p className="font-mono text-[11px] tracking-[0.12em] uppercase text-[var(--ink-muted)]">
+        <ChamferPanel as="aside" chamfer="md" className="lg:col-span-3 p-2.5 flex flex-col max-h-[180px] lg:max-h-full lg:h-full">
+          <div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--border-subtle)]">
+            <p className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--ink-muted)]">
               Threads ({data.conversations.length})
             </p>
-            <span className="font-mono text-[10px] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+            <span className="font-mono text-[9.5px] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
               {data.preferences.coachingTone}
             </span>
           </div>
           {data.conversations.length === 0 ? (
-            <p className="text-xs text-[var(--ink-muted)] py-4 leading-relaxed">
-              Start a conversation to save your coaching threads locally.
+            <p className="text-[11px] text-[var(--ink-muted)] py-2 leading-snug">
+              Start a conversation to save threads locally.
             </p>
           ) : (
             <ul className="space-y-1 overflow-y-auto overscroll-contain flex-1">
@@ -745,7 +745,7 @@ export const AICoachPage: React.FC = () => {
                 return (
                   <li
                     key={conv.id}
-                    className={`group chamfer-xs p-2 transition-colors border ${
+                    className={`group chamfer-xs px-2 py-1 transition-colors border ${
                       isActive
                         ? 'bg-[var(--accent-soft)] border-[var(--accent-primary)]/45'
                         : 'border-transparent hover:bg-[var(--surface-subtle)]'
@@ -763,20 +763,20 @@ export const AICoachPage: React.FC = () => {
                           value={renameDraft}
                           onChange={(e) => setRenameDraft(e.target.value)}
                           autoFocus
-                          className="w-full text-base sm:text-xs px-2 py-1 border border-[var(--accent-primary)] bg-[var(--surface-elevated)] text-[var(--ink-primary)]"
+                          className="w-full text-base sm:text-xs px-1.5 py-0.5 border border-[var(--accent-primary)] bg-[var(--surface-elevated)] text-[var(--ink-primary)]"
                         />
                         <button type="submit" aria-label="Save title" className="p-1 text-[var(--accent-primary)] cursor-pointer">
                           <Check className="w-3.5 h-3.5" />
                         </button>
                       </form>
                     ) : (
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center justify-between gap-1.5">
                         <button
                           type="button"
                           onClick={() => {
                             setActiveConvId(conv.id);
                           }}
-                          className="text-left text-xs font-medium text-[var(--ink-primary)] truncate flex-1 cursor-pointer py-1"
+                          className="text-left text-xs font-medium text-[var(--ink-primary)] truncate flex-1 cursor-pointer py-0.5"
                         >
                           {conv.title}
                         </button>
@@ -790,7 +790,7 @@ export const AICoachPage: React.FC = () => {
                             aria-label={`Rename ${conv.title}`}
                             className="p-1 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
                           >
-                            <Edit3 className="w-3.5 h-3.5" />
+                            <Edit3 className="w-3 h-3" />
                           </button>
                           <button
                             type="button"
@@ -798,7 +798,7 @@ export const AICoachPage: React.FC = () => {
                             aria-label={`Delete ${conv.title}`}
                             className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-3 h-3" />
                           </button>
                         </div>
                       </div>
@@ -811,26 +811,26 @@ export const AICoachPage: React.FC = () => {
         </ChamferPanel>
 
         {/* Main Communication Workspace */}
-        <ChamferPanel chamfer="md" brackets accentTop className="lg:col-span-9 flex flex-col min-h-[340px] sm:min-h-[400px] max-h-[65dvh] lg:h-full lg:max-h-full">
-          <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="font-mono text-[11px] tracking-[0.12em] uppercase text-[var(--ink-secondary)]">
-                Vossan AI Coach Channel
+        <ChamferPanel chamfer="md" brackets accentTop className="lg:col-span-9 flex flex-col min-h-[340px] sm:min-h-[380px] max-h-[65dvh] lg:h-full lg:max-h-full">
+          <div className="px-3 py-1.5 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--ink-secondary)]">
+                Coach Channel
               </span>
               {activeContextSummary && (
                 <button
                   type="button"
                   onClick={() => setContextLensOpen((o) => !o)}
                   aria-expanded={contextLensOpen}
-                  className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.1em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.08em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer"
                 >
-                  <Layers className="w-3.5 h-3.5" />
+                  <Layers className="w-3 h-3" />
                   Context Lens ({activeContextSummary.selectedCategories.length})
                   {contextLensOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
                 </button>
               )}
             </div>
-            <span className="font-mono text-[11px] text-[var(--ink-muted)]" data-testid="coach-routing-status">
+            <span className="font-mono text-[10px] text-[var(--ink-muted)]" data-testid="coach-routing-status">
               {isResponding && respondingConvId === activeConvId
                 ? `${getPhaseMeta(turnPhase).headline}...`
                 : formatRoutingBadge(lastRouting)}
@@ -847,47 +847,45 @@ export const AICoachPage: React.FC = () => {
                 transition={MOTION_TRANSITIONS.standard}
                 className="overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)]/45"
               >
-                <div className="px-5 py-3 grid sm:grid-cols-12 gap-3 items-start">
-                  <div className="sm:col-span-7 space-y-1.5">
-                    <p className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--ink-muted)]">
+                <div className="px-3.5 py-2 grid sm:grid-cols-12 gap-2.5 items-start">
+                  <div className="sm:col-span-8 space-y-1">
+                    <p className="font-mono text-[9.5px] tracking-[0.12em] uppercase text-[var(--ink-muted)]">
                       Selected Local Context
                       {activeContextSummary.calibrationReused
-                        ? ' · Personal Calibration Applied'
+                        ? ' · Calibration Applied'
                         : ''}
                     </p>
-                    <p className="text-xs text-[var(--ink-primary)] leading-relaxed">
+                    <p className="text-[11px] text-[var(--ink-primary)] leading-snug">
                       {activeContextSummary.selectedCategories
                         .map((c) => CATEGORY_LABELS[c] ?? c)
                         .join(' · ')}
                     </p>
                     {activeContextSummary.summarizedCategories.length > 0 && (
-                      <p className="text-[11px] text-[var(--ink-muted)]">
-                        Summarized to fit:{' '}
+                      <p className="text-[10.5px] text-[var(--ink-muted)]">
+                        Summarized:{' '}
                         {activeContextSummary.summarizedCategories
                           .map((c) => CATEGORY_LABELS[c] ?? c)
                           .join(', ')}
                       </p>
                     )}
                     {activeContextSummary.omittedCategories.length > 0 && (
-                      <p className="text-[11px] text-[var(--ink-muted)]">
-                        Omitted / Privacy-scoped:{' '}
+                      <p className="text-[10.5px] text-[var(--ink-muted)]">
+                        Privacy-scoped:{' '}
                         {activeContextSummary.omittedCategories
                           .map((c) => CATEGORY_LABELS[c] ?? c)
                           .join(', ')}
                       </p>
                     )}
                   </div>
-                  <div className="sm:col-span-5 space-y-1.5">
-                    <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)] tabular-nums">
+                  <div className="sm:col-span-4 space-y-1">
+                    <div className="flex items-center justify-between font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)] tabular-nums">
                       <span>Context Usage</span>
-                      <span className="text-[var(--ink-primary)]">
-                        {contextTokenPct}%
-                      </span>
+                      <span className="text-[var(--ink-primary)]">{contextTokenPct}%</span>
                     </div>
                     <SegmentedGauge
                       percent={contextTokenPct}
-                      segments={16}
-                      height={7}
+                      segments={14}
+                      height={5}
                       label="Personal context token budget usage"
                     />
                   </div>
@@ -896,20 +894,21 @@ export const AICoachPage: React.FC = () => {
             )}
           </AnimatePresence>
 
-          <div className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-5">
+          <div className="flex-1 overflow-y-auto overscroll-contain p-3.5 space-y-3">
             {activeMessages.length === 0 && !(isResponding && respondingConvId === activeConvId) ? (
-              <div className="py-6 space-y-6">
+              <div className="py-2 space-y-3">
                 <EmptyState
+                  compact
                   title="What would you like clarity on today?"
-                  description="Ask a normal coaching question or request changes to your goals, habits, planner, or focus settings. Proposed workspace updates always require your confirmation."
+                  description="Ask a coaching question or request updates to goals, habits, plans, or focus settings."
                 />
-                <div className="grid sm:grid-cols-2 gap-3">
+                <div className="grid sm:grid-cols-2 gap-2">
                   {STARTER_PROMPTS.map((prompt) => (
                     <button
                       key={prompt}
                       type="button"
                       onClick={() => runCoachTurn(prompt)}
-                      className="text-left p-4 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] hud-interactive text-xs text-[var(--ink-primary)] leading-relaxed transition-colors cursor-pointer"
+                      className="text-left p-2.5 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] hud-interactive text-xs text-[var(--ink-primary)] leading-snug transition-colors cursor-pointer"
                     >
                       {prompt}
                     </button>
@@ -923,18 +922,18 @@ export const AICoachPage: React.FC = () => {
                     key={msg.id}
                     className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
                   >
-                    <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--ink-muted)] mb-1">
+                    <span className="font-mono text-[9.5px] tracking-[0.11em] uppercase text-[var(--ink-muted)] mb-0.5">
                       {msg.role === 'user' ? data.profile.displayName : 'Vossan AI Coach'}
                     </span>
                     <div
-                      className={`max-w-[88%] chamfer-sm px-4 py-3 ${
+                      className={`max-w-[90%] chamfer-sm px-3 py-2 ${
                         msg.role === 'user'
                           ? 'bg-[var(--accent-primary)] text-[var(--accent-ink)]'
                           : 'bg-[var(--surface-canvas)] border border-[var(--border-subtle)] border-l-2 border-l-[var(--accent-primary)] text-[var(--ink-primary)]'
                       }`}
                     >
                       {msg.role === 'user' ? (
-                        <p className="text-sm whitespace-pre-wrap font-medium">{msg.content}</p>
+                        <p className="text-xs sm:text-[13px] whitespace-pre-wrap font-medium leading-snug">{msg.content}</p>
                       ) : (
                         <MarkdownView content={msg.content} />
                       )}
@@ -955,45 +954,45 @@ export const AICoachPage: React.FC = () => {
                     )}
 
                     {msg.role === 'assistant' && (
-                      <div className="flex flex-wrap items-center gap-2 mt-2">
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
                         <button
                           type="button"
                           onClick={() => handleCopy(msg)}
-                          className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer px-1.5 py-1"
+                          className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer px-1 py-0.5"
                         >
-                          {copiedId === msg.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                          {copiedId === msg.id ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                           {copiedId === msg.id ? 'Copied' : 'Copy'}
                         </button>
                         <button
                           type="button"
                           onClick={handleRegenerate}
                           disabled={isResponding}
-                          className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer px-1.5 py-1"
+                          className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer px-1 py-0.5"
                         >
-                          <RefreshCw className="w-3.5 h-3.5" />
+                          <RefreshCw className="w-3 h-3" />
                           Regenerate
                         </button>
                         {(!msg.actionProposals || msg.actionProposals.length === 0) && (
                           <button
                             type="button"
                             onClick={() => handleAddActionAsTask(msg.content.split('\n')[0] || 'Coaching follow-up')}
-                            className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer px-1.5 py-1"
+                            className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer px-1 py-0.5"
                           >
-                            Save first point as Task
+                            Save as Task
                           </button>
                         )}
                       </div>
                     )}
 
                     {msg.role === 'assistant' && msg.followUpPrompts && msg.followUpPrompts.length > 0 && (
-                      <div className="flex flex-wrap gap-2 mt-2">
+                      <div className="flex flex-wrap gap-1.5 mt-1.5">
                         {msg.followUpPrompts.map((fp) => (
                           <button
                             key={fp}
                             type="button"
                             disabled={isResponding}
                             onClick={() => runCoachTurn(fp)}
-                            className="text-xs px-3 py-1.5 chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)] hud-interactive hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
+                            className="text-[11px] px-2.5 py-1 chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)] hud-interactive hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
                           >
                             {fp}
                           </button>
@@ -1011,11 +1010,11 @@ export const AICoachPage: React.FC = () => {
                     className="flex flex-col items-start"
                     data-testid="coach-streaming-message"
                   >
-                    <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--accent-primary)] mb-1 flex items-center gap-1.5">
+                    <span className="font-mono text-[9.5px] tracking-[0.12em] uppercase text-[var(--accent-primary)] mb-0.5 flex items-center gap-1">
                       <Sparkles className="w-3 h-3" />
                       Vossan AI Coach · Streaming
                     </span>
-                    <div className="max-w-[88%] chamfer-sm px-4 py-3 bg-[var(--surface-canvas)] border border-[var(--accent-primary)]/50 border-l-2 border-l-[var(--accent-primary)] text-[var(--ink-primary)]">
+                    <div className="max-w-[90%] chamfer-sm px-3 py-2 bg-[var(--surface-canvas)] border border-[var(--accent-primary)]/50 border-l-2 border-l-[var(--accent-primary)] text-[var(--ink-primary)]">
                       <MarkdownView content={streamingText} streaming={!reducedMotion} />
                     </div>
                   </motion.article>
@@ -1039,11 +1038,11 @@ export const AICoachPage: React.FC = () => {
                       className="flex flex-col items-start"
                       data-testid="coach-phase-indicator"
                     >
-                      <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--accent-primary)] mb-1 flex items-center gap-1.5">
+                      <span className="font-mono text-[9.5px] tracking-[0.12em] uppercase text-[var(--accent-primary)] mb-0.5 flex items-center gap-1">
                         <Sparkles className="w-3 h-3" />
                         Vossan AI Coach · {activePhase.headline}
                       </span>
-                      <div className="w-full max-w-[88%] chamfer-sm px-4 py-3.5 bg-[var(--surface-canvas)] border border-[var(--accent-primary)]/50 border-l-2 border-l-[var(--accent-primary)] space-y-3">
+                      <div className="w-full max-w-[88%] chamfer-sm px-3 py-2.5 bg-[var(--surface-canvas)] border border-[var(--accent-primary)]/50 border-l-2 border-l-[var(--accent-primary)] space-y-2">
                         <div className="grid grid-cols-4 gap-1.5">
                           {visibleStages.map((stage, idx) => {
                             const isDone = idx < activeIndex;
@@ -1052,7 +1051,7 @@ export const AICoachPage: React.FC = () => {
                             return (
                               <div
                                 key={stage.id}
-                                className={`chamfer-xs px-2 py-1 border font-mono text-[10px] uppercase tracking-[0.08em] text-center transition-colors ${
+                                className={`chamfer-xs px-1.5 py-0.5 border font-mono text-[9.5px] uppercase tracking-[0.06em] text-center transition-colors ${
                                   isCorrecting
                                     ? 'border-[var(--highlight-primary)] bg-[var(--highlight-primary)]/15 text-[var(--highlight-primary)]'
                                     : isCurrent
@@ -1067,14 +1066,14 @@ export const AICoachPage: React.FC = () => {
                             );
                           })}
                         </div>
-                        <p className="font-mono text-xs text-[var(--ink-secondary)]">
+                        <p className="font-mono text-[11px] text-[var(--ink-secondary)]">
                           {activePhase.detail}
                         </p>
-                        <div className="w-56">
+                        <div className="w-48">
                           <SegmentedGauge
                             percent={activePhase.progress}
                             segments={12}
-                            height={6}
+                            height={5}
                             label={activePhase.headline}
                           />
                         </div>
@@ -1102,13 +1101,13 @@ export const AICoachPage: React.FC = () => {
             <div ref={endRef} />
           </div>
 
-          {/* Composer */}
+          {/* Compact Composer */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
               runCoachTurn(input);
             }}
-            className="p-4 border-t border-[var(--border-subtle)] flex items-end gap-2.5 bg-[var(--surface-subtle)]/40"
+            className="p-2.5 border-t border-[var(--border-subtle)] flex items-end gap-2 bg-[var(--surface-subtle)]/40"
           >
             <textarea
               rows={2}
@@ -1120,22 +1119,23 @@ export const AICoachPage: React.FC = () => {
                   runCoachTurn(input);
                 }
               }}
-              placeholder="Ask for coaching clarity or propose changes to goals, habits, plans, or focus..."
+              placeholder="Ask for coaching clarity or propose updates to goals, habits, plans, or focus..."
               aria-label="Message AI Personal Coach"
-              className="flex-1 resize-none chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3.5 py-2.5 text-base sm:text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--accent-primary)]"
+              className="flex-1 resize-none chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2.5 py-1.5 text-base sm:text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--accent-primary)]"
             />
             {isResponding && respondingConvId === activeConvId ? (
-              <Button variant="danger" onClick={stopGeneration} aria-label="Stop generation">
-                <Square className="w-4 h-4" />
+              <Button size="sm" variant="danger" onClick={stopGeneration} aria-label="Stop generation">
+                <Square className="w-3.5 h-3.5" />
                 Stop
               </Button>
             ) : (
               <Button
+                size="sm"
                 type="submit"
                 disabled={!input.trim() || isResponding}
                 title={isResponding ? 'A response is still generating in another conversation.' : undefined}
               >
-                <Send className="w-4 h-4" />
+                <Send className="w-3.5 h-3.5" />
                 Send
               </Button>
             )}

@@ -309,19 +309,19 @@ export const HudCommandDock: React.FC<{
       aria-label="Section navigation dock"
       data-testid="hud-command-dock"
       onPointerLeave={() => setHoveredTo(null)}
-      className="fixed bottom-2 sm:bottom-3 inset-x-0 z-30 flex justify-center px-2 sm:px-4 pointer-events-none pb-[env(safe-area-inset-bottom)]"
+      className="fixed bottom-1 sm:bottom-1.5 inset-x-0 z-30 flex justify-center px-2 sm:px-4 pointer-events-none pb-[env(safe-area-inset-bottom)]"
     >
       <div
         data-console-rail=""
         onKeyDown={handleRailKeyDown}
-        className="hud-console-shell pointer-events-auto relative w-full max-w-[376px] sm:max-w-[660px] lg:w-auto lg:max-w-[880px]"
+        className="hud-console-shell pointer-events-auto relative w-full max-w-[376px] sm:max-w-[660px] lg:w-auto lg:max-w-[860px]"
       >
         {/* Sharp chamfered outer frame + recessed chassis fill */}
         <div aria-hidden="true" className="hud-console-frame hud-octagon-md" />
         <div aria-hidden="true" className="hud-console-fill hud-octagon-md" />
 
         {/* DESKTOP LAYOUT (>= lg): [ Left Wing ] [ CENTRAL INFO DISPLAY ] [ Right Wing ] */}
-        <div className="relative z-[1] hidden lg:flex items-center gap-3 px-4 py-2">
+        <div className="relative z-[1] hidden lg:flex items-center gap-2.5 px-3 py-1.5">
           {operatorSlot && (
             <div className="shrink-0 pr-2 border-r border-[var(--border-subtle)]">
               {operatorSlot}
@@ -329,15 +329,15 @@ export const HudCommandDock: React.FC<{
           )}
 
           {/* Left Icon Bank (2 balanced compact rows with subtle active-row beacon) */}
-          <div className="flex flex-col items-end gap-1" role="group" aria-label="Primary sections">
+          <div className="flex flex-col items-end gap-0.5" role="group" aria-label="Primary sections">
             {wings.leftRows.map((row, rowIdx) => {
               const rowHasActive = row.some((item) => item.groupLabel === activeClusterLabel);
               return (
                 <div key={`left-row-${rowIdx}`} className="flex items-center gap-1">
-                  {renderRowWithClusterSeparators(row, 'h-[28px] w-[30px]')}
+                  {renderRowWithClusterSeparators(row, 'h-[24px] w-[26px]')}
                   <span
                     aria-hidden="true"
-                    className={`ml-0.5 h-3.5 w-[2px] transition-opacity duration-200 ${
+                    className={`ml-0.5 h-3 w-[2px] transition-opacity duration-200 ${
                       rowHasActive ? 'bg-[var(--accent-primary)] opacity-85' : 'bg-[var(--border-subtle)] opacity-35'
                     }`}
                   />
@@ -352,7 +352,7 @@ export const HudCommandDock: React.FC<{
             data-mode={displayState.mode}
             aria-live="polite"
             aria-atomic="true"
-            className="hud-info-display hud-octagon-sm w-[224px] h-[60px] shrink-0 px-3 py-1.5 flex flex-col justify-center items-center text-center overflow-hidden"
+            className="hud-info-display hud-octagon-sm w-[212px] h-[50px] shrink-0 px-2.5 py-1 flex flex-col justify-center items-center text-center overflow-hidden"
           >
             {/* Precision top/bottom micro-accent brackets */}
             <span
@@ -413,18 +413,18 @@ export const HudCommandDock: React.FC<{
           </div>
 
           {/* Right Icon Bank (2 balanced compact rows with subtle active-row beacon) */}
-          <div className="flex flex-col items-start gap-1" role="group" aria-label="Workspace and review sections">
+          <div className="flex flex-col items-start gap-0.5" role="group" aria-label="Workspace and review sections">
             {wings.rightRows.map((row, rowIdx) => {
               const rowHasActive = row.some((item) => item.groupLabel === activeClusterLabel);
               return (
                 <div key={`right-row-${rowIdx}`} className="flex items-center gap-1">
                   <span
                     aria-hidden="true"
-                    className={`mr-0.5 h-3.5 w-[2px] transition-opacity duration-200 ${
+                    className={`mr-0.5 h-3 w-[2px] transition-opacity duration-200 ${
                       rowHasActive ? 'bg-[var(--accent-primary)] opacity-85' : 'bg-[var(--border-subtle)] opacity-35'
                     }`}
                   />
-                  {renderRowWithClusterSeparators(row, 'h-[28px] w-[30px]')}
+                  {renderRowWithClusterSeparators(row, 'h-[24px] w-[26px]')}
                 </div>
               );
             })}
@@ -432,7 +432,7 @@ export const HudCommandDock: React.FC<{
         </div>
 
         {/* TABLET LAYOUT (sm to < lg): Central HUD Readout above symmetric 2-row icon array */}
-        <div className="relative z-[1] hidden sm:flex lg:hidden flex-col items-center gap-1.5 px-3.5 py-2">
+        <div className="relative z-[1] hidden sm:flex lg:hidden flex-col items-center gap-1 px-3 py-1.5">
           <div className="flex items-center justify-center gap-2 w-full">
             {operatorSlot && <div className="shrink-0">{operatorSlot}</div>}
             <div
@@ -440,7 +440,7 @@ export const HudCommandDock: React.FC<{
               data-mode={displayState.mode}
               aria-live="polite"
               aria-atomic="true"
-              className="hud-info-display hud-octagon-sm flex-1 max-w-[360px] mx-auto px-3 py-1 flex items-center justify-center gap-2 text-center min-h-[28px]"
+              className="hud-info-display hud-octagon-sm flex-1 max-w-[360px] mx-auto px-2.5 py-0.5 flex items-center justify-center gap-2 text-center min-h-[24px]"
             >
               <div
                 key={`tab-${infoSwapKey}`}
@@ -468,13 +468,13 @@ export const HudCommandDock: React.FC<{
             <div className="flex items-center justify-center gap-1 flex-nowrap">
               {renderRowWithClusterSeparators(
                 flatItems.slice(0, Math.ceil(flatItems.length / 2)),
-                'h-[30px] w-[33px]',
+                'h-[26px] w-[28px]',
               )}
             </div>
             <div className="flex items-center justify-center gap-1 flex-nowrap">
               {renderRowWithClusterSeparators(
                 flatItems.slice(Math.ceil(flatItems.length / 2)),
-                'h-[30px] w-[33px]',
+                'h-[26px] w-[28px]',
               )}
             </div>
           </div>
@@ -564,21 +564,6 @@ export const HudViewport: React.FC<{
 
   return (
     <div className="hud-plate relative flex min-h-0 flex-1 flex-col">
-      {/* Compact top technical edge rail aligned strictly to the chamfered top edge */}
-      <div className="relative flex shrink-0 items-center gap-2.5 px-[var(--hud-plate-cut)] pb-1 overflow-hidden">
-        <span className="h-[1px] w-4 bg-[var(--accent-primary)] opacity-70" aria-hidden="true" />
-        <span
-          key={revealKey}
-          className={`font-mono text-[9.5px] font-semibold tracking-[0.18em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)] whitespace-nowrap ${
-            reducedMotion ? '' : 'cal-core-text-crossfade'
-          }`}
-        >
-          {sectionLabel}
-        </span>
-        <span aria-hidden="true" className="h-[1px] flex-1 bg-[var(--border-subtle)] opacity-75" />
-        <span className="h-[3px] w-[3px] bg-[var(--accent-primary)] opacity-80" aria-hidden="true" />
-      </div>
-
       {/* Sharp polygonal display frame with unmistakable 45° corner cuts */}
       <div className="relative min-h-0 flex-1">
         {/* Subtle outer offset technical frame */}
@@ -614,7 +599,7 @@ export const HudViewport: React.FC<{
         <span aria-hidden="true" className="hud-plate-node right-[10px] bottom-[5px]" />
 
         {/* Scrollable content layer inside the display plate */}
-        <div className="absolute inset-0 z-[1] px-2 py-1 sm:px-3 sm:py-1.5">
+        <div className="absolute inset-0 z-[1] px-1.5 py-1 sm:px-2 sm:py-1">
           <div
             className={`hud-plate-content hud-workspace ${
               reducedMotion ? '' : 'hud-plate-content-engage'

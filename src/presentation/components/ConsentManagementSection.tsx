@@ -161,11 +161,11 @@ export const ConsentManagementSection: React.FC = () => {
     <section
       id="privacy-consent"
       data-testid="consent-management-section"
-      className="space-y-5 scroll-mt-20"
+      className="space-y-3 scroll-mt-16"
     >
       <SectionHeader
         title="Privacy & Consent"
-        subtitle="Review policy versions and manage every optional permission independently. Optional consents are never bundled and default to off."
+        subtitle="Manage optional permissions independently. All optional consents default to off."
         action={
           <Link to="/legal">
             <Button variant="secondary" size="sm">
@@ -176,38 +176,39 @@ export const ConsentManagementSection: React.FC = () => {
         }
       />
 
+      <div className="grid lg:grid-cols-2 gap-3">
       {/* 0) AI Provider Eligibility (Independent from Legal Terms & Optional Consents) */}
-      <ChamferPanel chamfer="md" className="p-5 sm:p-6 space-y-4" data-testid="eligibility-management-section">
+      <ChamferPanel chamfer="md" className="p-3.5 space-y-2.5" data-testid="eligibility-management-section">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Globe className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-            <h3 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
-              AI Provider Eligibility
-            </h3>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <Globe className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+              <h3 className="font-display text-xs font-semibold tracking-wide text-[var(--ink-primary)]">
+                AI Provider Eligibility
+              </h3>
+            </div>
+            <span className="text-[10px] text-[var(--ink-muted)] font-mono">
+              v{PROVIDER_ELIGIBILITY_POLICY_VERSION}
+            </span>
           </div>
-          <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-            Vossan does not require a global country or age declaration. Provider-specific declarations are collected
-            only when you connect to or use a third-party AI provider. Google Gemini enforces its own 18+ API-user rule;
-            custom providers follow their own terms. Unknown or unverified providers remain blocked.
-          </p>
-          <p className="text-[11px] text-[var(--ink-muted)] font-mono">
-            Provider policy v{PROVIDER_ELIGIBILITY_POLICY_VERSION}
+          <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
+            No global country or age declaration required. Provider-specific declarations apply only when connecting a third-party AI provider (Google Gemini enforces 18+).
           </p>
         </div>
 
         <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <div className="space-y-1">
-            <p className="text-xs font-medium text-[var(--ink-primary)]">
-              Provider Eligibility Declarations ({providerEntries.length})
+          <div className="space-y-0.5 min-w-0">
+            <p className="text-[11px] font-medium text-[var(--ink-primary)]">
+              Provider Declarations ({providerEntries.length})
             </p>
             {providerEntries.length === 0 ? (
-              <p className="text-xs text-[var(--ink-muted)]">
-                No provider declarations stored on this device. Connect a provider from AI Setup when needed.
+              <p className="text-[11px] text-[var(--ink-muted)]">
+                None stored on this device. Connect a provider in AI Setup when needed.
               </p>
             ) : (
-              <ul className="space-y-1 text-xs text-[var(--ink-muted)]">
+              <ul className="space-y-0.5 text-[11px] text-[var(--ink-muted)]">
                 {providerEntries.map((entry) => (
-                  <li key={entry.providerKey} className="font-mono">
+                  <li key={entry.providerKey} className="font-mono truncate">
                     {entry.providerHost} · min age:{' '}
                     {entry.providerMinimumAgeKnown ? `${entry.providerMinimumAge ?? 0}+` : 'unknown'} ·{' '}
                     {entry.verifiedByVossan ? 'verified provider policy' : 'user declaration only'}
@@ -218,19 +219,19 @@ export const ConsentManagementSection: React.FC = () => {
           </div>
           {providerEntries.length > 0 && (
             <Button variant="secondary" size="sm" onClick={handleClearCustomProviderDeclarations}>
-              Clear Provider Declarations
+              Clear
             </Button>
           )}
         </div>
       </ChamferPanel>
 
       {/* a) Legal Policy Acceptance & Versions */}
-      <ChamferPanel chamfer="md" className="p-5 sm:p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <Shield className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-              <h3 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
+      <ChamferPanel chamfer="md" className="p-3.5 space-y-2.5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-1.5">
+              <Shield className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+              <h3 className="font-display text-xs font-semibold tracking-wide text-[var(--ink-primary)]">
                 Legal Policy Acceptance &amp; Versions
               </h3>
             </div>
@@ -302,39 +303,33 @@ export const ConsentManagementSection: React.FC = () => {
           )}
         </div>
 
-        <div className="pt-2 border-t border-[var(--border-subtle)]">
-          <p className="text-[11px] font-mono uppercase tracking-[0.08em] text-[var(--ink-muted)] mb-2">
-            Current Policy Disclosures
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {catalog.map((policy) => (
-              <Link
-                key={policy.id}
-                to={policy.route}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--border-strong)] transition-colors"
-              >
-                <span>{policy.title}</span>
-                <span className="font-mono text-[10px] text-[var(--ink-muted)]">v{policy.version}</span>
-              </Link>
-            ))}
-          </div>
+        <div className="pt-1.5 border-t border-[var(--border-subtle)] flex flex-wrap gap-1.5">
+          {catalog.map((policy) => (
+            <Link
+              key={policy.id}
+              to={policy.route}
+              className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--border-strong)] transition-colors"
+            >
+              <span>{policy.title}</span>
+              <span className="font-mono text-[9.5px] text-[var(--ink-muted)]">v{policy.version}</span>
+            </Link>
+          ))}
         </div>
       </ChamferPanel>
+      </div>
 
       {/* b) Independent Optional Consents */}
-      <ChamferPanel chamfer="md" className="p-5 sm:p-6 space-y-4">
-        <div className="space-y-1">
-          <h3 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
+      <ChamferPanel chamfer="md" className="p-3.5 space-y-2">
+        <div className="flex items-baseline justify-between gap-2">
+          <h3 className="font-display text-xs font-semibold tracking-wide text-[var(--ink-primary)]">
             Independent Optional Consents
           </h3>
-          <p className="text-xs text-[var(--ink-secondary)]">
-            Each permission below is controlled separately and takes effect immediately.
-          </p>
+          <span className="text-[10.5px] text-[var(--ink-muted)]">Controlled separately · Immediate effect</span>
         </div>
 
         <div className="divide-y divide-[var(--border-subtle)]">
           {/* 1. Personalized Advertising */}
-          <div className="py-4 first:pt-1 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="py-2.5 first:pt-1 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div className="space-y-1 max-w-2xl">
               <div className="flex items-center gap-2">
                 <Megaphone className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
@@ -576,29 +571,30 @@ export const ConsentManagementSection: React.FC = () => {
       </ChamferPanel>
 
       {/* c) Data Portability & Deletion Links */}
-      <ChamferPanel chamfer="md" className="p-5 sm:p-6 space-y-3">
-        <div className="flex items-center gap-2">
+      <ChamferPanel chamfer="md" className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2 min-w-0">
           <Database className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-          <h3 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
-            Data Portability &amp; Deletion
-          </h3>
+          <div className="min-w-0">
+            <h3 className="font-display text-xs font-semibold tracking-wide text-[var(--ink-primary)]">
+              Data Portability &amp; Deletion
+            </h3>
+            <p className="text-[11px] text-[var(--ink-secondary)] truncate">
+              Export JSON, reset local storage, or manage cloud account deletion.
+            </p>
+          </div>
         </div>
-        <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-          Export your local browser workspace as JSON, reset local storage, or manage optional Premium cloud
-          account export and permanent deletion.
-        </p>
-        <div className="flex flex-wrap gap-2 pt-1">
+        <div className="flex flex-wrap gap-1.5 shrink-0">
           <Link to="/data">
             <Button variant="secondary" size="sm">
               <Database className="w-3.5 h-3.5" />
-              <span>Export or Reset Local Data</span>
+              <span>Export / Reset Local</span>
               <ExternalLink className="w-3 h-3" />
             </Button>
           </Link>
           <Link to="/profile">
             <Button variant="secondary" size="sm">
               <UserCheck className="w-3.5 h-3.5" />
-              <span>Cloud Account Export &amp; Deletion</span>
+              <span>Cloud Account Data</span>
               <ExternalLink className="w-3 h-3" />
             </Button>
           </Link>

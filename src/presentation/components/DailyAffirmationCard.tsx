@@ -50,53 +50,44 @@ export const DailyAffirmationCard: React.FC = () => {
   return (
     <ChamferPanel
       chamfer="sm"
-      brackets
       accentTop
       accentColor="var(--highlight-primary)"
-      className="w-full max-w-[620px] p-3 relative overflow-hidden"
+      className="w-full px-3 py-2 relative overflow-hidden"
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-        <div className="space-y-1 min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--highlight-primary)]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--highlight-primary)] shrink-0">
               <Sparkles className="w-3 h-3" />
-              Daily Affirmation · AI Coach
+              Daily Affirmation
             </span>
-            {affirmation?.groundedIn && (
-              <span className="font-mono text-[9.5px] text-[var(--ink-muted)] truncate">
-                · {affirmation.groundedIn}
+            {affirmation ? (
+              <motion.span
+                key={affirmation.generatedAt}
+                initial={reduced ? false : { opacity: 0, y: 2 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.18 }}
+                className="font-display text-xs font-semibold text-[var(--ink-primary)] leading-snug"
+              >
+                &ldquo;<InlineMarkdown content={affirmation.affirmation} />&rdquo;
+              </motion.span>
+            ) : (
+              <span className="text-xs text-[var(--ink-secondary)]">
+                {refreshing ? 'Tuning today’s affirmation...' : 'Ready to craft today’s personal affirmation.'}
               </span>
             )}
           </div>
-
-          {affirmation ? (
-            <motion.div
-              key={affirmation.generatedAt}
-              initial={reduced ? false : { opacity: 0, y: 3 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.2 }}
-              className="space-y-0.5"
-            >
-              <blockquote className="font-display text-xs sm:text-[13px] font-semibold leading-snug text-[var(--ink-primary)]">
-                &ldquo;<InlineMarkdown content={affirmation.affirmation} />&rdquo;
-              </blockquote>
-              <p className="text-[11px] text-[var(--ink-secondary)]">
-                <span className="font-mono uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] mr-1">
-                  Focus Cue:
-                </span>
-                <InlineMarkdown content={affirmation.focusCue} />
-              </p>
-            </motion.div>
-          ) : (
-            <p className="text-xs text-[var(--ink-secondary)]">
-              {refreshing
-                ? 'Tuning today’s affirmation to your goals and habits...'
-                : 'Ready to craft today’s personal affirmation.'}
+          {affirmation && (
+            <p className="text-[11px] text-[var(--ink-secondary)] mt-0.5 truncate">
+              <span className="font-mono uppercase tracking-[0.06em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] mr-1">
+                Focus:
+              </span>
+              <InlineMarkdown content={affirmation.focusCue} />
             </p>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           <Button
             type="button"
             variant="secondary"
@@ -105,7 +96,7 @@ export const DailyAffirmationCard: React.FC = () => {
             disabled={refreshing}
           >
             <RefreshCw className={`w-3 h-3 ${refreshing ? 'animate-spin' : ''}`} />
-            {refreshing ? 'Refreshing...' : 'New Affirmation'}
+            {refreshing ? 'Refreshing...' : 'Refresh'}
           </Button>
           {affirmation && (
             <Button

@@ -82,113 +82,114 @@ export const WorkoutsDashboardPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <PageHeader
         kicker="Sustainable Movement"
         title="Workouts & Activity"
-        subtitle="Track strength routines, walks, mobility, and recovery days. Rest is treated as an essential part of consistent training."
+        subtitle="Strength routines, walks, mobility, and recovery days."
         actions={
           <>
-            <Button variant="secondary" onClick={() => navigate('/workouts/library')}>
-              Exercise & Template Library
+            <Button size="sm" variant="secondary" onClick={() => navigate('/workouts/library')}>
+              Library
             </Button>
-            <Button variant="secondary" onClick={() => setActivityModal(true)}>
-              <Activity className="w-4 h-4" />
+            <Button size="sm" variant="secondary" onClick={() => setActivityModal(true)}>
+              <Activity className="w-3.5 h-3.5" />
               Log Movement
             </Button>
-            <Button onClick={() => navigate('/workouts/session')}>
-              <Play className="w-4 h-4" />
+            <Button size="sm" onClick={() => navigate('/workouts/session')}>
+              <Play className="w-3.5 h-3.5" />
               Start Session
             </Button>
           </>
         }
       />
 
-      <section className="grid sm:grid-cols-3 gap-4">
+      <section className="grid grid-cols-3 gap-2.5">
         <TelemetryMetric
-          label="Sessions This Week"
+          label="This Week"
           value={last7Count}
-          detail="Steady effort with planned rest"
+          detail="Steady effort + rest"
           accentColor="var(--accent-primary)"
-          icon={<Activity className="w-4 h-4" />}
+          icon={<Activity className="w-3.5 h-3.5" />}
         />
         <TelemetryMetric
           label="Total Movement"
           value={`${totalMinutes}m`}
-          detail={`Across ${sessions.length} recorded sessions`}
+          detail={`${sessions.length} recorded sessions`}
           accentColor="var(--signal-emerald)"
-          icon={<Dumbbell className="w-4 h-4" />}
+          icon={<Dumbbell className="w-3.5 h-3.5" />}
         />
         <TelemetryMetric
           label="Saved Templates"
           value={data.workoutTemplates.length}
-          detail="Ready for guided set timers"
+          detail="Guided set timers"
           accentColor="var(--highlight-primary)"
-          icon={<Timer className="w-4 h-4" />}
+          icon={<Timer className="w-3.5 h-3.5" />}
         />
       </section>
 
-      {/* Quick Start Templates */}
-      <section className="space-y-3">
-        <SectionHeader title="Quick-Start Routines" subtitle="Launch a guided set & rest timer from any template" />
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-          {data.workoutTemplates.map((tpl) => (
-            <ChamferPanel
-              key={tpl.id}
-              chamfer="md"
-              interactive
-              className="p-4 flex items-center justify-between gap-3"
-            >
-              <div>
-                <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                  {tpl.category} · {tpl.estimatedMinutes} min · {tpl.exercises.length} exercises
-                </p>
-                <h3 className="font-display text-base font-semibold text-[var(--ink-primary)] mt-1">{tpl.name}</h3>
-                <p className="text-xs text-[var(--ink-secondary)] mt-1">{tpl.description}</p>
-              </div>
-              <Button size="sm" onClick={() => navigate(`/workouts/session/${tpl.id}`)}>
-                <Play className="w-3.5 h-3.5" />
-                Start
-              </Button>
-            </ChamferPanel>
-          ))}
-        </div>
-      </section>
-
-      {/* Session History */}
-      <ChamferPanel chamfer="md" className="p-6">
-        <SectionHeader title="Recent Activity History" subtitle="Every recorded workout, walk, or recovery session" />
-        {sessions.length === 0 ? (
-          <EmptyState
-            icon={<Dumbbell className="w-8 h-8" />}
-            title="No movement logged yet"
-            description="Start a gentle mobility routine, strength session, or log a neighborhood walk."
-            action={<Button onClick={() => setActivityModal(true)}>Log First Activity</Button>}
-          />
-        ) : (
-          <ul className="divide-y divide-[var(--border-subtle)]">
-            {sessions.map((s) => (
-              <li key={s.id} className="py-3.5 flex items-start justify-between gap-4">
-                <div>
-                  <p className="text-sm font-semibold text-[var(--ink-primary)]">{s.title}</p>
-                  <p className="text-xs text-[var(--ink-muted)] font-mono tabular-nums mt-0.5">
-                    {s.date} · {s.activityType} · {s.durationMinutes} min · {s.perceivedEffort} effort
+      {/* Single-Viewport 12-Col Split: Quick-Start Templates (7 cols) + Recent History (5 cols) */}
+      <div className="grid lg:grid-cols-12 gap-3 items-start">
+        <section className="lg:col-span-7 space-y-2">
+          <SectionHeader title="Quick-Start Routines" subtitle="Guided set & rest timers" />
+          <div className="grid sm:grid-cols-2 gap-2.5">
+            {data.workoutTemplates.map((tpl) => (
+              <ChamferPanel
+                key={tpl.id}
+                chamfer="sm"
+                interactive
+                className="p-3 flex items-center justify-between gap-2.5"
+              >
+                <div className="min-w-0">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--ink-muted)] truncate">
+                    {tpl.category} · {tpl.estimatedMinutes}m · {tpl.exercises.length} ex.
                   </p>
-                  {s.notes && <p className="text-xs text-[var(--ink-secondary)] mt-1">{s.notes}</p>}
+                  <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)] mt-0.5 truncate">{tpl.name}</h3>
+                  <p className="text-[11px] text-[var(--ink-secondary)] mt-0.5 line-clamp-2">{tpl.description}</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setConfirmDeleteSession(s)}
-                  aria-label={`Delete session ${s.title}`}
-                  className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </li>
+                <Button size="sm" onClick={() => navigate(`/workouts/session/${tpl.id}`)} className="shrink-0">
+                  <Play className="w-3 h-3" />
+                  Start
+                </Button>
+              </ChamferPanel>
             ))}
-          </ul>
-        )}
-      </ChamferPanel>
+          </div>
+        </section>
+
+        <ChamferPanel chamfer="md" className="lg:col-span-5 p-3.5 space-y-2">
+          <SectionHeader title="Recent Activity History" subtitle={`${sessions.length} logged`} />
+          {sessions.length === 0 ? (
+            <EmptyState
+              icon={<Dumbbell className="w-6 h-6" />}
+              title="No movement logged yet"
+              description="Start a mobility routine, strength session, or log a walk."
+              action={<Button size="sm" onClick={() => setActivityModal(true)}>Log First Activity</Button>}
+            />
+          ) : (
+            <ul className="divide-y divide-[var(--border-subtle)] max-h-[340px] overflow-y-auto overscroll-contain pr-1">
+              {sessions.map((s) => (
+                <li key={s.id} className="py-2 flex items-start justify-between gap-2.5">
+                  <div className="min-w-0">
+                    <p className="text-xs sm:text-sm font-semibold text-[var(--ink-primary)] truncate">{s.title}</p>
+                    <p className="text-[11px] text-[var(--ink-muted)] font-mono tabular-nums mt-0.5">
+                      {s.date} · {s.activityType} · {s.durationMinutes}m · {s.perceivedEffort}
+                    </p>
+                    {s.notes && <p className="text-[11px] text-[var(--ink-secondary)] mt-0.5 line-clamp-1">{s.notes}</p>}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteSession(s)}
+                    aria-label={`Delete session ${s.title}`}
+                    className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </ChamferPanel>
+      </div>
 
       <Dialog open={activityModal} onClose={() => setActivityModal(false)} title="Log Activity or Movement">
         <form onSubmit={handleLogActivity} className="space-y-4">
@@ -316,65 +317,65 @@ export const WorkoutLibraryPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
-      <div>
-        <Link to="/workouts" className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--accent-primary)] mb-4">
-          <ArrowLeft className="w-3.5 h-3.5" />
+    <div className="space-y-3">
+      <div className="space-y-1.5">
+        <Link to="/workouts" className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--accent-primary)]">
+          <ArrowLeft className="w-3 h-3" />
           Back to Workouts
         </Link>
         <PageHeader
           kicker="Routines & Movements"
           title="Workout Library"
-          subtitle="Build reusable routines and browse clear, joint-friendly exercise guides."
+          subtitle="Reusable routines and joint-friendly exercise guides."
           actions={
-            <Button onClick={() => setTplModal(true)}>
-              <Plus className="w-4 h-4" />
+            <Button size="sm" onClick={() => setTplModal(true)}>
+              <Plus className="w-3.5 h-3.5" />
               New Template
             </Button>
           }
         />
       </div>
 
-      <section className="space-y-3">
+      <section className="space-y-2">
         <SectionHeader title="Workout Templates" subtitle={`${data.workoutTemplates.length} templates`} />
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-2.5">
           {data.workoutTemplates.map((tpl) => (
-            <ChamferPanel key={tpl.id} chamfer="md" className="p-4 space-y-2.5">
+            <ChamferPanel key={tpl.id} chamfer="sm" className="p-3 space-y-2">
               <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="font-display text-base font-semibold text-[var(--ink-primary)]">{tpl.name}</h3>
-                  <p className="font-mono text-xs text-[var(--ink-muted)]">
+                <div className="min-w-0">
+                  <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)] truncate">{tpl.name}</h3>
+                  <p className="font-mono text-[11px] text-[var(--ink-muted)]">
                     {tpl.category} · {tpl.estimatedMinutes} min
                   </p>
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-0.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => handleDuplicate(tpl)}
                     aria-label={`Duplicate ${tpl.name}`}
-                    className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+                    className="p-1 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
                   >
-                    <Copy className="w-4 h-4" />
+                    <Copy className="w-3.5 h-3.5" />
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmDeleteTemplate(tpl)}
                     aria-label={`Delete ${tpl.name}`}
-                    className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                    className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
-              <ul className="text-xs text-[var(--ink-secondary)] space-y-1">
+              <ul className="text-[11px] text-[var(--ink-secondary)] space-y-0.5">
                 {tpl.exercises.map((ex) => (
-                  <li key={ex.exerciseId} className="font-mono">
-                    • {ex.name} — {ex.sets}×{ex.reps} ({ex.restSeconds}s rest)
+                  <li key={ex.exerciseId} className="font-mono truncate">
+                    • {ex.name} — {ex.sets}×{ex.reps} ({ex.restSeconds}s)
                   </li>
                 ))}
               </ul>
               <Button size="sm" onClick={() => navigate(`/workouts/session/${tpl.id}`)}>
-                <Play className="w-3.5 h-3.5" />
+                <Play className="w-3 h-3" />
                 Start Session
               </Button>
             </ChamferPanel>
@@ -382,16 +383,16 @@ export const WorkoutLibraryPage: React.FC = () => {
         </div>
       </section>
 
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <section className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <SectionHeader title="Exercise Library" subtitle={`${filteredExercises.length} movements`} />
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1">
             {['all', 'bodyweight', 'strength', 'mobility', 'balance', 'cardio'].map((cat) => (
               <button
                 key={cat}
                 type="button"
                 onClick={() => setExFilter(cat)}
-                className={`px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] chamfer-xs cursor-pointer ${
+                className={`px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.06em] chamfer-xs cursor-pointer ${
                   exFilter === cat
                     ? 'bg-[var(--accent-primary)] text-[var(--accent-ink)] font-semibold'
                     : 'bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[var(--ink-secondary)]'
@@ -402,17 +403,19 @@ export const WorkoutLibraryPage: React.FC = () => {
             ))}
           </div>
         </div>
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-2.5">
           {filteredExercises.map((ex) => (
-            <ChamferPanel key={ex.id} chamfer="sm" className="p-5 space-y-2">
-              <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                {ex.category} · {ex.muscleGroup}
-              </p>
+            <ChamferPanel key={ex.id} chamfer="sm" className="p-3 space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--ink-muted)]">
+                  {ex.category} · {ex.muscleGroup}
+                </p>
+                <span className="text-[10px] font-mono text-[var(--ink-muted)] shrink-0">
+                  {ex.defaultSets}×{ex.defaultReps} · {ex.defaultRestSeconds}s
+                </span>
+              </div>
               <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)]">{ex.name}</h3>
-              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{ex.instructions}</p>
-              <p className="text-xs font-mono text-[var(--ink-muted)] pt-1">
-                Default: {ex.defaultSets} sets × {ex.defaultReps} · {ex.defaultRestSeconds}s rest
-              </p>
+              <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">{ex.instructions}</p>
             </ChamferPanel>
           ))}
         </div>
@@ -555,88 +558,89 @@ export const WorkoutSessionPage: React.FC = () => {
   const restPct = restTotalSeconds > 0 ? Math.round((restSecondsLeft / restTotalSeconds) * 100) : 0;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <Link to="/workouts" className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--accent-primary)] mb-4">
-          <ArrowLeft className="w-3.5 h-3.5" />
+    <div className="space-y-3">
+      <div className="space-y-1.5">
+        <Link to="/workouts" className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--accent-primary)]">
+          <ArrowLeft className="w-3 h-3" />
           Exit Session
         </Link>
         <PageHeader
           kicker="Active Session"
           title={title}
-          subtitle="Check off sets as you go. A gentle rest countdown begins automatically after each set."
+          subtitle="Check off sets to trigger automatic rest countdowns."
           actions={
-            <div className="flex items-center gap-3">
-              <span className="font-display tabular-nums text-lg font-bold px-3.5 py-1.5 chamfer-sm bg-[var(--surface-elevated)] border border-[var(--border-strong)]">
+            <div className="flex items-center gap-2">
+              <span className="font-display tabular-nums text-sm font-bold px-2.5 py-1 chamfer-xs bg-[var(--surface-elevated)] border border-[var(--border-strong)]">
                 {mm}:{ss}
               </span>
-              <Button onClick={handleFinish}>Save & Finish (+30 pending XP)</Button>
+              <Button size="sm" onClick={handleFinish}>Save & Finish (+30 XP)</Button>
             </div>
           }
         />
       </div>
 
-      {restSecondsLeft > 0 && (
-        <ChamferPanel chamfer="md" accentTop className="p-4 space-y-3 border-[var(--accent-primary)]">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5 text-sm font-medium text-[var(--ink-primary)]">
-              <Timer className="w-4 h-4 text-[var(--accent-primary)]" />
-              <span>Rest & breathe between sets</span>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="font-display tabular-nums text-lg font-bold text-[var(--accent-primary)]">{restSecondsLeft}s</span>
-              <Button size="sm" variant="secondary" onClick={() => setRestSecondsLeft(0)}>
-                Skip Rest
-              </Button>
-            </div>
-          </div>
-          <SegmentedGauge percent={restPct} segments={18} height={7} label="Rest countdown" />
-        </ChamferPanel>
-      )}
+      <div className="grid lg:grid-cols-12 gap-3 items-start">
+        <div className="lg:col-span-8 space-y-2.5">
+          {restSecondsLeft > 0 && (
+            <ChamferPanel chamfer="sm" accentTop className="p-3 space-y-2 border-[var(--accent-primary)]">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-xs font-medium text-[var(--ink-primary)]">
+                  <Timer className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                  <span>Rest & breathe between sets</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="font-display tabular-nums text-base font-bold text-[var(--accent-primary)]">{restSecondsLeft}s</span>
+                  <Button size="sm" variant="secondary" onClick={() => setRestSecondsLeft(0)}>
+                    Skip Rest
+                  </Button>
+                </div>
+              </div>
+              <SegmentedGauge percent={restPct} segments={18} height={5} label="Rest countdown" />
+            </ChamferPanel>
+          )}
 
-      <div className="space-y-4">
-        {exerciseLogs.map((ex, ei) => (
-          <ChamferPanel key={ex.exerciseId} chamfer="md" className="p-5 space-y-3">
-            <h2 className="font-display text-base font-semibold text-[var(--ink-primary)]">{ex.name}</h2>
-            <div className="grid sm:grid-cols-3 gap-2.5">
-              {ex.sets.map((s, si) => (
-                <button
-                  key={s.setNumber}
-                  type="button"
-                  onClick={() => toggleSet(ei, si)}
-                  className={`flex items-center justify-between px-4 py-3 chamfer-xs border text-sm transition-colors cursor-pointer min-h-[44px] ${
-                    s.completed
-                      ? 'bg-[var(--signal-emerald)] text-[#020810] font-semibold border-[var(--signal-emerald)]'
-                      : 'bg-[var(--surface-canvas)] text-[var(--ink-primary)] border-[var(--border-strong)] hud-interactive'
-                  }`}
-                >
-                  <span className="font-mono tabular-nums">
-                    Set {s.setNumber} · {s.reps} reps
-                  </span>
-                  <Check className={`w-4 h-4 ${s.completed ? 'opacity-100' : 'opacity-25'}`} />
-                </button>
-              ))}
-            </div>
-          </ChamferPanel>
-        ))}
-      </div>
-
-      <ChamferPanel chamfer="md" className="p-6 grid sm:grid-cols-2 gap-4">
-        <Input label="Session title" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <Select
-          label="Perceived effort"
-          value={effort}
-          onChange={(e) => setEffort(e.target.value as WorkoutSession['perceivedEffort'])}
-          options={[
-            { value: 'light', label: 'Light / Recovery' },
-            { value: 'moderate', label: 'Moderate' },
-            { value: 'challenging', label: 'Challenging' },
-          ]}
-        />
-        <div className="sm:col-span-2">
-          <TextArea label="Session notes" rows={2} placeholder="How did joints and energy feel?" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          {exerciseLogs.map((ex, ei) => (
+            <ChamferPanel key={ex.exerciseId} chamfer="sm" className="p-3 space-y-2">
+              <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">{ex.name}</h2>
+              <div className="grid sm:grid-cols-3 gap-2">
+                {ex.sets.map((s, si) => (
+                  <button
+                    key={s.setNumber}
+                    type="button"
+                    onClick={() => toggleSet(ei, si)}
+                    className={`flex items-center justify-between px-3 py-1.5 chamfer-xs border text-xs transition-colors cursor-pointer min-h-[40px] sm:min-h-[32px] ${
+                      s.completed
+                        ? 'bg-[var(--signal-emerald)] text-[#020810] font-semibold border-[var(--signal-emerald)]'
+                        : 'bg-[var(--surface-canvas)] text-[var(--ink-primary)] border-[var(--border-strong)] hud-interactive'
+                    }`}
+                  >
+                    <span className="font-mono tabular-nums">
+                      Set {s.setNumber} · {s.reps}
+                    </span>
+                    <Check className={`w-3.5 h-3.5 ${s.completed ? 'opacity-100' : 'opacity-25'}`} />
+                  </button>
+                ))}
+              </div>
+            </ChamferPanel>
+          ))}
         </div>
-      </ChamferPanel>
+
+        <ChamferPanel chamfer="md" className="lg:col-span-4 p-3.5 space-y-2.5">
+          <SectionHeader title="Session Details" />
+          <Input label="Session title" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <Select
+            label="Perceived effort"
+            value={effort}
+            onChange={(e) => setEffort(e.target.value as WorkoutSession['perceivedEffort'])}
+            options={[
+              { value: 'light', label: 'Light / Recovery' },
+              { value: 'moderate', label: 'Moderate' },
+              { value: 'challenging', label: 'Challenging' },
+            ]}
+          />
+          <TextArea label="Session notes" rows={2} placeholder="How did joints and energy feel?" value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </ChamferPanel>
+      </div>
     </div>
   );
 };

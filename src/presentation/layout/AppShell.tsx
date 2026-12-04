@@ -247,11 +247,11 @@ export const AppShell: React.FC = () => {
       {/* Compact Top Operating Strip — slim, low-footprint hardware header */}
       <header
         aria-label="System header"
-        className="relative z-20 shrink-0 pt-safe h-[34px] pl-safe pr-safe flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)]/82"
+        className="relative z-20 shrink-0 pt-safe h-[30px] pl-safe pr-safe flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)]/86"
       >
-        <div className="flex min-w-0 items-center gap-2 pl-3 sm:pl-5">
+        <div className="flex min-w-0 items-center gap-2 pl-2.5 sm:pl-4">
           <Link to="/" className="flex items-center gap-1.5 whitespace-nowrap shrink-0 group" aria-label={`${APP_CONFIG.name} home`}>
-            <MeridianMark className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:scale-105" />
+            <MeridianMark className="h-3.5 w-3.5 shrink-0 transition-transform duration-150 group-hover:scale-105" />
             <span className="font-display text-[11px] font-bold tracking-[0.14em] uppercase text-[var(--ink-primary)]">
               {APP_CONFIG.name}
             </span>
@@ -260,20 +260,20 @@ export const AppShell: React.FC = () => {
           <span className="hidden md:block h-3 w-[1px] shrink-0 bg-[var(--border-strong)] opacity-40" aria-hidden="true" />
 
           <span
-            className="hidden md:flex min-w-0 items-center font-mono text-[9.5px] tracking-[0.14em] uppercase text-[var(--ink-secondary)]"
+            className="hidden md:flex min-w-0 items-center font-mono text-[9.5px] tracking-[0.14em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)]"
             aria-label="Active module"
           >
             <span className="truncate">{routeLabel}</span>
           </span>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5 pr-3 sm:pr-5">
+        <div className="flex shrink-0 items-center gap-1.5 pr-2.5 sm:pr-4">
           <Link
             to="/achievements"
             data-testid="sidebar-xp-card"
             aria-label={`Operator rank clearance: ${levelInfo.title}, level ${levelInfo.level}, ${xpSummary.displayedXp} XP`}
             title={`${levelInfo.title} · LV ${levelInfo.level} · ${xpSummary.displayedXp} XP`}
-            className="hidden sm:inline-flex items-center gap-1.5 h-[24px] px-2 hud-interactive chamfer-xs border border-[var(--border-subtle)] transition-colors"
+            className="hidden sm:inline-flex items-center gap-1.5 h-[22px] px-2 hud-interactive chamfer-xs border border-[var(--border-subtle)] transition-colors"
           >
             <span className="font-mono text-[9.5px] font-semibold tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)] whitespace-nowrap">
               LV {String(levelInfo.level).padStart(2, '0')}
@@ -287,13 +287,13 @@ export const AppShell: React.FC = () => {
           {(isInstallableNative || isInstallableIOS) && (
             <div className="hidden lg:flex shrink-0 items-center gap-1.5">
               {isInstallableNative && (
-                <Button variant="secondary" size="sm" className="!min-h-[24px] !py-0.5 !px-2 !text-[10px]" onClick={() => void promptInstall()}>
+                <Button variant="secondary" size="sm" className="!min-h-[22px] !py-0 !px-2 !text-[10px]" onClick={() => void promptInstall()}>
                   <Download className="h-3 w-3" />
                   Install
                 </Button>
               )}
               {isInstallableIOS && (
-                <Button variant="secondary" size="sm" className="!min-h-[24px] !py-0.5 !px-2 !text-[10px]" onClick={openGuide}>
+                <Button variant="secondary" size="sm" className="!min-h-[22px] !py-0 !px-2 !text-[10px]" onClick={openGuide}>
                   <Download className="h-3 w-3" />
                   iOS
                 </Button>
@@ -306,7 +306,7 @@ export const AppShell: React.FC = () => {
             onClick={toggleSound}
             aria-pressed={soundEnabled}
             aria-label={soundEnabled ? 'Mute interface sound effects' : 'Enable interface sound effects'}
-            className={`flex h-[24px] min-w-[26px] items-center justify-center px-1.5 transition-colors cursor-pointer chamfer-xs border ${
+            className={`flex h-[22px] min-w-[24px] items-center justify-center px-1.5 transition-colors cursor-pointer chamfer-xs border ${
               soundEnabled
                 ? 'border-[var(--accent-primary)]/60 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
                 : 'border-[var(--border-subtle)] bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:border-[var(--border-strong)]'
@@ -319,14 +319,14 @@ export const AppShell: React.FC = () => {
             type="button"
             onClick={toggleTheme}
             aria-label={currentTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="flex h-[24px] min-w-[26px] items-center justify-center chamfer-xs border border-[var(--border-subtle)] text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+            className="flex h-[22px] min-w-[24px] items-center justify-center chamfer-xs border border-[var(--border-subtle)] text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
           >
             {currentTheme === 'dark' ? <Sun className="h-3 w-3" /> : <Moon className="h-3 w-3" />}
           </button>
 
           <Link
             to="/coach"
-            className="hidden sm:inline-flex h-[24px] shrink-0 items-center gap-1 whitespace-nowrap px-2.5 text-[10.5px] font-semibold text-[var(--accent-ink)] transition-colors chamfer-xs bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)]"
+            className="hidden sm:inline-flex h-[22px] shrink-0 items-center gap-1 whitespace-nowrap px-2 text-[10px] font-semibold text-[var(--accent-ink)] transition-colors chamfer-xs bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)]"
           >
             <MessageSquare className="h-3 w-3" />
             Ask Coach
@@ -334,23 +334,24 @@ export const AppShell: React.FC = () => {
         </div>
       </header>
 
-      {/* Central Operating Frame — compact, centered, exposing vast technical background on every side */}
+      {/* Central Operating Frame — high-efficiency desktop display plate with visible animated side wings */}
       <div
-        className="relative z-10 flex min-h-0 w-full flex-1 items-center justify-center px-2.5 pt-2 sm:px-8 sm:py-4 lg:px-14 xl:px-20"
-        style={{ paddingBottom: `calc(${dockHeight}px + 18px)` }}
+        className="relative z-10 flex min-h-0 w-full flex-1 items-stretch justify-center px-1.5 pt-1.5 sm:px-3.5 sm:pt-2 lg:px-6 xl:px-10"
+        style={{ paddingBottom: `calc(${dockHeight}px + 8px)` }}
       >
-        <div className="flex w-full h-full max-w-[100%] sm:max-w-[660px] lg:max-w-[860px] xl:max-w-[940px] 2xl:max-w-[1000px] max-h-full lg:max-h-[min(73dvh,700px)] flex-col min-h-0">
+        <div className="flex w-full h-full max-w-[100%] sm:max-w-[740px] lg:max-w-[min(92vw,1220px)] xl:max-w-[min(86vw,1380px)] 2xl:max-w-[min(82vw,1520px)] max-h-full flex-col min-h-0">
           <HudViewport sectionLabel={routeLabel} reducedMotion={reducedMotion}>
-            <main className="flex-1 px-3 pb-4 pt-2.5 sm:px-4 sm:pb-5 sm:pt-3 lg:px-6 lg:pt-4">
+            <main className="flex min-h-full flex-1 flex-col px-2.5 pb-2 pt-2 sm:px-3.5 sm:pb-2.5 sm:pt-2.5 lg:px-4 lg:pt-2.5">
               <motion.div
                 key={location.pathname}
                 variants={reducedMotion ? undefined : PAGE_TRANSITION_VARIANTS}
                 initial={reducedMotion ? undefined : 'initial'}
                 animate={reducedMotion ? undefined : 'animate'}
+                className="flex-1 min-h-0"
               >
                 <Outlet />
               </motion.div>
-              <LegalFooter className="mt-6" />
+              <LegalFooter className="mt-2.5 shrink-0" />
             </main>
           </HudViewport>
         </div>

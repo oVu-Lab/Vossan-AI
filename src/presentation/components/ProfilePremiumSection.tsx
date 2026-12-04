@@ -186,31 +186,31 @@ export const ProfilePremiumSection: React.FC = () => {
   };
 
   return (
-    <div className="space-y-4" data-testid="profile-premium-section">
+    <div className="space-y-3" data-testid="profile-premium-section">
       {/* 1. Plan Overview: Current Plan, Free vs Premium, Billing Status & API Key Separation */}
-      <ChamferPanel chamfer="lg" accentTop className="p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-          <div className="space-y-1.5">
+      <ChamferPanel chamfer="md" accentTop className="p-3.5 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="space-y-0.5 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <Sparkles className="w-5 h-5 text-[var(--accent-primary)]" />
-              <h2 className="font-display text-base font-semibold tracking-wide text-[var(--ink-primary)]">
+              <Sparkles className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+              <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
                 Plan
               </h2>
               <span
                 data-testid="current-plan-label"
-                className="font-mono text-xs text-[var(--accent-strong)] dark:text-[var(--accent-primary)]"
+                className="font-mono text-[11px] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]"
               >
                 Current Plan: {currentPlanLabel}
               </span>
             </div>
-            <p className="text-sm text-[var(--ink-secondary)] leading-relaxed max-w-2xl">
+            <p className="text-xs text-[var(--ink-secondary)] leading-snug max-w-2xl">
               {localState.premiumModeEnabled
                 ? 'Optional cloud workspace features are open on this device. Your local IndexedDB database remains the primary store, and multi-device sync stays off until you explicitly enable it.'
                 : 'You are on the Free Plan. Your workspace runs privately on this device in IndexedDB with no account required and zero background cloud sync.'}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
             <Link to="/pricing">
               <Button variant="ghost" size="sm">
                 Compare Plans
@@ -220,6 +220,7 @@ export const ProfilePremiumSection: React.FC = () => {
               <Button
                 data-testid="switch-to-free-button"
                 variant="secondary"
+                size="sm"
                 disabled={modeBusy}
                 onClick={() => setSwitchToFreeOpen(true)}
               >
@@ -229,6 +230,7 @@ export const ProfilePremiumSection: React.FC = () => {
               <Button
                 data-testid="premium-mode-toggle"
                 variant="secondary"
+                size="sm"
                 disabled={modeBusy}
                 onClick={() => {
                   playInterfaceSound('toggle');
@@ -244,10 +246,10 @@ export const ProfilePremiumSection: React.FC = () => {
         {/* Paid Subscription Status (server-controlled centralized monthly billing; no fake checkout) */}
         <div
           data-testid="subscription-placeholder"
-          className="chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          className="chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
         >
-          <div className="flex items-start gap-3">
-            <CreditCard className="w-5 h-5 text-[var(--ink-muted)] shrink-0 mt-0.5" />
+          <div className="flex items-start gap-2.5">
+            <CreditCard className="w-4 h-4 text-[var(--ink-muted)] shrink-0 mt-0.5" />
             <div className="space-y-1">
               {isPaidPremium ? (
                 <>
@@ -424,12 +426,12 @@ export const ProfilePremiumSection: React.FC = () => {
 
       {/* 2. Premium Account, Multi-Device Sync, E2EE, Devices, Sessions, Conflicts & Privacy */}
       {localState.premiumModeEnabled && (
-        <div className="space-y-4">
+        <div className="space-y-3">
           {/* Account Overview / Authentication Card */}
-          <ChamferPanel chamfer="lg" className="p-6 space-y-4">
+          <ChamferPanel chamfer="md" className="p-3.5 space-y-3">
             <SectionHeader
               title="Vossan AI Account"
-              subtitle="Optional cloud account for Multi-Device Sync, Leaderboard, and Community. Your local workspace works without an account."
+              subtitle="Optional cloud account for Multi-Device Sync, Leaderboard, and Community."
             />
 
             {authError && (
@@ -658,8 +660,8 @@ export const ProfilePremiumSection: React.FC = () => {
           </ChamferPanel>
 
           {/* Multi-Device Sync Status & Core Sync Toggle */}
-          <ChamferPanel chamfer="lg" className="p-6 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <ChamferPanel chamfer="md" className="p-3.5 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="flex items-start gap-2.5">
                 {experience.canRunMultiDeviceSync ? (
                   <Cloud className="w-5 h-5 text-[var(--accent-primary)] shrink-0 mt-0.5" />

@@ -217,119 +217,107 @@ export const ExperienceCommandDeck: React.FC = () => {
   const inspectedNav = inspectedReward ? getSourceNavigationTarget(inspectedReward) : null;
 
   return (
-    <div className="space-y-5" data-testid="experience-command-deck">
+    <div className="space-y-3" data-testid="experience-command-deck">
       {/* ================================================================== */}
       {/* ZONE 1 & ZONE 2 TOP DECK (First Viewport Priority)                 */}
       {/* ================================================================== */}
-      <div className="grid lg:grid-cols-12 gap-4 items-stretch">
+      <div className="grid lg:grid-cols-12 gap-3 items-stretch">
         {/* ZONE 1: Current Standing */}
         <ChamferPanel
-          chamfer="lg"
+          chamfer="md"
           brackets
           accentTop
-          className={`sigil-tier-${liveSigil.tier} lg:col-span-8 p-3.5 sm:p-4 flex flex-col justify-between gap-3`}
+          className={`sigil-tier-${liveSigil.tier} lg:col-span-8 p-3 flex flex-col justify-between gap-2`}
           data-testid="command-deck-zone-standing"
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <OrbitalSignalSigil
-              size={64}
-              tier={liveSigil.tier}
-              subTier={liveSigil.subTier}
-              progressPercent={levelInfo.progressPercent}
-              ascensionTriggerId={ascensionTriggerId}
-            />
-            <div className="min-w-0">
-              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--sigil-primary)] truncate">
-                Zone 1 · Permanent Standing · {liveSpec.code}
-              </p>
-              <div className="flex flex-wrap items-baseline gap-2 mt-0.5">
-                <h2
-                  className="font-display text-xl sm:text-2xl font-bold text-[var(--ink-primary)] tracking-tight"
-                  data-testid="vault-permanent-level"
+          <div className="flex flex-wrap items-center justify-between gap-2.5 min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <OrbitalSignalSigil
+                size={64}
+                tier={liveSigil.tier}
+                subTier={liveSigil.subTier}
+                progressPercent={levelInfo.progressPercent}
+                ascensionTriggerId={ascensionTriggerId}
+              />
+              <div className="min-w-0">
+                <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--sigil-primary)] truncate">
+                  Standing · {liveSpec.code}
+                </p>
+                <div className="flex flex-wrap items-baseline gap-2">
+                  <h2
+                    className="font-display text-lg sm:text-xl font-bold text-[var(--ink-primary)] tracking-tight leading-none"
+                    data-testid="vault-permanent-level"
+                  >
+                    LV {String(levelInfo.level).padStart(2, '0')}
+                  </h2>
+                  <span className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-secondary)] truncate">
+                    {levelInfo.title}
+                  </span>
+                </div>
+                <p className="font-mono text-[10px] text-[var(--ink-muted)] mt-0.5">
+                  {xpRemainingToNextPermanentLevel} perm XP to LV {levelInfo.level + 1}
+                </p>
+              </div>
+            </div>
+
+            {/* 3-Column Clear Permanent vs Pending vs Provisional Displayed Strip */}
+            <div className="grid grid-cols-3 gap-1.5 flex-1 min-w-[240px]">
+              <div className="px-2 py-1.5 chamfer-xs border border-[var(--sigil-primary)]/40 bg-[var(--surface-canvas)]">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+                    Permanent
+                  </span>
+                  <ShieldCheck className="w-3 h-3 text-[var(--sigil-primary)] shrink-0" />
+                </div>
+                <p
+                  className="font-display text-base font-bold tabular-nums text-[var(--ink-primary)] leading-tight"
+                  data-testid="vault-permanent-xp"
                 >
-                  LV {String(levelInfo.level).padStart(2, '0')}
-                </h2>
-                <span className="font-display text-sm sm:text-base font-semibold text-[var(--ink-secondary)] truncate">
-                  {levelInfo.title}
-                </span>
+                  {xpSummary.committedXp}
+                </p>
               </div>
-              <p className="font-mono text-[10.5px] text-[var(--ink-muted)] mt-0.5">
-                {xpRemainingToNextPermanentLevel} permanent XP needed for Level {levelInfo.level + 1}
-              </p>
-            </div>
-          </div>
 
-          {/* 3-Column Clear Permanent vs Pending vs Provisional Displayed Strip */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <div className="p-2.5 chamfer-xs border border-[var(--sigil-primary)]/40 bg-[var(--surface-canvas)]">
-              <div className="flex items-center justify-between gap-1.5">
-                <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-                  Permanent XP
-                </span>
-                <ShieldCheck className="w-3.5 h-3.5 text-[var(--sigil-primary)] shrink-0" />
+              <div className="px-2 py-1.5 chamfer-xs border border-dashed border-[var(--highlight-primary)]/55 bg-[var(--surface-canvas)]">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--highlight-primary)]">
+                    Pending
+                  </span>
+                  <Clock className="w-3 h-3 text-[var(--highlight-primary)] shrink-0" />
+                </div>
+                <p
+                  className="font-display text-base font-bold tabular-nums text-[var(--highlight-primary)] leading-tight"
+                  data-testid="vault-pending-xp"
+                >
+                  +{xpSummary.pendingXp}
+                </p>
               </div>
-              <p
-                className="font-display text-lg font-bold tabular-nums text-[var(--ink-primary)] mt-0.5"
-                data-testid="vault-permanent-xp"
-              >
-                {xpSummary.committedXp}
-              </p>
-              <p className="font-mono text-[9.5px] text-[var(--ink-secondary)] mt-0.5">
-                Committed · Immutable
-              </p>
-            </div>
 
-            <div className="p-2.5 chamfer-xs border border-dashed border-[var(--highlight-primary)]/55 bg-[var(--surface-canvas)]">
-              <div className="flex items-center justify-between gap-1.5">
-                <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--highlight-primary)]">
-                  Pending XP
+              <div className="px-2 py-1.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
+                <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--ink-muted)] block">
+                  Displayed
                 </span>
-                <Clock className="w-3.5 h-3.5 text-[var(--highlight-primary)] shrink-0" />
+                <p
+                  className="font-display text-base font-bold tabular-nums text-[var(--ink-primary)] leading-tight"
+                  data-testid="vault-displayed-xp"
+                >
+                  {xpSummary.displayedXp}
+                </p>
               </div>
-              <p
-                className="font-display text-lg font-bold tabular-nums text-[var(--highlight-primary)] mt-0.5"
-                data-testid="vault-pending-xp"
-              >
-                +{xpSummary.pendingXp}
-              </p>
-              <p className="font-mono text-[9.5px] text-[var(--ink-muted)] mt-0.5">
-                Provisional · Reversible until close
-              </p>
-            </div>
-
-            <div className="p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
-              <div className="flex items-center justify-between gap-1.5">
-                <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-                  Displayed XP
-                </span>
-                <span className="font-mono text-[9px] uppercase tracking-[0.08em] px-1.5 py-0.5 border border-[var(--border-subtle)] text-[var(--ink-muted)]">
-                  Provisional
-                </span>
-              </div>
-              <p
-                className="font-display text-lg font-bold tabular-nums text-[var(--ink-primary)] mt-0.5"
-                data-testid="vault-displayed-xp"
-              >
-                {xpSummary.displayedXp}
-              </p>
-              <p className="font-mono text-[9.5px] text-[var(--ink-muted)] mt-0.5">
-                Permanent + Pending
-              </p>
             </div>
           </div>
 
           {/* DualXpGauge with Non-Color Pattern + Text Legend */}
-          <div className="space-y-2 pt-1">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
               <span className="text-[var(--ink-secondary)]">
-                Level {levelInfo.level} → Level {levelInfo.level + 1} ({levelInfo.xpIntoLevel} / {levelInfo.xpNeededInLevel} permanent XP)
+                LV {levelInfo.level} → {levelInfo.level + 1} ({levelInfo.xpIntoLevel}/{levelInfo.xpNeededInLevel} perm XP)
               </span>
               {xpSummary.hasProvisionalLevelPreview && (
                 <span
                   data-testid="provisional-level-preview"
-                  className="text-[11px] uppercase tracking-[0.06em] px-2 py-0.5 border border-dashed border-[var(--highlight-primary)] text-[var(--highlight-primary)]"
+                  className="text-[10px] uppercase tracking-[0.06em] px-1.5 py-0.5 border border-dashed border-[var(--highlight-primary)] text-[var(--highlight-primary)]"
                 >
-                  Provisional preview: LV {xpSummary.provisionalLevel.level} upon close
+                  Preview: LV {xpSummary.provisionalLevel.level} on close
                 </span>
               )}
             </div>
@@ -338,36 +326,18 @@ export const ExperienceCommandDeck: React.FC = () => {
               committedPercent={levelInfo.progressPercent}
               pendingPercent={xpSummary.pendingBarPercent}
               segments={24}
-              height={12}
+              height={9}
               committedColor="var(--sigil-primary)"
               pendingColor="var(--highlight-primary)"
               showEndMarkers
               label={`Level ${levelInfo.level} progression: ${xpSummary.committedXp} permanent XP and ${xpSummary.pendingXp} provisional pending XP`}
             />
-
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[11px] font-mono text-[var(--ink-muted)]">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-2 bg-[var(--sigil-primary)] border border-[var(--sigil-primary)]" aria-hidden="true" />
-                Solid bar = Permanent XP
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span
-                  className="w-3 h-2 border border-dashed border-[var(--highlight-primary)]"
-                  style={{
-                    backgroundImage:
-                      'repeating-linear-gradient(135deg, var(--highlight-primary) 0px, var(--highlight-primary) 2px, transparent 2px, transparent 4px)',
-                  }}
-                  aria-hidden="true"
-                />
-                Hatched bar = Pending XP (provisional)
-              </span>
-            </div>
           </div>
         </ChamferPanel>
 
         {/* ZONE 2: Today's Experience */}
         <ChamferPanel
-          chamfer="lg"
+          chamfer="md"
           accentTop
           accentColor={
             effectiveDayStatus === 'SETTLED'
@@ -376,88 +346,67 @@ export const ExperienceCommandDeck: React.FC = () => {
                 ? 'var(--highlight-primary)'
                 : 'var(--accent-primary)'
           }
-          className="lg:col-span-4 p-4 sm:p-5 flex flex-col justify-between gap-4"
+          className="lg:col-span-4 p-3 flex flex-col justify-between gap-2"
           data-testid="command-deck-zone-today"
         >
-          <div className="space-y-3">
-            <div className="flex items-start justify-between gap-2">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
               <div>
-                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                  Zone 2 · Today&apos;s Experience
-                </p>
-                <h3 className="font-display text-lg font-semibold text-[var(--ink-primary)] mt-0.5">
+                <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
                   Day {xpSummary.activeDayId}
-                </h3>
+                </p>
+                {hasValidTz && (
+                  <p className="font-mono text-[9.5px] text-[var(--ink-muted)]">
+                    Closes local midnight · {xpSummary.timeZone}
+                  </p>
+                )}
               </div>
               <span
                 data-testid="today-settlement-status"
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] border chamfer-xs shrink-0 ${dayStatusStyles[effectiveDayStatus].badge}`}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] border chamfer-xs shrink-0 ${dayStatusStyles[effectiveDayStatus].badge}`}
               >
-                {effectiveDayStatus === 'SETTLED' && <Lock className="w-3 h-3" />}
-                {effectiveDayStatus === 'SETTLING' && <Loader2 className="w-3 h-3 animate-spin" />}
-                {effectiveDayStatus === 'ACTIVE' && <Clock className="w-3 h-3" />}
+                {effectiveDayStatus === 'SETTLED' && <Lock className="w-2.5 h-2.5" />}
+                {effectiveDayStatus === 'SETTLING' && <Loader2 className="w-2.5 h-2.5 animate-spin" />}
+                {effectiveDayStatus === 'ACTIVE' && <Clock className="w-2.5 h-2.5" />}
                 {dayStatusStyles[effectiveDayStatus].label}
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 font-mono tabular-nums">
-              <div className="p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
-                <p className="text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
-                  Earned Today
-                </p>
-                <p className="font-display text-lg font-bold text-[var(--ink-primary)] mt-0.5">
+            <div className="grid grid-cols-2 gap-1.5 font-mono tabular-nums">
+              <div className="px-2 py-1.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
+                <p className="text-[9px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">Earned Today</p>
+                <p className="font-display text-base font-bold text-[var(--ink-primary)] leading-tight">
                   +{xpSummary.earnedTodayTotalXp}
                 </p>
-                <p className="text-[10px] text-[var(--ink-muted)] mt-0.5">
-                  {xpSummary.earnedTodayCommittedXp} perm · {xpSummary.earnedTodayPendingXp} pend
+                <p className="text-[9.5px] text-[var(--ink-muted)]">
+                  {xpSummary.earnedTodayCommittedXp}p · {xpSummary.earnedTodayPendingXp} pending
                 </p>
               </div>
 
-              <div className="p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
-                <p className="text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
-                  Pending Queue
-                </p>
-                <p className="font-display text-lg font-bold text-[var(--highlight-primary)] mt-0.5">
+              <div className="px-2 py-1.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
+                <p className="text-[9px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">Pending Queue</p>
+                <p className="font-display text-base font-bold text-[var(--highlight-primary)] leading-tight">
                   {xpSummary.awaitingCommitmentCount}
                 </p>
-                <p className="text-[10px] text-[var(--ink-muted)] mt-0.5">
-                  {xpSummary.awaitingCommitmentCount === 1 ? 'active reward' : 'active rewards'}
+                <p className="text-[9.5px] text-[var(--ink-muted)]">
+                  {xpSummary.earnedTodayReversedXp > 0
+                    ? `-${xpSummary.earnedTodayReversedXp} rev`
+                    : xpSummary.awaitingCommitmentCount === 1
+                      ? 'active reward'
+                      : 'active rewards'}
                 </p>
               </div>
-            </div>
-
-            {xpSummary.earnedTodayReversedXp > 0 && (
-              <div className="px-3 py-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] flex items-center justify-between text-xs font-mono tabular-nums">
-                <span className="inline-flex items-center gap-1.5 text-[var(--ink-muted)]">
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  Reversed today
-                </span>
-                <span className="text-[var(--ink-secondary)]">
-                  -{xpSummary.earnedTodayReversedXp} XP ({xpSummary.reversedCountToday})
-                </span>
-              </div>
-            )}
-
-            <div className="p-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] space-y-1.5 text-xs">
-              <p className="text-[var(--ink-secondary)] leading-relaxed">
-                {dayStatusStyles[effectiveDayStatus].summary}
-              </p>
-              {hasValidTz && (
-                <p className="font-mono text-[10px] text-[var(--ink-muted)]">
-                  Settlement boundary: Local midnight · {xpSummary.timeZone}
-                </p>
-              )}
             </div>
           </div>
 
-          <div className="space-y-2 pt-1">
+          <div className="flex items-center gap-1.5">
             {effectiveDayStatus === 'SETTLED' ? (
               <div
                 data-testid="vault-day-settled-status"
-                className="w-full px-3 py-2 chamfer-xs border border-[var(--signal-emerald)]/40 bg-[var(--signal-emerald)]/10 font-mono text-xs uppercase tracking-[0.08em] text-[var(--signal-emerald)] flex items-center justify-center gap-1.5"
+                className="flex-1 px-2.5 py-1 chamfer-xs border border-[var(--signal-emerald)]/40 bg-[var(--signal-emerald)]/10 font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--signal-emerald)] flex items-center justify-center gap-1"
               >
-                <Lock className="w-3.5 h-3.5" />
-                Day Settled Permanently
+                <Lock className="w-3 h-3" />
+                Settled
               </div>
             ) : (
               <Button
@@ -466,22 +415,22 @@ export const ExperienceCommandDeck: React.FC = () => {
                 disabled={effectiveDayStatus === 'SETTLING'}
                 onClick={handleCloseActiveDay}
                 data-testid="vault-close-day-btn"
-                className="w-full"
+                className="flex-1"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                {effectiveDayStatus === 'SETTLING' ? 'Settling Day...' : 'Close Day & Commit XP'}
+                {effectiveDayStatus === 'SETTLING' ? 'Settling...' : 'Close Day'}
               </Button>
             )}
 
-            <button
-              type="button"
+            <Button
+              size="sm"
+              variant="ghost"
               onClick={() => setSettlementHistoryOpen(true)}
               data-testid="open-settlement-history-btn"
-              className="w-full py-1.5 font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <History className="w-3.5 h-3.5" />
-              View Settlement History ({daySessions.length})
-            </button>
+              Log ({daySessions.length})
+            </Button>
           </div>
         </ChamferPanel>
       </div>
@@ -489,11 +438,11 @@ export const ExperienceCommandDeck: React.FC = () => {
       {/* ================================================================== */}
       {/* ZONE 3 (Recent Experience Activity) & ZONE 4 (Progression/Targets) */}
       {/* ================================================================== */}
-      <div className="grid lg:grid-cols-12 gap-4 items-start">
+      <div className="grid lg:grid-cols-12 gap-3 items-start">
         {/* ZONE 3: Recent Experience Activity */}
         <ChamferPanel
           chamfer="md"
-          className="lg:col-span-7 p-4 sm:p-5 space-y-4"
+          className="lg:col-span-7 p-3 space-y-2.5"
           data-testid="command-deck-zone-activity"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -555,23 +504,21 @@ export const ExperienceCommandDeck: React.FC = () => {
                       type="button"
                       onClick={() => setInspectedReward(entry)}
                       data-testid={`ledger-row-${entry.status}`}
-                      className="w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs hover:bg-[var(--surface-subtle)]/70 transition-colors cursor-pointer"
+                      className="w-full text-left px-2.5 py-1.5 flex items-center justify-between gap-2 text-xs hover:bg-[var(--surface-subtle)]/70 transition-colors cursor-pointer"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <p className="font-medium text-[var(--ink-primary)] truncate">
-                            {entry.label}
-                          </p>
-                        </div>
-                        <p className="font-mono text-[10px] text-[var(--ink-muted)] mt-0.5 truncate">
-                          {getSourceCategoryShort(entry.sourceType)} · Day {entry.sessionDayId} ·{' '}
+                        <p className="font-medium text-[var(--ink-primary)] truncate leading-tight">
+                          {entry.label}
+                        </p>
+                        <p className="font-mono text-[9.5px] text-[var(--ink-muted)] truncate">
+                          {getSourceCategoryShort(entry.sourceType)} · {entry.sessionDayId} ·{' '}
                           {formatShortTimestamp(entry.committedAt ?? entry.reversedAt ?? entry.updatedAt)}
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-2.5 shrink-0 font-mono tabular-nums">
+                      <div className="flex items-center gap-2 shrink-0 font-mono tabular-nums">
                         <span
-                          className={`font-semibold ${
+                          className={`text-[11px] font-semibold ${
                             entry.status === 'reversed'
                               ? 'line-through text-[var(--ink-muted)]'
                               : entry.status === 'pending'
@@ -582,7 +529,7 @@ export const ExperienceCommandDeck: React.FC = () => {
                           +{entry.xpAmount} XP
                         </span>
                         <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] uppercase tracking-[0.06em] border chamfer-xs ${statusMeta.cls}`}
+                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[9.5px] uppercase tracking-[0.05em] border chamfer-xs ${statusMeta.cls}`}
                         >
                           {statusMeta.icon}
                           {statusMeta.text}
@@ -595,13 +542,12 @@ export const ExperienceCommandDeck: React.FC = () => {
 
               {/* Bounded Pagination Controls */}
               {filteredLedger.length > ACTIVITY_PAGE_SIZE && (
-                <div className="flex items-center justify-between text-xs font-mono text-[var(--ink-muted)] tabular-nums">
+                <div className="flex items-center justify-between text-[11px] font-mono text-[var(--ink-muted)] tabular-nums">
                   <span>
-                    Showing {safePage * ACTIVITY_PAGE_SIZE + 1}–
-                    {Math.min((safePage + 1) * ACTIVITY_PAGE_SIZE, filteredLedger.length)} of{' '}
-                    {filteredLedger.length}
+                    {safePage * ACTIVITY_PAGE_SIZE + 1}–
+                    {Math.min((safePage + 1) * ACTIVITY_PAGE_SIZE, filteredLedger.length)} / {filteredLedger.length}
                   </span>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1">
                     <Button
                       size="sm"
                       variant="ghost"
@@ -630,12 +576,12 @@ export const ExperienceCommandDeck: React.FC = () => {
         {/* ZONE 4: Progression & Milestones */}
         <ChamferPanel
           chamfer="md"
-          className="lg:col-span-5 p-4 sm:p-5 space-y-4"
+          className="lg:col-span-5 p-3 space-y-2.5"
           data-testid="command-deck-zone-milestones"
         >
           <SectionHeader
             title="Progression & Milestones"
-            subtitle="Zone 4 · Permanent targets only — pending evidence never unlocks achievements"
+            subtitle="Permanent targets only"
           />
 
           {/* Next Permanent Level Target */}
