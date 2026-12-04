@@ -289,9 +289,9 @@ export const TelemetryMetric: React.FC<{
   accentColor?: string;
   icon?: React.ReactNode;
 }> = ({ label, value, detail, accentColor = 'var(--accent-primary)', icon }) => (
-  <div className="hud-surface chamfer-sm p-3 flex flex-col justify-between gap-1.5 min-w-0">
-    <div className="flex items-center justify-between gap-2">
-      <span className="text-[10px] font-mono tracking-[0.12em] uppercase text-[var(--ink-muted)] truncate">
+  <div className="hud-surface chamfer-xs px-2.5 py-2 flex flex-col justify-between gap-1 min-w-0">
+    <div className="flex items-center justify-between gap-1.5">
+      <span className="text-[9.5px] font-mono tracking-[0.11em] uppercase text-[var(--ink-muted)] truncate">
         {label}
       </span>
       {icon && (
@@ -301,16 +301,16 @@ export const TelemetryMetric: React.FC<{
       )}
     </div>
     <div>
-      <p className="font-display text-lg sm:text-xl font-bold tabular-nums text-[var(--ink-primary)] tracking-tight leading-tight">
+      <p className="font-display text-base sm:text-lg font-bold tabular-nums text-[var(--ink-primary)] tracking-tight leading-tight">
         {value}
       </p>
-      {detail && <p className="text-[11px] text-[var(--ink-secondary)] mt-0.5 truncate">{detail}</p>}
+      {detail && <p className="text-[10.5px] text-[var(--ink-secondary)] mt-0.5 truncate">{detail}</p>}
     </div>
   </div>
 );
 
 /* -------------------------------------------------------------------------- */
-/* Meridian Signature Hex-Core Momentum Reactor (Dashboard Primary Anchor)    */
+/* Meridian Signature Hex-Core Momentum Reactor (Compact Dashboard Module)    */
 /* -------------------------------------------------------------------------- */
 export const HexReactorDial: React.FC<{
   habitPct: number;
@@ -320,7 +320,6 @@ export const HexReactorDial: React.FC<{
 }> = ({ habitPct, taskPct, focusPct, overallPct }) => {
   const clamp = (v: number) => Math.max(0, Math.min(100, v));
 
-  // Regular hexagon perimeter helper for clean SVG strokeDashoffset animation
   const hexPoints = (r: number) => {
     const pts: string[] = [];
     for (let i = 0; i < 6; i += 1) {
@@ -342,15 +341,15 @@ export const HexReactorDial: React.FC<{
   const innerPerim = hexPerimeter(innerR);
 
   return (
-    <div className="flex flex-col items-center w-full" data-testid="hex-momentum-reactor">
-      <div className="relative w-[192px] h-[192px] sm:w-[212px] sm:h-[212px] flex items-center justify-center">
+    <div className="flex flex-col items-center" data-testid="hex-momentum-reactor">
+      <div className="relative w-[132px] h-[132px] sm:w-[144px] sm:h-[144px] flex items-center justify-center">
         <svg
           viewBox="0 0 260 260"
           className="w-full h-full"
           role="img"
           aria-label={`Daily momentum reactor at ${overallPct}%: habits ${habitPct}%, tasks ${taskPct}%, focus ${focusPct}%`}
         >
-          {/* Outer rotating dashed optical reticle */}
+          {/* Outer dashed optical reticle */}
           <polygon
             points={hexPoints(118)}
             fill="none"
@@ -358,7 +357,6 @@ export const HexReactorDial: React.FC<{
             strokeWidth="1"
             strokeDasharray="6 6"
             strokeOpacity="0.28"
-            className="hud-reticle-spin"
           />
 
           {/* Track Hexagons */}
@@ -374,7 +372,7 @@ export const HexReactorDial: React.FC<{
             strokeWidth="7"
             strokeDasharray={outerPerim}
             strokeDashoffset={outerPerim * (1 - clamp(habitPct) / 100)}
-            className="transition-all duration-700 ease-out"
+            className="transition-all duration-500 ease-out"
           />
           <polygon
             points={hexPoints(midR)}
@@ -383,7 +381,7 @@ export const HexReactorDial: React.FC<{
             strokeWidth="6"
             strokeDasharray={midPerim}
             strokeDashoffset={midPerim * (1 - clamp(taskPct) / 100)}
-            className="transition-all duration-700 ease-out"
+            className="transition-all duration-500 ease-out"
           />
           <polygon
             points={hexPoints(innerR)}
@@ -392,7 +390,7 @@ export const HexReactorDial: React.FC<{
             strokeWidth="5"
             strokeDasharray={innerPerim}
             strokeDashoffset={innerPerim * (1 - clamp(focusPct) / 100)}
-            className="transition-all duration-700 ease-out"
+            className="transition-all duration-500 ease-out"
           />
 
           {/* Core Hex Plate */}
@@ -422,29 +420,29 @@ export const HexReactorDial: React.FC<{
         </svg>
 
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-          <span className="font-display text-3xl sm:text-4xl font-bold tabular-nums text-[var(--ink-primary)] tracking-tight">
+          <span className="font-display text-2xl sm:text-[1.65rem] font-bold tabular-nums text-[var(--ink-primary)] tracking-tight leading-none">
             {overallPct}%
           </span>
-          <span className="font-mono text-[10px] tracking-[0.16em] uppercase text-[var(--ink-muted)] mt-1">
+          <span className="font-mono text-[9px] tracking-[0.14em] uppercase text-[var(--ink-muted)] mt-1">
             Daily Core
           </span>
         </div>
       </div>
 
       {/* Calibrated Ring Legend */}
-      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs font-mono tabular-nums text-[var(--ink-secondary)] mt-1">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-1.5 bg-[var(--accent-primary)]" aria-hidden="true" />
+      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10.5px] font-mono tabular-nums text-[var(--ink-secondary)] mt-1.5">
+        <span className="inline-flex items-center gap-1">
+          <span className="w-2 h-1 bg-[var(--accent-primary)]" aria-hidden="true" />
           <span>Habits</span>
           <strong className="text-[var(--ink-primary)]">{habitPct}%</strong>
         </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-1.5 bg-[var(--highlight-primary)]" aria-hidden="true" />
+        <span className="inline-flex items-center gap-1">
+          <span className="w-2 h-1 bg-[var(--highlight-primary)]" aria-hidden="true" />
           <span>Tasks</span>
           <strong className="text-[var(--ink-primary)]">{taskPct}%</strong>
         </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-1.5 bg-[var(--signal-emerald)]" aria-hidden="true" />
+        <span className="inline-flex items-center gap-1">
+          <span className="w-2 h-1 bg-[var(--signal-emerald)]" aria-hidden="true" />
           <span>Focus</span>
           <strong className="text-[var(--ink-primary)]">{focusPct}%</strong>
         </span>
@@ -454,52 +452,103 @@ export const HexReactorDial: React.FC<{
 };
 
 /* -------------------------------------------------------------------------- */
-/* Ambient Command Backdrop (Lightweight Grid + Single 1px Scanner Sweep)     */
+/* Ambient Operating Environment Backdrop (Zero-JS, Low-GPU Architectural HUD) */
 /* -------------------------------------------------------------------------- */
 export const AmbientCommandBackdrop: React.FC = () => (
   <div
     aria-hidden="true"
     className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
   >
-    {/* Two-tier blueprint grid: fine coordinates over a wider structural lattice */}
+    {/* Deep atmospheric radial horizon illumination (pure static CSS gradients) */}
+    <div
+      className="absolute inset-0 opacity-45 dark:opacity-100"
+      style={{
+        background:
+          'radial-gradient(ellipse 64% 48% at 50% 46%, rgba(34, 211, 238, 0.085) 0%, rgba(14, 165, 233, 0.025) 42%, transparent 74%)',
+      }}
+    />
+    <div
+      className="absolute inset-x-0 top-0 h-[280px] opacity-30 dark:opacity-80"
+      style={{
+        background:
+          'radial-gradient(ellipse 56% 42% at 50% -10%, var(--accent-glow) 0%, transparent 72%)',
+      }}
+    />
+
+    {/* Two-tier technical lattice grid */}
     <div className="absolute inset-0 hud-bg-grid opacity-70 dark:opacity-100" />
 
-    {/* Coordinate rulers: fixed references that give the empty margins purpose */}
-    <div className="hud-bg-ruler-y absolute inset-y-0 left-[6px] w-[1px] opacity-20 dark:opacity-35" />
-    <div className="hud-bg-ruler-x absolute inset-x-0 top-[52px] h-[1px] opacity-15 dark:opacity-25" />
+    {/* Edge coordinate rulers */}
+    <div className="hud-bg-ruler-y absolute inset-y-0 left-[10px] w-[1px] opacity-20 dark:opacity-30" />
+    <div className="hud-bg-ruler-y absolute inset-y-0 right-[10px] w-[1px] opacity-20 dark:opacity-30" />
+    <div className="hud-bg-ruler-x absolute inset-x-0 top-[44px] h-[1px] opacity-15 dark:opacity-25" />
 
-    {/* Registration marks in the exposed margins outside the display plate */}
-    <div className="absolute left-4 top-[72px] hidden lg:block">
-      <span className="block h-px w-5 bg-[var(--accent-primary)] opacity-45" />
-      <span className="mt-1 block h-px w-3 bg-[var(--border-strong)] opacity-50" />
-    </div>
-    <div className="absolute right-4 top-[72px] hidden lg:block text-right">
-      <span className="ml-auto block h-px w-5 bg-[var(--accent-primary)] opacity-45" />
-      <span className="ml-auto mt-1 block h-px w-3 bg-[var(--border-strong)] opacity-50" />
-    </div>
+    {/* Lightweight static architectural SVG geometry in exposed outer margins */}
+    <svg
+      className="absolute inset-0 h-full w-full opacity-50 dark:opacity-75"
+      viewBox="0 0 1920 1080"
+      preserveAspectRatio="xMidYMid slice"
+      fill="none"
+    >
+      {/* Subtle outer structural framing rails */}
+      <path
+        d="M 72 110 L 116 66 L 420 66 M 1848 110 L 1804 66 L 1500 66"
+        stroke="var(--border-subtle)"
+        strokeWidth="1"
+      />
+      <path
+        d="M 72 958 L 116 1002 L 420 1002 M 1848 958 L 1804 1002 L 1500 1002"
+        stroke="var(--border-subtle)"
+        strokeWidth="1"
+      />
 
-    {/* Subtle top atmospheric cyan horizon wash in dark mode */}
+      {/* Horizontal sightlines converging softly toward the central display frame */}
+      <line x1="28" y1="520" x2="340" y2="520" stroke="var(--accent-primary)" strokeOpacity="0.16" strokeWidth="1" />
+      <line x1="1580" y1="520" x2="1892" y2="520" stroke="var(--accent-primary)" strokeOpacity="0.16" strokeWidth="1" />
+      <line x1="960" y1="42" x2="960" y2="112" stroke="var(--accent-primary)" strokeOpacity="0.14" strokeWidth="1" />
+
+      {/* Outer left & right precision alignment crosshairs */}
+      <g stroke="var(--accent-primary)" strokeOpacity="0.28" strokeWidth="1">
+        <path d="M 164 510 L 164 530 M 154 520 L 174 520" />
+        <path d="M 1756 510 L 1756 530 M 1746 520 L 1766 520" />
+        <circle cx="164" cy="520" r="14" strokeOpacity="0.12" />
+        <circle cx="1756" cy="520" r="14" strokeOpacity="0.12" />
+      </g>
+
+      {/* Subtle corner angular registration chevrons in exposed dark field */}
+      <g stroke="var(--accent-primary)" strokeOpacity="0.24" strokeWidth="1">
+        <path d="M 96 150 L 96 124 L 122 124" />
+        <path d="M 1824 150 L 1824 124 L 1798 124" />
+        <path d="M 96 914 L 96 940 L 122 940" />
+        <path d="M 1824 914 L 1824 940 L 1798 940" />
+      </g>
+
+      {/* Subtle large orbital arc framing the center console */}
+      <circle
+        cx="960"
+        cy="520"
+        r="620"
+        stroke="var(--accent-primary)"
+        strokeOpacity="0.06"
+        strokeDasharray="6 14"
+        strokeWidth="1"
+      />
+      <circle
+        cx="960"
+        cy="520"
+        r="760"
+        stroke="var(--border-subtle)"
+        strokeOpacity="0.16"
+        strokeWidth="1"
+      />
+    </svg>
+
+    {/* Subtle perimeter vignette so the central display console reads as focal anchor */}
     <div
-      className="absolute inset-x-0 top-0 h-[360px] opacity-35 dark:opacity-100"
+      className="absolute inset-0 opacity-0 dark:opacity-100"
       style={{
         background:
-          'radial-gradient(ellipse 68% 48% at 55% -8%, var(--accent-glow) 0%, transparent 72%)',
-      }}
-    />
-    {/* Low ambient pool behind the workspace, kept behind the plate */}
-    <div
-      className="absolute inset-x-[8%] bottom-[12%] top-[14%] opacity-40 dark:opacity-70"
-      style={{
-        background:
-          'radial-gradient(ellipse 52% 42% at 50% 50%, var(--accent-glow) 0%, transparent 76%)',
-      }}
-    />
-    {/* Single 1px optical scanner sweep (compositor-only, auto-disabled on reduced motion) */}
-    <div
-      className="hud-scanner-line absolute inset-x-0 top-0 h-[1px]"
-      style={{
-        background:
-          'linear-gradient(90deg, transparent 0%, var(--accent-primary) 50%, transparent 100%)',
+          'radial-gradient(ellipse 84% 82% at 50% 48%, transparent 56%, rgba(1, 3, 6, 0.72) 100%)',
       }}
     />
   </div>

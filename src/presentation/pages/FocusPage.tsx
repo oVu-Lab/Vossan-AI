@@ -293,13 +293,13 @@ export const FocusPage: React.FC = () => {
       />
 
       {/* Main Chronometer Stage */}
-      <div className="grid lg:grid-cols-12 gap-4 items-start">
+      <div className="grid lg:grid-cols-12 gap-3.5 items-start">
         <ChamferPanel
           chamfer="lg"
           brackets
           accentTop
           accentColor={mode === 'break' ? 'var(--highlight-primary)' : 'var(--accent-primary)'}
-          className="lg:col-span-7 p-4 sm:p-5 flex flex-col items-center space-y-4"
+          className="lg:col-span-7 p-3.5 sm:p-4 flex flex-col items-center space-y-3"
         >
           <SegmentedTabs
             active={mode}
@@ -315,8 +315,8 @@ export const FocusPage: React.FC = () => {
           />
 
           {mode === 'custom' && !running && (
-            <div className="flex items-center gap-3">
-              <label htmlFor="custom-focus-min" className="font-mono text-xs uppercase tracking-[0.08em] text-[var(--ink-secondary)]">
+            <div className="flex items-center gap-2.5">
+              <label htmlFor="custom-focus-min" className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-secondary)]">
                 Duration (minutes):
               </label>
               <input
@@ -326,14 +326,14 @@ export const FocusPage: React.FC = () => {
                 max={180}
                 value={customMinutes}
                 onChange={(e) => setCustomMinutes(Number(e.target.value) || 25)}
-                className="w-20 chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2.5 py-1.5 text-sm font-mono tabular-nums text-center"
+                className="w-18 chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2 py-1 text-xs font-mono tabular-nums text-center"
               />
             </div>
           )}
 
           {/* Hexagonal Bezel + Precision 60-Tick Chronometer Dial */}
           <div className="relative flex items-center justify-center" data-testid="focus-timer-dial">
-            <svg width="232" height="232" viewBox="0 0 280 280" aria-hidden="true">
+            <svg width="188" height="188" viewBox="0 0 280 280" aria-hidden="true">
               <polygon
                 points={hexOuterPoints}
                 fill="none"
@@ -376,16 +376,16 @@ export const FocusPage: React.FC = () => {
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="font-display text-5xl font-bold tabular-nums tracking-tight text-[var(--ink-primary)]">
+              <span className="font-display text-3xl sm:text-4xl font-bold tabular-nums tracking-tight text-[var(--ink-primary)]">
                 {mm}:{ss}
               </span>
-              <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)] mt-1.5">
+              <span className="font-mono text-[10px] tracking-[0.14em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)] mt-1">
                 {running ? 'Active Session' : mode === 'break' ? 'Recovery Break' : 'Standby'}
               </span>
             </div>
           </div>
 
-          <div className="w-full max-w-md">
+          <div className="w-full max-w-sm">
             <Input
               aria-label="Focus intention"
               placeholder="Single intention for this block (e.g., Draft section 2)"
@@ -394,10 +394,10 @@ export const FocusPage: React.FC = () => {
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-3">
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
             {!running ? (
-              <Button size="lg" onClick={handleStart}>
-                <Play className="w-4 h-4" />
+              <Button size="md" onClick={handleStart}>
+                <Play className="w-3.5 h-3.5" />
                 {secondsLeft < totalSeconds ? 'Resume Focus' : 'Start Focus'}
               </Button>
             ) : (

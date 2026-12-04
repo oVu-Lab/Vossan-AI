@@ -227,79 +227,79 @@ export const ExperienceCommandDeck: React.FC = () => {
           chamfer="lg"
           brackets
           accentTop
-          className={`sigil-tier-${liveSigil.tier} lg:col-span-8 p-4 sm:p-5 flex flex-col justify-between gap-4`}
+          className={`sigil-tier-${liveSigil.tier} lg:col-span-8 p-3.5 sm:p-4 flex flex-col justify-between gap-3`}
           data-testid="command-deck-zone-standing"
         >
-          <div className="flex items-center gap-3.5 min-w-0">
+          <div className="flex items-center gap-3 min-w-0">
             <OrbitalSignalSigil
-              size={96}
+              size={64}
               tier={liveSigil.tier}
               subTier={liveSigil.subTier}
               progressPercent={levelInfo.progressPercent}
               ascensionTriggerId={ascensionTriggerId}
             />
             <div className="min-w-0">
-              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--sigil-primary)] truncate">
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--sigil-primary)] truncate">
                 Zone 1 · Permanent Standing · {liveSpec.code}
               </p>
               <div className="flex flex-wrap items-baseline gap-2 mt-0.5">
                 <h2
-                  className="font-display text-2xl sm:text-3xl font-bold text-[var(--ink-primary)] tracking-tight"
+                  className="font-display text-xl sm:text-2xl font-bold text-[var(--ink-primary)] tracking-tight"
                   data-testid="vault-permanent-level"
                 >
                   LV {String(levelInfo.level).padStart(2, '0')}
                 </h2>
-                <span className="font-display text-base sm:text-lg font-semibold text-[var(--ink-secondary)] truncate">
+                <span className="font-display text-sm sm:text-base font-semibold text-[var(--ink-secondary)] truncate">
                   {levelInfo.title}
                 </span>
               </div>
-              <p className="font-mono text-[11px] text-[var(--ink-muted)] mt-0.5">
+              <p className="font-mono text-[10.5px] text-[var(--ink-muted)] mt-0.5">
                 {xpRemainingToNextPermanentLevel} permanent XP needed for Level {levelInfo.level + 1}
               </p>
             </div>
           </div>
 
           {/* 3-Column Clear Permanent vs Pending vs Provisional Displayed Strip */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <div className="p-3 chamfer-xs border border-[var(--sigil-primary)]/40 bg-[var(--surface-canvas)]">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div className="p-2.5 chamfer-xs border border-[var(--sigil-primary)]/40 bg-[var(--surface-canvas)]">
               <div className="flex items-center justify-between gap-1.5">
-                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
                   Permanent XP
                 </span>
                 <ShieldCheck className="w-3.5 h-3.5 text-[var(--sigil-primary)] shrink-0" />
               </div>
               <p
-                className="font-display text-2xl font-bold tabular-nums text-[var(--ink-primary)] mt-1"
+                className="font-display text-lg font-bold tabular-nums text-[var(--ink-primary)] mt-0.5"
                 data-testid="vault-permanent-xp"
               >
                 {xpSummary.committedXp}
               </p>
-              <p className="font-mono text-[10px] text-[var(--ink-secondary)] mt-0.5">
+              <p className="font-mono text-[9.5px] text-[var(--ink-secondary)] mt-0.5">
                 Committed · Immutable
               </p>
             </div>
 
-            <div className="p-3 chamfer-xs border border-dashed border-[var(--highlight-primary)]/55 bg-[var(--surface-canvas)]">
+            <div className="p-2.5 chamfer-xs border border-dashed border-[var(--highlight-primary)]/55 bg-[var(--surface-canvas)]">
               <div className="flex items-center justify-between gap-1.5">
-                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--highlight-primary)]">
+                <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--highlight-primary)]">
                   Pending XP
                 </span>
                 <Clock className="w-3.5 h-3.5 text-[var(--highlight-primary)] shrink-0" />
               </div>
               <p
-                className="font-display text-2xl font-bold tabular-nums text-[var(--highlight-primary)] mt-1"
+                className="font-display text-lg font-bold tabular-nums text-[var(--highlight-primary)] mt-0.5"
                 data-testid="vault-pending-xp"
               >
                 +{xpSummary.pendingXp}
               </p>
-              <p className="font-mono text-[10px] text-[var(--ink-muted)] mt-0.5">
+              <p className="font-mono text-[9.5px] text-[var(--ink-muted)] mt-0.5">
                 Provisional · Reversible until close
               </p>
             </div>
 
-            <div className="p-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
+            <div className="p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
               <div className="flex items-center justify-between gap-1.5">
-                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
                   Displayed XP
                 </span>
                 <span className="font-mono text-[9px] uppercase tracking-[0.08em] px-1.5 py-0.5 border border-[var(--border-subtle)] text-[var(--ink-muted)]">
@@ -307,12 +307,12 @@ export const ExperienceCommandDeck: React.FC = () => {
                 </span>
               </div>
               <p
-                className="font-display text-2xl font-bold tabular-nums text-[var(--ink-primary)] mt-1"
+                className="font-display text-lg font-bold tabular-nums text-[var(--ink-primary)] mt-0.5"
                 data-testid="vault-displayed-xp"
               >
                 {xpSummary.displayedXp}
               </p>
-              <p className="font-mono text-[10px] text-[var(--ink-muted)] mt-0.5">
+              <p className="font-mono text-[9.5px] text-[var(--ink-muted)] mt-0.5">
                 Permanent + Pending
               </p>
             </div>

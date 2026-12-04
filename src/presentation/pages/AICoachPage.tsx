@@ -221,7 +221,11 @@ export const AICoachPage: React.FC = () => {
   }, [activeMessages, data, services, input, activeConvId]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (activeMessages.length === 0 && !isResponding && !streamingText) return;
+    const scroller = endRef.current?.parentElement;
+    if (scroller) {
+      scroller.scrollTop = scroller.scrollHeight;
+    }
   }, [activeMessages.length, isResponding, streamingText]);
 
   if (!data) return null;
@@ -719,9 +723,9 @@ export const AICoachPage: React.FC = () => {
         }
       />
 
-      <div className="grid lg:grid-cols-12 gap-4 lg:h-[calc(100dvh-var(--hud-dock-h)-9.5rem)] lg:min-h-[480px] lg:max-h-[680px]">
+      <div className="grid lg:grid-cols-12 gap-3.5 lg:h-[440px] xl:h-[470px]">
         {/* Conversation Thread Rail */}
-        <ChamferPanel as="aside" chamfer="md" className="lg:col-span-3 p-3.5 flex flex-col max-h-[260px] lg:max-h-full lg:h-full">
+        <ChamferPanel as="aside" chamfer="md" className="lg:col-span-3 p-3 flex flex-col max-h-[220px] lg:max-h-full lg:h-full">
           <div className="flex items-center justify-between pb-3 mb-3 border-b border-[var(--border-subtle)]">
             <p className="font-mono text-[11px] tracking-[0.12em] uppercase text-[var(--ink-muted)]">
               Threads ({data.conversations.length})
@@ -807,8 +811,8 @@ export const AICoachPage: React.FC = () => {
         </ChamferPanel>
 
         {/* Main Communication Workspace */}
-        <ChamferPanel chamfer="md" brackets accentTop className="lg:col-span-9 flex flex-col min-h-[380px] sm:min-h-[460px] max-h-[72dvh] lg:h-full lg:max-h-[680px]">
-          <div className="px-5 py-3 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
+        <ChamferPanel chamfer="md" brackets accentTop className="lg:col-span-9 flex flex-col min-h-[340px] sm:min-h-[400px] max-h-[65dvh] lg:h-full lg:max-h-full">
+          <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-3 min-w-0">
               <span className="font-mono text-[11px] tracking-[0.12em] uppercase text-[var(--ink-secondary)]">
                 Vossan AI Coach Channel
