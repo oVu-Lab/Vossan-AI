@@ -28,9 +28,23 @@ import {
   UserSyncCoordinatorDO,
 } from './userSyncCoordinatorDO';
 import { createProviderEligibilityDeclaration } from '../../domain/eligibility';
+import { getLegalPolicyById, type TermsAcceptanceProof } from '../../domain/legalConsent';
 import { createMeridianWorkerHandler } from './worker';
 
 const MIGRATIONS_DIR = path.resolve(process.cwd(), 'migrations');
+
+/** Registration requires Terms acceptance; built from live policy metadata. */
+const WINDOW1_TERMS_ACCEPTANCE: TermsAcceptanceProof = (() => {
+  const termsPolicy = getLegalPolicyById('terms');
+  if (!termsPolicy) throw new Error('Terms policy metadata unavailable');
+  return {
+    policyId: 'terms',
+    policyVersion: termsPolicy.version,
+    materialRevision: termsPolicy.materialRevision,
+    accepted: true,
+    acceptedAtIso: '2026-11-30T18:30:00.000Z',
+  };
+})();
 const SYNTHETIC_DEFAULT_KEY = ['AI', 'za', 'SyServerDefaultKeyForTesting123456'].join('');
 const SYNTHETIC_USER_KEY = ['AI', 'za', 'SyUserPrivateSessionKey9876543210'].join('');
 
@@ -271,7 +285,7 @@ describe('Window 1 — Worker, D1, Durable Objects, Idempotency & XP Ledger Inte
     const { db, env, worker } = createHarness();
 
     const reg = await apiJson(worker, env, 'POST', '/api/auth/register', {
-      body: { email: 'fk@example.com', password: 'StrongPassword123!', displayName: 'FK User', deviceId: 'dev-fk' },
+      body: { email: 'fk@example.com', password: 'StrongPassword123!', displayName: 'FK User', deviceId: 'dev-fk', termsAcceptance: WINDOW1_TERMS_ACCEPTANCE },
     });
     assert.equal(reg.res.status, 201);
     const userId = (reg.json.user as { userId: string }).userId;
@@ -367,7 +381,7 @@ describe('Window 1 — Worker, D1, Durable Objects, Idempotency & XP Ledger Inte
   it('DO-1: Serializes concurrent pushes with strictly monotonic unique sequences and blocks concurrent duplicate mutationIds', async () => {
     const { db, env, worker, syncDOs } = createHarness();
     const reg = await apiJson(worker, env, 'POST', '/api/auth/register', {
-      body: { email: 'conc@example.com', password: 'StrongPassword123!', displayName: 'Conc', deviceId: 'dev-c1' },
+      body: { email: 'conc@example.com', password: 'StrongPassword123!', displayName: 'Conc', deviceId: 'dev-c1', termsAcceptance: WINDOW1_TERMS_ACCEPTANCE },
     });
     const cookie = reg.cookie;
     const nowMs = Date.parse('2026-11-30T12:00:00.000Z');
@@ -445,7 +459,7 @@ describe('Window 1 — Worker, D1, Durable Objects, Idempotency & XP Ledger Inte
   it('DO-2: Blocks concurrent in-flight duplicate mutationId, protects safePullHighWatermark, and recovers via alarm & pull reconciliation', async () => {
     const { db, env, worker, syncDOs, advanceTime, getNow } = createHarness();
     const reg = await apiJson(worker, env, 'POST', '/api/auth/register', {
-      body: { email: 'interleave@example.com', password: 'StrongPassword123!', displayName: 'Inter', deviceId: 'dev-i1' },
+      body: { email: 'interleave@example.com', password: 'StrongPassword123!', displayName: 'Inter', deviceId: 'dev-i1', termsAcceptance: WINDOW1_TERMS_ACCEPTANCE },
     });
     const cookie = reg.cookie;
     const accountIdHash = (reg.json.user as { accountIdHash: string }).accountIdHash;
@@ -556,10 +570,10 @@ describe('Window 1 — Worker, D1, Durable Objects, Idempotency & XP Ledger Inte
   it('IDEM-1: Enforces Sync idempotency (deterministic replay, payload mismatch, user isolation, expired replay rejection)', async () => {
     const { db, env, worker, getNow } = createHarness();
     const uA = await apiJson(worker, env, 'POST', '/api/auth/register', {
-      body: { email: 'idema@example.com', password: 'StrongPassword123!', displayName: 'UserA', deviceId: 'dev-a' },
+      body: { email: 'idema@example.com', password: 'StrongPassword123!', displayName: 'UserA', deviceId: 'dev-a', termsAcceptance: WINDOW1_TERMS_ACCEPTANCE },
     });
     const uB = await apiJson(worker, env, 'POST', '/api/auth/register', {
-      body: { email: 'idemb@example.com', password: 'StrongPassword123!', displayName: 'UserB', deviceId: 'dev-b' },
+      body: { email: 'idemb@example.com', password: 'StrongPassword123!', displayName: 'UserB', deviceId: 'dev-b', termsAcceptance: WINDOW1_TERMS_ACCEPTANCE },
     });
 
     const baseMutation = {
@@ -862,7 +876,7 @@ describe('Window 1 — Worker, D1, Durable Objects, Idempotency & XP Ledger Inte
     // Server-side append-only enforcement: DELETE on xp_ledger_entry is rejected
     const { db, env, worker, getNow } = createHarness();
     const reg = await apiJson(worker, env, 'POST', '/api/auth/register', {
-      body: { email: 'xpl@example.com', password: 'StrongPassword123!', displayName: 'XPL', deviceId: 'dev-xp' },
+      body: { email: 'xpl@example.com', password: 'StrongPassword123!', displayName: 'XPL', deviceId: 'dev-xp', termsAcceptance: WINDOW1_TERMS_ACCEPTANCE },
     });
     const delXp = await apiJson(worker, env, 'POST', '/api/sync/push', {
       cookie: reg.cookie,
@@ -900,7 +914,7 @@ describe('Window 1 — Worker, D1, Durable Objects, Idempotency & XP Ledger Inte
     const { db, env, worker, syncDOs, advanceTime, getNow } = createHarness();
 
     const regA = await apiJson(worker, env, 'POST', '/api/auth/register', {
-      body: { email: 'crash@example.com', password: 'StrongPassword123!', displayName: 'Crash', deviceId: 'dev-a' },
+      body: { email: 'crash@example.com', password: 'StrongPassword123!', displayName: 'Crash', deviceId: 'dev-a', termsAcceptance: WINDOW1_TERMS_ACCEPTANCE },
     });
     const loginB = await apiJson(worker, env, 'POST', '/api/auth/login', {
       body: { email: 'crash@example.com', password: 'StrongPassword123!', deviceId: 'dev-b' },
@@ -1040,7 +1054,7 @@ describe('Window 1 — Worker, D1, Durable Objects, Idempotency & XP Ledger Inte
     const { db, env, worker, advanceTime, getNow } = createHarness();
 
     const regA = await apiJson(worker, env, 'POST', '/api/auth/register', {
-      body: { email: 'replay@example.com', password: 'StrongPassword123!', displayName: 'Replay', deviceId: 'dev-a' },
+      body: { email: 'replay@example.com', password: 'StrongPassword123!', displayName: 'Replay', deviceId: 'dev-a', termsAcceptance: WINDOW1_TERMS_ACCEPTANCE },
     });
     const loginB = await apiJson(worker, env, 'POST', '/api/auth/login', {
       body: { email: 'replay@example.com', password: 'StrongPassword123!', deviceId: 'dev-b' },
@@ -1263,7 +1277,7 @@ describe('Window 1 — Worker, D1, Durable Objects, Idempotency & XP Ledger Inte
     const { db, env, worker } = createHarness({ now: () => t0 });
 
     const regA = await apiJson(worker, env, 'POST', '/api/auth/register', {
-      body: { email: 'race@example.com', password: 'StrongPassword123!', displayName: 'RaceUser', deviceId: 'dev-race-a' },
+      body: { email: 'race@example.com', password: 'StrongPassword123!', displayName: 'RaceUser', deviceId: 'dev-race-a', termsAcceptance: WINDOW1_TERMS_ACCEPTANCE },
     });
     assert.equal(regA.res.status, 201);
     const user = regA.json.user as import('../../domain/premiumContracts').AuthenticatedAccount;

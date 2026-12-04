@@ -36,7 +36,7 @@ export const Button: React.FC<ButtonProps> = ({
       'chamfer-sm bg-[var(--state-danger)] text-white font-semibold border border-[var(--state-danger)] hover:opacity-90',
   };
   const sizes: Record<NonNullable<ButtonProps['size']>, string> = {
-    sm: 'text-xs px-3 py-1.5 min-h-[34px] tracking-[0.02em]',
+    sm: 'text-xs px-3 py-1.5 min-h-[44px] tracking-[0.02em]',
     md: 'text-sm px-4 py-2 min-h-[40px] tracking-[0.01em]',
     lg: 'text-sm px-5 py-2.5 min-h-[44px] tracking-[0.02em]',
   };
@@ -431,7 +431,7 @@ export function SegmentedTabs<T extends string>({
               if (!isSelected) playInterfaceSound('toggle');
               onChange(item.id);
             }}
-            className={`relative px-3 py-1.5 text-xs font-mono tracking-[0.06em] uppercase chamfer-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[40px] sm:min-h-[34px] ${
+            className={`relative px-3 py-1.5 text-xs font-mono tracking-[0.06em] uppercase chamfer-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px] ${
               isSelected
                 ? 'text-[var(--ink-primary)] font-semibold'
                 : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -642,7 +642,7 @@ export {
 } from './MarkdownView';
 
 /* -------------------------------------------------------------------------- */
-/* Future-Ready Isolated Ad Slot (ADS_ENABLED = false by default)             */
+/* Isolated Ad Slot (AdSense adapter; bypassed whenever ADS_ENABLED is false)  */
 /* -------------------------------------------------------------------------- */
 export const AdSlot: React.FC<{
   placementId: AdPlacementId;

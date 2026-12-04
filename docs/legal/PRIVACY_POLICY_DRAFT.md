@@ -2,17 +2,24 @@
 
 > **DRAFT — LEGAL REVIEW REQUIRED.** This draft describes verified source behavior. It is not legal advice and must not be published until counsel completes review and all placeholders are resolved.
 
-**Effective date:** `[EFFECTIVE DATE]`  
-**Controller / provider:** `[LEGAL ENTITY NAME]`, `[REGISTERED ADDRESS]`  
-**Privacy contact:** `vossan.contact@gmail.com`
+**Effective date of this revision:** December 3, 2026 (owner-provided; not evidence that legal review or approval has occurred)  
+**Controller / provider:** **No registered company.** Vossan AI is a public-facing product and website name only. No legal entity, LLC, corporation, registered business name, registered address, or business registration number exists or may be asserted. Operational responsibility is assigned by the owner to the guardian associated with the Vossan AI privacy contact account below (an owner-provided responsibility assignment; the guardian's identity is not published and independent legal authority is not claimed).  
+**Privacy contact:** `vossan.contact@gmail.com`  
+**Review status:** DRAFT — not legal advice; counsel review incomplete; no U.S. state applicability determination has been made (see `docs/legal/US_STATE_LAW_RESEARCH.md`).
 
 ## 1. Scope and product modes
 
 Vossan AI is an independent AI-powered interface and local-first productivity workspace (not an AI model provider, and not affiliated with Google or Gemini) with the following plan structure:
 
-1. **Free Plan (Local-First)** — available now; no account is required; personal workspace data is stored in browser IndexedDB (`MeridianLocalDB`).
-2. **Optional Cloud Preview (source implementation)** — optional account, cloud sync, leaderboard, and community code paths exist in source; live advertising is disabled and paid billing is not active.
-3. **Premium Plan (planned paid subscription)** — planned future paid plan for optional online services; pricing, billing intervals, and payment processing are not implemented or active.
+1. **Free** — free plan intended to carry advertising.
+2. **Free Premium** — free plan intended to carry advertising.
+3. **Premium** — paid plan intended to be advertising-free.
+
+The three-plan structure above is the owner's recorded intent (owner decision, December 3, 2026). No entitlement difference between Free and Free Premium is authorized or described. **Live advertising is disabled in the current build and advertising is not active; no advertising provider is integrated.** Paid-Premium code paths exist in source but are not active or verified. Because advertising is disabled, no advertising-related processing, ad-request, or ad-consent activity currently occurs.
+
+- **Local-First mode** — available now; no account required; workspace data stored in browser IndexedDB (`MeridianLocalDB`).
+- **Optional account / cloud sync** — optional account, sync, leaderboard, and community code paths exist in source.
+- **Paid Premium** — code paths exist; **not active or verified**; subscription terms incomplete.
 
 ## 2. Data that stays on your device
 
@@ -50,13 +57,17 @@ The current client composition root selects direct browser-to-provider AI by def
 
 If you enable Free Premium account features, the service may process:
 
-- email address, display name, handle, public bio, password hash/salt, account status, and entitlement/subscription status. Cloud accounts do not require a global country/age declaration. Legacy `eligibility_json` columns may remain dormant for schema compatibility but are not populated by the current onboarding flow;
+- email address, display name, handle, public bio, password hash/salt, account status, and entitlement/subscription status. Cloud accounts do not require a global country/age declaration. Legacy `eligibility_json` columns and the `age_confirmed_18_plus`, `age_policy_version`, and `age_confirmed_at_ms` columns added by `migrations/0006_age_requirement_and_consent.sql` remain dormant for schema compatibility and are **not written by any current code path**;
 - session hashes, device identifiers, device labels/platform, user-agent, and truncated IP hashes;
 - sync envelopes, ciphertext, nonces, entity identifiers, versions, sync epoch, timestamps, tombstones, and cursors;
 - E2EE device public keys, wrapped key envelopes, key metadata, and recovery blobs;
 - leaderboard XP records and community posts, comments, reports, and public profile metadata.
 
 Sensitive sync entities (reflections and AI Coach history) require separate explicit opt-in and are stored as end-to-end encrypted envelopes. Structural sync metadata remains visible to the service.
+
+**One age-related record is created today, and it is not a global age gate.** When a user initiates a paid Premium checkout, Vossan AI writes a versioned age-of-majority **self-declaration** to `account_lifecycle_events` as the event `premium_age_of_majority_declared`, containing a boolean confirmation, the policy version, the declaration timestamp, and the explicit markers `assuranceLevel: "self_declared"` and `isLegalProofOfAge: false` (`src/server/cloudflare/billingService.ts:229-248`). It stores no age, no date of birth, and no age range, and it is created only at checkout — not at signup, and not for local-first or free use. Because billing is env-gated and not verified live, this record is not created in ordinary current use. It is disclosed here so that the statement "Vossan AI collects no age information" is never made as an unqualified claim.
+
+**Leaderboard and community are user-generated-content features.** `/api/leaderboard` and `/api/community/*` expose a user's handle, display name, public bio, equipped badge, and XP, and support posts, comments, and reports (`src/server/cloudflare/premiumRoutes.ts`, `src/server/cloudflare/communityService.ts`). Where enabled, these features process and publicly display personal information and host content from other users, which is why the account, leaderboard, and community features are the specific features restricted to users 13 and over in section 1.1 of [Terms of Service](./TERMS_OF_SERVICE_DRAFT.md). Their deployed availability is **NOT VERIFIED**.
 
 ### 3.4 Third-party browser requests
 
@@ -65,11 +76,11 @@ Sensitive sync entities (reflections and AI Coach history) require separate expl
 - **Cloudflare infrastructure** hosts static assets, Workers, Durable Objects, D1, and R2 when the cloud backend is deployed.
 - An optional transactional email provider may receive email address and verification/recovery tokens when configured.
 
-No analytics, behavioral tracking pixels, or live advertising SDKs are present in the current client source. Live AdSense is disabled.
+No analytics, behavioral tracking pixels, or live advertising SDKs are present in the current client source. Live AdSense is disabled, and Vossan AI does **not** use IP geolocation to infer your state, country, or jurisdiction. **This limitation is deliberate:** Vossan AI does not collect state or country selection, residence, date of birth, age ranges, or guardian identity, and does not run analytics to infer location. Where a legal obligation cannot be satisfied without that information, the conflict is documented rather than silently resolved by collection — see `docs/legal/US_STATE_LAW_RESEARCH.md` section 8.
 
 ## 4. Purposes
 
-We process data to provide the local workspace, authenticate accounts, synchronize opted-in data, protect the service, operate leaderboard/community features, respond to user requests, maintain security/deletion audit evidence, and comply with applicable obligations. Advertising consent, if ever enabled, would be a separate purpose and separate choice.
+We process data to provide the local workspace, authenticate accounts, synchronize opted-in data, protect the service, operate leaderboard/community features, respond to user requests, maintain security/deletion audit evidence, and comply with applicable obligations. Advertising consent, if ever enabled, would be a separate purpose and separate choice. Advertising is currently disabled; enabling it would require separate owner authorization and counsel review.
 
 ## 5. Legal bases (conditional)
 
@@ -79,11 +90,25 @@ Where GDPR/UK GDPR applies, potential bases include performance of a contract, l
 
 See [Data Retention & Deletion](./DATA_RETENTION_AND_DELETION.md). Local data persists until you delete it or clear browser storage. Cloud records persist while your account is active and are deleted through the account-deletion flow, subject to platform backup windows and documented audit retention.
 
-## 7. Your controls and rights
+## 7. Children, minors, and teen privacy rights
+
+**Not child-directed; no knowing collection from children under 13.** Vossan AI is a general-audience productivity workspace and is not directed to children under 13. Vossan AI does not knowingly collect personal information from children under 13, operates no verifiable parental consent mechanism, and asks no age, date-of-birth, or age-range question. The reasons the account, leaderboard, and community features are restricted to users 13 and over, and the limits of that restriction, are stated in section 1.1 of the [Terms of Service](./TERMS_OF_SERVICE_DRAFT.md). **This characterization is a factual description of product design, not a legal determination**: whether a service is directed to children turns on the multi-factor test in 16 C.F.R. § 312.2, and the operator has not measured its actual audience.
+
+**A disclaimer is not an exemption.** COPPA duties attach to a service directed to children, or to an operator with **actual knowledge** that it has collected personal information from a child (15 U.S.C. § 6502(a)(1); 16 C.F.R. § 312.3). Actual knowledge can arise without any age field — for example from support correspondence, or from what a user writes in reflections or AI Coach messages. Vossan AI therefore does not claim that declining to collect age information places it outside COPPA, and does not claim that a contractual prohibition on under-13 use substitutes for verifiable parental consent under 16 C.F.R. § 312.5. That conflict is recorded as unresolved under P0-5 rather than treated as closed by this section.
+
+**Parental and guardian rights where COPPA applies.** A parent or guardian may write to the privacy contact above to review the personal information collected from or about their child, direct that it no longer be collected or used, and request its deletion (16 C.F.R. §§ 312.5(c)(3), 312.6, 312.10). Vossan AI does not condition participation in any activity on a child disclosing more personal information than is reasonably necessary to participate (16 C.F.R. § 312.7). **Operational limit, stated plainly:** honoring such a request can require confirming the requester's identity and relationship to the child, while Vossan AI collects no guardian identity and operates no rights-request intake workflow verified in production (P1-11 and P1-13). This paragraph describes the right and the intended handling; it is not evidence that the handling is implemented, staffed, or deployed. A guardian's assumption of responsibility does not establish legal authority to act, and does not transfer any of Vossan AI's own obligations.
+
+**Retention limitation.** Vossan AI retains a child's personal information no longer than reasonably necessary for the purpose for which it was collected, then deletes it using reasonable measures (16 C.F.R. § 312.10), subject to the platform backup limits in section 6. The retention periods in `docs/PREMIUM_SYNC_ARCHITECTURE.md` are marked **proposed and requiring legal/business approval**, so no retention period is legally approved and deployed purge execution remains unverified (P1-13).
+
+**Third-party resources.** Loading third-party content such as Google Fonts causes the provider to receive browser request metadata including IP address, which falls within the persistent-identifier categories in 16 C.F.R. § 312.2, and an operator bears responsibility for collection performed by third parties on its service. Because no age step precedes page load or account creation, the mixed-audience design that permits collecting no personal information before age screening is **not available** to Vossan AI in its current architecture. The conflict is recorded here rather than resolved by wording.
+
+**Broader state definitions of "child."** Some state age-appropriate design regimes protect individuals **under 18** rather than under 13, and their trigger is that a service is *likely to be accessed by children*, which does not require Vossan AI to know any user's age. California's regime gives a covered business a choice between estimating a user's age and applying child protections to **all** consumers (Cal. Civ. Code § 1798.99.31(a)(5)); because Vossan AI collects no age information, its stated posture is to apply minor-directed protections to every user rather than determine age user by user. That is an intention for counsel to validate against each applicable statute, not a completed or approved implementation. Advertising-related teen duties, and Assembly Bill 2246 (Chapter 187, Statutes of 2026) effective January 1, 2027, are addressed in section 1.1 of the [Terms of Service](./TERMS_OF_SERVICE_DRAFT.md) and in `docs/legal/US_STATE_LAW_RESEARCH.md` section 1.2.
+
+## 8. Your controls and rights
 
 See [Privacy Controls & User Rights](./PRIVACY_CONTROLS_AND_RIGHTS.md). Depending on your location, you may have rights to access, correct, delete, export, restrict, object, or withdraw consent. Requests can be sent to `vossan.contact@gmail.com`; identity verification may be required.
 
-## 8. Feature-Level Eligibility and Independent AI Provider Terms
+## 9. Feature-Level Eligibility and Independent AI Provider Terms
 
 Vossan AI does not require a global country, region, or age-band declaration to use the local-first workspace. Eligibility information is requested only when a specific feature genuinely requires it. We do **not** collect full dates of birth and do **not** infer legal jurisdiction from IP geolocation.
 
@@ -91,10 +116,10 @@ Optional cloud accounts, cloud sync, backup, and account deletion do not impose 
 
 Third-party AI providers enforce their own terms and eligibility rules independently of Vossan AI. Google Gemini API requires API users to be 18 or older and is subject to Google’s regional restrictions; Vossan AI asks for a Gemini-specific confirmation when you connect to or use Gemini and does not verify Google account age. Custom OpenAI-compatible providers are governed by their own terms and remain restricted unless Vossan AI has verified the provider’s published rules. Vossan AI does not apply one provider’s age restriction to another provider or to the local workspace. See [Eligibility & Provider Policy](./ELIGIBILITY_AND_PROVIDER_POLICY.md) and [Legal Applicability](./LEGAL_APPLICABILITY.md).
 
-## 9. International transfers
+## 10. International transfers
 
 See [International Data Transfers](./INTERNATIONAL_DATA_TRANSFERS.md). Google, Cloudflare, and any configured AI/email providers may process data in other countries. Transfer mechanisms require legal review.
 
-## 10. Changes and contact
+## 11. Changes and contact
 
 Material changes will be reflected in an updated draft with a new effective date. Contact: `vossan.contact@gmail.com`.

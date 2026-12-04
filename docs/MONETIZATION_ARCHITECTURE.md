@@ -70,6 +70,6 @@ Consent withdrawal writes `denied` and blocks future ad script/network activity.
 
 - Withdraw user consent to stop future ad activity on that device.
 - Rebuild with blank `VITE_ADSENSE_*` values to fail closed.
-- Set `APP_CONFIG.ads.enabled = false` for the authoritative source kill switch, then rebuild and redeploy.
+- Set `APP_CONFIG.ads.enabled = false` for the authoritative source kill switch, or clear every `VITE_ADSENSE_*` value to fail closed, then rebuild and redeploy.
 
 All Vite changes require a new frontend build because `import.meta.env` values are inlined at build time.

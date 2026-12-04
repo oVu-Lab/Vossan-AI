@@ -6,6 +6,7 @@ import {
   pruneDeletedAccountTombstones,
   pruneExpiredAccountLifecycleEvents,
   registerAccount,
+  loginAccount,
 } from './authService';
 import type { D1DatabaseLike, D1PreparedStatementLike, MeridianWorkerEnv } from './types';
 
@@ -291,7 +292,6 @@ describe('legalConsentServer — independent 24h GC throttling', () => {
     assert.equal(counts.tombstoneReceiptDeleteCalls, 2);
     assert.equal(counts.tombstoneUserDeleteCalls, 2);
   });
-});
 
 describe('legalConsentServer — registerAccount Terms acceptance enforcement & audit trail', () => {
   it('rejects accepted: false with 400 TERMS_ACCEPTANCE_REQUIRED', async () => {
@@ -353,7 +353,7 @@ describe('legalConsentServer — registerAccount Terms acceptance enforcement & 
     assert.equal(termsEvents[0]!.metadataJson.includes('Accepted User'), false);
   });
 
-  it('preserves backwards compatibility when termsAcceptance is omitted', async () => {
+  it('rejects registration when termsAcceptance is omitted entirely', async () => {
     const mock = createLightweightMockD1();
     const env = createTestEnv(mock.db);
 
@@ -366,9 +366,83 @@ describe('legalConsentServer — registerAccount Terms acceptance enforcement & 
       nowMs: Date.parse('2026-12-01T12:00:00.000Z'),
     });
 
-    assert.equal(result.ok, true);
+    assert.equal(result.ok, false);
+    if (!result.ok) {
+      assert.equal(result.status, 400);
+      assert.equal(result.code, 'TERMS_ACCEPTANCE_REQUIRED');
+    }
     const termsEvents = mock.lifecycleEvents.filter((evt) => evt.eventType === 'terms_accepted');
     assert.equal(termsEvents.length, 0);
+  });
+
+  it('rejects a stale policy version or revision with TERMS_VERSION_MISMATCH', async () => {
+    const mock = createLightweightMockD1();
+    const env = createTestEnv(mock.db);
+
+    const result = await registerAccount({
+      db: mock.db,
+      env,
+      email: 'stale@example.com',
+      password: 'StrongPassword123!',
+      displayName: 'Stale User',
+      termsAcceptance: {
+        policyId: 'terms',
+        policyVersion: '2.0.0',
+        materialRevision: 2,
+        accepted: true,
+      },
+      nowMs: Date.parse('2026-12-01T12:00:00.000Z'),
+    });
+
+    assert.equal(result.ok, false);
+    if (!result.ok) {
+      assert.equal(result.status, 400);
+      assert.equal(result.code, 'TERMS_VERSION_MISMATCH');
+    }
+    assert.equal(mock.lifecycleEvents.length, 0);
+  });
+
+  it('rejects a malformed acceptance payload', async () => {
+    const mock = createLightweightMockD1();
+    const env = createTestEnv(mock.db);
+
+    const result = await registerAccount({
+      db: mock.db,
+      env,
+      email: 'malformed@example.com',
+      password: 'StrongPassword123!',
+      displayName: 'Malformed User',
+      termsAcceptance: { policyId: 'terms', policyVersion: '3.0.0' },
+      nowMs: Date.parse('2026-12-01T12:00:00.000Z'),
+    });
+
+    assert.equal(result.ok, false);
+    if (!result.ok) {
+      assert.equal(result.status, 400);
+      assert.equal(result.code, 'TERMS_ACCEPTANCE_REQUIRED');
+    }
+    assert.equal(mock.lifecycleEvents.length, 0);
+  });
+  it('does not require Terms acceptance at login (non-registration flows are unaffected)', async () => {
+    // Registration enforces acceptance; login must not. Verified structurally so this check
+    // does not depend on the lightweight mock reproducing PBKDF2 verification.
+    const source = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/server/cloudflare/authService.ts'),
+      'utf8',
+    );
+
+    const registerIdx = source.indexOf('export async function registerAccount');
+    const loginIdx = source.indexOf('export async function loginAccount');
+    assert.ok(registerIdx !== -1 && loginIdx !== -1);
+
+    const loginBlock = source.slice(loginIdx, loginIdx + 4000);
+    assert.equal(loginBlock.includes('validateTermsAcceptanceProof'), false);
+    assert.equal(loginBlock.includes('TERMS_ACCEPTANCE_REQUIRED'), false);
+
+    // And the mandatory gate exists in registerAccount.
+    const registerBlock = source.slice(registerIdx, loginIdx);
+    assert.match(registerBlock, /validateTermsAcceptanceProof\(params\.termsAcceptance\)/);
+  });
   });
 });
 
@@ -408,6 +482,12 @@ describe('legalConsentServer — POST /api/sync/push consent withdrawal enforcem
         email: 'sync-user@example.com',
         password: 'StrongPassword123!',
         displayName: 'Sync User',
+        termsAcceptance: {
+          policyId: 'terms',
+          policyVersion: '3.0.0',
+          materialRevision: 3,
+          accepted: true,
+        },
         nowMs,
       });
       assert.equal(reg.ok, true);

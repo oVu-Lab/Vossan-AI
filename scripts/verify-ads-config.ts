@@ -33,6 +33,30 @@ export const ADS_ENV_KEYS = {
 
 const VALID_PUBLISHER_REGEX = /^ca-pub-\d{10,20}$/;
 const VALID_SLOT_REGEX = /^\d{6,16}$/;
+
+/**
+ * Google's fixed AdSense publisher app-id for ads.txt records.
+ * https://support.google.com/admanager/answer/6384725
+ */
+export const GOOGLE_ADSENSE_ADS_TXT_APP_ID = 'f08c47fec0942fa0';
+
+/** The <meta name> Google reads to confirm AdSense site ownership. */
+export const ADSENSE_VERIFICATION_META_NAME = 'google-adsense-account';
+
+/**
+ * Single source of truth for the ads.txt body emitted into the production build.
+ * ads.txt declares the account id without the `ca-` prefix used by the JS client id,
+ * so `ca-pub-123` must be written as `pub-123`.
+ * Returns null when the publisher id is absent or malformed so callers emit no file
+ * rather than an invalid one.
+ */
+export function buildAdsTxtContents(publisherId: string | null | undefined): string | null {
+  const trimmed = publisherId?.trim();
+  if (!trimmed || !VALID_PUBLISHER_REGEX.test(trimmed)) return null;
+  const accountId = trimmed.replace(/^ca-/, '');
+  return `google.com, ${accountId}, DIRECT, ${GOOGLE_ADSENSE_ADS_TXT_APP_ID}\n`;
+}
+
 const CONSUMED_VITE_ADSENSE_KEYS = new Set<string>([
   ADS_ENV_KEYS.publisherId,
   ...Object.values(ADS_ENV_KEYS.slots),

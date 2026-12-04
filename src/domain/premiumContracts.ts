@@ -260,8 +260,19 @@ export interface CloudAccountExportE2eeMetadata {
   readonly sensitivePayloadNote: string;
 }
 
+export interface CloudAccountExportManifest {
+  readonly format: 'vossan-cloud-account-export';
+  readonly version: 1;
+  readonly generatedAtIso: string;
+  readonly included: readonly string[];
+  readonly excluded: readonly string[];
+  readonly counts: Record<string, number>;
+  readonly sensitiveDataHandling: string;
+}
+
 export interface CloudAccountExportPayload {
   readonly exportedAtIso: string;
+  readonly manifest: CloudAccountExportManifest;
   readonly account: AuthenticatedAccount;
   readonly devices: readonly RegisteredDeviceInfo[];
   readonly syncRecords: readonly ServerSyncRecord[];

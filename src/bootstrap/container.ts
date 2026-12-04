@@ -9,7 +9,7 @@ import { PersonalContextEngine } from '../application/personalContextEngine';
 import type { AppServices } from '../application/ports';
 import { PremiumService } from '../application/premiumService';
 import { XPService } from '../application/xpService';
-import { DisabledAdProvider } from '../infrastructure/ads/adConfig';
+import { AdSenseProvider } from '../infrastructure/ads/adConfig';
 import { WebAdAvailabilityService } from '../infrastructure/ads/adSenseRuntime';
 import { DexieLocalRoutingStore } from '../infrastructure/ai/dexieRoutingStore';
 import { DirectBrowserAIProvider } from '../infrastructure/ai/directBrowserAIProvider';
@@ -72,7 +72,7 @@ export function getAppContainer(): AppServices {
     const platform = new WebPlatformCapabilityService();
     const social = new LocalSocialAdapter();
     const sync = new LocalOnlySyncEngine();
-    const ads = new DisabledAdProvider();
+    const ads = new AdSenseProvider();
     const adAvailability = new WebAdAvailabilityService();
     const premiumStore = new LocalPremiumPreferencesStore();
     const premiumBackend = new HttpPremiumBackendAdapter();

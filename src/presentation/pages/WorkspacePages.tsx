@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { APP_CONFIG } from '../../config/appConfig';
 import { OFFICIAL_CONTACT_EMAIL } from '../../domain/legalConsent';
+import { revokeDisclosureConsent } from '../../domain/permissions';
 import { ACHIEVEMENT_CATALOG, getUnlockedPalettes } from '../../domain/gamification';
 import { getBrowserPermissionExplainer } from '../../domain/permissions';
 import type { AccentPalette, ThemeMode } from '../../domain/types';
@@ -1122,8 +1123,21 @@ export { AboutPage } from './PublicPages';
 /* Screen 30: Privacy Information                                             */
 /* -------------------------------------------------------------------------- */
 export const PrivacyPage: React.FC = () => {
-  const { data, updatePreferences, pushToast } = useApp();
+  const { data, updatePreferences, pushToast, services } = useApp();
   const { localState, setAdConsentGranted } = usePremium();
+  // Report the actual build state instead of a hardcoded claim: the AdSense integration can be
+  // enabled for site verification while zero ad units are published, which is a fail-closed
+  // no-ads state rather than a disabled-integration state.
+  const publishedAdSlotCount = Object.keys(
+    services.adAvailability.getConfig(localState.adConsentGranted).slots ?? {},
+  ).length;
+  const advertisingStatusLabel = !services.ads.enabled
+    ? 'integration disabled in build'
+    : publishedAdSlotCount === 0
+      ? 'integration verified, no ad units published (no ads served)'
+      : localState.adConsentGranted
+        ? 'ad units published, consent granted'
+        : 'ad units published, consent not granted';
 
   return (
     <div className="space-y-5" data-testid="privacy-page">
@@ -1249,16 +1263,38 @@ export const PrivacyPage: React.FC = () => {
             <Button
               variant="secondary"
               size="sm"
+              disabled={Object.keys(data?.preferences.aiDisclosures ?? {}).length === 0}
               onClick={async () => {
-                await updatePreferences({ aiDisclosures: {} });
+                const current = data?.preferences.aiDisclosures ?? {};
+                let next = current;
+                for (const record of Object.values(current)) {
+                  const identity =
+                    record.providerKey === 'gemini:google'
+                      ? ({ provider: 'gemini' } as const)
+                      : ({
+                          provider: 'custom',
+                          customBaseUrl: `https://${record.providerKey.slice('custom:'.length)}`,
+                        } as const);
+                  next = revokeDisclosureConsent(next, identity, record.purpose);
+                }
+                if (Object.keys(next).length === Object.keys(current).length) {
+                  pushToast({
+                    title: 'No active AI consent records to withdraw',
+                    description: 'All disclosure approvals are already withdrawn.',
+                    tone: 'info',
+                  });
+                  return;
+                }
+                await updatePreferences({ aiDisclosures: next });
                 pushToast({
                   title: 'AI data-sharing consent withdrawn',
-                  description: 'Future AI actions will ask again before sending data to a third-party provider.',
+                  description:
+                    'Every saved provider and purpose approval now requires explicit disclosure consent again.',
                   tone: 'info',
                 });
               }}
             >
-              Withdraw AI consent
+              Withdraw all AI consent
             </Button>
             <Button
               variant="secondary"
@@ -1274,7 +1310,7 @@ export const PrivacyPage: React.FC = () => {
           </div>
           <p className="text-xs text-[var(--ink-muted)]">
             Current AI disclosure records: {Object.keys(data?.preferences.aiDisclosures ?? {}).length}. Advertising
-            status: disabled in build (saved preference:{' '}
+            status: {advertisingStatusLabel} (saved preference:{' '}
             {localState.adConsentState ?? (localState.adConsentGranted ? 'granted' : 'unknown')}).
           </p>
         </ChamferPanel>

@@ -116,6 +116,7 @@ export const ProfilePremiumSection: React.FC = () => {
             policyVersion: termsPolicy.version,
             materialRevision: termsPolicy.materialRevision,
             accepted: true,
+            acceptedAtIso: new Date().toISOString(),
           },
         });
         acceptTerms('account_registration');

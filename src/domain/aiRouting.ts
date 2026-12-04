@@ -907,6 +907,8 @@ const FALLBACK_ELIGIBLE_ERROR_CODES: ReadonlySet<AIErrorCode> = new Set([
   'RATE_LIMITED',
   'QUOTA_EXHAUSTED',
   'MODEL_UNAVAILABLE',
+  'EMPTY_RESPONSE',
+  'INVALID_RESPONSE',
   'AI_ERROR',
 ]);
 
@@ -944,7 +946,10 @@ export function classifyAIErrorCategory(code: AIErrorCode, message?: string): AI
     case 'MODEL_UNAVAILABLE':
       return 'model_unavailable';
     case 'INVALID_RESPONSE':
+    case 'EMPTY_RESPONSE':
       return 'invalid_response';
+    case 'PERSISTENCE_FAILED':
+      return 'persistence_failure';
     case 'CANCELLED':
       return 'cancelled';
     case 'OFFLINE':

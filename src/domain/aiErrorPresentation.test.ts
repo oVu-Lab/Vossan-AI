@@ -7,6 +7,41 @@ import {
 } from './aiErrorPresentation';
 
 describe('AI Error Presentation — Consumer-Safe Error Formatting', () => {
+  it('5. exposes distinct messages and sent/received status for empty and persistence responses', () => {
+    const empty = formatUserFacingAIError(new AIError('EMPTY_RESPONSE', 'empty upstream', true), {
+      context: 'coach',
+      isOnline: true,
+      messageSent: true,
+      responseReceived: false,
+    });
+    assert.equal(empty.code, 'EMPTY_RESPONSE');
+    assert.equal(empty.title, 'No AI Response');
+    assert.equal(empty.retryable, true);
+    assert.equal(empty.messageSent, true);
+    assert.equal(empty.responseReceived, false);
+    assert.equal(containsTechnicalErrorLeak(empty.message), false);
+
+    const persistence = formatUserFacingAIError(new AIError('PERSISTENCE_FAILED', 'indexeddb blocked', true), {
+      context: 'coach',
+      isOnline: true,
+      messageSent: false,
+      responseReceived: false,
+    });
+    assert.equal(persistence.code, 'PERSISTENCE_FAILED');
+    assert.equal(persistence.title, 'Could Not Save Locally');
+    assert.equal(persistence.retryable, true);
+    assert.equal(persistence.messageSent, false);
+    assert.equal(persistence.responseReceived, false);
+    assert.equal(containsTechnicalErrorLeak(persistence.message), false);
+
+    const responseNotSaved = formatUserFacingAIError(
+      new AIError('PERSISTENCE_FAILED', 'indexeddb blocked', true),
+      { context: 'coach', isOnline: true, messageSent: true, responseReceived: true },
+    );
+    assert.equal(responseNotSaved.responseReceived, true);
+    assert.equal(responseNotSaved.messageSent, true);
+  });
+
   it('1. Strips raw provider messages, HTTP status codes, model IDs, request IDs, and stack traces', () => {
     const technicalErrors = [
       new AIError(

@@ -9,7 +9,7 @@ import {
   type PwaInstallState,
 } from '../../domain/pwaContracts';
 
-const INSTALL_DISMISS_STORAGE_KEY = 'vossan_pwa_install_dismissed_at_v1';
+export const INSTALL_DISMISS_STORAGE_KEY = 'vossan_pwa_install_dismissed_at_v1';
 
 export interface PwaInstallPromptEventLike {
   preventDefault?: () => void;

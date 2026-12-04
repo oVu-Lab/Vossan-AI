@@ -16,7 +16,7 @@ Vossan AI follows a strict five-layer Clean / Hexagonal architecture governed by
    - `ai/httpGeminiProvider.ts` (opt-in proxy: fetch + SSE streaming to `/api/ai/*`)
    - `platform/webPlatformAdapter.ts` (honest browser capability reporting)
    - `social/localSocialAdapter.ts` (local-only community contract stub)
-   - `ads/adConfig.ts` (isolated, disabled-by-default `ADS_ENABLED = false` adapter)
+   - `ads/adConfig.ts` (isolated AdSense adapter; `ADS_ENABLED = true` with zero published slot IDs, so ad requests fail closed)
    - `ai/directBrowserAIProvider.ts` consults the shared `ThirdPartyAIDisclosureGate` immediately before provider network I/O.
 4. **L3 — Presentation (`src/presentation/`)**: Design system primitives, `AppContext` (consumes `AppServices` via DI), `AppShell`, and all 30 responsive screens. Never imports from `src/infrastructure/` or `src/bootstrap/`.
 5. **L4 — Bootstrap (`src/bootstrap/container.ts`, `src/App.tsx`, `src/main.tsx`)**: Composition root instantiating L2 adapters once and injecting them into `AppProvider`.

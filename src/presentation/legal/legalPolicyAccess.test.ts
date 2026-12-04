@@ -7,7 +7,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { APP_CONFIG } from '../../config/appConfig';
 import { LEGAL_POLICY_CATALOG } from '../../domain/legalConsent';
+import { AD_PLACEMENTS } from '../../infrastructure/ads/adConfig';
+import { INSTALL_DISMISS_STORAGE_KEY as PWA_INSTALL_DISMISS_STORAGE_KEY } from '../../infrastructure/pwa/pwaInstallController';
 import { LegalPolicyDetailPage, PolicyCenterPage } from '../pages/LegalPolicyPages';
+import { ADS_ENV_KEYS, loadAdsEnv } from '../../../scripts/verify-ads-config';
 
 const ROOT = process.cwd();
 
@@ -80,6 +83,18 @@ describe('legalPolicyAccess — public routes, navigation, footer, onboarding, s
     }
   });
 
+  it('consent withdrawal flows use the domain revocation function instead of clearing the entire consent map', () => {
+    const consentSection = readRepoFile('src/presentation/components/ConsentManagementSection.tsx');
+    const privacyPage = readRepoFile('src/presentation/pages/WorkspacePages.tsx');
+
+    assert.match(consentSection, /revokeDisclosureConsent\(current, identity, purpose\)/);
+    assert.match(consentSection, /data-testid=\{`withdraw-ai-consent-\$\{target\.key\}`\}/);
+    assert.match(consentSection, /data-testid="withdraw-all-ai-consent"/);
+    assert.match(privacyPage, /revokeDisclosureConsent\(next, identity, record\.purpose\)/);
+    assert.equal(consentSection.includes('aiDisclosures: {}'), false);
+    assert.equal(privacyPage.includes('aiDisclosures: {}'), false);
+  });
+
   it('src/presentation/components/ProfilePremiumSection.tsx renders unchecked register-terms-checkbox and forwards termsAcceptance', () => {
     const profilePremiumSource = readRepoFile('src/presentation/components/ProfilePremiumSection.tsx');
 
@@ -91,15 +106,62 @@ describe('legalPolicyAccess — public routes, navigation, footer, onboarding, s
     assert.match(profilePremiumSource, /termsAcceptance:\s*\{/);
   });
 
-  it('keeps global ad kill switch disabled in appConfig.ts and zero ad scripts in index.html', () => {
-    assert.equal(APP_CONFIG.ads.enabled, false);
+  it('enables the AdSense integration, preserves the publisher ID, publishes zero slots, and loads no ad script from index.html', () => {
+    assert.equal(APP_CONFIG.ads.enabled, true);
 
     const appConfigSource = readRepoFile('src/config/appConfig.ts');
-    assert.match(appConfigSource, /ads:\s*\{\s*enabled:\s*false\b/);
+    assert.match(appConfigSource, /ads:\s*\{[\s\S]*?enabled:\s*true\b/);
 
+    // No ad script is referenced statically: adsbygoogle.js is only ever injected at runtime,
+    // and only after consent plus a valid publisher and at least one published slot ID.
     const indexHtml = readRepoFile('index.html');
     assert.equal(indexHtml.includes('adsbygoogle.js'), false);
     assert.equal(indexHtml.includes('pagead2.googlesyndication.com'), false);
+
+    // The existing publisher ID is preserved and no slot IDs are invented anywhere in
+    // version-controlled config, which is what keeps real ad traffic at zero.
+    const buildEnv = loadAdsEnv(ROOT, 'production');
+    assert.equal(buildEnv[ADS_ENV_KEYS.publisherId], 'ca-pub-7845634971708717');
+    const publishedSlots = Object.values(ADS_ENV_KEYS.slots).filter(
+      (key) => typeof buildEnv[key] === 'string' && buildEnv[key].trim().length > 0,
+    );
+    assert.deepEqual(publishedSlots, [], 'no AdSense slot IDs may be invented for review');
+
+    // Enabling the integration must not introduce an additional application-level review switch.
+    const adsSource = readRepoFile('src/infrastructure/ads/adConfig.ts') +
+      readRepoFile('src/infrastructure/ads/adSenseRuntime.ts');
+    assert.equal(/reviewOnly|adsReviewMode|REVIEW_ONLY/.test(adsSource), false);
+    assert.equal(Object.keys(AD_PLACEMENTS).length, 5);
+  });
+
+  it('documents the exact browser storage keys, ads-enabled-but-no-ad-units runtime, and Premium self-declaration record', () => {
+    const cookieStorage = readRepoFile('docs/legal/COOKIE_AND_BROWSER_STORAGE.md');
+    const thirdParty = readRepoFile('docs/legal/THIRD_PARTY_SERVICES.md');
+    const privacyPolicy = readRepoFile('docs/legal/PRIVACY_POLICY_DRAFT.md');
+
+    assert.match(cookieStorage, /`vossan_legal_consent_v1`/);
+    assert.match(cookieStorage, /`vossan_pwa_install_dismissed_at_v1`/);
+    assert.match(cookieStorage, /no in-app key-specific delete control/);
+    assert.match(cookieStorage, /removes the key, or writes `'0'` when `removeItem` is unavailable/);
+
+    const cookiePolicy = LEGAL_POLICY_CATALOG.find((policy) => policy.id === 'cookies');
+    assert.ok(cookiePolicy, 'the published cookies policy must exist');
+    const cookiePolicyText = JSON.stringify(cookiePolicy);
+    assert.ok(cookiePolicyText.includes('vossan_legal_consent_v1'));
+    assert.ok(
+      cookiePolicyText.includes(PWA_INSTALL_DISMISS_STORAGE_KEY),
+      'the published cookies policy must name the real PWA install-dismissal storage key used by the app',
+    );
+
+    assert.match(thirdParty, /ca-pub-7845634971708717/);
+    assert.match(thirdParty, /Integration enabled, no ad units published/);
+    assert.match(thirdParty, /no `adsbygoogle\.js` or advertising request is initiated/);
+    assert.equal(APP_CONFIG.ads.enabled, true);
+
+    assert.match(privacyPolicy, /premium_age_of_majority_declared/);
+    assert.match(privacyPolicy, /assuranceLevel: "self_declared"/);
+    assert.match(privacyPolicy, /isLegalProofOfAge: false/);
+    assert.match(privacyPolicy, /stores no age, no date of birth, and no age range/);
   });
 
   it('does not render internal pre-launch approval headings, status labels, or notices on /legal or /legal/:slug pages', () => {

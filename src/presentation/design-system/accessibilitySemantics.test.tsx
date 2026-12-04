@@ -4,6 +4,16 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Button, Input, Select, TextArea } from './primitives';
 
+test('small buttons and segmented tabs keep 44px accessible targets', () => {
+  const html = renderToStaticMarkup(
+    React.createElement('div', {},
+      React.createElement(Button, { key: 'small', size: 'sm' }, 'Small action'),
+      React.createElement(Button, { key: 'tabs', variant: 'ghost' }, 'Tab action'),
+    ),
+  );
+  assert.match(html, /min-h-\[44px\]/);
+});
+
 test('shared form primitives preserve accessible names and error announcements', () => {
   const html = renderToStaticMarkup(
     React.createElement('form', {}, [

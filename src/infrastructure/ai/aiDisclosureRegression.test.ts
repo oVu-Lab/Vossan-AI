@@ -252,6 +252,63 @@ test('disclosure records contain provider identity metadata only and no credenti
   ]);
 });
 
+test('stale cached consent cannot authorize a provider after a withdrawal sync replaces the gate records', async () => {
+  let outbound = 0;
+  const gate = createApprovedTestGate();
+  const direct = new DirectBrowserAIProvider({
+    storage: memoryStorage(),
+    disclosureGate: gate,
+    fetchImpl: async () => {
+      outbound += 1;
+      return okGenerateResponse();
+    },
+  });
+  await direct.saveConfig({ provider: 'gemini', geminiApiKey: SYNTHETIC_GEMINI_KEY });
+  const staleRecords = recordDisclosureConsent(undefined, GEMINI, 'coach_conversation');
+  gate.setConsentRecords(staleRecords);
+
+  const withdrawn = revokeDisclosureConsent(staleRecords, GEMINI, 'coach_conversation');
+  assert.equal(Object.keys(withdrawn).length, 0);
+  gate.setConsentRecords(withdrawn);
+
+  await assert.rejects(
+    () =>
+      direct.generate({
+        capabilityId: 'short_summary',
+        systemInstruction: '',
+        prompt: 'stale authorized request',
+      }),
+    ThirdPartyDisclosureRequiredError,
+  );
+  assert.equal(outbound, 0, 'stale in-memory consent must not authorize a direct provider request');
+
+  const proxy = new HttpGeminiProvider({
+    disclosureGate: gate,
+    fetchImpl: async () => {
+      outbound += 1;
+      return jsonResponse({ text: 'ok' });
+    },
+  });
+  await assert.rejects(
+    () =>
+      proxy.classifyCoachTurn({
+        currentMessage: 'stale authorized classification',
+        compactHistory: [],
+        contextOverview: {
+          hasGoals: false,
+          hasHabits: false,
+          hasTasks: false,
+          hasReflections: false,
+          hasWorkouts: false,
+          hasNutrition: false,
+          focusAreas: [],
+        },
+      }),
+    ThirdPartyDisclosureRequiredError,
+  );
+  assert.equal(outbound, 0, 'stale in-memory consent must not authorize a proxy provider request');
+});
+
 test('direct provider blocks testConnection before network I/O without valid consent', async () => {
   let outbound = 0;
   const gate = createApprovedTestGate();

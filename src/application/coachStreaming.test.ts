@@ -397,6 +397,61 @@ describe('AI Coach Direct Browser Streaming Regression Suite', () => {
     assert.equal(repo.writeCount, 0, 'Cancelled turn must not persist incomplete assistant messages');
   });
 
+  it('3b. Aborting after an incomplete stream never dispatches the correction retry', async () => {
+    const storage = createMemoryStorage();
+    const repo = new InMemoryTestRepo();
+    const generationUrls: string[] = [];
+
+    const instrumentedFetch: typeof fetch = async (input, init) => {
+      const url = String(input);
+      if (url.includes('/decisions')) {
+        return new Response('skip', { status: 404 });
+      }
+      generationUrls.push(url);
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(
+            encoder.encode(
+              `data: ${JSON.stringify({
+                candidates: [{ content: { parts: [{ text: '{"schemaVersion":"1.0","response":{"text":"Incomplete' }] } }],
+              })}\n\n`,
+            ),
+          );
+          init?.signal?.addEventListener('abort', () => {
+            try {
+              controller.close();
+            } catch {
+              // already closed
+            }
+          });
+        },
+      });
+      return new Response(stream, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+    };
+
+    const provider = new DirectBrowserAIProvider({ storage, fetchImpl: instrumentedFetch });
+    await provider.saveConfig({ provider: 'gemini', geminiApiKey: SYNTHETIC_GEMINI_KEY });
+    const abortController = new AbortController();
+
+    await assert.rejects(
+      () =>
+        new CoachActionService(repo, new AIService(provider, new LocalAIRoutingService()), new PersonalContextEngine(repo)).runCoachTurn({
+          conversationId: 'conv-cancel-correction',
+          messageId: 'msg-cancel-correction',
+          userMessage: 'Walk me through a full weekly review',
+          historyTurns: [],
+          todayKey: TODAY,
+          signal: abortController.signal,
+          onDelta: () => abortController.abort(),
+        }),
+      (err: unknown) => err instanceof AIError && err.code === 'CANCELLED',
+    );
+
+    assert.equal(generationUrls.length, 1, 'cancellation must prevent the structured-output correction retry');
+    assert.equal(repo.writeCount, 0, 'cancelled correction must not persist an assistant message');
+  });
+
   it('4. Custom HTTPS Provider also streams AI Coach turns incrementally with zero /api/* calls', async () => {
     const storage = createMemoryStorage();
     const repo = new InMemoryTestRepo();

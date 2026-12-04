@@ -127,8 +127,10 @@ export function normalizeProviderError(
       SERVICE_UNAVAILABLE: 503,
       TIMEOUT: 504,
       CANCELLED: 499,
+      EMPTY_RESPONSE: 502,
       INVALID_RESPONSE: 502,
       INVALID_INPUT: 400,
+      PERSISTENCE_FAILED: 503,
       AI_ERROR: 500,
     };
     const isServerLocal =

@@ -1,17 +1,21 @@
 #!/usr/bin/env node
 /**
- * Phase 5.5 Browser E2E Verification for Advertising & Kill-Switch Boundaries.
+ * Phase 5 Browser E2E Verification for the Google AdSense Integration.
  *
- * Runs against the production dist/ bundle (where APP_CONFIG.ads.enabled === false)
+ * Runs against the production dist/ bundle (where APP_CONFIG.ads.enabled === true)
  * using the default Playwright Chromium sandbox (no --no-sandbox, no elevated permissions).
  *
  * Covers:
- * - Global kill switch disabled: zero ad DOM slots, zero ad scripts, zero Google ad requests across all 5 routes
+ * - Integration enabled but no ad units published: zero live <ins> slots, zero ad scripts,
+ *   zero adsbygoogle pushes, and zero Google ad requests across all 5 routes.
  * - Desktop (1400x900) and mobile (390x844) layout verification across all 5 placement routes
  * - Free Local-First isolation (zero ad DOM, zero ad requests, zero /api/ requests)
  * - Consent grant and withdrawal via Profile toggle and persistence across reload
  * - Free Premium to Paid Premium transition via mocked backend session/entitlement APIs
  * - Missing configuration and mocked script error resilience (zero crashes, zero ad leaks)
+ *
+ * This suite does NOT verify the guardian's AdSense account state or claim that ads are
+ * suppressed there. It only observes the local application's behavior.
  *
  * All real Google ad network domains are intercepted and aborted; zero real ad requests are made.
  */
@@ -174,20 +178,21 @@ async function testKillSwitchAndFivePlacementsDesktop(browser, baseUrl, distDir)
     const slotCount = await page.locator(placement.marker).count();
     const anySlotCount = await page.locator('[data-testid^="adsense-slot-"]').count();
     const insCount = await page.locator('ins.adsbygoogle').count();
+    const slotState = await page.locator(placement.marker).getAttribute('data-ad-slot-state').catch(() => null);
     results.push(
       record(
-        `kill-switch-desktop: ${placement.id} suppressed on ${placement.route}`,
-        slotCount === 0 && anySlotCount === 0 && insCount === 0,
-        { route: placement.route, finalUrl: page.url(), slotCount, anySlotCount, insCount },
+        `integration-desktop: ${placement.id} shows no live ad unit on ${placement.route}`,
+        insCount === 0 && slotCount === 1,
+        { route: placement.route, finalUrl: page.url(), slotCount, insCount, slotState },
       ),
     );
     await screenshot(page, `03-desktop-${placement.id}`);
   }
 
   const state = await readAdStateFromPage(page);
-  results.push(record('kill-switch-desktop: adConsentGranted=true persisted', state.adConsentGranted === true && state.adConsentState === 'granted', state));
-  results.push(record('kill-switch-desktop: zero ad scripts, zero pushes, zero ad requests', state.adScriptCount === 0 && state.adMockPushes === 0 && blockedRequests.length === 0, { ...state, blockedRequests: blockedRequests.length }));
-  results.push(record('kill-switch-desktop: zero page errors across all 5 routes', pageErrors.length === 0, { pageErrors }));
+  results.push(record('integration-desktop: adConsentGranted=true persisted', state.adConsentGranted === true && state.adConsentState === 'granted', state));
+  results.push(record('integration-desktop: zero ad scripts, zero pushes, zero ad requests', state.adScriptCount === 0 && state.adMockPushes === 0 && blockedRequests.length === 0, { ...state, blockedRequests: blockedRequests.length }));
+  results.push(record('integration-desktop: zero page errors across all 5 routes', pageErrors.length === 0, { pageErrors }));
 
   await context.close();
   return results;
@@ -209,11 +214,12 @@ async function testFivePlacementsMobileResponsive(browser, baseUrl, distDir) {
     await navigateTo(page, `${baseUrl}${placement.route}`);
     const slotCount = await page.locator(placement.marker).count();
     const bodyTextLen = await page.locator('body').innerText().then((t) => t.trim().length).catch(() => 0);
+    const insCount = await page.locator('ins.adsbygoogle').count();
     results.push(
       record(
-        `mobile-responsive: ${placement.id} route loads cleanly with kill switch off`,
-        slotCount === 0 && bodyTextLen > 20,
-        { route: placement.route, finalUrl: page.url(), slotCount, bodyTextLen },
+        `mobile-responsive: ${placement.id} route loads cleanly with no live ad unit`,
+        insCount === 0 && bodyTextLen > 20,
+        { route: placement.route, finalUrl: page.url(), insCount, bodyTextLen },
       ),
     );
   }
@@ -242,8 +248,8 @@ async function testConsentGrantAndWithdraw(browser, baseUrl, distDir) {
   const toggleVisible = await toggle.isVisible().catch(() => false);
   results.push(
     record(
-      'consent-transition: ad consent toggle hidden while advertising kill switch is disabled',
-      toggleVisible === false,
+      'consent-transition: ad consent toggle is offered on Profile in Free Premium Mode',
+      toggleVisible === true,
       { toggleVisible },
     ),
   );
@@ -255,7 +261,7 @@ async function testConsentGrantAndWithdraw(browser, baseUrl, distDir) {
   const seededState = await readAdStateFromPage(page);
   results.push(
     record(
-      'consent-transition: stored consent state remains deterministic with ads disabled',
+      'consent-transition: stored consent state remains deterministic',
       seededState.adConsentGranted === true && seededState.adConsentState === 'granted',
       seededState,
     ),
@@ -309,11 +315,12 @@ async function testConfigMissingAndScriptError(browser, baseUrl, distDir) {
   await navigateTo(missingCtx.page, `${baseUrl}/`);
   await screenshot(missingCtx.page, '08-config-missing-dashboard');
   const missingSlots = await missingCtx.page.locator('[data-testid^="adsense-slot-"]').count();
+  const missingIns = await missingCtx.page.locator('ins.adsbygoogle').count();
   results.push(
     record(
-      'config-missing: zero crashes, zero slots (kill switch off), zero ad requests',
-      missingSlots === 0 && missingCtx.blockedRequests.length === 0 && missingCtx.pageErrors.length === 0,
-      { missingSlots, blockedRequests: missingCtx.blockedRequests.length, pageErrors: missingCtx.pageErrors },
+      'config-missing: zero live ad units, zero crashes, zero ad requests',
+      missingIns === 0 && missingCtx.blockedRequests.length === 0 && missingCtx.pageErrors.length === 0,
+      { missingSlots, missingIns, blockedRequests: missingCtx.blockedRequests.length, pageErrors: missingCtx.pageErrors },
     ),
   );
   await missingCtx.context.close();
@@ -330,11 +337,12 @@ async function testConfigMissingAndScriptError(browser, baseUrl, distDir) {
   await errCtx.page.waitForTimeout(800);
   await screenshot(errCtx.page, '09-script-error-dashboard');
   const errSlots = await errCtx.page.locator('[data-testid^="adsense-slot-"]').count();
+  const errIns = await errCtx.page.locator('ins.adsbygoogle').count();
   results.push(
     record(
       'script-error: zero crashes, zero ad scripts, zero ad requests',
-      errSlots === 0 && errCtx.blockedRequests.length === 0 && errCtx.pageErrors.length === 0,
-      { errSlots, blockedRequests: errCtx.blockedRequests.length, pageErrors: errCtx.pageErrors },
+      errIns === 0 && errCtx.blockedRequests.length === 0 && errCtx.pageErrors.length === 0,
+      { errSlots, errIns, blockedRequests: errCtx.blockedRequests.length, pageErrors: errCtx.pageErrors },
     ),
   );
   await errCtx.context.close();
@@ -354,9 +362,11 @@ export async function runScenarioAds(options = {}) {
     baseUrl,
     browserVersion: browser.version(),
     sandboxMode: 'default-chromium-sandbox',
-    killSwitchEnabled: false,
-    activeAdSlotVisualVerification: 'NOT_APPLICABLE_KILL_SWITCH_DISABLED',
-    note: 'Production dist/ keeps APP_CONFIG.ads.enabled = false. Browser E2E verifies kill-switch suppression, 5-route desktop/mobile stability, Free Local-First isolation, consent toggle persistence, Free-to-Paid transition, and zero Google ad requests.',
+    adsIntegrationEnabled: true,
+    publishedAdSlots: 0,
+    guardianAdSenseAccountState: 'NOT_VERIFIED_NOT_ACCESSED',
+    activeAdSlotVisualVerification: 'NOT_APPLICABLE_NO_AD_UNITS_PUBLISHED',
+    note: 'Production dist/ has APP_CONFIG.ads.enabled = true with zero published AdSense slot IDs. Browser E2E verifies that no live ad unit, ad script, ad queue push, or Google ad request occurs across all 5 routes, 5-route desktop/mobile stability, Free Local-First isolation, consent toggle persistence, Free-to-Paid transition, and resilience to script errors. The guardian AdSense account advertising toggle was not accessed or changed; whether Google serves ads is controlled there and is NOT VERIFIED.',
     startedAt: new Date().toISOString(),
     checks: [],
     consoleErrors: CONSOLE_ERRORS,
@@ -367,7 +377,7 @@ export async function runScenarioAds(options = {}) {
   try {
     const suites = [
       ['free-local-first', () => testFreeLocalFirst(browser, baseUrl, distDir)],
-      ['kill-switch-five-placements-desktop', () => testKillSwitchAndFivePlacementsDesktop(browser, baseUrl, distDir)],
+      ['integration-five-placements-desktop', () => testKillSwitchAndFivePlacementsDesktop(browser, baseUrl, distDir)],
       ['five-placements-mobile-responsive', () => testFivePlacementsMobileResponsive(browser, baseUrl, distDir)],
       ['consent-grant-and-withdraw', () => testConsentGrantAndWithdraw(browser, baseUrl, distDir)],
       ['free-to-paid-premium-transition', () => testFreePremiumToPaidPremiumTransition(browser, baseUrl, distDir)],

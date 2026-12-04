@@ -18,6 +18,11 @@ import {
 import {
   PROVIDER_ELIGIBILITY_POLICY_VERSION,
 } from '../../domain/eligibility';
+import {
+  revokeDisclosureConsent,
+  type ProviderIdentityInput,
+  type ThirdPartyDisclosurePurpose,
+} from '../../domain/permissions';
 import { useApp } from '../context/AppContext';
 import { useLegalConsent } from '../context/LegalConsentContext';
 import { usePremium } from '../context/PremiumContext';
@@ -31,6 +36,14 @@ function formatIsoTimestamp(iso: string | null | undefined): string {
   return new Date(parsed).toLocaleString();
 }
 
+function describeWithdrawalHost(identity: ProviderIdentityInput): string {
+  try {
+    return new URL(identity.customBaseUrl ?? '').host;
+  } catch {
+    return 'your custom AI provider';
+  }
+}
+
 export const ConsentManagementSection: React.FC = () => {
   const { services, data, updatePreferences, pushToast } = useApp();
   const { state, catalog, termsEvaluation } = useLegalConsent();
@@ -40,7 +53,28 @@ export const ConsentManagementSection: React.FC = () => {
   const providerEntries = Object.values(data?.preferences.providerEligibility ?? {});
 
   const aiDisclosureEntries = Object.entries(data?.preferences.aiDisclosures ?? {});
-  const adKillSwitchDisabled = !services.ads.enabled;
+  const aiWithdrawalTargets = aiDisclosureEntries.map(([key, record]) => {
+    const providerParts = record.providerKey.split(':');
+    const identity: ProviderIdentityInput =
+      providerParts[0] === 'gemini'
+        ? { provider: 'gemini' }
+        : {
+            provider: 'custom',
+            customBaseUrl: `https://${providerParts.slice(1).join(':')}`,
+          };
+    return {
+      key,
+      label: record.providerKey,
+      purpose: record.purpose,
+      identity,
+    };
+  });
+  const hasAiConsentToWithdraw = aiWithdrawalTargets.length > 0;
+  const adsIntegrationDisabled = !services.ads.enabled;
+  const publishedAdSlotCount = Object.keys(
+    services.adAvailability.getConfig(localState.adConsentGranted).slots ?? {},
+  ).length;
+  const adUnitsPublished = publishedAdSlotCount > 0;
   const adConsentGranted = localState.adConsentGranted;
   const adConsentLabel =
     localState.adConsentState === 'granted' || adConsentGranted
@@ -60,14 +94,53 @@ export const ConsentManagementSection: React.FC = () => {
         ? 'Renewal Required'
         : 'Not Yet Accepted';
 
-  const handleWithdrawAiConsent = async () => {
+  const handleWithdrawAiConsent = async (
+    identity: ProviderIdentityInput,
+    purpose: ThirdPartyDisclosurePurpose,
+  ) => {
     setWithdrawingAi(true);
     try {
-      await updatePreferences({ aiDisclosures: {} });
+      const current = data?.preferences.aiDisclosures ?? {};
+      const next = revokeDisclosureConsent(current, identity, purpose);
+      if (next === current || Object.keys(next).length === Object.keys(current).length) {
+        pushToast({
+          title: 'No active consent record to withdraw',
+          description: 'This provider and purpose already have no saved disclosure consent.',
+          tone: 'info',
+        });
+        return;
+      }
+      await updatePreferences({ aiDisclosures: next });
       pushToast({
         title: 'AI processing consent withdrawn',
         description:
-          'Future AI requests will require explicit disclosure approval before sending data to a third-party provider.',
+          `Future ${purpose.replace('_', ' ')} requests to ${identity.provider === 'gemini' ? 'Google Gemini' : describeWithdrawalHost(identity)} require explicit approval again.`,
+        tone: 'info',
+      });
+    } finally {
+      setWithdrawingAi(false);
+    }
+  };
+
+  const handleWithdrawAllAiConsent = async () => {
+    setWithdrawingAi(true);
+    try {
+      let next = data?.preferences.aiDisclosures ?? {};
+      for (const target of aiWithdrawalTargets) {
+        next = revokeDisclosureConsent(next, target.identity, target.purpose);
+      }
+      if (Object.keys(next).length === 0) {
+        pushToast({
+          title: 'No active AI consent records to withdraw',
+          description: 'All provider and purpose disclosure consents are already withdrawn.',
+          tone: 'info',
+        });
+        return;
+      }
+      await updatePreferences({ aiDisclosures: next });
+      pushToast({
+        title: 'All AI processing consent withdrawn',
+        description: 'Every saved provider disclosure approval now requires explicit reconfirmation.',
         tone: 'info',
       });
     } finally {
@@ -271,9 +344,11 @@ export const ConsentManagementSection: React.FC = () => {
                 </span>
               </div>
               <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-                {adKillSwitchDisabled
+                {adsIntegrationDisabled
                   ? 'The global advertising kill switch is currently disabled in this build, so no ad scripts load regardless of preference. Withdrawing consent immediately records your preference as denied.'
-                  : 'Controls whether advertising scripts may initialize in eligible Free Premium Preview slots. Withdrawing consent immediately sets ad consent to denied.'}
+                  : adUnitsPublished
+                    ? 'Controls whether advertising scripts may initialize in eligible Free Premium Preview slots. Withdrawing consent immediately sets ad consent to denied.'
+                    : 'Your advertising preference for signed-in Free Premium Preview sessions. No AdSense ad units are published for this site yet, so no ad scripts load and no ads are served regardless of this preference. Withdrawing consent immediately records your preference as denied.'}
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -300,7 +375,7 @@ export const ConsentManagementSection: React.FC = () => {
                     setAdConsentGranted(true);
                     pushToast({
                       title: 'Advertising preference updated',
-                      description: adKillSwitchDisabled
+                      description: adsIntegrationDisabled
                         ? 'Preference recorded, though global advertising remains disabled in this build.'
                         : 'Advertising consent granted.',
                       tone: 'info',
@@ -347,24 +422,40 @@ export const ConsentManagementSection: React.FC = () => {
                 consent immediately blocks subsequent AI calls until you re-consent.
               </p>
               {aiDisclosureEntries.length > 0 && (
-                <ul className="pt-1 space-y-1 text-xs text-[var(--ink-muted)]">
-                  {aiDisclosureEntries.map(([key, record]) => (
-                    <li key={key} className="font-mono">
-                      {record.providerKey} ({record.purpose}) — disclosure v{record.disclosureVersion} ·{' '}
-                      {formatIsoTimestamp(record.consentedAt)}
-                    </li>
-                  ))}
-                </ul>
+                <div className="pt-1 space-y-2">
+                  <ul className="space-y-1 text-xs text-[var(--ink-muted)]">
+                    {aiWithdrawalTargets.map((target) => (
+                      <li key={target.key} className="font-mono">
+                        {target.label} ({target.purpose})
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="flex flex-wrap gap-2" data-testid="ai-consent-withdrawal-controls">
+                    {aiWithdrawalTargets.map((target) => (
+                      <Button
+                        key={target.key}
+                        variant="secondary"
+                        size="sm"
+                        disabled={withdrawingAi}
+                        data-testid={`withdraw-ai-consent-${target.key}`}
+                        onClick={() => void handleWithdrawAiConsent(target.identity, target.purpose)}
+                      >
+                        Withdraw {target.label} {target.purpose.replace('_', ' ')}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
             <div className="shrink-0">
               <Button
                 variant="secondary"
                 size="sm"
-                disabled={aiDisclosureEntries.length === 0 || withdrawingAi}
-                onClick={handleWithdrawAiConsent}
+                disabled={!hasAiConsentToWithdraw || withdrawingAi}
+                data-testid="withdraw-all-ai-consent"
+                onClick={() => void handleWithdrawAllAiConsent()}
               >
-                Withdraw AI Consent
+                Withdraw All AI Consent
               </Button>
             </div>
           </div>

@@ -21,6 +21,8 @@ export interface UserFacingAIError {
   readonly isDisclosureRequired: boolean;
   readonly isOffline: boolean;
   readonly retryable: boolean;
+  readonly messageSent: boolean;
+  readonly responseReceived: boolean;
 }
 
 const TECHNICAL_LEAK_PATTERNS: readonly RegExp[] = [
@@ -105,9 +107,13 @@ export function formatUserFacingAIError(
   options?: {
     context?: AIErrorUIContext;
     isOnline?: boolean;
+    messageSent?: boolean;
+    responseReceived?: boolean;
   },
 ): UserFacingAIError {
   const context = options?.context ?? 'general';
+  const messageSent = options?.messageSent ?? false;
+  const responseReceived = options?.responseReceived ?? false;
   const online =
     options?.isOnline ??
     (typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean'
@@ -127,6 +133,8 @@ export function formatUserFacingAIError(
       isDisclosureRequired: false,
       isOffline: false,
       retryable: false,
+      messageSent,
+      responseReceived,
     };
   }
 
@@ -142,6 +150,8 @@ export function formatUserFacingAIError(
       isDisclosureRequired: true,
       isOffline: false,
       retryable: false,
+      messageSent,
+      responseReceived,
     };
   }
 
@@ -159,6 +169,8 @@ export function formatUserFacingAIError(
         isDisclosureRequired: false,
         isOffline: false,
         retryable: false,
+        messageSent,
+        responseReceived,
       };
     }
 
@@ -174,6 +186,8 @@ export function formatUserFacingAIError(
         isDisclosureRequired: false,
         isOffline: false,
         retryable: true,
+        messageSent,
+        responseReceived,
       };
     }
 
@@ -189,6 +203,8 @@ export function formatUserFacingAIError(
         isDisclosureRequired: false,
         isOffline: true,
         retryable: true,
+        messageSent,
+        responseReceived,
       };
     }
 
@@ -207,6 +223,8 @@ export function formatUserFacingAIError(
         isDisclosureRequired: false,
         isOffline: false,
         retryable: false,
+        messageSent,
+        responseReceived,
       };
     }
 
@@ -222,6 +240,8 @@ export function formatUserFacingAIError(
         isDisclosureRequired: false,
         isOffline: false,
         retryable: true,
+        messageSent,
+        responseReceived,
       };
     }
 
@@ -240,6 +260,8 @@ export function formatUserFacingAIError(
         isDisclosureRequired: false,
         isOffline: false,
         retryable: false,
+        messageSent,
+        responseReceived,
       };
     }
 
@@ -256,6 +278,8 @@ export function formatUserFacingAIError(
         isDisclosureRequired: false,
         isOffline: false,
         retryable: true,
+        messageSent,
+        responseReceived,
       };
     }
 
@@ -274,6 +298,8 @@ export function formatUserFacingAIError(
         isDisclosureRequired: false,
         isOffline: false,
         retryable: false,
+        messageSent,
+        responseReceived,
       };
     }
 
@@ -292,6 +318,44 @@ export function formatUserFacingAIError(
         isDisclosureRequired: false,
         isOffline: false,
         retryable: true,
+        messageSent,
+        responseReceived,
+      };
+    }
+
+    if (error.code === 'EMPTY_RESPONSE') {
+      return {
+        code: error.code,
+        title: 'No AI Response',
+        message: 'The AI returned an empty response. Your message is saved. Try again.',
+        isCancelled: false,
+        isAuthError: false,
+        isEligibilityError: false,
+        isGeminiEligibilityRequired: false,
+        isDisclosureRequired: false,
+        isOffline: false,
+        retryable: true,
+        messageSent,
+        responseReceived,
+      };
+    }
+
+    if (error.code === 'PERSISTENCE_FAILED') {
+      return {
+        code: error.code,
+        title: 'Could Not Save Locally',
+        message: messageSent
+          ? 'This reply could not be saved on this device. Try again.'
+          : 'Your message could not be saved on this device. Try again.',
+        isCancelled: false,
+        isAuthError: false,
+        isEligibilityError: false,
+        isGeminiEligibilityRequired: false,
+        isDisclosureRequired: false,
+        isOffline: false,
+        retryable: true,
+        messageSent,
+        responseReceived,
       };
     }
 
@@ -310,6 +374,8 @@ export function formatUserFacingAIError(
         isDisclosureRequired: false,
         isOffline: false,
         retryable: true,
+        messageSent,
+        responseReceived,
       };
     }
 
@@ -328,6 +394,8 @@ export function formatUserFacingAIError(
         isDisclosureRequired: false,
         isOffline: false,
         retryable: false,
+        messageSent,
+        responseReceived,
       };
     }
 
@@ -343,6 +411,8 @@ export function formatUserFacingAIError(
         isDisclosureRequired: false,
         isOffline: false,
         retryable: true,
+        messageSent,
+        responseReceived,
       };
     }
 
@@ -358,6 +428,8 @@ export function formatUserFacingAIError(
         isDisclosureRequired: false,
         isOffline: false,
         retryable: false,
+        messageSent,
+        responseReceived,
       };
     }
 
@@ -372,6 +444,8 @@ export function formatUserFacingAIError(
       isDisclosureRequired: false,
       isOffline: false,
       retryable: error.retryable,
+      messageSent,
+      responseReceived,
     };
   }
 
@@ -387,6 +461,8 @@ export function formatUserFacingAIError(
       isDisclosureRequired: false,
       isOffline: true,
       retryable: true,
+      messageSent,
+      responseReceived,
     };
   }
 
@@ -403,6 +479,8 @@ export function formatUserFacingAIError(
       isDisclosureRequired: false,
       isOffline: false,
       retryable: true,
+      messageSent,
+      responseReceived,
     };
   }
 
@@ -421,6 +499,34 @@ export function formatUserFacingAIError(
       isDisclosureRequired: false,
       isOffline: false,
       retryable: false,
+      messageSent,
+      responseReceived,
+    };
+  }
+
+  // Local storage failures (IndexedDB quota, transaction aborts) must never be
+  // reported as provider rate limits, even when their message mentions "quota".
+  const isStorageError =
+    error instanceof Error &&
+    /^(QuotaExceededError|ConstraintError|InvalidStateError|TransactionInactiveError|DataError|ReadOnlyError|VersionError)$/i.test(
+      error.name,
+    );
+  if (isStorageError) {
+    return {
+      code: 'PERSISTENCE_FAILED',
+      title: 'Could Not Save Locally',
+      message: messageSent
+        ? 'This reply could not be saved on this device. Try again.'
+        : 'Your message could not be saved on this device. Try again.',
+      isCancelled: false,
+      isAuthError: false,
+      isEligibilityError: false,
+      isGeminiEligibilityRequired: false,
+      isDisclosureRequired: false,
+      isOffline: false,
+      retryable: true,
+      messageSent,
+      responseReceived,
     };
   }
 
@@ -437,6 +543,8 @@ export function formatUserFacingAIError(
       isDisclosureRequired: false,
       isOffline: false,
       retryable: true,
+      messageSent,
+      responseReceived,
     };
   }
 
@@ -452,6 +560,8 @@ export function formatUserFacingAIError(
       isDisclosureRequired: false,
       isOffline: false,
       retryable: true,
+      messageSent,
+      responseReceived,
     };
   }
 
@@ -466,5 +576,7 @@ export function formatUserFacingAIError(
     isDisclosureRequired: false,
     isOffline: false,
     retryable: true,
+    messageSent,
+    responseReceived,
   };
 }

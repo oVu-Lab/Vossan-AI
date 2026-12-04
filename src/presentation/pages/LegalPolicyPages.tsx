@@ -22,7 +22,7 @@ import { Button, PageHeader } from '../design-system/primitives';
 
 export const PolicyCenterPage: React.FC = () => {
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+    <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <Link to="/">
@@ -66,7 +66,7 @@ export const PolicyCenterPage: React.FC = () => {
           Questions about privacy, data handling, or these disclosures? Contact Vossan at{' '}
           <a
             href={`mailto:${OFFICIAL_CONTACT_EMAIL}`}
-            className="font-semibold text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+            className="inline-flex min-h-[44px] items-center font-semibold text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
           >
             {OFFICIAL_CONTACT_EMAIL}
           </a>
@@ -118,7 +118,7 @@ export const PolicyCenterPage: React.FC = () => {
               )}
               <Link
                 to={policy.route}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline min-h-[34px]"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline min-h-[44px]"
               >
                 <span>Read policy</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -129,7 +129,7 @@ export const PolicyCenterPage: React.FC = () => {
       </div>
 
       <LegalFooter />
-    </div>
+    </main>
   );
 };
 
@@ -139,7 +139,7 @@ export const LegalPolicyDetailPage: React.FC = () => {
 
   if (!policy) {
     return (
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
         <ChamferPanel chamfer="md" className="p-6 space-y-4">
           <div className="flex items-center gap-2 text-[var(--state-warning)]">
             <AlertCircle className="w-5 h-5 shrink-0" />
@@ -162,12 +162,12 @@ export const LegalPolicyDetailPage: React.FC = () => {
         </ChamferPanel>
 
         <LegalFooter />
-      </div>
+      </main>
     );
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+    <main className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link to="/legal">
           <Button variant="ghost" size="sm">
@@ -244,6 +244,6 @@ export const LegalPolicyDetailPage: React.FC = () => {
       </div>
 
       <LegalFooter />
-    </div>
+    </main>
   );
 };

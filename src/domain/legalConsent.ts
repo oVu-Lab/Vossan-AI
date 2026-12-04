@@ -180,13 +180,13 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
         heading: 'External Web Services, Analytics, and Advertising Status',
         paragraphs: [
           'Loading the application in a browser involves standard network requests to hosting and asset services such as Cloudflare infrastructure (and Turnstile where server auth protection applies) and Google Fonts for typography. Vossan does not claim that zero network requests leave your device.',
-          'Vossan does not integrate any third-party analytics SDK. Advertising is disabled in this build, so no advertising scripts are loaded and no advertising cookies are set.',
+          'Vossan does not integrate any third-party analytics SDK. The Google AdSense integration is configured for site verification, but no AdSense ad units are published for this site, so no advertising scripts are loaded and no advertising cookies are set.',
         ],
       },
       {
         heading: 'Your Data Controls and Privacy Contact',
         paragraphs: [
-          'You can export your local workspace as JSON or clear local browser storage at any time from Data Management. If you created an optional cloud account, you can export cloud account records or permanently delete your cloud account from Profile settings.',
+          'You can export your local workspace as JSON, clear AI chat history, or reset all local IndexedDB workspace records at any time from Data Management. That reset clears the MeridianLocalDB IndexedDB database only; localStorage, sessionStorage, and cookies are not deleted by it, and those keys persist until you clear site data in your browser settings. If you created an optional cloud account, you can export cloud account records or permanently delete your cloud account from Profile settings.',
           `For privacy questions, data-handling inquiries, or rights requests, contact Vossan at ${OFFICIAL_CONTACT_EMAIL}.`,
         ],
       },
@@ -274,17 +274,18 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
     effectiveDate: null,
     requiresAffirmativeAcceptance: false,
     summary:
-      'Explains that advertising is currently disabled globally in this build, clarifies build-time site verification files, and describes the consent rules that apply before ads can ever be enabled.',
+      'Explains that the Google AdSense integration is configured for site verification while no ad units are published, so no advertising scripts load or ad requests occur, and describes the consent rules that apply before ads can be served.',
     pendingOperatorItems: [
-      'Decision on whether and when to enable advertising for Free Premium Preview users',
       'Integration and verification of a Google-certified Consent Management Platform for EEA, UK, and Switzerland before enabling ads',
       'Final effective date upon launch approval',
     ],
     sections: [
       {
-        heading: 'Current Build Status: Advertising Disabled',
+        heading: 'Current Build Status: AdSense Integration Enabled, No Ad Units Published',
         paragraphs: [
-          'The global advertising kill switch is disabled in this build. No advertising scripts are loaded in the browser, no ad network requests are initiated, and no advertisements are displayed anywhere in the application.',
+          'The Google AdSense integration is enabled in this build so that the site can be detected and verified. Enabling the integration is not the same as serving advertisements: no AdSense ad unit (slot) identifiers are published for this site, so every ad placement fails closed before any third-party script is injected.',
+          'In this state no advertising scripts load in the browser, no ad network requests are initiated, no advertising cookies are set by Vossan, and no advertisements are displayed anywhere in the application. Advertising requests become technically possible only after the site owner publishes real ad unit identifiers, and even then only for signed-in Free Premium Preview visitors who have explicitly granted advertising consent in Settings.',
+          'Whether Google actually serves advertising is additionally controlled by the advertising toggle on the AdSense account itself, which the account owner manages independently of this application. Vossan does not change that account setting and does not suppress or enable ad delivery on the Google side.',
         ],
       },
       {
@@ -296,11 +297,11 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
       {
         heading: 'Future Advertising Rules and Tier Boundaries',
         paragraphs: [
-          'If advertising is later enabled by the operator, strict product and consent boundaries apply:',
+          'Strict product and consent boundaries govern advertising on Vossan, both now and if ad units are later published:',
         ],
         bullets: [
           'Advertising will never appear in Free Local-First mode or in Paid Premium tiers.',
-          'Advertising can only be considered for Free Premium Preview users who grant explicit opt-in consent.',
+          'Advertising can only appear for Free Premium Preview users who grant explicit opt-in consent, recorded with an explicit decision timestamp.',
           'Users who decline or withdraw consent will not have advertising scripts loaded.',
           'Before any advertising is enabled for users in the EEA, UK, or Switzerland, a Google-certified Consent Management Platform must be integrated and active.',
         ],
@@ -339,7 +340,8 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
           'meridian.local.ai.config.v1 — local BYOK AI provider selection and client-side AI configuration.',
           'meridian_premium_state_v1 — local Premium Mode toggle, explicit consent flags, and device sync preferences.',
           'vossan_legal_consent_v1 — local record of legal policy acceptance history and version metadata.',
-          'vossan_eligibility_v1 — local cross-tab mirror of provider-specific AI eligibility declarations (for example, a Gemini 18+ acknowledgment or a custom provider declaration).',
+          'vossan_pwa_install_dismissed_at_v1 — local record of the most recent PWA install-prompt dismissal timestamp, used to avoid repeating the install prompt.',
+          'vossan_eligibility_v1 — local cross-tab mirror of provider-specific AI eligibility declarations (for example, a Gemini 18+ acknowledgment or a custom provider declaration) and of third-party AI disclosure consent records (provider, purpose, and consent timestamp).',
           'meridian_ui_sound_enabled — local preference for optional UI sound effects.',
           'Legacy sync keys (such as meridian_premium_outbox_v1, meridian_premium_conflicts_v1, meridian_premium_entity_sync_state_v1, and meridian_e2ee_sync_key_v1) used only when optional Premium sync is enabled.',
         ],
@@ -354,7 +356,7 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
       {
         heading: 'Essential HttpOnly Cookies',
         paragraphs: [
-          'Vossan does not set any advertising or analytics cookies while advertising is disabled. Strictly necessary HttpOnly cookies are issued only when you opt into server-backed features:',
+          'Vossan does not set any advertising or analytics cookies in this build, because no AdSense ad units are published and no advertising scripts load. Strictly necessary HttpOnly cookies are issued only when you opt into server-backed features:',
         ],
         bullets: [
           'meridian_auth_sid — HttpOnly session cookie issued only when you register or sign in to an optional cloud account.',
@@ -446,7 +448,7 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
       {
         heading: 'Local-First Workspace Data',
         paragraphs: [
-          'Data stored locally in your browser (IndexedDB and localStorage) remains on your device indefinitely until you clear it using the in-app Data Management reset controls or clear site data through your browser settings.',
+          'Data stored locally in your browser (IndexedDB and localStorage) remains on your device until individual in-app controls update or remove it, or you clear site data through your browser settings. The Data Management reset controls clear local workspace records in IndexedDB; they do not delete every browser storage key.',
         ],
       },
       {
@@ -463,7 +465,7 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
       {
         heading: 'Cloud Account Deletion',
         paragraphs: [
-          'When you request cloud account deletion via DELETE /api/account, the server hard-deletes associated workspace sync entities, device registrations, E2EE key metadata, sessions, and community records, and anonymizes the underlying user row to prevent account identifier reuse.',
+          'When you request cloud account deletion via DELETE /api/account, the server hard-deletes associated workspace sync entities, E2EE key metadata, sessions, and community records; revokes every registered device and clears its label, public-key fingerprint, and last-sync value; and anonymizes the underlying user row to prevent account identifier reuse.',
         ],
       },
       {

@@ -224,6 +224,9 @@ export class CoachActionService {
     if (!cleanMessage) {
       throw new AIError('INVALID_INPUT', 'Please enter a message for the AI Coach.', false);
     }
+    if (params.signal?.aborted) {
+      throw new AIError('CANCELLED', 'Request was cancelled.', false);
+    }
 
     params.onPhaseChange?.('selecting_context');
     const snapshot = await this.repository.loadAll();
@@ -322,6 +325,9 @@ export class CoachActionService {
     if (firstCheck.ok && firstCheck.data) {
       envelope = firstCheck.data;
     } else {
+      if (params.signal?.aborted) {
+        throw new AIError('CANCELLED', 'Request was cancelled.', false);
+      }
       // Controlled single correction retry (exact same invariant as CalibrationService)
       retriedCorrection = true;
       params.onPhaseChange?.('correcting');
@@ -347,10 +353,16 @@ export class CoachActionService {
       const secondCheck = parseCoachActionEnvelopeStrict(secondResponse.text);
       if (secondCheck.ok && secondCheck.data) {
         envelope = secondCheck.data;
+      } else if (!secondResponse.text.trim()) {
+        throw new AIError(
+          'EMPTY_RESPONSE',
+          'The AI returned no response. Your message is preserved so you can try again.',
+          true,
+        );
       } else {
         throw new AIError(
           'INVALID_RESPONSE',
-          `Coach response failed strict structured validation (${secondCheck.errorSummary ?? 'malformed JSON'}). No changes were made—please retry.`,
+          'The AI response was incomplete or malformed. Your message is preserved and no workspace changes were made.',
           true,
         );
       }

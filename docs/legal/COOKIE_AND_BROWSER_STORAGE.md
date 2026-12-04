@@ -15,16 +15,19 @@ No advertising or analytics cookies are set by current client source.
 
 | Key | Data | Purpose | Retention | Essential? |
 |---|---|---|---|---|
-| `meridian_premium_state_v1` | Premium mode, tri-state ad consent + timestamp, sync toggles, device identity | Premium preferences | Until reset/cleared | Functional |
-| `vossan_eligibility_v1` | Provider-specific AI eligibility declarations only (for example, Gemini 18+ confirmation and custom-provider terms review), policy version, and timestamp. No DOB or global country/age band. | Cross-tab local-only provider eligibility sync (`BroadcastChannel` + `localStorage`) | Until reset/cleared | Essential / Functional |
-| `meridian_ui_sound_enabled` | `'true'`/`'false'` | UI sound preference | Until cleared | Optional |
-| Direct provider AI config key (implementation constant) | Provider, custom base URL/model, BYOK keys | Direct AI configuration | Until key deletion/reset | Functional for BYOK AI |
+| `vossan_legal_consent_v1` | Sanitized legal policy acceptance history and version metadata (policy id/version, material revision, acceptance type, timestamp, and updated-at marker) | Records Terms acceptance and other legal policy acknowledgements locally and synchronizes them across tabs (`BroadcastChannel` + `storage` events) | Persists in `localStorage` across reloads until browser site data is cleared. The current store writes updated state and has no in-app key-specific delete control. | Functional / consent evidence |
+| `meridian_premium_state_v1` | Premium mode, tri-state ad consent + timestamp, sync toggles, device identity, sync cursors/epoch | Premium preferences and local sync metadata | Rewritten as preferences change; the current code never deletes this key, so it persists until browser site data is cleared. Turning Premium Mode off, or signing out, only updates or resets fields within it. | Functional |
+| `vossan_eligibility_v1` | Provider-specific AI eligibility declarations (for example, Gemini 18+ confirmation and custom-provider terms review) and a mirror of third-party AI disclosure consent records (providerKey::purpose, consentedAt, disclosureVersion) written by the same cross-tab sync channel, policy version, and timestamp. No DOB or global country/age band. | Cross-tab local-only provider eligibility sync (`BroadcastChannel` + `localStorage`) | Rewritten whenever a declaration or consent record is saved. “Clear Provider Declarations” rewrites the declarations map as empty while leaving saved disclosure consent records untouched; withdrawing AI consent rewrites the consent map. Persists until then, or until browser site data is cleared. The current store writes updated state and has no in-app key-specific delete control. | Essential / Functional |
+| `vossan_pwa_install_dismissed_at_v1` | A single unix-millisecond timestamp string for the most recent PWA install-prompt dismissal or declined native install | Suppresses repeated install promotion during the cooldown and across reloads | Rewritten on each dismissal/declined install; on accepted install the controller removes the key, or writes `'0'` when `removeItem` is unavailable. Otherwise it remains until browser site data is cleared. | Functional |
+| `meridian_ui_sound_enabled` | `'true'`/`'false'` | UI sound preference | Rewritten by the in-app sound toggle and never deleted by application code; persists until browser site data is cleared. Defaults to off (absent or not `'true'`). | Optional |
+| `meridian.local.ai.config.v1` | Selected provider, custom base URL/model, discovered models, and any BYOK API keys you chose to store | Direct (BYOK) AI configuration | Rewritten whenever AI setup changes. The in-app "remove key" control deletes only the provider key field (`geminiApiKey`/`customApiKey`) and keeps the remaining configuration; the key itself is never deleted by application code, so it persists until browser site data is cleared. | Functional for BYOK AI |
+| `meridian_premium_outbox_v1`, `meridian_premium_conflicts_v1`, `meridian_premium_entity_sync_state_v1`, `meridian_e2ee_sync_key_v1` | Legacy Premium sync outbox, conflict queue, entity versions, and client-side sync key material | Premium multi-device sync | Written only when optional Premium sync is used; deleted on sign-out / account-deletion cleanup (`clearCloudSyncMetadata`). Otherwise persists until browser site data is cleared. | Functional for optional sync |
 
 ## sessionStorage
 
 | Key | Data | Purpose | Retention |
 |---|---|---|---|
-| Chunk reload guard key (implementation constant) | Route key + timestamp | Prevents reload loops after stale deployments | 15-second window; removed on success |
+| `meridian.chunk.reload.guard.v1` | Route key + timestamp | Prevents reload loops after stale deployments | Treated as stale after a 15-second window; removed when the guarded reload succeeds, or remains until the browser tab/session storage is cleared |
 
 ## IndexedDB
 

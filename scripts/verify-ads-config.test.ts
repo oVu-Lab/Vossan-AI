@@ -4,7 +4,53 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { ADS_ENV_KEYS, loadAdsEnv, readWranglerPagesAdsVars, validateAdsConfig } from './verify-ads-config.ts';
+import {
+  ADSENSE_VERIFICATION_META_NAME,
+  ADS_ENV_KEYS,
+  GOOGLE_ADSENSE_ADS_TXT_APP_ID,
+  buildAdsTxtContents,
+  loadAdsEnv,
+  readWranglerPagesAdsVars,
+  validateAdsConfig,
+} from './verify-ads-config.ts';
+
+test('Phase 5: publisher ID is preserved for verification and no slot IDs are invented', () => {
+  const env = loadAdsEnv(process.cwd(), 'production');
+  assert.equal(env[ADS_ENV_KEYS.publisherId], 'ca-pub-7845634971708717');
+  for (const key of Object.values(ADS_ENV_KEYS.slots)) {
+    assert.equal(env[key]?.trim() ?? '', '', `${key} must remain unset during review`);
+  }
+
+  const result = validateAdsConfig(env, { mode: 'template', rootDir: process.cwd() });
+  assert.equal(result.ok, true);
+  assert.equal(result.summary.publisherConfigured, true);
+  assert.deepEqual(result.summary.configuredSlots, []);
+});
+
+test('Phase 5: ads.txt is derived from the publisher ID without the ca- prefix', () => {
+  assert.equal(
+    buildAdsTxtContents('ca-pub-7845634971708717'),
+    `google.com, pub-7845634971708717, DIRECT, ${GOOGLE_ADSENSE_ADS_TXT_APP_ID}\n`,
+  );
+  assert.equal(buildAdsTxtContents(' pub-7845634971708717 '), null, 'publisher must be ca-pub-…');
+  assert.equal(buildAdsTxtContents('not-a-publisher'), null);
+  assert.equal(buildAdsTxtContents(null), null);
+  assert.equal(ADSENSE_VERIFICATION_META_NAME, 'google-adsense-account');
+});
+
+test('Phase 5: Vite emits verification meta and ads.txt independently of the runtime flag', () => {
+  const viteConfig = fs.readFileSync(path.join(process.cwd(), 'vite.config.ts'), 'utf8');
+  assert.match(viteConfig, /ADSENSE_VERIFICATION_META_NAME/);
+  assert.match(viteConfig, /buildAdsTxtContents/);
+  assert.match(viteConfig, /transformIndexHtml/);
+  assert.match(viteConfig, /closeBundle/);
+  // No second application-level review switch may be introduced.
+  assert.equal(/VITE_ADSENSE_(ENABLED|REVIEW|ADS_ENABLED)/.test(viteConfig), false);
+
+  const appConfig = fs.readFileSync(path.join(process.cwd(), 'src/config/appConfig.ts'), 'utf8');
+  assert.match(appConfig, /ads:\s*\{[\s\S]*?enabled:\s*true\b/);
+  assert.equal(/reviewOnly|reviewMode|REVIEW_ONLY/.test(appConfig), false);
+});
 
 function makeEnv(overrides: Record<string, string | undefined> = {}): Record<string, string | undefined> {
   return {

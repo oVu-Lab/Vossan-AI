@@ -65,7 +65,10 @@
 1. Access Cloudflare D1 dashboard
 2. Inspect database bindings
 3. Confirm `MERIDIAN_DB` is bound to correct database
-4. Confirm database schema matches local schema version 7
+4. Confirm the applied D1 migration set matches the 8 ordered migration files in
+   `migrations/` (0001 through 0008). The client Dexie schema version 7
+   (`src/infrastructure/db/meridianDb.ts`, `APP_CONFIG.dbVersion`) is a separate
+   client-side concept and is not the D1 migration count.
 
 ### Durable Object Bindings
 

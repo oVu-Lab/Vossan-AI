@@ -91,35 +91,35 @@ export const WelcomePage: React.FC = () => {
           <MeridianMark className="w-7 h-7" />
           <span className="font-display text-base font-bold tracking-[0.14em] uppercase">{APP_CONFIG.name}</span>
         </div>
-        <div className="flex items-center gap-3">
+        <nav aria-label="Welcome page links" className="flex items-center gap-3">
           <Link
             to="/about"
-            className="text-sm text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors whitespace-nowrap"
+            className="inline-flex min-h-[44px] items-center text-sm text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors whitespace-nowrap"
           >
             About
           </Link>
           <Link
             to="/pricing"
-            className="text-sm text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors whitespace-nowrap"
+            className="inline-flex min-h-[44px] items-center text-sm text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors whitespace-nowrap"
           >
             Pricing
           </Link>
           <Link
             to="/contact"
-            className="hidden sm:inline text-sm text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors whitespace-nowrap"
+            className="hidden sm:inline-flex sm:min-h-[44px] sm:items-center text-sm text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors whitespace-nowrap"
           >
             Contact
           </Link>
           <Link
             to="/legal"
-            className="text-sm text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors whitespace-nowrap"
+            className="inline-flex min-h-[44px] items-center text-sm text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors whitespace-nowrap"
           >
             Policies
           </Link>
           <Button size="sm" onClick={() => void handleStartCalibration()} disabled={!canProceed}>
             {hasInProgressCalibration ? 'Resume Calibration' : 'Begin Setup'}
           </Button>
-        </div>
+        </nav>
       </header>
 
       <main className="relative z-10 flex-1 max-w-6xl mx-auto w-full px-6 py-8 lg:py-12 grid lg:grid-cols-12 gap-8 lg:gap-10 items-center">
@@ -158,10 +158,11 @@ export const WelcomePage: React.FC = () => {
               </span>
             </div>
           ) : (
-            <label className="chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-4 flex items-start gap-3 cursor-pointer max-w-xl">
+            <label className="chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-4 flex items-start gap-3 cursor-pointer max-w-xl min-h-[44px]">
               <input
                 type="checkbox"
                 data-testid="welcome-terms-checkbox"
+                aria-label="I have read and accept the Terms of Service and Privacy Policy"
                 checked={termsChecked}
                 onChange={(e) => setTermsChecked(e.target.checked)}
                 className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent-primary)] cursor-pointer"
@@ -170,14 +171,14 @@ export const WelcomePage: React.FC = () => {
                 I have read and accept the{' '}
                 <Link
                   to="/legal/terms"
-                  className="font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                  className="inline-flex min-h-[44px] items-center font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
                 >
                   Terms of Service (v{termsPolicy?.version ?? termsEvaluation.currentPolicyVersion})
                 </Link>{' '}
                 and acknowledge the{' '}
                 <Link
                   to="/legal/privacy"
-                  className="font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                  className="inline-flex min-h-[44px] items-center font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
                 >
                   Privacy Policy
                 </Link>

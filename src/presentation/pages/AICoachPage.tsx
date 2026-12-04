@@ -149,6 +149,7 @@ export const AICoachPage: React.FC = () => {
   const [turnPhase, setTurnPhase] = useState<CoachTurnPhase | null>(null);
   const [errorState, setErrorState] = useState<{
     convId: string | null;
+    code: string;
     title: string;
     message: string;
     needsSetup: boolean;
@@ -171,16 +172,31 @@ export const AICoachPage: React.FC = () => {
     existingConvId?: string;
     skipUserPersist: boolean;
   } | null>(null);
-
   const abortRef = useRef<AbortController | null>(null);
   const turnInFlightRef = useRef(false);
+  const mountedRef = useRef(true);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    mountedRef.current = true;
     if (!activeConvId && data && data.conversations.length > 0) {
       setActiveConvId(data.conversations[0].id);
     }
   }, [data, activeConvId]);
+
+  useEffect(() => () => {
+    mountedRef.current = false;
+    abortRef.current?.abort();
+  }, []);
+
+  useEffect(() => {
+    const cancelInFlightTurn = () => {
+      mountedRef.current = false;
+      abortRef.current?.abort();
+    };
+    window.addEventListener('pagehide', cancelInFlightTurn);
+    return () => window.removeEventListener('pagehide', cancelInFlightTurn);
+  }, []);
 
   const activeMessages = useMemo(() => {
     if (!data || !activeConvId) return [];
@@ -233,10 +249,16 @@ export const AICoachPage: React.FC = () => {
   };
 
   const handleDeleteConv = async (convId: string) => {
+    if (respondingConvId === convId) {
+      abortRef.current?.abort();
+    }
     await deleteConversation(convId);
     if (activeConvId === convId) {
       const remaining = data.conversations.filter((c) => c.id !== convId);
       setActiveConvId(remaining[0]?.id ?? null);
+      setErrorState(null);
+      setStreamingText('');
+      setTurnPhase(null);
     }
   };
 
@@ -247,14 +269,20 @@ export const AICoachPage: React.FC = () => {
     turnInFlightRef.current = true;
     setErrorState(null);
     let convId = existingConvId ?? activeConvId;
+    let userMessagePersisted = false;
+    let responseReceived = false;
     try {
       if (!convId) {
         convId = await startNewConversation();
       }
 
       const now = new Date().toISOString();
-      const existingConv = data.conversations.find((c) => c.id === convId);
-      const prevMsgs = data.messages.filter((m) => m.conversationId === convId);
+      const conversationSnapshot = await services.repository.loadAll();
+      if (!conversationSnapshot.conversations.some((c) => c.id === convId)) {
+        throw new AIError('PERSISTENCE_FAILED', 'This conversation is no longer available on this device.', false);
+      }
+      const existingConv = conversationSnapshot.conversations.find((c) => c.id === convId);
+      const prevMsgs = conversationSnapshot.messages.filter((m) => m.conversationId === convId);
 
       if (!skipUserPersist) {
         const userMsg: AIMessage = {
@@ -265,6 +293,7 @@ export const AICoachPage: React.FC = () => {
           createdAt: now,
         };
         await saveMessage(userMsg);
+        userMessagePersisted = true;
 
         if (!existingConv || existingConv.title === 'New Coaching Session') {
           await saveConversation({
@@ -276,7 +305,7 @@ export const AICoachPage: React.FC = () => {
         } else {
           await saveConversation({ ...existingConv, updatedAt: now });
         }
-        setInput('');
+        if (mountedRef.current) setInput('');
       }
 
       let baseMsgs = prevMsgs;
@@ -324,36 +353,82 @@ export const AICoachPage: React.FC = () => {
         },
         signal: controller.signal,
       });
-
       if (result.model) {
         setLastRoutedModel(result.model);
       }
       setLastRouting(result.coachRouting);
 
-      if (result.responseText.trim() && !controller.signal.aborted) {
-        await saveMessage({
-          id: assistantMessageId,
-          conversationId: convId,
-          role: 'assistant',
-          content: result.responseText.trim(),
-          followUpPrompts: result.followUpPrompts,
-          actionProposals: result.proposals.length > 0 ? result.proposals : undefined,
-          contextSummary: result.contextSelection.summary,
-          createdAt: new Date().toISOString(),
-        });
+      if (!result.responseText.trim()) {
+        throw new AIError('EMPTY_RESPONSE', 'The AI returned an empty response.', true);
+      }
+      responseReceived = true;
+      if (!controller.signal.aborted) {
+        const latestSnapshot = await services.repository.loadAll();
+        const targetStillExists = latestSnapshot.conversations.some((c) => c.id === convId);
+        const duplicateExists = latestSnapshot.messages.some(
+          (m) => m.conversationId === convId && m.id === assistantMessageId,
+        );
+        if (!targetStillExists) {
+          throw new AIError('PERSISTENCE_FAILED', 'This conversation was removed before the reply arrived.', false);
+        }
+        if (!duplicateExists) {
+          try {
+            await saveMessage({
+              id: assistantMessageId,
+              conversationId: convId,
+              role: 'assistant',
+              content: result.responseText.trim(),
+              followUpPrompts: result.followUpPrompts,
+              actionProposals: result.proposals.length > 0 ? result.proposals : undefined,
+              contextSummary: result.contextSelection.summary,
+              createdAt: new Date().toISOString(),
+            });
+          } catch {
+            throw new AIError(
+              'PERSISTENCE_FAILED',
+              'The reply could not be saved on this device.',
+              true,
+              undefined,
+              { errorOrigin: 'client' },
+            );
+          }
+        }
         if (result.proposals.length > 0) {
           playInterfaceSound('confirm');
         }
       }
     } catch (err) {
-      const formatted = formatUserFacingAIError(err, { context: 'coach' });
+      const rawErr = err;
+      const isPersistenceFailure =
+        rawErr instanceof AIError && rawErr.code === 'PERSISTENCE_FAILED';
+      const canRestoreDraft = !skipUserPersist && !userMessagePersisted;
+      if (canRestoreDraft && mountedRef.current) {
+        setInput(cleanPrompt);
+      }
+      const persistenceErr = isPersistenceFailure
+        ? rawErr
+        : canRestoreDraft
+          ? new AIError(
+              'PERSISTENCE_FAILED',
+              'Your message could not be saved locally.',
+              true,
+              undefined,
+              { errorOrigin: 'client' },
+            )
+          : rawErr;
+      const formatted = formatUserFacingAIError(persistenceErr, {
+        context: 'coach',
+        messageSent: userMessagePersisted,
+        responseReceived,
+      });
       if (formatted.isCancelled) {
         pushToast({ title: 'Coach response cancelled', description: 'No workspace changes were made.', tone: 'info' });
       } else {
         setErrorState({
           convId,
-          title: formatted.isEligibilityError ? formatted.title : 'AI Coach request failed',
-          message: formatted.message,
+          code: formatted.code ?? 'AI_ERROR',
+          title: formatted.title,
+          message: `${formatted.message} ${formatted.messageSent ? 'Your message was sent.' : 'Your message was not sent.'} ${formatted.responseReceived ? 'A response was received but could not be saved.' : 'No response was received.'}`,
           needsSetup: formatted.isAuthError || formatted.isEligibilityError,
           setupPath: formatted.isGeminiEligibilityRequired ? '/ai-setup#gemini-eligibility' : '/ai-setup',
           retryable: formatted.retryable,
@@ -361,11 +436,13 @@ export const AICoachPage: React.FC = () => {
       }
     } finally {
       turnInFlightRef.current = false;
-      setIsResponding(false);
-      setRespondingConvId(null);
-      setStreamingText('');
-      setTurnPhase(null);
       abortRef.current = null;
+      if (mountedRef.current) {
+        setIsResponding(false);
+        setRespondingConvId(null);
+        setStreamingText('');
+        setTurnPhase(null);
+      }
     }
   };
 
@@ -394,8 +471,9 @@ export const AICoachPage: React.FC = () => {
       const formatted = formatUserFacingAIError(eligibilityErr, { context: 'coach' });
       setErrorState({
         convId: existingConvId ?? activeConvId,
+        code: eligibilityErr.code,
         title: formatted.title,
-        message: formatted.message,
+        message: `${formatted.message} Your message was not sent. No response was received.`,
         needsSetup: true,
         setupPath: formatted.isGeminiEligibilityRequired ? '/ai-setup#gemini-eligibility' : '/ai-setup',
         retryable: false,
@@ -435,6 +513,7 @@ export const AICoachPage: React.FC = () => {
   const handleRegenerate = async () => {
     const lastUser = [...activeMessages].reverse().find((m) => m.role === 'user');
     if (!lastUser || !activeConvId) return;
+    setErrorState(null);
     await runCoachTurn(lastUser.content, activeConvId, true);
   };
 
@@ -748,7 +827,7 @@ export const AICoachPage: React.FC = () => {
               )}
             </div>
             <span className="font-mono text-[11px] text-[var(--ink-muted)]" data-testid="coach-routing-status">
-              {isResponding
+              {isResponding && respondingConvId === activeConvId
                 ? `${getPhaseMeta(turnPhase).headline}...`
                 : formatRoutingBadge(lastRouting)}
             </span>
@@ -1041,13 +1120,17 @@ export const AICoachPage: React.FC = () => {
               aria-label="Message AI Personal Coach"
               className="flex-1 resize-none chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3.5 py-2.5 text-base sm:text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--accent-primary)]"
             />
-            {isResponding ? (
+            {isResponding && respondingConvId === activeConvId ? (
               <Button variant="danger" onClick={stopGeneration} aria-label="Stop generation">
                 <Square className="w-4 h-4" />
                 Stop
               </Button>
             ) : (
-              <Button type="submit" disabled={!input.trim()}>
+              <Button
+                type="submit"
+                disabled={!input.trim() || isResponding}
+                title={isResponding ? 'A response is still generating in another conversation.' : undefined}
+              >
                 <Send className="w-4 h-4" />
                 Send
               </Button>

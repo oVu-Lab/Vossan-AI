@@ -15,7 +15,7 @@
 | Leaderboard/community | Yes | Premium Mode UI; account required | D1 configured | NOT VERIFIED |
 | Cloud API Key Vault | No | Unavailable | No binding | NOT APPLICABLE |
 | Transactional email delivery | Port only | Unavailable (`503 EMAIL_DELIVERY_NOT_CONFIGURED`) | No provider bound | NOT VERIFIED |
-| Live Google AdSense | Placeholder/runtime only | **Disabled** (`ADS_ENABLED=false`, no IDs) | No ad IDs configured | NOT APPLICABLE |
+| Live Google AdSense | Integration enabled, no ad units published | **Enabled** (`ADS_ENABLED=true`); publisher ID set for verification, zero slot IDs | No ad IDs configured | No ad requests possible; no slots render live |
 | Paid Premium / payments | No | Unavailable | No provider | NOT APPLICABLE |
 | Gemini Live / real-time audio | No | Unavailable | No client | NOT APPLICABLE |
 

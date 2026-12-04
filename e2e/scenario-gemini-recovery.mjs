@@ -387,12 +387,12 @@ try {
     await page.locator('aside ul li button', { hasText: 'Conversation B prompt' }).click();
     await page.waitForTimeout(900);
     // Error must NOT appear inside Conversation B
-    const leaked = await page.getByText('AI Coach request failed').isVisible().catch(() => false);
+    const leaked = await page.getByText('AI Service Unreachable').isVisible().catch(() => false);
     check(!leaked, 'Conversation error leaked into unrelated thread');
 
     // Switch back to the failing conversation — error MUST be visible there
     await page.locator('aside ul li button', { hasText: 'Retry after error prompt' }).click();
-    await page.getByText('AI Coach request failed').waitFor({ state: 'visible', timeout: 5000 });
+    await page.getByText('AI Service Unreachable').waitFor({ state: 'visible', timeout: 5000 });
 
     // Retry cleanly after restoring normal mock
     streamBehavior = 'normal';

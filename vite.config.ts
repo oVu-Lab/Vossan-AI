@@ -4,7 +4,13 @@ import fs from 'fs';
 import path from 'path';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
-import { loadAdsEnv, readAdsConfigFromEnv, validateAdsConfig } from './scripts/verify-ads-config';
+import {
+  ADSENSE_VERIFICATION_META_NAME,
+  buildAdsTxtContents,
+  loadAdsEnv,
+  readAdsConfigFromEnv,
+  validateAdsConfig,
+} from './scripts/verify-ads-config';
 
 export default defineConfig(({ mode }) => {
   const env = loadAdsEnv('.', mode);
@@ -169,6 +175,8 @@ export default defineConfig(({ mode }) => {
       }),
       // Injects Google AdSense site-ownership meta tag and emits dist/ads.txt when
       // VITE_ADSENSE_PUBLISHER_ID is configured, with zero client JS or network requests.
+      // Emission is intentionally independent of APP_CONFIG.ads.enabled: Google's crawler
+      // needs both artifacts to detect the integration for site verification and review.
       {
         name: 'adsense-site-verification',
         transformIndexHtml(html: string) {
@@ -179,7 +187,7 @@ export default defineConfig(({ mode }) => {
               {
                 tag: 'meta',
                 attrs: {
-                  name: 'google-adsense-account',
+                  name: ADSENSE_VERIFICATION_META_NAME,
                   content: validPublisherId,
                 },
                 injectTo: 'head',
@@ -190,14 +198,9 @@ export default defineConfig(({ mode }) => {
         closeBundle(error?: Error): void {
           if (error || !validPublisherId) return;
           const distDir = path.resolve(import.meta.dirname, 'dist');
-          if (fs.existsSync(distDir)) {
-            const adsTxtAccountId = validPublisherId.replace(/^ca-/, '');
-            fs.writeFileSync(
-              path.join(distDir, 'ads.txt'),
-              `google.com, ${adsTxtAccountId}, DIRECT, f08c47fec0942fa0\n`,
-              'utf8',
-            );
-          }
+          if (!fs.existsSync(distDir)) return;
+          const adsTxt = buildAdsTxtContents(validPublisherId);
+          if (adsTxt) fs.writeFileSync(path.join(distDir, 'ads.txt'), adsTxt, 'utf8');
         },
       },
       // Copies src/assets into dist/ so root-relative URLs still resolve in production builds.

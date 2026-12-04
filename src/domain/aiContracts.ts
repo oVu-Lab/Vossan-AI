@@ -507,8 +507,10 @@ export type AIErrorCode =
   | 'SERVICE_UNAVAILABLE'
   | 'TIMEOUT'
   | 'CANCELLED'
+  | 'EMPTY_RESPONSE'
   | 'INVALID_RESPONSE'
   | 'INVALID_INPUT'
+  | 'PERSISTENCE_FAILED'
   | 'AI_ERROR';
 
 export type AIErrorOrigin =
@@ -528,6 +530,7 @@ export type AIErrorCategory =
   | 'capability_unsupported'
   | 'model_unavailable'
   | 'invalid_response'
+  | 'persistence_failure'
   | 'cancelled'
   | 'unknown';
 

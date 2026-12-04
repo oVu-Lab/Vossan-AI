@@ -158,6 +158,7 @@ export async function createHarnessContext(options = {}) {
     distDir = DIST,
     origin = ORIGIN,
     executablePath,
+    initScript,
   } = options;
 
   ensureDir(SHOTS);
@@ -202,6 +203,9 @@ export async function createHarnessContext(options = {}) {
       // Ignore: tests should still run when serviceWorker is unavailable.
     }
   });
+  if (typeof initScript === 'function') {
+    await context.addInitScript(initScript);
+  }
 
   const page = await context.newPage();
   const consoleMessages = [];

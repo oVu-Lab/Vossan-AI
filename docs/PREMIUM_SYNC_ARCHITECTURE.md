@@ -28,7 +28,7 @@ Each row below was checked against the current source on `main`. "Implemented" m
 | Leaderboard & Community | **Implemented** | `leaderboardService.ts`, `communityService.ts`; `premiumBackend.test.ts §4/§5` |
 | Ad placeholders + AdBlock detection | **Implemented** | `AdSenseSlot.tsx`, `adContracts.ts`; `premiumModeAndAds.test.ts` |
 | Paid Premium (payment provider, webhooks, entitlement grant) | **Deferred — not implemented** | `PaymentProviderPort` is a type only; no provider is wired and `hasPremiumEntitlement` is never set by a client toggle |
-| Live Google AdSense | **Deferred — not implemented** | `VITE_ADSENSE_*` unset; `APP_CONFIG.ads.enabled = false`; no ad script loads |
+| Live Google AdSense | **Integration enabled, no ad units published** | `VITE_ADSENSE_PUBLISHER_ID` set for verification; `VITE_ADSENSE_SLOT_*` unset; `APP_CONFIG.ads.enabled = true`; ad requests fail closed with `config_missing`, no ad script loads |
 | Cloud API Key Vault | **Deferred — not implemented** | `cloudKeyVaultServiceAvailable: false`; `CapabilityDeniedError` |
 | Transactional email delivery | **Deferred — not implemented** | Port defined, no provider bound (§4) |
 

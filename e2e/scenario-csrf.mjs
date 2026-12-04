@@ -31,6 +31,20 @@ const SHOTS = path.join(__dirname, 'screenshots');
 const EVIDENCE = path.join(SHOTS, 'scenario-csrf-evidence.json');
 const ORIGIN = 'https://vossan.test';
 const PASSWORD = 'PremiumE2E!2026';
+// Registration requires Terms acceptance. Built from the live policy metadata so the E2E fixture
+// cannot drift away from the current published Terms version.
+const TERMS_ACCEPTANCE = (() => {
+  const { getLegalPolicyById } = require('../src/domain/legalConsent.ts');
+  const termsPolicy = getLegalPolicyById('terms');
+  if (!termsPolicy) throw new Error('Terms policy metadata unavailable');
+  return {
+    policyId: 'terms',
+    policyVersion: termsPolicy.version,
+    materialRevision: termsPolicy.materialRevision,
+    accepted: true,
+    acceptedAtIso: new Date().toISOString(),
+  };
+})();
 const CSRF_HEADER = 'x-meridian-csrf-token';
 
 const results = [];
@@ -294,6 +308,7 @@ async function testRegistrationAndLogin(fixture, context) {
     handle: `csrf-${Date.now().toString(36)}`,
     deviceId: `dev-csrf-${Date.now().toString(36)}`,
     deviceLabel: 'Test Browser',
+    termsAcceptance: TERMS_ACCEPTANCE,
     platform: 'web',
   }, initialToken);
 
@@ -362,6 +377,7 @@ async function testSessionRenewal(fixture, context) {
     deviceId: `dev-renewal-${Date.now().toString(36)}`,
     deviceLabel: 'Test Browser',
     platform: 'web',
+    termsAcceptance: TERMS_ACCEPTANCE,
   }, initialToken);
 
   const login = await api(fixture, context, 'B-Login', 'POST', '/api/auth/login', {
@@ -424,6 +440,7 @@ async function testCsrfEnforcement(fixture, context) {
     deviceId: `dev-enforce-${Date.now().toString(36)}`,
     deviceLabel: 'Test Browser',
     platform: 'web',
+    termsAcceptance: TERMS_ACCEPTANCE,
   }, token);
 
   const login = await api(fixture, context, 'C-Login', 'POST', '/api/auth/login', {
@@ -529,6 +546,7 @@ async function testPremiumOperations(fixture, context) {
     deviceId: `dev-premium-${Date.now().toString(36)}`,
     deviceLabel: 'Test Browser',
     platform: 'web',
+    termsAcceptance: TERMS_ACCEPTANCE,
   }, token);
 
   const login = await api(fixture, context, 'D-Login', 'POST', '/api/auth/login', {
@@ -614,6 +632,7 @@ async function testSessionIsolation(fixture, browser) {
     deviceId: `dev-iso-a-${Date.now().toString(36)}`,
     deviceLabel: 'Browser A',
     platform: 'web',
+    termsAcceptance: TERMS_ACCEPTANCE,
   }, tokenA);
   const loginA = await api(fixture, contextA, 'E-A-Login', 'POST', '/api/auth/login', {
     email: emailA, password: PASSWORD,
@@ -633,6 +652,7 @@ async function testSessionIsolation(fixture, browser) {
     deviceId: `dev-iso-b-${Date.now().toString(36)}`,
     deviceLabel: 'Browser B',
     platform: 'web',
+    termsAcceptance: TERMS_ACCEPTANCE,
   }, tokenB);
   const loginB = await api(fixture, contextB, 'E-B-Login', 'POST', '/api/auth/login', {
     email: emailB, password: PASSWORD,

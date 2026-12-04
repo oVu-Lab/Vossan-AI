@@ -18,8 +18,27 @@ import type { EmailDeliveryProviderPort } from '../server/cloudflare/authService
 import type { MeridianWorkerEnv, WorkersRateLimitBinding } from '../server/cloudflare/types';
 import { createMeridianWorkerHandler } from '../server/cloudflare/worker';
 import { createInMemorySyncCoordinatorNamespace, LocalSqliteD1Database } from '../server/localD1Adapter';
+import { getLegalPolicyById, type TermsAcceptanceProof } from '../domain/legalConsent';
 
 const MIGRATIONS_DIR = path.resolve(process.cwd(), 'migrations');
+
+/**
+ * Registration requires Terms acceptance. This proof is built from the live policy metadata so
+ * the test fixtures cannot drift away from the current published Terms version.
+ */
+const TEST_TERMS_ACCEPTANCE: TermsAcceptanceProof = (() => {
+  const termsPolicy = getLegalPolicyById('terms');
+  if (!termsPolicy) {
+    throw new Error('Terms policy metadata unavailable in test fixture');
+  }
+  return {
+    policyId: 'terms',
+    policyVersion: termsPolicy.version,
+    materialRevision: termsPolicy.materialRevision,
+    accepted: true,
+    acceptedAtIso: '2026-11-30T15:00:00.000Z',
+  };
+})();
 
 function createTestServer(options?: { now?: () => number; emailProvider?: EmailDeliveryProviderPort }) {
   const db = new LocalSqliteD1Database(':memory:');
@@ -295,6 +314,7 @@ describe('Window 4 — Premium Entitlements, Account Lifecycle, E2EE Client & Se
       email: 'w4user@example.com',
       password: 'StrongPassword123!',
       displayName: 'Window 4 User',
+      termsAcceptance: TEST_TERMS_ACCEPTANCE,
     });
     const acctA: AuthenticatedAccount = regA.user;
 
@@ -468,6 +488,7 @@ describe('Window 4 — Premium Entitlements, Account Lifecycle, E2EE Client & Se
       email: 'acct@example.com',
       password: 'Password123!',
       displayName: 'Session Tester',
+      termsAcceptance: TEST_TERMS_ACCEPTANCE,
     });
 
     await assert.rejects(
@@ -518,6 +539,7 @@ describe('Window 4 — Premium Entitlements, Account Lifecycle, E2EE Client & Se
       email: 'verify@example.com',
       password: 'Password123!',
       displayName: 'Verify User',
+      termsAcceptance: TEST_TERMS_ACCEPTANCE,
     });
     assert.equal(reg3.user.emailVerifiedAtIso ?? null, null);
 
@@ -560,6 +582,7 @@ describe('Window 4 — Premium Entitlements, Account Lifecycle, E2EE Client & Se
       email: 'rechalt@example.com',
       password: 'StrongPassword123!',
       displayName: 'Recovery Halt User',
+      termsAcceptance: TEST_TERMS_ACCEPTANCE,
     });
     client.premiumService.updateSyncConsents({ multiDeviceSyncEnabled: true });
 
@@ -619,6 +642,7 @@ describe('Window 4 — Premium Entitlements, Account Lifecycle, E2EE Client & Se
       email: 'gateconflict@example.com',
       password: 'StrongPassword123!',
       displayName: 'Gate User',
+      termsAcceptance: TEST_TERMS_ACCEPTANCE,
     });
 
     // Enroll Device A and enable sensitive reflection sync
@@ -701,6 +725,7 @@ describe('Window 4 — Premium Entitlements, Account Lifecycle, E2EE Client & Se
       email: 'aadcheck@example.com',
       password: 'StrongPassword123!',
       displayName: 'AAD User',
+      termsAcceptance: TEST_TERMS_ACCEPTANCE,
     });
     const prep = await devA.e2eeService.prepareInitialEnrollment(regA.user, regA.deviceId);
     await devA.e2eeService.completeInitialEnrollment({
@@ -762,6 +787,7 @@ describe('Window 4 — Premium Entitlements, Account Lifecycle, E2EE Client & Se
       email: 'logoutclean@example.com',
       password: 'StrongPassword123!',
       displayName: 'Logout User',
+      termsAcceptance: TEST_TERMS_ACCEPTANCE,
     });
     devA.premiumService.updateSyncConsents({ multiDeviceSyncEnabled: true });
 

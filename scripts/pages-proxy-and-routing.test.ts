@@ -6,6 +6,20 @@ import { forwardApiRequest, onRequest } from '../functions/api/[[path]]';
 import { createMeridianWorkerHandler } from '../src/server/cloudflare/worker';
 import { LocalSqliteD1Database } from '../src/server/localD1Adapter';
 import type { MeridianWorkerEnv } from '../src/server/cloudflare/types';
+import { getLegalPolicyById, type TermsAcceptanceProof } from '../src/domain/legalConsent';
+
+/** Registration requires Terms acceptance; built from live policy metadata. */
+const PAGES_PROXY_TERMS_ACCEPTANCE: TermsAcceptanceProof = (() => {
+  const termsPolicy = getLegalPolicyById('terms');
+  if (!termsPolicy) throw new Error('Terms policy metadata unavailable');
+  return {
+    policyId: 'terms',
+    policyVersion: termsPolicy.version,
+    materialRevision: termsPolicy.materialRevision,
+    accepted: true,
+    acceptedAtIso: '2026-11-30T18:30:00.000Z',
+  };
+})();
 
 const PREVIEW_HOST = ['preview', 'vossan-ai', 'pages', 'dev'].join('.');
 const PREVIEW_ORIGIN = `https://${PREVIEW_HOST}`;
@@ -137,6 +151,7 @@ describe('Cloudflare Pages Frontend + Service Binding API Proxy', () => {
         email: 'pages-proxy-e2e@example.com',
         password: 'StrongPagesPassword123!',
         displayName: 'Pages Tester',
+        termsAcceptance: PAGES_PROXY_TERMS_ACCEPTANCE,
       }),
     });
     const regRes = await onRequest({ request: regReq, env: { MERIDIAN_API: serviceBinding } });

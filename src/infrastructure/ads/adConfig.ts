@@ -2,11 +2,17 @@ import { APP_CONFIG } from '../../config/appConfig';
 import type { AdPlacementId, AdPlacementMeta, AdProviderAdapter } from '../../domain/adContracts';
 
 /**
- * Isolated future-ready advertisement infrastructure.
- * ADS_ENABLED is strictly false by default:
- * - Zero external ad SDKs loaded
- * - Zero advertising network requests
- * - Zero tracking identifiers collected
+ * Isolated advertisement infrastructure for the Google AdSense integration.
+ *
+ * ADS_ENABLED activates the integration, not ad delivery. An advertisement can only
+ * be requested when every remaining gate also passes (see domain/adContracts and
+ * infrastructure/ads/adSenseRuntime):
+ * - Free Premium Preview experience (`shouldShowAds`), never Free Local-First or Paid Premium.
+ * - Explicit, separately granted advertising consent (defaults to `unknown`/denied).
+ * - A valid publisher ID **and** at least one valid slot ID. With no slot IDs
+ *   published the runtime fails closed with `config_missing` before any script
+ *   injection or network request, so enabling the integration alone loads no SDK
+ *   and issues no ad request.
  */
 
 export const ADS_ENABLED = APP_CONFIG.ads.enabled;
@@ -49,7 +55,7 @@ export const AD_PLACEMENTS: Record<AdPlacementId, AdPlacementMeta> = {
   },
 };
 
-export class DisabledAdProvider implements AdProviderAdapter {
+export class AdSenseProvider implements AdProviderAdapter {
   readonly enabled = ADS_ENABLED;
 
   getPlacement(id: AdPlacementId): AdPlacementMeta {

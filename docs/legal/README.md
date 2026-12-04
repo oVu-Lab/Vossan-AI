@@ -13,6 +13,7 @@
 - [International Data Transfers](./INTERNATIONAL_DATA_TRANSFERS.md)
 - [AI Data Flow & Disclosure](./AI_DATA_FLOW.md)
 - [Legal Applicability Assessment](./LEGAL_APPLICABILITY.md)
+- [U.S. State and Federal Law Research](./US_STATE_LAW_RESEARCH.md) — 50-state and federal review, 2026-12-03 (factual research for counsel; not legal advice)
 - [Eligibility & AI Provider Policy](./ELIGIBILITY_AND_PROVIDER_POLICY.md)
 
 ## Confirmed contact & unresolved operator items
@@ -21,10 +22,10 @@
 
 The following must still be completed by the operator / counsel before publication:
 
-- Legal entity name: `[LEGAL ENTITY NAME]`
-- Registered address: `[REGISTERED ADDRESS]`
-- Governing law / venue: `[GOVERNING LAW]`
-- Effective date: `[EFFECTIVE DATE]`
+- **Operator structure (owner decision, December 3, 2026):** Vossan AI will **not** be registered as a company at this stage. "Vossan AI" is a public-facing product and website name only. No legal entity, LLC, corporation, registered business name, registered address, or business registration number exists or may be asserted. Operational responsibility is assigned by the owner to the guardian associated with the Vossan AI contact account; the guardian's identity is not published and independent legal authority is not claimed.
+- **Governing law / venue:** **not selected.** Owner specified the United States at country level only; no state, venue, or operator residence provided. No state has been assumed or invented; counsel must select or document that no defensible selection is possible.
+- **Effective date of this revision:** December 3, 2026 (owner-provided; **not** evidence that legal review or approval has occurred).
+- **Remaining for counsel:** validate publication identity and the unregistered structure (including for Stripe and future advertising), confirm effectiveness of the guardian assignment, determine state applicability using verified user counts, and select governing law/venue.
 
 ## Evidence basis
 

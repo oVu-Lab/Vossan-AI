@@ -518,6 +518,7 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
     });
     const unsubscribeEligibility = services.eligibilitySync?.subscribe((mirror) => {
       services.aiDisclosureGate?.setProviderEligibility?.(mirror.providerEligibility ?? {});
+      services.aiDisclosureGate?.setConsentRecords(mirror.aiDisclosures ?? {});
       scheduleAuthoritativeSyncRefresh();
     });
     return () => {
@@ -595,6 +596,11 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
       }
       if (patch.providerEligibility !== undefined) {
         services.aiDisclosureGate?.setProviderEligibility?.(patch.providerEligibility ?? {});
+      }
+      if (patch.aiDisclosures !== undefined) {
+        services.eligibilitySync?.broadcast({
+          aiDisclosures: nextPrefs.aiDisclosures ?? {},
+        });
       }
       await services.repository.savePreferences(nextPrefs);
       if (patch.providerEligibility !== undefined) {

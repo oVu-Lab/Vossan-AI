@@ -1,19 +1,21 @@
 # AdSense Enablement Runbook
 
-> Status: **core implementation present; activation disabled (build-time kill switch).**
+> Status: **integration enabled for Google site verification and review; no ad units published, so no advertisements can be requested.**
 >
-> This runbook describes the current source behavior, build-time configuration contract, and validation only. It does not authorize public release or live advertising. Publisher ID `ca-pub-7845634971708717` is committed in `wrangler.jsonc` and `wrangler.pages.jsonc` solely for build-time site verification (`dist/ads.txt` and `<meta name="google-adsense-account">`), while `APP_CONFIG.ads.enabled` remains `false` and no `VITE_ADSENSE_SLOT_*` IDs or credentials are committed.
+> This runbook describes the current source behavior, build-time configuration contract, and validation only. It does not authorize public release or live advertising. Publisher ID `ca-pub-7845634971708717` is committed in `wrangler.jsonc` and `wrangler.pages.jsonc` solely for build-time site verification (`dist/ads.txt` and `<meta name="google-adsense-account">`), `APP_CONFIG.ads.enabled` is `true`, and no `VITE_ADSENSE_SLOT_*` IDs or credentials are committed.
+>
+> **Ad serving is controlled by the guardian's own AdSense account.** Whether Google serves advertising is decided by the advertising toggle in that account, which the application does not read or change. Do not claim that ads are suppressed without checking the actual account settings. The guardian manages the AdSense application through their own Google Account; do not create an account, submit an application, or enter payment/identity information on anyone's behalf.
 
 ## 1. What is implemented
 
 The existing Free Premium advertising path is composed of:
 
 - `src/domain/adContracts.ts` — ad placement and failure-state contracts.
-- `src/config/appConfig.ts` — `APP_CONFIG.ads.enabled`, currently hardcoded to `false`.
-- `src/infrastructure/ads/adConfig.ts` — `ADS_ENABLED = APP_CONFIG.ads.enabled`, placement metadata, and `DisabledAdProvider`.
+- `src/config/appConfig.ts` — `APP_CONFIG.ads.enabled`, currently `true`.
+- `src/infrastructure/ads/adConfig.ts` — `ADS_ENABLED = APP_CONFIG.ads.enabled`, placement metadata, and `AdSenseProvider`.
 - `src/infrastructure/ads/adSenseRuntime.ts` — environment configuration, validation, consent gate, script loader, ad-block/failure classification, and `WebAdAvailabilityService`.
 - `src/presentation/components/AdSenseSlot.tsx` — the `<ins class="adsbygoogle">` slot and the `AdBlockPremiumGate` guidance UI.
-- `src/bootstrap/container.ts` — wires `DisabledAdProvider` and `WebAdAvailabilityService` into `AppServices`.
+- `src/bootstrap/container.ts` — wires `AdSenseProvider` and `WebAdAvailabilityService` into `AppServices`.
 - `src/presentation/context/PremiumContext.tsx` — ad-block checks, consent setter, and entitlement-derived `experience.shouldShowAds`.
 - `src/infrastructure/premium/localPremiumStore.ts` — persists tri-state ad consent locally.
 
@@ -45,9 +47,9 @@ There is **no source consumption** of `VITE_ADSENSE_ENABLED` or `VITE_ADSENSE_AD
 
 ### Feature-flag behavior
 
-`src/infrastructure/ads/adConfig.ts` exports `ADS_ENABLED = APP_CONFIG.ads.enabled`. `src/config/appConfig.ts` currently sets `ads.enabled = false`. That is a **build-time source constant**, not an environment variable. Changing it requires a source edit, review, rebuild, and redeploy.
+`src/infrastructure/ads/adConfig.ts` exports `ADS_ENABLED = APP_CONFIG.ads.enabled`. `src/config/appConfig.ts` currently sets `ads.enabled = true`. That is a **build-time source constant**, not an environment variable. Changing it requires a source edit, review, rebuild, and redeploy.
 
-`ADS_ENABLED` is enforced at the UI, context, and availability-service boundaries. `AdSenseSlot` returns `null` and skips ad queue initialization when `services.ads.enabled` is false; `PremiumContext.recheckAds()` skips probing when `services.ads.enabled` is false, in Free Local-First Mode, or when paid entitlement is active; `WebAdAvailabilityService.probeAvailability()` validates config, consent, and online status without network activity and returns `disabled` (with zero script or network activity) when `APP_CONFIG.ads.enabled` is false. When advertising is enabled, rendering and probing still require the Free Premium experience, valid environment configuration, and explicit consent.
+`ADS_ENABLED` activates the integration; it does not by itself cause advertisements. A real ad request additionally requires the Free Premium experience (`shouldShowAds`), explicitly granted advertising consent, a valid publisher ID, and at least one published slot ID. `ADS_ENABLED` is enforced at the UI, context, and availability-service boundaries: `AdSenseSlot` returns `null` and skips ad queue initialization when `services.ads.enabled` is false or in Free Local-First/Paid modes; `PremiumContext.recheckAds()` skips probing when `services.ads.enabled` is false, in Free Local-First Mode, or when paid entitlement is active; `WebAdAvailabilityService.probeAvailability()` validates config, consent, and online status without network activity, and returns `config_missing` (with zero script or network activity) when no slot ID is published. Rendering and probing always require the Free Premium experience, valid environment configuration, and explicit consent.
 
 ## 3. Configuration requirements before activation
 
@@ -146,4 +148,6 @@ Because Vite variables are build-time values, clearing them at runtime is not po
 - Switch profiles/routes and revisit pages: verify only one AdSense script is injected.
 - Invalid publisher ID, invalid slot ID, offline state, script failure, and no-fill: verify the app remains usable and no endless retry loop appears.
 
-Browser E2E (`node e2e/scenario-ads.mjs`) ran in Phase 5.5 under the default Chromium sandbox (Chromium `159.0.8154.6`, no escalation, no `--no-sandbox`) and passed 32/32 assertions against the production `dist/` build with `APP_CONFIG.ads.enabled = false`. That run verified kill-switch suppression across all five routes, desktop and mobile route stability, Free Local-First isolation, consent withdrawal persistence across reload, Free-to-Paid entitlement transition, and zero Google ad requests. Because `APP_CONFIG.ads.enabled` remains `false`, active rendered ad slots and live fill/no-fill visuals are **not browser-verified** and must be re-verified on an authorized activation candidate build.
+Browser E2E (`node e2e/scenario-ads.mjs`) verifies the Phase 5 production state under the default Chromium sandbox: `APP_CONFIG.ads.enabled = true` with zero published slot IDs. It verifies that across all five routes no live `<ins class="adsbygoogle">`, no ad script, no `adsbygoogle` queue push, and no Google ad request occurs, plus desktop/mobile route stability, Free Local-First isolation, consent toggle persistence, Free-to-Paid transition, and script-error resilience. Live rendered adslot visuals and fill/no-fill outcomes remain **not browser-verified** until real slot IDs are published on an authorized candidate build.
+
+Account-level ad suppression was **not verified**. Confirming that the AdSense account advertising toggle is OFF, and that it prevents ad delivery when the application loads the AdSense script, requires access to the guardian's Google Account and is therefore out of scope for local testing. Whether visible advertisements appear is determined by that account configuration.

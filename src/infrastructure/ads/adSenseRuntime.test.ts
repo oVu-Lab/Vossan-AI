@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { AdPlacementId, AdSenseSlotConfig } from '../../domain/adContracts';
 import { APP_CONFIG } from '../../config/appConfig';
-import { AD_PLACEMENTS } from './adConfig';
+import { AD_PLACEMENTS, ADS_ENABLED, AdSenseProvider } from './adConfig';
 import {
   WebAdAvailabilityService,
   canLoadAdSense,
@@ -15,6 +15,9 @@ import {
 
 const VALID_PUB = 'ca-pub-1234567890';
 const VALID_SLOT = '1234567';
+
+/** The publisher ID committed for site verification in wrangler.jsonc. */
+const PRODUCTION_PUBLISHER_ID = 'ca-pub-7845634971708717';
 
 function makeConfig(overrides: Partial<AdSenseSlotConfig> = {}): AdSenseSlotConfig {
   return {
@@ -165,6 +168,19 @@ describe('AdSense runtime — configuration validation', () => {
       },
       consentGranted: true,
       testMode: true,
+  });
+
+  it('Phase 5: the real production configuration yields a publisher but zero slots, so no ad can be loaded', () => {
+    // Mirrors what the Vite build injects for the committed publisher ID, with no slot IDs.
+    const cfg = readAdSenseEnvConfig(true, { VITE_ADSENSE_PUBLISHER_ID: PRODUCTION_PUBLISHER_ID });
+
+    assert.equal(cfg.publisherId, PRODUCTION_PUBLISHER_ID);
+    assert.deepEqual(cfg.slots, {});
+    assert.equal(
+      canLoadAdSense(cfg),
+      false,
+      'a publisher ID alone must never satisfy the ad-request gate',
+    );
     });
   });
 
@@ -214,7 +230,10 @@ describe('AdSense runtime — availability classification', () => {
     assert.equal(fetchCalls, 0);
   });
 
-  it('does not probe network or load scripts while the global kill switch is disabled', async () => {
+  it('fails closed with config_missing when a publisher is set but no slot is published', async () => {
+    // This is the real reason no ad traffic occurs in the Phase 5 build: the integration is
+    // enabled, but zero slot IDs are configured, so validation short-circuits before any
+    // script injection or network access.
     let fetchCalls = 0;
     const { document, scripts } = fakeDocument();
     await withGlobals({ document, window: {} }, async () => {
@@ -223,19 +242,64 @@ describe('AdSense runtime — availability classification', () => {
           fetchCalls += 1;
           return new Response('', { status: 200 });
         },
-        overrideConfig: (consentGranted) => makeConfig({ consentGranted }),
+        overrideConfig: (consentGranted) =>
+          makeConfig({ publisherId: VALID_PUB, slots: {}, consentGranted }),
       });
       const result = await svc.probeAvailability({ consentGranted: true });
-      assert.equal(result.status, 'disabled');
+      assert.equal(result.status, 'config_missing');
       assert.equal(result.isAdBlockerDetected, false);
       assert.equal(result.shouldRestrictPremiumAdFeatures, false);
-      assert.equal(fetchCalls, 0);
-      assert.equal(scripts.length, 0);
+      assert.equal(fetchCalls, 0, 'no ad request may be issued without a published slot');
+      assert.equal(scripts.length, 0, 'no ad script may be injected without a published slot');
     });
   });
 
-  it('matches the runtime disable agreement with the build configuration', () => {
-    assert.equal(APP_CONFIG.ads.enabled, false);
+  it('injects the AdSense script once enabled, consented, and fully configured', async () => {
+    const { document, scripts } = fakeDocument();
+    await withGlobals({ document, window: {} }, async () => {
+      const svc = new WebAdAvailabilityService({
+        fetchImpl: async () => new Response('', { status: 200 }),
+        overrideConfig: (consentGranted) => makeConfig({ consentGranted }),
+      });
+      const pending = svc.probeAvailability({ consentGranted: true });
+      assert.equal(scripts.length, 1, 'a configured, consented placement loads exactly one script');
+      assert.equal(
+        scripts[0]?.src,
+        `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${VALID_PUB}`,
+      );
+      scripts[0]?.onload?.();
+      const result = await pending;
+      assert.equal(result.status, 'loaded');
+      assert.equal(result.isAdBlockerDetected, false);
+      assert.equal(result.shouldRestrictPremiumAdFeatures, false);
+    });
+  });
+
+  it('classifies a script-load failure as script_error, not an ad blocker, without corroboration', async () => {
+    const { document, scripts } = fakeDocument();
+    await withGlobals({ document, window: {} }, async () => {
+      const svc = new WebAdAvailabilityService({
+        fetchImpl: async () => new Response('', { status: 200 }),
+        overrideConfig: (consentGranted) => makeConfig({ consentGranted }),
+      });
+      const pending = svc.probeAvailability({ consentGranted: true });
+      scripts[0]?.onerror?.();
+      const result = await pending;
+      assert.equal(result.status, 'script_error');
+      assert.equal(result.isAdBlockerDetected, false);
+      assert.equal(
+        result.shouldRestrictPremiumAdFeatures,
+        false,
+        'a blocked or unavailable ad script must never restrict Premium features on its own',
+      );
+    });
+  });
+
+  it('builds the production integration when the AdSense flag is enabled', () => {
+    // Owner-authorized Phase 5 decision: the integration is enabled so Google can detect it.
+    assert.equal(APP_CONFIG.ads.enabled, true);
+    assert.equal(ADS_ENABLED, true);
+    assert.equal(new AdSenseProvider().enabled, true);
   });
 
   it('defines reserved heights and premium-only metadata for all five placements', () => {

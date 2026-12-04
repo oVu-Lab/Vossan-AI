@@ -120,5 +120,8 @@ describe('Public Product Pages — About, Contact, Pricing & Zero-Backend Render
     assert.match(footerHtml, /href="\/contact"/);
     assert.match(footerHtml, /href="mailto:vossan\.contact@gmail\.com"/);
     assert.match(footerHtml, /href="\/legal"/);
+    assert.match(footerHtml, /aria-label="Secondary site links"/);
+    assert.ok(footerHtml.includes('min-h-[44px]'));
+    assert.ok(!footerHtml.includes('min-h-[36px]'));
   });
 });

@@ -8,9 +8,12 @@
 
 ## Executive Summary
 
-The current implementation grants free access to Premium backend features via `PREVIEW_PREMIUM_FREE_FOR_ALL=true` in all Wrangler environments (root, preview, and production) while advertising is globally disabled (`APP_CONFIG.ads.enabled=false`). Product documentation describes Free Premium as an ad-supported production default, and legal drafts describe paid subscriptions as planned/future or not active even though Stripe Checkout and webhook code paths exist in source.
+**Owner plan decision recorded (December 3, 2026) — three-plan structure:** **Free** (advertising), **Free Premium** (advertising), **Premium** (paid, no advertising). No entitlement difference between Free and Free Premium is authorized, and none may be invented. Live advertising remains **disabled** in source, so the ad-supported description of Free and Free Premium is intended structure, not current behavior; the decision does **not** authorize enabling advertising or integrating an advertising provider.
 
-These positions are inconsistent. Because selecting a monetization policy is a business and legal decision, no source or configuration change has been made. `PREVIEW_PREMIUM_FREE_FOR_ALL` remains unchanged, and advertising remains disabled.
+**Remaining runtime conflict — NOT resolved.**
+The current implementation grants free access to Premium backend features via `PREVIEW_PREMIUM_FREE_FOR_ALL=true` in all Wrangler environments (root, preview, and production) while advertising is globally disabled (`APP_CONFIG.ads.enabled=false`). Product documentation describes Free Premium as an ad-supported production default, legal drafts described paid subscriptions as planned/future or not active even though Stripe Checkout and webhook code paths exist in source. (The drafts have since been updated to the three-plan structure without claiming billing or advertising is live.)
+
+These positions are inconsistent. Recording the plan decision does not align runtime: no source or configuration change has been made. `PREVIEW_PREMIUM_FREE_FOR_ALL` remains unchanged, and advertising remains disabled. Aligning runtime with the recorded plan requires owner authorization, counsel review of advertising and billing terms, and an authorized operator. **P1-6 remains BLOCKED.**
 
 ---
 

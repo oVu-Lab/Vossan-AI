@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { SYNC_PROTOCOL_LIMITS } from '../../domain/syncContracts';
+import { getLegalPolicyById, type TermsAcceptanceProof } from '../../domain/legalConsent';
 import { CSRF_HEADER_NAME } from '../security/corsAndCsrf';
 import { createCsrfToken } from '../security/cryptoUtils';
 import { applyVerifiedEntitlementEvent } from './authService';
@@ -10,6 +11,19 @@ import type { MeridianWorkerEnv, WorkersRateLimitBinding } from './types';
 import { createInMemorySyncCoordinatorNamespace, LocalSqliteD1Database } from '../localD1Adapter';
 
 const MIGRATIONS_DIR = path.resolve(process.cwd(), 'migrations');
+
+/** Registration requires Terms acceptance; built from live policy metadata. */
+const PREMIUM_TEST_TERMS_ACCEPTANCE: TermsAcceptanceProof = (() => {
+  const termsPolicy = getLegalPolicyById('terms');
+  if (!termsPolicy) throw new Error('Terms policy metadata unavailable');
+  return {
+    policyId: 'terms',
+    policyVersion: termsPolicy.version,
+    materialRevision: termsPolicy.materialRevision,
+    accepted: true,
+    acceptedAtIso: '2026-11-30T18:30:00.000Z',
+  };
+})();
 const VALID_IV_B64 = 'MTIzNDU2Nzg5MDEy';
 const VALID_CT_B64 = 'YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo=';
 
@@ -119,7 +133,8 @@ describe('Meridian Premium Backend — D1 Migrations, Auth, Sync, DO, Leaderboar
         deviceId: 'dev-alice-mac',
         deviceLabel: 'MacBook Pro',
         platform: 'web',
-      },
+        termsAcceptance: PREMIUM_TEST_TERMS_ACCEPTANCE,
+        },
     });
     assert.equal(reg.res.status, 201);
     assert.ok(reg.cookie.startsWith('meridian_auth_sid='));
@@ -220,7 +235,8 @@ describe('Meridian Premium Backend — D1 Migrations, Auth, Sync, DO, Leaderboar
         displayName: 'Syncer',
         deviceId: 'dev-laptop',
         platform: 'web',
-      },
+        termsAcceptance: PREMIUM_TEST_TERMS_ACCEPTANCE,
+        },
     });
     const cookie = reg.cookie;
     const accountIdHash = (reg.json.user as { accountIdHash: string }).accountIdHash;
@@ -477,10 +493,10 @@ describe('Meridian Premium Backend — D1 Migrations, Auth, Sync, DO, Leaderboar
     const { db, env, handler } = createTestWorkerEnv({ now: () => nowMs });
 
     const u1 = await apiReq(handler, env, 'POST', '/api/auth/register', {
-      body: { email: 'u1@example.com', password: 'Password123!', displayName: 'Nova', handle: 'nova', deviceId: 'dev-u1' },
+      body: { email: 'u1@example.com', password: 'Password123!', displayName: 'Nova', handle: 'nova', deviceId: 'dev-u1', termsAcceptance: PREMIUM_TEST_TERMS_ACCEPTANCE },
     });
     const u2 = await apiReq(handler, env, 'POST', '/api/auth/register', {
-      body: { email: 'u2@example.com', password: 'Password123!', displayName: 'Orion', handle: 'orion', deviceId: 'dev-u2' },
+      body: { email: 'u2@example.com', password: 'Password123!', displayName: 'Orion', handle: 'orion', deviceId: 'dev-u2', termsAcceptance: PREMIUM_TEST_TERMS_ACCEPTANCE },
     });
 
     // Push valid committed XP ledger entries for u1 (120 XP) + attempt duplicate & tampered 99999 XP
@@ -602,16 +618,16 @@ describe('Meridian Premium Backend — D1 Migrations, Auth, Sync, DO, Leaderboar
     const { db, env, handler } = createTestWorkerEnv();
 
     const u1 = await apiReq(handler, env, 'POST', '/api/auth/register', {
-      body: { email: 'author@example.com', password: 'Password123!', displayName: 'Author', handle: 'author', deviceId: 'dev-a' },
+      body: { email: 'author@example.com', password: 'Password123!', displayName: 'Author', handle: 'author', deviceId: 'dev-a', termsAcceptance: PREMIUM_TEST_TERMS_ACCEPTANCE },
     });
     const u2 = await apiReq(handler, env, 'POST', '/api/auth/register', {
-      body: { email: 'peer1@example.com', password: 'Password123!', displayName: 'Peer1', handle: 'peer1', deviceId: 'dev-p1' },
+      body: { email: 'peer1@example.com', password: 'Password123!', displayName: 'Peer1', handle: 'peer1', deviceId: 'dev-p1', termsAcceptance: PREMIUM_TEST_TERMS_ACCEPTANCE },
     });
     const u3 = await apiReq(handler, env, 'POST', '/api/auth/register', {
-      body: { email: 'peer2@example.com', password: 'Password123!', displayName: 'Peer2', handle: 'peer2', deviceId: 'dev-p2' },
+      body: { email: 'peer2@example.com', password: 'Password123!', displayName: 'Peer2', handle: 'peer2', deviceId: 'dev-p2', termsAcceptance: PREMIUM_TEST_TERMS_ACCEPTANCE },
     });
     const u4 = await apiReq(handler, env, 'POST', '/api/auth/register', {
-      body: { email: 'peer3@example.com', password: 'Password123!', displayName: 'Peer3', handle: 'peer3', deviceId: 'dev-p3' },
+      body: { email: 'peer3@example.com', password: 'Password123!', displayName: 'Peer3', handle: 'peer3', deviceId: 'dev-p3', termsAcceptance: PREMIUM_TEST_TERMS_ACCEPTANCE },
     });
 
     // Link-spam rejected by automated moderation

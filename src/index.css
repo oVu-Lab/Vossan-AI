@@ -22,39 +22,39 @@
   /* Typography Ink */
   --ink-primary: #09111E;
   --ink-secondary: #334155;
-  --ink-muted: #52637A;
+  --ink-muted: #4B5B72;
 
   /* Precision Hairline Borders */
   --border-subtle: rgba(15, 23, 42, 0.12);
-  --border-strong: rgba(15, 23, 42, 0.24);
+  --border-strong: rgba(15, 23, 42, 0.62);
   --border-glow: rgba(2, 132, 199, 0.35);
 
   /* Primary Signal Accent (Default: Meridian Glacier Cyan — 'pine' slot preserved for data compatibility) */
-  --accent-primary: #0284C7;
-  --accent-hover: #0369A1;
+  --accent-primary: #075985;
+  --accent-hover: #075985;
   --accent-strong: #075985;
-  --accent-soft: rgba(2, 132, 199, 0.11);
+  --accent-soft: rgba(7, 89, 133, 0.11);
   --accent-ink: #FFFFFF;
-  --accent-glow: rgba(2, 132, 199, 0.18);
+  --accent-glow: rgba(7, 89, 133, 0.18);
 
   /* Meridian Domain Accents (Original Calibrated Set) */
   --highlight-primary: #B45309;
   --highlight-soft: rgba(180, 83, 9, 0.12);
-  --signal-emerald: #059669;
+  --signal-emerald: #065F46;
   --signal-emerald-soft: rgba(5, 150, 105, 0.12);
   --signal-indigo: #4F46E5;
   --signal-indigo-soft: rgba(79, 70, 229, 0.12);
   --signal-cobalt: #4F46E5;
-  --signal-coral: #DC2626;
-  --signal-teal: #0D9488;
+  --signal-coral: #B91C1C;
+  --signal-teal: #0F766E;
   --signal-teal-soft: rgba(13, 148, 136, 0.12);
 
   /* Semantic Data States (Always paired with text/icon) */
-  --state-success: #059669;
+  --state-success: #065F46;
   --state-success-soft: rgba(5, 150, 105, 0.12);
-  --state-warning: #B45309;
+  --state-warning: #92400E;
   --state-warning-soft: rgba(180, 83, 9, 0.12);
-  --state-danger: #DC2626;
+  --state-danger: #B91C1C;
   --state-danger-soft: rgba(220, 38, 38, 0.12);
 
   /* Image Outline Spec (1px neutral oklch) */
@@ -101,11 +101,11 @@
   /* Typography Ink (High Contrast + Optical Compensation) */
   --ink-primary: #ECF4FF;
   --ink-secondary: #A9BDD6;
-  --ink-muted: #7088A6;
+  --ink-muted: #849AB8;
 
   /* Precision Hairline Borders */
   --border-subtle: rgba(148, 197, 255, 0.13);
-  --border-strong: rgba(148, 197, 255, 0.28);
+  --border-strong: rgba(148, 197, 255, 0.62);
   --border-glow: rgba(34, 211, 238, 0.45);
 
   /* Primary Signal Accent: Electric Glacier Cyan */

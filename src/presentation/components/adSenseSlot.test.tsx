@@ -246,4 +246,47 @@ describe('AdSenseSlot — Five Placements & Kill-Switch Regression Suite', () =>
       assert.doesNotMatch(html, /adsbygoogle/);
     }
   });
+
+  it('never renders a live ad slot or forces ad display when consent is absent even with ads enabled', () => {
+    // The application flag being true must not bypass the independent consent gate.
+    for (const consent of [false]) {
+      const services = createServices({
+        adsEnabled: true,
+        premiumModeEnabled: true,
+        adConsentGranted: consent,
+        publisherId: 'ca-pub-1234567890',
+        slots: {
+          dashboard_footer: '1111111',
+          analytics_sidebar: '2222222',
+          challenges_banner: '3333333',
+          leaderboard_banner: '4444444',
+          community_feed_banner: '5555555',
+        },
+      });
+      for (const id of ALL_PLACEMENTS) {
+        const html = renderSlot(id, services);
+        assert.doesNotMatch(html, /<ins\b/, 'no ad unit may be mounted without consent');
+        assert.doesNotMatch(html, /class="[^"]*adsbygoogle/, 'no live AdSense slot may render without consent');
+        assert.doesNotMatch(html, /data-ad-slot=/, 'no ad slot ID may be exposed without consent');
+      }
+    }
+  });
+
+  it('renders no live ad unit when no slot IDs are published', () => {
+    // This is the Phase 5 production state: the integration is enabled for site verification,
+    // but no slot IDs exist, so no ad request can be pushed from the UI.
+    const services = createServices({
+      adsEnabled: true,
+      premiumModeEnabled: true,
+      adConsentGranted: true,
+      publisherId: 'ca-pub-7845634971708717',
+      slots: {},
+    });
+    const html = renderSlot('dashboard_footer', services);
+    // Effects do not run during static SSR, so the initial slot state remains disabled.
+    assert.match(html, /data-ad-slot-state="disabled"/);
+    assert.doesNotMatch(html, /<ins\b/);
+    assert.doesNotMatch(html, /data-ad-slot=/);
+    assert.doesNotMatch(html, /data-adtest=/);
+  });
 });

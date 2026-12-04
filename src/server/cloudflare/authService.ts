@@ -3,6 +3,7 @@ import type {
   AuthenticatedAccount,
   AuthenticatedSessionInfo,
   CloudAccountExportPayload,
+  CloudAccountExportManifest,
   DevicePlatform,
   RegisteredDeviceInfo,
   ServerEntitlementSnapshot,
@@ -10,6 +11,7 @@ import type {
   SubscriptionStatus,
 } from '../../domain/premiumContracts';
 import { SYNC_PROTOCOL_LIMITS } from '../../domain/syncContracts';
+import { validateTermsAcceptanceProof } from '../../domain/legalConsent';
 import { constantTimeEqual, generateSessionId, sha256Hex } from '../security/cryptoUtils';
 import { markE2eeDeviceRevoked } from './e2eeService';
 import type { D1DatabaseLike, DurableObjectNamespaceLike, MeridianWorkerEnv } from './types';
@@ -537,31 +539,21 @@ export async function registerAccount(params: {
     return { ok: false, status: 400, code: 'INVALID_INPUT', message: 'Password must be between 8 and 128 characters.' };
   }
   let validatedTermsAcceptance: { policyId: 'terms'; policyVersion: string; materialRevision: number } | null = null;
-  if (params.termsAcceptance !== undefined) {
-    const ta = params.termsAcceptance as Record<string, unknown> | null;
-    const isValidTermsAcceptance =
-      ta !== null &&
-      typeof ta === 'object' &&
-      ta.accepted === true &&
-      ta.policyId === 'terms' &&
-      typeof ta.policyVersion === 'string' &&
-      ta.policyVersion.trim().length > 0 &&
-      typeof ta.materialRevision === 'number' &&
-      Number.isInteger(ta.materialRevision) &&
-      ta.materialRevision >= 1;
-    if (!isValidTermsAcceptance) {
+  {
+    // Terms acceptance is MANDATORY for every account registration path. Validation is now
+    // unconditional: missing, malformed, or outdated acceptance is rejected with a stable
+    // code before any account row is created. The accepted version is checked against the
+    // currently applicable Terms policy version, so a stale acceptance cannot be reused.
+    const acceptanceResult = validateTermsAcceptanceProof(params.termsAcceptance);
+    if (!acceptanceResult.ok) {
       return {
         ok: false,
         status: 400,
-        code: 'TERMS_ACCEPTANCE_REQUIRED',
-        message: 'Explicit acceptance of the current Terms of Service is required.',
+        code: acceptanceResult.code,
+        message: acceptanceResult.message,
       };
     }
-    validatedTermsAcceptance = {
-      policyId: 'terms',
-      policyVersion: (ta.policyVersion as string).trim(),
-      materialRevision: ta.materialRevision as number,
-    };
+    validatedTermsAcceptance = acceptanceResult.record;
   }
   const displayName = params.displayName.trim().slice(0, 60) || 'Explorer';
 
@@ -1245,6 +1237,38 @@ export async function exportCloudAccountData(
 
   return {
     exportedAtIso: new Date(nowMs).toISOString(),
+    manifest: {
+      format: 'vossan-cloud-account-export',
+      version: 1,
+      generatedAtIso: new Date(nowMs).toISOString(),
+      included: [
+        'account profile (non-secret fields)',
+        'registered devices',
+        'sync records (E2EE envelopes where applicable)',
+        'XP ledger entries',
+        'day session records',
+        'community posts and comments',
+        'E2EE key metadata and recovery-blob presence',
+      ],
+      excluded: [
+        'password hashes',
+        'session tokens',
+        'recovery token hashes',
+        'E2EE private keys',
+        'recovery key plaintext',
+        'Stripe secrets and provider API keys',
+      ],
+      counts: {
+        devices: devices.length,
+        syncRecords: syncRecords.length,
+        xpLedgerEntries: xpLedgerEntries.length,
+        daySessions: daySessions.length,
+        communityPosts: postRes.results.length,
+        communityComments: commentRes.results.length,
+      },
+      sensitiveDataHandling:
+        'Reflections and AI Coach conversations are exported only as AES-256-GCM envelopes; the server has no decryption keys.',
+    } satisfies CloudAccountExportManifest,
     account: user,
     devices,
     syncRecords,

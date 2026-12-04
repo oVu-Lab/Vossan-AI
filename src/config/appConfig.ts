@@ -34,7 +34,13 @@ export const APP_CONFIG = {
     },
   },
   ads: {
-    enabled: false, // ADS_ENABLED = false by default — zero requests, zero SDKs
+    // Owner-authorized AdSense integration. Google detects the site through the
+    // build-time verification artifacts (ads.txt + google-adsense-account meta tag).
+    // Ad serving itself stays fail-closed until the guardian publishes real slot IDs
+    // (VITE_ADSENSE_SLOT_*) and the account's own advertising toggle is switched on.
+    // Ad requests require all of: this flag, Free Premium Preview, explicit consent,
+    // and a valid publisher plus at least one valid slot ID.
+    enabled: true,
   },
   uploads: {
     maxImageBytes: 5 * 1024 * 1024, // 5 MB

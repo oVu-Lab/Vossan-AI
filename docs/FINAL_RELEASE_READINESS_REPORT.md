@@ -46,7 +46,9 @@ Automated tests passing does not authorize release. Remaining blockers require o
 - P1-3 Accessibility criterion-by-criterion evidence: OPEN.
 - P1-5 Manual accessibility audit across all routes: OPEN.
 - P1-13 Deletion delayed-cleanup executor: PARTIAL.
-- P1-14 Export schema/manifest and completeness tests: PARTIAL.
+- P1-14 Export schema/manifest and completeness tests: RESOLVED per the current
+  blocker register (versioned manifest with included/excluded data and counts;
+  isolation and redaction tests pass).
 - P1-17 Backup/sync diagnostics and recovery drill: PARTIAL.
 
 ### Owner Decision Required
@@ -188,8 +190,8 @@ Production-only procedures: NOT RUN.
 
 Blocker counts:
 - **P0:** 9, all BLOCKED.
-- **P1:** 24 — 4 RESOLVED, 5 PARTIAL, 0 OPEN, 15 BLOCKED.
-- **By category (high level):** Legal/business 12, operational 9, accessibility 2 PARTIAL, production verification 6, security 1 resolved, E2E repository 2 resolved.
+- **P1:** 24 — 5 RESOLVED, 4 PARTIAL, 0 OPEN, 15 BLOCKED.
+- **By category (high level, per the current register table):** Legal/business 11, operational 9, production verification 5, security 1 resolved, accessibility 2 PARTIAL + 1 BLOCKED, E2E repository 2 resolved. Totals: 33 records.
 
 Final recommendation:
 - Do not deploy.

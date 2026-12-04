@@ -7,7 +7,7 @@
 | Storage | Data category | Purpose | Retention rule | Deletion mechanism | Verification |
 |---|---|---|---|---|---|
 | Browser IndexedDB (`MeridianLocalDB`) | Workspace, AI history, XP, settings, local sync/E2EE state | Local app operation | Until user clears/resets or browser storage is cleared | Data Management reset; per-record delete | Implemented; tested in data portability/UI tests |
-| Browser `localStorage` | Premium/ad consent, UI sound, BYOK AI config, provider-specific eligibility mirror (`vossan_eligibility_v1`) | Preferences, cross-tab provider eligibility sync, and local AI routing | Until cleared/reset | Reset flow / browser storage clear | Implemented |
+| Browser `localStorage` | Legal acceptance history (`vossan_legal_consent_v1`), PWA install dismissal (`vossan_pwa_install_dismissed_at_v1`), Premium/ad consent, UI sound, BYOK AI config, provider-specific eligibility mirror (`vossan_eligibility_v1`) | Preferences, consent evidence, cross-tab provider eligibility sync, and local AI routing | Until the relevant field/key is updated, or until browser site data is cleared | Browser site-data clear. Individual controls update or remove specific fields/keys; the Data Management reset flow clears IndexedDB only and does not delete `localStorage`. | Implemented; source-verified |
 | Browser Cache Storage | Fonts and PWA assets | Offline/performance | Workbox cache expiration (fonts 365 days; build assets per cache policy) | Browser cache clear / app reset | Configured in `vite.config.ts` |
 | D1 `users` | Account identity, password hash/salt, status, entitlement; legacy `eligibility_json` column may remain dormant for schema compatibility and is not populated by current onboarding (no DOB) | Account/auth | Active account; after deletion, identifying fields replaced and row retained as non-identifying tombstone | Account deletion flow | Implemented; tested |
 | D1 `user_sessions` | Session hashes, device label, user-agent, IP hash | Auth/security | Expiry + revocation; rows deleted on account deletion | Expiry/revocation; account deletion | Implemented |
@@ -38,4 +38,4 @@ A receipt never asserts that Cloudflare backups were physically purged.
 
 ## Local reset
 
-Data Management can clear AI chat history or reset all local IndexedDB data. Local reset does not delete a cloud account; cloud account deletion does not erase local workspace data.
+Data Management can clear AI chat history or reset all local IndexedDB data. Local reset does not delete a cloud account, and it does not clear `localStorage`, `sessionStorage`, or cookies; cloud account deletion does not erase local workspace data.

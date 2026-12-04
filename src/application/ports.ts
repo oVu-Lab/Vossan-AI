@@ -1308,10 +1308,12 @@ export interface LegalConsentServicePort {
 export interface EligibilitySyncPort {
   broadcast(state: {
     providerEligibility?: Record<string, import('../domain/eligibility').ProviderEligibilityDeclaration>;
+    aiDisclosures?: import('../domain/permissions').ThirdPartyDisclosureMap;
   }): void;
   subscribe(
     listener: (state: {
       providerEligibility: Record<string, import('../domain/eligibility').ProviderEligibilityDeclaration>;
+      aiDisclosures: import('../domain/permissions').ThirdPartyDisclosureMap;
       updatedAtIso: string;
     }) => void,
   ): () => void;

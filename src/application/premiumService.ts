@@ -315,7 +315,7 @@ export class PremiumService implements PremiumServicePort {
     displayName: string;
     handle?: string;
     platform?: DevicePlatform;
-    termsAcceptance?: TermsAcceptanceProof;
+  termsAcceptance: TermsAcceptanceProof;
   }): Promise<{ user: AuthenticatedAccount; deviceId: string; previewModeFreeForAll: boolean }> {
     const state = this.store.loadState();
     const res = await this.backend.register({
@@ -326,7 +326,9 @@ export class PremiumService implements PremiumServicePort {
       deviceId: state.deviceId,
       deviceLabel: state.deviceLabel,
       platform: params.platform ?? state.devicePlatform ?? 'web',
-      ...(params.termsAcceptance ? { termsAcceptance: params.termsAcceptance } : {}),
+    // Terms acceptance is mandatory for registration. It is always transmitted so the
+    // server-side mandatory check cannot be bypassed by omitting the field.
+    termsAcceptance: params.termsAcceptance,
     });
     this.store.saveState({
       deviceId: res.deviceId,

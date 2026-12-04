@@ -251,8 +251,11 @@ describe('LocalLegalConsentStore — multi-tab synchronization', () => {
 });
 
 describe('Local-First & Premium tier isolation, independent optional consents, and withdrawal effects', () => {
-  it('keeps APP_CONFIG.ads.enabled false, all optional consents false by default, zero network calls on Terms acceptance, and isolates consent toggles', () => {
-    assert.equal(APP_CONFIG.ads.enabled, false);
+  it('keeps ad consent denied by default even with the AdSense integration enabled, zero network calls on Terms acceptance, and isolates consent toggles', () => {
+    // The AdSense integration is enabled for site verification, but that must not imply consent:
+    // every optional consent (advertising included) still starts ungranted and stays ungranted
+    // after Terms acceptance.
+    assert.equal(APP_CONFIG.ads.enabled, true);
 
     const sharedStorage = createMemoryStorage();
     const legalStore = new LocalLegalConsentStore({ storage: sharedStorage, windowTarget: null });
@@ -287,7 +290,11 @@ describe('Local-First & Premium tier isolation, independent optional consents, a
       assert.equal(JSON.stringify(premiumStore.loadState()), beforePremiumSnapshot);
       assert.equal(premiumStore.loadState().premiumModeEnabled, false);
       assert.equal(premiumStore.loadState().multiDeviceSyncEnabled, false);
-      assert.equal(premiumStore.loadState().adConsentGranted, false);
+      assert.equal(
+        premiumStore.loadState().adConsentGranted,
+        false,
+        'accepting Terms must never grant advertising consent',
+      );
     } finally {
       globalThis.fetch = originalFetch;
     }

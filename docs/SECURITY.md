@@ -8,7 +8,7 @@
 
 ## Third-Party AI Disclosure & Advertising Consent
 - **Transmission-boundary disclosure**: `ThirdPartyAIDisclosureGate` is shared between UI preferences and `DirectBrowserAIProvider`. Missing, invalid, or revoked consent blocks the network request before it is sent. This covers direct Gemini, custom OpenAI-compatible providers, image analysis, and coach/workspace conversations. Microphone permission is never treated as third-party data consent.
-- **Advertising consent defaults to denied**: `PremiumLocalState.adConsentState` is `unknown` / `granted` / `denied`; `unknown` and `denied` both block ad scripts and ad network requests. Enabling Premium Mode does not grant ad consent. Live AdSense remains disabled (`ADS_ENABLED=false`, no publisher/slot IDs).
+- **Advertising consent defaults to denied**: `PremiumLocalState.adConsentState` is `unknown` / `granted` / `denied`; `unknown` and `denied` both block ad scripts and ad network requests. Enabling Premium Mode does not grant ad consent. The AdSense integration is enabled (`ADS_ENABLED=true`) so Google can detect and review the site, but zero slot IDs are published, so `probeAvailability` fails closed with `config_missing` before any script or network work. No `adsbygoogle.js` request is made.
 - **No analytics/tracking SDKs** are present in the current client source.
 
 ## Retention & Deletion Evidence

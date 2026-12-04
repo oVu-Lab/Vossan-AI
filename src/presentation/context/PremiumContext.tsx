@@ -157,7 +157,7 @@ export interface PremiumContextValue {
     password: string;
     displayName: string;
     handle?: string;
-    termsAcceptance?: TermsAcceptanceProof;
+    termsAcceptance: TermsAcceptanceProof;
   }) => Promise<void>;
   loginAccount: (params: {
     email: string;
@@ -680,7 +680,7 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
       password: string;
       displayName: string;
       handle?: string;
-      termsAcceptance?: TermsAcceptanceProof;
+      termsAcceptance: TermsAcceptanceProof;
     }) => {
       setAuthLoading(true);
       setAuthError(null);

@@ -272,7 +272,7 @@ Reviewed all legal documents in `docs/legal/`:
 - Local-first architecture preserved
 - IndexedDB remains primary local data store
 - No unnecessary Worker, Durable Object, or D1 operations introduced
-- Advertising remains disabled (`APP_CONFIG.ads.enabled = false`)
+- The AdSense integration is enabled (`APP_CONFIG.ads.enabled = true`) with zero published slot IDs, so no ad script loads and no ad request is possible
 - Authentication, authorization, encryption, account isolation, and provider restrictions remain intact
 - No new user information collection introduced
 - No legal or business information fabricated
