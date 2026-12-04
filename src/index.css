@@ -887,7 +887,8 @@
     border-color: var(--accent-primary);
     background-color: var(--surface-hover);
     color: var(--ink-primary);
-    box-shadow: 0 0 10px -2px var(--accent-glow);
+    transform: translateY(-1px);
+    box-shadow: 0 0 12px -2px var(--accent-glow);
   }
 }
 .hud-icon-key:active {
@@ -895,29 +896,48 @@
 }
 .hud-icon-key:focus-visible {
   outline: 2px solid var(--accent-primary);
-  outline-offset: 1px;
+  outline-offset: 2px;
   border-color: var(--accent-primary);
+  background-color: var(--surface-hover);
   color: var(--ink-primary);
+  box-shadow: 0 0 12px -2px var(--accent-glow);
   z-index: 2;
 }
 .hud-icon-key[data-active='true'] {
   border-color: var(--accent-primary);
   background-color: var(--accent-soft);
   color: var(--accent-strong);
-  box-shadow: inset 0 0 12px -4px var(--accent-glow), 0 0 12px -4px var(--accent-glow);
+  box-shadow:
+    inset 0 0 14px -3px var(--accent-glow),
+    0 0 14px -2px var(--accent-glow);
 }
 .dark .hud-icon-key[data-active='true'] {
-  color: var(--accent-primary);
+  background-color: rgba(34, 211, 238, 0.16);
+  color: #E0F9FF;
 }
 
 /* Active hardware indicator bar along the bottom edge of the active icon key */
 .hud-icon-key-pip {
   position: absolute;
   bottom: 1px;
-  left: 6px;
-  right: 6px;
+  left: 5px;
+  right: 5px;
   height: 2px;
   background-color: var(--accent-primary);
+  box-shadow: 0 0 6px var(--accent-primary);
+  pointer-events: none;
+}
+
+/* Top micro-beacon tick on active icon key pointing up toward the central console */
+.hud-icon-key-beacon {
+  position: absolute;
+  top: 1px;
+  left: 50%;
+  width: 6px;
+  height: 1.5px;
+  transform: translateX(-50%);
+  background-color: var(--accent-primary);
+  opacity: 0.9;
   pointer-events: none;
 }
 
@@ -1025,14 +1045,275 @@
 /* Subtle section transition inside the plate (compositor-only, fast) */
 @keyframes hud-plate-content-engage {
   0% {
-    opacity: 0.65;
+    opacity: 0.62;
+    transform: translateY(3px);
   }
   100% {
     opacity: 1;
+    transform: translateY(0);
   }
 }
 .hud-plate-content-engage {
-  animation: hud-plate-content-engage 160ms var(--ease-out) both;
+  animation: hud-plate-content-engage 180ms var(--ease-out) both;
+}
+
+/* Brief one-shot optical scan sweep across display bezel & readout on section change */
+@keyframes hud-transition-scan {
+  0% {
+    transform: translateX(-110%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.85;
+  }
+  80% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateX(110%);
+    opacity: 0;
+  }
+}
+.hud-transition-scan {
+  background: linear-gradient(90deg, transparent 0%, var(--accent-primary) 50%, transparent 100%);
+  animation: hud-transition-scan 480ms var(--ease-out) both;
+}
+
+/* ==========================================================================
+   Dynamic Left & Right Sci-Fi Side Environments (Compositor-Only, Low-GPU)
+   ========================================================================== */
+.env-paused .env-anim {
+  animation-play-state: paused !important;
+}
+
+.env-wing-mask-left {
+  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.96) 0%, rgba(0, 0, 0, 0.92) 72%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.96) 0%, rgba(0, 0, 0, 0.92) 72%, transparent 100%);
+}
+.env-wing-mask-right {
+  mask-image: linear-gradient(270deg, rgba(0, 0, 0, 0.96) 0%, rgba(0, 0, 0, 0.92) 72%, transparent 100%);
+  -webkit-mask-image: linear-gradient(270deg, rgba(0, 0, 0, 0.96) 0%, rgba(0, 0, 0, 0.92) 72%, transparent 100%);
+}
+
+/* Slow technical sub-lattice vertical drift on left wing */
+@keyframes env-lattice-drift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 48px, 0);
+  }
+}
+.env-lattice-drift-left {
+  background-image:
+    linear-gradient(to bottom, var(--surface-grid) 1px, transparent 1px),
+    linear-gradient(to right, var(--surface-grid-fine) 1px, transparent 1px);
+  background-size: 48px 48px, 48px 48px;
+  animation: env-lattice-drift 37s linear infinite;
+}
+
+/* Vertical segmented optical data streams on left wing */
+@keyframes env-data-stream-fall {
+  0% {
+    transform: translate3d(0, -160px, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.9;
+  }
+  84% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate3d(0, 108vh, 0);
+    opacity: 0;
+  }
+}
+.env-data-stream {
+  background: repeating-linear-gradient(
+    180deg,
+    var(--accent-primary) 0px,
+    var(--accent-primary) 8px,
+    transparent 8px,
+    transparent 13px,
+    rgba(56, 189, 248, 0.55) 13px,
+    rgba(56, 189, 248, 0.55) 16px,
+    transparent 16px,
+    transparent 24px
+  );
+  mask-image: linear-gradient(180deg, transparent 0%, #000 32%, #000 84%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 32%, #000 84%, transparent 100%);
+  animation-name: env-data-stream-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+/* Travelling circuit signal pulse along SVG conduit paths */
+@keyframes env-trace-flow {
+  0% {
+    stroke-dashoffset: 420;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+.env-trace-flow {
+  animation-name: env-trace-flow;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+/* Soft out-of-phase hardware node pulse */
+@keyframes env-node-pulse {
+  0%, 100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+.env-node-pulse {
+  animation-name: env-node-pulse;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+/* Slow restrained vertical scanning beams (left & right asynchronous periods) */
+@keyframes env-scan-sweep-down {
+  0% {
+    transform: translate3d(0, -80px, 0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.42;
+  }
+  88% {
+    opacity: 0.34;
+  }
+  100% {
+    transform: translate3d(0, 102vh, 0);
+    opacity: 0;
+  }
+}
+@keyframes env-scan-sweep-up {
+  0% {
+    transform: translate3d(0, 102vh, 0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.38;
+  }
+  88% {
+    opacity: 0.3;
+  }
+  100% {
+    transform: translate3d(0, -80px, 0);
+    opacity: 0;
+  }
+}
+.env-scan-beam-left {
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(34, 211, 238, 0.08) 76%,
+    rgba(34, 211, 238, 0.42) 98%,
+    transparent 100%
+  );
+  animation: env-scan-sweep-down 23s linear infinite;
+}
+.env-scan-beam-right {
+  background: linear-gradient(
+    0deg,
+    transparent 0%,
+    rgba(96, 165, 250, 0.08) 76%,
+    rgba(56, 189, 248, 0.38) 98%,
+    transparent 100%
+  );
+  animation: env-scan-sweep-up 29s linear infinite;
+  animation-delay: -11s;
+}
+
+/* Slow counter-rotating orbital schematic rings on right wing */
+@keyframes env-orbit-cw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes env-orbit-ccw {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+.env-orbit-cw {
+  animation: env-orbit-cw 59s linear infinite;
+}
+.env-orbit-ccw {
+  animation: env-orbit-ccw 43s linear infinite;
+}
+
+/* Subtle rising diamond energy particles on right wing */
+@keyframes env-particle-rise {
+  0% {
+    transform: translate3d(0, 40px, 0) rotate(45deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.72;
+  }
+  80% {
+    opacity: 0.48;
+  }
+  100% {
+    transform: translate3d(-18px, -420px, 0) rotate(45deg);
+    opacity: 0;
+  }
+}
+.env-particle-rise {
+  animation-name: env-particle-rise;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+/* One-shot synchronized conduit pulse traveling inward on section switch */
+@keyframes env-route-pulse-in-left {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(100%, 0, 0);
+    opacity: 0;
+  }
+}
+@keyframes env-route-pulse-in-right {
+  0% {
+    transform: translate3d(100%, 0, 0);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(-100%, 0, 0);
+    opacity: 0;
+  }
+}
+.env-route-conduit-left {
+  background: linear-gradient(90deg, transparent 0%, var(--accent-primary) 70%, transparent 100%);
+  animation: env-route-pulse-in-left 560ms var(--ease-out) both;
+}
+.env-route-conduit-right {
+  background: linear-gradient(270deg, transparent 0%, #38BDF8 70%, transparent 100%);
+  animation: env-route-pulse-in-right 560ms var(--ease-out) both;
 }
 
 /* Header telemetry pulse: opacity-only */
@@ -1412,8 +1693,12 @@
   .hud-reticle-spin,
   .hud-telemetry-pulse,
   .hud-info-text-swap,
+  .hud-transition-scan,
   .hud-plate-engage-sweep,
   .hud-plate-content-engage,
+  .env-anim,
+  .env-route-conduit-left,
+  .env-route-conduit-right,
   .sigil-spin-cw,
   .sigil-spin-ccw,
   .sigil-pulse,

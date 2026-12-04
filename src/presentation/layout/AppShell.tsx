@@ -159,7 +159,6 @@ export const AppShell: React.FC = () => {
   } = useApp();
   const { experience } = usePremium();
   const visibleNavGroups = experience.showPremiumFeatures ? [...NAV_GROUPS, PREMIUM_NAV_GROUP] : NAV_GROUPS;
-  const liveSigil = mapLevelToSigilTier(levelInfo.level);
   const bannerSigil = levelUpBanner ? mapLevelToSigilTier(levelUpBanner.level) : null;
   const isOnline = useOnlineStatus();
   const {
@@ -241,7 +240,9 @@ export const AppShell: React.FC = () => {
       style={{ '--hud-dock-h': `${dockHeight}px` } as React.CSSProperties}
     >
       {/* Atmospheric Technical Environment (suppressed on serene Breathing module) */}
-      {!isBreathingRoute && <AmbientCommandBackdrop />}
+      {!isBreathingRoute && (
+        <AmbientCommandBackdrop pathname={location.pathname} reducedMotion={reducedMotion} />
+      )}
 
       {/* Compact Top Operating Strip — slim, low-footprint hardware header */}
       <header

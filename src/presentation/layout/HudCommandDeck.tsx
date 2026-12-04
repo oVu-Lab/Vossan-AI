@@ -1,7 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink } from 'react-router-dom';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import {
+  isDockSpaceActivationKey,
   isHudRouteActive,
+  resolveActiveClusterLabel,
   resolveHudInfoDisplay,
   splitClustersIntoWings,
 } from './hudDockModel';
@@ -44,67 +47,26 @@ export function useResolvedAppearance(): 'dark' | 'light' {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Compact Header Telemetry Readout — real client-side UI state only          */
+/* Roving Keyboard Navigation Helper for Icon Hardware Switches               */
 /* -------------------------------------------------------------------------- */
-export interface HudTelemetryState {
-  online: boolean;
-  theme: 'dark' | 'light';
-  soundEnabled: boolean;
-}
-
-export const HudTelemetryReadout: React.FC<HudTelemetryState> = ({
-  online,
-  theme,
-  soundEnabled,
-}) => {
-  const rows = useMemo(
-    () => [
-      {
-        key: 'link',
-        label: 'LINK',
-        value: online ? 'ONLINE' : 'LOCAL',
-        color: online ? 'var(--signal-emerald)' : 'var(--state-warning)',
-      },
-      {
-        key: 'render',
-        label: 'MODE',
-        value: theme === 'dark' ? 'DARK' : 'LIGHT',
-        color: 'var(--accent-primary)',
-      },
-      {
-        key: 'audio',
-        label: 'SFX',
-        value: soundEnabled ? 'ON' : 'OFF',
-        color: soundEnabled ? 'var(--accent-primary)' : 'var(--ink-muted)',
-      },
-    ],
-    [online, theme, soundEnabled],
-  );
-
-  return (
-    <div
-      className="hidden xl:flex items-center gap-2.5 px-2 py-0.5 border-r border-[var(--border-subtle)] mr-0.5"
-      aria-label="Interface state"
-    >
-      {rows.map((row) => (
-        <span key={row.key} className="flex items-center gap-1 whitespace-nowrap font-mono text-[9px] tracking-[0.12em] uppercase">
-          <span className="text-[var(--ink-muted)]">{row.label}</span>
-          <span className="font-semibold" style={{ color: row.color }}>
-            {row.value}
-          </span>
-        </span>
-      ))}
-    </div>
-  );
-};
-
-/* -------------------------------------------------------------------------- */
-/* Roving Arrow-Key Focus Helper for Icon Hardware Switches                   */
-/* -------------------------------------------------------------------------- */
-function moveIconDockFocus(current: HTMLElement, arrow: 'left' | 'right' | 'up' | 'down') {
+function moveIconDockFocus(
+  current: HTMLElement,
+  action: 'left' | 'right' | 'up' | 'down' | 'home' | 'end',
+) {
   const container = current.closest('[data-console-rail]');
-  const keys = Array.from(container?.querySelectorAll<HTMLElement>('.hud-icon-key') ?? []);
+  const keys = Array.from(container?.querySelectorAll<HTMLElement>('.hud-icon-key') ?? []).filter(
+    (el) => el.getBoundingClientRect().width > 0,
+  );
   if (keys.length < 2) return;
+
+  if (action === 'home') {
+    keys[0]?.focus();
+    return;
+  }
+  if (action === 'end') {
+    keys[keys.length - 1]?.focus();
+    return;
+  }
 
   const from = current.getBoundingClientRect();
   const rowOf = (element: HTMLElement) => {
@@ -124,17 +86,17 @@ function moveIconDockFocus(current: HTMLElement, arrow: 'left' | 'right' | 'up' 
   const rowIndex = orderedRows.findIndex(([y]) => y === currentRow);
   if (rowIndex === -1) return;
 
-  if (arrow === 'left' || arrow === 'right') {
+  if (action === 'left' || action === 'right') {
     const row = orderedRows[rowIndex][1]
       .slice()
       .sort((a, b) => a.getBoundingClientRect().x - b.getBoundingClientRect().x);
     const index = row.indexOf(current);
-    const step = arrow === 'right' ? 1 : row.length - 1;
+    const step = action === 'right' ? 1 : row.length - 1;
     row[(index + step) % row.length]?.focus();
     return;
   }
 
-  const targetRow = orderedRows[arrow === 'down' ? rowIndex + 1 : rowIndex - 1];
+  const targetRow = orderedRows[action === 'down' ? rowIndex + 1 : rowIndex - 1];
   if (!targetRow) return;
   const centerX = from.x + from.width / 2;
   targetRow[1]
@@ -159,9 +121,11 @@ export const HudCommandDock: React.FC<{
 }> = ({ clusters, pathname, reducedMotion, operatorSlot, onHeightChange }) => {
   const dockRef = useRef<HTMLElement>(null);
   const activeRef = useRef<HTMLAnchorElement>(null);
+  const mobileStripRef = useRef<HTMLDivElement>(null);
   const heightRef = useRef(0);
   const [hoveredTo, setHoveredTo] = useState<string | null>(null);
   const [focusedTo, setFocusedTo] = useState<string | null>(null);
+  const [routePulse, setRoutePulse] = useState(0);
 
   const notifyHeight = useCallback(() => {
     const node = dockRef.current;
@@ -186,9 +150,10 @@ export const HudCommandDock: React.FC<{
     return () => observer.disconnect();
   }, [notifyHeight]);
 
-  // Clear hover preview cleanly when route changes so active state shows crisply
+  // Clear stale hover preview and trigger brief transition scan on section change
   useEffect(() => {
     setHoveredTo(null);
+    setRoutePulse((count) => count + 1);
   }, [pathname]);
 
   const flatItems = useMemo(
@@ -200,6 +165,10 @@ export const HudCommandDock: React.FC<{
   );
 
   const wings = useMemo(() => splitClustersIntoWings(clusters), [clusters]);
+  const activeClusterLabel = useMemo(
+    () => resolveActiveClusterLabel(clusters, pathname),
+    [clusters, pathname],
+  );
 
   const displayState = useMemo(
     () =>
@@ -212,11 +181,16 @@ export const HudCommandDock: React.FC<{
     [flatItems, pathname, hoveredTo, focusedTo],
   );
 
+  const DisplayIcon = useMemo(() => {
+    if (!displayState.route) return null;
+    return flatItems.find((item) => item.to === displayState.route)?.icon ?? null;
+  }, [flatItems, displayState.route]);
+
   // Scroll active icon into view on narrow mobile strip
   useEffect(() => {
     const active = activeRef.current;
     if (!active) return;
-    const strip = active.closest('.hud-console-strip');
+    const strip = mobileStripRef.current;
     if (!strip) return;
     active.scrollIntoView({
       inline: 'center',
@@ -226,14 +200,48 @@ export const HudCommandDock: React.FC<{
   }, [pathname, reducedMotion]);
 
   const handleRailKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
-    const arrows = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' } as const;
-    const direction = arrows[event.key as keyof typeof arrows];
-    if (!direction) return;
     const target = event.target as HTMLElement;
     if (!target.classList.contains('hud-icon-key')) return;
+
+    // Support Space activation in addition to native Enter on NavLink anchors
+    if (isDockSpaceActivationKey(event.key)) {
+      event.preventDefault();
+      target.click();
+      return;
+    }
+
+    if (event.key === 'Escape') {
+      setHoveredTo(null);
+      setFocusedTo(null);
+      target.blur();
+      return;
+    }
+
+    const keyMap = {
+      ArrowLeft: 'left',
+      ArrowRight: 'right',
+      ArrowUp: 'up',
+      ArrowDown: 'down',
+      Home: 'home',
+      End: 'end',
+    } as const;
+    const action = keyMap[event.key as keyof typeof keyMap];
+    if (!action) return;
     event.preventDefault();
-    moveIconDockFocus(target, direction);
+    moveIconDockFocus(target, action);
   }, []);
+
+  const scrollMobileStrip = useCallback(
+    (direction: -1 | 1) => {
+      const strip = mobileStripRef.current;
+      if (!strip) return;
+      strip.scrollBy({
+        left: direction * 180,
+        behavior: reducedMotion ? 'auto' : 'smooth',
+      });
+    },
+    [reducedMotion],
+  );
 
   const renderIconButton = (
     item: HudNavNode & { groupLabel: string },
@@ -252,6 +260,7 @@ export const HudCommandDock: React.FC<{
         ref={attachActiveRef && isActive ? activeRef : undefined}
         data-active={isActive}
         data-section={item.label}
+        data-cluster={item.groupLabel}
         data-testid={`hud-dock-key${isActive ? '-active' : ''}`}
         onPointerEnter={() => setHoveredTo(item.to)}
         onPointerLeave={() => setHoveredTo((prev) => (prev === item.to ? null : prev))}
@@ -261,12 +270,38 @@ export const HudCommandDock: React.FC<{
       >
         <Icon aria-hidden="true" className="h-[14px] w-[14px] shrink-0" />
         <span className="sr-only">{item.label}</span>
-        {isActive && <span aria-hidden="true" className="hud-icon-key-pip" />}
+        {isActive && (
+          <>
+            <span aria-hidden="true" className="hud-icon-key-beacon" />
+            <span aria-hidden="true" className="hud-icon-key-pip" />
+          </>
+        )}
       </NavLink>
     );
   };
 
+  const renderRowWithClusterSeparators = (
+    row: Array<HudNavNode & { groupLabel: string }>,
+    sizeClass: string,
+  ) =>
+    row.map((item, idx) => {
+      const prev = idx > 0 ? row[idx - 1] : null;
+      const showDivider = prev !== null && prev.groupLabel !== item.groupLabel;
+      return (
+        <React.Fragment key={item.to}>
+          {showDivider && (
+            <span
+              aria-hidden="true"
+              className="mx-0.5 h-4 w-[1px] shrink-0 bg-[var(--border-strong)] opacity-60"
+            />
+          )}
+          {renderIconButton(item, sizeClass)}
+        </React.Fragment>
+      );
+    });
+
   const infoSwapKey = `${displayState.mode}:${displayState.label}`;
+  const isPreviewMode = displayState.mode === 'hover' || displayState.mode === 'focus';
 
   return (
     <nav
@@ -279,7 +314,7 @@ export const HudCommandDock: React.FC<{
       <div
         data-console-rail=""
         onKeyDown={handleRailKeyDown}
-        className="hud-console-shell pointer-events-auto relative w-full max-w-[372px] sm:max-w-[660px] lg:w-auto lg:max-w-[880px]"
+        className="hud-console-shell pointer-events-auto relative w-full max-w-[376px] sm:max-w-[660px] lg:w-auto lg:max-w-[880px]"
       >
         {/* Sharp chamfered outer frame + recessed chassis fill */}
         <div aria-hidden="true" className="hud-console-frame hud-octagon-md" />
@@ -293,13 +328,22 @@ export const HudCommandDock: React.FC<{
             </div>
           )}
 
-          {/* Left Icon Bank (2 balanced compact rows) */}
+          {/* Left Icon Bank (2 balanced compact rows with subtle active-row beacon) */}
           <div className="flex flex-col items-end gap-1" role="group" aria-label="Primary sections">
-            {wings.leftRows.map((row, rowIdx) => (
-              <div key={`left-row-${rowIdx}`} className="flex items-center gap-1">
-                {row.map((item) => renderIconButton(item, 'h-[28px] w-[30px]'))}
-              </div>
-            ))}
+            {wings.leftRows.map((row, rowIdx) => {
+              const rowHasActive = row.some((item) => item.groupLabel === activeClusterLabel);
+              return (
+                <div key={`left-row-${rowIdx}`} className="flex items-center gap-1">
+                  {renderRowWithClusterSeparators(row, 'h-[28px] w-[30px]')}
+                  <span
+                    aria-hidden="true"
+                    className={`ml-0.5 h-3.5 w-[2px] transition-opacity duration-200 ${
+                      rowHasActive ? 'bg-[var(--accent-primary)] opacity-85' : 'bg-[var(--border-subtle)] opacity-35'
+                    }`}
+                  />
+                </div>
+              );
+            })}
           </div>
 
           {/* Central HUD Navigation Information Display */}
@@ -308,37 +352,58 @@ export const HudCommandDock: React.FC<{
             data-mode={displayState.mode}
             aria-live="polite"
             aria-atomic="true"
-            className="hud-info-display hud-octagon-sm w-[212px] h-[60px] shrink-0 px-3 py-1.5 flex flex-col justify-center items-center text-center"
+            className="hud-info-display hud-octagon-sm w-[224px] h-[60px] shrink-0 px-3 py-1.5 flex flex-col justify-center items-center text-center overflow-hidden"
           >
             {/* Precision top/bottom micro-accent brackets */}
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute top-0 left-6 right-6 h-[1.5px] bg-[var(--accent-primary)] opacity-70"
+              className="pointer-events-none absolute top-0 left-6 right-6 h-[1.5px] bg-[var(--accent-primary)] opacity-75"
             />
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute bottom-0 left-10 right-10 h-[1px] bg-[var(--accent-primary)] opacity-40"
+              className="pointer-events-none absolute bottom-0 left-10 right-10 h-[1px] bg-[var(--accent-primary)] opacity-45"
             />
+            {/* Brief one-shot optical scan line on section transition */}
+            {!reducedMotion && routePulse > 1 && (
+              <span
+                key={`dock-scan-${routePulse}`}
+                aria-hidden="true"
+                className="hud-transition-scan pointer-events-none absolute top-0 inset-x-0 h-[1.5px]"
+              />
+            )}
+
             <div
               key={infoSwapKey}
               className={`min-w-0 w-full ${reducedMotion ? '' : 'hud-info-text-swap'}`}
             >
-              <div className="flex items-center justify-center gap-1.5 font-mono text-[8.5px] uppercase tracking-[0.16em] text-[var(--ink-muted)]">
+              <div className="flex items-center justify-center gap-1.5 font-mono text-[8.5px] uppercase tracking-[0.15em] text-[var(--ink-muted)]">
                 <span className="truncate">{displayState.groupLabel}</span>
                 <span aria-hidden="true" className="text-[var(--border-strong)]">·</span>
                 <span
                   className={
-                    displayState.mode === 'hover' || displayState.mode === 'focus'
+                    isPreviewMode
                       ? 'text-[var(--accent-strong)] dark:text-[var(--accent-primary)] font-semibold'
-                      : 'text-[var(--ink-muted)]'
+                      : 'text-[var(--ink-secondary)]'
                   }
                 >
-                  {displayState.mode === 'hover' || displayState.mode === 'focus' ? 'TARGET' : 'ACTIVE'}
+                  {isPreviewMode ? 'PREVIEW' : 'ACTIVE'}
                 </span>
               </div>
-              <p className="font-display text-[12px] font-bold tracking-[0.06em] uppercase text-[var(--ink-primary)] truncate mt-0.5 leading-tight">
-                {displayState.label}
-              </p>
+              <div className="flex items-center justify-center gap-1.5 mt-0.5 min-w-0">
+                {DisplayIcon && (
+                  <DisplayIcon
+                    aria-hidden="true"
+                    className={`h-3 w-3 shrink-0 ${
+                      isPreviewMode
+                        ? 'text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
+                        : 'text-[var(--accent-primary)] opacity-90'
+                    }`}
+                  />
+                )}
+                <p className="font-display text-[12px] font-bold tracking-[0.06em] uppercase text-[var(--ink-primary)] truncate leading-tight">
+                  {displayState.label}
+                </p>
+              </div>
               {displayState.description && (
                 <p className="text-[10px] text-[var(--ink-secondary)] truncate mt-0.5 leading-tight">
                   {displayState.description}
@@ -347,31 +412,43 @@ export const HudCommandDock: React.FC<{
             </div>
           </div>
 
-          {/* Right Icon Bank (2 balanced compact rows) */}
+          {/* Right Icon Bank (2 balanced compact rows with subtle active-row beacon) */}
           <div className="flex flex-col items-start gap-1" role="group" aria-label="Workspace and review sections">
-            {wings.rightRows.map((row, rowIdx) => (
-              <div key={`right-row-${rowIdx}`} className="flex items-center gap-1">
-                {row.map((item) => renderIconButton(item, 'h-[28px] w-[30px]'))}
-              </div>
-            ))}
+            {wings.rightRows.map((row, rowIdx) => {
+              const rowHasActive = row.some((item) => item.groupLabel === activeClusterLabel);
+              return (
+                <div key={`right-row-${rowIdx}`} className="flex items-center gap-1">
+                  <span
+                    aria-hidden="true"
+                    className={`mr-0.5 h-3.5 w-[2px] transition-opacity duration-200 ${
+                      rowHasActive ? 'bg-[var(--accent-primary)] opacity-85' : 'bg-[var(--border-subtle)] opacity-35'
+                    }`}
+                  />
+                  {renderRowWithClusterSeparators(row, 'h-[28px] w-[30px]')}
+                </div>
+              );
+            })}
           </div>
         </div>
 
-        {/* TABLET LAYOUT (sm to < lg): Central HUD Readout above symmetric 2-row icon array (no horizontal scroll) */}
+        {/* TABLET LAYOUT (sm to < lg): Central HUD Readout above symmetric 2-row icon array */}
         <div className="relative z-[1] hidden sm:flex lg:hidden flex-col items-center gap-1.5 px-3.5 py-2">
-          <div className="flex items-center justify-between gap-2 w-full">
+          <div className="flex items-center justify-center gap-2 w-full">
             {operatorSlot && <div className="shrink-0">{operatorSlot}</div>}
             <div
               data-testid="hud-nav-info-display-tablet"
               data-mode={displayState.mode}
               aria-live="polite"
               aria-atomic="true"
-              className="hud-info-display hud-octagon-sm flex-1 max-w-[340px] mx-auto px-3 py-1 flex items-center justify-center gap-2 text-center min-h-[28px]"
+              className="hud-info-display hud-octagon-sm flex-1 max-w-[360px] mx-auto px-3 py-1 flex items-center justify-center gap-2 text-center min-h-[28px]"
             >
               <div
                 key={`tab-${infoSwapKey}`}
-                className={`flex items-center justify-center gap-2 min-w-0 ${reducedMotion ? '' : 'hud-info-text-swap'}`}
+                className={`flex items-center justify-center gap-1.5 min-w-0 ${reducedMotion ? '' : 'hud-info-text-swap'}`}
               >
+                {DisplayIcon && (
+                  <DisplayIcon aria-hidden="true" className="h-3 w-3 shrink-0 text-[var(--accent-primary)]" />
+                )}
                 <span className="font-display text-[11px] font-bold tracking-[0.06em] uppercase text-[var(--ink-primary)] whitespace-nowrap">
                   {displayState.label}
                 </span>
@@ -389,42 +466,84 @@ export const HudCommandDock: React.FC<{
 
           <div className="flex flex-col items-center gap-1 w-full">
             <div className="flex items-center justify-center gap-1 flex-nowrap">
-              {flatItems.slice(0, Math.ceil(flatItems.length / 2)).map((item) =>
-                renderIconButton(item, 'h-[30px] w-[34px]'),
+              {renderRowWithClusterSeparators(
+                flatItems.slice(0, Math.ceil(flatItems.length / 2)),
+                'h-[30px] w-[33px]',
               )}
             </div>
             <div className="flex items-center justify-center gap-1 flex-nowrap">
-              {flatItems.slice(Math.ceil(flatItems.length / 2)).map((item) =>
-                renderIconButton(item, 'h-[30px] w-[34px]'),
+              {renderRowWithClusterSeparators(
+                flatItems.slice(Math.ceil(flatItems.length / 2)),
+                'h-[30px] w-[33px]',
               )}
             </div>
           </div>
         </div>
 
-        {/* MOBILE LAYOUT (< sm): Compact Active Section Readout + Touch Icon Strip */}
-        <div className="relative z-[1] flex sm:hidden flex-col gap-1.5 px-2.5 py-1.5">
+        {/* MOBILE LAYOUT (< sm): Compact Active Section Readout + Accessible Scrollable Icon Strip */}
+        <div className="relative z-[1] flex sm:hidden flex-col gap-1 px-2 py-1.5">
           <div
             data-testid="hud-nav-info-display-mobile"
             data-mode={displayState.mode}
             aria-live="polite"
             aria-atomic="true"
-            className="hud-info-display hud-octagon-sm px-2.5 py-1 flex items-center justify-between gap-2 min-h-[24px]"
+            className="hud-info-display hud-octagon-sm px-2.5 py-0.5 flex items-center justify-between gap-2 min-h-[22px]"
           >
-            <span className="font-mono text-[8.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)] shrink-0">
+            <span className="font-mono text-[8px] uppercase tracking-[0.13em] text-[var(--ink-muted)] shrink-0">
               {displayState.groupLabel}
             </span>
             <span
               key={`mob-${infoSwapKey}`}
-              className={`font-display text-[10.5px] font-bold tracking-[0.06em] uppercase text-[var(--ink-primary)] truncate ${
+              className={`inline-flex items-center gap-1.5 font-display text-[10.5px] font-bold tracking-[0.06em] uppercase text-[var(--ink-primary)] truncate ${
                 reducedMotion ? '' : 'hud-info-text-swap'
               }`}
             >
-              {displayState.label}
+              {DisplayIcon && (
+                <DisplayIcon aria-hidden="true" className="h-3 w-3 shrink-0 text-[var(--accent-primary)]" />
+              )}
+              <span className="truncate">{displayState.label}</span>
             </span>
           </div>
 
-          <div className="hud-console-strip flex items-center gap-1 overflow-x-auto overscroll-x-contain pb-0.5">
-            {flatItems.map((item) => renderIconButton(item, 'h-[36px] w-[36px]', true))}
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => scrollMobileStrip(-1)}
+              aria-label="Scroll sections left"
+              className="flex h-[36px] w-[24px] shrink-0 items-center justify-center chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] active:border-[var(--accent-primary)] cursor-pointer"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+
+            <div
+              ref={mobileStripRef}
+              className="hud-console-strip flex flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain py-0.5"
+            >
+              {flatItems.map((item, idx) => {
+                const prev = idx > 0 ? flatItems[idx - 1] : null;
+                const showDivider = prev !== null && prev.groupLabel !== item.groupLabel;
+                return (
+                  <React.Fragment key={item.to}>
+                    {showDivider && (
+                      <span
+                        aria-hidden="true"
+                        className="mx-0.5 h-5 w-[1px] shrink-0 bg-[var(--border-strong)] opacity-55"
+                      />
+                    )}
+                    {renderIconButton(item, 'h-[36px] w-[36px]', true)}
+                  </React.Fragment>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => scrollMobileStrip(1)}
+              aria-label="Scroll sections right"
+              className="flex h-[36px] w-[24px] shrink-0 items-center justify-center chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] active:border-[var(--accent-primary)] cursor-pointer"
+            >
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
           </div>
         </div>
       </div>
@@ -446,8 +565,8 @@ export const HudViewport: React.FC<{
   return (
     <div className="hud-plate relative flex min-h-0 flex-1 flex-col">
       {/* Compact top technical edge rail aligned strictly to the chamfered top edge */}
-      <div className="flex shrink-0 items-center gap-2.5 px-[var(--hud-plate-cut)] pb-1">
-        <span className="h-[1px] w-4 bg-[var(--accent-primary)] opacity-65" aria-hidden="true" />
+      <div className="relative flex shrink-0 items-center gap-2.5 px-[var(--hud-plate-cut)] pb-1 overflow-hidden">
+        <span className="h-[1px] w-4 bg-[var(--accent-primary)] opacity-70" aria-hidden="true" />
         <span
           key={revealKey}
           className={`font-mono text-[9.5px] font-semibold tracking-[0.18em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)] whitespace-nowrap ${
@@ -457,7 +576,7 @@ export const HudViewport: React.FC<{
           {sectionLabel}
         </span>
         <span aria-hidden="true" className="h-[1px] flex-1 bg-[var(--border-subtle)] opacity-75" />
-        <span className="h-[3px] w-[3px] bg-[var(--accent-primary)] opacity-75" aria-hidden="true" />
+        <span className="h-[3px] w-[3px] bg-[var(--accent-primary)] opacity-80" aria-hidden="true" />
       </div>
 
       {/* Sharp polygonal display frame with unmistakable 45° corner cuts */}
@@ -470,6 +589,19 @@ export const HudViewport: React.FC<{
         <span aria-hidden="true" className="hud-plate-frame hud-octagon absolute" />
         <span aria-hidden="true" className="hud-plate-fill hud-octagon absolute" />
         <span aria-hidden="true" className="hud-plate-inset-line hud-octagon absolute" />
+
+        {/* Brief one-shot optical scan sweep along the upper bezel on section change */}
+        {!reducedMotion && revealKey > 1 && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-[1px] inset-x-[var(--hud-plate-cut)] h-[1.5px] overflow-hidden z-[2]"
+          >
+            <span
+              key={`plate-scan-${revealKey}`}
+              className="hud-transition-scan block h-full w-full"
+            />
+          </div>
+        )}
 
         {/* Illuminated diagonal cut accents + corner registration nodes */}
         <span aria-hidden="true" className="hud-plate-notch n-tl" />

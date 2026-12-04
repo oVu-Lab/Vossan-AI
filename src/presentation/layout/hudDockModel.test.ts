@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  isDockSpaceActivationKey,
   isHudRouteActive,
+  resolveActiveClusterLabel,
   resolveHudInfoDisplay,
   splitClustersIntoWings,
 } from './hudDockModel';
@@ -140,3 +142,37 @@ test('isHudRouteActive matches root strictly and nested routes by prefix', () =>
   assert.equal(isHudRouteActive('/habits/abc-123', '/habits'), true);
   assert.equal(isHudRouteActive('/reports/weekly', '/reports/weekly'), true);
 });
+
+test('resolveHudInfoDisplay returns active mode when hovering or focusing the currently active route', () => {
+  const items = SAMPLE_CLUSTERS.flatMap((c) => c.items.map((item) => ({ ...item, groupLabel: c.label })));
+  const hoverSame = resolveHudInfoDisplay({
+    items,
+    pathname: '/habits',
+    hoveredTo: '/habits',
+    focusedTo: null,
+  });
+  assert.equal(hoverSame.mode, 'active');
+
+  const focusSame = resolveHudInfoDisplay({
+    items,
+    pathname: '/habits',
+    hoveredTo: null,
+    focusedTo: '/habits',
+  });
+  assert.equal(focusSame.mode, 'active');
+});
+
+test('resolveActiveClusterLabel identifies which cluster owns the active route', () => {
+  assert.equal(resolveActiveClusterLabel(SAMPLE_CLUSTERS, '/'), 'Daily Core');
+  assert.equal(resolveActiveClusterLabel(SAMPLE_CLUSTERS, '/focus'), 'Practice & Wellbeing');
+  assert.equal(resolveActiveClusterLabel(SAMPLE_CLUSTERS, '/analytics'), 'Growth & Review');
+  assert.equal(resolveActiveClusterLabel(SAMPLE_CLUSTERS, '/settings'), 'Workspace');
+  assert.equal(resolveActiveClusterLabel(SAMPLE_CLUSTERS, '/missing'), null);
+});
+
+test('isDockSpaceActivationKey detects Spacebar activation cleanly', () => {
+  assert.equal(isDockSpaceActivationKey(' '), true);
+  assert.equal(isDockSpaceActivationKey('Spacebar'), true);
+  assert.equal(isDockSpaceActivationKey('Enter'), false);
+});
+

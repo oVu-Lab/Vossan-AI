@@ -1,5 +1,6 @@
 import React from 'react';
 import { calculateFilledSegments } from './motion';
+import { SciFiSideEnvironments } from './SciFiSideEnvironments';
 
 /* -------------------------------------------------------------------------- */
 /* Corner Brackets SVG / CSS Overlay                                          */
@@ -454,7 +455,10 @@ export const HexReactorDial: React.FC<{
 /* -------------------------------------------------------------------------- */
 /* Ambient Operating Environment Backdrop (Zero-JS, Low-GPU Architectural HUD) */
 /* -------------------------------------------------------------------------- */
-export const AmbientCommandBackdrop: React.FC = () => (
+export const AmbientCommandBackdrop: React.FC<{
+  pathname?: string;
+  reducedMotion?: boolean;
+}> = ({ pathname, reducedMotion = false }) => (
   <div
     aria-hidden="true"
     className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
@@ -542,6 +546,9 @@ export const AmbientCommandBackdrop: React.FC = () => (
         strokeWidth="1"
       />
     </svg>
+
+    {/* Dynamic Left (Technical Data) & Right (Energy & System) Side Environments */}
+    <SciFiSideEnvironments pathname={pathname} reducedMotion={reducedMotion} />
 
     {/* Subtle perimeter vignette so the central display console reads as focal anchor */}
     <div

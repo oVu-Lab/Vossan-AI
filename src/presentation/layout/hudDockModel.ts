@@ -140,3 +140,19 @@ export function resolveHudInfoDisplay<
     route: null,
   };
 }
+
+export function resolveActiveClusterLabel<
+  T extends { to: string; label: string; description?: string },
+>(clusters: HudDockGroupInput<T>[], pathname: string): string | null {
+  for (const cluster of clusters) {
+    if (cluster.items.some((item) => isHudRouteActive(pathname, item.to))) {
+      return cluster.label;
+    }
+  }
+  return null;
+}
+
+export function isDockSpaceActivationKey(key: string): boolean {
+  return key === ' ' || key === 'Spacebar';
+}
+
