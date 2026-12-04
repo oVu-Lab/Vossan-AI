@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Activity,
@@ -17,7 +17,6 @@ import {
   Info,
   LayoutDashboard,
   Mail,
-  Menu,
   MessageSquare,
   Moon,
   Palette,
@@ -44,12 +43,16 @@ import { useApp } from '../context/AppContext';
 import { usePremium } from '../context/PremiumContext';
 import { useOnlineStatus, usePWAInstall, usePwaUpdate } from '../hooks/usePlatformHooks';
 import { Button, Dialog } from '../design-system/primitives';
-import { useModalFocus } from '../design-system/modalFocus';
 import { AmbientCommandBackdrop, DualXpGauge } from '../design-system/hud';
+import {
+  HudCommandDock,
+  HudTelemetryReadout,
+  HudViewport,
+  useResolvedAppearance,
+} from './HudCommandDeck';
 import { OrbitalSignalSigil } from '../design-system/OrbitalSignalSigil';
 import { mapLevelToSigilTier, ORBITAL_SIGIL_SPECS } from '../design-system/orbitalSigilSpec';
 import {
-  MOTION_TRANSITIONS,
   PAGE_TRANSITION_VARIANTS,
   TOAST_VARIANTS,
   useReducedMotionSafe,
@@ -119,13 +122,6 @@ const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-const MOBILE_BOTTOM_TABS = [
-  { to: '/', label: 'Home', icon: LayoutDashboard },
-  { to: '/coach', label: 'Coach', icon: MessageSquare },
-  { to: '/habits', label: 'Habits', icon: Repeat },
-  { to: '/focus', label: 'Focus', icon: Timer },
-];
-
 export const MeridianMark: React.FC<{ className?: string }> = ({ className = 'w-6 h-6' }) => (
   <svg viewBox="0 0 36 36" fill="none" className={className} aria-hidden="true">
     <polygon
@@ -187,13 +183,9 @@ export const AppShell: React.FC = () => {
   const { updateState, applyUpdate, dismissUpdatePrompt } = usePwaUpdate();
   const { soundEnabled, toggleSound } = useSoundSettings();
   const reducedMotion = useReducedMotionSafe();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const mobileMenuRef = useRef<HTMLDivElement>(null);
-  const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);
-  useModalFocus(mobileMenuOpen, mobileMenuRef, () => {
-    setMobileMenuOpen(false);
-    mobileMenuTriggerRef.current?.focus();
-  });
+  const resolvedAppearance = useResolvedAppearance();
+  const [dockHeight, setDockHeight] = useState(84);
+  const handleDockHeight = useCallback((height: number) => setDockHeight(height), []);
   const [pendingAiDisclosure, setPendingAiDisclosure] = useState<{
     provider: ProviderIdentityInput;
     purpose: ThirdPartyDisclosurePurpose;
@@ -237,6 +229,8 @@ export const AppShell: React.FC = () => {
   };
 
   const isBreathingRoute = location.pathname.startsWith('/breathing');
+  const isInstallableNative = !isInstalled && offer.kind === 'native_prompt';
+  const isInstallableIOS = !isInstalled && isIOS;
 
   const routeLabel = (() => {
     for (const group of visibleNavGroups) {
@@ -249,361 +243,159 @@ export const AppShell: React.FC = () => {
   })();
 
   return (
-    <div className="relative min-h-[100dvh] flex bg-[var(--surface-canvas)] text-[var(--ink-primary)] overflow-x-hidden">
+    <div
+        className="relative h-[100dvh] overflow-hidden flex flex-col bg-[var(--surface-canvas)] text-[var(--ink-primary)]"
+        style={{ '--hud-dock-h': `${dockHeight}px` } as React.CSSProperties}
+      >
       {/* Ambient Technical Backdrop (suppressed on serene Breathing module) */}
       {!isBreathingRoute && <AmbientCommandBackdrop />}
 
-      {/* Desktop Persistent Command Sidebar */}
-      <aside
-        aria-label="Primary navigation"
-        className="relative z-20 hidden lg:flex lg:flex-col lg:w-[256px] lg:shrink-0 border-r border-[var(--border-subtle)] bg-[var(--surface-elevated)] backdrop-blur-md sticky top-0 h-screen"
+      {/* HUD Header — compact system identity, telemetry readout, operator controls */}
+      <header
+        aria-label="System header"
+        className="relative z-20 shrink-0 pt-safe h-[38px] pl-safe pr-safe flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)]/94 backdrop-blur-md"
       >
-        <div className="h-16 px-5 flex items-center justify-between border-b border-[var(--border-subtle)]">
-          <Link to="/" className="flex items-center gap-2.5 whitespace-nowrap shrink-0 group">
-            <MeridianMark className="w-7 h-7 transition-transform duration-200 group-hover:scale-105" />
-            <div className="leading-none">
-              <span className="font-display text-base font-bold tracking-[0.12em] uppercase text-[var(--ink-primary)] block">
+        <div className="flex min-w-0 items-center gap-2 pl-4 sm:pl-6 lg:pl-8 2xl:pl-10">
+          <Link to="/" className="flex items-center gap-2 whitespace-nowrap shrink-0 group" aria-label={`${APP_CONFIG.name} home`}>
+            <MeridianMark className="h-5 w-5 shrink-0 transition-transform duration-200 group-hover:scale-105" />
+            <span className="leading-none flex flex-col">
+              <span className="font-display text-[12px] font-bold tracking-[0.14em] uppercase text-[var(--ink-primary)]">
                 {APP_CONFIG.name}
               </span>
-              <span className="font-mono text-[9px] tracking-[0.18em] uppercase text-[var(--ink-muted)] mt-0.5 block">
-                AI Workspace
-              </span>
-            </div>
+            </span>
           </Link>
+
+          <span className="hidden md:block h-4 w-[1px] shrink-0 bg-[var(--border-strong)] opacity-45" aria-hidden="true" />
+
+          <span
+            className="hidden md:flex min-w-0 items-center gap-1.5 font-mono text-[10px] tracking-[0.14em] uppercase text-[var(--ink-muted)]"
+            aria-label="Active module"
+          >
+            <span className="truncate text-[var(--ink-secondary)]">{routeLabel}</span>
+          </span>
         </div>
 
-        <nav className="flex-1 overflow-y-auto overscroll-contain px-3 pt-3.5 pb-10 space-y-4 [mask-image:linear-gradient(to_bottom,black_calc(100%-28px),transparent)]">
-          {visibleNavGroups.map((group) => (
-            <div key={group.label}>
-              <p className="px-3 mb-1 text-[10px] font-mono tracking-[0.14em] uppercase text-[var(--ink-muted)]">
-                {group.label}
-              </p>
-              <ul className="space-y-0.5">
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <li key={item.to}>
-                      <NavLink
-                        to={item.to}
-                        end={item.to === '/'}
-                        className={({ isActive }) =>
-                          `relative flex items-center gap-2.5 px-3 py-1.5 chamfer-xs text-sm font-medium transition-colors whitespace-nowrap ${
-                            isActive
-                              ? 'bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
-                              : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
-                          }`
-                        }
-                      >
-                        {({ isActive }) => (
-                          <>
-                            {isActive && (
-                              <motion.span
-                                layoutId="sidebar-active-rail"
-                                transition={reducedMotion ? { duration: 0 } : MOTION_TRANSITIONS.fast}
-                                aria-hidden="true"
-                                className="absolute left-0 top-1 bottom-1 w-[2.5px] bg-[var(--accent-primary)]"
-                              />
-                            )}
-                            <Icon className="w-4 h-4 shrink-0" />
-                            <span className="truncate">{item.label}</span>
-                          </>
-                        )}
-                      </NavLink>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-        </nav>
+        <div className="flex shrink-0 items-center gap-1.5 pr-4 sm:pr-6 lg:pr-8 2xl:pr-10">
+          <HudTelemetryReadout
+            online={isOnline}
+            theme={resolvedAppearance}
+            soundEnabled={soundEnabled}
+          />
 
-        {/* Sidebar Footer: Operator Rank Clearance & Install App */}
-        <div className="p-3 border-t border-[var(--border-subtle)] space-y-2.5">
+          {(isInstallableNative || isInstallableIOS) && (
+            <div className="hidden lg:flex shrink-0 items-center gap-2">
+              {isInstallableNative && (
+                <Button variant="secondary" size="sm" className="min-h-[30px] !py-1" onClick={() => void promptInstall()}>
+                  <Download className="h-3.5 w-3.5" />
+                  Install App
+                </Button>
+              )}
+              {isInstallableIOS && (
+                <Button variant="secondary" size="sm" className="min-h-[30px] !py-1" onClick={openGuide}>
+                  <Download className="h-3.5 w-3.5" />
+                  Install on iOS
+                </Button>
+              )}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={toggleSound}
+            aria-pressed={soundEnabled}
+            aria-label={soundEnabled ? 'Mute interface sound effects' : 'Enable interface sound effects'}
+            className={`flex h-[30px] min-w-[30px] items-center justify-center gap-1.5 truncate px-2 font-mono text-[10px] tracking-[0.08em] uppercase transition-colors cursor-pointer chamfer-xs border ${
+              soundEnabled
+                ? 'border-[var(--accent-primary)]/60 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
+                : 'border-[var(--border-subtle)] bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:border-[var(--border-strong)]'
+            }`}
+          >
+            {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+            <span className="hidden xl:inline">{soundEnabled ? 'SFX ON' : 'SFX OFF'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={currentTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            className="flex h-[30px] min-w-[30px] items-center justify-center chamfer-xs border border-[var(--border-subtle)] text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+          >
+            {currentTheme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+          </button>
+
+          <Link
+            to="/coach"
+            className="hidden sm:inline-flex h-[30px] shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-[11px] font-semibold text-[var(--accent-ink)] transition-colors chamfer-sm bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)]"
+          >
+            <MessageSquare className="h-3.5 w-3.5" />
+            Ask Coach
+          </Link>
+        </div>
+      </header>
+
+      {/* Central Content Viewport — framed HUD display plate */}
+      <div
+        className="relative z-10 flex min-h-0 w-full flex-1 flex-col px-4 pt-1.5 sm:px-6 lg:px-8 lg:pt-2 2xl:px-10"
+        style={{ paddingBottom: `calc(${dockHeight}px + 8px)` }}
+      >
+        <HudViewport sectionLabel={routeLabel} reducedMotion={reducedMotion}>
+          <main className="flex-1 px-4 pb-6 pt-3 sm:px-6 sm:pb-8 sm:pt-4 lg:px-8 lg:pt-5">
+            <motion.div
+              key={location.pathname}
+              variants={reducedMotion ? undefined : PAGE_TRANSITION_VARIANTS}
+              initial={reducedMotion ? undefined : 'initial'}
+              animate={reducedMotion ? undefined : 'animate'}
+            >
+              <Outlet />
+            </motion.div>
+            <LegalFooter className="mt-8" />
+          </main>
+        </HudViewport>
+      </div>
+
+      {/* Bottom Section Navigation Dock — every module, one key */}
+      <HudCommandDock
+        clusters={visibleNavGroups}
+        pathname={location.pathname}
+        reducedMotion={reducedMotion}
+        onHeightChange={handleDockHeight}
+        operatorSlot={
           <Link
             to="/achievements"
             data-testid="sidebar-xp-card"
-            className="block hud-surface chamfer-sm p-2.5 hud-interactive transition-colors"
+            aria-label={`Operator rank clearance: ${levelInfo.title}, level ${levelInfo.level}`}
+            title={levelInfo.title}
+            className="flex items-center gap-2.5 min-w-0 hud-interactive chamfer-xs px-2 py-1.5 border border-[var(--border-subtle)] transition-colors"
           >
-            <div className="flex items-center justify-between gap-2 mb-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <OrbitalSignalSigil
-                  size={32}
-                  tier={liveSigil.tier}
-                  subTier={liveSigil.subTier}
-                  progressPercent={levelInfo.progressPercent}
-                  ascensionTriggerId={ascensionTriggerId}
-                  showPips={false}
-                />
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-[var(--ink-primary)] truncate">
-                    {levelInfo.title}
-                  </p>
-                  <p className="font-mono text-[10px] tabular-nums text-[var(--ink-muted)]">
-                    LV {levelInfo.level} · {xpSummary.displayedXp} XP
-                  </p>
-                  {xpSummary.pendingXp > 0 && (
-                    <p className="font-mono text-[10px] tabular-nums text-[var(--highlight-primary)] truncate">
-                      +{xpSummary.pendingXp} pending
-                      {xpSummary.hasProvisionalLevelPreview
-                        ? ` · LV ${xpSummary.provisionalLevel.level} preview`
-                        : ''}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-            <DualXpGauge
-              committedPercent={levelInfo.progressPercent}
-              pendingPercent={xpSummary.pendingBarPercent}
-              segments={14}
-              height={5}
-              label={`Level ${levelInfo.level} progress: ${xpSummary.committedXp} permanent XP, ${xpSummary.pendingXp} pending XP`}
+            <OrbitalSignalSigil
+              size={32}
+              tier={liveSigil.tier}
+              subTier={liveSigil.subTier}
+              progressPercent={levelInfo.progressPercent}
+              ascensionTriggerId={ascensionTriggerId}
+              showPips={false}
             />
-          </Link>
-
-          {!isInstalled && offer.kind === 'native_prompt' && (
-            <Button
-              variant="secondary"
-              size="sm"
-              className="w-full"
-              onClick={() => void promptInstall()}
-            >
-              <Download className="w-4 h-4" />
-              Install App
-            </Button>
-          )}
-          {!isInstalled && isIOS && (
-            <Button variant="secondary" size="sm" className="w-full" onClick={openGuide}>
-              <Download className="w-4 h-4" />
-              Install on iOS
-            </Button>
-          )}
-        </div>
-      </aside>
-
-      {/* Main Column */}
-      <div className="relative z-10 flex-1 flex flex-col min-w-0">
-        {/* Top Command Bar (Single-row, compact on mobile 56px, safe-area aware) */}
-        <header className="sticky top-0 z-20 pt-safe min-h-14 lg:min-h-16 px-4 lg:px-8 pl-safe pr-safe flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)] backdrop-blur-md">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Link to="/" className="lg:hidden flex items-center gap-2 whitespace-nowrap shrink-0">
-              <MeridianMark className="w-6 h-6" />
-              <span className="font-display text-sm font-bold tracking-[0.1em] uppercase">
-                {APP_CONFIG.shortName}
-              </span>
-            </Link>
-            <span className="hidden lg:inline font-mono text-xs tracking-[0.12em] uppercase text-[var(--ink-muted)] whitespace-nowrap">
-              {APP_CONFIG.name}
-            </span>
-            <span className="hidden lg:inline text-[var(--border-strong)]" aria-hidden="true">
-              /
-            </span>
-            <span className="hidden lg:inline font-display text-sm font-semibold tracking-tight text-[var(--ink-primary)] truncate">
-              {routeLabel}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={toggleSound}
-              aria-pressed={soundEnabled}
-              aria-label={soundEnabled ? 'Mute interface sound effects' : 'Enable interface sound effects'}
-              className={`min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] px-2.5 flex items-center justify-center gap-1.5 chamfer-xs border text-[11px] font-mono tracking-[0.08em] uppercase transition-colors cursor-pointer ${
-                soundEnabled
-                  ? 'border-[var(--accent-primary)]/60 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
-                  : 'border-[var(--border-subtle)] bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:border-[var(--border-strong)]'
-              }`}
-            >
-              {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-              <span className="hidden sm:inline">{soundEnabled ? 'SFX ON' : 'SFX OFF'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={currentTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] flex items-center justify-center chamfer-xs border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer"
-            >
-              {currentTheme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
-
-            <Link
-              to="/coach"
-              className="hidden sm:inline-flex items-center gap-2 px-3.5 py-2 chamfer-sm text-xs font-semibold bg-[var(--accent-primary)] text-[var(--accent-ink)] hover:bg-[var(--accent-hover)] transition-colors whitespace-nowrap shrink-0 min-h-[38px]"
-            >
-              <MessageSquare className="w-3.5 h-3.5" />
-              Ask Coach
-            </Link>
-          </div>
-        </header>
-
-        {/* Main Scrollable Content */}
-        <main className="flex-1 w-full max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-7 py-4 sm:py-5 pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-8">
-          <motion.div
-            key={location.pathname}
-            variants={reducedMotion ? undefined : PAGE_TRANSITION_VARIANTS}
-            initial={reducedMotion ? undefined : 'initial'}
-            animate={reducedMotion ? undefined : 'animate'}
-          >
-            <Outlet />
-          </motion.div>
-          <LegalFooter className="mt-10" />
-        </main>
-      </div>
-
-      {/* Mobile Fixed Bottom Navigation Bar (56px height + safe area) */}
-      <nav
-        aria-label="Mobile navigation"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[var(--border-subtle)] bg-[var(--surface-elevated)] backdrop-blur-md pb-safe pl-safe pr-safe"
-      >
-        <div className="grid grid-cols-5 h-14 items-center">
-          {MOBILE_BOTTOM_TABS.map((tab) => {
-            const Icon = tab.icon;
-            return (
-              <NavLink
-                key={tab.to}
-                to={tab.to}
-                end={tab.to === '/'}
-                className={({ isActive }) =>
-                  `relative flex flex-col items-center justify-center min-h-[44px] text-[10px] font-mono tracking-[0.04em] uppercase transition-colors ${
-                    isActive ? 'text-[var(--accent-primary)]' : 'text-[var(--ink-muted)]'
-                  }`
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    {isActive && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute top-0 inset-x-3 h-[2px] bg-[var(--accent-primary)]"
-                      />
-                    )}
-                    <Icon className="w-4 h-4 mb-1" />
-                    <span>{tab.label}</span>
-                  </>
-                )}
-              </NavLink>
-            );
-          })}
-          <button
-            type="button"
-            ref={mobileMenuTriggerRef}
-            onClick={() => setMobileMenuOpen(true)}
-            aria-label="Open all modules menu"
-            className="flex flex-col items-center justify-center min-h-[44px] text-[10px] font-mono tracking-[0.04em] uppercase text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
-          >
-            <Menu className="w-4 h-4 mb-1" />
-            <span>More</span>
-          </button>
-        </div>
-      </nav>
-
-      {/* Mobile Full Navigation Drawer */}
-      <AnimatePresence>
-        {mobileMenuOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={reducedMotion ? { duration: 0 } : MOTION_TRANSITIONS.fast}
-            className="lg:hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-[3px] flex justify-end"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setMobileMenuOpen(false);
-            }}
-          >
-            <motion.div
-              ref={mobileMenuRef}
-              role="dialog"
-              aria-modal="true"
-              aria-label="All Vossan modules"
-              tabIndex={-1}
-              initial={reducedMotion ? undefined : { x: '100%' }}
-              animate={reducedMotion ? undefined : { x: 0 }}
-              exit={reducedMotion ? undefined : { x: '100%' }}
-              transition={reducedMotion ? { duration: 0 } : MOTION_TRANSITIONS.panel}
-              className="w-full max-w-xs h-full bg-[var(--surface-elevated)] border-l border-[var(--border-strong)] flex flex-col pt-safe pb-safe"
-            >
-              <div className="h-14 px-4 flex items-center justify-between border-b border-[var(--border-subtle)]">
-                <span className="font-display font-semibold text-sm tracking-[0.1em] uppercase">
-                  All Modules
+            <span className="flex flex-col min-w-0 gap-1">
+              <span className="leading-tight">
+                <span className="block text-[11px] font-semibold text-[var(--ink-primary)] truncate max-w-[126px]">
+                  {levelInfo.title}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setMobileMenuOpen(false)}
-                  aria-label="Close navigation menu"
-                  className="min-h-[44px] min-w-[44px] flex items-center justify-center chamfer-xs text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-              <div className="flex-1 overflow-y-auto overscroll-contain p-3 space-y-5">
-                {visibleNavGroups.map((group) => (
-                  <div key={group.label}>
-                    <p className="px-3 mb-1.5 text-[10px] font-mono tracking-[0.14em] uppercase text-[var(--ink-muted)]">
-                      {group.label}
-                    </p>
-                    <ul className="space-y-0.5">
-                      {group.items.map((item) => {
-                        const Icon = item.icon;
-                        return (
-                          <li key={item.to}>
-                            <NavLink
-                              to={item.to}
-                              end={item.to === '/'}
-                              onClick={() => setMobileMenuOpen(false)}
-                              className={({ isActive }) =>
-                                `flex items-center gap-3 px-3 min-h-[44px] chamfer-xs text-sm font-medium ${
-                                  isActive
-                                    ? 'bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] border-l-2 border-[var(--accent-primary)]'
-                                    : 'text-[var(--ink-secondary)]'
-                                }`
-                              }
-                            >
-                              <Icon className="w-4 h-4 shrink-0" />
-                              <span>{item.label}</span>
-                            </NavLink>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                ))}
-                {!isInstalled && offer.kind === 'native_prompt' && (
-                  <div className="px-3 pt-2">
-                    <Button
-                      variant="primary"
-                      className="w-full"
-                      onClick={() => {
-                        setMobileMenuOpen(false);
-                        void promptInstall();
-                      }}
-                    >
-                      <Download className="w-4 h-4" />
-                      Install App
-                    </Button>
-                  </div>
-                )}
-                {!isInstalled && isIOS && (
-                  <div className="px-3 pt-2">
-                    <Button
-                      variant="secondary"
-                      className="w-full"
-                      onClick={() => {
-                        setMobileMenuOpen(false);
-                        openGuide();
-                      }}
-                    >
-                      <Download className="w-4 h-4" />
-                      Install on iOS
-                    </Button>
-                  </div>
-                )}
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+                <span className="block font-mono text-[9.5px] tabular-nums text-[var(--ink-muted)] whitespace-nowrap">
+                  LV {levelInfo.level} · {xpSummary.displayedXp} XP
+                  {xpSummary.pendingXp > 0 ? ` · +${xpSummary.pendingXp}` : ''}
+                </span>
+              </span>
+              <DualXpGauge
+                committedPercent={levelInfo.progressPercent}
+                pendingPercent={xpSummary.pendingBarPercent}
+                segments={9}
+                height={4}
+                label={`Level ${levelInfo.level} progress: ${xpSummary.committedXp} permanent XP, ${xpSummary.pendingXp} pending XP`}
+              />
+            </span>
+          </Link>
+        }
+      />
 
       {/* Service Worker Update Ready Banner (intentional user-applied update) */}
       {updateState.needRefresh && (
@@ -611,7 +403,8 @@ export const AppShell: React.FC = () => {
           role="status"
           aria-live="polite"
           data-testid="pwa-update-banner"
-          className="fixed bottom-[calc(4.25rem+env(safe-area-inset-bottom))] lg:bottom-4 left-4 right-4 sm:right-auto sm:max-w-md z-40 flex flex-wrap items-center justify-between gap-3 chamfer-sm border border-[var(--accent-primary)] bg-[var(--surface-elevated)] px-3.5 py-2.5 text-xs text-[var(--ink-primary)] shadow-[var(--shadow-elevated)]"
+          style={{ bottom: `calc(${dockHeight}px + 0.75rem)` }}
+          className="fixed left-4 right-4 sm:right-auto sm:max-w-md z-40 flex flex-wrap items-center justify-between gap-3 chamfer-sm border border-[var(--accent-primary)] bg-[var(--surface-elevated)] px-3.5 py-2.5 text-xs text-[var(--ink-primary)] shadow-[var(--shadow-elevated)]"
         >
           <div className="flex items-center gap-2 min-w-0">
             <RefreshCw className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
@@ -646,11 +439,10 @@ export const AppShell: React.FC = () => {
           role="status"
           aria-live="polite"
           data-testid="pwa-offline-banner"
-          className={`fixed left-4 right-4 sm:right-auto sm:max-w-md z-40 flex items-center gap-2 chamfer-sm border border-[var(--state-warning)] bg-[var(--surface-elevated)] px-3.5 py-2 text-xs font-medium text-[var(--ink-primary)] shadow-[var(--shadow-elevated)] ${
-            updateState.needRefresh
-              ? 'bottom-[calc(8.25rem+env(safe-area-inset-bottom))] lg:bottom-16'
-              : 'bottom-[calc(4.25rem+env(safe-area-inset-bottom))] lg:bottom-4'
-          }`}
+          style={{
+            bottom: `calc(${dockHeight}px + ${updateState.needRefresh ? '5.5rem' : '0.75rem'})`,
+          }}
+          className="fixed left-4 right-4 sm:right-auto sm:max-w-md z-40 flex items-center gap-2 chamfer-sm border border-[var(--state-warning)] bg-[var(--surface-elevated)] px-3.5 py-2 text-xs font-medium text-[var(--ink-primary)] shadow-[var(--shadow-elevated)]"
         >
           <WifiOff className="w-4 h-4 text-[var(--state-warning)] shrink-0" />
           <span>Offline mode: local workspace data works normally; cloud sync, billing, and AI require a connection.</span>
@@ -661,7 +453,8 @@ export const AppShell: React.FC = () => {
       <div
         aria-live={toasts.some((t) => t.tone === 'error') ? 'assertive' : 'polite'}
         role={toasts.some((t) => t.tone === 'error') ? 'alert' : 'status'}
-        className="fixed bottom-16 lg:bottom-5 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)] sm:w-auto pointer-events-none"
+        style={{ bottom: `calc(${dockHeight}px + 0.75rem)` }}
+        className="fixed right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)] sm:w-auto pointer-events-none"
       >
         <AnimatePresence initial={false}>
           {toasts.map((t) => {

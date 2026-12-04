@@ -719,7 +719,7 @@ export const AICoachPage: React.FC = () => {
         }
       />
 
-      <div className="grid lg:grid-cols-12 gap-4 lg:h-[calc(100dvh-13.5rem)] lg:min-h-[480px] lg:max-h-[680px]">
+      <div className="grid lg:grid-cols-12 gap-4 lg:h-[calc(100dvh-var(--hud-dock-h)-9.5rem)] lg:min-h-[480px] lg:max-h-[680px]">
         {/* Conversation Thread Rail */}
         <ChamferPanel as="aside" chamfer="md" className="lg:col-span-3 p-3.5 flex flex-col max-h-[260px] lg:max-h-full lg:h-full">
           <div className="flex items-center justify-between pb-3 mb-3 border-b border-[var(--border-subtle)]">

@@ -461,14 +461,37 @@ export const AmbientCommandBackdrop: React.FC = () => (
     aria-hidden="true"
     className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
   >
-    {/* Blueprint hairline grid */}
-    <div className="absolute inset-0 hud-blueprint-grid opacity-80 dark:opacity-100" />
+    {/* Two-tier blueprint grid: fine coordinates over a wider structural lattice */}
+    <div className="absolute inset-0 hud-bg-grid opacity-70 dark:opacity-100" />
+
+    {/* Coordinate rulers: fixed references that give the empty margins purpose */}
+    <div className="hud-bg-ruler-y absolute inset-y-0 left-[6px] w-[1px] opacity-20 dark:opacity-35" />
+    <div className="hud-bg-ruler-x absolute inset-x-0 top-[52px] h-[1px] opacity-15 dark:opacity-25" />
+
+    {/* Registration marks in the exposed margins outside the display plate */}
+    <div className="absolute left-4 top-[72px] hidden lg:block">
+      <span className="block h-px w-5 bg-[var(--accent-primary)] opacity-45" />
+      <span className="mt-1 block h-px w-3 bg-[var(--border-strong)] opacity-50" />
+    </div>
+    <div className="absolute right-4 top-[72px] hidden lg:block text-right">
+      <span className="ml-auto block h-px w-5 bg-[var(--accent-primary)] opacity-45" />
+      <span className="ml-auto mt-1 block h-px w-3 bg-[var(--border-strong)] opacity-50" />
+    </div>
+
     {/* Subtle top atmospheric cyan horizon wash in dark mode */}
     <div
       className="absolute inset-x-0 top-0 h-[360px] opacity-35 dark:opacity-100"
       style={{
         background:
           'radial-gradient(ellipse 68% 48% at 55% -8%, var(--accent-glow) 0%, transparent 72%)',
+      }}
+    />
+    {/* Low ambient pool behind the workspace, kept behind the plate */}
+    <div
+      className="absolute inset-x-[8%] bottom-[12%] top-[14%] opacity-40 dark:opacity-70"
+      style={{
+        background:
+          'radial-gradient(ellipse 52% 42% at 50% 50%, var(--accent-glow) 0%, transparent 76%)',
       }}
     />
     {/* Single 1px optical scanner sweep (compositor-only, auto-disabled on reduced motion) */}
