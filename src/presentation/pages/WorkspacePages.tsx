@@ -547,10 +547,11 @@ export const SettingsPage: React.FC = () => {
       />
 
       {/* Compact 2-Column Bento Settings Grid */}
+      {settingsSection !== 'consent' && (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
         {/* Left Column: Appearance, Audio, Palettes & AI Voice */}
+        {settingsSection === 'appearance' && (
         <div className="space-y-3">
-          {settingsSection === 'appearance' && (
             <>
           <ChamferPanel id="settings-appearance" chamfer="md" accentTop className="p-3.5 space-y-3 scroll-mt-2">
             <SectionHeader title="Appearance & Audio" subtitle="Themes, sound cues, and signal palettes" />
@@ -631,11 +632,11 @@ export const SettingsPage: React.FC = () => {
             </div>
           </ChamferPanel>
             </>
-          )}
         </div>
+        )}
 
-        {/* Right Column: Timezone, Local Reminders & App Updates */}
-        <div className={`space-y-3 ${settingsSection === 'reminders' ? 'lg:col-span-2' : ''}`}>
+        {/* Right Column: Timezone, Navigation, Local Reminders & App Updates */}
+        <div className={`space-y-3 ${settingsSection !== 'appearance' ? 'lg:col-span-2' : ''}`}>
           {settingsSection === 'appearance' && (
           <ChamferPanel id="settings-timezone" chamfer="md" className="p-3.5 scroll-mt-2">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -858,6 +859,7 @@ export const SettingsPage: React.FC = () => {
           )}
         </div>
       </div>
+      )}
 
       {settingsSection === 'consent' && <ConsentManagementSection />}
 
@@ -1018,7 +1020,7 @@ export const DataManagementPage: React.FC = () => {
           title="On-Device Storage Inventory"
           subtitle="Stored locally in IndexedDB"
         />
-        <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-1.5">
+        <div className="grid grid-cols-2 sm:grid-cols-5 xl:grid-cols-10 gap-1.5">
           {inventory.map((item) => (
             <div
               key={item.label}

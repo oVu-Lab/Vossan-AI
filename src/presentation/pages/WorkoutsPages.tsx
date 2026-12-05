@@ -201,7 +201,7 @@ export const WorkoutsDashboardPage: React.FC = () => {
         }
       />
 
-      <section className="grid grid-cols-3 gap-2.5">
+      <section className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <TelemetryMetric
           label="This Week"
           value={last7Count}
@@ -229,7 +229,7 @@ export const WorkoutsDashboardPage: React.FC = () => {
       <div className="grid gap-3 items-start">
         <section className="space-y-2">
           <SectionHeader title="Quick-Start Routines" subtitle="Guided set & rest timers" />
-          <div className="grid sm:grid-cols-2 gap-2.5">
+          <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
             {data.workoutTemplates.map((tpl) => (
               <ChamferPanel
                 key={tpl.id}

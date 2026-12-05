@@ -13,7 +13,7 @@ import type { FocusSession } from '../../domain/types';
 import { useApp } from '../context/AppContext';
 import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
 import { Button, Input, PageHeader, SegmentedTabs } from '../design-system/primitives';
-import { ChamferPanel } from '../design-system/hud';
+import { ChamferPanel, SegmentedGauge } from '../design-system/hud';
 import { playInterfaceSound } from '../design-system/sound';
 
 function useFocusAmbience() {
@@ -532,6 +532,17 @@ export const FocusPage: React.FC = () => {
     }
   }
 
+  const last7Series = getLastNDays(7, today).map((dateKey) => ({
+    date: dateKey,
+    minutes: data.focusSessions
+      .filter((f) => f.date === dateKey && f.completed && f.mode !== 'break')
+      .reduce((sum, f) => sum + f.durationMinutes, 0),
+  }));
+  const todayMinutes = last7Series.find((s) => s.date === today)?.minutes ?? 0;
+  const dailyGoalMinutes = Math.max(15, data.focusSettings.dailyGoalMinutes);
+  const dailyGoalPct = Math.min(100, Math.round((todayMinutes / dailyGoalMinutes) * 100));
+  const recentSessions = [...data.focusSessions].reverse().slice(0, 4);
+
   return (
     <div className="space-y-2.5">
       <PageHeader
@@ -546,15 +557,15 @@ export const FocusPage: React.FC = () => {
         }
       />
 
-      {/* Single-Viewport 3-Column Operating Deck */}
-      <div className="grid gap-3 items-start">
-        {/* Col 1: Main Chronometer Stage (5 cols) */}
+      {/* Balanced 12-Column Operating Deck */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        {/* Main Chronometer Stage (7 cols) */}
         <ChamferPanel
           chamfer="md"
           brackets
           accentTop
           accentColor={mode === 'break' ? 'var(--highlight-primary)' : 'var(--accent-primary)'}
-          className="mx-auto w-full max-w-2xl p-3 sm:p-3.5 flex flex-col items-center space-y-2.5"
+          className="lg:col-span-7 w-full p-3.5 sm:p-4 flex flex-col items-center space-y-3"
         >
           <SegmentedTabs
             active={mode}
@@ -588,7 +599,7 @@ export const FocusPage: React.FC = () => {
 
           {/* Hexagonal Bezel + Precision 60-Tick Chronometer Dial */}
           <div className="relative flex items-center justify-center" data-testid="focus-timer-dial">
-            <svg width="156" height="156" viewBox="0 0 280 280" aria-hidden="true">
+            <svg className="w-[172px] h-[172px] sm:w-[196px] sm:h-[196px]" viewBox="0 0 280 280" aria-hidden="true">
               <polygon
                 points={hexOuterPoints}
                 fill="none"
@@ -631,16 +642,16 @@ export const FocusPage: React.FC = () => {
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="font-display text-2xl sm:text-3xl font-bold tabular-nums tracking-tight text-[var(--ink-primary)]">
+              <span className="font-display text-3xl sm:text-4xl font-bold tabular-nums tracking-tight text-[var(--ink-primary)]">
                 {mm}:{ss}
               </span>
-              <span className="font-mono text-[9px] tracking-[0.12em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)] mt-0.5">
+              <span className="font-mono text-[9.5px] tracking-[0.14em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)] mt-0.5">
                 {running ? 'Active' : mode === 'break' ? 'Break' : 'Standby'}
               </span>
             </div>
           </div>
 
-          <div className="w-full">
+          <div className="w-full max-w-lg">
             <Input
               aria-label="Focus intention"
               placeholder="Single intention for this block (e.g., Draft section 2)"
@@ -684,6 +695,125 @@ export const FocusPage: React.FC = () => {
           </div>
         </ChamferPanel>
 
+        {/* Right Telemetry & Session Ledger (5 cols) */}
+        <div className="lg:col-span-5 space-y-3 min-w-0">
+          <ChamferPanel chamfer="md" accentTop accentColor="var(--signal-emerald)" className="p-3.5 space-y-3">
+            <div className="flex items-baseline justify-between gap-2">
+              <div className="min-w-0">
+                <p className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+                  Daily Focus Quota
+                </p>
+                <p className="font-display text-2xl font-bold tabular-nums text-[var(--ink-primary)] mt-0.5">
+                  {todayMinutes}
+                  <span className="ml-1 font-mono text-[10px] font-normal text-[var(--ink-muted)]">
+                    / {dailyGoalMinutes}m
+                  </span>
+                </p>
+              </div>
+              <span className="font-mono text-xs font-semibold tabular-nums text-[var(--signal-emerald)] shrink-0">
+                {dailyGoalPct}%
+              </span>
+            </div>
+
+            <SegmentedGauge
+              percent={dailyGoalPct}
+              segments={14}
+              height={6}
+              color="var(--signal-emerald)"
+              label={`Daily focus quota ${dailyGoalPct}%`}
+            />
+
+            <div className="grid grid-cols-3 gap-1.5 pt-1">
+              <div className="min-w-0 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2 py-1.5 text-center">
+                <p className="font-mono text-[8.5px] uppercase tracking-[0.06em] text-[var(--ink-muted)] truncate">
+                  Block
+                </p>
+                <p className="font-mono text-xs font-semibold tabular-nums text-[var(--ink-primary)]">
+                  {Math.round(totalSeconds / 60)}m
+                </p>
+              </div>
+              <div className="min-w-0 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2 py-1.5 text-center">
+                <p className="font-mono text-[8.5px] uppercase tracking-[0.06em] text-[var(--ink-muted)] truncate">
+                  Pulls
+                </p>
+                <p className="font-mono text-xs font-semibold tabular-nums text-[var(--ink-primary)]">
+                  {sessionDistractions}
+                </p>
+              </div>
+              <div className="min-w-0 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2 py-1.5 text-center">
+                <p className="font-mono text-[8.5px] uppercase tracking-[0.06em] text-[var(--ink-muted)] truncate">
+                  Blocked
+                </p>
+                <p className="font-mono text-xs font-semibold tabular-nums text-[var(--ink-primary)]">
+                  {data.focusSettings.distractingSites.length}
+                </p>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-[var(--border-subtle)] space-y-1">
+              <p className="font-mono text-[9px] uppercase tracking-[0.09em] text-[var(--ink-muted)]">
+                7-Day Focus Rhythm
+              </p>
+              <div className="flex h-12 items-end gap-1.5">
+                {last7Series.map((day) => {
+                  const barPct = Math.max(
+                    day.minutes > 0 ? 16 : 5,
+                    Math.min(100, Math.round((day.minutes / Math.max(30, dailyGoalMinutes)) * 100)),
+                  );
+                  return (
+                    <div key={day.date} className="flex h-full min-w-0 flex-1 flex-col justify-end gap-0.5">
+                      <div className="flex h-8 items-end border border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
+                        <div
+                          className="w-full bg-[var(--accent-primary)]"
+                          style={{ height: `${barPct}%` }}
+                          title={`${day.date}: ${day.minutes}m`}
+                        />
+                      </div>
+                      <span className="text-center font-mono text-[8px] text-[var(--ink-muted)]">
+                        {day.date.slice(8)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </ChamferPanel>
+
+          <ChamferPanel chamfer="md" className="p-3.5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
+                Recent Sessions
+              </h2>
+              <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+                {data.focusSessions.length} total
+              </span>
+            </div>
+            {recentSessions.length === 0 ? (
+              <p className="text-xs text-[var(--ink-muted)] leading-snug">
+                Start a chronometer block and log it to build your attention ledger.
+              </p>
+            ) : (
+              <ul className="space-y-1.5">
+                {recentSessions.map((session) => (
+                  <li
+                    key={session.id}
+                    className="flex items-center justify-between gap-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-1.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-medium text-[var(--ink-primary)]">{session.intention}</p>
+                      <p className="font-mono text-[9px] uppercase tracking-[0.06em] text-[var(--ink-muted)]">
+                        {session.date} · {session.mode}
+                      </p>
+                    </div>
+                    <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                      {session.durationMinutes}m
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </ChamferPanel>
+        </div>
       </div>
     </div>
   );

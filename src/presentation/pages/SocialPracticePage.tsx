@@ -435,7 +435,7 @@ export const SocialPracticePage: React.FC = () => {
                   </Button>
                 </div>
 
-                <div className="space-y-2 max-h-[240px] overflow-y-auto overscroll-contain pr-1">
+                <div className="space-y-2 max-h-[260px] sm:max-h-[360px] overflow-y-auto overscroll-contain pr-1">
                   {activeSession.messages.map((m, i) => (
                     <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                       <div

@@ -528,7 +528,7 @@ export const GoalDetailPage: React.FC = () => {
                         <Button
                           size="sm"
                           type="submit"
-                          className="!min-h-[26px] !px-2 !text-[10px]"
+                          className="w-full !min-h-[26px] !px-2 !text-[10px]"
                           disabled={!reflectionText.trim() || savingReflection}
                         >
                           {savingReflection ? 'Saving...' : 'Add Note'}
@@ -576,7 +576,7 @@ export const GoalDetailPage: React.FC = () => {
             ],
           }
         : null,
-    [data, id],
+    [data, id, reflectionText, savingReflection],
   );
   useRegisterContextualUtility(goalDetailUtilityConfig);
 

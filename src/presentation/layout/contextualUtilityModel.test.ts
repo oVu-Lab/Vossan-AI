@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   computeLeftWingWidthPx,
+  computeUtilityPanelWidthPx,
   countUtilityItems,
   hasRenderableUtilityContent,
   isRouteSuppressedForLeftUtility,
@@ -122,6 +123,12 @@ describe('contextualUtilityModel', () => {
     assert.equal(computeLeftWingWidthPx(1366), 95);
     assert.equal(computeLeftWingWidthPx(1536), 138);
     assert.equal(computeLeftWingWidthPx(1920), 200);
+  });
+
+  it('returns readable docked and overlay panel widths without crushing embedded sections', () => {
+    assert.equal(computeUtilityPanelWidthPx(1280), 264);
+    assert.equal(computeUtilityPanelWidthPx(1536), 236);
+    assert.equal(computeUtilityPanelWidthPx(1920), 252);
   });
 
   it('selects enabled icon-bearing quick items for the collapsed slim rail', () => {

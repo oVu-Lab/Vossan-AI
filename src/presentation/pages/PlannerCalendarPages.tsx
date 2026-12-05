@@ -202,7 +202,7 @@ export const DailyPlannerPage: React.FC = () => {
                         onChange={(e) => setReflWin(e.target.value)}
                         className="!text-[10.5px]"
                       />
-                      <div className="flex items-center gap-1">
+                      <div className="flex flex-col gap-1.5">
                         <Select
                           aria-label="Energy level"
                           value={String(reflEnergy)}
@@ -218,10 +218,10 @@ export const DailyPlannerPage: React.FC = () => {
                         <Button
                           size="sm"
                           type="submit"
-                          className="!min-h-[26px] !px-2 !text-[10px] shrink-0"
+                          className="w-full !min-h-[26px] !px-2 !text-[10px]"
                           disabled={!reflContent.trim() || savingReflection}
                         >
-                          {savingReflection ? 'Saving...' : 'Save'}
+                          {savingReflection ? 'Saving...' : 'Save Reflection'}
                         </Button>
                       </div>
                     </form>
@@ -974,12 +974,12 @@ export const CalendarPage: React.FC = () => {
                         ].map(([label, value]) => (
                           <div
                             key={label}
-                            className="border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-1.5 py-1"
+                            className="min-w-0 overflow-hidden border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-1 py-1 text-center"
                           >
-                            <p className="font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+                            <p className="truncate font-mono text-[8px] uppercase tracking-[0.05em] text-[var(--ink-muted)]">
                               {label}
                             </p>
-                            <p className="font-mono text-[11px] font-semibold tabular-nums text-[var(--ink-primary)]">
+                            <p className="truncate font-mono text-[11px] font-semibold tabular-nums text-[var(--ink-primary)]">
                               {value}
                             </p>
                           </div>

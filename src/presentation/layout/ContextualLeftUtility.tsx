@@ -185,7 +185,7 @@ const UtilityPanelBody: React.FC<UtilityPanelBodyProps> = ({
   const chipHeightClass = compactTouch ? 'min-h-[34px] px-2.5 py-1' : 'min-h-[24px] px-2 py-0.5';
 
   return (
-    <div className="space-y-2.5 overflow-y-auto overscroll-contain pr-0.5 max-h-[calc(100dvh-var(--hud-dock-h,78px)-132px)]">
+    <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain pr-0.5">
       {config.summary && config.summary.length > 0 && (
         <div
           className={`grid gap-1.5 ${config.summary.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}
@@ -194,7 +194,7 @@ const UtilityPanelBody: React.FC<UtilityPanelBodyProps> = ({
           {config.summary.map((stat) => (
             <div
               key={stat.label}
-              className="px-2 py-1 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/65"
+              className="min-w-0 px-2 py-1 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/75"
             >
               <p className="font-mono text-[8.5px] uppercase tracking-[0.1em] text-[var(--ink-muted)] truncate">
                 {stat.label}
@@ -325,13 +325,13 @@ interface ContextualLeftUtilityProps {
 }
 
 /**
- * Far-left floating contextual utility overlay for desktop viewports (>= 1024px).
- * - On wide desktop (>= 1536px), renders as a translucent chamfered utility panel
- *   cleanly tucked inside the far-left animated background wing (zero overlap with
- *   the central HudViewport plate) with a collapse toggle.
- * - On standard desktop (1024px–1535px), renders as a 32px far-left chamfered icon
- *   rail with one-click overlay expansion (Escape / click-outside dismiss).
- * - Remains completely hidden when the active route has nothing useful to display.
+ * Contextual left utility layer for desktop viewports (>= 1024px).
+ * - On wide desktop (>= 1536px), docks cleanly in flex flow beside HudViewport
+ *   (zero overlap at any width) with a collapse-to-rail toggle.
+ * - On standard desktop (1024px–1535px), docks as a slim 38px chamfered icon
+ *   rail in flex flow, expanding into an opaque scrim-backed command drawer on
+ *   demand (Escape / click-outside dismiss, zero text bleed-through).
+ * - Renders nothing when the active route has no contextual utility content.
  */
 export const ContextualLeftUtility: React.FC<ContextualLeftUtilityProps> = ({
   dockHeight,
@@ -377,189 +377,208 @@ export const ContextualLeftUtility: React.FC<ContextualLeftUtilityProps> = ({
     }
   }, [viewportWidth]);
 
-  if (mode === 'mobile_menu') return null;
+  if (mode === 'mobile_menu' || !visible || !config) return null;
 
-  const showExpandedPanel = mode === 'desktop_panel' || mode === 'desktop_overlay';
+  const panelWidth = computeUtilityPanelWidthPx(viewportWidth);
   const isOverlayMode = mode === 'desktop_overlay';
+  const isDockedPanel = mode === 'desktop_panel';
 
-  return (
-    <AnimatePresence mode="wait">
-      {visible && config && (
-        <React.Fragment key={`left-utility-${config.id}`}>
-          {isOverlayMode && (
-            <div
-              aria-hidden="true"
-              onClick={() => setCompactExpanded(false)}
-              className="fixed inset-0 z-20 bg-transparent"
-            />
+  const renderExpandedCard = (overlay: boolean) => (
+    <div
+      className={`pointer-events-auto relative ${
+        overlay ? 'hud-left-utility-overlay' : 'hud-left-utility-surface'
+      } chamfer-sm p-2.5 flex flex-col gap-2 max-h-full min-h-0 overflow-hidden`}
+    >
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 left-0 right-3 h-[1.5px] bg-[var(--accent-primary)] opacity-85"
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute left-0 top-2.5 bottom-2.5 w-[2px] bg-[var(--accent-primary)]/50"
+      />
+
+      <div className="flex shrink-0 items-start justify-between gap-1.5 pb-1.5 border-b border-[var(--border-subtle)]">
+        <div className="min-w-0">
+          <p className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] truncate leading-tight">
+            {config.title}
+          </p>
+          {config.subtitle && (
+            <p className="text-[10px] text-[var(--ink-muted)] truncate mt-0.5 leading-tight">
+              {config.subtitle}
+            </p>
           )}
+        </div>
+        <button
+          type="button"
+          onClick={handleToggleExpand}
+          aria-label={overlay ? 'Close contextual tools' : 'Collapse contextual tools'}
+          title={overlay ? 'Close' : 'Collapse to rail'}
+          className="shrink-0 flex items-center justify-center w-5 h-5 chamfer-xs text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
+        >
+          {overlay ? (
+            <X className="w-3 h-3" aria-hidden="true" />
+          ) : (
+            <ChevronLeft className="w-3 h-3" aria-hidden="true" />
+          )}
+        </button>
+      </div>
 
-          <motion.aside
-            aria-label={`${config.title} contextual tools`}
-            data-testid="contextual-left-utility"
-            data-mode={mode}
-            initial={reducedMotion ? false : { opacity: 0, x: -10 }}
-            animate={reducedMotion ? { opacity: 1 } : { opacity: 1, x: 0 }}
-            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, x: -10 }}
-            transition={{ duration: reducedMotion ? 0.01 : 0.16, ease: [0.2, 0.8, 0.2, 1] }}
-            style={{
-              top: '44px',
-              bottom: `calc(${dockHeight}px + 12px)`,
-              width: showExpandedPanel
-                ? isOverlayMode
-                  ? `${computeUtilityPanelWidthPx(viewportWidth)}px`
-                  : `${computeUtilityPanelWidthPx(viewportWidth)}px`
-                : '32px',
+      <UtilityPanelBody
+        config={config}
+        reducedMotion={reducedMotion}
+        onItemInvoked={overlay ? () => setCompactExpanded(false) : undefined}
+      />
+    </div>
+  );
+
+  const renderSlimRail = () => (
+    <div className="pointer-events-auto relative hud-left-utility-surface chamfer-xs py-1.5 px-1 flex flex-col items-center gap-1">
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 left-0 right-1.5 h-[1.5px] bg-[var(--accent-primary)] opacity-80"
+      />
+      <button
+        type="button"
+        onClick={handleToggleExpand}
+        aria-label={`Expand ${config.title} tools`}
+        aria-expanded={false}
+        title={`Expand ${config.title}`}
+        className="flex items-center justify-center w-6 h-6 chamfer-xs text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:bg-[var(--accent-soft)] cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
+      >
+        <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+      </button>
+
+      {quickRailItems.length > 0 && (
+        <span aria-hidden="true" className="w-4 h-[1px] bg-[var(--border-subtle)] my-0.5" />
+      )}
+
+      {quickRailItems.map((item) => {
+        if (item.kind === 'link') {
+          return (
+            <Link
+              key={item.id}
+              to={item.to}
+              onClick={() => playInterfaceSound('toggle')}
+              aria-label={item.label}
+              title={item.label}
+              className={`flex items-center justify-center w-6 h-6 chamfer-xs transition-colors focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)] ${
+                item.active ? 'hud-left-utility-item-active' : 'hud-left-utility-item'
+              }`}
+            >
+              {renderUtilityIcon(item.icon, 'w-3.5 h-3.5')}
+            </Link>
+          );
+        }
+
+        if (item.kind === 'anchor') {
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                playInterfaceSound('toggle');
+                scrollToSectionAnchor(item.targetId, reducedMotion);
+              }}
+              aria-label={item.label}
+              title={item.label}
+              className="flex items-center justify-center w-6 h-6 chamfer-xs cursor-pointer hud-left-utility-item focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
+            >
+              {renderUtilityIcon(item.icon, 'w-3.5 h-3.5')}
+            </button>
+          );
+        }
+
+        const isPrimary = item.emphasis === 'primary';
+        return (
+          <button
+            key={item.id}
+            type="button"
+            disabled={item.disabled}
+            onClick={() => {
+              if (item.disabled) return;
+              playInterfaceSound('toggle');
+              item.onSelect();
             }}
-            className={`hidden lg:flex fixed left-1.5 2xl:left-2 flex-col justify-center pointer-events-none ${
-              isOverlayMode ? 'z-30' : 'z-20'
+            aria-label={item.label}
+            title={item.label}
+            className={`flex items-center justify-center w-6 h-6 chamfer-xs cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)] ${
+              isPrimary
+                ? 'bg-[var(--accent-primary)] text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]'
+                : item.active
+                  ? 'hud-left-utility-item-active'
+                  : 'hud-left-utility-item'
             }`}
           >
-            {showExpandedPanel ? (
-              <div className="pointer-events-auto relative hud-left-utility-surface chamfer-sm p-2.5 flex flex-col gap-2">
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-0 left-0 right-3 h-[1.5px] bg-[var(--accent-primary)] opacity-80"
-                />
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-0 top-2.5 bottom-2.5 w-[2px] bg-[var(--accent-primary)]/45"
-                />
+            {renderUtilityIcon(item.icon, 'w-3.5 h-3.5')}
+          </button>
+        );
+      })}
+    </div>
+  );
 
-                <div className="flex items-start justify-between gap-1.5 pb-1.5 border-b border-[var(--border-subtle)]">
-                  <div className="min-w-0">
-                    <p className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] truncate leading-tight">
-                      {config.title}
-                    </p>
-                    {config.subtitle && (
-                      <p className="text-[10px] text-[var(--ink-muted)] truncate mt-0.5 leading-tight">
-                        {config.subtitle}
-                      </p>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleToggleExpand}
-                    aria-label={isOverlayMode ? 'Close contextual tools' : 'Collapse contextual tools'}
-                    title={isOverlayMode ? 'Close' : 'Collapse to rail'}
-                    className="shrink-0 flex items-center justify-center w-5 h-5 chamfer-xs text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
-                  >
-                    {isOverlayMode ? (
-                      <X className="w-3 h-3" aria-hidden="true" />
-                    ) : (
-                      <ChevronLeft className="w-3 h-3" aria-hidden="true" />
-                    )}
-                  </button>
-                </div>
+  return (
+    <>
+      {/* In-flow docked slot: wide desktop panel or slim rail (zero overlap with HudViewport) */}
+      <aside
+        aria-label={`${config.title} contextual tools`}
+        data-testid={isOverlayMode ? 'contextual-left-utility-slot' : 'contextual-left-utility'}
+        data-mode={mode}
+        style={{ width: isDockedPanel ? `${panelWidth}px` : '36px' }}
+        className="hidden lg:flex shrink-0 flex-col justify-center self-stretch min-h-0"
+      >
+        {isDockedPanel ? renderExpandedCard(false) : !isOverlayMode ? renderSlimRail() : null}
+      </aside>
 
-                <UtilityPanelBody
-                  config={config}
-                  reducedMotion={reducedMotion}
-                  onItemInvoked={isOverlayMode ? () => setCompactExpanded(false) : undefined}
-                />
-              </div>
-            ) : (
-              <div className="pointer-events-auto relative hud-left-utility-surface chamfer-xs py-1.5 px-1 flex flex-col items-center gap-1">
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-0 left-0 right-1.5 h-[1.5px] bg-[var(--accent-primary)] opacity-80"
-                />
-                <button
-                  type="button"
-                  onClick={handleToggleExpand}
-                  aria-label={`Expand ${config.title} tools`}
-                  aria-expanded={false}
-                  title={`Expand ${config.title}`}
-                  className="flex items-center justify-center w-6 h-6 chamfer-xs text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:bg-[var(--accent-soft)] cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
-                >
-                  <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-
-                {quickRailItems.length > 0 && (
-                  <span aria-hidden="true" className="w-4 h-[1px] bg-[var(--border-subtle)] my-0.5" />
-                )}
-
-                {quickRailItems.map((item) => {
-                  if (item.kind === 'link') {
-                    return (
-                      <Link
-                        key={item.id}
-                        to={item.to}
-                        onClick={() => playInterfaceSound('toggle')}
-                        aria-label={item.label}
-                        title={item.label}
-                        className={`flex items-center justify-center w-6 h-6 chamfer-xs transition-colors focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)] ${
-                          item.active ? 'hud-left-utility-item-active' : 'hud-left-utility-item'
-                        }`}
-                      >
-                        {renderUtilityIcon(item.icon, 'w-3.5 h-3.5')}
-                      </Link>
-                    );
-                  }
-
-                  if (item.kind === 'anchor') {
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => {
-                          playInterfaceSound('toggle');
-                          scrollToSectionAnchor(item.targetId, reducedMotion);
-                        }}
-                        aria-label={item.label}
-                        title={item.label}
-                        className="flex items-center justify-center w-6 h-6 chamfer-xs cursor-pointer hud-left-utility-item focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
-                      >
-                        {renderUtilityIcon(item.icon, 'w-3.5 h-3.5')}
-                      </button>
-                    );
-                  }
-
-                  const isPrimary = item.emphasis === 'primary';
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      disabled={item.disabled}
-                      onClick={() => {
-                        if (item.disabled) return;
-                        playInterfaceSound('toggle');
-                        item.onSelect();
-                      }}
-                      aria-label={item.label}
-                      title={item.label}
-                      className={`flex items-center justify-center w-6 h-6 chamfer-xs cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)] ${
-                        isPrimary
-                          ? 'bg-[var(--accent-primary)] text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]'
-                          : item.active
-                            ? 'hud-left-utility-item-active'
-                            : 'hud-left-utility-item'
-                      }`}
-                    >
-                      {renderUtilityIcon(item.icon, 'w-3.5 h-3.5')}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </motion.aside>
-        </React.Fragment>
-      )}
-    </AnimatePresence>
+      {/* On-demand opaque command drawer for standard desktop (1024px–1535px) */}
+      <AnimatePresence>
+        {isOverlayMode && (
+          <React.Fragment key={`left-utility-overlay-${config.id}`}>
+            <motion.div
+              aria-hidden="true"
+              initial={reducedMotion ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: reducedMotion ? 0.01 : 0.14 }}
+              onClick={() => setCompactExpanded(false)}
+              className="hidden lg:block fixed inset-0 z-30 bg-black/48"
+            />
+            <motion.aside
+              aria-label={`${config.title} contextual tools`}
+              data-testid="contextual-left-utility"
+              data-mode={mode}
+              initial={reducedMotion ? false : { opacity: 0, x: -12 }}
+              animate={reducedMotion ? { opacity: 1 } : { opacity: 1, x: 0 }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, x: -12 }}
+              transition={{ duration: reducedMotion ? 0.01 : 0.16, ease: [0.2, 0.8, 0.2, 1] }}
+              style={{
+                top: '38px',
+                bottom: `calc(${dockHeight}px + 10px)`,
+                width: `${panelWidth}px`,
+              }}
+              className="hidden lg:flex fixed left-2.5 z-40 flex-col justify-center pointer-events-none"
+            >
+              {renderExpandedCard(true)}
+            </motion.aside>
+          </React.Fragment>
+        )}
+      </AnimatePresence>
+    </>
   );
 };
 
 interface ContextualUtilityHeaderTriggerProps {
   reducedMotion: boolean;
+  showOnDesktop?: boolean;
 }
 
 /**
- * Compact header button + chamfered contextual menu for mobile & tablet (< 1024px).
- * Integrates cleanly into the existing 30px top operating strip and renders nothing
- * when the current page has no contextual utility items.
+ * Compact header button + chamfered contextual menu for mobile & tablet (< 1024px),
+ * or all viewports when Legacy Navigation replaces the HUD contextual rail.
  */
 export const ContextualUtilityHeaderTrigger: React.FC<ContextualUtilityHeaderTriggerProps> = ({
   reducedMotion,
+  showOnDesktop = false,
 }) => {
   const { config, mobileMenuOpen, setMobileMenuOpen } = useContextualUtility();
   const location = useLocation();
@@ -594,7 +613,7 @@ export const ContextualUtilityHeaderTrigger: React.FC<ContextualUtilityHeaderTri
   if (!visible || !config) return null;
 
   return (
-    <div ref={containerRef} className="relative lg:hidden">
+    <div ref={containerRef} className={showOnDesktop ? 'relative' : 'relative lg:hidden'}>
       <button
         type="button"
         onClick={() => {
@@ -626,7 +645,7 @@ export const ContextualUtilityHeaderTrigger: React.FC<ContextualUtilityHeaderTri
             exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
             transition={{ duration: reducedMotion ? 0.01 : 0.14 }}
             style={{ position: 'fixed', zIndex: 40, maxHeight: 'calc(100dvh - 46px)' }}
-            className="left-2 right-2 sm:left-auto sm:right-3 top-[34px] sm:w-[272px] flex flex-col hud-surface chamfer-sm p-3 shadow-[var(--shadow-elevated)] border border-[var(--accent-primary)]/45"
+            className="left-2 right-2 sm:left-auto sm:right-3 top-[34px] sm:w-[280px] flex flex-col hud-left-utility-overlay chamfer-sm p-3"
           >
             <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-[var(--border-subtle)]">
               <div className="min-w-0">

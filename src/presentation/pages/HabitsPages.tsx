@@ -361,7 +361,7 @@ export const HabitsPage: React.FC = () => {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 items-start gap-2.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 items-start gap-2.5">
           {filteredHabits.map((habit) => {
             const stats = calculateHabitStats(habit, data.habitLogs, today);
             const pct = Math.min(100, Math.round((stats.todayValue / Math.max(0.01, habit.targetValue)) * 100));

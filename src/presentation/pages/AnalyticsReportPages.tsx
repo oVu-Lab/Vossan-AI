@@ -100,8 +100,8 @@ export const AnalyticsPage: React.FC = () => {
                       title: 'Custom Range',
                       defaultOpen: true,
                       content: (
-                        <div className="grid grid-cols-2 gap-1.5">
-                          <label className="space-y-0.5">
+                        <div className="grid grid-cols-1 gap-1.5">
+                          <label className="block space-y-0.5 min-w-0">
                             <span className="font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
                               Start
                             </span>
@@ -110,10 +110,10 @@ export const AnalyticsPage: React.FC = () => {
                               value={customStart}
                               max={today}
                               onChange={(e) => setCustomStart(e.target.value)}
-                              className="w-full chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-1.5 py-1 font-mono text-[9.5px] text-[var(--ink-primary)]"
+                              className="w-full min-w-0 chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-1.5 py-1 font-mono text-[10px] text-[var(--ink-primary)]"
                             />
                           </label>
-                          <label className="space-y-0.5">
+                          <label className="block space-y-0.5 min-w-0">
                             <span className="font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
                               End
                             </span>
@@ -122,7 +122,7 @@ export const AnalyticsPage: React.FC = () => {
                               value={customEnd}
                               max={today}
                               onChange={(e) => setCustomEnd(e.target.value)}
-                              className="w-full chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-1.5 py-1 font-mono text-[9.5px] text-[var(--ink-primary)]"
+                              className="w-full min-w-0 chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-1.5 py-1 font-mono text-[10px] text-[var(--ink-primary)]"
                             />
                           </label>
                         </div>

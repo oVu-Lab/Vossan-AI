@@ -825,7 +825,7 @@ export const AICoachPage: React.FC = () => {
     : 0;
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2.5">
+    <div className="flex min-h-0 flex-col gap-2.5 lg:h-[calc(100dvh-var(--hud-dock-h,78px)-132px)] lg:min-h-[460px]">
       <PageHeader
         kicker="Personal Context Engine"
         title="AI Personal Coach"
@@ -838,7 +838,7 @@ export const AICoachPage: React.FC = () => {
         }
       />
 
-      <div className="grid min-h-0 lg:flex-1 lg:grid-cols-12 gap-2.5 lg:min-h-[380px]">
+      <div className="grid min-h-0 lg:flex-1 lg:grid-cols-12 gap-2.5">
         {/* Conversation Thread Rail */}
         <ChamferPanel as="aside" chamfer="md" className="lg:col-span-3 p-2.5 flex flex-col max-h-[180px] lg:max-h-full lg:h-full">
           <div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--border-subtle)]">
