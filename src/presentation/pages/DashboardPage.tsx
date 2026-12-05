@@ -171,14 +171,6 @@ export const DashboardPage: React.FC = () => {
                 accent: habitsLeftCount > 0 ? ('cyan' as const) : ('emerald' as const),
               },
             ],
-            sections: [
-              {
-                id: 'dash-affirmation',
-                title: 'Daily Affirmation',
-                defaultOpen: true,
-                content: <DailyAffirmationCard compact />,
-              },
-            ],
             groups: [
               {
                 id: 'quick-launch',
@@ -376,6 +368,9 @@ export const DashboardPage: React.FC = () => {
           </Button>
         </ChamferPanel>
       )}
+
+      {/* Daily Affirmation Strip (promoted from left utility bar) */}
+      <DailyAffirmationCard />
 
       {/* ================================================================== */}
       {/* PRIMARY 12-COL OPERATING ROW: Next Action + Priorities + Telemetry */}

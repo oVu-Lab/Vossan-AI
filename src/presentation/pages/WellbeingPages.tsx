@@ -81,41 +81,6 @@ export const WellnessPage: React.FC = () => {
             id: 'wellness',
             title: 'Wellness Console',
             subtitle: `${data.wellnessEntries.length} check-ins`,
-            sections: [
-              {
-                id: 'wellness-history',
-                title: 'Recent Check-Ins',
-                defaultOpen: true,
-                content: (
-                  <div className="space-y-1">
-                    {data.wellnessEntries.length === 0 ? (
-                      <p className="text-[10px] text-[var(--ink-muted)]">
-                        Save a checklist to start your local posture history.
-                      </p>
-                    ) : (
-                      data.wellnessEntries.slice(0, 5).map((entry) => (
-                        <div key={entry.id} className="flex items-start justify-between gap-1.5">
-                          <div className="min-w-0">
-                            <p className="font-mono text-[9px] text-[var(--ink-primary)]">{entry.date}</p>
-                            <p className="line-clamp-2 text-[9px] leading-snug text-[var(--ink-muted)]">
-                              {entry.observations[0]}
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteEntry(entry)}
-                            aria-label={`Delete wellness entry ${entry.date}`}
-                            className="shrink-0 p-0.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </button>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                ),
-              },
-            ],
             groups: [
               {
                 id: 'wellness-related',
@@ -267,45 +232,87 @@ export const WellnessPage: React.FC = () => {
           </form>
         </ChamferPanel>
 
-        <ChamferPanel chamfer="md" className="lg:col-span-6 p-3.5 space-y-2.5">
-          <SectionHeader
-            title="Optional Local Alignment Mirror"
-            subtitle="Local posture mirror with horizon guide"
-          />
-          {!caps.cameraAvailable ? (
-            <p className="text-xs text-[var(--ink-muted)]">
-              Camera hardware is unavailable in this browser. Use the manual checklist on the left.
-            </p>
-          ) : !cameraActive ? (
-            <div className="space-y-2.5">
-              <p className="text-xs text-[var(--ink-secondary)] leading-snug">
-                Camera is only requested when activated. Video stays strictly on-device and is never uploaded.
+        <div className="lg:col-span-6 space-y-3 min-w-0">
+          <ChamferPanel chamfer="md" className="p-3.5 space-y-2.5">
+            <SectionHeader
+              title="Optional Local Alignment Mirror"
+              subtitle="Local posture mirror with horizon guide"
+            />
+            {!caps.cameraAvailable ? (
+              <p className="text-xs text-[var(--ink-muted)]">
+                Camera hardware is unavailable in this browser. Use the manual checklist on the left.
               </p>
-              <Button size="sm" variant="secondary" onClick={handleRequestCamera}>
-                <Camera className="w-3.5 h-3.5" />
-                Enable Local Camera Mirror
-              </Button>
-              {cameraError && <ErrorState message={cameraError} />}
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <div className="relative overflow-hidden bg-black aspect-video max-h-52 image-frame-inset">
-                <video ref={videoRef} muted playsInline className="w-full h-full object-cover scale-x-[-1]" />
-                <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                  <div className="w-full border-t border-dashed border-white/55" />
-                  <div className="h-full border-l border-dashed border-white/35 absolute" />
+            ) : !cameraActive ? (
+              <div className="space-y-2.5">
+                <p className="text-xs text-[var(--ink-secondary)] leading-snug">
+                  Camera is only requested when activated. Video stays strictly on-device and is never uploaded.
+                </p>
+                <Button size="sm" variant="secondary" onClick={handleRequestCamera}>
+                  <Camera className="w-3.5 h-3.5" />
+                  Enable Local Camera Mirror
+                </Button>
+                {cameraError && <ErrorState message={cameraError} />}
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <div className="relative overflow-hidden bg-black aspect-video max-h-52 image-frame-inset">
+                  <video ref={videoRef} muted playsInline className="w-full h-full object-cover scale-x-[-1]" />
+                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                    <div className="w-full border-t border-dashed border-white/55" />
+                    <div className="h-full border-l border-dashed border-white/35 absolute" />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
+                  <span>Align shoulders gently with the horizontal guide.</span>
+                  <Button size="sm" variant="secondary" onClick={stopCamera}>
+                    Stop Camera
+                  </Button>
                 </div>
               </div>
-              <div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
-                <span>Align shoulders gently with the horizontal guide.</span>
-                <Button size="sm" variant="secondary" onClick={stopCamera}>
-                  Stop Camera
-                </Button>
-              </div>
-            </div>
-          )}
+            )}
+          </ChamferPanel>
 
-        </ChamferPanel>
+          <ChamferPanel chamfer="md" className="p-3.5 space-y-2.5">
+            <SectionHeader
+              title="Recent Check-Ins"
+              subtitle={`${data.wellnessEntries.length} saved locally`}
+            />
+            {data.wellnessEntries.length === 0 ? (
+              <p className="text-xs text-[var(--ink-muted)] leading-snug">
+                Complete and save the ergonomic checklist on the left to build your local workspace posture history.
+              </p>
+            ) : (
+              <ul className="space-y-1.5 max-h-[240px] overflow-y-auto overscroll-contain">
+                {data.wellnessEntries.slice(0, 6).map((entry) => (
+                  <li
+                    key={entry.id}
+                    className="flex items-start justify-between gap-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-2"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="font-mono text-[10px] text-[var(--ink-primary)]">
+                        {entry.date} · {entry.method === 'camera-snapshot' ? 'mirror check' : 'manual'}
+                      </p>
+                      <p className="text-xs text-[var(--ink-secondary)] leading-snug">
+                        {entry.observations[0]}
+                      </p>
+                      {entry.notes && (
+                        <p className="text-[11px] italic text-[var(--ink-muted)] truncate">Note: {entry.notes}</p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteEntry(entry)}
+                      aria-label={`Delete wellness entry ${entry.date}`}
+                      className="shrink-0 p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </ChamferPanel>
+        </div>
       </div>
 
       <PermissionExplainerDialog

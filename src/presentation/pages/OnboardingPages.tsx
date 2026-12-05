@@ -1359,25 +1359,6 @@ export const AISetupPage: React.FC = () => {
       id: 'ai-setup',
       title: 'Workspace',
       subtitle: 'AI Provider',
-      sections: [
-        {
-          id: 'ai-setup-privacy',
-          title: 'Privacy & Credentials',
-          defaultOpen: true,
-          content: (
-            <div className="space-y-1.5 text-[10px] leading-snug text-[var(--ink-secondary)]">
-              <p>
-                Free local-first API keys are stored in this browser and sent directly to your chosen provider — never
-                uploaded to Vossan AI servers or included in JSON exports.
-              </p>
-              <p className="text-[var(--ink-muted)]">
-                Browser storage is accessible to this browser environment and is not a hardware enclave or server-side
-                vault. Routing and quota balancing are automatic for Gemini.
-              </p>
-            </div>
-          ),
-        },
-      ],
       groups: [
         {
           id: 'ai-setup-workspace',
@@ -1397,15 +1378,15 @@ export const AISetupPage: React.FC = () => {
   useRegisterContextualUtility(aiSetupUtilityConfig);
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       <PageHeader
         kicker="AI Configuration"
         title="AI Setup"
         subtitle="Connect Google Gemini or a custom HTTPS provider directly from your browser."
       />
 
-      <div className="grid gap-3 items-start">
-        <ChamferPanel chamfer="lg" accentTop className="p-2.5 sm:p-3 space-y-2.5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        <ChamferPanel chamfer="lg" accentTop className="lg:col-span-8 p-3 sm:p-3.5 space-y-2.5 min-w-0">
           <SectionHeader
             title="AI Provider"
             subtitle="Choose Google Gemini (recommended) or an OpenAI-compatible HTTPS endpoint."
@@ -1413,6 +1394,47 @@ export const AISetupPage: React.FC = () => {
           <AIProviderConnectPanel mode="settings" />
         </ChamferPanel>
 
+        <div className="lg:col-span-4 space-y-3 min-w-0">
+          <ChamferPanel chamfer="md" accentTop className="p-3.5 space-y-2.5">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+              <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
+                Privacy &amp; Credentials
+              </h2>
+            </div>
+            <div className="space-y-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
+              <p>
+                Free local-first API keys are stored in this browser and sent directly to your chosen provider — never
+                uploaded to Vossan AI servers or included in JSON exports.
+              </p>
+              <p className="text-[11px] text-[var(--ink-muted)]">
+                Browser storage is accessible to this browser environment and is not a hardware enclave or server-side
+                vault. Routing and quota balancing are automatic for Gemini.
+              </p>
+            </div>
+          </ChamferPanel>
+
+          <ChamferPanel chamfer="md" className="p-3.5 space-y-2">
+            <SectionHeader title="Related Controls" subtitle="Workspace settings & data" />
+            <div className="flex flex-col gap-1.5">
+              {[
+                { label: 'AI Personal Coach', to: '/coach' },
+                { label: 'Workspace Settings', to: '/settings' },
+                { label: 'Privacy Controls', to: '/privacy' },
+                { label: 'Local Data Backup', to: '/data' },
+              ].map((link) => (
+                <Link
+                  key={link.to}
+                  to={link.to}
+                  className="flex items-center justify-between chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-1.5 text-xs text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
+                >
+                  <span>{link.label}</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+                </Link>
+              ))}
+            </div>
+          </ChamferPanel>
+        </div>
       </div>
     </div>
   );

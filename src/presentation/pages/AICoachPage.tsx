@@ -244,88 +244,6 @@ export const AICoachPage: React.FC = () => {
                 accent: 'emerald' as const,
               },
             ],
-            sections: [
-              {
-                id: 'coach-context',
-                title: 'Active Context',
-                defaultOpen: true,
-                content: activeContextSummary ? (
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between font-mono text-[9px] tabular-nums text-[var(--ink-muted)]">
-                      <span>Token budget</span>
-                      <span className="text-[var(--ink-primary)]">
-                        {activeContextSummary.estimatedTokens}/{activeContextSummary.tokenBudget}
-                      </span>
-                    </div>
-                    <div className="h-1.5 w-full bg-[var(--surface-subtle)]">
-                      <div
-                        className="h-full bg-[var(--accent-primary)]"
-                        style={{
-                          width: `${Math.min(
-                            100,
-                            Math.round(
-                              (activeContextSummary.estimatedTokens /
-                                Math.max(1, activeContextSummary.tokenBudget)) *
-                                100,
-                            ),
-                          )}%`,
-                        }}
-                      />
-                    </div>
-                    {activeContextSummary.selectedCategories.length > 0 && (
-                      <p className="text-[9.5px] leading-snug text-[var(--ink-secondary)]">
-                        Included:{' '}
-                        {activeContextSummary.selectedCategories
-                          .map((c) => CATEGORY_LABELS[c] ?? c)
-                          .join(' · ')}
-                      </p>
-                    )}
-                    {activeContextSummary.omittedCategories.length > 0 && (
-                      <p className="text-[9.5px] leading-snug text-[var(--ink-muted)]">
-                        Privacy-scoped:{' '}
-                        {activeContextSummary.omittedCategories
-                          .map((c) => CATEGORY_LABELS[c] ?? c)
-                          .join(' · ')}
-                      </p>
-                    )}
-                  </div>
-                ) : (
-                  <p className="text-[10px] text-[var(--ink-muted)]">
-                    Context is assembled locally when you send a message.
-                  </p>
-                ),
-              },
-              {
-                id: 'coach-threads',
-                title: 'Threads',
-                defaultOpen: true,
-                content: (
-                  <div className="space-y-1">
-                    {data.conversations.length === 0 ? (
-                      <p className="text-[10px] text-[var(--ink-muted)]">No saved threads yet.</p>
-                    ) : (
-                      data.conversations.slice(0, 8).map((conv) => (
-                        <button
-                          key={conv.id}
-                          type="button"
-                          onClick={() => {
-                            setActiveConvId(conv.id);
-                            setErrorState(null);
-                          }}
-                          className={`flex w-full items-center gap-1.5 px-1.5 py-1 text-left text-[10px] chamfer-xs border transition-colors cursor-pointer ${
-                            conv.id === activeConvId
-                              ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--ink-primary)]'
-                              : 'border-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)]'
-                          }`}
-                        >
-                          <span className="truncate">{conv.title}</span>
-                        </button>
-                      ))
-                    )}
-                  </div>
-                ),
-              },
-            ],
             groups: [
               {
                 id: 'coach-settings',
@@ -339,7 +257,7 @@ export const AICoachPage: React.FC = () => {
             ],
           }
         : null,
-    [data, activeConvId, activeContextSummary],
+    [data, activeConvId],
   );
   useRegisterContextualUtility(coachUtilityConfig);
 

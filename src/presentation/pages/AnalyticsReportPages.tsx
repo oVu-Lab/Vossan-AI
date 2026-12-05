@@ -92,45 +92,6 @@ export const AnalyticsPage: React.FC = () => {
             id: 'analytics',
             title: 'Analytics',
             subtitle: `${overview.daysCount}d window`,
-            sections: [
-              ...(preset === 'custom'
-                ? [
-                    {
-                      id: 'analytics-custom-range',
-                      title: 'Custom Range',
-                      defaultOpen: true,
-                      content: (
-                        <div className="grid grid-cols-1 gap-1.5">
-                          <label className="block space-y-0.5 min-w-0">
-                            <span className="font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                              Start
-                            </span>
-                            <input
-                              type="date"
-                              value={customStart}
-                              max={today}
-                              onChange={(e) => setCustomStart(e.target.value)}
-                              className="w-full min-w-0 chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-1.5 py-1 font-mono text-[10px] text-[var(--ink-primary)]"
-                            />
-                          </label>
-                          <label className="block space-y-0.5 min-w-0">
-                            <span className="font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                              End
-                            </span>
-                            <input
-                              type="date"
-                              value={customEnd}
-                              max={today}
-                              onChange={(e) => setCustomEnd(e.target.value)}
-                              className="w-full min-w-0 chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-1.5 py-1 font-mono text-[10px] text-[var(--ink-primary)]"
-                            />
-                          </label>
-                        </div>
-                      ),
-                    },
-                  ]
-                : []),
-            ],
             groups: [
               {
                 id: 'analytics-range',
@@ -182,7 +143,7 @@ export const AnalyticsPage: React.FC = () => {
             ],
           }
         : null,
-    [data, overview, preset, customStart, customEnd, today],
+    [data, overview, preset],
   );
   useRegisterContextualUtility(analyticsUtilityConfig);
 
@@ -212,6 +173,17 @@ export const AnalyticsPage: React.FC = () => {
         subtitle={`${overview.startDate} to ${overview.endDate} (${overview.daysCount} days)`}
         actions={
           <div className="flex items-center gap-2 flex-wrap">
+            <SegmentedTabs<RangePreset>
+              ariaLabel="Analytics time range"
+              active={preset}
+              onChange={setPreset}
+              items={[
+                { id: '7d', label: '7D' },
+                { id: '30d', label: '30D' },
+                { id: '90d', label: '90D' },
+                { id: 'custom', label: 'Custom' },
+              ]}
+            />
             <Link to="/reports/weekly">
               <Button variant="secondary" size="sm">
                 <FileText className="w-3.5 h-3.5" />
@@ -221,6 +193,34 @@ export const AnalyticsPage: React.FC = () => {
           </div>
         }
       />
+
+      {preset === 'custom' && (
+        <ChamferPanel chamfer="sm" className="p-2.5 flex flex-wrap items-center gap-3">
+          <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+            Custom Window
+          </span>
+          <label className="inline-flex items-center gap-1.5 text-xs text-[var(--ink-secondary)]">
+            <span className="font-mono text-[10px] uppercase">Start</span>
+            <input
+              type="date"
+              value={customStart}
+              max={today}
+              onChange={(e) => setCustomStart(e.target.value)}
+              className="chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2 py-1 font-mono text-xs text-[var(--ink-primary)]"
+            />
+          </label>
+          <label className="inline-flex items-center gap-1.5 text-xs text-[var(--ink-secondary)]">
+            <span className="font-mono text-[10px] uppercase">End</span>
+            <input
+              type="date"
+              value={customEnd}
+              max={today}
+              onChange={(e) => setCustomEnd(e.target.value)}
+              className="chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2 py-1 font-mono text-xs text-[var(--ink-primary)]"
+            />
+          </label>
+        </ChamferPanel>
+      )}
 
       {/* Telemetry KPI Strip */}
       <section aria-label="Key metrics" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
