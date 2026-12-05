@@ -165,13 +165,13 @@ export const AnalyticsPage: React.FC = () => {
     overview.reflectionsCount > 0;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-5">
       <PageHeader
         kicker="Measured Progress"
         title="Progress Analytics"
         subtitle={`${overview.startDate} to ${overview.endDate} (${overview.daysCount} days)`}
         actions={
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2.5 flex-wrap">
             <SegmentedTabs<RangePreset>
               ariaLabel="Analytics time range"
               active={preset}
@@ -194,35 +194,35 @@ export const AnalyticsPage: React.FC = () => {
       />
 
       {preset === 'custom' && (
-        <ChamferPanel chamfer="sm" className="p-2.5 flex flex-wrap items-center gap-3">
+        <ChamferPanel chamfer="sm" variant="quiet" className="p-3.5 flex flex-wrap items-center gap-4">
           <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
             Custom Window
           </span>
-          <label className="inline-flex items-center gap-1.5 text-xs text-[var(--ink-secondary)]">
+          <label className="inline-flex items-center gap-2 text-xs text-[var(--ink-secondary)]">
             <span className="font-mono text-[10px] uppercase">Start</span>
             <input
               type="date"
               value={customStart}
               max={today}
               onChange={(e) => setCustomStart(e.target.value)}
-              className="chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2 py-1 font-mono text-xs text-[var(--ink-primary)]"
+              className="chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-panel)] px-2.5 py-1.5 font-mono text-xs text-[var(--ink-primary)]"
             />
           </label>
-          <label className="inline-flex items-center gap-1.5 text-xs text-[var(--ink-secondary)]">
+          <label className="inline-flex items-center gap-2 text-xs text-[var(--ink-secondary)]">
             <span className="font-mono text-[10px] uppercase">End</span>
             <input
               type="date"
               value={customEnd}
               max={today}
               onChange={(e) => setCustomEnd(e.target.value)}
-              className="chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2 py-1 font-mono text-xs text-[var(--ink-primary)]"
+              className="chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-panel)] px-2.5 py-1.5 font-mono text-xs text-[var(--ink-primary)]"
             />
           </label>
         </ChamferPanel>
       )}
 
       {/* Telemetry KPI Strip */}
-      <section aria-label="Key metrics" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+      <section aria-label="Key metrics" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <TelemetryMetric
           label="Habit Rate"
           value={`${overview.avgHabitConsistency}%`}
@@ -262,21 +262,21 @@ export const AnalyticsPage: React.FC = () => {
       </section>
 
       {!hasAnyActivity && (
-        <ChamferPanel chamfer="sm" accentTop className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="flex items-start gap-2.5 min-w-0">
+        <ChamferPanel chamfer="sm" variant="quiet" className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
             <Calendar className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
             <div className="min-w-0">
-              <p className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
-                Telemetry armed · No activity recorded in this window yet
+              <p className="font-display text-sm font-semibold text-[var(--ink-primary)]">
+                Baselines ready · No activity recorded in this window yet
               </p>
-              <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
+              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed mt-0.5">
                 Charts below display live baselines and will populate automatically as you complete habits, tasks, focus blocks, or workouts.
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
             <Link to="/habits">
-              <Button size="sm">Log Today&apos;s Habits</Button>
+              <Button variant="secondary" size="sm">Log Today&apos;s Habits</Button>
             </Link>
             <Link to="/focus">
               <Button variant="secondary" size="sm">
@@ -293,181 +293,178 @@ export const AnalyticsPage: React.FC = () => {
       )}
 
       {/* Primary Charts Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-stretch">
-        <ChamferPanel chamfer="md" accentTop className="p-3.5 flex flex-col">
-              <SectionHeader
-                title="Daily Habit Consistency"
-                subtitle="% of scheduled habits completed"
-              />
-              <div className="h-[160px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={overview.dailySeries} margin={{ top: 6, right: 10, left: -18, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="meridianHabitFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="var(--accent-primary)" stopOpacity={0.32} />
-                        <stop offset="95%" stopColor="var(--accent-primary)" stopOpacity={0.02} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
-                    <XAxis
-                      dataKey="label"
-                      tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
-                      tickLine={false}
-                      axisLine={false}
-                      minTickGap={24}
-                    />
-                    <YAxis
-                      domain={[0, 100]}
-                      tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
-                      tickLine={false}
-                      axisLine={false}
-                      tickFormatter={(v) => `${v}%`}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: 'var(--surface-elevated)',
-                        borderColor: 'var(--accent-primary)',
-                        borderRadius: '0px',
-                        fontSize: '12px',
-                        fontFamily: 'var(--font-mono)',
-                        color: 'var(--ink-primary)',
-                      }}
-                      formatter={(value: unknown) => [`${String(value)}%`, 'Consistency']}
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="habitRate"
-                      stroke="var(--accent-primary)"
-                      strokeWidth={2.2}
-                      fill="url(#meridianHabitFill)"
-                      activeDot={{ r: 5, fill: 'var(--accent-primary)' }}
-                      animationDuration={300}
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </ChamferPanel>
-
-            <ChamferPanel chamfer="md" accentTop accentColor="var(--highlight-primary)" className="p-3">
-              <SectionHeader
-                title="Focus & Movement Minutes"
-                subtitle="Deep-work paired with daily movement"
-              />
-              <div className="h-[160px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={overview.dailySeries} margin={{ top: 6, right: 10, left: -18, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
-                    <XAxis
-                      dataKey="label"
-                      tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
-                      tickLine={false}
-                      axisLine={false}
-                      minTickGap={24}
-                    />
-                    <YAxis
-                      tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
-                      tickLine={false}
-                      axisLine={false}
-                      tickFormatter={(v) => `${v}m`}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: 'var(--surface-elevated)',
-                        borderColor: 'var(--accent-primary)',
-                        borderRadius: '0px',
-                        fontSize: '12px',
-                        fontFamily: 'var(--font-mono)',
-                        color: 'var(--ink-primary)',
-                      }}
-                    />
-                    <Bar
-                      dataKey="focusMinutes"
-                      name="Focus (min)"
-                      fill="var(--accent-primary)"
-                      radius={[0, 0, 0, 0]}
-                      animationDuration={300}
-                    />
-                    <Bar
-                      dataKey="workoutMinutes"
-                      name="Movement (min)"
-                      fill="var(--highlight-primary)"
-                      radius={[0, 0, 0, 0]}
-                      animationDuration={300}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </ChamferPanel>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+        <ChamferPanel chamfer="md" variant="hero" accentTop className="p-5 flex flex-col">
+          <SectionHeader
+            title="Daily Habit Consistency"
+            subtitle="% of scheduled habits completed"
+          />
+          <div className="h-[210px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={overview.dailySeries} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="meridianHabitFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="var(--accent-primary)" stopOpacity={0.32} />
+                    <stop offset="95%" stopColor="var(--accent-primary)" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
+                <XAxis
+                  dataKey="label"
+                  tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
+                  tickLine={false}
+                  axisLine={false}
+                  minTickGap={24}
+                />
+                <YAxis
+                  domain={[0, 100]}
+                  tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
+                  tickLine={false}
+                  axisLine={false}
+                  tickFormatter={(v) => `${v}%`}
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: 'var(--surface-elevated)',
+                    borderColor: 'var(--accent-primary)',
+                    borderRadius: '0px',
+                    fontSize: '12px',
+                    fontFamily: 'var(--font-mono)',
+                    color: 'var(--ink-primary)',
+                  }}
+                  formatter={(value: unknown) => [`${String(value)}%`, 'Consistency']}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="habitRate"
+                  stroke="var(--accent-primary)"
+                  strokeWidth={2.2}
+                  fill="url(#meridianHabitFill)"
+                  activeDot={{ r: 5, fill: 'var(--accent-primary)' }}
+                  animationDuration={300}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
           </div>
+        </ChamferPanel>
 
-          {/* Category Breakdown + Goal Progress Ring */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-stretch">
-            <ChamferPanel chamfer="md" className="lg:col-span-2 p-3.5 flex flex-col justify-between gap-2">
-              <SectionHeader title="Habit Completions by Category" subtitle="Momentum distribution across life pillars" />
-              {overview.categoryBreakdown.length === 0 ? (
-                <div className="grid sm:grid-cols-2 gap-2.5 flex-1">
-                  {[
-                    { name: 'Focus & Deep Work', hint: 'Tracked via Focus timer sessions' },
-                    { name: 'Daily Habits', hint: 'Tracked via Habit check-ins' },
-                    { name: 'Movement & Health', hint: 'Tracked via Workouts & Mobility' },
-                    { name: 'Planning & Clarity', hint: 'Tracked via Daily Planner & Reflections' },
-                  ].map((pillar) => (
-                    <div
-                      key={pillar.name}
-                      className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-2.5 space-y-1.5"
-                    >
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium text-[var(--ink-primary)]">{pillar.name}</span>
-                        <span className="font-mono text-[10px] text-[var(--ink-muted)]">0 logged</span>
-                      </div>
-                      <SegmentedGauge percent={0} segments={14} height={5} label={`${pillar.name} baseline`} />
-                      <p className="text-[10.5px] text-[var(--ink-muted)]">{pillar.hint}</p>
+        <ChamferPanel chamfer="md" accentTop accentColor="var(--highlight-primary)" className="p-5 flex flex-col">
+          <SectionHeader
+            title="Focus & Movement Minutes"
+            subtitle="Deep-work paired with daily movement"
+          />
+          <div className="h-[210px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={overview.dailySeries} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
+                <XAxis
+                  dataKey="label"
+                  tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
+                  tickLine={false}
+                  axisLine={false}
+                  minTickGap={24}
+                />
+                <YAxis
+                  tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
+                  tickLine={false}
+                  axisLine={false}
+                  tickFormatter={(v) => `${v}m`}
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: 'var(--surface-elevated)',
+                    borderColor: 'var(--accent-primary)',
+                    borderRadius: '0px',
+                    fontSize: '12px',
+                    fontFamily: 'var(--font-mono)',
+                    color: 'var(--ink-primary)',
+                  }}
+                />
+                <Bar
+                  dataKey="focusMinutes"
+                  name="Focus (min)"
+                  fill="var(--accent-primary)"
+                  radius={[0, 0, 0, 0]}
+                  animationDuration={300}
+                />
+                <Bar
+                  dataKey="workoutMinutes"
+                  name="Movement (min)"
+                  fill="var(--highlight-primary)"
+                  radius={[0, 0, 0, 0]}
+                  animationDuration={300}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </ChamferPanel>
+      </div>
+
+      {/* Category Breakdown + Goal Progress Ring */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
+        <ChamferPanel chamfer="md" variant="quiet" className="lg:col-span-2 p-5 flex flex-col justify-between gap-3">
+          <SectionHeader title="Habit Completions by Category" subtitle="Momentum distribution across life pillars" />
+          {overview.categoryBreakdown.length === 0 ? (
+            <div className="grid sm:grid-cols-2 gap-x-6 gap-y-4 flex-1">
+              {[
+                { name: 'Focus & Deep Work', hint: 'Tracked via Focus timer sessions' },
+                { name: 'Daily Habits', hint: 'Tracked via Habit check-ins' },
+                { name: 'Movement & Health', hint: 'Tracked via Workouts & Mobility' },
+                { name: 'Planning & Clarity', hint: 'Tracked via Daily Planner & Reflections' },
+              ].map((pillar) => (
+                <div key={pillar.name} className="space-y-1.5 py-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-[var(--ink-primary)]">{pillar.name}</span>
+                    <span className="font-mono text-[10.5px] text-[var(--ink-muted)]">0 logged</span>
+                  </div>
+                  <SegmentedGauge percent={0} segments={14} height={5} label={`${pillar.name} baseline`} />
+                  <p className="text-[11px] text-[var(--ink-muted)]">{pillar.hint}</p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="grid sm:grid-cols-2 gap-x-6 gap-y-3.5">
+              {overview.categoryBreakdown.map((item) => {
+                const widthPct = Math.round((item.completed / maxCategoryCount) * 100);
+                return (
+                  <div key={item.category} className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-[var(--ink-primary)] truncate">{item.category}</span>
+                      <span className="font-mono text-[11px] tabular-nums text-[var(--ink-secondary)] shrink-0">
+                        {item.completed}
+                      </span>
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="grid sm:grid-cols-2 gap-x-4 gap-y-2">
-                  {overview.categoryBreakdown.map((item) => {
-                    const widthPct = Math.round((item.completed / maxCategoryCount) * 100);
-                    return (
-                      <div key={item.category} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-medium text-[var(--ink-primary)] truncate">{item.category}</span>
-                          <span className="font-mono text-[11px] tabular-nums text-[var(--ink-secondary)] shrink-0">
-                            {item.completed}
-                          </span>
-                        </div>
-                        <SegmentedGauge
-                          percent={widthPct}
-                          segments={16}
-                          height={6}
-                          label={`${item.category} share`}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </ChamferPanel>
+                    <SegmentedGauge
+                      percent={widthPct}
+                      segments={16}
+                      height={6}
+                      label={`${item.category} share`}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </ChamferPanel>
 
-            <ChamferPanel chamfer="md" brackets className="p-3.5 flex flex-col justify-between gap-2.5">
-              <SectionHeader title="Horizon Momentum" subtitle="Active goal completion" />
-              <div className="flex items-center gap-3">
-                <ProgressRing percent={overview.avgGoalProgress} size={64} strokeWidth={5} />
-                <div className="space-y-0.5 min-w-0">
-                  <p className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
-                    {overview.activeGoalsCount} active {overview.activeGoalsCount === 1 ? 'goal' : 'goals'}
-                  </p>
-                  <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
-                    Computed from real milestones and linked tasks.
-                  </p>
-                </div>
-              </div>
-              <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between text-[11px]">
-                <span className="text-[var(--ink-muted)]">Written synthesis</span>
-                <Link
-                  to="/reports/weekly"
-                  className="inline-flex items-center gap-1 font-mono uppercase tracking-[0.06em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+        <ChamferPanel chamfer="md" variant="quiet" className="p-5 flex flex-col justify-between gap-4">
+          <SectionHeader title="Horizon Momentum" subtitle="Active goal completion" />
+          <div className="flex items-center gap-4">
+            <ProgressRing percent={overview.avgGoalProgress} size={72} strokeWidth={5} />
+            <div className="space-y-1 min-w-0">
+              <p className="font-display text-sm font-semibold text-[var(--ink-primary)]">
+                {overview.activeGoalsCount} active {overview.activeGoalsCount === 1 ? 'goal' : 'goals'}
+              </p>
+              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                Computed from real milestones and linked tasks.
+              </p>
+            </div>
+          </div>
+          <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs">
+            <span className="text-[var(--ink-muted)]">Written synthesis</span>
+            <Link
+              to="/reports/weekly"
+              className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
                 >
                   Weekly Report
                   <ArrowRight className="w-3 h-3" />

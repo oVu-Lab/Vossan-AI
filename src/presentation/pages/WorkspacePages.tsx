@@ -150,17 +150,17 @@ export const ProfilePage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-5">
       <PageHeader
         kicker="Personal Identity"
         title="Your Profile"
         subtitle="Stored locally on your device. Manage identity, focus pillars, badges, and optional sync."
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
-        {/* Identity Summary Card with Compact 64px Crest */}
-        <ChamferPanel chamfer="md" brackets accentTop className={`lg:col-span-4 sigil-tier-${liveSigil.tier} p-3.5 flex flex-col justify-between gap-2.5`}>
-          <div className="flex items-center gap-3">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        {/* Identity Summary Card with 64px Crest */}
+        <ChamferPanel chamfer="md" variant="hero" accentTop className={`lg:col-span-4 sigil-tier-${liveSigil.tier} p-5 flex flex-col justify-between gap-4`}>
+          <div className="flex items-center gap-3.5">
             <OrbitalSignalSigil
               size={64}
               tier={liveSigil.tier}
@@ -169,24 +169,24 @@ export const ProfilePage: React.FC = () => {
               ascensionTriggerId={ascensionTriggerId}
             />
             <div className="min-w-0 flex-1">
-              <h2 className="font-display text-base font-bold tracking-tight text-[var(--ink-primary)] truncate">
+              <h2 className="font-display text-lg font-bold tracking-tight text-[var(--ink-primary)] truncate">
                 {data.profile.displayName}
               </h2>
-              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--sigil-primary)] truncate">
+              <p className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[var(--sigil-primary)] truncate">
                 Lvl {String(levelInfo.level).padStart(2, '0')} · {levelInfo.title} · {liveSpec.code}
               </p>
               {equippedBadge && (
-                <p className="text-[11px] font-medium text-[var(--highlight-primary)] mt-0.5 inline-flex items-center gap-1 truncate">
-                  <Award className="w-3 h-3 shrink-0" />
+                <p className="text-xs font-medium text-[var(--highlight-primary)] mt-1 inline-flex items-center gap-1 truncate">
+                  <Award className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">{equippedBadge.title}</span>
                 </p>
               )}
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="font-mono uppercase tracking-[0.1em] text-[var(--ink-muted)]">Experience</span>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">Experience</span>
               <span className="font-mono tabular-nums text-[var(--ink-primary)]">
                 {xpSummary.displayedXp} XP
                 {xpSummary.pendingXp > 0 && (
@@ -203,27 +203,27 @@ export const ProfilePage: React.FC = () => {
               pendingColor="var(--highlight-primary)"
               label={`Profile XP progression: ${xpSummary.committedXp} permanent, ${xpSummary.pendingXp} pending`}
             />
-            <p className="text-[11px] text-[var(--ink-muted)] tabular-nums">
+            <p className="text-xs text-[var(--ink-muted)] tabular-nums">
               {xpSummary.committedXp} perm. XP · {data.profile.streakShields}{' '}
               {data.profile.streakShields === 1 ? 'shield' : 'shields'} · {unlockedAchievements.length}/
               {ACHIEVEMENT_CATALOG.length} badges
             </p>
           </div>
 
-          <div className="pt-2.5 border-t border-[var(--border-subtle)] space-y-1.5">
+          <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+              <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
                 Equipped Badge
               </span>
               <Link
                 to="/achievements"
-                className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
               >
                 Gallery →
               </Link>
             </div>
             {unlockedAchievements.length === 0 ? (
-              <p className="text-[11px] leading-snug text-[var(--ink-muted)]">
+              <p className="text-xs leading-relaxed text-[var(--ink-muted)]">
                 Complete habits or focus sessions to unlock equippable profile badges.
               </p>
             ) : (
@@ -238,10 +238,10 @@ export const ProfilePage: React.FC = () => {
                         playInterfaceSound('toggle');
                         void updateProfile({ equippedBadgeId: selected ? null : ach.id });
                       }}
-                      className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] chamfer-xs border transition-colors cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs chamfer-xs border transition-colors cursor-pointer ${
                         selected
-                          ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--ink-primary)]'
-                          : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]'
+                          ? 'border-[var(--accent-primary)]/60 bg-[var(--accent-soft)] text-[var(--ink-primary)]'
+                          : 'border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]'
                       }`}
                     >
                       <span className="truncate max-w-[140px]">{ach.title}</span>
@@ -255,62 +255,62 @@ export const ProfilePage: React.FC = () => {
         </ChamferPanel>
 
         {/* Editable Profile Form */}
-        <ChamferPanel chamfer="md" className="lg:col-span-8 p-3.5 flex flex-col justify-between">
+        <ChamferPanel chamfer="md" className="lg:col-span-8 p-5 flex flex-col justify-between">
           <div>
             <SectionHeader
               title="Profile Details"
               subtitle="Personalizes dashboard greeting and AI coaching context"
             />
-          <form onSubmit={handleSave} className="space-y-2.5">
-            <div className="grid sm:grid-cols-2 gap-2.5">
-              <Input
-                label="Display Name"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="How should Vossan AI address you?"
-                maxLength={60}
-              />
-              <TextArea
-                label="Personal Intention or Bio"
-                value={bio}
-                onChange={(e) => setBio(e.target.value)}
-                rows={1}
-                placeholder="What are you building this season?"
-                maxLength={240}
-              />
-            </div>
-            <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)] mb-1.5">
-                Focus Pillars
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {FOCUS_AREA_OPTIONS.map((area) => {
-                  const active = focusAreas.includes(area);
-                  return (
-                    <button
-                      key={area}
-                      type="button"
-                      onClick={() => toggleFocusArea(area)}
-                      aria-pressed={active}
-                      className={`px-2.5 py-1 chamfer-xs text-xs font-medium border transition-colors cursor-pointer min-h-[34px] sm:min-h-[28px] ${
-                        active
-                          ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
-                          : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
-                      }`}
-                    >
-                      {active && <Check className="w-3 h-3 inline mr-1" />}
-                      {area}
-                    </button>
-                  );
-                })}
+            <form onSubmit={handleSave} className="space-y-4">
+              <div className="grid sm:grid-cols-2 gap-3.5">
+                <Input
+                  label="Display Name"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="How should Vossan AI address you?"
+                  maxLength={60}
+                />
+                <TextArea
+                  label="Personal Intention or Bio"
+                  value={bio}
+                  onChange={(e) => setBio(e.target.value)}
+                  rows={1}
+                  placeholder="What are you building this season?"
+                  maxLength={240}
+                />
               </div>
-            </div>
-            <div className="flex justify-end pt-1">
-              <Button type="submit" size="sm" disabled={saving}>
-                {saving ? 'Saving...' : 'Save Profile'}
-              </Button>
-            </div>
-          </form>
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)] mb-2">
+                  Focus Pillars
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {FOCUS_AREA_OPTIONS.map((area) => {
+                    const active = focusAreas.includes(area);
+                    return (
+                      <button
+                        key={area}
+                        type="button"
+                        onClick={() => toggleFocusArea(area)}
+                        aria-pressed={active}
+                        className={`px-3 py-1.5 chamfer-xs text-xs font-medium border transition-colors cursor-pointer min-h-[34px] sm:min-h-[32px] ${
+                          active
+                            ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
+                            : 'border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
+                        }`}
+                      >
+                        {active && <Check className="w-3 h-3 inline mr-1" />}
+                        {area}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="flex justify-end pt-2">
+                <Button type="submit" size="sm" disabled={saving}>
+                  {saving ? 'Saving...' : 'Save Profile'}
+                </Button>
+              </div>
+            </form>
           </div>
         </ChamferPanel>
       </div>

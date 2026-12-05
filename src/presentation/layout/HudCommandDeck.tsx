@@ -564,39 +564,14 @@ export const HudViewport: React.FC<{
 
   return (
     <div className="hud-plate relative flex min-h-0 flex-1 flex-col">
-      {/* Sharp polygonal display frame with unmistakable 45° corner cuts */}
+      {/* Clean chamfered workspace vessel */}
       <div className="relative min-h-0 flex-1">
-        {/* Subtle outer offset technical frame */}
-        <span aria-hidden="true" className="hud-plate-halo hud-octagon absolute" />
-        <span aria-hidden="true" className="hud-plate-halo-inner hud-octagon absolute" />
-
-        {/* Primary razor-thin outer border + dark translucent interior + inset hairline */}
         <span aria-hidden="true" className="hud-plate-frame hud-octagon absolute" />
         <span aria-hidden="true" className="hud-plate-fill hud-octagon absolute" />
-        <span aria-hidden="true" className="hud-plate-inset-line hud-octagon absolute" />
 
-        {/* Brief one-shot optical scan sweep along the upper bezel on section change */}
-        {!reducedMotion && revealKey > 1 && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute top-[1px] inset-x-[var(--hud-plate-cut)] h-[1.5px] overflow-hidden z-[2]"
-          >
-            <span
-              key={`plate-scan-${revealKey}`}
-              className="hud-transition-scan block h-full w-full"
-            />
-          </div>
-        )}
-
-        {/* Illuminated diagonal cut accents + corner registration nodes */}
-        <span aria-hidden="true" className="hud-plate-notch n-tl" />
-        <span aria-hidden="true" className="hud-plate-notch n-tr" />
-        <span aria-hidden="true" className="hud-plate-notch n-bl" />
-        <span aria-hidden="true" className="hud-plate-notch n-br" />
-        <span aria-hidden="true" className="hud-plate-node left-[10px] top-[5px]" />
-        <span aria-hidden="true" className="hud-plate-node right-[10px] top-[5px]" />
-        <span aria-hidden="true" className="hud-plate-node left-[10px] bottom-[5px]" />
-        <span aria-hidden="true" className="hud-plate-node right-[10px] bottom-[5px]" />
+        {/* Subtle corner accents on top-left and bottom-right diagonals */}
+        <span aria-hidden="true" className="hud-plate-notch n-tl opacity-65" />
+        <span aria-hidden="true" className="hud-plate-notch n-br opacity-65" />
 
         {/* Scrollable content layer inside the display plate */}
         <div className="absolute inset-0 z-[1] px-1.5 py-1 sm:px-2 sm:py-1">

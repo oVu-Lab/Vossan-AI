@@ -6,28 +6,30 @@
    Chamfered Geometry · Calibrated Signal Accents · Instrument Precision
    ========================================================================== */
 :root {
-  /* Fonts (2+1 Rule: Orbitron Display, Plus Jakarta Sans UI/Prose, JetBrains Mono Telemetry) */
-  --font-display: 'Orbitron', 'Plus Jakarta Sans', system-ui, sans-serif;
+  /* Fonts: Plus Jakarta Sans for crisp modern headings & UI, JetBrains Mono for telemetry, Orbitron strictly for HUD dials */
+  --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-hud: 'Orbitron', 'Plus Jakarta Sans', system-ui, sans-serif;
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
-  /* Light Mode — Architectural Blueprint Instrument Deck */
-  --surface-canvas: #EEF3F8;
-  --surface-elevated: #F8FAFC;
-  --surface-panel: rgba(255, 255, 255, 0.92);
-  --surface-subtle: #E2E9F2;
-  --surface-hover: #D6E1EE;
-  --surface-grid: rgba(15, 23, 42, 0.055);
+  /* Light Mode — Architectural Studio Instrument Deck */
+  --surface-canvas: #F0F4F9;
+  --surface-elevated: #FAFCFF;
+  --surface-panel: #FFFFFF;
+  --surface-panel-quiet: rgba(241, 245, 251, 0.76);
+  --surface-subtle: #E6EEF6;
+  --surface-hover: #DCE7F3;
+  --surface-grid: rgba(15, 23, 42, 0.032);
 
   /* Typography Ink */
-  --ink-primary: #09111E;
-  --ink-secondary: #334155;
-  --ink-muted: #4B5B72;
+  --ink-primary: #0B1324;
+  --ink-secondary: #3B4C63;
+  --ink-muted: #5A6B82;
 
   /* Precision Hairline Borders */
-  --border-subtle: rgba(15, 23, 42, 0.12);
-  --border-strong: rgba(15, 23, 42, 0.62);
-  --border-glow: rgba(2, 132, 199, 0.35);
+  --border-subtle: rgba(15, 23, 42, 0.09);
+  --border-strong: rgba(15, 23, 42, 0.28);
+  --border-glow: rgba(7, 89, 133, 0.34);
 
   /* Primary Signal Accent (Default: Meridian Glacier Cyan — 'pine' slot preserved for data compatibility) */
   --accent-primary: #075985;
@@ -106,44 +108,45 @@
 }
 
 .dark {
-  /* Obsidian Abyss Holographic Command Deck */
-  --surface-canvas: #020408;
-  --surface-elevated: #080E18;
-  --surface-panel: rgba(9, 16, 28, 0.86);
-  --surface-subtle: #0E1726;
-  --surface-hover: #152238;
-  --surface-grid: rgba(56, 189, 248, 0.055);
-  --surface-grid-fine: rgba(56, 189, 248, 0.028);
+  /* Obsidian Studio Command Deck — Layered Depth & Calm Contrast */
+  --surface-canvas: #050912;
+  --surface-elevated: #0B1220;
+  --surface-panel: #0D1525;
+  --surface-panel-quiet: rgba(11, 18, 32, 0.54);
+  --surface-subtle: #111C30;
+  --surface-hover: #172640;
+  --surface-grid: rgba(56, 189, 248, 0.032);
+  --surface-grid-fine: rgba(56, 189, 248, 0.016);
 
   /* Typography Ink (High Contrast + Optical Compensation) */
-  --ink-primary: #ECF4FF;
-  --ink-secondary: #A9BDD6;
-  --ink-muted: #849AB8;
+  --ink-primary: #F1F6FC;
+  --ink-secondary: #A6BAD3;
+  --ink-muted: #768CA9;
 
   /* Precision Hairline Borders */
-  --border-subtle: rgba(148, 197, 255, 0.13);
-  --border-strong: rgba(148, 197, 255, 0.62);
-  --border-glow: rgba(34, 211, 238, 0.45);
+  --border-subtle: rgba(148, 184, 224, 0.11);
+  --border-strong: rgba(148, 197, 255, 0.34);
+  --border-glow: rgba(34, 211, 238, 0.42);
 
   /* Primary Signal Accent: Electric Glacier Cyan */
   --accent-primary: #22D3EE;
   --accent-hover: #38BDF8;
   --accent-strong: #67E8F9;
-  --accent-soft: rgba(34, 211, 238, 0.12);
+  --accent-soft: rgba(34, 211, 238, 0.11);
   --accent-ink: #02131D;
-  --accent-glow: rgba(34, 211, 238, 0.28);
+  --accent-glow: rgba(34, 211, 238, 0.24);
 
   /* Meridian Calibrated Domain Accents */
   --highlight-primary: #F0B429;
-  --highlight-soft: rgba(240, 180, 41, 0.14);
+  --highlight-soft: rgba(240, 180, 41, 0.13);
   --signal-emerald: #10B981;
-  --signal-emerald-soft: rgba(16, 185, 129, 0.14);
+  --signal-emerald-soft: rgba(16, 185, 129, 0.13);
   --signal-indigo: #818CF8;
-  --signal-indigo-soft: rgba(129, 140, 248, 0.14);
+  --signal-indigo-soft: rgba(129, 140, 248, 0.13);
   --signal-cobalt: #818CF8;
   --signal-coral: #F87171;
   --signal-teal: #2DD4BF;
-  --signal-teal-soft: rgba(45, 212, 191, 0.14);
+  --signal-teal-soft: rgba(45, 212, 191, 0.13);
 
   /* Semantic Data States */
   --state-success: #34D399;
@@ -156,14 +159,14 @@
   /* Image Outline Spec (1px neutral oklch) */
   --image-outline: oklch(1 0 0 / 0.1);
 
-  --shadow-subtle: 0 1px 6px rgba(0, 0, 0, 0.42);
-  --shadow-elevated: 0 14px 32px -12px rgba(0, 0, 0, 0.7);
-  --shadow-signal: 0 0 14px rgba(34, 211, 238, 0.22);
+  --shadow-subtle: 0 2px 10px -2px rgba(0, 0, 0, 0.35);
+  --shadow-elevated: 0 16px 36px -12px rgba(0, 0, 0, 0.65);
+  --shadow-signal: 0 0 16px -4px rgba(34, 211, 238, 0.24);
 
-  /* Compact Operating Console chassis: deep obsidian translucent bezel + machined dock */
-  --hud-dock-chassis: rgba(5, 10, 19, 0.94);
-  --hud-viewport-plate: rgba(5, 10, 18, 0.84);
-  --hud-edge-light: rgba(148, 197, 255, 0.14);
+  /* Compact Operating Console chassis: calm obsidian vessel + machined dock */
+  --hud-dock-chassis: rgba(7, 12, 22, 0.96);
+  --hud-viewport-plate: rgba(8, 13, 24, 0.92);
+  --hud-edge-light: rgba(148, 197, 255, 0.09);
 }
 
 /* Light mode needs more separation between the machined surfaces and the
@@ -245,7 +248,12 @@
 
   h1, h2, .font-display {
     font-family: var(--font-display);
+    letter-spacing: -0.02em;
     text-wrap: balance;
+  }
+
+  .font-hud {
+    font-family: var(--font-hud);
   }
 
   code, pre, .font-mono {
@@ -322,7 +330,7 @@
   );
 }
 
-/* Crisp obsidian instrument panel (zero backdrop-blur for minimal GPU load) */
+/* 3-Tier Sculpted Surface Grammar (zero backdrop-blur — pure CSS for minimal GPU load) */
 .hud-surface {
   background-color: var(--surface-panel);
   border: 1px solid var(--border-subtle);
@@ -331,7 +339,41 @@
 }
 
 .dark .hud-surface {
-  background-image: linear-gradient(180deg, rgba(34, 211, 238, 0.025) 0%, rgba(8, 14, 24, 0) 36%);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.024) 0%, rgba(255, 255, 255, 0) 42%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), var(--shadow-subtle);
+}
+
+/* Tier 1 — Focal Hero Stage: elevated atmospheric sheen for the single primary anchor per viewport */
+.hud-surface-hero {
+  background-color: var(--surface-panel);
+  background-image:
+    radial-gradient(ellipse 85% 90% at 0% 0%, var(--accent-soft) 0%, transparent 62%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, transparent 45%);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-elevated);
+  position: relative;
+}
+
+.dark .hud-surface-hero {
+  background-color: #0F1A2E;
+  background-image:
+    radial-gradient(ellipse 75% 85% at 4% 0%, rgba(34, 211, 238, 0.13) 0%, rgba(56, 189, 248, 0.03) 44%, transparent 72%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035) 0%, rgba(13, 21, 37, 0) 55%);
+  border-color: rgba(56, 189, 248, 0.24);
+  box-shadow: inset 0 1px 0 rgba(186, 230, 253, 0.09), var(--shadow-elevated);
+}
+
+/* Tier 3 — Quiet Supporting Surface: recedes gently so hero and active items take center stage */
+.hud-surface-quiet {
+  background-color: var(--surface-panel-quiet);
+  border: 1px solid var(--border-subtle);
+  box-shadow: none;
+  position: relative;
+}
+
+/* Hairline-divided list helper (replaces repetitive cards-within-cards) */
+.hud-row-list > :not(:first-child) {
+  border-top: 1px solid var(--border-subtle);
 }
 
 /* Precision hairline architectural blueprint grid */
@@ -800,43 +842,14 @@
   background-color: var(--border-strong);
 }
 
-/* --- Compact Workspace Rhythm across all Sections ---------------------- */
+/* --- Breathable Workspace Rhythm across all Sections ------------------- */
 .hud-workspace {
-  --density-page-gap: 0.625rem;
-  --density-section-gap: 0.5rem;
-  --density-panel-pad: 0.75rem;
-  --density-panel-pad-sm: 0.5rem;
-  font-size: 0.8125rem;
-  line-height: 1.4;
-}
-
-/* Unified density normalization inside the HUD display plate */
-.hud-workspace .space-y-6 > :not(:first-child) {
-  margin-top: 0.625rem;
-}
-.hud-workspace .space-y-5 > :not(:first-child) {
-  margin-top: 0.5625rem;
-}
-.hud-workspace .space-y-4 > :not(:first-child) {
-  margin-top: 0.5rem;
-}
-.hud-workspace .gap-6 {
-  gap: 0.625rem;
-}
-.hud-workspace .gap-5 {
-  gap: 0.5625rem;
-}
-.hud-workspace .hud-surface.p-8 {
-  padding: 0.875rem 1rem;
-}
-.hud-workspace .hud-surface.p-6,
-.hud-workspace .hud-surface.sm\:p-7,
-.hud-workspace .hud-surface.sm\:p-6 {
-  padding: 0.75rem 0.875rem;
-}
-.hud-workspace .hud-surface.p-5,
-.hud-workspace .hud-surface.sm\:p-5 {
-  padding: 0.625rem 0.75rem;
+  --density-page-gap: 1.25rem;
+  --density-section-gap: 1rem;
+  --density-panel-pad: 1.125rem;
+  --density-panel-pad-sm: 0.875rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
 }
 
 /* --- Floating Bottom Command Dock (Icon-Only + Central HUD Readout) ---- */

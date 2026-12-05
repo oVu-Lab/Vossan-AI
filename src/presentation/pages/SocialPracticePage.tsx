@@ -279,16 +279,16 @@ export const SocialPracticePage: React.FC = () => {
   const activeScenarioMeta = SOCIAL_SCENARIOS.find((s) => s.id === (activeSession?.scenarioId ?? selectedScenarioId)) ?? scenario;
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-5">
       <PageHeader
         kicker="Communication & Confidence"
         title="Social Practice Simulator"
         subtitle="Rehearse real conversations and review structured communication feedback."
       />
 
-      {/* Compact 4-Column Scenario Selector */}
+      {/* 4-Column Scenario Selector */}
       <section aria-label="Practice scenarios">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {SOCIAL_SCENARIOS.map((sc) => {
             const isCurrent = activeSession?.scenarioId === sc.id;
             return (
@@ -297,55 +297,55 @@ export const SocialPracticePage: React.FC = () => {
                 type="button"
                 onClick={() => startScenario(sc.id)}
                 aria-pressed={isCurrent}
-                className={`w-full text-left px-2.5 py-2 chamfer-xs border transition-colors cursor-pointer flex flex-col justify-between gap-0.5 ${
+                className={`w-full text-left px-3.5 py-3 chamfer-xs border transition-colors cursor-pointer flex flex-col justify-between gap-1 ${
                   isCurrent
-                    ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--surface-elevated)] hud-interactive'
+                    ? 'border-[var(--accent-primary)]/60 bg-[var(--accent-soft)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--surface-panel)] hover:border-[var(--border-strong)]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1.5">
-                  <p className="font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--ink-muted)] truncate">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)] truncate">
                     {sc.category}
                   </p>
                   {isCurrent && (
-                    <span className="font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] font-semibold shrink-0">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] font-semibold shrink-0">
                       Active
                     </span>
                   )}
                 </div>
-                <p className="font-display text-xs font-semibold text-[var(--ink-primary)] truncate">
+                <p className="font-display text-sm font-semibold text-[var(--ink-primary)] truncate">
                   {sc.title}
                 </p>
-                <p className="text-[10px] text-[var(--ink-secondary)] line-clamp-1">{sc.tips}</p>
+                <p className="text-xs text-[var(--ink-secondary)] line-clamp-1">{sc.tips}</p>
               </button>
             );
           })}
         </div>
       </section>
 
-      {/* Compact 2-Column Workspace: Active Roleplay Stage (8 cols) + Scenario Brief & History (4 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+      {/* 2-Column Workspace: Active Roleplay Stage (8 cols) + Scenario Brief & History (4 cols) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         <section className="lg:col-span-8 min-w-0 flex flex-col">
-          <ChamferPanel chamfer="md" brackets accentTop className="p-3.5 sm:p-4 flex-1 flex flex-col justify-between gap-3">
+          <ChamferPanel chamfer="md" variant="hero" accentTop className="p-5 flex-1 flex flex-col justify-between gap-4">
             {!activeSession ? (
-              <div className="flex-1 flex flex-col justify-between gap-4 py-1">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
-                  <div className="flex items-start gap-2.5">
-                    <div className="w-8 h-8 chamfer-xs border border-[var(--accent-primary)]/40 bg-[var(--accent-soft)] flex items-center justify-center shrink-0">
+              <div className="flex-1 flex flex-col justify-between gap-5 py-1">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--border-subtle)]">
+                  <div className="flex items-start gap-3">
+                    <div className="w-9 h-9 chamfer-xs border border-[var(--accent-primary)]/35 bg-[var(--accent-soft)] flex items-center justify-center shrink-0">
                       <MessageSquare className="w-4 h-4 text-[var(--accent-strong)] dark:text-[var(--accent-primary)]" />
                     </div>
                     <div>
-                      <h2 className="font-display text-sm sm:text-base font-semibold text-[var(--ink-primary)]">
+                      <h2 className="font-display text-base font-semibold text-[var(--ink-primary)]">
                         Ready to rehearse a conversation
                       </h2>
-                      <p className="text-xs text-[var(--ink-secondary)] mt-0.5 max-w-lg">
+                      <p className="text-xs text-[var(--ink-secondary)] mt-1 max-w-lg leading-relaxed">
                         Pick any scenario card above or launch right in below. Practice natural replies by typing or optional voice dictation, then request a 6-point rubric review.
                       </p>
                     </div>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                   {[
                     {
                       step: '01',
@@ -365,18 +365,18 @@ export const SocialPracticePage: React.FC = () => {
                   ].map((item) => (
                     <div
                       key={item.step}
-                      className="p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] space-y-1"
+                      className="p-3.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] space-y-1.5"
                     >
-                      <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                      <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
                         Step {item.step}
                       </span>
-                      <p className="font-display text-xs font-semibold text-[var(--ink-primary)]">{item.title}</p>
-                      <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">{item.detail}</p>
+                      <p className="font-display text-sm font-semibold text-[var(--ink-primary)]">{item.title}</p>
+                      <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{item.detail}</p>
                     </div>
                   ))}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--border-subtle)]">
+                <div className="flex flex-wrap items-center gap-2.5 pt-3 border-t border-[var(--border-subtle)]">
                   <Button size="sm" onClick={() => startScenario(SOCIAL_SCENARIOS[0].id)}>
                     Start: {SOCIAL_SCENARIOS[0].title}
                   </Button>
@@ -513,50 +513,50 @@ export const SocialPracticePage: React.FC = () => {
           </ChamferPanel>
         </section>
 
-        {/* Right 4-Col Stack: Scenario Brief + Practice History (promoted from left utility bar) */}
-        <div className="lg:col-span-4 flex flex-col gap-3 min-w-0">
-          <ChamferPanel chamfer="md" accentTop className="p-3.5 space-y-2.5">
+        {/* Right 4-Col Stack: Scenario Brief + Practice History */}
+        <div className="lg:col-span-4 flex flex-col gap-4 min-w-0">
+          <ChamferPanel chamfer="md" variant="quiet" className="p-5 space-y-3">
             <SectionHeader
               title="Scenario Brief"
               subtitle={activeScenarioMeta.category}
             />
-            <div className="space-y-2">
+            <div className="space-y-3">
               <div>
-                <p className="font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+                <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
                   Partner Role
                 </p>
-                <p className="text-xs leading-snug text-[var(--ink-primary)] mt-0.5">
+                <p className="text-xs leading-relaxed text-[var(--ink-primary)] mt-1">
                   {activeScenarioMeta.partnerRole}
                 </p>
               </div>
-              <div className="pt-2 border-t border-[var(--border-subtle)]">
-                <p className="font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+              <div className="pt-3 border-t border-[var(--border-subtle)]">
+                <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
                   Coaching Cue
                 </p>
-                <p className="text-xs leading-snug text-[var(--ink-secondary)] mt-0.5">
+                <p className="text-xs leading-relaxed text-[var(--ink-secondary)] mt-1">
                   {activeScenarioMeta.tips}
                 </p>
               </div>
             </div>
           </ChamferPanel>
 
-          <ChamferPanel chamfer="md" className="p-3.5 flex-1 flex flex-col gap-2.5">
+          <ChamferPanel chamfer="md" variant="quiet" className="p-5 flex-1 flex flex-col gap-3">
             <SectionHeader
               title="Practice History"
               subtitle={`${data.socialSessions.length} saved sessions`}
             />
             {data.socialSessions.length === 0 ? (
-              <div className="flex-1 flex items-center justify-center text-center chamfer-xs border border-dashed border-[var(--border-subtle)] bg-[var(--surface-canvas)]/60 px-3 py-4">
-                <p className="text-xs text-[var(--ink-muted)] leading-snug">
+              <div className="flex-1 flex items-center justify-center text-center py-6">
+                <p className="text-xs text-[var(--ink-muted)] leading-relaxed max-w-[240px]">
                   Completed rehearsal transcripts and rubric feedback appear here for review.
                 </p>
               </div>
             ) : (
-              <ul className="space-y-1.5 max-h-[240px] overflow-y-auto overscroll-contain">
+              <ul className="hud-row-list max-h-[240px] overflow-y-auto overscroll-contain">
                 {data.socialSessions.slice(0, 8).map((session) => (
                   <li
                     key={session.id}
-                    className="flex items-start justify-between gap-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-1.5"
+                    className="flex items-start justify-between gap-2.5 py-2 first:pt-0 last:pb-0"
                   >
                     <button
                       type="button"
@@ -566,10 +566,10 @@ export const SocialPracticePage: React.FC = () => {
                       }}
                       className="min-w-0 flex-1 text-left cursor-pointer"
                     >
-                      <p className="truncate text-xs font-medium text-[var(--ink-primary)]">
+                      <p className="truncate text-xs font-medium text-[var(--ink-primary)] hover:text-[var(--accent-primary)] transition-colors">
                         {session.scenarioTitle}
                       </p>
-                      <p className="font-mono text-[9.5px] text-[var(--ink-muted)]">
+                      <p className="font-mono text-[10px] text-[var(--ink-muted)] mt-0.5">
                         {session.createdAt.slice(0, 10)} · {session.messages.length} turns
                         {session.feedback ? ' · Feedback' : ''}
                       </p>

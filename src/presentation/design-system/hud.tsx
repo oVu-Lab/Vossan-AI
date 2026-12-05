@@ -8,26 +8,27 @@ import { SciFiSideEnvironments } from './SciFiSideEnvironments';
 export const CornerBrackets: React.FC<{
   color?: string;
   size?: number;
-}> = ({ color = 'var(--accent-primary)', size = 10 }) => (
+}> = ({ color = 'var(--accent-primary)', size = 9 }) => (
   <>
     <span
       aria-hidden="true"
-      className="pointer-events-none absolute top-0 left-0 border-t-[1.5px] border-l-[1.5px]"
-      style={{ width: size, height: size, borderColor: color, opacity: 0.72 }}
+      className="pointer-events-none absolute top-0 left-0 border-t border-l"
+      style={{ width: size, height: size, borderColor: color, opacity: 0.42 }}
     />
     <span
       aria-hidden="true"
-      className="pointer-events-none absolute bottom-0 right-0 border-b-[1.5px] border-r-[1.5px]"
-      style={{ width: size, height: size, borderColor: color, opacity: 0.72 }}
+      className="pointer-events-none absolute bottom-0 right-0 border-b border-r"
+      style={{ width: size, height: size, borderColor: color, opacity: 0.42 }}
     />
   </>
 );
 
 /* -------------------------------------------------------------------------- */
-/* Chamfered Instrument Panel                                                 */
+/* Chamfered Instrument Panel (3-Tier Surface Grammar: hero / default / quiet)*/
 /* -------------------------------------------------------------------------- */
 export interface ChamferPanelProps extends React.HTMLAttributes<HTMLElement> {
   as?: 'section' | 'div' | 'article' | 'aside';
+  variant?: 'default' | 'hero' | 'quiet';
   chamfer?: 'sm' | 'md' | 'lg';
   brackets?: boolean;
   accentTop?: boolean;
@@ -37,6 +38,7 @@ export interface ChamferPanelProps extends React.HTMLAttributes<HTMLElement> {
 
 export const ChamferPanel: React.FC<ChamferPanelProps> = ({
   as = 'section',
+  variant = 'default',
   chamfer = 'md',
   brackets = false,
   accentTop = false,
@@ -48,25 +50,31 @@ export const ChamferPanel: React.FC<ChamferPanelProps> = ({
 }) => {
   const Tag = as;
   const chamferClass = chamfer === 'lg' ? 'chamfer-lg' : chamfer === 'sm' ? 'chamfer-sm' : 'chamfer-md';
+  const surfaceClass =
+    variant === 'hero'
+      ? 'hud-surface-hero'
+      : variant === 'quiet'
+        ? 'hud-surface-quiet'
+        : 'hud-surface';
 
   return (
     <Tag
-      className={`hud-surface ${chamferClass} ${
-        interactive ? 'hud-interactive transition-colors duration-150' : ''
+      className={`${surfaceClass} ${chamferClass} ${
+        interactive ? 'hud-interactive transition-[background-color,border-color,transform] duration-150' : ''
       } ${className}`}
       {...rest}
     >
-      {accentTop && (
+      {(accentTop || variant === 'hero') && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-0 left-0 right-4 h-[1.5px]"
+          className="pointer-events-none absolute top-0 left-0 right-5 h-[1.5px]"
           style={{
-            background: `linear-gradient(90deg, ${accentColor} 0%, transparent 72%)`,
-            opacity: 0.75,
+            background: `linear-gradient(90deg, ${accentColor} 0%, transparent 68%)`,
+            opacity: variant === 'hero' ? 0.85 : 0.45,
           }}
         />
       )}
-      {brackets && <CornerBrackets color={accentColor} />}
+      {(brackets || variant === 'hero') && <CornerBrackets color={accentColor} />}
       {children}
     </Tag>
   );
@@ -295,22 +303,22 @@ export const TelemetryMetric: React.FC<{
     typeof progress === 'number' ? Math.max(0, Math.min(100, Math.round(progress))) : undefined;
 
   return (
-    <div className="relative hud-surface chamfer-xs px-3 py-2.5 flex flex-col justify-between gap-1.5 min-w-0 overflow-hidden">
+    <div className="relative hud-surface chamfer-sm px-4 py-3.5 flex flex-col justify-between gap-2 min-w-0 overflow-hidden">
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 left-0 right-3 h-[1.5px]"
+        className="pointer-events-none absolute top-0 left-0 right-6 h-[1.5px]"
         style={{
-          background: `linear-gradient(90deg, ${accentColor} 0%, transparent 65%)`,
-          opacity: 0.72,
+          background: `linear-gradient(90deg, ${accentColor} 0%, transparent 55%)`,
+          opacity: 0.55,
         }}
       />
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[9.5px] font-mono tracking-[0.11em] uppercase text-[var(--ink-muted)] truncate">
+        <span className="text-xs font-medium text-[var(--ink-secondary)] truncate">
           {label}
         </span>
         {icon && (
           <span
-            className="w-6 h-6 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] inline-flex items-center justify-center shrink-0"
+            className="w-7 h-7 chamfer-xs bg-[var(--surface-subtle)] inline-flex items-center justify-center shrink-0"
             style={{ color: accentColor }}
           >
             {icon}
@@ -318,15 +326,15 @@ export const TelemetryMetric: React.FC<{
         )}
       </div>
       <div className="flex items-baseline justify-between gap-2 min-w-0">
-        <p className="font-display text-lg sm:text-xl font-bold tabular-nums text-[var(--ink-primary)] tracking-tight leading-none">
+        <p className="font-display text-2xl font-bold tabular-nums text-[var(--ink-primary)] tracking-tight leading-none">
           {value}
         </p>
-        {detail && <p className="text-[11px] text-[var(--ink-secondary)] truncate">{detail}</p>}
+        {detail && <p className="text-xs text-[var(--ink-muted)] truncate">{detail}</p>}
       </div>
       {clampedProgress !== undefined && (
         <div
           aria-hidden="true"
-          className="h-[3px] w-full bg-[var(--surface-subtle)] overflow-hidden"
+          className="h-[3px] w-full bg-[var(--surface-subtle)] overflow-hidden mt-0.5"
         >
           <div
             className="h-full transition-[width] duration-300"
@@ -464,13 +472,13 @@ export const HexReactorDial: React.FC<{
 
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
           <span
-            className={`font-display font-bold tabular-nums text-[var(--ink-primary)] tracking-tight leading-none ${
+            className={`font-hud font-bold tabular-nums text-[var(--ink-primary)] tracking-tight leading-none ${
               size === 'sm' ? 'text-xl xl:text-2xl' : 'text-2xl sm:text-[1.65rem]'
             }`}
           >
             {overallPct}%
           </span>
-          <span className="font-mono text-[8px] xl:text-[9px] tracking-[0.14em] uppercase text-[var(--ink-muted)] mt-1">
+          <span className="font-mono text-[9px] tracking-[0.12em] uppercase text-[var(--ink-muted)] mt-1">
             Daily Core
           </span>
         </div>
@@ -511,99 +519,27 @@ export const AmbientCommandBackdrop: React.FC<{
     aria-hidden="true"
     className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
   >
-    {/* Deep atmospheric radial horizon illumination (pure static CSS gradients) */}
+    {/* Subtle atmospheric horizon glow (pure static CSS gradients, zero GPU blur) */}
     <div
-      className="absolute inset-0 opacity-45 dark:opacity-100"
+      className="absolute inset-0 opacity-30 dark:opacity-75"
       style={{
         background:
-          'radial-gradient(ellipse 64% 48% at 50% 46%, rgba(34, 211, 238, 0.085) 0%, rgba(14, 165, 233, 0.025) 42%, transparent 74%)',
-      }}
-    />
-    <div
-      className="absolute inset-x-0 top-0 h-[280px] opacity-30 dark:opacity-80"
-      style={{
-        background:
-          'radial-gradient(ellipse 56% 42% at 50% -10%, var(--accent-glow) 0%, transparent 72%)',
+          'radial-gradient(ellipse 68% 48% at 50% 42%, rgba(34, 211, 238, 0.06) 0%, rgba(14, 165, 233, 0.018) 44%, transparent 74%)',
       }}
     />
 
-    {/* Two-tier technical lattice grid */}
-    <div className="absolute inset-0 hud-bg-grid opacity-70 dark:opacity-100" />
+    {/* Quiet architectural grid */}
+    <div className="absolute inset-0 hud-bg-grid opacity-40 dark:opacity-55" />
 
-    {/* Edge coordinate rulers */}
-    <div className="hud-bg-ruler-y absolute inset-y-0 left-[10px] w-[1px] opacity-20 dark:opacity-30" />
-    <div className="hud-bg-ruler-y absolute inset-y-0 right-[10px] w-[1px] opacity-20 dark:opacity-30" />
-    <div className="hud-bg-ruler-x absolute inset-x-0 top-[44px] h-[1px] opacity-15 dark:opacity-25" />
-
-    {/* Lightweight static architectural SVG geometry in exposed outer margins */}
-    <svg
-      className="absolute inset-0 h-full w-full opacity-50 dark:opacity-75"
-      viewBox="0 0 1920 1080"
-      preserveAspectRatio="xMidYMid slice"
-      fill="none"
-    >
-      {/* Subtle outer structural framing rails */}
-      <path
-        d="M 72 110 L 116 66 L 420 66 M 1848 110 L 1804 66 L 1500 66"
-        stroke="var(--border-subtle)"
-        strokeWidth="1"
-      />
-      <path
-        d="M 72 958 L 116 1002 L 420 1002 M 1848 958 L 1804 1002 L 1500 1002"
-        stroke="var(--border-subtle)"
-        strokeWidth="1"
-      />
-
-      {/* Horizontal sightlines converging softly toward the central display frame */}
-      <line x1="28" y1="520" x2="340" y2="520" stroke="var(--accent-primary)" strokeOpacity="0.16" strokeWidth="1" />
-      <line x1="1580" y1="520" x2="1892" y2="520" stroke="var(--accent-primary)" strokeOpacity="0.16" strokeWidth="1" />
-      <line x1="960" y1="42" x2="960" y2="112" stroke="var(--accent-primary)" strokeOpacity="0.14" strokeWidth="1" />
-
-      {/* Outer left & right precision alignment crosshairs */}
-      <g stroke="var(--accent-primary)" strokeOpacity="0.28" strokeWidth="1">
-        <path d="M 164 510 L 164 530 M 154 520 L 174 520" />
-        <path d="M 1756 510 L 1756 530 M 1746 520 L 1766 520" />
-        <circle cx="164" cy="520" r="14" strokeOpacity="0.12" />
-        <circle cx="1756" cy="520" r="14" strokeOpacity="0.12" />
-      </g>
-
-      {/* Subtle corner angular registration chevrons in exposed dark field */}
-      <g stroke="var(--accent-primary)" strokeOpacity="0.24" strokeWidth="1">
-        <path d="M 96 150 L 96 124 L 122 124" />
-        <path d="M 1824 150 L 1824 124 L 1798 124" />
-        <path d="M 96 914 L 96 940 L 122 940" />
-        <path d="M 1824 914 L 1824 940 L 1798 940" />
-      </g>
-
-      {/* Subtle large orbital arc framing the center console */}
-      <circle
-        cx="960"
-        cy="520"
-        r="620"
-        stroke="var(--accent-primary)"
-        strokeOpacity="0.06"
-        strokeDasharray="6 14"
-        strokeWidth="1"
-      />
-      <circle
-        cx="960"
-        cy="520"
-        r="760"
-        stroke="var(--border-subtle)"
-        strokeOpacity="0.16"
-        strokeWidth="1"
-      />
-    </svg>
-
-    {/* Dynamic Left (Technical Data) & Right (Energy & System) Side Environments */}
+    {/* Static ultra-subtle architectural side framing */}
     <SciFiSideEnvironments pathname={pathname} reducedMotion={reducedMotion} />
 
-    {/* Subtle perimeter vignette so the central display console reads as focal anchor */}
+    {/* Perimeter vignette anchoring attention on the central workspace */}
     <div
       className="absolute inset-0 opacity-0 dark:opacity-100"
       style={{
         background:
-          'radial-gradient(ellipse 84% 82% at 50% 48%, transparent 56%, rgba(1, 3, 6, 0.72) 100%)',
+          'radial-gradient(ellipse 84% 82% at 50% 48%, transparent 56%, rgba(2, 5, 11, 0.72) 100%)',
       }}
     />
   </div>

@@ -169,13 +169,13 @@ export const ChallengesPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-5">
       <PageHeader
         kicker="Structured Commitments"
         title="Challenges"
         subtitle="Daily, weekly, and personal challenges for steady momentum."
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <SegmentedTabs
               active={scopeFilter}
               onChange={setScopeFilter}
@@ -195,7 +195,7 @@ export const ChallengesPage: React.FC = () => {
         }
       />
 
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <TelemetryMetric
           label="Active Quests"
           value={activeCount}
@@ -227,27 +227,30 @@ export const ChallengesPage: React.FC = () => {
       </section>
 
       {visible.length === 0 ? (
-        <EmptyState
-          icon={<Flame className="w-6 h-6" />}
-          title="No challenges in this scope"
-          description="Create a sustainable personal challenge or pick a starter blueprint below."
-          action={<Button size="sm" onClick={() => setModalOpen(true)}>Create Challenge</Button>}
-        />
+        <ChamferPanel chamfer="md" variant="quiet" className="p-2">
+          <EmptyState
+            compact
+            icon={<Flame className="w-5 h-5" />}
+            title="No challenges in this scope"
+            description="Create a sustainable personal challenge or pick a starter blueprint below."
+            action={<Button size="sm" variant="secondary" onClick={() => setModalOpen(true)}>Create Challenge</Button>}
+          />
+        </ChamferPanel>
       ) : (
-        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-2.5 items-stretch">
+        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4 items-stretch">
           {visible.map((ch) => {
             const pct = Math.min(100, Math.round((ch.currentCount / Math.max(1, ch.targetCount)) * 100));
             return (
               <ChamferPanel
                 as="article"
                 key={ch.id}
-                chamfer="sm"
+                chamfer="md"
                 accentTop
                 accentColor={ch.completed ? 'var(--signal-emerald)' : 'var(--accent-primary)'}
                 interactive
-                className="p-3.5 flex flex-col justify-between gap-2.5"
+                className="p-4 sm:p-5 flex flex-col justify-between gap-3.5"
               >
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <div className="flex items-start justify-between gap-2">
                     <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--ink-muted)]">
                       {ch.scope} · {ch.category} ·{' '}
@@ -266,11 +269,11 @@ export const ChallengesPage: React.FC = () => {
                       </button>
                     )}
                   </div>
-                  <h2 className="font-display text-sm sm:text-base font-semibold text-[var(--ink-primary)] leading-snug">{ch.title}</h2>
-                  <p className="text-xs text-[var(--ink-secondary)] line-clamp-2">{ch.description}</p>
+                  <h2 className="font-display text-base font-semibold text-[var(--ink-primary)] leading-snug">{ch.title}</h2>
+                  <p className="text-xs text-[var(--ink-secondary)] line-clamp-2 leading-relaxed">{ch.description}</p>
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-2.5">
                   <div className="flex items-center justify-between text-[11px] font-mono tabular-nums">
                     <span className="text-[var(--ink-secondary)]">
                       Progress: {ch.currentCount}/{ch.targetCount}
@@ -284,14 +287,14 @@ export const ChallengesPage: React.FC = () => {
                     color={ch.completed ? 'var(--signal-emerald)' : 'var(--accent-primary)'}
                     label={`${ch.title} progress`}
                   />
-                  <div className="flex items-center justify-between pt-0.5">
+                  <div className="flex items-center justify-between pt-1">
                     {ch.completed ? (
-                      <span className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--signal-emerald)]">
+                      <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--signal-emerald)]">
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         Completed {ch.completedAt ?? ''}
                       </span>
                     ) : (
-                      <Button size="sm" onClick={() => incrementChallenge(ch)}>
+                      <Button size="sm" variant="secondary" onClick={() => incrementChallenge(ch)}>
                         Log Progress (+1)
                       </Button>
                     )}
@@ -303,27 +306,27 @@ export const ChallengesPage: React.FC = () => {
         </div>
       )}
 
-      {/* Curated Starter Blueprints — ensures scope views are actionable and never sparse */}
-      <ChamferPanel chamfer="md" className="p-3.5 space-y-2.5">
+      {/* Curated Starter Blueprints */}
+      <ChamferPanel chamfer="md" variant="quiet" className="p-5 space-y-4">
         <SectionHeader
           title="Sustainable Quest Blueprints"
           subtitle="One-click starter challenges designed for steady progress without burnout"
         />
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
           {starterBlueprints.map((bp) => (
             <div
               key={bp.title}
-              className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-2.5 flex flex-col justify-between gap-2"
+              className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] hover:border-[var(--border-strong)] transition-colors p-4 flex flex-col justify-between gap-3"
             >
-              <div className="space-y-1">
-                <div className="flex items-center justify-between gap-1.5 font-mono text-[9.5px] uppercase">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-1.5 font-mono text-[10px] uppercase">
                   <span className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
                     {bp.scope} · {bp.category}
                   </span>
                   <span className="text-[var(--highlight-primary)] font-semibold">+{bp.xpReward} XP</span>
                 </div>
-                <p className="font-display text-xs font-semibold text-[var(--ink-primary)] leading-snug">{bp.title}</p>
-                <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">{bp.description}</p>
+                <p className="font-display text-sm font-semibold text-[var(--ink-primary)] leading-snug">{bp.title}</p>
+                <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{bp.description}</p>
               </div>
               <Button size="sm" variant="secondary" className="w-full" onClick={() => void handleAddBlueprint(bp)}>
                 <Plus className="w-3 h-3" />

@@ -117,17 +117,16 @@ export const DailyAffirmationCard: React.FC<{ compact?: boolean }> = ({ compact 
 
   return (
     <ChamferPanel
+      variant="quiet"
       chamfer="sm"
-      accentTop
-      accentColor="var(--highlight-primary)"
-      className="w-full px-3 py-2 relative overflow-hidden"
+      className="w-full px-4 py-3 relative overflow-hidden"
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--highlight-primary)] shrink-0">
-              <Sparkles className="w-3 h-3" />
-              Daily Affirmation
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--highlight-primary)] shrink-0">
+              <Sparkles className="w-3.5 h-3.5" />
+              Daily Cue
             </span>
             {affirmation ? (
               <motion.span
@@ -135,7 +134,7 @@ export const DailyAffirmationCard: React.FC<{ compact?: boolean }> = ({ compact 
                 initial={reduced ? false : { opacity: 0, y: 2 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.18 }}
-                className="font-display text-xs font-semibold text-[var(--ink-primary)] leading-snug"
+                className="text-[13px] font-medium text-[var(--ink-primary)] leading-snug"
               >
                 &ldquo;<InlineMarkdown content={affirmation.affirmation} />&rdquo;
               </motion.span>
@@ -146,8 +145,8 @@ export const DailyAffirmationCard: React.FC<{ compact?: boolean }> = ({ compact 
             )}
           </div>
           {affirmation && (
-            <p className="text-[11px] text-[var(--ink-secondary)] mt-0.5 truncate">
-              <span className="font-mono uppercase tracking-[0.06em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] mr-1">
+            <p className="text-xs text-[var(--ink-muted)] truncate">
+              <span className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)] font-medium mr-1">
                 Focus:
               </span>
               <InlineMarkdown content={affirmation.focusCue} />
@@ -158,12 +157,12 @@ export const DailyAffirmationCard: React.FC<{ compact?: boolean }> = ({ compact 
         <div className="flex items-center gap-1.5 shrink-0">
           <Button
             type="button"
-            variant="secondary"
+            variant="ghost"
             size="sm"
             onClick={handleRefresh}
             disabled={refreshing}
           >
-            <RefreshCw className={`w-3 h-3 ${refreshing ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
             {refreshing ? 'Refreshing...' : 'Refresh'}
           </Button>
           {affirmation && (
@@ -179,7 +178,7 @@ export const DailyAffirmationCard: React.FC<{ compact?: boolean }> = ({ compact 
                 })
               }
             >
-              <MessageSquare className="w-3 h-3" />
+              <MessageSquare className="w-3.5 h-3.5" />
               Discuss
             </Button>
           )}

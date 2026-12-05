@@ -29,16 +29,16 @@ export const Button: React.FC<ButtonProps> = ({
     primary:
       'chamfer-sm bg-[var(--accent-primary)] text-[var(--accent-ink)] font-semibold border border-[var(--accent-primary)] hover:bg-[var(--accent-hover)] shadow-[var(--shadow-subtle)]',
     secondary:
-      'chamfer-xs bg-[var(--surface-elevated)] text-[var(--ink-primary)] border border-[var(--border-strong)] hud-interactive',
+      'chamfer-xs bg-[var(--surface-subtle)] text-[var(--ink-primary)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)]',
     ghost:
-      'chamfer-xs bg-transparent text-[var(--ink-secondary)] border border-transparent hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] hover:border-[var(--border-subtle)]',
+      'chamfer-xs bg-transparent text-[var(--ink-secondary)] border border-transparent hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]',
     danger:
       'chamfer-sm bg-[var(--state-danger)] text-white font-semibold border border-[var(--state-danger)] hover:opacity-90',
   };
   const sizes: Record<NonNullable<ButtonProps['size']>, string> = {
-    sm: 'text-[11px] px-2.5 py-0.5 min-h-[44px] sm:min-h-[26px] tracking-[0.02em]',
-    md: 'text-xs px-3 py-1 min-h-[40px] sm:min-h-[30px] tracking-[0.01em]',
-    lg: 'text-xs px-3.5 py-1.5 min-h-[44px] sm:min-h-[34px] tracking-[0.02em]',
+    sm: 'text-xs px-3 py-1 min-h-[40px] sm:min-h-[30px]',
+    md: 'text-[13px] px-4 py-1.5 min-h-[42px] sm:min-h-[34px]',
+    lg: 'text-sm px-5 py-2 min-h-[44px] sm:min-h-[40px]',
   };
 
   const handleClick: React.MouseEventHandler<HTMLButtonElement> = (e) => {
@@ -75,9 +75,9 @@ export const Input: React.FC<InputProps> = ({ label, error, hint, id, className 
   const messageId = `${inputId ?? autoId}-message`;
   const describedBy = error || hint ? messageId : rest['aria-describedby'];
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className="flex flex-col gap-1.5">
       {label && (
-        <label htmlFor={inputId} className="text-[10px] font-mono tracking-[0.08em] uppercase text-[var(--ink-secondary)]">
+        <label htmlFor={inputId} className="text-xs font-medium text-[var(--ink-secondary)]">
           {label}
         </label>
       )}
@@ -85,7 +85,7 @@ export const Input: React.FC<InputProps> = ({ label, error, hint, id, className 
         id={inputId}
         aria-invalid={error ? true : rest['aria-invalid']}
         aria-describedby={describedBy}
-        className={`w-full chamfer-xs border bg-[var(--surface-elevated)] px-2.5 py-1 text-sm sm:text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors min-h-[38px] sm:min-h-[30px] focus:outline-none ${
+        className={`w-full chamfer-xs border bg-[var(--surface-elevated)] px-3 py-1.5 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors min-h-[40px] sm:min-h-[34px] focus:outline-none ${
           error
             ? 'border-[var(--state-danger)]'
             : 'border-[var(--border-subtle)] focus:border-[var(--accent-primary)] focus:bg-[var(--surface-hover)]'
@@ -96,7 +96,7 @@ export const Input: React.FC<InputProps> = ({ label, error, hint, id, className 
         <p
           id={messageId}
           role={error ? 'alert' : undefined}
-          className={`text-[10.5px] ${error ? 'text-[var(--state-danger)]' : 'text-[var(--ink-muted)]'}`}
+          className={`text-xs ${error ? 'text-[var(--state-danger)]' : 'text-[var(--ink-muted)]'}`}
         >
           {error ?? hint}
         </p>
@@ -117,9 +117,9 @@ export const TextArea: React.FC<TextAreaProps> = ({ label, error, hint, id, clas
   const messageId = `${inputId ?? autoId}-message`;
   const describedBy = error || hint ? messageId : rest['aria-describedby'];
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className="flex flex-col gap-1.5">
       {label && (
-        <label htmlFor={inputId} className="text-[10px] font-mono tracking-[0.08em] uppercase text-[var(--ink-secondary)]">
+        <label htmlFor={inputId} className="text-xs font-medium text-[var(--ink-secondary)]">
           {label}
         </label>
       )}
@@ -127,7 +127,7 @@ export const TextArea: React.FC<TextAreaProps> = ({ label, error, hint, id, clas
         id={inputId}
         aria-invalid={error ? true : rest['aria-invalid']}
         aria-describedby={describedBy}
-        className={`w-full chamfer-xs border bg-[var(--surface-elevated)] px-2.5 py-1.5 text-sm sm:text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors focus:outline-none ${
+        className={`w-full chamfer-xs border bg-[var(--surface-elevated)] px-3 py-2 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors focus:outline-none ${
           error
             ? 'border-[var(--state-danger)]'
             : 'border-[var(--border-subtle)] focus:border-[var(--accent-primary)] focus:bg-[var(--surface-hover)]'
@@ -417,7 +417,7 @@ export function SegmentedTabs<T extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className="inline-flex items-center gap-0.5 chamfer-xs bg-[var(--surface-subtle)] p-0.5 border border-[var(--border-subtle)] max-w-full overflow-x-auto"
+      className="inline-flex items-center gap-0.5 chamfer-xs bg-[var(--surface-subtle)] p-1 border border-[var(--border-subtle)] max-w-full overflow-x-auto"
     >
       {items.map((item) => {
         const isSelected = item.id === active;
@@ -431,7 +431,7 @@ export function SegmentedTabs<T extends string>({
               if (!isSelected) playInterfaceSound('toggle');
               onChange(item.id);
             }}
-            className={`relative px-2 py-0.5 text-[10px] font-mono tracking-[0.06em] uppercase chamfer-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[36px] sm:min-h-[25px] ${
+            className={`relative px-3 py-1 text-xs font-medium chamfer-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[36px] sm:min-h-[28px] ${
               isSelected
                 ? 'text-[var(--ink-primary)] font-semibold'
                 : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -441,7 +441,7 @@ export function SegmentedTabs<T extends string>({
               <motion.span
                 layoutId={`seg-tab-${groupId}`}
                 transition={reducedMotion ? { duration: 0 } : MOTION_TRANSITIONS.fast}
-                className="absolute inset-0 chamfer-xs bg-[var(--surface-elevated)] border border-[var(--accent-primary)]/50 shadow-[var(--shadow-subtle)]"
+                className="absolute inset-0 chamfer-xs bg-[var(--surface-panel)] border border-[var(--border-strong)] shadow-[var(--shadow-subtle)]"
                 aria-hidden="true"
               />
             )}
@@ -466,52 +466,49 @@ export const PageHeader: React.FC<{
   const words = title.split(/\s+/).filter(Boolean);
 
   return (
-    <div className="relative flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between pb-2.5 border-b border-[var(--border-subtle)]">
+    <div className="relative flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between pb-4 border-b border-[var(--border-subtle)]">
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-[-1px] left-0 w-24 h-[1.5px]"
+        className="pointer-events-none absolute bottom-[-1px] left-0 w-28 h-[1.5px]"
         style={{
           background: 'linear-gradient(90deg, var(--accent-primary) 0%, transparent 100%)',
-          opacity: 0.8,
+          opacity: 0.72,
         }}
       />
       <div className="min-w-0">
-        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-          <h1 className="font-display text-base sm:text-lg lg:text-[20px] font-bold tracking-tight text-[var(--ink-primary)] leading-tight">
-            {reducedMotion ? (
-              title
-            ) : (
-              words.map((word, index) => (
-                <motion.span
-                  key={`${title}-${index}`}
-                  initial={{ opacity: 0, y: 3 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{
-                    duration: 0.16,
-                    delay: index * 0.04,
-                    ease: [0.16, 1, 0.3, 1],
-                  }}
-                  className="inline-block mr-[0.24em] last:mr-0"
-                >
-                  {word}
-                </motion.span>
-              ))
-            )}
-          </h1>
-          {kicker && (
-            <span className="inline-flex items-center gap-1 text-[10px] font-mono tracking-[0.12em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-              <span aria-hidden="true" className="text-[var(--border-strong)]">/</span>
-              {kicker}
-            </span>
+        {kicker && (
+          <p className="text-[11px] font-medium tracking-[0.06em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] mb-1">
+            {kicker}
+          </p>
+        )}
+        <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[var(--ink-primary)] leading-tight">
+          {reducedMotion ? (
+            title
+          ) : (
+            words.map((word, index) => (
+              <motion.span
+                key={`${title}-${index}`}
+                initial={{ opacity: 0, y: 3 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: 0.16,
+                  delay: index * 0.035,
+                  ease: [0.16, 1, 0.3, 1],
+                }}
+                className="inline-block mr-[0.24em] last:mr-0"
+              >
+                {word}
+              </motion.span>
+            ))
           )}
-        </div>
+        </h1>
         {subtitle && (
-          <p className="mt-0.5 text-xs text-[var(--ink-secondary)] max-w-3xl leading-snug">
+          <p className="mt-1 text-[13px] text-[var(--ink-secondary)] max-w-2xl leading-relaxed">
             {subtitle}
           </p>
         )}
       </div>
-      {actions && <div className="flex items-center gap-1.5 flex-wrap shrink-0">{actions}</div>}
+      {actions && <div className="flex items-center gap-2 flex-wrap shrink-0">{actions}</div>}
     </div>
   );
 };
@@ -521,12 +518,12 @@ export const SectionHeader: React.FC<{
   subtitle?: string;
   action?: React.ReactNode;
 }> = ({ title, subtitle, action }) => (
-  <div className="flex items-center justify-between gap-2 mb-2">
+  <div className="flex items-center justify-between gap-3 mb-3">
     <div className="min-w-0">
-      <h2 className="font-display text-[13px] sm:text-sm font-semibold tracking-tight text-[var(--ink-primary)] leading-snug">
+      <h2 className="font-display text-sm sm:text-[15px] font-semibold tracking-tight text-[var(--ink-primary)] leading-snug">
         {title}
       </h2>
-      {subtitle && <p className="text-[11px] text-[var(--ink-muted)] leading-tight mt-0.5">{subtitle}</p>}
+      {subtitle && <p className="text-xs text-[var(--ink-muted)] leading-snug mt-0.5">{subtitle}</p>}
     </div>
     {action && <div className="shrink-0">{action}</div>}
   </div>
@@ -598,13 +595,18 @@ export const EmptyState: React.FC<{
   className?: string;
 }> = ({ icon, title, description, action, compact = false, className = '' }) => (
   <div
-    className={`relative flex flex-col items-center justify-center text-center ${compact ? 'py-3 px-3.5' : 'py-5 px-4'} hud-surface chamfer-sm border-dashed ${className}`}
+    className={`relative flex flex-col items-center justify-center text-center ${compact ? 'py-5 px-4' : 'py-8 px-6'} ${className}`}
   >
-    <CornerBrackets size={6} />
-    {icon && <div className="mb-1.5 text-[var(--accent-primary)]">{icon}</div>}
-    <h3 className="font-display text-xs sm:text-[13px] font-semibold text-[var(--ink-primary)]">{title}</h3>
-    {description && <p className="mt-0.5 text-[11px] text-[var(--ink-secondary)] max-w-sm leading-snug">{description}</p>}
-    {action && <div className="mt-2.5">{action}</div>}
+    {icon && (
+      <div className="mb-2.5 w-10 h-10 chamfer-xs bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] inline-flex items-center justify-center">
+        {icon}
+      </div>
+    )}
+    <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)]">{title}</h3>
+    {description && (
+      <p className="mt-1 text-xs text-[var(--ink-secondary)] max-w-sm leading-relaxed">{description}</p>
+    )}
+    {action && <div className="mt-3.5">{action}</div>}
   </div>
 );
 

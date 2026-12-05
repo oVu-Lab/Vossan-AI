@@ -337,7 +337,7 @@ export const AppShell: React.FC = () => {
 
           <Link
             to="/coach"
-            className="hidden sm:inline-flex h-[22px] shrink-0 items-center gap-1 whitespace-nowrap px-2 text-[10px] font-semibold text-[var(--accent-ink)] transition-colors chamfer-xs bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)]"
+            className="hidden sm:inline-flex h-[22px] shrink-0 items-center gap-1 whitespace-nowrap px-2 text-[10.5px] font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] transition-colors chamfer-xs border border-[var(--accent-primary)]/40 bg-[var(--accent-soft)] hover:border-[var(--accent-primary)]"
           >
             <MessageSquare className="h-3 w-3" />
             Ask Coach
@@ -379,7 +379,7 @@ export const AppShell: React.FC = () => {
             <LegacyNavigation />
             <div className="flex flex-1 min-w-0 h-full max-h-full flex-col min-h-0">
               <HudViewport sectionLabel={routeLabel} reducedMotion={reducedMotion}>
-                <main className="flex min-h-full shrink-0 flex-col px-2.5 pb-3 pt-2 sm:px-3.5 sm:pb-3.5 sm:pt-2.5 lg:px-4 lg:pt-2.5">
+                <main className="flex min-h-full shrink-0 flex-col px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-5 lg:px-7 lg:pt-5">
                   <motion.div
                     key={location.pathname}
                     variants={reducedMotion ? undefined : PAGE_TRANSITION_VARIANTS}
@@ -389,7 +389,7 @@ export const AppShell: React.FC = () => {
                   >
                     <Outlet />
                   </motion.div>
-                  <LegalFooter className="mt-4 shrink-0" />
+                  <LegalFooter className="mt-8 shrink-0" />
                 </main>
               </HudViewport>
             </div>
@@ -399,7 +399,7 @@ export const AppShell: React.FC = () => {
             <ContextualLeftUtility dockHeight={dockHeight} reducedMotion={reducedMotion} />
             <div className="flex flex-1 min-w-0 h-full max-h-full flex-col min-h-0 max-w-[1440px]">
               <HudViewport sectionLabel={routeLabel} reducedMotion={reducedMotion}>
-                <main className="flex min-h-full shrink-0 flex-col px-2.5 pb-3 pt-2 sm:px-3.5 sm:pb-3.5 sm:pt-2.5 lg:px-4 lg:pt-2.5">
+                <main className="flex min-h-full shrink-0 flex-col px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-5 lg:px-7 lg:pt-5">
                   <motion.div
                     key={location.pathname}
                     variants={reducedMotion ? undefined : PAGE_TRANSITION_VARIANTS}
@@ -409,7 +409,7 @@ export const AppShell: React.FC = () => {
                   >
                     <Outlet />
                   </motion.div>
-                  <LegalFooter className="mt-4 shrink-0" />
+                  <LegalFooter className="mt-8 shrink-0" />
                 </main>
               </HudViewport>
             </div>

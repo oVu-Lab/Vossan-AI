@@ -11,9 +11,9 @@ export const LegalFooter: React.FC<LegalFooterProps> = ({ className = '' }) => {
   return (
     <footer
       aria-label="Site, contact, and policy links"
-      className={`border-t border-[var(--border-subtle)] pt-2 pb-1.5 text-[10px] text-[var(--ink-muted)] ${className}`}
+      className={`border-t border-[var(--border-subtle)] pt-3 pb-2 text-[11px] text-[var(--ink-muted)] opacity-75 hover:opacity-100 transition-opacity ${className}`}
     >
-      <div className="flex flex-col gap-1.5 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
         <nav aria-label="Secondary site links" className="flex flex-wrap items-center gap-x-0.5 gap-y-0.5">
           <Link
             to="/about"
