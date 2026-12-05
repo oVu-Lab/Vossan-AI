@@ -324,21 +324,68 @@ export const SocialPracticePage: React.FC = () => {
       </section>
 
       {/* Compact 2-Column Workspace: Active Roleplay Stage (8 cols) + Scenario Brief & History (4 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-        <section className="lg:col-span-8 min-w-0">
-          <ChamferPanel chamfer="md" brackets accentTop className="p-3 sm:p-3.5 space-y-2.5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+        <section className="lg:col-span-8 min-w-0 flex flex-col">
+          <ChamferPanel chamfer="md" brackets accentTop className="p-3.5 sm:p-4 flex-1 flex flex-col justify-between gap-3">
             {!activeSession ? (
-              <div className="py-5 text-center space-y-2.5">
-                <MessageSquare className="w-6 h-6 mx-auto text-[var(--accent-primary)]" />
-                <div>
-                  <h2 className="font-display text-base font-semibold">Select a scenario above to begin</h2>
-                  <p className="text-xs text-[var(--ink-secondary)] mt-0.5 max-w-md mx-auto">
-                    Practice starting conversations, interview answers, or calm disagreements.
-                  </p>
+              <div className="flex-1 flex flex-col justify-between gap-4 py-1">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
+                  <div className="flex items-start gap-2.5">
+                    <div className="w-8 h-8 chamfer-xs border border-[var(--accent-primary)]/40 bg-[var(--accent-soft)] flex items-center justify-center shrink-0">
+                      <MessageSquare className="w-4 h-4 text-[var(--accent-strong)] dark:text-[var(--accent-primary)]" />
+                    </div>
+                    <div>
+                      <h2 className="font-display text-sm sm:text-base font-semibold text-[var(--ink-primary)]">
+                        Ready to rehearse a conversation
+                      </h2>
+                      <p className="text-xs text-[var(--ink-secondary)] mt-0.5 max-w-lg">
+                        Pick any scenario card above or launch right in below. Practice natural replies by typing or optional voice dictation, then request a 6-point rubric review.
+                      </p>
+                    </div>
+                  </div>
                 </div>
-                <Button size="sm" onClick={() => startScenario(SOCIAL_SCENARIOS[0].id)}>
-                  Start: {SOCIAL_SCENARIOS[0].title}
-                </Button>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {[
+                    {
+                      step: '01',
+                      title: 'Choose Scenario',
+                      detail: 'Select an everyday conversation, interview, or boundary-setting prompt above.',
+                    },
+                    {
+                      step: '02',
+                      title: 'Exchange Turns',
+                      detail: 'Respond naturally via text or microphone while the AI partner stays in character.',
+                    },
+                    {
+                      step: '03',
+                      title: 'Rubric Review',
+                      detail: 'Close the rehearsal to get calm feedback on clarity, listening, structure, and tone.',
+                    },
+                  ].map((item) => (
+                    <div
+                      key={item.step}
+                      className="p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] space-y-1"
+                    >
+                      <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                        Step {item.step}
+                      </span>
+                      <p className="font-display text-xs font-semibold text-[var(--ink-primary)]">{item.title}</p>
+                      <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">{item.detail}</p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--border-subtle)]">
+                  <Button size="sm" onClick={() => startScenario(SOCIAL_SCENARIOS[0].id)}>
+                    Start: {SOCIAL_SCENARIOS[0].title}
+                  </Button>
+                  {SOCIAL_SCENARIOS[1] && (
+                    <Button size="sm" variant="secondary" onClick={() => startScenario(SOCIAL_SCENARIOS[1].id)}>
+                      Try: {SOCIAL_SCENARIOS[1].title}
+                    </Button>
+                  )}
+                </div>
               </div>
             ) : (
               <>
@@ -467,7 +514,7 @@ export const SocialPracticePage: React.FC = () => {
         </section>
 
         {/* Right 4-Col Stack: Scenario Brief + Practice History (promoted from left utility bar) */}
-        <div className="lg:col-span-4 space-y-3 min-w-0">
+        <div className="lg:col-span-4 flex flex-col gap-3 min-w-0">
           <ChamferPanel chamfer="md" accentTop className="p-3.5 space-y-2.5">
             <SectionHeader
               title="Scenario Brief"
@@ -493,15 +540,17 @@ export const SocialPracticePage: React.FC = () => {
             </div>
           </ChamferPanel>
 
-          <ChamferPanel chamfer="md" className="p-3.5 space-y-2.5">
+          <ChamferPanel chamfer="md" className="p-3.5 flex-1 flex flex-col gap-2.5">
             <SectionHeader
               title="Practice History"
               subtitle={`${data.socialSessions.length} saved sessions`}
             />
             {data.socialSessions.length === 0 ? (
-              <p className="text-xs text-[var(--ink-muted)] leading-snug">
-                Completed rehearsal transcripts and rubric feedback appear here for review.
-              </p>
+              <div className="flex-1 flex items-center justify-center text-center chamfer-xs border border-dashed border-[var(--border-subtle)] bg-[var(--surface-canvas)]/60 px-3 py-4">
+                <p className="text-xs text-[var(--ink-muted)] leading-snug">
+                  Completed rehearsal transcripts and rubric feedback appear here for review.
+                </p>
+              </div>
             ) : (
               <ul className="space-y-1.5 max-h-[240px] overflow-y-auto overscroll-contain">
                 {data.socialSessions.slice(0, 8).map((session) => (

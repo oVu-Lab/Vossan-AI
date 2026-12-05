@@ -374,14 +374,14 @@ export const FocusPage: React.FC = () => {
       />
 
       {/* Balanced 12-Column Operating Deck */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
         {/* Main Chronometer Stage (7 cols) */}
         <ChamferPanel
           chamfer="md"
           brackets
           accentTop
           accentColor={mode === 'break' ? 'var(--highlight-primary)' : 'var(--accent-primary)'}
-          className="lg:col-span-7 w-full p-3.5 sm:p-4 flex flex-col items-center space-y-3"
+          className="lg:col-span-7 w-full p-3.5 sm:p-4 flex flex-col items-center justify-between gap-3"
         >
           <SegmentedTabs
             active={mode}
@@ -512,7 +512,7 @@ export const FocusPage: React.FC = () => {
         </ChamferPanel>
 
         {/* Right Telemetry & Session Ledger (5 cols) */}
-        <div className="lg:col-span-5 space-y-3 min-w-0">
+        <div className="lg:col-span-5 flex flex-col gap-3 min-w-0">
           <ChamferPanel chamfer="md" accentTop accentColor="var(--signal-emerald)" className="p-3.5 space-y-3">
             <div className="flex items-baseline justify-between gap-2">
               <div className="min-w-0">
@@ -595,7 +595,7 @@ export const FocusPage: React.FC = () => {
             </div>
           </ChamferPanel>
 
-          <ChamferPanel chamfer="md" className="p-3.5 space-y-2">
+          <ChamferPanel chamfer="md" className="p-3.5 flex-1 flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
                 Recent Sessions
@@ -605,9 +605,12 @@ export const FocusPage: React.FC = () => {
               </span>
             </div>
             {recentSessions.length === 0 ? (
-              <p className="text-xs text-[var(--ink-muted)] leading-snug">
-                Start a chronometer block and log it to build your attention ledger.
-              </p>
+              <div className="flex-1 flex flex-col items-center justify-center text-center chamfer-xs border border-dashed border-[var(--border-subtle)] bg-[var(--surface-canvas)]/60 px-3 py-4">
+                <p className="text-xs font-medium text-[var(--ink-secondary)]">No focus blocks logged yet</p>
+                <p className="text-[11px] text-[var(--ink-muted)] leading-snug mt-0.5 max-w-xs">
+                  Start a chronometer block and log it to build your attention ledger.
+                </p>
+              </div>
             ) : (
               <ul className="space-y-1.5">
                 {recentSessions.map((session) => (
@@ -633,8 +636,8 @@ export const FocusPage: React.FC = () => {
       </div>
 
       {/* Bottom 2-Column Distraction Guard & Trigger Ledger (promoted from left utility bar) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-        <ChamferPanel chamfer="md" className="lg:col-span-6 p-3.5 space-y-2.5 min-w-0">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+        <ChamferPanel chamfer="md" className="lg:col-span-6 p-3.5 flex flex-col gap-2.5 min-w-0">
           <SectionHeader
             title="Distraction Boundaries"
             subtitle={`${data.focusSettings.distractingSites.length} sites flagged for mindful avoidance`}
@@ -652,9 +655,11 @@ export const FocusPage: React.FC = () => {
             </Button>
           </form>
           {data.focusSettings.distractingSites.length === 0 ? (
-            <p className="text-xs text-[var(--ink-muted)] leading-snug">
-              List sites or apps that commonly pull you out of deep work to keep your boundary explicit.
-            </p>
+            <div className="flex-1 flex items-center chamfer-xs border border-dashed border-[var(--border-subtle)] bg-[var(--surface-canvas)]/60 px-3 py-2.5">
+              <p className="text-xs text-[var(--ink-muted)] leading-snug">
+                List sites or apps that commonly pull you out of deep work to keep your boundary explicit.
+              </p>
+            </div>
           ) : (
             <div className="flex flex-wrap gap-1.5">
               {data.focusSettings.distractingSites.map((site) => (
@@ -677,7 +682,7 @@ export const FocusPage: React.FC = () => {
           )}
         </ChamferPanel>
 
-        <ChamferPanel chamfer="md" className="lg:col-span-6 p-3.5 space-y-2.5 min-w-0">
+        <ChamferPanel chamfer="md" className="lg:col-span-6 p-3.5 flex flex-col gap-2.5 min-w-0">
           <SectionHeader
             title="Log Distraction Trigger"
             subtitle="Spot recurring interruptions and adjust your environment"

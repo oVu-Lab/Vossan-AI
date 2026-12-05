@@ -25,7 +25,7 @@ import {
   Select,
   TextArea,
 } from '../design-system/primitives';
-import { ChamferPanel, HexBadge, SegmentedGauge } from '../design-system/hud';
+import { ChamferPanel, HexBadge, SegmentedGauge, TelemetryMetric } from '../design-system/hud';
 import { playInterfaceSound } from '../design-system/sound';
 
 /* -------------------------------------------------------------------------- */
@@ -92,6 +92,82 @@ export const ChallengesPage: React.FC = () => {
     }
   };
 
+  const activeCount = data.challenges.filter((c) => !c.completed).length;
+  const completedCount = data.challenges.filter((c) => c.completed).length;
+  const availableXpPool = data.challenges.filter((c) => !c.completed).reduce((sum, c) => sum + c.xpReward, 0);
+  const avgCompletionPct =
+    data.challenges.length > 0
+      ? Math.round(
+          data.challenges.reduce(
+            (sum, c) => sum + Math.min(100, (c.currentCount / Math.max(1, c.targetCount)) * 100),
+            0,
+          ) / data.challenges.length,
+        )
+      : 0;
+
+  const starterBlueprints: Array<{
+    title: string;
+    description: string;
+    scope: ChallengeScope;
+    category: string;
+    targetCount: number;
+    xpReward: number;
+  }> = [
+    {
+      title: '5-Day Deep Focus Sprint',
+      description: 'Complete at least one uninterrupted 25-minute focus block for 5 days.',
+      scope: 'weekly',
+      category: 'Focus',
+      targetCount: 5,
+      xpReward: 90,
+    },
+    {
+      title: 'Morning Desk Mobility Week',
+      description: 'Log 5 short 10-minute mobility or walk breaks across the week.',
+      scope: 'weekly',
+      category: 'Movement',
+      targetCount: 5,
+      xpReward: 75,
+    },
+    {
+      title: 'Evening Reflection Cadence',
+      description: 'Capture 3 honest end-of-day planner reflections to sharpen clarity.',
+      scope: 'personal',
+      category: 'Reflection',
+      targetCount: 3,
+      xpReward: 60,
+    },
+    {
+      title: 'Zero-Overdue Daily Sweep',
+      description: 'Clear or reschedule all morning priority tasks before dinner.',
+      scope: 'daily',
+      category: 'Planning',
+      targetCount: 1,
+      xpReward: 40,
+    },
+  ];
+
+  const handleAddBlueprint = async (bp: (typeof starterBlueprints)[number]) => {
+    try {
+      await saveChallenge({
+        id: `ch-${Date.now()}`,
+        ...bp,
+        currentCount: 0,
+        completed: false,
+        startDate: toDateKey(),
+        isCustom: true,
+      });
+      playInterfaceSound('confirm');
+      pushToast({ title: `Added "${bp.title}"`, tone: 'success' });
+    } catch (err) {
+      pushToast({
+        title: 'Could not add challenge',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    }
+  };
+
   return (
     <div className="space-y-3">
       <PageHeader
@@ -119,15 +195,46 @@ export const ChallengesPage: React.FC = () => {
         }
       />
 
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <TelemetryMetric
+          label="Active Quests"
+          value={activeCount}
+          detail="In progress"
+          accentColor="var(--accent-primary)"
+          icon={<Flame className="w-3.5 h-3.5" />}
+        />
+        <TelemetryMetric
+          label="Completed"
+          value={completedCount}
+          detail={`Of ${data.challenges.length} total`}
+          accentColor="var(--signal-emerald)"
+          icon={<CheckCircle2 className="w-3.5 h-3.5" />}
+        />
+        <TelemetryMetric
+          label="XP Available"
+          value={`+${availableXpPool}`}
+          detail="Pending upon completion"
+          accentColor="var(--highlight-primary)"
+          icon={<Trophy className="w-3.5 h-3.5" />}
+        />
+        <TelemetryMetric
+          label="Quest Progress"
+          value={`${avgCompletionPct}%`}
+          detail="Average completion"
+          accentColor="var(--signal-teal)"
+          progress={avgCompletionPct}
+        />
+      </section>
+
       {visible.length === 0 ? (
         <EmptyState
           icon={<Flame className="w-6 h-6" />}
           title="No challenges in this scope"
-          description="Create a sustainable personal challenge to build focus or consistency."
+          description="Create a sustainable personal challenge or pick a starter blueprint below."
           action={<Button size="sm" onClick={() => setModalOpen(true)}>Create Challenge</Button>}
         />
       ) : (
-        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-2.5 items-stretch">
           {visible.map((ch) => {
             const pct = Math.min(100, Math.round((ch.currentCount / Math.max(1, ch.targetCount)) * 100));
             return (
@@ -138,7 +245,7 @@ export const ChallengesPage: React.FC = () => {
                 accentTop
                 accentColor={ch.completed ? 'var(--signal-emerald)' : 'var(--accent-primary)'}
                 interactive
-                className="p-3 flex flex-col justify-between gap-2"
+                className="p-3.5 flex flex-col justify-between gap-2.5"
               >
                 <div className="space-y-1">
                   <div className="flex items-start justify-between gap-2">
@@ -195,6 +302,37 @@ export const ChallengesPage: React.FC = () => {
           })}
         </div>
       )}
+
+      {/* Curated Starter Blueprints — ensures scope views are actionable and never sparse */}
+      <ChamferPanel chamfer="md" className="p-3.5 space-y-2.5">
+        <SectionHeader
+          title="Sustainable Quest Blueprints"
+          subtitle="One-click starter challenges designed for steady progress without burnout"
+        />
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2">
+          {starterBlueprints.map((bp) => (
+            <div
+              key={bp.title}
+              className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-2.5 flex flex-col justify-between gap-2"
+            >
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-1.5 font-mono text-[9.5px] uppercase">
+                  <span className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                    {bp.scope} · {bp.category}
+                  </span>
+                  <span className="text-[var(--highlight-primary)] font-semibold">+{bp.xpReward} XP</span>
+                </div>
+                <p className="font-display text-xs font-semibold text-[var(--ink-primary)] leading-snug">{bp.title}</p>
+                <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">{bp.description}</p>
+              </div>
+              <Button size="sm" variant="secondary" className="w-full" onClick={() => void handleAddBlueprint(bp)}>
+                <Plus className="w-3 h-3" />
+                Add Quest ({bp.targetCount}×)
+              </Button>
+            </div>
+          ))}
+        </div>
+      </ChamferPanel>
 
       <AdSenseSlot placementId="challenges_banner" />
 
@@ -348,51 +486,209 @@ export const AchievementsPage: React.FC = () => {
       />
 
       {/* 4-Zone Experience Command Deck */}
-      {view === 'overview' && <ExperienceCommandDeck view="overview" />}
+      {view === 'overview' && (
+        <div className="space-y-3">
+          <ExperienceCommandDeck view="overview" />
+
+          {/* Lower Standing Deck: Next Achievable Badges (7 cols) + XP Reward Schedule (5 cols) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+            <ChamferPanel chamfer="md" className="lg:col-span-7 p-3.5 flex flex-col justify-between gap-2.5">
+              <div className="space-y-2.5">
+                <SectionHeader
+                  title="Next Achievable Badges"
+                  subtitle={`${data.userAchievements.length} of ${ACHIEVEMENT_CATALOG.length} permanent achievements unlocked`}
+                  action={
+                    <button
+                      type="button"
+                      onClick={() => setView('gallery')}
+                      className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer"
+                    >
+                      Open Gallery →
+                    </button>
+                  }
+                />
+                <div className="grid sm:grid-cols-2 gap-2">
+                  {ACHIEVEMENT_CATALOG.filter((a) => !unlockedMap.has(a.id))
+                    .slice(0, 4)
+                    .map((ach) => (
+                      <div
+                        key={ach.id}
+                        className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-2.5 flex flex-col justify-between gap-1.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+                            {ach.category}
+                          </span>
+                          <span className="font-mono text-[10.5px] font-semibold text-[var(--highlight-primary)]">
+                            +{ach.xpReward} XP
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <HexBadge size={26} color="var(--accent-primary)">
+                            <Award className="w-3 h-3" />
+                          </HexBadge>
+                          <p className="font-display text-xs font-semibold text-[var(--ink-primary)] truncate">
+                            {ach.title}
+                          </p>
+                        </div>
+                        <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
+                          {ach.unlockConditionText}
+                        </p>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            </ChamferPanel>
+
+            <ChamferPanel chamfer="md" className="lg:col-span-5 p-3.5 flex flex-col justify-between gap-2.5">
+              <div className="space-y-2">
+                <SectionHeader
+                  title="How Permanent XP Works"
+                  subtitle="Activities accrue pending XP and settle at day close"
+                />
+                <ul className="divide-y divide-[var(--border-subtle)] text-xs font-mono">
+                  {[
+                    ['Focus Session', '+25 XP', 'Completed deep-work block'],
+                    ['Movement Session', '+30 XP', 'Workout, walk, or mobility'],
+                    ['Habit Check-In', '+15 XP', 'Scheduled habit completed'],
+                    ['Planner Task', '+10 XP', 'Priority task checked off'],
+                    ['Daily Reflection', '+20 XP', 'Evening review saved'],
+                    ['Breathing Reset', '+15 XP', 'Completed calm session'],
+                  ].map(([source, reward, note]) => (
+                    <li key={source} className="py-1.5 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="text-[var(--ink-primary)] font-sans font-medium block leading-tight">
+                          {source}
+                        </span>
+                        <span className="text-[10px] font-sans text-[var(--ink-muted)]">{note}</span>
+                      </div>
+                      <span className="text-[var(--highlight-primary)] font-semibold shrink-0 tabular-nums">
+                        {reward}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <button
+                type="button"
+                onClick={() => setView('activity')}
+                className="w-full text-center font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline pt-1.5 border-t border-[var(--border-subtle)] cursor-pointer"
+              >
+                Inspect Full XP Activity Ledger →
+              </button>
+            </ChamferPanel>
+          </div>
+        </div>
+      )}
       {view === 'activity' && <ExperienceCommandDeck view="activity" />}
 
       {/* Unlockable Signal Palettes */}
       {view === 'themes' && (
-      <ChamferPanel chamfer="md" className="p-3 space-y-2">
-        <SectionHeader title="Unlockable Signal Palettes" subtitle="Cosmetic themes unlocked through real consistency" />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-          {PALETTE_META.map((pal) => {
-            const unlocked = unlockedPalettes.includes(pal.id);
-            const active = data.preferences.accent === pal.id;
-            return (
-              <button
-                key={pal.id}
-                type="button"
-                disabled={!unlocked}
-                onClick={() => {
-                  playInterfaceSound('toggle');
-                  setAccent(pal.id);
-                }}
-                className={`text-left p-2.5 chamfer-xs border transition-colors ${
-                  active
-                    ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
-                    : unlocked
-                      ? 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] hud-interactive cursor-pointer'
-                      : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] opacity-55 cursor-not-allowed'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 mb-1">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-4 h-4 chamfer-xs border border-white/15 shrink-0" style={{ backgroundColor: pal.swatch }} />
-                    <p className="font-display text-xs font-semibold text-[var(--ink-primary)] truncate">{pal.name}</p>
-                  </div>
-                  {!unlocked ? (
-                    <Lock className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
-                  ) : active ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
-                  ) : null}
+        <div className="space-y-3">
+          <ChamferPanel chamfer="md" accentTop className="p-3.5 space-y-2.5">
+            <SectionHeader title="Unlockable Signal Palettes" subtitle="Cosmetic HUD themes unlocked permanently through real consistency" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              {PALETTE_META.map((pal) => {
+                const unlocked = unlockedPalettes.includes(pal.id);
+                const active = data.preferences.accent === pal.id;
+                return (
+                  <button
+                    key={pal.id}
+                    type="button"
+                    disabled={!unlocked}
+                    onClick={() => {
+                      playInterfaceSound('toggle');
+                      setAccent(pal.id);
+                    }}
+                    className={`text-left p-3 chamfer-xs border transition-colors flex flex-col justify-between gap-2 ${
+                      active
+                        ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
+                        : unlocked
+                          ? 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] hud-interactive cursor-pointer'
+                          : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] opacity-60 cursor-not-allowed'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="w-4 h-4 chamfer-xs border border-white/15 shrink-0" style={{ backgroundColor: pal.swatch }} />
+                        <p className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)] truncate">{pal.name}</p>
+                      </div>
+                      {!unlocked ? (
+                        <Lock className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
+                      ) : active ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+                      ) : null}
+                    </div>
+                    <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">{pal.unlockHint}</p>
+                    <div className="h-1 w-full bg-[var(--surface-subtle)] overflow-hidden">
+                      <div
+                        className="h-full"
+                        style={{ width: unlocked ? '100%' : '28%', backgroundColor: pal.swatch, opacity: unlocked ? 1 : 0.45 }}
+                      />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </ChamferPanel>
+
+          {/* Live Signal Telemetry Preview & Unlock Roadmap */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+            <ChamferPanel chamfer="md" brackets className="lg:col-span-7 p-3.5 space-y-3">
+              <SectionHeader
+                title="Live HUD Signal Preview"
+                subtitle={`Active signal: ${PALETTE_META.find((p) => p.id === data.preferences.accent)?.name ?? 'Glacier Cyan'}`}
+              />
+              <div className="grid sm:grid-cols-3 gap-2">
+                <TelemetryMetric label="Primary Signal" value="ACTIVE" detail="Accent hairlines" />
+                <TelemetryMetric label="Standing Level" value={`LV ${levelInfo.level}`} detail={levelInfo.title} />
+                <TelemetryMetric
+                  label="Palettes Owned"
+                  value={`${unlockedPalettes.length}/4`}
+                  progress={Math.round((unlockedPalettes.length / 4) * 100)}
+                />
+              </div>
+              <div className="space-y-1.5 pt-1">
+                <div className="flex items-center justify-between font-mono text-[10px] text-[var(--ink-muted)]">
+                  <span>CALIBRATED ENERGY GAUGE PREVIEW</span>
+                  <span>{levelInfo.progressPercent}%</span>
                 </div>
-                <p className="text-[11px] text-[var(--ink-muted)] line-clamp-1">{pal.unlockHint}</p>
-              </button>
-            );
-          })}
+                <SegmentedGauge percent={Math.max(35, levelInfo.progressPercent)} segments={20} height={8} label="Active palette gauge preview" />
+              </div>
+            </ChamferPanel>
+
+            <ChamferPanel chamfer="md" className="lg:col-span-5 p-3.5 space-y-2.5">
+              <SectionHeader title="Palette Unlock Roadmap" subtitle="Permanent level milestones" />
+              <div className="space-y-2">
+                {[
+                  { name: 'Cobalt Pulse', targetLevel: 3, swatch: '#60A5FA', alt: 'Or unlock Deep Work Hour' },
+                  { name: 'Emerald Signal', targetLevel: 5, swatch: '#34D399', alt: 'Or unlock Steady Cadence' },
+                  { name: 'Titanium Slate', targetLevel: 7, swatch: '#94A3B8', alt: 'Or unlock Summit Reached' },
+                ].map((tier) => {
+                  const pct = Math.min(100, Math.round((levelInfo.level / tier.targetLevel) * 100));
+                  return (
+                    <div
+                      key={tier.name}
+                      className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-2.5 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
+                          <span className="w-2.5 h-2.5 chamfer-xs" style={{ backgroundColor: tier.swatch }} />
+                          {tier.name}
+                        </span>
+                        <span className="font-mono text-[10px] tabular-nums text-[var(--ink-muted)]">
+                          LV {Math.min(levelInfo.level, tier.targetLevel)}/{tier.targetLevel}
+                        </span>
+                      </div>
+                      <SegmentedGauge percent={pct} segments={12} height={4} color={tier.swatch} label={`${tier.name} unlock progress`} />
+                      <p className="text-[10.5px] text-[var(--ink-muted)]">{tier.alt}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            </ChamferPanel>
+          </div>
         </div>
-      </ChamferPanel>
       )}
 
       {/* Achievement Gallery */}

@@ -727,6 +727,7 @@ export const DashboardPage: React.FC = () => {
                   {guidance.scheduledHabits.length === 0 ? (
                     <EmptyState
                       compact
+                      className="flex-1"
                       icon={<Repeat className="w-4 h-4" />}
                       title="No habits today"
                       action={
@@ -789,6 +790,7 @@ export const DashboardPage: React.FC = () => {
                   {guidance.activeGoals.length === 0 ? (
                     <EmptyState
                       compact
+                      className="flex-1"
                       icon={<Target className="w-4 h-4" />}
                       title="No active goals"
                       action={
@@ -837,7 +839,7 @@ export const DashboardPage: React.FC = () => {
             if (widgetId === 'focus') {
               return (
                 <ChamferPanel key={widgetId} chamfer="sm" className="min-w-0 p-2.5 flex flex-col justify-between gap-1.5">
-                  <div>
+                  <div className="flex-1 flex flex-col">
                     <SectionHeader
                       title="Schedule"
                       subtitle={`${upcomingEvents.length} upcoming`}
@@ -852,9 +854,14 @@ export const DashboardPage: React.FC = () => {
                       }
                     />
                     {upcomingEvents.length === 0 ? (
-                      <p className="text-[11px] text-[var(--ink-muted)] leading-snug">
-                        No upcoming calendar events.
-                      </p>
+                      <div className="flex-1 flex flex-col items-center justify-center text-center chamfer-xs border border-dashed border-[var(--border-subtle)] bg-[var(--surface-canvas)]/60 px-3 py-3 gap-1.5">
+                        <p className="text-[11px] font-medium text-[var(--ink-secondary)]">
+                          Open schedule ahead
+                        </p>
+                        <p className="text-[10.5px] text-[var(--ink-muted)] leading-snug">
+                          Block a focus window or add a calendar checkpoint.
+                        </p>
+                      </div>
                     ) : (
                       <ul className="divide-y divide-[var(--border-subtle)]">
                         {upcomingEvents.slice(0, 3).map((ev) => (
@@ -1022,7 +1029,7 @@ export const DashboardPage: React.FC = () => {
                       label={`Experience progress: ${xpSummary.committedXp} permanent, ${xpSummary.pendingXp} pending`}
                     />
                   </div>
-                  {unlockedDefs.length > 0 && (
+                  {unlockedDefs.length > 0 ? (
                     <ul className="space-y-1">
                       {unlockedDefs.slice(0, 2).map(({ def }) => (
                         <li key={def.id} className="flex items-center gap-1.5 text-[10.5px]">
@@ -1036,6 +1043,16 @@ export const DashboardPage: React.FC = () => {
                         </li>
                       ))}
                     </ul>
+                  ) : (
+                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--border-subtle)] text-[10px] font-mono text-[var(--ink-muted)]">
+                      <span>0 badges unlocked yet</span>
+                      <Link
+                        to="/achievements"
+                        className="uppercase tracking-[0.07em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                      >
+                        Browse Badges
+                      </Link>
+                    </div>
                   )}
                 </ChamferPanel>
               );

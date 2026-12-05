@@ -316,6 +316,77 @@ export const CommunityPage: React.FC = () => {
     }
   };
 
+  const renderCommunityPreviewDeck = () => (
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+      <ChamferPanel chamfer="md" accentTop className="lg:col-span-7 p-3.5 sm:p-4 space-y-2.5">
+        <div>
+          <p className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+            Discussion Channels
+          </p>
+          <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)] mt-0.5">
+            Structured Topics for Real Progress
+          </h2>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {[
+            { name: 'Milestone', detail: 'Celebrate finished goals, streak recoveries, and completed focus sprints.' },
+            { name: 'Habit Tip', detail: 'Share sustainable cues, friction reducers, and realistic weekly schedules.' },
+            { name: 'Reflection Prompt', detail: 'Compare end-of-week takeaways and thoughtful review questions.' },
+            { name: 'Accountability', detail: 'Post a concrete commitment for the week and check back in.' },
+            { name: 'Question', detail: 'Ask peers how they handle scheduling bottlenecks or low-energy weeks.' },
+          ].map((ch) => (
+            <div
+              key={ch.name}
+              className="p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] space-y-1"
+            >
+              <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                {ch.name}
+              </p>
+              <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">{ch.detail}</p>
+            </div>
+          ))}
+        </div>
+      </ChamferPanel>
+
+      <ChamferPanel chamfer="md" accentTop accentColor="var(--signal-emerald)" className="lg:col-span-5 p-3.5 sm:p-4 flex flex-col justify-between gap-3">
+        <div className="space-y-2.5">
+          <div>
+            <p className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--signal-emerald)]">
+              Constructive Space
+            </p>
+            <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)] mt-0.5">
+              Privacy &amp; Moderation Standards
+            </h2>
+          </div>
+          <div className="space-y-2">
+            {[
+              {
+                title: 'Minimal Public Identity',
+                detail: 'Posts show only your chosen display name, @handle, and level. Private workspace entries are never exposed.',
+              },
+              {
+                title: 'Full Author Control',
+                detail: 'Edit or permanently delete any post or comment you publish at any time.',
+              },
+              {
+                title: 'One-Click Reporting',
+                detail: 'Flag spam or off-topic posts directly; community reports trigger automatic safety holds for review.',
+              },
+            ].map((rule) => (
+              <div
+                key={rule.title}
+                className="p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]"
+              >
+                <p className="text-xs font-semibold text-[var(--ink-primary)]">{rule.title}</p>
+                <p className="text-[11px] text-[var(--ink-secondary)] leading-snug mt-0.5">{rule.detail}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </ChamferPanel>
+    </div>
+  );
+
   if (!experience.showPremiumFeatures) {
     return (
       <div className="space-y-3">
@@ -324,7 +395,7 @@ export const CommunityPage: React.FC = () => {
           title="Community"
           subtitle="Enable Premium Mode in your Profile to join the Vossan AI Community."
         />
-        <ChamferPanel chamfer="lg" className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <ChamferPanel chamfer="lg" accentTop className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p className="text-xs sm:text-sm text-[var(--ink-secondary)]">
             Vossan AI is currently running in Free Local-First Mode. Enable Premium Mode (free during preview) from your Profile page to access Community discussions.
           </p>
@@ -332,6 +403,7 @@ export const CommunityPage: React.FC = () => {
             <Button size="sm">Go to Profile</Button>
           </Link>
         </ChamferPanel>
+        {renderCommunityPreviewDeck()}
       </div>
     );
   }
@@ -372,14 +444,17 @@ export const CommunityPage: React.FC = () => {
 
       <AdBlockPremiumGate featureName="Community">
         {!account ? (
-          <ChamferPanel chamfer="lg" className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <p className="text-xs sm:text-sm text-[var(--ink-secondary)]">
-              Sign in to a Vossan AI cloud account in your Profile to view the community feed, publish posts, and join discussions.
-            </p>
-            <Link to="/profile" className="shrink-0">
-              <Button size="sm">Sign In on Profile</Button>
-            </Link>
-          </ChamferPanel>
+          <div className="space-y-3">
+            <ChamferPanel chamfer="lg" accentTop className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <p className="text-xs sm:text-sm text-[var(--ink-secondary)]">
+                Sign in to a Vossan AI cloud account in your Profile to view the community feed, publish posts, and join discussions.
+              </p>
+              <Link to="/profile" className="shrink-0">
+                <Button size="sm">Sign In on Profile</Button>
+              </Link>
+            </ChamferPanel>
+            {renderCommunityPreviewDeck()}
+          </div>
         ) : (
           <div className="space-y-3">
             {/* Feed */}
@@ -399,7 +474,7 @@ export const CommunityPage: React.FC = () => {
               </ChamferPanel>
             ) : (
               <div className="space-y-3">
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 items-stretch">
                   {feed.posts.map((post) => (
                     <ChamferPanel key={post.id} chamfer="md" className="p-3 flex flex-col justify-between gap-2">
                       <div className="space-y-1.5">

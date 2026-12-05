@@ -106,6 +106,64 @@ export const WorkoutsDashboardPage: React.FC = () => {
   const sessions = [...data.workoutSessions].sort((a, b) => b.date.localeCompare(a.date));
   const totalMinutes = sessions.reduce((s, w) => s + w.durationMinutes, 0);
   const last7Count = sessions.filter((s) => s.date >= toDateKey(new Date(Date.now() - 7 * 86400_000))).length;
+  const avgMinutes = sessions.length > 0 ? Math.round(totalMinutes / sessions.length) : 0;
+  const weeklyGoalSessions = 4;
+  const weeklyProgressPct = Math.min(100, Math.round((last7Count / weeklyGoalSessions) * 100));
+
+  const last7Days = Array.from({ length: 7 }, (_, idx) => {
+    const dt = new Date();
+    dt.setDate(dt.getDate() - (6 - idx));
+    const key = toDateKey(dt);
+    const dayLabel = dt.toLocaleDateString('en-US', { weekday: 'short' });
+    const mins = sessions
+      .filter((s) => s.date === key)
+      .reduce((acc, s) => acc + s.durationMinutes, 0);
+    return { key, dayLabel, mins, isToday: idx === 6 };
+  });
+
+  const quickMovePresets: Array<{
+    id: string;
+    title: string;
+    type: WorkoutSession['activityType'];
+    minutes: number;
+    effort: WorkoutSession['perceivedEffort'];
+    cue: string;
+  }> = [
+    { id: 'qm-walk', title: 'Brisk Outdoor Walk', type: 'walking', minutes: 20, effort: 'light', cue: 'Steady pace, fresh air' },
+    { id: 'qm-mob', title: 'Desk Mobility Flow', type: 'stretching', minutes: 10, effort: 'light', cue: 'Neck, shoulders & hips' },
+    { id: 'qm-run', title: 'Easy Zone-2 Run', type: 'running', minutes: 25, effort: 'moderate', cue: 'Conversational cadence' },
+    { id: 'qm-stretch', title: 'Evening Unwind Stretch', type: 'stretching', minutes: 15, effort: 'light', cue: 'Lower back & hamstrings' },
+    { id: 'qm-cycle', title: 'Steady Cycling Ride', type: 'cycling', minutes: 30, effort: 'moderate', cue: 'Low-impact endurance' },
+    { id: 'qm-recov', title: 'Active Recovery Day', type: 'movement', minutes: 15, effort: 'light', cue: 'Gentle joint circulation' },
+  ];
+
+  const handleQuickLogPreset = async (preset: (typeof quickMovePresets)[number]) => {
+    try {
+      await logWorkoutSession({
+        id: `ws-${Date.now()}`,
+        title: preset.title,
+        activityType: preset.type,
+        date: toDateKey(),
+        durationMinutes: preset.minutes,
+        exercises: [],
+        notes: preset.cue,
+        perceivedEffort: preset.effort,
+        createdAt: new Date().toISOString(),
+      });
+      playInterfaceSound('complete');
+      pushToast({
+        title: `${preset.title} logged`,
+        description: `${preset.minutes}m recorded (+30 pending XP).`,
+        tone: 'success',
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Could not record session',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    }
+  };
 
   const handleLogActivity = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -161,12 +219,13 @@ export const WorkoutsDashboardPage: React.FC = () => {
         }
       />
 
-      <section className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         <TelemetryMetric
           label="This Week"
-          value={last7Count}
-          detail="Steady effort + rest"
+          value={`${last7Count}/${weeklyGoalSessions}`}
+          detail="Weekly cadence target"
           accentColor="var(--accent-primary)"
+          progress={weeklyProgressPct}
           icon={<Activity className="w-3.5 h-3.5" />}
         />
         <TelemetryMetric
@@ -183,76 +242,246 @@ export const WorkoutsDashboardPage: React.FC = () => {
           accentColor="var(--highlight-primary)"
           icon={<Timer className="w-3.5 h-3.5" />}
         />
+        <TelemetryMetric
+          label="Avg Session"
+          value={avgMinutes > 0 ? `${avgMinutes}m` : '15–25m'}
+          detail={avgMinutes > 0 ? 'Per logged workout' : 'Recommended range'}
+          accentColor="var(--signal-teal)"
+          icon={<Play className="w-3.5 h-3.5" />}
+        />
       </section>
 
-      {/* Single-Viewport 12-Col Split: Quick-Start Templates (8 cols) + Recent History (4 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-        <section className="lg:col-span-8 space-y-2 min-w-0">
-          <SectionHeader title="Quick-Start Routines" subtitle="Guided set & rest timers" />
-          <div className="grid sm:grid-cols-2 gap-2.5">
-            {data.workoutTemplates.map((tpl) => (
-              <ChamferPanel
-                key={tpl.id}
-                chamfer="sm"
-                interactive
-                className="p-3 flex items-center justify-between gap-2.5"
+      {/* Row 1: Aligned 12-Col Deck — Guided Routines (8 cols) + 7-Day Cadence & Activity Log (4 cols) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+        <ChamferPanel chamfer="md" accentTop className="lg:col-span-8 p-3.5 flex flex-col gap-3 min-w-0">
+          <SectionHeader
+            title="Quick-Start Routines"
+            subtitle="Guided exercise sequences with automatic rest timers"
+            action={
+              <Link
+                to="/workouts/library"
+                className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
               >
-                <div className="min-w-0">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--ink-muted)] truncate">
-                    {tpl.category} · {tpl.estimatedMinutes}m · {tpl.exercises.length} ex.
-                  </p>
-                  <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)] mt-0.5 truncate">{tpl.name}</h3>
-                  <p className="text-[11px] text-[var(--ink-secondary)] mt-0.5 line-clamp-2">{tpl.description}</p>
+                Manage All →
+              </Link>
+            }
+          />
+          <div className="grid sm:grid-cols-2 gap-2.5 flex-1">
+            {data.workoutTemplates.map((tpl) => {
+              const totalSets = tpl.exercises.reduce((sum, ex) => sum + ex.sets, 0);
+              const durationScore = Math.min(100, Math.round((tpl.estimatedMinutes / 35) * 100));
+              return (
+                <div
+                  key={tpl.id}
+                  className="chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-3 flex flex-col justify-between gap-2.5 hud-interactive transition-colors"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] truncate">
+                          {tpl.category} · {tpl.estimatedMinutes}m · {totalSets} sets
+                        </p>
+                        <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)] mt-0.5 leading-snug">
+                          {tpl.name}
+                        </h3>
+                      </div>
+                      <Button size="sm" onClick={() => navigate(`/workouts/session/${tpl.id}`)} className="shrink-0">
+                        <Play className="w-3 h-3" />
+                        Start
+                      </Button>
+                    </div>
+                    <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">{tpl.description}</p>
+                    <ul className="space-y-1 pt-1.5 border-t border-[var(--border-subtle)]">
+                      {tpl.exercises.slice(0, 4).map((ex) => (
+                        <li
+                          key={ex.exerciseId}
+                          className="flex items-center justify-between gap-2 text-[11px] font-mono"
+                        >
+                          <span className="truncate text-[var(--ink-primary)]">{ex.name}</span>
+                          <span className="shrink-0 text-[10px] text-[var(--ink-muted)] tabular-nums">
+                            {ex.sets}×{ex.reps} · {ex.restSeconds}s
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="pt-1.5 border-t border-[var(--border-subtle)] space-y-1">
+                    <div className="flex items-center justify-between text-[10px] font-mono text-[var(--ink-muted)]">
+                      <span>SESSION LOAD</span>
+                      <span className="tabular-nums">{tpl.exercises.length} movements</span>
+                    </div>
+                    <SegmentedGauge percent={durationScore} segments={12} height={4} label={`${tpl.name} duration load`} />
+                  </div>
                 </div>
-                <Button size="sm" onClick={() => navigate(`/workouts/session/${tpl.id}`)} className="shrink-0">
-                  <Play className="w-3 h-3" />
-                  Start
-                </Button>
-              </ChamferPanel>
+              );
+            })}
+          </div>
+        </ChamferPanel>
+
+        <ChamferPanel as="aside" chamfer="md" accentTop className="lg:col-span-4 p-3.5 flex flex-col justify-between gap-3 min-w-0">
+          <div className="space-y-3">
+            {/* 7-Day Movement Cadence Strip */}
+            <div className="space-y-2">
+              <SectionHeader
+                title="7-Day Cadence"
+                subtitle={`${last7Count} active ${last7Count === 1 ? 'session' : 'sessions'} this week`}
+              />
+              <div className="grid grid-cols-7 gap-1.5">
+                {last7Days.map((day) => {
+                  const active = day.mins > 0;
+                  return (
+                    <div
+                      key={day.key}
+                      className={`chamfer-xs border px-1 py-2 text-center flex flex-col items-center justify-between gap-1 ${
+                        active
+                          ? 'border-[var(--signal-emerald)]/60 bg-[var(--signal-emerald)]/12'
+                          : day.isToday
+                            ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-soft)]/30'
+                            : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)]'
+                      }`}
+                    >
+                      <span className="font-mono text-[9px] uppercase text-[var(--ink-muted)]">{day.dayLabel}</span>
+                      <span
+                        className={`font-mono text-[10px] font-semibold tabular-nums ${
+                          active ? 'text-[var(--signal-emerald)]' : 'text-[var(--ink-muted)]'
+                        }`}
+                      >
+                        {active ? `${day.mins}m` : '—'}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Recent Activity List */}
+            <div className="pt-2 border-t border-[var(--border-subtle)] space-y-2">
+              <SectionHeader
+                title="Recent Activity"
+                subtitle={`${sessions.length} recorded sessions`}
+              />
+              {sessions.length === 0 ? (
+                <div className="chamfer-xs border border-dashed border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-3 space-y-2">
+                  <p className="text-xs text-[var(--ink-secondary)] leading-snug">
+                    No movement logged yet. Start a guided routine, tap a quick-log preset below, or record a custom session.
+                  </p>
+                  <Button size="sm" variant="secondary" className="w-full" onClick={() => setActivityModal(true)}>
+                    <Activity className="w-3.5 h-3.5" />
+                    Log Custom Movement
+                  </Button>
+                </div>
+              ) : (
+                <ul className="space-y-1.5 max-h-[210px] overflow-y-auto overscroll-contain">
+                  {sessions.slice(0, 6).map((session) => (
+                    <li
+                      key={session.id}
+                      className="flex items-start justify-between gap-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-medium text-[var(--ink-primary)]">{session.title}</p>
+                        <p className="font-mono text-[9.5px] text-[var(--ink-muted)]">
+                          {session.date} · {session.durationMinutes}m · {session.activityType}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteSession(session)}
+                        aria-label={`Delete session ${session.title}`}
+                        className="shrink-0 p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between text-[11px] font-mono text-[var(--ink-muted)]">
+            <span>MOVEMENT REWARD</span>
+            <span className="text-[var(--highlight-primary)] font-semibold">+30 pending XP / session</span>
+          </div>
+        </ChamferPanel>
+      </div>
+
+      {/* Row 2: One-Click Quick-Log Deck (7 cols) + Exercise Spotlight (5 cols) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+        <ChamferPanel chamfer="md" className="lg:col-span-7 p-3.5 flex flex-col gap-2.5 min-w-0">
+          <SectionHeader
+            title="One-Click Quick Log"
+            subtitle="Record everyday movement instantly — walks, mobility, cardio, or active recovery"
+          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2 flex-1">
+            {quickMovePresets.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => void handleQuickLogPreset(preset)}
+                className="text-left chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-2.5 hover:border-[var(--accent-primary)] hud-interactive transition-colors flex flex-col justify-between gap-1.5 cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                    {preset.type}
+                  </span>
+                  <span className="font-mono text-[10px] font-semibold tabular-nums text-[var(--ink-primary)]">
+                    {preset.minutes}m
+                  </span>
+                </div>
+                <div>
+                  <p className="font-display text-xs font-semibold text-[var(--ink-primary)] leading-snug">
+                    {preset.title}
+                  </p>
+                  <p className="text-[10.5px] text-[var(--ink-muted)] mt-0.5 leading-tight">{preset.cue}</p>
+                </div>
+                <span className="inline-flex items-center gap-1 font-mono text-[9.5px] uppercase tracking-[0.06em] text-[var(--signal-emerald)] pt-1 border-t border-[var(--border-subtle)]">
+                  <Plus className="w-3 h-3" />
+                  Log Now
+                </span>
+              </button>
             ))}
           </div>
-        </section>
+        </ChamferPanel>
 
-        <ChamferPanel as="aside" chamfer="md" accentTop className="lg:col-span-4 p-3.5 space-y-2.5 min-w-0">
-          <SectionHeader
-            title="Recent Activity"
-            subtitle={`${sessions.length} recorded sessions`}
-          />
-          {sessions.length === 0 ? (
-            <div className="space-y-2.5 py-1">
-              <p className="text-xs text-[var(--ink-secondary)] leading-snug">
-                No movement logged yet. Start a guided routine on the left or log a walk, stretch, or recovery day.
-              </p>
-              <Button size="sm" variant="secondary" className="w-full" onClick={() => setActivityModal(true)}>
-                <Activity className="w-3.5 h-3.5" />
-                Log First Movement
-              </Button>
-            </div>
-          ) : (
-            <ul className="space-y-1.5 max-h-[340px] overflow-y-auto overscroll-contain">
-              {sessions.slice(0, 8).map((session) => (
-                <li
-                  key={session.id}
-                  className="flex items-start justify-between gap-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-2"
+        <ChamferPanel chamfer="md" className="lg:col-span-5 p-3.5 flex flex-col justify-between gap-2.5 min-w-0">
+          <div className="space-y-2.5">
+            <SectionHeader
+              title="Exercise Spotlight"
+              subtitle="Joint-friendly movements from your local library"
+              action={
+                <Link
+                  to="/workouts/library"
+                  className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
                 >
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-medium text-[var(--ink-primary)]">{session.title}</p>
-                    <p className="font-mono text-[9.5px] text-[var(--ink-muted)]">
-                      {session.date} · {session.durationMinutes}m · {session.activityType}
+                  Full Library ({data.exercises.length}) →
+                </Link>
+              }
+            />
+            <div className="space-y-2">
+              {data.exercises.slice(0, 3).map((ex) => (
+                <div
+                  key={ex.id}
+                  className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-2.5 space-y-1"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-display text-xs font-semibold text-[var(--ink-primary)] truncate">
+                      {ex.name}
                     </p>
+                    <span className="font-mono text-[10px] tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)] shrink-0">
+                      {ex.defaultSets}×{ex.defaultReps}
+                    </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDeleteSession(session)}
-                    aria-label={`Delete session ${session.title}`}
-                    className="shrink-0 p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </li>
+                  <p className="font-mono text-[9.5px] uppercase tracking-[0.06em] text-[var(--ink-muted)]">
+                    {ex.category} · {ex.muscleGroup} · {ex.defaultRestSeconds}s rest
+                  </p>
+                  <p className="text-[11px] text-[var(--ink-secondary)] line-clamp-2 leading-snug">
+                    {ex.instructions}
+                  </p>
+                </div>
               ))}
-            </ul>
-          )}
+            </div>
+          </div>
         </ChamferPanel>
       </div>
 

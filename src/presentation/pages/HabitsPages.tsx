@@ -438,12 +438,14 @@ export const HabitsPage: React.FC = () => {
           label="Done Today"
           value={`${doneTodayCount}/${activeCount}`}
           detail={activeCount > 0 ? `${Math.round((doneTodayCount / activeCount) * 100)}% of active` : 'Ready to start'}
+          progress={activeCount > 0 ? Math.round((doneTodayCount / activeCount) * 100) : 0}
           accentColor="var(--signal-emerald)"
         />
         <TelemetryMetric
           label="30-Day Avg"
           value={`${avg30dRate}%`}
           detail="Rolling consistency"
+          progress={avg30dRate}
           accentColor="var(--signal-teal)"
         />
         <TelemetryMetric
@@ -455,7 +457,7 @@ export const HabitsPage: React.FC = () => {
       </section>
 
       {/* Main 12-Column Deck: Habits Grid / Starter Blueprints (8 cols) + 30-Day Portfolio (4 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
         <div className="lg:col-span-8 space-y-3 min-w-0">
           {filteredHabits.length === 0 ? (
             <>

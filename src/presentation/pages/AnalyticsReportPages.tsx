@@ -33,7 +33,6 @@ import { useRegisterContextualUtility } from '../context/ContextualUtilityContex
 import { AdSenseSlot } from '../components/AdSenseSlot';
 import {
   Button,
-  EmptyState,
   ErrorState,
   InlineMarkdown,
   PageHeader,
@@ -262,29 +261,40 @@ export const AnalyticsPage: React.FC = () => {
         />
       </section>
 
-      {!hasAnyActivity ? (
-        <EmptyState
-          icon={<Calendar className="w-6 h-6" />}
-          title="No recorded entries in this window yet"
-          description="Log a habit check-in or complete a focus session to explore trend lines."
-          action={
-            <div className="flex items-center gap-2 flex-wrap justify-center">
-              <Link to="/habits">
-                <Button size="sm">Log Today&apos;s Habits</Button>
-              </Link>
-              <Link to="/focus">
-                <Button variant="secondary" size="sm">
-                  Start Focus Session
-                </Button>
-              </Link>
+      {!hasAnyActivity && (
+        <ChamferPanel chamfer="sm" accentTop className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <Calendar className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <p className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
+                Telemetry armed · No activity recorded in this window yet
+              </p>
+              <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
+                Charts below display live baselines and will populate automatically as you complete habits, tasks, focus blocks, or workouts.
+              </p>
             </div>
-          }
-        />
-      ) : (
-        <>
-          {/* Primary Charts Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            <ChamferPanel chamfer="md" accentTop className="p-3">
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+            <Link to="/habits">
+              <Button size="sm">Log Today&apos;s Habits</Button>
+            </Link>
+            <Link to="/focus">
+              <Button variant="secondary" size="sm">
+                Start Focus
+              </Button>
+            </Link>
+            <Link to="/planner">
+              <Button variant="ghost" size="sm">
+                Plan Today
+              </Button>
+            </Link>
+          </div>
+        </ChamferPanel>
+      )}
+
+      {/* Primary Charts Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-stretch">
+        <ChamferPanel chamfer="md" accentTop className="p-3.5 flex flex-col">
               <SectionHeader
                 title="Daily Habit Consistency"
                 subtitle="% of scheduled habits completed"
@@ -391,13 +401,30 @@ export const AnalyticsPage: React.FC = () => {
           </div>
 
           {/* Category Breakdown + Goal Progress Ring */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-            <ChamferPanel chamfer="md" className="lg:col-span-2 p-3.5">
-              <SectionHeader title="Habit Completions by Category" subtitle="Momentum distribution" />
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-stretch">
+            <ChamferPanel chamfer="md" className="lg:col-span-2 p-3.5 flex flex-col justify-between gap-2">
+              <SectionHeader title="Habit Completions by Category" subtitle="Momentum distribution across life pillars" />
               {overview.categoryBreakdown.length === 0 ? (
-                <p className="text-xs text-[var(--ink-muted)] py-3">
-                  Complete habits across categories to see your personal momentum distribution.
-                </p>
+                <div className="grid sm:grid-cols-2 gap-2.5 flex-1">
+                  {[
+                    { name: 'Focus & Deep Work', hint: 'Tracked via Focus timer sessions' },
+                    { name: 'Daily Habits', hint: 'Tracked via Habit check-ins' },
+                    { name: 'Movement & Health', hint: 'Tracked via Workouts & Mobility' },
+                    { name: 'Planning & Clarity', hint: 'Tracked via Daily Planner & Reflections' },
+                  ].map((pillar) => (
+                    <div
+                      key={pillar.name}
+                      className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-2.5 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-medium text-[var(--ink-primary)]">{pillar.name}</span>
+                        <span className="font-mono text-[10px] text-[var(--ink-muted)]">0 logged</span>
+                      </div>
+                      <SegmentedGauge percent={0} segments={14} height={5} label={`${pillar.name} baseline`} />
+                      <p className="text-[10.5px] text-[var(--ink-muted)]">{pillar.hint}</p>
+                    </div>
+                  ))}
+                </div>
               ) : (
                 <div className="grid sm:grid-cols-2 gap-x-4 gap-y-2">
                   {overview.categoryBreakdown.map((item) => {
@@ -423,10 +450,10 @@ export const AnalyticsPage: React.FC = () => {
               )}
             </ChamferPanel>
 
-            <ChamferPanel chamfer="md" brackets className="p-3.5 flex flex-col justify-between gap-2">
+            <ChamferPanel chamfer="md" brackets className="p-3.5 flex flex-col justify-between gap-2.5">
               <SectionHeader title="Horizon Momentum" subtitle="Active goal completion" />
               <div className="flex items-center gap-3">
-                <ProgressRing percent={overview.avgGoalProgress} size={58} strokeWidth={5} />
+                <ProgressRing percent={overview.avgGoalProgress} size={64} strokeWidth={5} />
                 <div className="space-y-0.5 min-w-0">
                   <p className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
                     {overview.activeGoalsCount} active {overview.activeGoalsCount === 1 ? 'goal' : 'goals'}
@@ -448,8 +475,6 @@ export const AnalyticsPage: React.FC = () => {
               </div>
             </ChamferPanel>
           </div>
-        </>
-      )}
 
       <AdSenseSlot placementId="analytics_sidebar" />
     </div>
@@ -717,113 +742,152 @@ export const WeeklyReportPage: React.FC = () => {
       </ChamferPanel>
 
       {/* Part 2: AI Weekly Interpretation & Saved Snapshots */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-        <ChamferPanel chamfer="md" accentTop accentColor="var(--highlight-primary)" className="lg:col-span-8 p-3.5">
-          <div className="pb-2 border-b border-[var(--border-subtle)] flex flex-wrap items-baseline justify-between gap-2">
-            <div className="flex flex-wrap items-baseline gap-2">
-              <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--highlight-primary)]">
-                Part 2 · AI Interpretation
-              </span>
-              <h2 className="font-display text-sm sm:text-base font-semibold text-[var(--ink-primary)]">
-                {activeSnapshot
-                  ? `Review for ${activeSnapshot.weekStart} — ${activeSnapshot.weekEnd}`
-                  : 'No AI Weekly Review Yet'}
-              </h2>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+        <ChamferPanel chamfer="md" accentTop accentColor="var(--highlight-primary)" className="lg:col-span-8 p-3.5 flex flex-col justify-between gap-3">
+          <div>
+            <div className="pb-2 border-b border-[var(--border-subtle)] flex flex-wrap items-baseline justify-between gap-2">
+              <div className="flex flex-wrap items-baseline gap-2">
+                <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--highlight-primary)]">
+                  Part 2 · AI Interpretation
+                </span>
+                <h2 className="font-display text-sm sm:text-base font-semibold text-[var(--ink-primary)]">
+                  {activeSnapshot
+                    ? `Review for ${activeSnapshot.weekStart} — ${activeSnapshot.weekEnd}`
+                    : 'Ready to Synthesize Weekly Review'}
+                </h2>
+              </div>
             </div>
-          </div>
 
-          {activeSnapshot?.aiReview ? (
-            <div className="mt-2.5 space-y-2.5 text-xs">
-              <div>
-                <h3 className="font-mono text-[10px] uppercase tracking-[0.08em] font-semibold text-[var(--ink-primary)] mb-1">Recorded Achievements</h3>
-                <ul className="space-y-0.5 list-disc pl-4 text-[var(--ink-secondary)]">
-                  {activeSnapshot.aiReview.recordedAchievements.map((item, idx) => (
-                    <li key={idx}><InlineMarkdown content={item} /></li>
+            {activeSnapshot?.aiReview ? (
+              <div className="mt-2.5 space-y-2.5 text-xs">
+                <div>
+                  <h3 className="font-mono text-[10px] uppercase tracking-[0.08em] font-semibold text-[var(--ink-primary)] mb-1">Recorded Achievements</h3>
+                  <ul className="space-y-0.5 list-disc pl-4 text-[var(--ink-secondary)]">
+                    {activeSnapshot.aiReview.recordedAchievements.map((item, idx) => (
+                      <li key={idx}><InlineMarkdown content={item} /></li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-2 border-t border-[var(--border-subtle)]">
+                  <div>
+                    <h3 className="font-mono text-[10px] uppercase tracking-[0.08em] font-semibold text-[var(--ink-primary)] mb-1">Consistency Patterns</h3>
+                    <ul className="space-y-0.5 list-disc pl-4 text-[var(--ink-secondary)]">
+                      {activeSnapshot.aiReview.consistencyPatterns.map((item, idx) => (
+                        <li key={idx}><InlineMarkdown content={item} /></li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <h3 className="font-mono text-[10px] uppercase tracking-[0.08em] font-semibold text-[var(--ink-primary)] mb-1">Potential Obstacles</h3>
+                    <ul className="space-y-0.5 list-disc pl-4 text-[var(--ink-secondary)]">
+                      {activeSnapshot.aiReview.potentialObstacles.map((item, idx) => (
+                        <li key={idx}><InlineMarkdown content={item} /></li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <h3 className="font-mono text-[10px] uppercase tracking-[0.08em] font-semibold text-[var(--ink-primary)] mb-1">Practical Suggestions</h3>
+                    <ul className="space-y-0.5 list-disc pl-4 text-[var(--ink-secondary)]">
+                      {activeSnapshot.aiReview.practicalSuggestions.map((item, idx) => (
+                        <li key={idx}><InlineMarkdown content={item} /></li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <h3 className="font-mono text-[10px] uppercase tracking-[0.08em] font-semibold text-[var(--ink-primary)] mb-1">Next Week Priorities</h3>
+                    <ul className="space-y-0.5 list-disc pl-4 text-[var(--ink-secondary)]">
+                      {activeSnapshot.aiReview.nextWeekPriorities.map((item, idx) => (
+                        <li key={idx}><InlineMarkdown content={item} /></li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-3 space-y-3">
+                <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                  Generate a grounded synthesis strictly from your recorded habits, tasks, focus blocks, and reflections — never invented data. Your review will cover:
+                </p>
+                <div className="grid sm:grid-cols-2 gap-2">
+                  {[
+                    ['01 · Recorded Achievements', 'Concrete wins pulled directly from your completed items.'],
+                    ['02 · Consistency Patterns', 'Days and categories where your cadence held steady.'],
+                    ['03 · Friction & Obstacles', 'Bottlenecks or drop-offs spotted across your week.'],
+                    ['04 · Next Week Priorities', '3 focused adjustments for the upcoming 7-day cycle.'],
+                  ].map(([title, desc]) => (
+                    <div
+                      key={title}
+                      className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-2.5 space-y-0.5"
+                    >
+                      <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--highlight-primary)]">
+                        {title}
+                      </p>
+                      <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">{desc}</p>
+                    </div>
                   ))}
-                </ul>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-2 border-t border-[var(--border-subtle)]">
-                <div>
-                  <h3 className="font-mono text-[10px] uppercase tracking-[0.08em] font-semibold text-[var(--ink-primary)] mb-1">Consistency Patterns</h3>
-                  <ul className="space-y-0.5 list-disc pl-4 text-[var(--ink-secondary)]">
-                    {activeSnapshot.aiReview.consistencyPatterns.map((item, idx) => (
-                      <li key={idx}><InlineMarkdown content={item} /></li>
-                    ))}
-                  </ul>
                 </div>
-                <div>
-                  <h3 className="font-mono text-[10px] uppercase tracking-[0.08em] font-semibold text-[var(--ink-primary)] mb-1">Potential Obstacles</h3>
-                  <ul className="space-y-0.5 list-disc pl-4 text-[var(--ink-secondary)]">
-                    {activeSnapshot.aiReview.potentialObstacles.map((item, idx) => (
-                      <li key={idx}><InlineMarkdown content={item} /></li>
-                    ))}
-                  </ul>
-                </div>
-                <div>
-                  <h3 className="font-mono text-[10px] uppercase tracking-[0.08em] font-semibold text-[var(--ink-primary)] mb-1">Practical Suggestions</h3>
-                  <ul className="space-y-0.5 list-disc pl-4 text-[var(--ink-secondary)]">
-                    {activeSnapshot.aiReview.practicalSuggestions.map((item, idx) => (
-                      <li key={idx}><InlineMarkdown content={item} /></li>
-                    ))}
-                  </ul>
-                </div>
-                <div>
-                  <h3 className="font-mono text-[10px] uppercase tracking-[0.08em] font-semibold text-[var(--ink-primary)] mb-1">Next Week Priorities</h3>
-                  <ul className="space-y-0.5 list-disc pl-4 text-[var(--ink-secondary)]">
-                    {activeSnapshot.aiReview.nextWeekPriorities.map((item, idx) => (
-                      <li key={idx}><InlineMarkdown content={item} /></li>
-                    ))}
-                  </ul>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <Button size="sm" onClick={handleGenerateReview} disabled={generating}>
+                    <Sparkles className="w-3.5 h-3.5" />
+                    Generate AI Review
+                  </Button>
+                  <Button size="sm" variant="secondary" onClick={handleSaveFactsOnly}>
+                    Save Facts Snapshot Only
+                  </Button>
                 </div>
               </div>
-            </div>
-          ) : (
-            <div className="py-5 text-center space-y-2">
-              <p className="text-xs text-[var(--ink-secondary)] max-w-md mx-auto">
-                Generate a structured review grounded strictly in your recorded habits, focus minutes, and reflections.
-              </p>
-              <Button size="sm" onClick={handleGenerateReview} disabled={generating}>
-                <Sparkles className="w-3.5 h-3.5" />
-                Generate AI Review
-              </Button>
-            </div>
-          )}
+            )}
+          </div>
         </ChamferPanel>
 
         {/* Saved Snapshots Archive */}
-        <ChamferPanel chamfer="md" className="lg:col-span-4 p-3.5 space-y-2">
-          <SectionHeader title="Saved Snapshots" subtitle={`${sortedSnapshots.length} local`} />
-          {sortedSnapshots.length === 0 ? (
-            <p className="text-xs text-[var(--ink-muted)] py-2">
-              Weekly reports appear here for month-over-month comparison.
-            </p>
-          ) : (
-            <div className="space-y-1.5 max-h-[260px] overflow-y-auto overscroll-contain pr-0.5">
-              {sortedSnapshots.map((snap) => {
-                const isSelected = activeSnapshot?.id === snap.id;
-                return (
-                  <button
-                    key={snap.id}
-                    type="button"
-                    onClick={() => setSelectedSnapshotId(snap.id)}
-                    className={`w-full text-left p-2 chamfer-xs border transition-colors cursor-pointer ${
-                      isSelected
-                        ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
-                        : 'border-[var(--border-subtle)] hover:bg-[var(--surface-subtle)]'
-                    }`}
-                  >
-                    <p className="text-xs font-medium text-[var(--ink-primary)] font-mono tabular-nums">
-                      {snap.weekStart} → {snap.weekEnd}
-                    </p>
-                    <p className="text-[11px] text-[var(--ink-secondary)] mt-0.5 tabular-nums">
-                      {snap.factsSummary.habitsCompleted} habits · {snap.factsSummary.focusMinutes}m focus ·{' '}
-                      {snap.aiReview ? 'AI review' : 'Facts only'}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-          )}
+        <ChamferPanel chamfer="md" className="lg:col-span-4 p-3.5 flex flex-col justify-between gap-2.5">
+          <div className="space-y-2.5 flex-1 flex flex-col">
+            <SectionHeader title="Saved Snapshots" subtitle={`${sortedSnapshots.length} stored locally`} />
+            {sortedSnapshots.length === 0 ? (
+              <div className="flex-1 flex flex-col justify-center chamfer-xs border border-dashed border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-3.5 space-y-1.5 text-xs text-[var(--ink-muted)]">
+                <p className="font-medium text-[var(--ink-primary)]">No saved weekly archives yet</p>
+                <p className="leading-snug">
+                  Save facts snapshots or AI reviews each Sunday to track month-over-month rhythm and reflection trends.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-1.5 max-h-[280px] overflow-y-auto overscroll-contain pr-0.5">
+                {sortedSnapshots.map((snap) => {
+                  const isSelected = activeSnapshot?.id === snap.id;
+                  return (
+                    <button
+                      key={snap.id}
+                      type="button"
+                      onClick={() => setSelectedSnapshotId(snap.id)}
+                      className={`w-full text-left p-2.5 chamfer-xs border transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
+                          : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] hover:bg-[var(--surface-subtle)]'
+                      }`}
+                    >
+                      <p className="text-xs font-medium text-[var(--ink-primary)] font-mono tabular-nums">
+                        {snap.weekStart} → {snap.weekEnd}
+                      </p>
+                      <p className="text-[11px] text-[var(--ink-secondary)] mt-0.5 tabular-nums">
+                        {snap.factsSummary.habitsCompleted} habits · {snap.factsSummary.focusMinutes}m focus ·{' '}
+                        {snap.aiReview ? 'AI review' : 'Facts only'}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+          <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between text-[11px]">
+            <span className="text-[var(--ink-muted)]">Explore raw charts</span>
+            <Link
+              to="/analytics"
+              className="font-mono uppercase tracking-[0.06em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+            >
+              Analytics →
+            </Link>
+          </div>
         </ChamferPanel>
       </div>
     </div>

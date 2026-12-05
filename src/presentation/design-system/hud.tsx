@@ -289,26 +289,54 @@ export const TelemetryMetric: React.FC<{
   detail?: string;
   accentColor?: string;
   icon?: React.ReactNode;
-}> = ({ label, value, detail, accentColor = 'var(--accent-primary)', icon }) => (
-  <div className="hud-surface chamfer-xs px-2.5 py-1.5 flex flex-col justify-between gap-0.5 min-w-0">
-    <div className="flex items-center justify-between gap-1.5">
-      <span className="text-[9px] font-mono tracking-[0.1em] uppercase text-[var(--ink-muted)] truncate">
-        {label}
-      </span>
-      {icon && (
-        <span className="shrink-0" style={{ color: accentColor }}>
-          {icon}
+  progress?: number;
+}> = ({ label, value, detail, accentColor = 'var(--accent-primary)', icon, progress }) => {
+  const clampedProgress =
+    typeof progress === 'number' ? Math.max(0, Math.min(100, Math.round(progress))) : undefined;
+
+  return (
+    <div className="relative hud-surface chamfer-xs px-3 py-2.5 flex flex-col justify-between gap-1.5 min-w-0 overflow-hidden">
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 left-0 right-3 h-[1.5px]"
+        style={{
+          background: `linear-gradient(90deg, ${accentColor} 0%, transparent 65%)`,
+          opacity: 0.72,
+        }}
+      />
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[9.5px] font-mono tracking-[0.11em] uppercase text-[var(--ink-muted)] truncate">
+          {label}
         </span>
+        {icon && (
+          <span
+            className="w-6 h-6 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] inline-flex items-center justify-center shrink-0"
+            style={{ color: accentColor }}
+          >
+            {icon}
+          </span>
+        )}
+      </div>
+      <div className="flex items-baseline justify-between gap-2 min-w-0">
+        <p className="font-display text-lg sm:text-xl font-bold tabular-nums text-[var(--ink-primary)] tracking-tight leading-none">
+          {value}
+        </p>
+        {detail && <p className="text-[11px] text-[var(--ink-secondary)] truncate">{detail}</p>}
+      </div>
+      {clampedProgress !== undefined && (
+        <div
+          aria-hidden="true"
+          className="h-[3px] w-full bg-[var(--surface-subtle)] overflow-hidden"
+        >
+          <div
+            className="h-full transition-[width] duration-300"
+            style={{ width: `${clampedProgress}%`, backgroundColor: accentColor }}
+          />
+        </div>
       )}
     </div>
-    <div className="flex items-baseline justify-between gap-1.5 min-w-0">
-      <p className="font-display text-sm sm:text-base font-bold tabular-nums text-[var(--ink-primary)] tracking-tight leading-tight">
-        {value}
-      </p>
-      {detail && <p className="text-[10px] text-[var(--ink-secondary)] truncate">{detail}</p>}
-    </div>
-  </div>
-);
+  );
+};
 
 /* -------------------------------------------------------------------------- */
 /* Meridian Signature Hex-Core Momentum Reactor (Compact Dashboard Module)    */

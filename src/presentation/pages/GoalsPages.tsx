@@ -373,6 +373,7 @@ export const GoalsPage: React.FC = () => {
           label="Avg Progress"
           value={`${avgGoalProgress}%`}
           detail="Across active goals"
+          progress={avgGoalProgress}
           accentColor="var(--signal-emerald)"
         />
         <TelemetryMetric
@@ -390,7 +391,7 @@ export const GoalsPage: React.FC = () => {
       </section>
 
       {/* Main 12-Column Deck: Goals Grid / Starters (8 cols) + Milestone Portfolio (4 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
         <div className="lg:col-span-8 space-y-3 min-w-0">
           {visibleGoals.length === 0 ? (
             <>
@@ -880,7 +881,7 @@ export const GoalDetailPage: React.FC = () => {
       </div>
 
       {/* 12-Column Split: Milestone Track (7 cols) + Linked Tasks & Goal Reflections (5 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
         <ChamferPanel chamfer="md" brackets accentTop className="lg:col-span-7 p-3.5 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <SectionHeader

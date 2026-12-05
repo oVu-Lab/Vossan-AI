@@ -37,6 +37,7 @@ export const NutritionJournalPage: React.FC = () => {
   const navigate = useNavigate();
   const [modalOpen, setModalOpen] = useState(false);
 
+  const [categoryFilter, setCategoryFilter] = useState<'all' | MealCategory>('all');
   const [name, setName] = useState('');
   const [category, setCategory] = useState<MealCategory>('lunch');
   const [time, setTime] = useState('12:30');
@@ -107,7 +108,87 @@ export const NutritionJournalPage: React.FC = () => {
 
   if (!data || !summary) return null;
 
+  const todayKey = toDateKey();
   const meals = [...data.meals].sort((a, b) => `${b.date}${b.time}`.localeCompare(`${a.date}${a.time}`));
+  const todayMeals = meals.filter((m) => m.date === todayKey);
+  const filteredMeals = categoryFilter === 'all' ? meals : meals.filter((m) => m.category === categoryFilter);
+
+  const mealSlots: Array<{ id: MealCategory; label: string; defaultTime: string; hint: string }> = [
+    { id: 'breakfast', label: 'Breakfast', defaultTime: '08:30', hint: 'Morning fuel & hydration' },
+    { id: 'lunch', label: 'Lunch', defaultTime: '12:45', hint: 'Midday steady energy' },
+    { id: 'dinner', label: 'Dinner', defaultTime: '19:00', hint: 'Balanced evening plate' },
+    { id: 'snack', label: 'Snack', defaultTime: '15:30', hint: 'Fruit, nuts, or light bite' },
+  ];
+
+  const todaySlotCount = mealSlots.filter((slot) => todayMeals.some((m) => m.category === slot.id)).length;
+  const rhythmPct = Math.round((todaySlotCount / mealSlots.length) * 100);
+
+  const quickMealTemplates: Array<{
+    name: string;
+    category: MealCategory;
+    time: string;
+    ingredients: string[];
+    summary: string;
+  }> = [
+    {
+      name: 'Oats, Berries & Chia Bowl',
+      category: 'breakfast',
+      time: '08:30',
+      ingredients: ['rolled oats', 'blueberries', 'chia seeds', 'yogurt'],
+      summary: 'Fiber-rich morning grains with antioxidants and protein.',
+    },
+    {
+      name: 'Salmon & Quinoa Greens Plate',
+      category: 'lunch',
+      time: '12:45',
+      ingredients: ['salmon', 'quinoa', 'spinach', 'avocado', 'olive oil'],
+      summary: 'Balanced omega-3 protein, leafy greens, and slow carbs.',
+    },
+    {
+      name: 'Roasted Chicken & Veg Medley',
+      category: 'dinner',
+      time: '19:00',
+      ingredients: ['chicken breast', 'sweet potato', 'broccoli', 'garlic'],
+      summary: 'Whole-food dinner supporting recovery and steady satiety.',
+    },
+    {
+      name: 'Apple Slices & Almond Butter',
+      category: 'snack',
+      time: '15:30',
+      ingredients: ['apple', 'almond butter', 'cinnamon'],
+      summary: 'Crisp afternoon snack pairing fiber with healthy fats.',
+    },
+  ];
+
+  const openModalForSlot = (slotCategory: MealCategory, slotTime: string) => {
+    setCategory(slotCategory);
+    setTime(slotTime);
+    setModalOpen(true);
+  };
+
+  const handleQuickLogMeal = async (tpl: (typeof quickMealTemplates)[number]) => {
+    try {
+      await saveMeal({
+        id: `meal-${Date.now()}`,
+        date: todayKey,
+        time: tpl.time,
+        category: tpl.category,
+        name: tpl.name,
+        description: 'Logged via quick balanced meal template.',
+        ingredients: tpl.ingredients,
+        nutritionSummary: tpl.summary,
+        notes: '',
+        createdAt: new Date().toISOString(),
+      });
+      pushToast({ title: `${tpl.name} logged`, tone: 'success' });
+    } catch (err) {
+      pushToast({
+        title: 'Could not save meal',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    }
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -165,60 +246,198 @@ export const NutritionJournalPage: React.FC = () => {
         }
       />
 
-      <section className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        <TelemetryMetric label="Meals Logged" value={meals.length} accentColor="var(--accent-primary)" />
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <TelemetryMetric
+          label="Today's Rhythm"
+          value={`${todaySlotCount}/4`}
+          detail="Meal check-in slots"
+          accentColor="var(--accent-primary)"
+          progress={rhythmPct}
+          icon={<Utensils className="w-3.5 h-3.5" />}
+        />
+        <TelemetryMetric
+          label="Meals Logged"
+          value={meals.length}
+          detail="Local food journal"
+          accentColor="var(--highlight-primary)"
+        />
         <TelemetryMetric
           label="Distinct Ingredients"
           value={summary.varietyCount}
-          detail="Variety observation"
+          detail="Plant & food variety"
           accentColor="var(--signal-emerald)"
         />
-        <TelemetryMetric label="Days Recorded" value={summary.uniqueDays} accentColor="var(--signal-teal)" />
+        <TelemetryMetric
+          label="Days Recorded"
+          value={summary.uniqueDays}
+          detail="Consistent tracking"
+          accentColor="var(--signal-teal)"
+        />
       </section>
 
-      <ChamferPanel chamfer="md" className="p-3.5 space-y-2.5">
-        <SectionHeader title="Meal History" subtitle={`${meals.length} recorded meals`} />
-        {meals.length === 0 ? (
-          <EmptyState
-            icon={<Utensils className="w-6 h-6" />}
-            title="No meals recorded yet"
-            description="Record a meal manually or try the AI Food Scanner."
-            action={<Button size="sm" onClick={() => setModalOpen(true)}>Record First Meal</Button>}
-          />
-        ) : (
-          <ul className="grid md:grid-cols-2 xl:grid-cols-3 gap-2.5">
-            {meals.map((m) => (
-              <li key={m.id} className="p-2.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)] flex items-start justify-between gap-2">
-                <div className="space-y-0.5 min-w-0">
-                  <div className="flex flex-wrap items-baseline gap-1.5">
-                    <p className="text-xs sm:text-sm font-semibold text-[var(--ink-primary)] truncate">{m.name}</p>
-                    <span className="text-[10px] font-mono text-[var(--ink-muted)]">
-                      {m.date} · {m.time} · {m.category}
-                      {m.aiAnalyzed ? ` · AI (${m.uncertaintyLevel ?? 'medium'})` : ''}
-                    </span>
-                  </div>
-                  {m.description && <p className="text-[11px] text-[var(--ink-secondary)] line-clamp-2">{m.description}</p>}
-                  {m.ingredients.length > 0 && (
-                    <p className="text-[11px] text-[var(--ink-muted)] truncate">Ingredients: {m.ingredients.join(', ')}</p>
-                  )}
-                  {m.nutritionSummary && (
-                    <p className="text-[11px] text-[var(--ink-secondary)] line-clamp-2">{m.nutritionSummary}</p>
-                  )}
-                  {m.notes && <p className="text-[11px] italic text-[var(--ink-muted)] truncate">Note: {m.notes}</p>}
-                </div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+        <ChamferPanel chamfer="md" accentTop className="lg:col-span-8 p-3.5 flex flex-col gap-3 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <SectionHeader title="Meal History" subtitle={`${filteredMeals.length} shown · ${meals.length} total`} />
+            <div className="flex flex-wrap gap-1">
+              {(['all', 'breakfast', 'lunch', 'dinner', 'snack'] as const).map((cat) => (
                 <button
+                  key={cat}
                   type="button"
-                  onClick={() => setConfirmDeleteMeal(m)}
-                  aria-label={`Delete meal ${m.name}`}
-                  className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer shrink-0"
+                  onClick={() => setCategoryFilter(cat)}
+                  className={`px-2 py-1 font-mono text-[10px] uppercase tracking-[0.06em] chamfer-xs cursor-pointer transition-colors ${
+                    categoryFilter === cat
+                      ? 'bg-[var(--accent-primary)] text-[var(--accent-ink)] font-semibold'
+                      : 'bg-[var(--surface-canvas)] border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                  }`}
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  {cat}
                 </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </ChamferPanel>
+              ))}
+            </div>
+          </div>
+
+          {filteredMeals.length === 0 ? (
+            <div className="space-y-3 flex-1 flex flex-col justify-between">
+              <EmptyState
+                compact
+                icon={<Utensils className="w-5 h-5" />}
+                title={meals.length === 0 ? 'No meals recorded yet' : `No ${categoryFilter} entries yet`}
+                description="Log a custom meal, scan a photo with AI, or tap a balanced starter template below."
+                action={
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <Button size="sm" onClick={() => setModalOpen(true)}>
+                      <Plus className="w-3.5 h-3.5" />
+                      Record Meal
+                    </Button>
+                    <Button size="sm" variant="secondary" onClick={() => navigate('/nutrition/scanner')}>
+                      <Camera className="w-3.5 h-3.5" />
+                      Scan Meal Photo
+                    </Button>
+                  </div>
+                }
+              />
+
+              <div className="space-y-2 pt-1">
+                <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+                  One-Click Balanced Meal Templates
+                </p>
+                <div className="grid sm:grid-cols-2 gap-2">
+                  {quickMealTemplates.map((tpl) => (
+                    <button
+                      key={tpl.name}
+                      type="button"
+                      onClick={() => void handleQuickLogMeal(tpl)}
+                      className="text-left chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-2.5 hover:border-[var(--accent-primary)] hud-interactive transition-colors flex flex-col justify-between gap-1.5 cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                          {tpl.category} · {tpl.time}
+                        </span>
+                        <span className="font-mono text-[9.5px] uppercase text-[var(--signal-emerald)]">+ Log</span>
+                      </div>
+                      <p className="font-display text-xs font-semibold text-[var(--ink-primary)]">{tpl.name}</p>
+                      <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">{tpl.summary}</p>
+                      <p className="font-mono text-[10px] text-[var(--ink-muted)] truncate">
+                        {tpl.ingredients.join(' · ')}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <ul className="grid md:grid-cols-2 gap-2.5">
+              {filteredMeals.map((m) => (
+                <li
+                  key={m.id}
+                  className="p-3 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)] flex items-start justify-between gap-2"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-baseline gap-1.5">
+                      <p className="text-xs sm:text-sm font-semibold text-[var(--ink-primary)] truncate">{m.name}</p>
+                      <span className="text-[10px] font-mono text-[var(--ink-muted)]">
+                        {m.date} · {m.time} · {m.category}
+                        {m.aiAnalyzed ? ` · AI (${m.uncertaintyLevel ?? 'medium'})` : ''}
+                      </span>
+                    </div>
+                    {m.description && <p className="text-[11px] text-[var(--ink-secondary)] line-clamp-2">{m.description}</p>}
+                    {m.ingredients.length > 0 && (
+                      <p className="text-[11px] text-[var(--ink-muted)] truncate">Ingredients: {m.ingredients.join(', ')}</p>
+                    )}
+                    {m.nutritionSummary && (
+                      <p className="text-[11px] text-[var(--ink-secondary)] line-clamp-2">{m.nutritionSummary}</p>
+                    )}
+                    {m.notes && <p className="text-[11px] italic text-[var(--ink-muted)] truncate">Note: {m.notes}</p>}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteMeal(m)}
+                    aria-label={`Delete meal ${m.name}`}
+                    className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </ChamferPanel>
+
+        <div className="lg:col-span-4 flex flex-col gap-3 min-w-0">
+          <ChamferPanel chamfer="md" accentTop className="p-3.5 space-y-2.5">
+            <SectionHeader title="Today's Meal Rhythm" subtitle={`${todayMeals.length} logged on ${todayKey}`} />
+            <div className="space-y-2">
+              {mealSlots.map((slot) => {
+                const matched = todayMeals.find((m) => m.category === slot.id);
+                return (
+                  <div
+                    key={slot.id}
+                    className={`chamfer-xs border px-2.5 py-2 flex items-center justify-between gap-2 ${
+                      matched
+                        ? 'border-[var(--signal-emerald)]/45 bg-[var(--signal-emerald)]/10'
+                        : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)]'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+                        {slot.label} · {matched ? matched.time : slot.defaultTime}
+                      </p>
+                      <p className="text-xs font-medium text-[var(--ink-primary)] truncate">
+                        {matched ? matched.name : slot.hint}
+                      </p>
+                    </div>
+                    {matched ? (
+                      <span className="font-mono text-[10px] uppercase text-[var(--signal-emerald)] shrink-0">Logged</span>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => openModalForSlot(slot.id, slot.defaultTime)}
+                      >
+                        + Add
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </ChamferPanel>
+
+          <ChamferPanel chamfer="md" className="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
+            <div className="space-y-2">
+              <SectionHeader title="AI Food Photo Scanner" subtitle="Visual ingredient estimation" />
+              <p className="text-xs text-[var(--ink-secondary)] leading-snug">
+                Snap a plate to estimate ingredients and nutrition notes automatically. Photos are never stored on your device or Vossan servers.
+              </p>
+            </div>
+            <Button size="sm" variant="secondary" className="w-full" onClick={() => navigate('/nutrition/scanner')}>
+              <Camera className="w-3.5 h-3.5" />
+              Launch Food Scanner
+            </Button>
+          </ChamferPanel>
+        </div>
+      </div>
 
       <ConfirmDialog
         open={Boolean(confirmDeleteMeal)}
@@ -437,30 +656,40 @@ export const FoodScannerPage: React.FC = () => {
         />
       </div>
 
-      <div className="grid lg:grid-cols-12 gap-3 items-start">
-        <ChamferPanel chamfer="md" className="lg:col-span-5 p-3.5 space-y-2.5">
-          <SectionHeader title="1. Choose Photograph" subtitle="JPEG/PNG/WebP · Max 5 MB · Not stored locally" />
-          <label className="flex flex-col items-center justify-center p-4 chamfer-sm border border-dashed border-[var(--border-strong)] bg-[var(--surface-canvas)] hover:border-[var(--accent-primary)] transition-colors cursor-pointer text-center">
-            <Upload className="w-5 h-5 text-[var(--ink-muted)] mb-1" />
-            <span className="text-xs font-medium text-[var(--ink-primary)]">Select a meal photo</span>
-            <span className="text-[11px] text-[var(--ink-muted)] mt-0.5">Sent to your AI provider only on Analyze</span>
-            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFileChange} className="sr-only" />
-          </label>
+      <div className="grid lg:grid-cols-12 gap-3 items-stretch">
+        <ChamferPanel chamfer="md" accentTop className="lg:col-span-5 p-3.5 flex flex-col justify-between gap-3">
+          <div className="space-y-2.5">
+            <SectionHeader title="1. Choose Photograph" subtitle="JPEG/PNG/WebP · Max 5 MB · Not stored locally" />
+            <label className="flex flex-col items-center justify-center p-5 chamfer-sm border border-dashed border-[var(--border-strong)] bg-[var(--surface-canvas)] hover:border-[var(--accent-primary)] transition-colors cursor-pointer text-center">
+              <Upload className="w-5 h-5 text-[var(--accent-primary)] mb-1.5" />
+              <span className="text-xs font-semibold text-[var(--ink-primary)]">Select a meal photo</span>
+              <span className="text-[11px] text-[var(--ink-muted)] mt-0.5">Sent to your AI provider only on Analyze</span>
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFileChange} className="sr-only" />
+            </label>
 
-          {previewUrl && (
-            <div className="space-y-2">
-              <img
-                src={previewUrl}
-                alt="Selected meal preview"
-                className="w-full max-h-48 object-cover image-frame-inset"
-              />
-              <Button size="sm" onClick={handleAnalyze} disabled={analyzing} className="w-full">
-                {analyzing ? 'Estimating Ingredients...' : 'Analyze Photograph'}
-              </Button>
-            </div>
-          )}
+            {previewUrl && (
+              <div className="space-y-2">
+                <img
+                  src={previewUrl}
+                  alt="Selected meal preview"
+                  className="w-full max-h-48 object-cover image-frame-inset"
+                />
+                <Button size="sm" onClick={handleAnalyze} disabled={analyzing} className="w-full">
+                  {analyzing ? 'Estimating Ingredients...' : 'Analyze Photograph'}
+                </Button>
+              </div>
+            )}
 
-          {error && <ErrorState message={error} onRetry={imagePayload ? handleAnalyze : undefined} />}
+            {error && <ErrorState message={error} onRetry={imagePayload ? handleAnalyze : undefined} />}
+          </div>
+
+          <div className="pt-2.5 border-t border-[var(--border-subtle)] space-y-1.5 text-[11px] text-[var(--ink-secondary)]">
+            <p className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+              Tips for Accurate Visual Estimates
+            </p>
+            <p>• Frame the entire plate from slightly above in even lighting.</p>
+            <p>• Review sauces, oils, or hidden fillings before saving to your journal.</p>
+          </div>
         </ChamferPanel>
 
         <ChamferPanel chamfer="md" className="lg:col-span-7 p-3.5 space-y-2.5">

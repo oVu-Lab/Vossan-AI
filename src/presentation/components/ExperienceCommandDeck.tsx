@@ -443,17 +443,18 @@ export const ExperienceCommandDeck: React.FC<{ view?: 'overview' | 'activity' | 
       {/* ZONE 3 (Recent Experience Activity) & ZONE 4 (Progression/Targets) */}
       {/* ================================================================== */}
       {view !== 'overview' && (
-      <div className="grid lg:grid-cols-12 gap-3 items-start">
+      <div className="grid lg:grid-cols-12 gap-3 items-stretch">
         {/* ZONE 3: Recent Experience Activity */}
         <ChamferPanel
           chamfer="md"
-          className="lg:col-span-7 p-3 space-y-2.5"
+          accentTop
+          className="lg:col-span-7 p-3.5 flex flex-col gap-2.5"
           data-testid="command-deck-zone-activity"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <SectionHeader
               title="Recent Experience Activity"
-              subtitle="Zone 3 · Click any record to inspect provenance or jump to its source"
+              subtitle="Click any record to inspect provenance or jump to its source"
             />
             <SegmentedTabs<'all' | RewardStatus>
               ariaLabel="Filter XP activity ledger"
@@ -469,13 +470,24 @@ export const ExperienceCommandDeck: React.FC<{ view?: 'overview' | 'activity' | 
           </div>
 
           {pageItems.length === 0 ? (
-            <div className="p-6 text-center border border-[var(--border-subtle)] chamfer-xs bg-[var(--surface-canvas)]">
-              <p className="text-sm text-[var(--ink-secondary)]">
-                No {ledgerFilter === 'all' ? '' : `${ledgerFilter} `}experience records yet.
+            <div className="flex-1 flex flex-col items-center justify-center p-6 text-center border border-dashed border-[var(--border-subtle)] chamfer-xs bg-[var(--surface-canvas)] gap-2">
+              <p className="font-display text-sm font-semibold text-[var(--ink-primary)]">
+                No {ledgerFilter === 'all' ? '' : `${ledgerFilter} `}experience records yet
               </p>
-              <p className="text-xs text-[var(--ink-muted)] mt-1">
-                Complete a task, habit, focus block, or reflection to record provisional pending XP.
+              <p className="text-xs text-[var(--ink-muted)] max-w-md leading-relaxed">
+                Complete a task, habit, focus block, workout, or reflection to record provisional pending XP. Pending rewards settle into permanent XP when your day closes.
               </p>
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                <Button size="sm" variant="secondary" onClick={() => navigate('/planner')}>
+                  Open Planner
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => navigate('/habits')}>
+                  Log a Habit
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => navigate('/focus')}>
+                  Start Focus
+                </Button>
+              </div>
             </div>
           ) : (
             <div className="space-y-3">

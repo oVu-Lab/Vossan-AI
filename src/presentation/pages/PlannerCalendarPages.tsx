@@ -565,11 +565,17 @@ export const DailyPlannerPage: React.FC = () => {
                 </button>
               </div>
 
-              <div className="pt-2 space-y-1.5 flex-1 max-h-[280px] overflow-y-auto overscroll-contain">
+              <div className="pt-2 space-y-1.5 flex-1 min-h-[156px] max-h-[280px] overflow-y-auto overscroll-contain flex flex-col">
                 {items.length === 0 ? (
-                  <p className="text-[11px] text-[var(--ink-muted)] py-3 text-center">
-                    Drop a task or click +
-                  </p>
+                  <div className="flex-1 flex flex-col items-center justify-center gap-2 chamfer-xs border border-dashed border-[var(--border-subtle)] bg-[var(--surface-canvas)]/50 px-3 py-4 text-center">
+                    <p className="text-[11px] text-[var(--ink-muted)]">
+                      Drop a task here or schedule a block
+                    </p>
+                    <Button size="sm" variant="ghost" onClick={() => openNewTask(blk.id)}>
+                      <Plus className="w-3 h-3" />
+                      Add {blk.label} Task
+                    </Button>
+                  </div>
                 ) : (
                   items.map((task) => (
                     <div
@@ -645,8 +651,8 @@ export const DailyPlannerPage: React.FC = () => {
           (h) => !h.archived && isHabitScheduledOnDate(h, selectedDate),
         );
         return (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-            <ChamferPanel chamfer="md" className="lg:col-span-7 p-3.5 space-y-2.5 min-w-0">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+            <ChamferPanel chamfer="md" className="lg:col-span-7 p-3.5 flex flex-col justify-between gap-2.5 min-w-0">
               <SectionHeader
                 title="Daily Reflection & Energy Check-In"
                 subtitle={
@@ -717,7 +723,7 @@ export const DailyPlannerPage: React.FC = () => {
               )}
             </ChamferPanel>
 
-            <div className="lg:col-span-5 space-y-3 min-w-0">
+            <div className="lg:col-span-5 flex flex-col gap-3 min-w-0">
               {overdueTasks.length > 0 && (
                 <ChamferPanel chamfer="md" accentTop accentColor="var(--signal-coral)" className="p-3.5 space-y-2">
                   <SectionHeader
@@ -759,16 +765,18 @@ export const DailyPlannerPage: React.FC = () => {
                 </ChamferPanel>
               )}
 
-              <ChamferPanel chamfer="md" className="p-3.5 space-y-2">
+              <ChamferPanel chamfer="md" className="p-3.5 flex-1 flex flex-col gap-2">
                 <SectionHeader
                   title="Habits Scheduled"
                   subtitle={`${scheduledHabits.length} due on ${formatShortDate(selectedDate)}`}
                 />
                 {scheduledHabits.length === 0 ? (
-                  <p className="text-xs text-[var(--ink-muted)] leading-snug">
-                    No habits scheduled for {formatShortDate(selectedDate)}. Add routines in the Habit Tracker to pair
-                    them with your daily plan.
-                  </p>
+                  <div className="flex-1 flex flex-col items-center justify-center text-center chamfer-xs border border-dashed border-[var(--border-subtle)] bg-[var(--surface-canvas)]/50 px-3 py-3">
+                    <p className="text-xs text-[var(--ink-muted)] leading-snug">
+                      No habits scheduled for {formatShortDate(selectedDate)}. Add routines in the Habit Tracker to pair
+                      them with your daily plan.
+                    </p>
+                  </div>
                 ) : (
                   <div className="space-y-1.5">
                     {scheduledHabits.slice(0, 6).map((habit) => {
@@ -1194,8 +1202,8 @@ export const CalendarPage: React.FC = () => {
       {view === 'month' && (() => {
         const snapshot = getItemsForDate(anchorDate);
         return (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-            <ChamferPanel chamfer="md" className="lg:col-span-9 overflow-hidden">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+            <ChamferPanel chamfer="md" className="lg:col-span-9 overflow-hidden flex flex-col">
           <div className="grid grid-cols-7 border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)] font-mono text-[9.5px] sm:text-[10px] uppercase tracking-[0.06em] sm:tracking-[0.1em] text-[var(--ink-muted)]">
             {[
               ['M', 'Mon'],
@@ -1257,7 +1265,8 @@ export const CalendarPage: React.FC = () => {
             </ChamferPanel>
 
             {/* Right 3-Col Selected Day Snapshot (promoted from left utility bar) */}
-            <ChamferPanel as="aside" chamfer="md" accentTop className="lg:col-span-3 p-3.5 space-y-3 min-w-0">
+            <ChamferPanel as="aside" chamfer="md" accentTop className="lg:col-span-3 p-3.5 flex flex-col justify-between gap-3 min-w-0">
+              <div className="space-y-3">
               <SectionHeader
                 title="Day Snapshot"
                 subtitle={formatShortDate(anchorDate)}
@@ -1324,6 +1333,7 @@ export const CalendarPage: React.FC = () => {
                   </div>
                 )}
               </div>
+              </div>
               <Button
                 size="sm"
                 variant="secondary"
@@ -1342,44 +1352,63 @@ export const CalendarPage: React.FC = () => {
       })()}
 
       {view === 'week' && (
-        <div className="grid md:grid-cols-7 gap-2">
+        <div className="grid md:grid-cols-7 gap-2 items-stretch">
           {weekDays.map((day) => {
             const info = getItemsForDate(day);
             const isToday = day === toDateKey();
+            const isEmpty = info.events.length === 0 && info.tasks.length === 0;
             return (
               <ChamferPanel
                 key={day}
                 chamfer="sm"
                 accentTop={isToday}
-                className={`p-2.5 space-y-2 ${isToday ? 'border-[var(--accent-primary)]' : ''}`}
+                className={`p-2.5 min-h-[240px] flex flex-col justify-between gap-2 ${isToday ? 'border-[var(--accent-primary)]' : ''}`}
               >
+                <div className="space-y-2 flex-1 flex flex-col">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAnchorDate(day);
+                      setView('day');
+                    }}
+                    className="text-left w-full cursor-pointer pb-1.5 border-b border-[var(--border-subtle)]"
+                  >
+                    <p className="font-display text-xs font-semibold text-[var(--ink-primary)]">{formatShortDate(day)}</p>
+                    <p className="text-[10px] font-mono text-[var(--ink-muted)]">
+                      {info.habitsDone}/{info.habitsScheduled} habits
+                    </p>
+                  </button>
+                  {isEmpty ? (
+                    <div className="flex-1 flex items-center justify-center text-center chamfer-xs border border-dashed border-[var(--border-subtle)] bg-[var(--surface-canvas)]/40 px-1.5 py-3">
+                      <span className="font-mono text-[9.5px] text-[var(--ink-muted)]">Open day</span>
+                    </div>
+                  ) : (
+                    <div className="space-y-1">
+                      {info.events.map((ev) => (
+                        <div key={ev.id} className="text-[11px] p-1.5 chamfer-xs bg-[var(--accent-soft)] border border-[var(--accent-primary)]/30 text-[var(--ink-primary)]">
+                          <span className="font-mono text-[9.5px] block text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">{ev.startTime}</span>
+                          <span className="font-medium line-clamp-2">{ev.title}</span>
+                        </div>
+                      ))}
+                      {info.tasks.map((t) => (
+                        <div key={t.id} className="text-[11px] text-[var(--ink-secondary)] truncate">
+                          {t.completed ? '✓ ' : '○ '}
+                          {t.title}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
                 <button
                   type="button"
                   onClick={() => {
-                    setAnchorDate(day);
-                    setView('day');
+                    setEvDate(day);
+                    setEventModalOpen(true);
                   }}
-                  className="text-left w-full cursor-pointer"
+                  className="w-full py-1 chamfer-xs border border-[var(--border-subtle)] font-mono text-[9.5px] uppercase tracking-[0.06em] text-[var(--ink-muted)] hover:border-[var(--accent-primary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
                 >
-                  <p className="font-display text-xs font-semibold text-[var(--ink-primary)]">{formatShortDate(day)}</p>
-                  <p className="text-[10px] font-mono text-[var(--ink-muted)]">
-                    {info.habitsDone}/{info.habitsScheduled} habits
-                  </p>
+                  + Event
                 </button>
-                <div className="space-y-1">
-                  {info.events.map((ev) => (
-                    <div key={ev.id} className="text-[11px] p-1.5 chamfer-xs bg-[var(--accent-soft)] border border-[var(--accent-primary)]/30 text-[var(--ink-primary)]">
-                      <span className="font-mono text-[9.5px] block text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">{ev.startTime}</span>
-                      <span className="font-medium line-clamp-2">{ev.title}</span>
-                    </div>
-                  ))}
-                  {info.tasks.map((t) => (
-                    <div key={t.id} className="text-[11px] text-[var(--ink-secondary)] truncate">
-                      {t.completed ? '✓ ' : '○ '}
-                      {t.title}
-                    </div>
-                  ))}
-                </div>
               </ChamferPanel>
             );
           })}
@@ -1389,12 +1418,13 @@ export const CalendarPage: React.FC = () => {
       {view === 'day' && (() => {
         const info = getItemsForDate(anchorDate);
         return (
-          <div className="grid lg:grid-cols-2 gap-3">
-            <ChamferPanel chamfer="md" className="p-3.5 space-y-2.5">
+          <div className="grid lg:grid-cols-2 gap-3 items-stretch">
+            <ChamferPanel chamfer="md" accentTop className="p-3.5 min-h-[240px] flex flex-col gap-2.5">
               <SectionHeader title="Scheduled Events" subtitle={`${info.events.length} events`} />
               {info.events.length === 0 ? (
                 <EmptyState
                   compact
+                  className="flex-1"
                   title="No events on this day"
                   description="Add time-blocked commitments or checkpoints."
                   action={
@@ -1428,13 +1458,18 @@ export const CalendarPage: React.FC = () => {
               )}
             </ChamferPanel>
 
-            <ChamferPanel chamfer="md" className="p-3.5 space-y-2.5">
+            <ChamferPanel chamfer="md" accentTop accentColor="var(--signal-emerald)" className="p-3.5 min-h-[240px] flex flex-col gap-2.5">
               <SectionHeader
                 title="Tasks & Habits"
                 subtitle={`${info.tasks.length} tasks · ${info.habitsDone}/${info.habitsScheduled} habits done`}
               />
               {info.tasks.length === 0 ? (
-                <p className="text-xs text-[var(--ink-muted)]">No tasks scheduled for {formatShortDate(anchorDate)}.</p>
+                <EmptyState
+                  compact
+                  className="flex-1"
+                  title={`No tasks on ${formatShortDate(anchorDate)}`}
+                  description="Tasks scheduled in Daily Planner and habits due on this date appear together here."
+                />
               ) : (
                 <ul className="space-y-1">
                   {info.tasks.map((t) => (

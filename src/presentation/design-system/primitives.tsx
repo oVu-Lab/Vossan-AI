@@ -466,10 +466,18 @@ export const PageHeader: React.FC<{
   const words = title.split(/\s+/).filter(Boolean);
 
   return (
-    <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between pb-1.5 border-b border-[var(--border-subtle)]">
+    <div className="relative flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between pb-2.5 border-b border-[var(--border-subtle)]">
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-[-1px] left-0 w-24 h-[1.5px]"
+        style={{
+          background: 'linear-gradient(90deg, var(--accent-primary) 0%, transparent 100%)',
+          opacity: 0.8,
+        }}
+      />
       <div className="min-w-0">
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <h1 className="font-display text-sm sm:text-base lg:text-[17px] font-bold tracking-tight text-[var(--ink-primary)] leading-tight">
+        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+          <h1 className="font-display text-base sm:text-lg lg:text-[20px] font-bold tracking-tight text-[var(--ink-primary)] leading-tight">
             {reducedMotion ? (
               title
             ) : (
@@ -491,14 +499,14 @@ export const PageHeader: React.FC<{
             )}
           </h1>
           {kicker && (
-            <span className="inline-flex items-center gap-1 text-[9.5px] font-mono tracking-[0.12em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+            <span className="inline-flex items-center gap-1 text-[10px] font-mono tracking-[0.12em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
               <span aria-hidden="true" className="text-[var(--border-strong)]">/</span>
               {kicker}
             </span>
           )}
         </div>
         {subtitle && (
-          <p className="mt-0.5 text-[11px] text-[var(--ink-secondary)] max-w-3xl leading-snug">
+          <p className="mt-0.5 text-xs text-[var(--ink-secondary)] max-w-3xl leading-snug">
             {subtitle}
           </p>
         )}
@@ -513,12 +521,12 @@ export const SectionHeader: React.FC<{
   subtitle?: string;
   action?: React.ReactNode;
 }> = ({ title, subtitle, action }) => (
-  <div className="flex items-center justify-between gap-2 mb-1.5">
+  <div className="flex items-center justify-between gap-2 mb-2">
     <div className="min-w-0">
-      <h2 className="font-display text-xs font-semibold tracking-tight text-[var(--ink-primary)] leading-snug">
+      <h2 className="font-display text-[13px] sm:text-sm font-semibold tracking-tight text-[var(--ink-primary)] leading-snug">
         {title}
       </h2>
-      {subtitle && <p className="text-[10.5px] text-[var(--ink-muted)] leading-tight">{subtitle}</p>}
+      {subtitle && <p className="text-[11px] text-[var(--ink-muted)] leading-tight mt-0.5">{subtitle}</p>}
     </div>
     {action && <div className="shrink-0">{action}</div>}
   </div>
@@ -587,13 +595,16 @@ export const EmptyState: React.FC<{
   description?: string;
   action?: React.ReactNode;
   compact?: boolean;
-}> = ({ icon, title, description, action, compact = false }) => (
-  <div className={`relative flex flex-col items-center justify-center text-center ${compact ? 'py-2.5 px-3' : 'py-3 px-3.5'} hud-surface chamfer-sm border-dashed`}>
+  className?: string;
+}> = ({ icon, title, description, action, compact = false, className = '' }) => (
+  <div
+    className={`relative flex flex-col items-center justify-center text-center ${compact ? 'py-3 px-3.5' : 'py-5 px-4'} hud-surface chamfer-sm border-dashed ${className}`}
+  >
     <CornerBrackets size={6} />
-    {icon && <div className="mb-1 text-[var(--accent-primary)]">{icon}</div>}
-    <h3 className="font-display text-xs font-semibold text-[var(--ink-primary)]">{title}</h3>
+    {icon && <div className="mb-1.5 text-[var(--accent-primary)]">{icon}</div>}
+    <h3 className="font-display text-xs sm:text-[13px] font-semibold text-[var(--ink-primary)]">{title}</h3>
     {description && <p className="mt-0.5 text-[11px] text-[var(--ink-secondary)] max-w-sm leading-snug">{description}</p>}
-    {action && <div className="mt-2">{action}</div>}
+    {action && <div className="mt-2.5">{action}</div>}
   </div>
 );
 
