@@ -226,7 +226,7 @@ export const FocusPage: React.FC = () => {
               {
                 id: 'focus-boundaries',
                 title: 'Distraction Boundaries',
-                defaultOpen: false,
+                defaultOpen: true,
                 content: (
                   <div className="space-y-1.5">
                     <form onSubmit={handleAddSite} className="flex gap-1">
@@ -265,7 +265,7 @@ export const FocusPage: React.FC = () => {
               {
                 id: 'focus-log',
                 title: 'Log Distraction',
-                defaultOpen: false,
+                defaultOpen: true,
                 content: (
                   <form onSubmit={handleLogDistraction} className="space-y-1">
                     <input
@@ -305,7 +305,7 @@ export const FocusPage: React.FC = () => {
               {
                 id: 'focus-sessions',
                 title: `Recent Sessions · ${data.focusSessions.length}`,
-                defaultOpen: false,
+                defaultOpen: true,
                 content: (
                   <div className="space-y-1">
                     {data.focusSessions.length === 0 ? (

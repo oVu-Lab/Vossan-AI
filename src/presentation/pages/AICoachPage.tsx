@@ -298,7 +298,7 @@ export const AICoachPage: React.FC = () => {
               {
                 id: 'coach-threads',
                 title: 'Threads',
-                defaultOpen: false,
+                defaultOpen: true,
                 content: (
                   <div className="space-y-1">
                     {data.conversations.length === 0 ? (

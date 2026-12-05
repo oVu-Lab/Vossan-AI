@@ -482,7 +482,7 @@ export const GoalDetailPage: React.FC = () => {
                 {
                   id: 'gd-linked-tasks',
                   title: `Linked Tasks · ${utilityTasks.length}`,
-                  defaultOpen: false,
+                  defaultOpen: true,
                   content: (
                     <div className="space-y-1">
                       {utilityTasks.length === 0 ? (

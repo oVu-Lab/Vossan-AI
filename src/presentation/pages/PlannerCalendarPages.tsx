@@ -184,7 +184,7 @@ export const DailyPlannerPage: React.FC = () => {
               {
                 id: 'planner-reflection',
                 title: 'Daily Reflection',
-                defaultOpen: false,
+                defaultOpen: true,
                 content: (
                   <div className="space-y-1.5">
                     <form onSubmit={handleSaveReflection} className="space-y-1">

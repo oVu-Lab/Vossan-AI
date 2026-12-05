@@ -12,6 +12,7 @@ import {
   YAxis,
 } from 'recharts';
 import {
+  ArrowRight,
   Calendar,
   CheckCircle2,
   FileText,
@@ -36,11 +37,12 @@ import {
   ErrorState,
   InlineMarkdown,
   PageHeader,
+  ProgressRing,
   SectionHeader,
   SegmentedTabs,
   SkeletonBlock,
 } from '../design-system/primitives';
-import { ChamferPanel, TelemetryMetric } from '../design-system/hud';
+import { ChamferPanel, SegmentedGauge, TelemetryMetric } from '../design-system/hud';
 
 type RangePreset = '7d' | '30d' | '90d' | 'custom';
 
@@ -128,86 +130,6 @@ export const AnalyticsPage: React.FC = () => {
                     },
                   ]
                 : []),
-              {
-                id: 'analytics-kpis',
-                title: 'Key Metrics',
-                defaultOpen: true,
-                content: (
-                  <div className="space-y-1">
-                    {[
-                      ['Habit Rate', `${overview.avgHabitConsistency}%`, `${overview.totalHabitsCompleted} check-ins`],
-                      ['Tasks Done', String(overview.tasksCompleted), `${overview.taskCompletionRate}% of ${overview.tasksTotal}`],
-                      ['Deep Focus', `${overview.totalFocusMinutes}m`, `${overview.focusSessionsCompleted} sessions`],
-                      ['Movement', `${overview.workoutTotalMinutes}m`, `${overview.workoutsCount} sessions`],
-                      ['Active Goals', `${overview.avgGoalProgress}%`, `${overview.activeGoalsCount} active`],
-                      ['Reflections', String(overview.reflectionsCount), `${overview.challengesCompleted} challenges won`],
-                    ].map(([label, value, detail]) => (
-                      <div key={label} className="flex items-baseline justify-between gap-2">
-                        <span className="text-[10px] text-[var(--ink-secondary)]">{label}</span>
-                        <span className="font-mono text-[10.5px] font-semibold tabular-nums text-[var(--ink-primary)]">
-                          {value}
-                        </span>
-                        <span className="hidden xl:inline font-mono text-[8px] text-[var(--ink-muted)]">{detail}</span>
-                      </div>
-                    ))}
-                  </div>
-                ),
-              },
-              {
-                id: 'analytics-categories',
-                title: 'Habit Categories',
-                defaultOpen: false,
-                content: (
-                  <div className="space-y-1.5">
-                    {overview.categoryBreakdown.length === 0 ? (
-                      <p className="text-[10px] text-[var(--ink-muted)]">No category activity in this window.</p>
-                    ) : (
-                      overview.categoryBreakdown.map((item) => {
-                        const widthPct = Math.round(
-                          (item.completed / Math.max(1, ...overview.categoryBreakdown.map((c) => c.completed))) * 100,
-                        );
-                        return (
-                          <div key={item.category} className="space-y-0.5">
-                            <div className="flex items-baseline justify-between gap-2">
-                              <span className="truncate text-[10px] text-[var(--ink-primary)]">{item.category}</span>
-                              <span className="shrink-0 font-mono text-[9px] tabular-nums text-[var(--ink-muted)]">
-                                {item.completed}
-                              </span>
-                            </div>
-                            <div className="h-1 w-full bg-[var(--surface-subtle)]">
-                              <div className="h-full bg-[var(--accent-primary)]" style={{ width: `${widthPct}%` }} />
-                            </div>
-                          </div>
-                        );
-                      })
-                    )}
-                  </div>
-                ),
-              },
-              {
-                id: 'analytics-horizon',
-                title: 'Horizon Momentum',
-                defaultOpen: false,
-                content: (
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] text-[var(--ink-secondary)]">Active goal completion</span>
-                      <span className="font-mono text-[11px] font-semibold tabular-nums text-[var(--ink-primary)]">
-                        {overview.avgGoalProgress}%
-                      </span>
-                    </div>
-                    <div className="h-1.5 w-full bg-[var(--surface-subtle)]">
-                      <div
-                        className="h-full bg-[var(--signal-cobalt)]"
-                        style={{ width: `${overview.avgGoalProgress}%` }}
-                      />
-                    </div>
-                    <p className="font-mono text-[8.5px] text-[var(--ink-muted)]">
-                      {overview.activeGoalsCount} active · milestones + linked tasks
-                    </p>
-                  </div>
-                ),
-              },
             ],
             groups: [
               {
@@ -273,6 +195,8 @@ export const AnalyticsPage: React.FC = () => {
     );
   }
 
+  const maxCategoryCount = Math.max(1, ...overview.categoryBreakdown.map((c) => c.completed));
+
   const hasAnyActivity =
     overview.totalHabitsCompleted > 0 ||
     overview.tasksCompleted > 0 ||
@@ -297,6 +221,46 @@ export const AnalyticsPage: React.FC = () => {
           </div>
         }
       />
+
+      {/* Telemetry KPI Strip */}
+      <section aria-label="Key metrics" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+        <TelemetryMetric
+          label="Habit Rate"
+          value={`${overview.avgHabitConsistency}%`}
+          detail={`${overview.totalHabitsCompleted} check-ins`}
+          accentColor="var(--accent-primary)"
+        />
+        <TelemetryMetric
+          label="Tasks Done"
+          value={overview.tasksCompleted}
+          detail={`${overview.taskCompletionRate}% of ${overview.tasksTotal}`}
+          accentColor="var(--highlight-primary)"
+        />
+        <TelemetryMetric
+          label="Deep Focus"
+          value={`${overview.totalFocusMinutes}m`}
+          detail={`${overview.focusSessionsCompleted} sessions`}
+          accentColor="var(--signal-emerald)"
+        />
+        <TelemetryMetric
+          label="Movement"
+          value={`${overview.workoutTotalMinutes}m`}
+          detail={`${overview.workoutsCount} sessions`}
+          accentColor="var(--signal-teal)"
+        />
+        <TelemetryMetric
+          label="Active Goals"
+          value={`${overview.avgGoalProgress}%`}
+          detail={`${overview.activeGoalsCount} active`}
+          accentColor="var(--signal-cobalt)"
+        />
+        <TelemetryMetric
+          label="Reflections"
+          value={overview.reflectionsCount}
+          detail={`${overview.challengesCompleted} won`}
+          accentColor="var(--accent-primary)"
+        />
+      </section>
 
       {!hasAnyActivity ? (
         <EmptyState
@@ -426,6 +390,64 @@ export const AnalyticsPage: React.FC = () => {
             </ChamferPanel>
           </div>
 
+          {/* Category Breakdown + Goal Progress Ring */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            <ChamferPanel chamfer="md" className="lg:col-span-2 p-3.5">
+              <SectionHeader title="Habit Completions by Category" subtitle="Momentum distribution" />
+              {overview.categoryBreakdown.length === 0 ? (
+                <p className="text-xs text-[var(--ink-muted)] py-3">
+                  Complete habits across categories to see your personal momentum distribution.
+                </p>
+              ) : (
+                <div className="grid sm:grid-cols-2 gap-x-4 gap-y-2">
+                  {overview.categoryBreakdown.map((item) => {
+                    const widthPct = Math.round((item.completed / maxCategoryCount) * 100);
+                    return (
+                      <div key={item.category} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-medium text-[var(--ink-primary)] truncate">{item.category}</span>
+                          <span className="font-mono text-[11px] tabular-nums text-[var(--ink-secondary)] shrink-0">
+                            {item.completed}
+                          </span>
+                        </div>
+                        <SegmentedGauge
+                          percent={widthPct}
+                          segments={16}
+                          height={6}
+                          label={`${item.category} share`}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </ChamferPanel>
+
+            <ChamferPanel chamfer="md" brackets className="p-3.5 flex flex-col justify-between gap-2">
+              <SectionHeader title="Horizon Momentum" subtitle="Active goal completion" />
+              <div className="flex items-center gap-3">
+                <ProgressRing percent={overview.avgGoalProgress} size={58} strokeWidth={5} />
+                <div className="space-y-0.5 min-w-0">
+                  <p className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
+                    {overview.activeGoalsCount} active {overview.activeGoalsCount === 1 ? 'goal' : 'goals'}
+                  </p>
+                  <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
+                    Computed from real milestones and linked tasks.
+                  </p>
+                </div>
+              </div>
+              <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between text-[11px]">
+                <span className="text-[var(--ink-muted)]">Written synthesis</span>
+                <Link
+                  to="/reports/weekly"
+                  className="inline-flex items-center gap-1 font-mono uppercase tracking-[0.06em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                >
+                  Weekly Report
+                  <ArrowRight className="w-3 h-3" />
+                </Link>
+              </div>
+            </ChamferPanel>
+          </div>
         </>
       )}
 

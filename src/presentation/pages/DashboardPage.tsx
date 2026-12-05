@@ -205,7 +205,7 @@ export const DashboardPage: React.FC = () => {
               {
                 id: 'dash-rhythm',
                 title: `7-Day Rhythm · ${weekAnalytics?.avgHabitConsistency ?? 0}%`,
-                defaultOpen: false,
+                defaultOpen: true,
                 content: (
                   <div className="space-y-1.5">
                     <div className="flex h-10 items-end gap-1">
@@ -373,7 +373,7 @@ export const DashboardPage: React.FC = () => {
               {
                 id: 'dash-standing',
                 title: `Standing · LV ${levelInfo.level}`,
-                defaultOpen: false,
+                defaultOpen: true,
                 content: (
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between font-mono text-[10px] tabular-nums">
@@ -421,7 +421,7 @@ export const DashboardPage: React.FC = () => {
               {
                 id: 'dash-affirmation',
                 title: 'Daily Affirmation',
-                defaultOpen: false,
+                defaultOpen: true,
                 content: <DailyAffirmationCard />,
               },
             ],
