@@ -30,10 +30,11 @@ import {
   PageHeader,
   ProgressRing,
   SectionHeader,
+  SegmentedTabs,
   Select,
   TextArea,
 } from '../design-system/primitives';
-import { ChamferPanel, SegmentedGauge } from '../design-system/hud';
+import { ChamferPanel, SegmentedGauge, TelemetryMetric } from '../design-system/hud';
 
 const GOAL_CATEGORIES = [
   'Personal development',
@@ -44,6 +45,48 @@ const GOAL_CATEGORIES = [
   'Skills',
   'Creativity',
   'Lifestyle',
+];
+
+const GOAL_STARTERS: Array<{
+  title: string;
+  description: string;
+  category: string;
+  horizon: GoalHorizon;
+  priority: PriorityLevel;
+  offsetDays: number;
+}> = [
+  {
+    title: 'Ship a Personal Portfolio Project',
+    description: 'Plan, build, and publish one complete project end-to-end.',
+    category: 'Productivity',
+    horizon: 'short',
+    priority: 'high',
+    offsetDays: 30,
+  },
+  {
+    title: 'Build a Consistent 5K Running Base',
+    description: 'Progress steadily from 3 weekly runs to a comfortable 5K.',
+    category: 'Fitness and general activity',
+    horizon: 'medium',
+    priority: 'medium',
+    offsetDays: 60,
+  },
+  {
+    title: 'Master a Core Technical Skill',
+    description: 'Complete structured study modules and 3 practical exercises.',
+    category: 'Skills',
+    horizon: 'medium',
+    priority: 'high',
+    offsetDays: 75,
+  },
+  {
+    title: 'Strengthen Confident Communication',
+    description: 'Practice concise speaking, listening, and weekly reflection.',
+    category: 'Social confidence',
+    horizon: 'long',
+    priority: 'medium',
+    offsetDays: 120,
+  },
 ];
 
 /* -------------------------------------------------------------------------- */
@@ -83,44 +126,6 @@ export const GoalsPage: React.FC = () => {
             id: 'goals',
             title: 'Goal Tools',
             subtitle: `${activeGoalsCount} active`,
-            sections: [
-              {
-                id: 'goal-portfolio',
-                title: 'Milestone Portfolio',
-                defaultOpen: true,
-                content: (
-                  <div className="space-y-1.5">
-                    {data.goals
-                      .filter((g) => g.status === 'active')
-                      .slice(0, 5)
-                      .map((goal) => {
-                        const prog = calculateGoalProgress(goal, data.milestones, data.tasks, toDateKey());
-                        return (
-                          <div key={goal.id} className="space-y-0.5">
-                            <div className="flex items-baseline justify-between gap-2">
-                              <span className="truncate text-[10.5px] font-medium text-[var(--ink-primary)]">
-                                {goal.title}
-                              </span>
-                              <span className="shrink-0 font-mono text-[9.5px] tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                                {prog.percentComplete}%
-                              </span>
-                            </div>
-                            <div className="h-1 w-full bg-[var(--surface-subtle)]">
-                              <div
-                                className="h-full bg-[var(--accent-primary)]"
-                                style={{ width: `${prog.percentComplete}%` }}
-                              />
-                            </div>
-                            <p className="font-mono text-[8.5px] text-[var(--ink-muted)]">
-                              {prog.completedMilestones}/{prog.totalMilestones} milestones · {goal.targetDate}
-                            </p>
-                          </div>
-                        );
-                      })}
-                  </div>
-                ),
-              },
-            ],
             groups: [
               {
                 id: 'goal-actions',
@@ -293,8 +298,32 @@ export const GoalsPage: React.FC = () => {
     }
   };
 
+  const activeGoals = data.goals.filter((g) => g.status === 'active');
+  const activeGoalProgress = activeGoals.map((goal) => ({
+    goal,
+    prog: calculateGoalProgress(goal, data.milestones, data.tasks, today),
+  }));
+  const avgGoalProgress =
+    activeGoalProgress.length === 0
+      ? 0
+      : Math.round(
+          activeGoalProgress.reduce((sum, item) => sum + item.prog.percentComplete, 0) / activeGoalProgress.length,
+        );
+  const completedMilestonesTotal = data.milestones.filter((m) => m.completed).length;
+
+  const openStarterGoal = (starter: (typeof GOAL_STARTERS)[number]) => {
+    setTitle(starter.title);
+    setDescription(starter.description);
+    setCategory(starter.category);
+    setHorizon(starter.horizon);
+    setPriority(starter.priority);
+    setTargetDate(addDays(today, starter.offsetDays));
+    setFormError(null);
+    setModalOpen(true);
+  };
+
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3">
       <PageHeader
         kicker="Long-Term Direction"
         title="Goals & Milestones"
@@ -307,17 +336,108 @@ export const GoalsPage: React.FC = () => {
         }
       />
 
-      {visibleGoals.length === 0 ? (
-        <EmptyState
-          compact
-          icon={<Target className="w-6 h-6" />}
-          title="No goals in this view"
-          description="Set a goal and use AI Goal Breakdown to draft milestones."
-          action={<Button size="sm" onClick={() => setModalOpen(true)}>Create First Goal</Button>}
+      {/* Inline Status & Horizon Filter Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <SegmentedTabs<'active' | 'completed' | 'all'>
+          ariaLabel="Goal status filter"
+          active={statusTab}
+          onChange={setStatusTab}
+          items={[
+            { id: 'active', label: `Active (${activeGoalsCount})` },
+            { id: 'completed', label: `Completed (${completedGoalsCount})` },
+            { id: 'all', label: `All (${data.goals.length})` },
+          ]}
         />
-      ) : (
-        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-2.5">
-          {visibleGoals.map((goal) => {
+        <SegmentedTabs<'all' | GoalHorizon>
+          ariaLabel="Goal horizon filter"
+          active={horizonFilter}
+          onChange={setHorizonFilter}
+          items={[
+            { id: 'all', label: 'All Horizons' },
+            { id: 'short', label: 'Short' },
+            { id: 'medium', label: 'Medium' },
+            { id: 'long', label: 'Long' },
+          ]}
+        />
+      </div>
+
+      {/* Goal Telemetry Strip */}
+      <section aria-label="Goal metrics" className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+        <TelemetryMetric
+          label="Active Goals"
+          value={activeGoalsCount}
+          detail={`${data.goals.length} total tracked`}
+          accentColor="var(--accent-primary)"
+        />
+        <TelemetryMetric
+          label="Avg Progress"
+          value={`${avgGoalProgress}%`}
+          detail="Across active goals"
+          accentColor="var(--signal-emerald)"
+        />
+        <TelemetryMetric
+          label="Milestones"
+          value={`${completedMilestonesTotal}/${data.milestones.length}`}
+          detail="Completed checkpoints"
+          accentColor="var(--highlight-primary)"
+        />
+        <TelemetryMetric
+          label="Completed"
+          value={completedGoalsCount}
+          detail="Finished ambitions"
+          accentColor="var(--signal-teal)"
+        />
+      </section>
+
+      {/* Main 12-Column Deck: Goals Grid / Starters (8 cols) + Milestone Portfolio (4 cols) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        <div className="lg:col-span-8 space-y-3 min-w-0">
+          {visibleGoals.length === 0 ? (
+            <>
+              <EmptyState
+                compact
+                icon={<Target className="w-6 h-6" />}
+                title="No goals in this view"
+                description="Set a measurable goal and use AI Goal Breakdown to draft milestones, tasks, and supporting habits."
+                action={<Button size="sm" onClick={() => setModalOpen(true)}>Create First Goal</Button>}
+              />
+              {statusTab !== 'completed' && (
+                <ChamferPanel chamfer="md" className="p-3.5 space-y-2.5">
+                  <SectionHeader
+                    title="Starter Goal Blueprints"
+                    subtitle="Pick a direction to pre-fill a customizable goal"
+                  />
+                  <div className="grid sm:grid-cols-2 gap-2.5">
+                    {GOAL_STARTERS.map((starter) => (
+                      <div
+                        key={starter.title}
+                        className="p-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] flex flex-col justify-between gap-2.5"
+                      >
+                        <div className="space-y-1 min-w-0">
+                          <p className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)] truncate">
+                            {starter.category} · {starter.horizon}-term · {starter.offsetDays}d
+                          </p>
+                          <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)] leading-snug">
+                            {starter.title}
+                          </h3>
+                          <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
+                            {starter.description}
+                          </p>
+                        </div>
+                        <div className="pt-2 border-t border-[var(--border-subtle)] flex justify-end">
+                          <Button size="sm" variant="secondary" onClick={() => openStarterGoal(starter)}>
+                            Use Template
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </ChamferPanel>
+              )}
+            </>
+          ) : (
+            <div className="grid md:grid-cols-2 gap-2.5">
+              {visibleGoals.map((goal) => {
             const prog = calculateGoalProgress(goal, data.milestones, data.tasks, today);
             const accent = goal.status === 'completed' ? 'var(--signal-emerald)' : 'var(--accent-primary)';
             return (
@@ -381,10 +501,69 @@ export const GoalsPage: React.FC = () => {
                   </div>
                 </div>
               </ChamferPanel>
-            );
-          })}
+                );
+              })}
+            </div>
+          )}
         </div>
-      )}
+
+        {/* Right 4-Col Panel: Milestone Portfolio & Horizon Mix (promoted from left utility bar) */}
+        <ChamferPanel as="aside" chamfer="md" accentTop className="lg:col-span-4 p-3.5 space-y-3 min-w-0">
+          <SectionHeader
+            title="Milestone Portfolio"
+            subtitle={activeGoals.length > 0 ? `${activeGoals.length} active tracks` : 'Horizon overview'}
+          />
+          {activeGoalProgress.length === 0 ? (
+            <div className="space-y-2.5 text-xs text-[var(--ink-secondary)]">
+              <p className="leading-snug">
+                Active goals appear here with live milestone progress gauges and target deadlines so you can balance
+                short-, medium-, and long-term commitments.
+              </p>
+              <div className="grid grid-cols-3 gap-1.5 pt-2 border-t border-[var(--border-subtle)] text-center">
+                {(['short', 'medium', 'long'] as const).map((hz) => (
+                  <div
+                    key={hz}
+                    className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2 py-2"
+                  >
+                    <p className="font-mono text-[8.5px] uppercase tracking-[0.06em] text-[var(--ink-muted)]">{hz}</p>
+                    <p className="font-display text-sm font-bold tabular-nums text-[var(--ink-primary)] mt-0.5">
+                      {data.goals.filter((g) => g.horizon === hz && g.status === 'active').length}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {activeGoalProgress.slice(0, 6).map(({ goal, prog }) => (
+                <div key={goal.id} className="space-y-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <Link
+                      to={`/goals/${goal.id}`}
+                      className="truncate text-xs font-medium text-[var(--ink-primary)] hover:text-[var(--accent-primary)] transition-colors"
+                    >
+                      {goal.title}
+                    </Link>
+                    <span className="shrink-0 font-mono text-[10.5px] font-semibold tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                      {prog.percentComplete}%
+                    </span>
+                  </div>
+                  <SegmentedGauge
+                    percent={prog.percentComplete}
+                    segments={12}
+                    height={5}
+                    label={`${goal.title} milestone progress`}
+                  />
+                  <div className="flex items-center justify-between font-mono text-[9.5px] tabular-nums text-[var(--ink-muted)]">
+                    <span>{prog.completedMilestones}/{prog.totalMilestones} milestones</span>
+                    <span>{goal.targetDate}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </ChamferPanel>
+      </div>
 
       <Dialog open={modalOpen} onClose={() => setModalOpen(false)} title="Create Personal Goal" maxWidthClass="max-w-lg">
         <form onSubmit={handleCreateGoal} className="space-y-4">
@@ -474,82 +653,6 @@ export const GoalDetailPage: React.FC = () => {
         ? {
             id: `goal-detail-${id}`,
             title: 'Goal Detail',
-            sections: (() => {
-              const utilityGoal = data.goals.find((g) => g.id === id);
-              if (!utilityGoal) return [];
-              const utilityTasks = data.tasks.filter((t) => t.goalId === utilityGoal.id);
-              return [
-                {
-                  id: 'gd-linked-tasks',
-                  title: `Linked Tasks · ${utilityTasks.length}`,
-                  defaultOpen: true,
-                  content: (
-                    <div className="space-y-1">
-                      {utilityTasks.length === 0 ? (
-                        <p className="text-[10.5px] text-[var(--ink-muted)]">
-                          Link tasks from the planner or AI Breakdown.
-                        </p>
-                      ) : (
-                        utilityTasks.slice(0, 8).map((task) => (
-                          <div key={task.id} className="flex items-center justify-between gap-2">
-                            <span
-                              className={`min-w-0 truncate text-[10.5px] ${
-                                task.completed
-                                  ? 'text-[var(--ink-muted)] line-through'
-                                  : 'text-[var(--ink-primary)]'
-                              }`}
-                            >
-                              {task.title}
-                            </span>
-                            <span className="shrink-0 font-mono text-[8.5px] text-[var(--ink-muted)]">
-                              {task.date.slice(5)}
-                            </span>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  ),
-                },
-                {
-                  id: 'gd-reflections',
-                  title: `Reflections · ${utilityGoal.reflections.length}`,
-                  defaultOpen: true,
-                  content: (
-                    <div className="space-y-1.5">
-                      <form onSubmit={handleAddReflection} className="space-y-1">
-                        <TextArea
-                          rows={2}
-                          aria-label="Goal reflection"
-                          placeholder="Lesson learned or next adjustment..."
-                          value={reflectionText}
-                          onChange={(e) => setReflectionText(e.target.value)}
-                          className="!text-[10.5px]"
-                        />
-                        <Button
-                          size="sm"
-                          type="submit"
-                          className="!min-h-[26px] !px-2 !text-[10px]"
-                          disabled={!reflectionText.trim() || savingReflection}
-                        >
-                          {savingReflection ? 'Saving...' : 'Add Note'}
-                        </Button>
-                      </form>
-                      {utilityGoal.reflections.slice(0, 4).map((reflection) => (
-                        <div
-                          key={reflection.id}
-                          className="border-t border-[var(--border-subtle)] pt-1 text-[10px]"
-                        >
-                          <span className="font-mono text-[8.5px] text-[var(--ink-muted)]">
-                            {reflection.date}
-                          </span>
-                          <p className="text-[var(--ink-primary)]">{reflection.text}</p>
-                        </div>
-                      ))}
-                    </div>
-                  ),
-                },
-              ];
-            })(),
             groups: [
               {
                 id: 'goal-detail-actions',
@@ -776,9 +879,9 @@ export const GoalDetailPage: React.FC = () => {
         />
       </div>
 
-      {/* Milestone Track & Progress */}
-      <div className="grid gap-3 items-start">
-        <ChamferPanel chamfer="md" brackets accentTop className="p-3.5 space-y-3">
+      {/* 12-Column Split: Milestone Track (7 cols) + Linked Tasks & Goal Reflections (5 cols) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        <ChamferPanel chamfer="md" brackets accentTop className="lg:col-span-7 p-3.5 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <SectionHeader
               title="Milestones"
@@ -808,7 +911,7 @@ export const GoalDetailPage: React.FC = () => {
               No milestones yet. Add one above or use AI Breakdown.
             </p>
           ) : (
-            <ul className="space-y-1.5 max-h-[300px] overflow-y-auto overscroll-contain pr-0.5">
+            <ul className="space-y-1.5 max-h-[340px] overflow-y-auto overscroll-contain pr-0.5">
               {milestones.map((m) => (
                 <li key={m.id} className="px-2.5 py-1.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)] flex items-center justify-between gap-2">
                   <button
@@ -842,6 +945,86 @@ export const GoalDetailPage: React.FC = () => {
           )}
         </ChamferPanel>
 
+        <div className="lg:col-span-5 space-y-3 min-w-0">
+          {(() => {
+            const linkedTasks = data.tasks.filter((t) => t.goalId === goal.id);
+            return (
+              <ChamferPanel chamfer="md" className="p-3.5 space-y-2.5">
+                <SectionHeader
+                  title="Linked Tasks"
+                  subtitle={`${linkedTasks.filter((t) => t.completed).length}/${linkedTasks.length} completed`}
+                  action={
+                    <Link
+                      to="/planner"
+                      className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                    >
+                      Planner →
+                    </Link>
+                  }
+                />
+                {linkedTasks.length === 0 ? (
+                  <p className="text-xs text-[var(--ink-muted)] leading-snug">
+                    No tasks linked yet. Link tasks from the Daily Planner or generate them via AI Breakdown.
+                  </p>
+                ) : (
+                  <ul className="space-y-1.5 max-h-[200px] overflow-y-auto overscroll-contain">
+                    {linkedTasks.slice(0, 10).map((task) => (
+                      <li
+                        key={task.id}
+                        className="flex items-center justify-between gap-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-1.5"
+                      >
+                        <span
+                          className={`min-w-0 truncate text-xs ${
+                            task.completed ? 'text-[var(--ink-muted)] line-through' : 'text-[var(--ink-primary)]'
+                          }`}
+                        >
+                          {task.title}
+                        </span>
+                        <span className="shrink-0 font-mono text-[10px] tabular-nums text-[var(--ink-muted)]">
+                          {task.date}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </ChamferPanel>
+            );
+          })()}
+
+          <ChamferPanel chamfer="md" className="p-3.5 space-y-2.5">
+            <SectionHeader
+              title="Goal Reflections"
+              subtitle={`${goal.reflections.length} recorded notes`}
+            />
+            <form onSubmit={handleAddReflection} className="space-y-2">
+              <TextArea
+                rows={2}
+                aria-label="Goal reflection"
+                placeholder="Lesson learned, obstacle spotted, or next adjustment..."
+                value={reflectionText}
+                onChange={(e) => setReflectionText(e.target.value)}
+              />
+              <div className="flex justify-end">
+                <Button size="sm" type="submit" disabled={!reflectionText.trim() || savingReflection}>
+                  {savingReflection ? 'Saving...' : 'Add Note'}
+                </Button>
+              </div>
+            </form>
+            {goal.reflections.length > 0 && (
+              <div className="space-y-1.5 pt-2 border-t border-[var(--border-subtle)] max-h-[180px] overflow-y-auto overscroll-contain">
+                {goal.reflections.map((reflection) => (
+                  <div
+                    key={reflection.id}
+                    className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-1.5"
+                  >
+                    <p className="font-mono text-[9.5px] text-[var(--ink-muted)]">{reflection.date}</p>
+                    <p className="text-xs text-[var(--ink-primary)] leading-snug mt-0.5">{reflection.text}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </ChamferPanel>
+        </div>
       </div>
 
       {/* AI Goal Breakdown Approval Modal */}

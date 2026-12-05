@@ -98,47 +98,6 @@ export const ProfilePage: React.FC = () => {
             id: 'profile',
             title: 'Workspace',
             subtitle: 'Identity & Sync',
-            sections: [
-              {
-                id: 'profile-badges',
-                title: 'Equipped Badge',
-                defaultOpen: true,
-                content: (() => {
-                  const unlocked = ACHIEVEMENT_CATALOG.filter((a) =>
-                    data.userAchievements.some((u) => u.id === a.id),
-                  );
-                  return unlocked.length === 0 ? (
-                    <p className="text-[10px] leading-snug text-[var(--ink-muted)]">
-                      Complete habits or focus sessions to unlock equippable badges.
-                    </p>
-                  ) : (
-                    <div className="space-y-1">
-                      {unlocked.slice(0, 8).map((ach) => {
-                        const selected = data.profile.equippedBadgeId === ach.id;
-                        return (
-                          <button
-                            key={ach.id}
-                            type="button"
-                            onClick={() => {
-                              playInterfaceSound('toggle');
-                              void updateProfile({ equippedBadgeId: selected ? null : ach.id });
-                            }}
-                            className={`flex w-full items-center justify-between gap-1.5 px-1.5 py-1 text-left text-[10px] chamfer-xs border transition-colors cursor-pointer ${
-                              selected
-                                ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--ink-primary)]'
-                                : 'border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]'
-                            }`}
-                          >
-                            <span className="truncate">{ach.title}</span>
-                            {selected && <Check className="h-3 w-3 shrink-0" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  );
-                })(),
-              },
-            ],
             groups: [
               {
                 id: 'profile-workspace',
@@ -154,7 +113,7 @@ export const ProfilePage: React.FC = () => {
             ],
           }
         : null,
-    [data, updateProfile],
+    [data],
   );
   useRegisterContextualUtility(profileUtilityConfig);
 
@@ -251,6 +210,48 @@ export const ProfilePage: React.FC = () => {
             </p>
           </div>
 
+          <div className="pt-2.5 border-t border-[var(--border-subtle)] space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+                Equipped Badge
+              </span>
+              <Link
+                to="/achievements"
+                className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+              >
+                Gallery →
+              </Link>
+            </div>
+            {unlockedAchievements.length === 0 ? (
+              <p className="text-[11px] leading-snug text-[var(--ink-muted)]">
+                Complete habits or focus sessions to unlock equippable profile badges.
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {unlockedAchievements.slice(0, 6).map((ach) => {
+                  const selected = data.profile.equippedBadgeId === ach.id;
+                  return (
+                    <button
+                      key={ach.id}
+                      type="button"
+                      onClick={() => {
+                        playInterfaceSound('toggle');
+                        void updateProfile({ equippedBadgeId: selected ? null : ach.id });
+                      }}
+                      className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] chamfer-xs border transition-colors cursor-pointer ${
+                        selected
+                          ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--ink-primary)]'
+                          : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]'
+                      }`}
+                    >
+                      <span className="truncate max-w-[140px]">{ach.title}</span>
+                      {selected && <Check className="h-3 w-3 shrink-0 text-[var(--accent-primary)]" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </ChamferPanel>
 
         {/* Editable Profile Form */}
@@ -353,46 +354,6 @@ export const SettingsPage: React.FC = () => {
             id: 'settings',
             title: 'Settings',
             subtitle: 'Workspace preferences',
-            sections: [
-              {
-                id: 'settings-palettes',
-                title: 'Signal Palettes',
-                defaultOpen: true,
-                content: (
-                  <div className="grid grid-cols-4 gap-1">
-                    {PALETTE_SWATCHES.map((swatch) => {
-                      const unlocked = getUnlockedPalettes(data.userAchievements, levelInfo.level).includes(
-                        swatch.id,
-                      );
-                      const active = data.preferences.accent === swatch.id;
-                      return (
-                        <button
-                          key={swatch.id}
-                          type="button"
-                          disabled={!unlocked}
-                          onClick={() => {
-                            playInterfaceSound('toggle');
-                            setAccent(swatch.id);
-                          }}
-                          aria-label={`${swatch.label}${unlocked ? '' : ' (locked)'}`}
-                          title={`${swatch.label}${unlocked ? '' : ` · ${swatch.unlockHint}`}`}
-                          className={`flex h-7 items-center justify-center border chamfer-xs transition-colors ${
-                            active
-                              ? 'border-[var(--accent-primary)] ring-1 ring-[var(--accent-primary)]'
-                              : 'border-[var(--border-subtle)]'
-                          } ${unlocked ? 'cursor-pointer' : 'opacity-45 cursor-not-allowed'}`}
-                        >
-                          <span
-                            className="h-4 w-4 chamfer-xs border border-white/15"
-                            style={{ backgroundColor: swatch.color }}
-                          />
-                        </button>
-                      );
-                    })}
-                  </div>
-                ),
-              },
-            ],
             groups: [
               {
                 id: 'settings-sections',
@@ -444,7 +405,7 @@ export const SettingsPage: React.FC = () => {
             ],
           }
         : null,
-    [data, levelInfo.level, settingsSection, setAccent],
+    [data, settingsSection],
   );
   useRegisterContextualUtility(settingsUtilityConfig);
 
@@ -547,10 +508,11 @@ export const SettingsPage: React.FC = () => {
       />
 
       {/* Compact 2-Column Bento Settings Grid */}
+      {settingsSection !== 'consent' && (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
         {/* Left Column: Appearance, Audio, Palettes & AI Voice */}
+        {settingsSection === 'appearance' && (
         <div className="space-y-3">
-          {settingsSection === 'appearance' && (
             <>
           <ChamferPanel id="settings-appearance" chamfer="md" accentTop className="p-3.5 space-y-3 scroll-mt-2">
             <SectionHeader title="Appearance & Audio" subtitle="Themes, sound cues, and signal palettes" />
@@ -594,6 +556,50 @@ export const SettingsPage: React.FC = () => {
               </Button>
             </div>
 
+            {/* Signal Palettes (promoted from left utility bar) */}
+            <div className="pt-2.5 border-t border-[var(--border-subtle)] space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs sm:text-sm font-medium text-[var(--ink-primary)]">Signal Palettes</p>
+                  <p className="text-[11px] text-[var(--ink-secondary)]">Unlock cosmetic accents through real consistency</p>
+                </div>
+                <Link
+                  to="/achievements"
+                  className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline shrink-0"
+                >
+                  All Palettes →
+                </Link>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                {PALETTE_SWATCHES.map((swatch) => {
+                  const unlocked = getUnlockedPalettes(data.userAchievements, levelInfo.level).includes(swatch.id);
+                  const active = data.preferences.accent === swatch.id;
+                  return (
+                    <button
+                      key={swatch.id}
+                      type="button"
+                      disabled={!unlocked}
+                      onClick={() => {
+                        playInterfaceSound('toggle');
+                        setAccent(swatch.id);
+                      }}
+                      title={`${swatch.label}${unlocked ? '' : ` · ${swatch.unlockHint}`}`}
+                      className={`flex items-center gap-2 px-2 py-1.5 border chamfer-xs text-left transition-colors ${
+                        active
+                          ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--ink-primary)]'
+                          : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)]'
+                      } ${unlocked ? 'cursor-pointer hover:border-[var(--border-strong)]' : 'opacity-45 cursor-not-allowed'}`}
+                    >
+                      <span
+                        className="h-3.5 w-3.5 chamfer-xs border border-white/15 shrink-0"
+                        style={{ backgroundColor: swatch.color }}
+                      />
+                      <span className="truncate text-[11px] font-medium">{swatch.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </ChamferPanel>
 
           {/* AI Provider & Coaching Voice */}
@@ -631,11 +637,11 @@ export const SettingsPage: React.FC = () => {
             </div>
           </ChamferPanel>
             </>
-          )}
         </div>
+        )}
 
-        {/* Right Column: Timezone, Local Reminders & App Updates */}
-        <div className={`space-y-3 ${settingsSection === 'reminders' ? 'lg:col-span-2' : ''}`}>
+        {/* Right Column: Timezone, Navigation, Local Reminders & App Updates */}
+        <div className={`space-y-3 ${settingsSection !== 'appearance' ? 'lg:col-span-2' : ''}`}>
           {settingsSection === 'appearance' && (
           <ChamferPanel id="settings-timezone" chamfer="md" className="p-3.5 scroll-mt-2">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -858,6 +864,7 @@ export const SettingsPage: React.FC = () => {
           )}
         </div>
       </div>
+      )}
 
       {settingsSection === 'consent' && <ConsentManagementSection />}
 
@@ -1018,7 +1025,7 @@ export const DataManagementPage: React.FC = () => {
           title="On-Device Storage Inventory"
           subtitle="Stored locally in IndexedDB"
         />
-        <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-1.5">
+        <div className="grid grid-cols-2 sm:grid-cols-5 xl:grid-cols-10 gap-1.5">
           {inventory.map((item) => (
             <div
               key={item.label}

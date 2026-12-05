@@ -165,7 +165,7 @@ export const NutritionJournalPage: React.FC = () => {
         }
       />
 
-      <section className="grid grid-cols-3 gap-2.5">
+      <section className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <TelemetryMetric label="Meals Logged" value={meals.length} accentColor="var(--accent-primary)" />
         <TelemetryMetric
           label="Distinct Ingredients"

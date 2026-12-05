@@ -52,46 +52,6 @@ export const WorkoutsDashboardPage: React.FC = () => {
             id: 'workouts-dashboard',
             title: 'Movement',
             subtitle: `${data.workoutTemplates.length} templates`,
-            sections: [
-              {
-                id: 'workouts-history',
-                title: `Recent Activity · ${data.workoutSessions.length}`,
-                defaultOpen: true,
-                content: (
-                  <div className="space-y-1">
-                    {data.workoutSessions.length === 0 ? (
-                      <p className="text-[10px] text-[var(--ink-muted)]">
-                        No movement logged yet. Start a routine or log a walk.
-                      </p>
-                    ) : (
-                      [...data.workoutSessions]
-                        .sort((a, b) => b.date.localeCompare(a.date))
-                        .slice(0, 7)
-                        .map((session) => (
-                          <div key={session.id} className="flex items-start justify-between gap-1.5">
-                            <div className="min-w-0">
-                              <p className="truncate text-[10px] font-medium text-[var(--ink-primary)]">
-                                {session.title}
-                              </p>
-                              <p className="font-mono text-[8px] text-[var(--ink-muted)]">
-                                {session.date.slice(5)} · {session.durationMinutes}m · {session.activityType}
-                              </p>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteSession(session)}
-                              aria-label={`Delete session ${session.title}`}
-                              className="shrink-0 p-0.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </button>
-                          </div>
-                        ))
-                    )}
-                  </div>
-                ),
-              },
-            ],
             groups: [
               {
                 id: 'workouts-actions',
@@ -201,7 +161,7 @@ export const WorkoutsDashboardPage: React.FC = () => {
         }
       />
 
-      <section className="grid grid-cols-3 gap-2.5">
+      <section className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <TelemetryMetric
           label="This Week"
           value={last7Count}
@@ -225,9 +185,9 @@ export const WorkoutsDashboardPage: React.FC = () => {
         />
       </section>
 
-      {/* Single-Viewport 12-Col Split: Quick-Start Templates (7 cols) + Recent History (5 cols) */}
-      <div className="grid gap-3 items-start">
-        <section className="space-y-2">
+      {/* Single-Viewport 12-Col Split: Quick-Start Templates (8 cols) + Recent History (4 cols) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        <section className="lg:col-span-8 space-y-2 min-w-0">
           <SectionHeader title="Quick-Start Routines" subtitle="Guided set & rest timers" />
           <div className="grid sm:grid-cols-2 gap-2.5">
             {data.workoutTemplates.map((tpl) => (
@@ -253,6 +213,47 @@ export const WorkoutsDashboardPage: React.FC = () => {
           </div>
         </section>
 
+        <ChamferPanel as="aside" chamfer="md" accentTop className="lg:col-span-4 p-3.5 space-y-2.5 min-w-0">
+          <SectionHeader
+            title="Recent Activity"
+            subtitle={`${sessions.length} recorded sessions`}
+          />
+          {sessions.length === 0 ? (
+            <div className="space-y-2.5 py-1">
+              <p className="text-xs text-[var(--ink-secondary)] leading-snug">
+                No movement logged yet. Start a guided routine on the left or log a walk, stretch, or recovery day.
+              </p>
+              <Button size="sm" variant="secondary" className="w-full" onClick={() => setActivityModal(true)}>
+                <Activity className="w-3.5 h-3.5" />
+                Log First Movement
+              </Button>
+            </div>
+          ) : (
+            <ul className="space-y-1.5 max-h-[340px] overflow-y-auto overscroll-contain">
+              {sessions.slice(0, 8).map((session) => (
+                <li
+                  key={session.id}
+                  className="flex items-start justify-between gap-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-2"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-medium text-[var(--ink-primary)]">{session.title}</p>
+                    <p className="font-mono text-[9.5px] text-[var(--ink-muted)]">
+                      {session.date} · {session.durationMinutes}m · {session.activityType}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteSession(session)}
+                    aria-label={`Delete session ${session.title}`}
+                    className="shrink-0 p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </ChamferPanel>
       </div>
 
       <Dialog open={activityModal} onClose={() => setActivityModal(false)} title="Log Activity or Movement">

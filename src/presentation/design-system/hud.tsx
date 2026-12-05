@@ -319,7 +319,8 @@ export const HexReactorDial: React.FC<{
   focusPct: number;
   overallPct: number;
   size?: 'sm' | 'md';
-}> = ({ habitPct, taskPct, focusPct, overallPct, size = 'md' }) => {
+  showLegend?: boolean;
+}> = ({ habitPct, taskPct, focusPct, overallPct, size = 'md', showLegend = true }) => {
   const clamp = (v: number) => Math.max(0, Math.min(100, v));
 
   const hexPoints = (r: number) => {
@@ -341,7 +342,10 @@ export const HexReactorDial: React.FC<{
   const outerPerim = hexPerimeter(outerR);
   const midPerim = hexPerimeter(midR);
   const innerPerim = hexPerimeter(innerR);
-  const dialDim = size === 'sm' ? 'w-[108px] h-[108px]' : 'w-[120px] h-[120px] sm:w-[130px] sm:h-[130px]';
+  const dialDim =
+    size === 'sm'
+      ? 'w-[96px] h-[96px] xl:w-[106px] xl:h-[106px]'
+      : 'w-[120px] h-[120px] sm:w-[130px] sm:h-[130px]';
 
   return (
     <div className="flex flex-col items-center" data-testid="hex-momentum-reactor">
@@ -359,8 +363,16 @@ export const HexReactorDial: React.FC<{
             stroke="var(--accent-primary)"
             strokeWidth="1"
             strokeDasharray="6 6"
-            strokeOpacity="0.28"
+            strokeOpacity="0.32"
           />
+
+          {/* Subtle cardinal registration ticks (static SVG, zero GPU overhead) */}
+          <g stroke="var(--accent-primary)" strokeOpacity="0.38" strokeWidth="1.4">
+            <line x1="130" y1="4" x2="130" y2="12" />
+            <line x1="130" y1="248" x2="130" y2="256" />
+            <line x1="8" y1="130" x2="16" y2="130" />
+            <line x1="244" y1="130" x2="252" y2="130" />
+          </g>
 
           {/* Track Hexagons */}
           <polygon points={hexPoints(outerR)} fill="none" stroke="var(--surface-subtle)" strokeWidth="7" />
@@ -423,33 +435,39 @@ export const HexReactorDial: React.FC<{
         </svg>
 
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-          <span className="font-display text-2xl sm:text-[1.65rem] font-bold tabular-nums text-[var(--ink-primary)] tracking-tight leading-none">
+          <span
+            className={`font-display font-bold tabular-nums text-[var(--ink-primary)] tracking-tight leading-none ${
+              size === 'sm' ? 'text-xl xl:text-2xl' : 'text-2xl sm:text-[1.65rem]'
+            }`}
+          >
             {overallPct}%
           </span>
-          <span className="font-mono text-[9px] tracking-[0.14em] uppercase text-[var(--ink-muted)] mt-1">
+          <span className="font-mono text-[8px] xl:text-[9px] tracking-[0.14em] uppercase text-[var(--ink-muted)] mt-1">
             Daily Core
           </span>
         </div>
       </div>
 
       {/* Calibrated Ring Legend */}
-      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10.5px] font-mono tabular-nums text-[var(--ink-secondary)] mt-1.5">
-        <span className="inline-flex items-center gap-1">
-          <span className="w-2 h-1 bg-[var(--accent-primary)]" aria-hidden="true" />
-          <span>Habits</span>
-          <strong className="text-[var(--ink-primary)]">{habitPct}%</strong>
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <span className="w-2 h-1 bg-[var(--highlight-primary)]" aria-hidden="true" />
-          <span>Tasks</span>
-          <strong className="text-[var(--ink-primary)]">{taskPct}%</strong>
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <span className="w-2 h-1 bg-[var(--signal-emerald)]" aria-hidden="true" />
-          <span>Focus</span>
-          <strong className="text-[var(--ink-primary)]">{focusPct}%</strong>
-        </span>
-      </div>
+      {showLegend && (
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10.5px] font-mono tabular-nums text-[var(--ink-secondary)] mt-1.5">
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-1 bg-[var(--accent-primary)]" aria-hidden="true" />
+            <span>Habits</span>
+            <strong className="text-[var(--ink-primary)]">{habitPct}%</strong>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-1 bg-[var(--highlight-primary)]" aria-hidden="true" />
+            <span>Tasks</span>
+            <strong className="text-[var(--ink-primary)]">{taskPct}%</strong>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-1 bg-[var(--signal-emerald)]" aria-hidden="true" />
+            <span>Focus</span>
+            <strong className="text-[var(--ink-primary)]">{focusPct}%</strong>
+          </span>
+        </div>
+      )}
     </div>
   );
 };

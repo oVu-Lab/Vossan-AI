@@ -14,7 +14,7 @@ import { playInterfaceSound } from '../design-system/sound';
  * Automatically generates and caches one grounded affirmation per local date,
  * with tactile refresh and a direct reflection launch into AI Coach.
  */
-export const DailyAffirmationCard: React.FC = () => {
+export const DailyAffirmationCard: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
   const { data, refreshDailyAffirmation } = useApp();
   const navigate = useNavigate();
   const reduced = useReducedMotionSafe();
@@ -46,6 +46,74 @@ export const DailyAffirmationCard: React.FC = () => {
       setRefreshing(false);
     }
   };
+
+  if (compact) {
+    return (
+      <div className="relative w-full space-y-2 pt-0.5">
+        <div className="flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--highlight-primary)]">
+          <Sparkles className="w-3 h-3 shrink-0" />
+          <span>Today&apos;s Cue</span>
+        </div>
+
+        {affirmation ? (
+          <motion.p
+            key={affirmation.generatedAt}
+            initial={reduced ? false : { opacity: 0, y: 2 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.18 }}
+            className="font-display text-[11.5px] font-semibold text-[var(--ink-primary)] leading-relaxed break-words"
+          >
+            &ldquo;<InlineMarkdown content={affirmation.affirmation} />&rdquo;
+          </motion.p>
+        ) : (
+          <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
+            {refreshing ? 'Tuning today’s affirmation...' : 'Ready to craft today’s personal affirmation.'}
+          </p>
+        )}
+
+        {affirmation && (
+          <p className="text-[10.5px] text-[var(--ink-secondary)] leading-snug break-words">
+            <span className="font-mono uppercase tracking-[0.06em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] mr-1">
+              Focus:
+            </span>
+            <InlineMarkdown content={affirmation.focusCue} />
+          </p>
+        )}
+
+        <div className="flex items-center gap-1.5 pt-1.5 border-t border-[var(--border-subtle)]">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="flex-1 !min-h-[26px] !px-2 !text-[10.5px]"
+            onClick={handleRefresh}
+            disabled={refreshing}
+          >
+            <RefreshCw className={`w-3 h-3 ${refreshing ? 'animate-spin' : ''}`} />
+            {refreshing ? 'Tuning...' : 'Refresh'}
+          </Button>
+          {affirmation && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="flex-1 !min-h-[26px] !px-2 !text-[10.5px]"
+              onClick={() =>
+                navigate('/coach', {
+                  state: {
+                    initialPrompt: `Help me apply today's affirmation to my day: "${affirmation.affirmation}" (Focus cue: ${affirmation.focusCue})`,
+                  },
+                })
+              }
+            >
+              <MessageSquare className="w-3 h-3" />
+              Discuss
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <ChamferPanel

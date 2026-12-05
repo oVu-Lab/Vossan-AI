@@ -171,14 +171,6 @@ export const DashboardPage: React.FC = () => {
                 accent: habitsLeftCount > 0 ? ('cyan' as const) : ('emerald' as const),
               },
             ],
-            sections: [
-              {
-                id: 'dash-affirmation',
-                title: 'Daily Affirmation',
-                defaultOpen: true,
-                content: <DailyAffirmationCard />,
-              },
-            ],
             groups: [
               {
                 id: 'quick-launch',
@@ -230,21 +222,7 @@ export const DashboardPage: React.FC = () => {
             ],
           }
         : null,
-    [
-      data,
-      guidance,
-      pendingTasksCount,
-      habitsLeftCount,
-      upcomingEvents,
-      today,
-      weekAnalytics,
-      levelInfo,
-      xpSummary,
-      unlockedDefs,
-      xpToNextRank,
-      navigate,
-      logHabitProgress,
-    ],
+    [data, guidance, pendingTasksCount, habitsLeftCount],
   );
   useRegisterContextualUtility(dashboardUtilityConfig);
 
@@ -309,9 +287,9 @@ export const DashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-2.5">
-      {/* Slim Command Header Strip */}
-      <header className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
-        <div className="flex items-center gap-2 min-w-0">
+      {/* Slim Command Header Strip — single crisp row on desktop */}
+      <header className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 pb-1.5 border-b border-[var(--border-subtle)]">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <Link to="/achievements" className="shrink-0" aria-label="View Profile Level Crest and Achievements">
             <OrbitalSignalSigil
               size={32}
@@ -321,16 +299,18 @@ export const DashboardPage: React.FC = () => {
               ascensionTriggerId={ascensionTriggerId}
             />
           </Link>
-          <div className="min-w-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <h1 className="font-display text-sm sm:text-base font-bold tracking-tight text-[var(--ink-primary)] truncate leading-tight">
-              {greeting}, {data.profile.displayName}
-            </h1>
-            <span className="font-mono text-[10px] tracking-[0.11em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-              {formatDisplayDate(today)} · {guidance.currentBlock}
-            </span>
-            <span className={`hidden md:inline sigil-tier-${liveSigil.tier} font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)]`}>
-              · {levelInfo.title} LV {String(levelInfo.level).padStart(2, '0')} ({sigilTheme.family})
-            </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <h1 className="font-display text-sm sm:text-[15px] font-bold tracking-tight text-[var(--ink-primary)] truncate leading-tight">
+                {greeting}, {data.profile.displayName}
+              </h1>
+              <span className="font-mono text-[9.5px] tracking-[0.1em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)] truncate">
+                {formatDisplayDate(today)} · {guidance.currentBlock}
+              </span>
+              <span className={`hidden xl:inline sigil-tier-${liveSigil.tier} font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)] truncate`}>
+                · {levelInfo.title} LV {String(levelInfo.level).padStart(2, '0')} ({sigilTheme.family})
+              </span>
+            </div>
           </div>
         </div>
 
@@ -338,9 +318,9 @@ export const DashboardPage: React.FC = () => {
           <Link
             to="/achievements"
             data-testid="dashboard-xp-header"
-            className="hidden sm:inline-flex items-baseline gap-1.5 px-2 py-1 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)] transition-colors"
+            className="hidden sm:inline-flex items-baseline gap-1.5 px-2 py-0.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)] transition-colors"
           >
-            <span className="font-mono text-[11px] font-semibold tabular-nums text-[var(--ink-primary)]">
+            <span className="font-mono text-[10.5px] font-semibold tabular-nums text-[var(--ink-primary)]">
               {xpSummary.displayedXp} XP
             </span>
             {xpSummary.pendingXp > 0 && (
@@ -348,7 +328,7 @@ export const DashboardPage: React.FC = () => {
                 +{xpSummary.pendingXp}
               </span>
             )}
-            <span className="hidden lg:inline font-mono text-[9.5px] tabular-nums text-[var(--ink-muted)]">
+            <span className="hidden xl:inline font-mono text-[9.5px] tabular-nums text-[var(--ink-muted)]">
               ({xpToNextRank} to LV {levelInfo.level + 1})
             </span>
           </Link>
@@ -388,6 +368,9 @@ export const DashboardPage: React.FC = () => {
           </Button>
         </ChamferPanel>
       )}
+
+      {/* Daily Affirmation Strip (promoted from left utility bar) */}
+      <DailyAffirmationCard />
 
       {/* ================================================================== */}
       {/* PRIMARY 12-COL OPERATING ROW: Next Action + Priorities + Telemetry */}
@@ -607,12 +590,13 @@ export const DashboardPage: React.FC = () => {
         {/* Daily Progress Telemetry Reactor */}
         <ChamferPanel
           chamfer="sm"
-          className={`${isWidgetVisible('priorities') ? 'lg:col-span-4' : 'lg:col-span-7'} min-w-0 p-3 flex flex-col justify-between`}
+          className={`${isWidgetVisible('priorities') ? 'lg:col-span-4' : 'lg:col-span-7'} min-w-0 p-2.5 sm:p-3 flex flex-col justify-center overflow-hidden`}
         >
-          <div className="flex items-center gap-3 h-full">
+          <div className="flex items-center gap-2.5 h-full min-w-0">
             <div className="shrink-0">
               <HexReactorDial
                 size="sm"
+                showLegend={false}
                 habitPct={habitPct}
                 taskPct={taskPct}
                 focusPct={focusPct}
@@ -623,15 +607,18 @@ export const DashboardPage: React.FC = () => {
             <div className="flex-1 min-w-0 grid grid-cols-2 gap-1.5">
               <Link
                 to="/habits"
-                className="p-2 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)] hud-interactive space-y-1"
+                className="min-w-0 overflow-hidden px-2 py-1.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)] hud-interactive flex flex-col justify-between gap-1"
               >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                    <Repeat className="w-2.5 h-2.5 text-[var(--accent-primary)]" />
-                    Habits
-                  </span>
-                  <span className="font-mono text-[10.5px] font-bold tabular-nums text-[var(--ink-primary)]">
+                <span className="inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.07em] text-[var(--ink-muted)] min-w-0">
+                  <Repeat className="w-2.5 h-2.5 text-[var(--accent-primary)] shrink-0" />
+                  <span className="truncate">Habits</span>
+                </span>
+                <div className="flex items-baseline justify-between gap-1 min-w-0">
+                  <span className="font-mono text-[11px] font-bold tabular-nums text-[var(--ink-primary)] whitespace-nowrap">
                     {dailySummary.habitsCompleted}/{dailySummary.habitsScheduled}
+                  </span>
+                  <span className="hidden xl:inline font-mono text-[9px] tabular-nums text-[var(--accent-primary)] whitespace-nowrap">
+                    {habitPct}%
                   </span>
                 </div>
                 <SegmentedGauge percent={habitPct} segments={8} height={3} label={`Habits ${habitPct}%`} />
@@ -639,15 +626,18 @@ export const DashboardPage: React.FC = () => {
 
               <Link
                 to="/planner"
-                className="p-2 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)] hud-interactive space-y-1"
+                className="min-w-0 overflow-hidden px-2 py-1.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)] hud-interactive flex flex-col justify-between gap-1"
               >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                    <CheckSquare className="w-2.5 h-2.5 text-[var(--highlight-primary)]" />
-                    Tasks
-                  </span>
-                  <span className="font-mono text-[10.5px] font-bold tabular-nums text-[var(--ink-primary)]">
+                <span className="inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.07em] text-[var(--ink-muted)] min-w-0">
+                  <CheckSquare className="w-2.5 h-2.5 text-[var(--highlight-primary)] shrink-0" />
+                  <span className="truncate">Tasks</span>
+                </span>
+                <div className="flex items-baseline justify-between gap-1 min-w-0">
+                  <span className="font-mono text-[11px] font-bold tabular-nums text-[var(--ink-primary)] whitespace-nowrap">
                     {dailySummary.tasksCompleted}/{dailySummary.tasksTotalToday}
+                  </span>
+                  <span className="hidden xl:inline font-mono text-[9px] tabular-nums text-[var(--highlight-primary)] whitespace-nowrap">
+                    {taskPct}%
                   </span>
                 </div>
                 <SegmentedGauge
@@ -661,15 +651,18 @@ export const DashboardPage: React.FC = () => {
 
               <Link
                 to="/focus"
-                className="p-2 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)] hud-interactive space-y-1"
+                className="min-w-0 overflow-hidden px-2 py-1.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)] hud-interactive flex flex-col justify-between gap-1"
               >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                    <Timer className="w-2.5 h-2.5 text-[var(--signal-emerald)]" />
-                    Focus
-                  </span>
-                  <span className="font-mono text-[10.5px] font-bold tabular-nums text-[var(--ink-primary)]">
+                <span className="inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.07em] text-[var(--ink-muted)] min-w-0">
+                  <Timer className="w-2.5 h-2.5 text-[var(--signal-emerald)] shrink-0" />
+                  <span className="truncate">Focus</span>
+                </span>
+                <div className="flex items-baseline justify-between gap-1 min-w-0">
+                  <span className="font-mono text-[11px] font-bold tabular-nums text-[var(--ink-primary)] whitespace-nowrap truncate">
                     {dailySummary.focusMinutesToday}/{dailySummary.focusGoalMinutes}m
+                  </span>
+                  <span className="hidden xl:inline font-mono text-[9px] tabular-nums text-[var(--signal-emerald)] whitespace-nowrap">
+                    {focusPct}%
                   </span>
                 </div>
                 <SegmentedGauge
@@ -683,15 +676,18 @@ export const DashboardPage: React.FC = () => {
 
               <Link
                 to="/goals"
-                className="p-2 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)] hud-interactive space-y-1"
+                className="min-w-0 overflow-hidden px-2 py-1.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)] hud-interactive flex flex-col justify-between gap-1"
               >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                    <Target className="w-2.5 h-2.5 text-[var(--signal-cobalt)]" />
-                    Goals
+                <span className="inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.07em] text-[var(--ink-muted)] min-w-0">
+                  <Target className="w-2.5 h-2.5 text-[var(--signal-cobalt)] shrink-0" />
+                  <span className="truncate">Goals</span>
+                </span>
+                <div className="flex items-baseline justify-between gap-1 min-w-0">
+                  <span className="font-mono text-[11px] font-bold tabular-nums text-[var(--ink-primary)] whitespace-nowrap">
+                    {dailySummary.activeGoalsCount}
                   </span>
-                  <span className="font-mono text-[10.5px] font-bold tabular-nums text-[var(--ink-primary)]">
-                    {dailySummary.activeGoalsCount} · {dailySummary.averageGoalProgress}%
+                  <span className="font-mono text-[9.5px] tabular-nums text-[var(--signal-cobalt)] whitespace-nowrap">
+                    {dailySummary.averageGoalProgress}%
                   </span>
                 </div>
                 <SegmentedGauge
@@ -1000,17 +996,20 @@ export const DashboardPage: React.FC = () => {
                       </Link>
                     }
                   />
-                  <div className="space-y-1 px-2 py-1.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]">
-                    <div className="flex items-center justify-between gap-2 text-[10.5px] font-mono tabular-nums">
-                      <span>
-                        <span className="text-[var(--ink-muted)]">P </span>
+                  <div className="space-y-1.5 px-2.5 py-1.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]">
+                    <div className="flex items-center justify-between gap-2 text-[10.5px] font-mono tabular-nums min-w-0">
+                      <span className="truncate">
+                        <span className="text-[var(--ink-muted)]">Perm </span>
                         <strong className="text-[var(--ink-primary)]">{xpSummary.committedXp}</strong>
                       </span>
-                      <span>
+                      <span className="truncate">
                         <span className="text-[var(--ink-muted)]">Pend </span>
                         <strong className="text-[var(--highlight-primary)]">+{xpSummary.pendingXp}</strong>
                       </span>
-                      <span className="inline-flex items-center gap-1 text-[var(--ink-secondary)]">
+                      <span
+                        title={`${data.profile.streakShields} streak shields`}
+                        className="inline-flex items-center gap-1 text-[var(--ink-secondary)] shrink-0"
+                      >
                         <Shield className="w-3 h-3 text-[var(--highlight-primary)]" />
                         <strong className="text-[var(--ink-primary)]">{data.profile.streakShields}</strong>
                       </span>

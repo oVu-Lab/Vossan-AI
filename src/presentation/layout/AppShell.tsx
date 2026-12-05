@@ -278,7 +278,7 @@ export const AppShell: React.FC = () => {
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 pr-2.5 sm:pr-4">
-          <ContextualUtilityHeaderTrigger reducedMotion={reducedMotion} />
+          <ContextualUtilityHeaderTrigger reducedMotion={reducedMotion} showOnDesktop={isLegacyNav} />
           <Link
             to="/achievements"
             data-testid="sidebar-xp-card"
@@ -365,40 +365,57 @@ export const AppShell: React.FC = () => {
         </div>
       </header>
 
-      {/* Central Operating Frame — legacy mode pairs the persistent sidebar with the plate */}
+      {/* Central Operating Frame — docks contextual utility or legacy sidebar in flex flow (zero overlap) */}
       <div
-        className={`relative z-10 flex min-h-0 w-full flex-1 items-stretch px-1.5 pt-1.5 sm:px-3.5 sm:pt-2 lg:px-6 xl:px-10 ${
-          isLegacyNav ? 'lg:justify-start lg:pl-0' : 'justify-center'
+        className={`relative z-10 flex min-h-0 w-full flex-1 items-stretch ${
+          isLegacyNav
+            ? 'px-1.5 pt-1.5 sm:px-3.5 sm:pt-2 lg:px-4 lg:pl-0 lg:justify-start pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-3'
+            : 'justify-center px-1.5 pt-1.5 sm:px-3 sm:pt-2 lg:px-3.5 xl:px-6 2xl:px-8'
         }`}
-        style={{ paddingBottom: isLegacyNav ? '1rem' : `calc(${dockHeight}px + 8px)` }}
+        style={isLegacyNav ? undefined : { paddingBottom: `calc(${dockHeight}px + 8px)` }}
       >
-        {isLegacyNav && <LegacyNavigation />}
-        <div
-          className={`flex w-full h-full flex-col min-h-0 ${
-            isLegacyNav
-              ? 'max-w-none'
-              : 'max-w-[100%] sm:max-w-[740px] lg:max-w-[min(92vw,1220px)] xl:max-w-[min(86vw,1380px)] 2xl:max-w-[min(82vw,1520px)]'
-          } max-h-full`}
-        >
-          <HudViewport sectionLabel={routeLabel} reducedMotion={reducedMotion}>
-            <main className="flex min-h-full flex-1 flex-col px-2.5 pb-2 pt-2 sm:px-3.5 sm:pb-2.5 sm:pt-2.5 lg:px-4 lg:pt-2.5">
-              <motion.div
-                key={location.pathname}
-                variants={reducedMotion ? undefined : PAGE_TRANSITION_VARIANTS}
-                initial={reducedMotion ? undefined : 'initial'}
-                animate={reducedMotion ? undefined : 'animate'}
-                className="flex-1 min-h-0"
-              >
-                <Outlet />
-              </motion.div>
-              <LegalFooter className="mt-2.5 shrink-0" />
-            </main>
-          </HudViewport>
-        </div>
+        {isLegacyNav ? (
+          <>
+            <LegacyNavigation />
+            <div className="flex flex-1 min-w-0 h-full max-h-full flex-col min-h-0">
+              <HudViewport sectionLabel={routeLabel} reducedMotion={reducedMotion}>
+                <main className="flex min-h-full shrink-0 flex-col px-2.5 pb-3 pt-2 sm:px-3.5 sm:pb-3.5 sm:pt-2.5 lg:px-4 lg:pt-2.5">
+                  <motion.div
+                    key={location.pathname}
+                    variants={reducedMotion ? undefined : PAGE_TRANSITION_VARIANTS}
+                    initial={reducedMotion ? undefined : 'initial'}
+                    animate={reducedMotion ? undefined : 'animate'}
+                    className="flex-1 flex flex-col"
+                  >
+                    <Outlet />
+                  </motion.div>
+                  <LegalFooter className="mt-4 shrink-0" />
+                </main>
+              </HudViewport>
+            </div>
+          </>
+        ) : (
+          <div className="flex h-full w-full min-w-0 max-w-[1680px] items-stretch justify-center gap-2 lg:gap-2.5">
+            <ContextualLeftUtility dockHeight={dockHeight} reducedMotion={reducedMotion} />
+            <div className="flex flex-1 min-w-0 h-full max-h-full flex-col min-h-0 max-w-[1440px]">
+              <HudViewport sectionLabel={routeLabel} reducedMotion={reducedMotion}>
+                <main className="flex min-h-full shrink-0 flex-col px-2.5 pb-3 pt-2 sm:px-3.5 sm:pb-3.5 sm:pt-2.5 lg:px-4 lg:pt-2.5">
+                  <motion.div
+                    key={location.pathname}
+                    variants={reducedMotion ? undefined : PAGE_TRANSITION_VARIANTS}
+                    initial={reducedMotion ? undefined : 'initial'}
+                    animate={reducedMotion ? undefined : 'animate'}
+                    className="flex-1 flex flex-col"
+                  >
+                    <Outlet />
+                  </motion.div>
+                  <LegalFooter className="mt-4 shrink-0" />
+                </main>
+              </HudViewport>
+            </div>
+          </div>
+        )}
       </div>
-
-      {/* Contextual Far-Left Utility Layer (HUD mode only; legacy uses the persistent sidebar) */}
-      {!isLegacyNav && <ContextualLeftUtility dockHeight={dockHeight} reducedMotion={reducedMotion} />}
 
       {/* Bottom Floating HUD Command Dock (HUD mode only) */}
       {!isLegacyNav && (
@@ -416,7 +433,7 @@ export const AppShell: React.FC = () => {
           role="status"
           aria-live="polite"
           data-testid="pwa-update-banner"
-          style={{ bottom: `calc(${dockHeight}px + 1.25rem)` }}
+          style={{ bottom: isLegacyNav ? 'calc(4.5rem + env(safe-area-inset-bottom))' : `calc(${dockHeight}px + 1.25rem)` }}
           className="fixed left-4 right-4 sm:right-auto sm:max-w-md z-40 flex flex-wrap items-center justify-between gap-2.5 chamfer-sm border border-[var(--accent-primary)] bg-[var(--surface-elevated)] px-3 py-2 text-xs text-[var(--ink-primary)] shadow-[var(--shadow-elevated)]"
         >
           <div className="flex items-center gap-2 min-w-0">
@@ -453,7 +470,9 @@ export const AppShell: React.FC = () => {
           aria-live="polite"
           data-testid="pwa-offline-banner"
           style={{
-            bottom: `calc(${dockHeight}px + ${updateState.needRefresh ? '5.5rem' : '1.25rem'})`,
+            bottom: isLegacyNav
+              ? `calc(${updateState.needRefresh ? '8.5rem' : '4.5rem'} + env(safe-area-inset-bottom))`
+              : `calc(${dockHeight}px + ${updateState.needRefresh ? '5.5rem' : '1.25rem'})`,
           }}
           className="fixed left-4 right-4 sm:right-auto sm:max-w-md z-40 flex items-center gap-2 chamfer-sm border border-[var(--state-warning)] bg-[var(--surface-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] shadow-[var(--shadow-elevated)]"
         >
@@ -466,7 +485,7 @@ export const AppShell: React.FC = () => {
       <div
         aria-live={toasts.some((t) => t.tone === 'error') ? 'assertive' : 'polite'}
         role={toasts.some((t) => t.tone === 'error') ? 'alert' : 'status'}
-        style={{ bottom: `calc(${dockHeight}px + 1.25rem)` }}
+        style={{ bottom: isLegacyNav ? 'calc(4.5rem + env(safe-area-inset-bottom))' : `calc(${dockHeight}px + 1.25rem)` }}
         className="fixed right-4 z-50 flex flex-col gap-1.5 max-w-xs w-[calc(100vw-2rem)] sm:w-auto pointer-events-none"
       >
         <AnimatePresence initial={false}>

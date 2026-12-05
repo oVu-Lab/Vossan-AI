@@ -36,14 +36,61 @@ import {
   PageHeader,
   ProgressRing,
   SectionHeader,
+  SegmentedTabs,
   Select,
   TextArea,
 } from '../design-system/primitives';
-import { ChamferPanel, TelemetryMetric } from '../design-system/hud';
+import { ChamferPanel, SegmentedGauge, TelemetryMetric } from '../design-system/hud';
 
 const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const HABIT_COLORS = ['#22D3EE', '#10B981', '#F0B429', '#818CF8', '#2DD4BF', '#F87171'];
 const HABIT_CATEGORIES = ['Mindfulness', 'Learning', 'Movement', 'Planning', 'Focus', 'Health', 'Creativity', 'Social'];
+const HABIT_BLUEPRINTS: Array<{
+  name: string;
+  description: string;
+  category: string;
+  color: string;
+  frequencyType: HabitFrequencyType;
+  targetValue: number;
+  unit: string;
+}> = [
+  {
+    name: 'Deep Work Block',
+    description: 'Single uninterrupted focus session before checking messages.',
+    category: 'Focus',
+    color: '#22D3EE',
+    frequencyType: 'weekdays',
+    targetValue: 45,
+    unit: 'min',
+  },
+  {
+    name: 'Daily Movement',
+    description: 'Walk, mobility routine, or structured training session.',
+    category: 'Movement',
+    color: '#10B981',
+    frequencyType: 'daily',
+    targetValue: 30,
+    unit: 'min',
+  },
+  {
+    name: 'Read & Take Notes',
+    description: 'Deliberate reading from a book or technical paper.',
+    category: 'Learning',
+    color: '#818CF8',
+    frequencyType: 'daily',
+    targetValue: 15,
+    unit: 'pages',
+  },
+  {
+    name: 'Evening Reset',
+    description: 'Review tomorrow’s top 3 tasks and close open loops.',
+    category: 'Planning',
+    color: '#F0B429',
+    frequencyType: 'daily',
+    targetValue: 1,
+    unit: 'session',
+  },
+];
 
 /* -------------------------------------------------------------------------- */
 /* Screen 8: Habits List & Tracker Page                                       */
@@ -117,45 +164,6 @@ export const HabitsPage: React.FC = () => {
             id: 'habits',
             title: 'Habit Tools',
             subtitle: `${filteredHabits.length} shown`,
-            sections: [
-              {
-                id: 'habit-portfolio',
-                title: '30-Day Portfolio',
-                defaultOpen: true,
-                content: (
-                  <div className="space-y-1.5">
-                    {data.habits
-                      .filter((h) => !h.archived)
-                      .slice(0, 6)
-                      .map((habit) => {
-                        const stats = calculateHabitStats(habit, data.habitLogs, today);
-                        return (
-                          <div key={habit.id} className="space-y-0.5">
-                            <div className="flex items-baseline justify-between gap-2">
-                              <span className="truncate text-[10.5px] font-medium text-[var(--ink-primary)]">
-                                {habit.name}
-                              </span>
-                              <span className="shrink-0 font-mono text-[9.5px] tabular-nums text-[var(--ink-muted)]">
-                                {stats.completionRate30d}%
-                              </span>
-                            </div>
-                            <div className="h-1 w-full bg-[var(--surface-subtle)]">
-                              <div
-                                className="h-full bg-[var(--accent-primary)]"
-                                style={{ width: `${stats.completionRate30d}%` }}
-                              />
-                            </div>
-                            <p className="font-mono text-[8.5px] text-[var(--ink-muted)]">
-                              7d {stats.completedLast7d}/{stats.scheduledLast7d} · streak {stats.currentStreak}
-                              {stats.streakUnit === 'weeks' ? 'w' : 'd'}
-                            </p>
-                          </div>
-                        );
-                      })}
-                  </div>
-                ),
-              },
-            ],
             groups: [
               {
                 id: 'habit-actions',
@@ -234,7 +242,7 @@ export const HabitsPage: React.FC = () => {
             ],
           }
         : null,
-    [data, filteredHabits.length, openNew, activeCount, archivedCount, filterTab, categories, categoryFilter, today],
+    [data, filteredHabits.length, openNew, activeCount, archivedCount, filterTab, categories, categoryFilter],
   );
   useRegisterContextualUtility(habitsUtilityConfig);
 
@@ -330,8 +338,48 @@ export const HabitsPage: React.FC = () => {
     }
   };
 
+  const activeHabits = data.habits.filter((h) => !h.archived);
+  const activeStatsList = activeHabits.map((habit) => ({
+    habit,
+    stats: calculateHabitStats(habit, data.habitLogs, today),
+  }));
+  const doneTodayCount = activeStatsList.filter((item) => item.stats.todayCompleted).length;
+  const avg30dRate =
+    activeStatsList.length === 0
+      ? 0
+      : Math.round(
+          activeStatsList.reduce((sum, item) => sum + item.stats.completionRate30d, 0) / activeStatsList.length,
+        );
+  const longestActiveStreak = activeStatsList.reduce((max, item) => Math.max(max, item.stats.currentStreak), 0);
+
+  const handleAddBlueprint = async (bp: (typeof HABIT_BLUEPRINTS)[number]) => {
+    const now = new Date().toISOString();
+    await saveHabit({
+      id: `hab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: bp.name,
+      description: bp.description,
+      category: bp.category,
+      icon: 'compass',
+      color: bp.color,
+      frequencyType: bp.frequencyType,
+      selectedWeekdays: [1, 2, 3, 4, 5],
+      weeklyTarget: 4,
+      targetValue: bp.targetValue,
+      unit: bp.unit,
+      startDate: today,
+      notes: '',
+      archived: false,
+      paused: false,
+      createdAt: now,
+      updatedAt: now,
+    });
+    setFilterTab('active');
+    setCategoryFilter('all');
+    pushToast({ title: `Added "${bp.name}" habit`, tone: 'success' });
+  };
+
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3">
       <PageHeader
         kicker="Daily Rhythms"
         title="Habit Tracker"
@@ -344,30 +392,140 @@ export const HabitsPage: React.FC = () => {
         }
       />
 
-      {filteredHabits.length === 0 ? (
-        <EmptyState
-          compact
-          icon={<Flame className="w-6 h-6" />}
-          title={filterTab === 'archived' ? 'No archived habits' : 'No habits match this filter'}
-          description={
-            filterTab === 'archived'
-              ? 'Archived habits preserve their complete historical logs here.'
-              : 'Create a habit with a daily, weekday, or weekly schedule.'
-          }
-          action={
-            filterTab === 'active' ? (
-              <Button size="sm" onClick={openNew}>Create First Habit</Button>
-            ) : undefined
-          }
+      {/* Inline Status & Category Filters */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <SegmentedTabs<'active' | 'archived'>
+          ariaLabel="Habit status filter"
+          active={filterTab}
+          onChange={setFilterTab}
+          items={[
+            { id: 'active', label: `Active (${activeCount})` },
+            { id: 'archived', label: `Archived (${archivedCount})` },
+          ]}
         />
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 items-start gap-2.5">
-          {filteredHabits.map((habit) => {
-            const stats = calculateHabitStats(habit, data.habitLogs, today);
-            const pct = Math.min(100, Math.round((stats.todayValue / Math.max(0.01, habit.targetValue)) * 100));
-            return (
-              <ChamferPanel
-                as="article"
+        {categories.length > 1 && (
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter by category">
+            {categories.map((cat) => {
+              const selected = categoryFilter === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setCategoryFilter(cat)}
+                  className={`px-2.5 py-1 chamfer-xs font-mono text-[10px] uppercase tracking-[0.08em] border transition-colors cursor-pointer ${
+                    selected
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
+                      : 'border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
+                  }`}
+                >
+                  {cat === 'all' ? 'All Categories' : cat}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Habit Telemetry Strip */}
+      <section aria-label="Habit metrics" className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+        <TelemetryMetric
+          label="Active Habits"
+          value={activeCount}
+          detail={`${archivedCount} archived`}
+          accentColor="var(--accent-primary)"
+        />
+        <TelemetryMetric
+          label="Done Today"
+          value={`${doneTodayCount}/${activeCount}`}
+          detail={activeCount > 0 ? `${Math.round((doneTodayCount / activeCount) * 100)}% of active` : 'Ready to start'}
+          accentColor="var(--signal-emerald)"
+        />
+        <TelemetryMetric
+          label="30-Day Avg"
+          value={`${avg30dRate}%`}
+          detail="Rolling consistency"
+          accentColor="var(--signal-teal)"
+        />
+        <TelemetryMetric
+          label="Top Streak"
+          value={`${longestActiveStreak}d`}
+          detail="Current active lead"
+          accentColor="var(--highlight-primary)"
+        />
+      </section>
+
+      {/* Main 12-Column Deck: Habits Grid / Starter Blueprints (8 cols) + 30-Day Portfolio (4 cols) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        <div className="lg:col-span-8 space-y-3 min-w-0">
+          {filteredHabits.length === 0 ? (
+            <>
+              <EmptyState
+                compact
+                icon={<Flame className="w-6 h-6" />}
+                title={filterTab === 'archived' ? 'No archived habits' : 'No habits match this filter'}
+                description={
+                  filterTab === 'archived'
+                    ? 'Archived habits preserve their complete historical logs here.'
+                    : 'Create a custom habit with daily, weekday, or weekly schedules — or start from a blueprint below.'
+                }
+                action={
+                  filterTab === 'active' ? (
+                    <Button size="sm" onClick={openNew}>Create First Habit</Button>
+                  ) : undefined
+                }
+              />
+
+              {filterTab === 'active' && (
+                <ChamferPanel chamfer="md" className="p-3.5 space-y-2.5">
+                  <SectionHeader
+                    title="Quick-Start Habit Blueprints"
+                    subtitle="One-click starter routines you can customize anytime"
+                  />
+                  <div className="grid sm:grid-cols-2 gap-2.5">
+                    {HABIT_BLUEPRINTS.map((bp) => (
+                      <div
+                        key={bp.name}
+                        className="p-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] flex flex-col justify-between gap-2.5"
+                      >
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)] truncate">
+                              {bp.category} · {bp.frequencyType}
+                            </span>
+                            <span
+                              className="w-2.5 h-2.5 chamfer-xs shrink-0"
+                              style={{ backgroundColor: bp.color }}
+                              aria-hidden="true"
+                            />
+                          </div>
+                          <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)] truncate">
+                            {bp.name}
+                          </h3>
+                          <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">{bp.description}</p>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)]">
+                          <span className="font-mono text-[10px] tabular-nums text-[var(--ink-muted)]">
+                            Target: {bp.targetValue} {bp.unit}
+                          </span>
+                          <Button size="sm" variant="secondary" onClick={() => void handleAddBlueprint(bp)}>
+                            <Plus className="w-3 h-3" />
+                            Add
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </ChamferPanel>
+              )}
+            </>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 items-start gap-2.5">
+              {filteredHabits.map((habit) => {
+                const stats = calculateHabitStats(habit, data.habitLogs, today);
+                const pct = Math.min(100, Math.round((stats.todayValue / Math.max(0.01, habit.targetValue)) * 100));
+                return (
+                  <ChamferPanel
+                    as="article"
                 key={habit.id}
                 chamfer="md"
                 accentTop={stats.todayCompleted}
@@ -466,10 +624,94 @@ export const HabitsPage: React.FC = () => {
                   />
                 )}
               </ChamferPanel>
-            );
-          })}
+                );
+              })}
+            </div>
+          )}
         </div>
-      )}
+
+        {/* Right 4-Col Panel: 30-Day Habit Portfolio (promoted from left utility bar) */}
+        <ChamferPanel as="aside" chamfer="md" accentTop className="lg:col-span-4 p-3.5 space-y-3 min-w-0">
+          <SectionHeader
+            title="30-Day Portfolio"
+            subtitle={activeHabits.length > 0 ? `${activeHabits.length} active rhythms` : 'Consistency radar'}
+          />
+          {activeStatsList.length === 0 ? (
+            <div className="space-y-2.5">
+              <p className="text-xs text-[var(--ink-secondary)] leading-snug">
+                Once you add habits, this portfolio tracks each rhythm’s 30-day consistency bar, 7-day cadence, and
+                active streak side-by-side.
+              </p>
+              <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)] text-[11px] text-[var(--ink-secondary)]">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="font-mono text-[10px] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                    Rest-Day Aware
+                  </span>
+                  <span className="text-right text-[var(--ink-muted)]">Weekdays &amp; weekly quotas never break on off-days</span>
+                </div>
+                <div className="flex items-start justify-between gap-2">
+                  <span className="font-mono text-[10px] uppercase text-[var(--signal-emerald)]">
+                    Partial Credit
+                  </span>
+                  <span className="text-right text-[var(--ink-muted)]">Log minutes, pages, or reps incrementally</span>
+                </div>
+                <div className="flex items-start justify-between gap-2">
+                  <span className="font-mono text-[10px] uppercase text-[var(--highlight-primary)]">
+                    Paused Seasons
+                  </span>
+                  <span className="text-right text-[var(--ink-muted)]">Freeze streaks during travel or recovery</span>
+                </div>
+              </div>
+              <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
+                <Link
+                  to="/analytics"
+                  className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                >
+                  Open Analytics →
+                </Link>
+                <Link
+                  to="/planner"
+                  className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                >
+                  Daily Planner →
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {activeStatsList.slice(0, 8).map(({ habit, stats }) => (
+                <div key={habit.id} className="space-y-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <Link
+                      to={`/habits/${habit.id}`}
+                      className="truncate text-xs font-medium text-[var(--ink-primary)] hover:text-[var(--accent-primary)] transition-colors"
+                    >
+                      {habit.name}
+                    </Link>
+                    <span className="shrink-0 font-mono text-[10.5px] font-semibold tabular-nums text-[var(--ink-primary)]">
+                      {stats.completionRate30d}%
+                    </span>
+                  </div>
+                  <SegmentedGauge
+                    percent={stats.completionRate30d}
+                    segments={12}
+                    height={5}
+                    color={habit.color}
+                    label={`${habit.name} 30-day consistency ${stats.completionRate30d}%`}
+                  />
+                  <div className="flex items-center justify-between font-mono text-[9.5px] tabular-nums text-[var(--ink-muted)]">
+                    <span>7d {stats.completedLast7d}/{stats.scheduledLast7d}</span>
+                    <span>
+                      Streak {stats.currentStreak}
+                      {stats.streakUnit === 'weeks' ? 'w' : 'd'} · Best {stats.bestStreak}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </ChamferPanel>
+      </div>
 
       {/* Create/Edit Habit Dialog */}
       <Dialog

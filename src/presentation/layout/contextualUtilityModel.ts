@@ -199,16 +199,21 @@ export function computeLeftWingWidthPx(viewportWidth: number): number {
 }
 
 /**
- * Width of the expanded utility surface. Wide desktops tuck it fully inside
- * the animated left wing; narrower desktops keep a slightly narrower on-demand
- * drawer so it covers as little of the central plate as possible.
+ * Width of the expanded utility surface.
+ * - On wide desktops (>= 1536px), the panel docks in flex flow alongside
+ *   HudViewport (so it can never overlap the central plate) at a comfortable
+ *   width for embedded cards, date inputs, and reflection forms.
+ * - On standard desktops (1024px–1535px), the on-demand opaque command drawer
+ *   opens at 264px with a dim scrim so text never bleeds through.
  */
 export function computeUtilityPanelWidthPx(viewportWidth: number): number {
-  const wing = computeLeftWingWidthPx(viewportWidth);
-  if (viewportWidth >= LEFT_UTILITY_WIDE_MIN_PX) {
-    return Math.max(168, Math.min(220, wing - 14));
+  if (viewportWidth >= 1800) {
+    return 252;
   }
-  return 176;
+  if (viewportWidth >= LEFT_UTILITY_WIDE_MIN_PX) {
+    return 236;
+  }
+  return 264;
 }
 
 /**

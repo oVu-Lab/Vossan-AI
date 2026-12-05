@@ -12,8 +12,8 @@ import { getLastNDays, toDateKey } from '../../domain/dates';
 import type { FocusSession } from '../../domain/types';
 import { useApp } from '../context/AppContext';
 import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
-import { Button, Input, PageHeader, SegmentedTabs } from '../design-system/primitives';
-import { ChamferPanel } from '../design-system/hud';
+import { Button, Input, PageHeader, SectionHeader, SegmentedTabs } from '../design-system/primitives';
+import { ChamferPanel, SegmentedGauge } from '../design-system/hud';
 import { playInterfaceSound } from '../design-system/sound';
 
 function useFocusAmbience() {
@@ -161,179 +161,6 @@ export const FocusPage: React.FC = () => {
             id: 'focus',
             title: 'Focus Deck',
             subtitle: running ? 'Session active' : 'Standby',
-            sections: [
-              {
-                id: 'focus-trend',
-                title: '7-Day Focus',
-                defaultOpen: true,
-                content: (() => {
-                  const todayKey = toDateKey();
-                  const series = getLastNDays(7, todayKey).map((d) => ({
-                    date: d,
-                    minutes: data.focusSessions
-                      .filter((f) => f.date === d && f.completed && f.mode !== 'break')
-                      .reduce((sum, f) => sum + f.durationMinutes, 0),
-                  }));
-                  const todayMins = series.find((s) => s.date === todayKey)?.minutes ?? 0;
-                  const pct = Math.min(
-                    100,
-                    Math.round((todayMins / Math.max(15, data.focusSettings.dailyGoalMinutes)) * 100),
-                  );
-                  return (
-                    <div className="space-y-1.5">
-                      <div className="flex items-baseline justify-between">
-                        <span className="font-display text-base font-bold tabular-nums text-[var(--ink-primary)]">
-                          {todayMins}
-                          <span className="ml-1 font-mono text-[9px] font-normal text-[var(--ink-muted)]">MIN</span>
-                        </span>
-                        <span className="font-mono text-[9px] text-[var(--ink-muted)]">
-                          {pct}% of {data.focusSettings.dailyGoalMinutes}m
-                        </span>
-                      </div>
-                      <div className="h-1.5 w-full bg-[var(--surface-subtle)]">
-                        <div className="h-full bg-[var(--signal-emerald)]" style={{ width: `${pct}%` }} />
-                      </div>
-                      <div className="flex h-9 items-end gap-1">
-                        {series.map((d) => (
-                          <div key={d.date} className="flex h-full min-w-0 flex-1 flex-col justify-end gap-0.5">
-                            <div className="flex h-6 items-end border border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
-                              <div
-                                className="w-full bg-[var(--accent-primary)]"
-                                style={{
-                                  height: `${Math.max(
-                                    d.minutes > 0 ? 14 : 3,
-                                    Math.min(
-                                      100,
-                                      Math.round(
-                                        (d.minutes / Math.max(30, data.focusSettings.dailyGoalMinutes)) * 100,
-                                      ),
-                                    ),
-                                  )}%`,
-                                }}
-                                title={`${d.date}: ${d.minutes} min`}
-                              />
-                            </div>
-                            <span className="text-center font-mono text-[7.5px] text-[var(--ink-muted)]">
-                              {d.date.slice(8)}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })(),
-              },
-              {
-                id: 'focus-boundaries',
-                title: 'Distraction Boundaries',
-                defaultOpen: true,
-                content: (
-                  <div className="space-y-1.5">
-                    <form onSubmit={handleAddSite} className="flex gap-1">
-                      <input
-                        aria-label="Add distracting website"
-                        placeholder="news-site.com"
-                        value={newSite}
-                        onChange={(e) => setNewSite(e.target.value)}
-                        className="min-w-0 flex-1 chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-1.5 py-1 font-mono text-[9.5px] text-[var(--ink-primary)]"
-                      />
-                      <Button
-                        type="submit"
-                        size="sm"
-                        className="!min-h-[26px] !px-2 !text-[10px]"
-                        disabled={!newSite.trim() || savingSite}
-                      >
-                        Add
-                      </Button>
-                    </form>
-                    {data.focusSettings.distractingSites.map((site) => (
-                      <div key={site} className="flex items-center justify-between gap-1">
-                        <span className="truncate font-mono text-[9.5px] text-[var(--ink-primary)]">{site}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveSite(site)}
-                          aria-label={`Remove ${site}`}
-                          className="shrink-0 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                ),
-              },
-              {
-                id: 'focus-log',
-                title: 'Log Distraction',
-                defaultOpen: true,
-                content: (
-                  <form onSubmit={handleLogDistraction} className="space-y-1">
-                    <input
-                      aria-label="What pulled your attention?"
-                      placeholder="Phone alert, chat tab..."
-                      value={distractionSource}
-                      onChange={(e) => setDistractionSource(e.target.value)}
-                      className="w-full chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-1.5 py-1 text-[9.5px] text-[var(--ink-primary)]"
-                    />
-                    <input
-                      aria-label="Optional adjustment"
-                      placeholder="Adjustment for next block"
-                      value={distractionNote}
-                      onChange={(e) => setDistractionNote(e.target.value)}
-                      className="w-full chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-1.5 py-1 text-[9.5px] text-[var(--ink-primary)]"
-                    />
-                    <Button
-                      type="submit"
-                      size="sm"
-                      variant="secondary"
-                      className="w-full !min-h-[26px] !text-[10px]"
-                      disabled={!distractionSource.trim() || savingDistraction}
-                    >
-                      {savingDistraction ? 'Recording...' : 'Record Trigger'}
-                    </Button>
-                    {data.distractions.slice(-3).reverse().map((d) => (
-                      <div key={d.id} className="flex items-baseline justify-between gap-1 pt-0.5">
-                        <span className="truncate text-[9.5px] text-[var(--ink-primary)]">{d.source}</span>
-                        <span className="shrink-0 font-mono text-[8px] text-[var(--ink-muted)]">
-                          {d.date.slice(5)}
-                        </span>
-                      </div>
-                    ))}
-                  </form>
-                ),
-              },
-              {
-                id: 'focus-sessions',
-                title: `Recent Sessions · ${data.focusSessions.length}`,
-                defaultOpen: true,
-                content: (
-                  <div className="space-y-1">
-                    {data.focusSessions.length === 0 ? (
-                      <p className="text-[10px] text-[var(--ink-muted)]">Complete a session to see history.</p>
-                    ) : (
-                      [...data.focusSessions]
-                        .reverse()
-                        .slice(0, 6)
-                        .map((session) => (
-                          <div key={session.id} className="flex items-center justify-between gap-1">
-                            <div className="min-w-0">
-                              <p className="truncate text-[9.5px] text-[var(--ink-primary)]">
-                                {session.intention}
-                              </p>
-                              <p className="font-mono text-[8px] text-[var(--ink-muted)]">
-                                {session.date.slice(5)} · {session.mode}
-                              </p>
-                            </div>
-                            <span className="shrink-0 font-mono text-[9.5px] font-semibold tabular-nums text-[var(--ink-primary)]">
-                              {session.durationMinutes}m
-                            </span>
-                          </div>
-                        ))
-                    )}
-                  </div>
-                ),
-              },
-            ],
             groups: [
               {
                 id: 'focus-mode',
@@ -406,18 +233,7 @@ export const FocusPage: React.FC = () => {
             ],
           }
         : null,
-    [
-      data,
-      running,
-      mode,
-      preferredFocusMin,
-      preferredBreakMin,
-      newSite,
-      savingSite,
-      distractionSource,
-      distractionNote,
-      savingDistraction,
-    ],
+    [data, running, mode, preferredFocusMin, preferredBreakMin],
   );
   useRegisterContextualUtility(focusUtilityConfig);
 
@@ -532,6 +348,17 @@ export const FocusPage: React.FC = () => {
     }
   }
 
+  const last7Series = getLastNDays(7, today).map((dateKey) => ({
+    date: dateKey,
+    minutes: data.focusSessions
+      .filter((f) => f.date === dateKey && f.completed && f.mode !== 'break')
+      .reduce((sum, f) => sum + f.durationMinutes, 0),
+  }));
+  const todayMinutes = last7Series.find((s) => s.date === today)?.minutes ?? 0;
+  const dailyGoalMinutes = Math.max(15, data.focusSettings.dailyGoalMinutes);
+  const dailyGoalPct = Math.min(100, Math.round((todayMinutes / dailyGoalMinutes) * 100));
+  const recentSessions = [...data.focusSessions].reverse().slice(0, 4);
+
   return (
     <div className="space-y-2.5">
       <PageHeader
@@ -546,15 +373,15 @@ export const FocusPage: React.FC = () => {
         }
       />
 
-      {/* Single-Viewport 3-Column Operating Deck */}
-      <div className="grid gap-3 items-start">
-        {/* Col 1: Main Chronometer Stage (5 cols) */}
+      {/* Balanced 12-Column Operating Deck */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        {/* Main Chronometer Stage (7 cols) */}
         <ChamferPanel
           chamfer="md"
           brackets
           accentTop
           accentColor={mode === 'break' ? 'var(--highlight-primary)' : 'var(--accent-primary)'}
-          className="mx-auto w-full max-w-2xl p-3 sm:p-3.5 flex flex-col items-center space-y-2.5"
+          className="lg:col-span-7 w-full p-3.5 sm:p-4 flex flex-col items-center space-y-3"
         >
           <SegmentedTabs
             active={mode}
@@ -588,7 +415,7 @@ export const FocusPage: React.FC = () => {
 
           {/* Hexagonal Bezel + Precision 60-Tick Chronometer Dial */}
           <div className="relative flex items-center justify-center" data-testid="focus-timer-dial">
-            <svg width="156" height="156" viewBox="0 0 280 280" aria-hidden="true">
+            <svg className="w-[172px] h-[172px] sm:w-[196px] sm:h-[196px]" viewBox="0 0 280 280" aria-hidden="true">
               <polygon
                 points={hexOuterPoints}
                 fill="none"
@@ -631,16 +458,16 @@ export const FocusPage: React.FC = () => {
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="font-display text-2xl sm:text-3xl font-bold tabular-nums tracking-tight text-[var(--ink-primary)]">
+              <span className="font-display text-3xl sm:text-4xl font-bold tabular-nums tracking-tight text-[var(--ink-primary)]">
                 {mm}:{ss}
               </span>
-              <span className="font-mono text-[9px] tracking-[0.12em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)] mt-0.5">
+              <span className="font-mono text-[9.5px] tracking-[0.14em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)] mt-0.5">
                 {running ? 'Active' : mode === 'break' ? 'Break' : 'Standby'}
               </span>
             </div>
           </div>
 
-          <div className="w-full">
+          <div className="w-full max-w-lg">
             <Input
               aria-label="Focus intention"
               placeholder="Single intention for this block (e.g., Draft section 2)"
@@ -684,6 +511,229 @@ export const FocusPage: React.FC = () => {
           </div>
         </ChamferPanel>
 
+        {/* Right Telemetry & Session Ledger (5 cols) */}
+        <div className="lg:col-span-5 space-y-3 min-w-0">
+          <ChamferPanel chamfer="md" accentTop accentColor="var(--signal-emerald)" className="p-3.5 space-y-3">
+            <div className="flex items-baseline justify-between gap-2">
+              <div className="min-w-0">
+                <p className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+                  Daily Focus Quota
+                </p>
+                <p className="font-display text-2xl font-bold tabular-nums text-[var(--ink-primary)] mt-0.5">
+                  {todayMinutes}
+                  <span className="ml-1 font-mono text-[10px] font-normal text-[var(--ink-muted)]">
+                    / {dailyGoalMinutes}m
+                  </span>
+                </p>
+              </div>
+              <span className="font-mono text-xs font-semibold tabular-nums text-[var(--signal-emerald)] shrink-0">
+                {dailyGoalPct}%
+              </span>
+            </div>
+
+            <SegmentedGauge
+              percent={dailyGoalPct}
+              segments={14}
+              height={6}
+              color="var(--signal-emerald)"
+              label={`Daily focus quota ${dailyGoalPct}%`}
+            />
+
+            <div className="grid grid-cols-3 gap-1.5 pt-1">
+              <div className="min-w-0 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2 py-1.5 text-center">
+                <p className="font-mono text-[8.5px] uppercase tracking-[0.06em] text-[var(--ink-muted)] truncate">
+                  Block
+                </p>
+                <p className="font-mono text-xs font-semibold tabular-nums text-[var(--ink-primary)]">
+                  {Math.round(totalSeconds / 60)}m
+                </p>
+              </div>
+              <div className="min-w-0 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2 py-1.5 text-center">
+                <p className="font-mono text-[8.5px] uppercase tracking-[0.06em] text-[var(--ink-muted)] truncate">
+                  Pulls
+                </p>
+                <p className="font-mono text-xs font-semibold tabular-nums text-[var(--ink-primary)]">
+                  {sessionDistractions}
+                </p>
+              </div>
+              <div className="min-w-0 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2 py-1.5 text-center">
+                <p className="font-mono text-[8.5px] uppercase tracking-[0.06em] text-[var(--ink-muted)] truncate">
+                  Blocked
+                </p>
+                <p className="font-mono text-xs font-semibold tabular-nums text-[var(--ink-primary)]">
+                  {data.focusSettings.distractingSites.length}
+                </p>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-[var(--border-subtle)] space-y-1">
+              <p className="font-mono text-[9px] uppercase tracking-[0.09em] text-[var(--ink-muted)]">
+                7-Day Focus Rhythm
+              </p>
+              <div className="flex h-12 items-end gap-1.5">
+                {last7Series.map((day) => {
+                  const barPct = Math.max(
+                    day.minutes > 0 ? 16 : 5,
+                    Math.min(100, Math.round((day.minutes / Math.max(30, dailyGoalMinutes)) * 100)),
+                  );
+                  return (
+                    <div key={day.date} className="flex h-full min-w-0 flex-1 flex-col justify-end gap-0.5">
+                      <div className="flex h-8 items-end border border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
+                        <div
+                          className="w-full bg-[var(--accent-primary)]"
+                          style={{ height: `${barPct}%` }}
+                          title={`${day.date}: ${day.minutes}m`}
+                        />
+                      </div>
+                      <span className="text-center font-mono text-[8px] text-[var(--ink-muted)]">
+                        {day.date.slice(8)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </ChamferPanel>
+
+          <ChamferPanel chamfer="md" className="p-3.5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
+                Recent Sessions
+              </h2>
+              <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+                {data.focusSessions.length} total
+              </span>
+            </div>
+            {recentSessions.length === 0 ? (
+              <p className="text-xs text-[var(--ink-muted)] leading-snug">
+                Start a chronometer block and log it to build your attention ledger.
+              </p>
+            ) : (
+              <ul className="space-y-1.5">
+                {recentSessions.map((session) => (
+                  <li
+                    key={session.id}
+                    className="flex items-center justify-between gap-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-1.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-medium text-[var(--ink-primary)]">{session.intention}</p>
+                      <p className="font-mono text-[9px] uppercase tracking-[0.06em] text-[var(--ink-muted)]">
+                        {session.date} · {session.mode}
+                      </p>
+                    </div>
+                    <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                      {session.durationMinutes}m
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </ChamferPanel>
+        </div>
+      </div>
+
+      {/* Bottom 2-Column Distraction Guard & Trigger Ledger (promoted from left utility bar) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        <ChamferPanel chamfer="md" className="lg:col-span-6 p-3.5 space-y-2.5 min-w-0">
+          <SectionHeader
+            title="Distraction Boundaries"
+            subtitle={`${data.focusSettings.distractingSites.length} sites flagged for mindful avoidance`}
+          />
+          <form onSubmit={handleAddSite} className="flex gap-2">
+            <input
+              aria-label="Add distracting website"
+              placeholder="e.g., news-site.com, social feed..."
+              value={newSite}
+              onChange={(e) => setNewSite(e.target.value)}
+              className="min-w-0 flex-1 chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2.5 py-1.5 font-mono text-xs text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
+            />
+            <Button type="submit" size="sm" disabled={!newSite.trim() || savingSite}>
+              Add Site
+            </Button>
+          </form>
+          {data.focusSettings.distractingSites.length === 0 ? (
+            <p className="text-xs text-[var(--ink-muted)] leading-snug">
+              List sites or apps that commonly pull you out of deep work to keep your boundary explicit.
+            </p>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              {data.focusSettings.distractingSites.map((site) => (
+                <div
+                  key={site}
+                  className="inline-flex items-center gap-1.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-1"
+                >
+                  <span className="font-mono text-[11px] text-[var(--ink-primary)]">{site}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveSite(site)}
+                    aria-label={`Remove ${site}`}
+                    className="text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </ChamferPanel>
+
+        <ChamferPanel chamfer="md" className="lg:col-span-6 p-3.5 space-y-2.5 min-w-0">
+          <SectionHeader
+            title="Log Distraction Trigger"
+            subtitle="Spot recurring interruptions and adjust your environment"
+          />
+          <form onSubmit={handleLogDistraction} className="space-y-2">
+            <div className="grid sm:grid-cols-2 gap-2">
+              <input
+                aria-label="What pulled your attention?"
+                placeholder="Phone alert, chat tab..."
+                value={distractionSource}
+                onChange={(e) => setDistractionSource(e.target.value)}
+                className="w-full chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2.5 py-1.5 text-xs text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
+              />
+              <input
+                aria-label="Optional adjustment"
+                placeholder="Adjustment for next block"
+                value={distractionNote}
+                onChange={(e) => setDistractionNote(e.target.value)}
+                className="w-full chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2.5 py-1.5 text-xs text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
+              />
+            </div>
+            <div className="flex justify-end">
+              <Button
+                type="submit"
+                size="sm"
+                variant="secondary"
+                disabled={!distractionSource.trim() || savingDistraction}
+              >
+                {savingDistraction ? 'Recording...' : 'Record Trigger'}
+              </Button>
+            </div>
+          </form>
+          {data.distractions.length > 0 && (
+            <div className="space-y-1 pt-2 border-t border-[var(--border-subtle)]">
+              {data.distractions
+                .slice(-4)
+                .reverse()
+                .map((d) => (
+                  <div
+                    key={d.id}
+                    className="flex items-baseline justify-between gap-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-1"
+                  >
+                    <div className="min-w-0">
+                      <span className="text-xs font-medium text-[var(--ink-primary)]">{d.source}</span>
+                      {d.note && (
+                        <span className="ml-2 text-[11px] text-[var(--ink-muted)]">· {d.note}</span>
+                      )}
+                    </div>
+                    <span className="shrink-0 font-mono text-[9.5px] text-[var(--ink-muted)]">
+                      {d.date}
+                    </span>
+                  </div>
+                ))}
+            </div>
+          )}
+        </ChamferPanel>
       </div>
     </div>
   );

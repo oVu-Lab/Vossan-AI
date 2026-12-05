@@ -38,6 +38,7 @@ import {
   PageHeader,
   ProgressRing,
   SectionHeader,
+  SegmentedTabs,
   Select,
   TextArea,
 } from '../design-system/primitives';
@@ -135,111 +136,6 @@ export const DailyPlannerPage: React.FC = () => {
             id: 'planner',
             title: 'Planner Tools',
             subtitle: selectedDate === todayKey ? 'Today' : formatShortDate(selectedDate),
-            sections: [
-              ...(data.tasks.some((t) => !t.completed && t.date < todayKey)
-                ? [
-                    {
-                      id: 'planner-overdue',
-                      title: `Overdue · ${data.tasks.filter((t) => !t.completed && t.date < todayKey).length}`,
-                      defaultOpen: true,
-                      content: (
-                        <div className="space-y-1.5">
-                          {data.tasks
-                            .filter((t) => !t.completed && t.date < todayKey)
-                            .slice(0, 5)
-                            .map((task) => (
-                              <div key={task.id} className="space-y-0.5">
-                                <div className="flex items-center gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => toggleTask(task)}
-                                    aria-label={`Complete overdue task ${task.title}`}
-                                    className="shrink-0 cursor-pointer text-[var(--ink-muted)] hover:text-[var(--signal-emerald)]"
-                                  >
-                                    <Circle className="h-3 w-3" />
-                                  </button>
-                                  <span className="min-w-0 truncate text-[10.5px] text-[var(--ink-primary)]">
-                                    {task.title}
-                                  </span>
-                                </div>
-                                <div className="flex items-center justify-between pl-4">
-                                  <span className="font-mono text-[8.5px] text-[var(--ink-muted)]">
-                                    {formatShortDate(task.date)} · {task.estimatedMinutes}m
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleMoveOverdueToToday(task)}
-                                    className="font-mono text-[8.5px] uppercase tracking-[0.06em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer"
-                                  >
-                                    Move today
-                                  </button>
-                                </div>
-                              </div>
-                            ))}
-                        </div>
-                      ),
-                    },
-                  ]
-                : []),
-              {
-                id: 'planner-reflection',
-                title: 'Daily Reflection',
-                defaultOpen: true,
-                content: (
-                  <div className="space-y-1.5">
-                    <form onSubmit={handleSaveReflection} className="space-y-1">
-                      <Input
-                        aria-label="What stood out today?"
-                        placeholder="What stood out today?"
-                        value={reflContent}
-                        onChange={(e) => setReflContent(e.target.value)}
-                        className="!text-[10.5px]"
-                      />
-                      <Input
-                        aria-label="One win or gratitude"
-                        placeholder="One win / gratitude"
-                        value={reflWin}
-                        onChange={(e) => setReflWin(e.target.value)}
-                        className="!text-[10.5px]"
-                      />
-                      <div className="flex items-center gap-1">
-                        <Select
-                          aria-label="Energy level"
-                          value={String(reflEnergy)}
-                          onChange={(e) => setReflEnergy(Number(e.target.value) as 1 | 2 | 3 | 4 | 5)}
-                          options={[
-                            { value: '1', label: 'Energy 1/5' },
-                            { value: '2', label: 'Energy 2/5' },
-                            { value: '3', label: 'Energy 3/5' },
-                            { value: '4', label: 'Energy 4/5' },
-                            { value: '5', label: 'Energy 5/5' },
-                          ]}
-                        />
-                        <Button
-                          size="sm"
-                          type="submit"
-                          className="!min-h-[26px] !px-2 !text-[10px] shrink-0"
-                          disabled={!reflContent.trim() || savingReflection}
-                        >
-                          {savingReflection ? 'Saving...' : 'Save'}
-                        </Button>
-                      </div>
-                    </form>
-                    {data.reflections
-                      .filter((r) => r.date === selectedDate)
-                      .slice(0, 3)
-                      .map((reflection) => (
-                        <div key={reflection.id} className="border-t border-[var(--border-subtle)] pt-1">
-                          <p className="text-[10px] text-[var(--ink-primary)] line-clamp-2">{reflection.content}</p>
-                          <p className="font-mono text-[8.5px] text-[var(--ink-muted)]">
-                            Energy {reflection.energyLevel}/5
-                          </p>
-                        </div>
-                      ))}
-                  </div>
-                ),
-              },
-            ],
             groups: [
               {
                 id: 'planner-actions',
@@ -310,17 +206,7 @@ export const DailyPlannerPage: React.FC = () => {
             ],
           }
         : null,
-    [
-      data,
-      selectedDate,
-      todayKey,
-      openNewTask,
-      toggleTask,
-      reflContent,
-      reflWin,
-      reflEnergy,
-      savingReflection,
-    ],
+    [data, selectedDate, todayKey, openNewTask],
   );
   useRegisterContextualUtility(plannerUtilityConfig);
 
@@ -751,6 +637,181 @@ export const DailyPlannerPage: React.FC = () => {
         })}
       </div>
 
+      {/* Bottom 12-Col Deck: Daily Reflection (7 cols) + Overdue Triage & Due Habits (5 cols) */}
+      {(() => {
+        const overdueTasks = data.tasks.filter((t) => !t.completed && t.date < todayKey);
+        const dayReflections = data.reflections.filter((r) => r.date === selectedDate);
+        const scheduledHabits = data.habits.filter(
+          (h) => !h.archived && isHabitScheduledOnDate(h, selectedDate),
+        );
+        return (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+            <ChamferPanel chamfer="md" className="lg:col-span-7 p-3.5 space-y-2.5 min-w-0">
+              <SectionHeader
+                title="Daily Reflection & Energy Check-In"
+                subtitle={
+                  dayReflections.length > 0
+                    ? `${dayReflections.length} saved for ${formatShortDate(selectedDate)}`
+                    : `Capture wins & energy for ${formatShortDate(selectedDate)}`
+                }
+              />
+              <form onSubmit={handleSaveReflection} className="space-y-2">
+                <div className="grid sm:grid-cols-2 gap-2">
+                  <Input
+                    aria-label="What stood out today?"
+                    placeholder="What stood out today?"
+                    value={reflContent}
+                    onChange={(e) => setReflContent(e.target.value)}
+                  />
+                  <Input
+                    aria-label="One win or gratitude"
+                    placeholder="One win or gratitude..."
+                    value={reflWin}
+                    onChange={(e) => setReflWin(e.target.value)}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="w-40">
+                    <Select
+                      aria-label="Energy level"
+                      value={String(reflEnergy)}
+                      onChange={(e) => setReflEnergy(Number(e.target.value) as 1 | 2 | 3 | 4 | 5)}
+                      options={[
+                        { value: '1', label: 'Energy 1/5' },
+                        { value: '2', label: 'Energy 2/5' },
+                        { value: '3', label: 'Energy 3/5' },
+                        { value: '4', label: 'Energy 4/5' },
+                        { value: '5', label: 'Energy 5/5' },
+                      ]}
+                    />
+                  </div>
+                  <Button
+                    size="sm"
+                    type="submit"
+                    disabled={!reflContent.trim() || savingReflection}
+                  >
+                    {savingReflection ? 'Saving...' : 'Save Reflection'}
+                  </Button>
+                </div>
+              </form>
+
+              {dayReflections.length > 0 && (
+                <div className="space-y-1.5 pt-2 border-t border-[var(--border-subtle)]">
+                  {dayReflections.slice(0, 4).map((reflection) => (
+                    <div
+                      key={reflection.id}
+                      className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-2 space-y-0.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs text-[var(--ink-primary)] leading-snug">{reflection.content}</p>
+                        <span className="shrink-0 font-mono text-[9.5px] tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                          Energy {reflection.energyLevel}/5
+                        </span>
+                      </div>
+                      {reflection.gratitudeOrWin && (
+                        <p className="text-[11px] text-[var(--ink-muted)]">Win: {reflection.gratitudeOrWin}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </ChamferPanel>
+
+            <div className="lg:col-span-5 space-y-3 min-w-0">
+              {overdueTasks.length > 0 && (
+                <ChamferPanel chamfer="md" accentTop accentColor="var(--signal-coral)" className="p-3.5 space-y-2">
+                  <SectionHeader
+                    title={`Overdue Triage (${overdueTasks.length})`}
+                    subtitle="Complete or move to today"
+                  />
+                  <div className="space-y-1.5 max-h-[180px] overflow-y-auto overscroll-contain">
+                    {overdueTasks.slice(0, 6).map((task) => (
+                      <div
+                        key={task.id}
+                        className="flex items-center justify-between gap-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-1.5"
+                      >
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
+                          <button
+                            type="button"
+                            onClick={() => toggleTask(task)}
+                            aria-label={`Complete overdue task ${task.title}`}
+                            className="shrink-0 cursor-pointer text-[var(--ink-muted)] hover:text-[var(--signal-emerald)]"
+                          >
+                            <Circle className="h-3.5 w-3.5" />
+                          </button>
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-medium text-[var(--ink-primary)]">{task.title}</p>
+                            <p className="font-mono text-[9.5px] text-[var(--ink-muted)]">
+                              {formatShortDate(task.date)} · {task.estimatedMinutes}m
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleMoveOverdueToToday(task)}
+                          className="shrink-0 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer"
+                        >
+                          Move today
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </ChamferPanel>
+              )}
+
+              <ChamferPanel chamfer="md" className="p-3.5 space-y-2">
+                <SectionHeader
+                  title="Habits Scheduled"
+                  subtitle={`${scheduledHabits.length} due on ${formatShortDate(selectedDate)}`}
+                />
+                {scheduledHabits.length === 0 ? (
+                  <p className="text-xs text-[var(--ink-muted)] leading-snug">
+                    No habits scheduled for {formatShortDate(selectedDate)}. Add routines in the Habit Tracker to pair
+                    them with your daily plan.
+                  </p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {scheduledHabits.slice(0, 6).map((habit) => {
+                      const done = data.habitLogs.some(
+                        (l) => l.habitId === habit.id && l.date === selectedDate && l.completed,
+                      );
+                      return (
+                        <div
+                          key={habit.id}
+                          className="flex items-center justify-between gap-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-1.5"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="w-2 h-2 chamfer-xs shrink-0"
+                              style={{ backgroundColor: habit.color }}
+                              aria-hidden="true"
+                            />
+                            <span
+                              className={`truncate text-xs ${
+                                done ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'
+                              }`}
+                            >
+                              {habit.name}
+                            </span>
+                          </div>
+                          <span
+                            className={`shrink-0 font-mono text-[9.5px] uppercase tracking-[0.06em] ${
+                              done ? 'text-[var(--signal-emerald)]' : 'text-[var(--ink-muted)]'
+                            }`}
+                          >
+                            {done ? 'Done' : `${habit.targetValue} ${habit.unit}`}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </ChamferPanel>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Task Add/Edit Dialog */}
       <Dialog
         open={dialogOpen}
@@ -947,59 +1008,6 @@ export const CalendarPage: React.FC = () => {
             id: 'calendar',
             title: 'Schedule',
             subtitle: `${view.toUpperCase()} view`,
-            sections: (() => {
-              const dayTasks = data.tasks.filter((t) => t.date === anchorDate);
-              const dayEvents = data.calendarEvents.filter((e) => e.date === anchorDate);
-              const habitsScheduled = data.habits.filter(
-                (h) => !h.archived && isHabitScheduledOnDate(h, anchorDate),
-              ).length;
-              const habitsDone = data.habitLogs.filter(
-                (l) => l.date === anchorDate && l.completed,
-              ).length;
-              return [
-                {
-                  id: 'cal-day-snapshot',
-                  title: 'Day Snapshot',
-                  defaultOpen: true,
-                  content: (
-                    <div className="space-y-1">
-                      <p className="font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                        {formatShortDate(anchorDate)}
-                      </p>
-                      <div className="grid grid-cols-3 gap-1">
-                        {[
-                          ['Events', String(dayEvents.length)],
-                          ['Tasks', `${dayTasks.filter((t) => t.completed).length}/${dayTasks.length}`],
-                          ['Habits', `${habitsDone}/${habitsScheduled}`],
-                        ].map(([label, value]) => (
-                          <div
-                            key={label}
-                            className="border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-1.5 py-1"
-                          >
-                            <p className="font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                              {label}
-                            </p>
-                            <p className="font-mono text-[11px] font-semibold tabular-nums text-[var(--ink-primary)]">
-                              {value}
-                            </p>
-                          </div>
-                        ))}
-                      </div>
-                      {dayEvents.slice(0, 3).map((event) => (
-                        <div key={event.id} className="flex items-start justify-between gap-2 pt-0.5">
-                          <span className="min-w-0 truncate text-[10px] text-[var(--ink-primary)]">
-                            {event.title}
-                          </span>
-                          <span className="shrink-0 font-mono text-[8.5px] text-[var(--ink-muted)]">
-                            {event.startTime}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  ),
-                },
-              ];
-            })(),
             groups: [
               {
                 id: 'cal-actions',
@@ -1140,6 +1148,16 @@ export const CalendarPage: React.FC = () => {
         }
         actions={
           <>
+            <SegmentedTabs<'day' | 'week' | 'month'>
+              ariaLabel="Calendar view mode"
+              active={view}
+              onChange={setView}
+              items={[
+                { id: 'day', label: 'Day' },
+                { id: 'week', label: 'Week' },
+                { id: 'month', label: 'Month' },
+              ]}
+            />
             <div className="inline-flex items-center chamfer-sm border border-[var(--border-strong)] bg-[var(--surface-elevated)]">
               <button
                 type="button"
@@ -1173,8 +1191,11 @@ export const CalendarPage: React.FC = () => {
         }
       />
 
-      {view === 'month' && (
-        <ChamferPanel chamfer="md" className="overflow-hidden">
+      {view === 'month' && (() => {
+        const snapshot = getItemsForDate(anchorDate);
+        return (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+            <ChamferPanel chamfer="md" className="lg:col-span-9 overflow-hidden">
           <div className="grid grid-cols-7 border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)] font-mono text-[9.5px] sm:text-[10px] uppercase tracking-[0.06em] sm:tracking-[0.1em] text-[var(--ink-muted)]">
             {[
               ['M', 'Mon'],
@@ -1233,8 +1254,92 @@ export const CalendarPage: React.FC = () => {
               );
             })}
           </div>
-        </ChamferPanel>
-      )}
+            </ChamferPanel>
+
+            {/* Right 3-Col Selected Day Snapshot (promoted from left utility bar) */}
+            <ChamferPanel as="aside" chamfer="md" accentTop className="lg:col-span-3 p-3.5 space-y-3 min-w-0">
+              <SectionHeader
+                title="Day Snapshot"
+                subtitle={formatShortDate(anchorDate)}
+              />
+              <div className="grid grid-cols-3 gap-1.5">
+                {[
+                  ['Events', String(snapshot.events.length)],
+                  ['Tasks', `${snapshot.tasks.filter((t) => t.completed).length}/${snapshot.tasks.length}`],
+                  ['Habits', `${snapshot.habitsDone}/${snapshot.habitsScheduled}`],
+                ].map(([label, value]) => (
+                  <div
+                    key={label}
+                    className="min-w-0 overflow-hidden chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-1.5 py-1.5 text-center"
+                  >
+                    <p className="truncate font-mono text-[8.5px] uppercase tracking-[0.05em] text-[var(--ink-muted)]">
+                      {label}
+                    </p>
+                    <p className="truncate font-mono text-xs font-semibold tabular-nums text-[var(--ink-primary)] mt-0.5">
+                      {value}
+                    </p>
+                  </div>
+                ))}
+              </div>
+              <div className="space-y-1.5 pt-2 border-t border-[var(--border-subtle)]">
+                <p className="font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+                  Scheduled Items
+                </p>
+                {snapshot.events.length === 0 && snapshot.tasks.length === 0 ? (
+                  <p className="text-xs text-[var(--ink-muted)] leading-snug">
+                    No events or tasks on {formatShortDate(anchorDate)}. Click any date to open its day agenda.
+                  </p>
+                ) : (
+                  <div className="space-y-1">
+                    {snapshot.events.slice(0, 4).map((ev) => (
+                      <div
+                        key={ev.id}
+                        className="flex items-center justify-between gap-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--accent-soft)]/50 px-2 py-1"
+                      >
+                        <span className="min-w-0 truncate text-xs font-medium text-[var(--ink-primary)]">
+                          {ev.title}
+                        </span>
+                        <span className="shrink-0 font-mono text-[9.5px] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                          {ev.startTime}
+                        </span>
+                      </div>
+                    ))}
+                    {snapshot.tasks.slice(0, 4).map((task) => (
+                      <div
+                        key={task.id}
+                        className="flex items-center justify-between gap-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2 py-1"
+                      >
+                        <span
+                          className={`min-w-0 truncate text-xs ${
+                            task.completed ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'
+                          }`}
+                        >
+                          {task.title}
+                        </span>
+                        <span className="shrink-0 font-mono text-[9px] text-[var(--ink-muted)]">
+                          {task.estimatedMinutes}m
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <Button
+                size="sm"
+                variant="secondary"
+                className="w-full"
+                onClick={() => {
+                  setEvDate(anchorDate);
+                  setEventModalOpen(true);
+                }}
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Add Event for {formatShortDate(anchorDate)}
+              </Button>
+            </ChamferPanel>
+          </div>
+        );
+      })()}
 
       {view === 'week' && (
         <div className="grid md:grid-cols-7 gap-2">
