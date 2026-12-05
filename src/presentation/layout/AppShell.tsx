@@ -20,6 +20,7 @@ import {
   MessageSquare,
   Moon,
   Palette,
+  PanelLeft,
   RefreshCw,
   Repeat,
   Settings,
@@ -49,6 +50,7 @@ import {
   HudViewport,
   type HudNavCluster,
 } from './HudCommandDeck';
+import { LegacyNavigation } from './LegacyNavigation';
 import { ContextualUtilityProvider } from '../context/ContextualUtilityContext';
 import {
   ContextualLeftUtility,
@@ -188,6 +190,8 @@ export const AppShell: React.FC = () => {
     purpose: ThirdPartyDisclosurePurpose;
   } | null>(null);
   const location = useLocation();
+  const navigationMode: 'hud' | 'legacy' = data?.preferences.navigationMode ?? 'hud';
+  const isLegacyNav = navigationMode === 'legacy';
 
   useEffect(() => {
     const onRequired = (event: Event) => {
@@ -338,15 +342,44 @@ export const AppShell: React.FC = () => {
             <MessageSquare className="h-3 w-3" />
             Ask Coach
           </Link>
+
+          <button
+            type="button"
+            data-testid="navigation-mode-toggle"
+            onClick={() => {
+              playInterfaceSound('toggle');
+              void updatePreferences({ navigationMode: isLegacyNav ? 'hud' : 'legacy' });
+            }}
+            aria-pressed={isLegacyNav}
+            aria-label={isLegacyNav ? 'Switch to HUD navigation' : 'Switch to legacy navigation'}
+            title={isLegacyNav ? 'Switch to HUD navigation' : 'Switch to legacy navigation'}
+            className={`flex h-[22px] shrink-0 items-center gap-1 whitespace-nowrap px-2 chamfer-xs border text-[10px] font-mono uppercase tracking-[0.08em] transition-colors cursor-pointer ${
+              isLegacyNav
+                ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
+                : 'border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
+            }`}
+          >
+            <PanelLeft className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <span className="hidden md:inline">{isLegacyNav ? 'Legacy Nav' : 'HUD Nav'}</span>
+          </button>
         </div>
       </header>
 
-      {/* Central Operating Frame — high-efficiency desktop display plate with visible animated side wings */}
+      {/* Central Operating Frame — legacy mode pairs the persistent sidebar with the plate */}
       <div
-        className="relative z-10 flex min-h-0 w-full flex-1 items-stretch justify-center px-1.5 pt-1.5 sm:px-3.5 sm:pt-2 lg:px-6 xl:px-10"
-        style={{ paddingBottom: `calc(${dockHeight}px + 8px)` }}
+        className={`relative z-10 flex min-h-0 w-full flex-1 items-stretch px-1.5 pt-1.5 sm:px-3.5 sm:pt-2 lg:px-6 xl:px-10 ${
+          isLegacyNav ? 'lg:justify-start lg:pl-0' : 'justify-center'
+        }`}
+        style={{ paddingBottom: isLegacyNav ? '1rem' : `calc(${dockHeight}px + 8px)` }}
       >
-        <div className="flex w-full h-full max-w-[100%] sm:max-w-[740px] lg:max-w-[min(92vw,1220px)] xl:max-w-[min(86vw,1380px)] 2xl:max-w-[min(82vw,1520px)] max-h-full flex-col min-h-0">
+        {isLegacyNav && <LegacyNavigation />}
+        <div
+          className={`flex w-full h-full flex-col min-h-0 ${
+            isLegacyNav
+              ? 'max-w-none'
+              : 'max-w-[100%] sm:max-w-[740px] lg:max-w-[min(92vw,1220px)] xl:max-w-[min(86vw,1380px)] 2xl:max-w-[min(82vw,1520px)]'
+          } max-h-full`}
+        >
           <HudViewport sectionLabel={routeLabel} reducedMotion={reducedMotion}>
             <main className="flex min-h-full flex-1 flex-col px-2.5 pb-2 pt-2 sm:px-3.5 sm:pb-2.5 sm:pt-2.5 lg:px-4 lg:pt-2.5">
               <motion.div
@@ -364,16 +397,18 @@ export const AppShell: React.FC = () => {
         </div>
       </div>
 
-      {/* Contextual Far-Left Utility Layer (floats over animated left wing when relevant) */}
-      <ContextualLeftUtility dockHeight={dockHeight} reducedMotion={reducedMotion} />
+      {/* Contextual Far-Left Utility Layer (HUD mode only; legacy uses the persistent sidebar) */}
+      {!isLegacyNav && <ContextualLeftUtility dockHeight={dockHeight} reducedMotion={reducedMotion} />}
 
-      {/* Bottom Floating HUD Command Dock — Pure Symmetric Icon-Only Controls + Central HUD Info Display */}
-      <HudCommandDock
-        clusters={visibleNavGroups}
-        pathname={location.pathname}
-        reducedMotion={reducedMotion}
-        onHeightChange={handleDockHeight}
-      />
+      {/* Bottom Floating HUD Command Dock (HUD mode only) */}
+      {!isLegacyNav && (
+        <HudCommandDock
+          clusters={visibleNavGroups}
+          pathname={location.pathname}
+          reducedMotion={reducedMotion}
+          onHeightChange={handleDockHeight}
+        />
+      )}
 
       {/* Service Worker Update Ready Banner (intentional user-applied update) */}
       {updateState.needRefresh && (

@@ -435,6 +435,7 @@ export function createDefaultPreferences(): UserPreferences {
       quietHoursEnd: '07:30',
     },
     dashboardOrder: ['priorities', 'habits', 'goals', 'focus', 'coach', 'weekly', 'achievements'],
+    navigationMode: 'hud',
     hiddenWidgets: [],
     developerAdPreview: false,
     usingSampleData: false,

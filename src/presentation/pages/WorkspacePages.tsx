@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  PanelLeft,
   Award,
   Bell,
   Check,
@@ -340,9 +341,10 @@ export const SettingsPage: React.FC = () => {
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
   );
   const [notifExplainerOpen, setNotifExplainerOpen] = useState(false);
-  const [settingsSection, setSettingsSection] = useState<'appearance' | 'reminders' | 'consent'>(
-    'appearance',
-  );
+  const [settingsSection, setSettingsSection] = useState<
+    'appearance' | 'navigation' | 'reminders' | 'consent'
+  >('appearance');
+  const navigationMode: 'hud' | 'legacy' = data?.preferences.navigationMode ?? 'hud';
 
   const settingsUtilityConfig = useMemo(
     () =>
@@ -403,6 +405,14 @@ export const SettingsPage: React.FC = () => {
                     icon: 'palette' as const,
                     active: settingsSection === 'appearance',
                     onSelect: () => setSettingsSection('appearance'),
+                  },
+                  {
+                    id: 'sec-navigation',
+                    kind: 'action' as const,
+                    label: 'Navigation',
+                    icon: 'compass' as const,
+                    active: settingsSection === 'navigation',
+                    onSelect: () => setSettingsSection('navigation'),
                   },
                   {
                     id: 'sec-reminders',
@@ -524,12 +534,13 @@ export const SettingsPage: React.FC = () => {
         subtitle="Appearance, audio feedback, timezone, reminders, and consent controls."
       />
 
-      <SegmentedTabs<'appearance' | 'reminders' | 'consent'>
+      <SegmentedTabs<'appearance' | 'navigation' | 'reminders' | 'consent'>
         ariaLabel="Settings section"
         active={settingsSection}
         onChange={setSettingsSection}
         items={[
           { id: 'appearance', label: 'Appearance & AI' },
+          { id: 'navigation', label: 'Navigation' },
           { id: 'reminders', label: 'Reminders & App' },
           { id: 'consent', label: 'Consent & Legal' },
         ]}
@@ -659,6 +670,41 @@ export const SettingsPage: React.FC = () => {
           </ChamferPanel>
           )}
 
+          {settingsSection === 'navigation' && (
+            <>
+          <ChamferPanel id="settings-navigation" chamfer="md" className="p-3.5 scroll-mt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-start gap-2 min-w-0">
+                <PanelLeft className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <h3 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
+                    Navigation Interface
+                  </h3>
+                  <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
+                    Choose the original left sidebar or the futuristic HUD command dock. Both preserve every route and
+                    action, and your choice is saved on this device.
+                  </p>
+                </div>
+              </div>
+              <div className="shrink-0">
+                <SegmentedTabs<'hud' | 'legacy'>
+                  ariaLabel="Navigation mode"
+                  active={navigationMode}
+                  onChange={(mode) => {
+                    playInterfaceSound('toggle');
+                    void updatePreferences({ navigationMode: mode });
+                  }}
+                  items={[
+                    { id: 'hud', label: 'HUD Dock' },
+                    { id: 'legacy', label: 'Legacy Sidebar' },
+                  ]}
+                />
+              </div>
+            </div>
+          </ChamferPanel>
+            </>
+          )}
+
           {settingsSection === 'reminders' && (
             <>
           <ChamferPanel id="settings-reminders" chamfer="md" className="p-3.5 space-y-2.5 scroll-mt-2">
@@ -740,6 +786,7 @@ export const SettingsPage: React.FC = () => {
               </div>
             </div>
           </ChamferPanel>
+
 
           <ChamferPanel id="settings-updates" chamfer="md" className="p-3.5 scroll-mt-2">
             <div className="flex flex-wrap items-center justify-between gap-2.5">

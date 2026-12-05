@@ -80,6 +80,7 @@ export interface UserPreferences {
   >;
   notifications: NotificationPreference;
   dashboardOrder: DashboardWidgetId[];
+  navigationMode?: NavigationMode;
   hiddenWidgets: DashboardWidgetId[];
   enabledModules?: MeridianModuleId[];
   appliedCalibrationInitIds?: string[];
@@ -89,6 +90,8 @@ export interface UserPreferences {
   usingSampleData: boolean;
   updatedAt: string;
 }
+
+export type NavigationMode = 'hud' | 'legacy';
 
 export type HabitFrequencyType = 'daily' | 'weekdays' | 'weekly_target' | 'custom';
 
