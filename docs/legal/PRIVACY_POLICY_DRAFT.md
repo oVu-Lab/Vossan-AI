@@ -11,15 +11,15 @@
 
 Vossan AI is an independent AI-powered interface and local-first productivity workspace (not an AI model provider, and not affiliated with Google or Gemini) with the following plan structure:
 
-1. **Free** — free plan intended to carry advertising.
-2. **Free Premium** — free plan intended to carry advertising.
-3. **Premium** — paid plan intended to be advertising-free.
+1. **Free (Local-First Open-Source BYOK)** — free local-first workspace (`IndexedDB`) with user-supplied AI keys, zero server calls, and zero ads.
+2. **Free Premium (Ad-Supported)** — free hosted tier where users opt in to enable advertising (Google AdSense) to unlock **Multi-Device Sync**, **Leaderboard**, and **Community** without paying.
+3. **Paid Premium (Ad-Free)** — paid subscription removing advertising while providing full **Multi-Device Sync**, **Leaderboard**, and **Community** access.
 
-The three-plan structure above is the owner's recorded intent (owner decision, December 3, 2026). No entitlement difference between Free and Free Premium is authorized or described. **Live advertising is disabled in the current build and advertising is not active; no advertising provider is integrated.** Paid-Premium code paths exist in source but are not active or verified. Because advertising is disabled, no advertising-related processing, ad-request, or ad-consent activity currently occurs.
+The three-plan structure above reflects the owner's product design (updated December 5, 2026). **AdSense integration is enabled in `APP_CONFIG.ads.enabled = true` (`src/config/appConfig.ts`), but remains fail-closed until `VITE_ADSENSE_SLOT_*` unit IDs are published, site approval is completed, and the user opts into advertising.** Paid-Premium (Stripe) code paths exist in source but are not active or verified.
 
-- **Local-First mode** — available now; no account required; workspace data stored in browser IndexedDB (`MeridianLocalDB`).
-- **Optional account / cloud sync** — optional account, sync, leaderboard, and community code paths exist in source.
-- **Paid Premium** — code paths exist; **not active or verified**; subscription terms incomplete.
+- **Local-First mode** — available now; Apache 2.0 open-source BYOK; no account required; workspace data stored in browser IndexedDB (`MeridianLocalDB`).
+- **Free Premium (Ad-Supported)** — opt-in account, sync, leaderboard, and community code paths exist in source; ad serving remains fail-closed pending AdSense slot IDs and site approval.
+- **Paid Premium (Ad-Free)** — Stripe code paths exist; **not active or verified**; subscription terms incomplete.
 
 ## 2. Data that stays on your device
 
@@ -76,7 +76,7 @@ Sensitive sync entities (reflections and AI Coach history) require separate expl
 - **Cloudflare infrastructure** hosts static assets, Workers, Durable Objects, D1, and R2 when the cloud backend is deployed.
 - An optional transactional email provider may receive email address and verification/recovery tokens when configured.
 
-No analytics, behavioral tracking pixels, or live advertising SDKs are present in the current client source. Live AdSense is disabled, and Vossan AI does **not** use IP geolocation to infer your state, country, or jurisdiction. **This limitation is deliberate:** Vossan AI does not collect state or country selection, residence, date of birth, age ranges, or guardian identity, and does not run analytics to infer location. Where a legal obligation cannot be satisfied without that information, the conflict is documented rather than silently resolved by collection — see `docs/legal/US_STATE_LAW_RESEARCH.md` section 8.
+No analytics or behavioral tracking pixels are present in the current client source. Google AdSense integration is enabled in `APP_CONFIG.ads.enabled = true`, but remains fail-closed (zero ad requests) until `VITE_ADSENSE_SLOT_*` unit IDs are published, site approval completes, and the user opts into Free Premium advertising; Vossan AI also does **not** use IP geolocation to infer your state, country, or jurisdiction. **This limitation is deliberate:** Vossan AI does not collect state or country selection, residence, date of birth, age ranges, or guardian identity, and does not run analytics to infer location. Where a legal obligation cannot be satisfied without that information, the conflict is documented rather than silently resolved by collection — see `docs/legal/US_STATE_LAW_RESEARCH.md` section 8.
 
 ## 4. Purposes
 

@@ -8,12 +8,15 @@
 
 ## Executive Summary
 
-**Owner plan decision recorded (December 3, 2026) — three-plan structure:** **Free** (advertising), **Free Premium** (advertising), **Premium** (paid, no advertising). No entitlement difference between Free and Free Premium is authorized, and none may be invented. Live advertising remains **disabled** in source, so the ad-supported description of Free and Free Premium is intended structure, not current behavior; the decision does **not** authorize enabling advertising or integrating an advertising provider.
+**Owner plan decision (updated December 5, 2026) — three-plan structure:**
+1. **Free (Local-First Open-Source BYOK):** local browser storage (`IndexedDB`) + user-supplied AI keys, zero ads, no hosted Sync/Community.
+2. **Free Premium (Ad-Supported):** users opt in to enable advertising (Google AdSense) to unlock hosted **Sync & Community** without paying.
+3. **Paid Premium (Ad-Free):** paid subscription (Stripe) unlocks hosted **Sync & Community** with no ads.
 
-**Remaining runtime conflict — NOT resolved.**
-The current implementation grants free access to Premium backend features via `PREVIEW_PREMIUM_FREE_FOR_ALL=true` in all Wrangler environments (root, preview, and production) while advertising is globally disabled (`APP_CONFIG.ads.enabled=false`). Product documentation describes Free Premium as an ad-supported production default, legal drafts described paid subscriptions as planned/future or not active even though Stripe Checkout and webhook code paths exist in source. (The drafts have since been updated to the three-plan structure without claiming billing or advertising is live.)
-
-These positions are inconsistent. Recording the plan decision does not align runtime: no source or configuration change has been made. `PREVIEW_PREMIUM_FREE_FOR_ALL` remains unchanged, and advertising remains disabled. Aligning runtime with the recorded plan requires owner authorization, counsel review of advertising and billing terms, and an authorized operator. **P1-6 remains BLOCKED.**
+**Current runtime state (verified 2026-12-05):**
+- `src/config/appConfig.ts:44` now sets `ads.enabled: true` (fail-closed until `VITE_ADSENSE_SLOT_*` unit IDs are published and Google AdSense site approval is completed).
+- `wrangler.worker.jsonc:79,142,206` still sets `PREVIEW_PREMIUM_FREE_FOR_ALL: "true"` across root, preview, and production, granting backend Sync/Community access to all logged-in accounts even before AdSense slots or Stripe billing are live.
+- Paid Stripe routes exist in source (`src/server/cloudflare/premiumRoutes.ts`), while pricing, auto-renewal, cancellation, and refund terms remain incomplete (**P0-7, P1-6**).
 
 ---
 

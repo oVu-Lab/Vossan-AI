@@ -50,15 +50,13 @@ These are recorded as unresolved conflicts, not as compliance statements. None i
 
 ## 2. Plans
 
-The owner has recorded the following intended three-plan structure (owner decision, December 3, 2026):
+The owner has recorded the following intended three-plan structure (updated December 5, 2026):
 
-- **Free —** free plan with advertising.
-- **Free Premium —** free plan with advertising.
-- **Premium —** paid plan without advertising.
+- **Free (Local-First Open-Source BYOK) —** free local workspace (`IndexedDB`) and BYOK AI with zero server calls and zero advertising.
+- **Free Premium (Ad-Supported) —** free hosted tier where opting into advertising (Google AdSense) unlocks **Multi-Device Sync**, **Leaderboard**, and **Community** without paying.
+- **Paid Premium (Ad-Free) —** paid subscription that unlocks **Multi-Device Sync**, **Leaderboard**, and **Community** without advertising.
 
-No entitlement difference between Free and Free Premium is authorized or described here, and none may be asserted without an owner decision and counsel approval.
-
-**Current status of this structure — no advertisements are served.** Advertising is enabled in the current build only as a disabled-by-configuration fail-closed integration (`APP_CONFIG.ads.enabled = true`, publisher ID set for site verification, zero ad unit IDs published), so no advertising script loads and no advertising request occurs; actual ad delivery additionally depends on the account owner's AdSense advertising toggle. Accordingly the advertising-supported description of Free and Free Premium is **aspirational and not presently operative**. Paid Premium (Stripe) code paths exist in source but are **not active or verified**; subscription terms remain incomplete and are under counsel review.
+**Current status of this structure — fail-closed pending external setup.** Advertising is enabled in `APP_CONFIG.ads.enabled = true` (publisher ID set for site verification, zero `VITE_ADSENSE_SLOT_*` unit IDs published), so no advertising script loads and no advertising request occurs until slot IDs are published, AdSense site approval completes, and the user grants ad consent. Paid Premium (Stripe) code paths exist in source but are **not active or verified**; subscription terms remain incomplete and are under counsel review.
 
 ## 3. User responsibilities
 
