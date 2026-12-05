@@ -865,7 +865,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
   const step3Done = isConnected;
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-2">
       {/* Settings Mode: Provider Selector */}
       {mode === 'settings' && (
         <div role="radiogroup" aria-label="AI Provider" className="grid sm:grid-cols-2 gap-2">
@@ -874,17 +874,17 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
             role="radio"
             aria-checked={provider === 'gemini'}
             onClick={() => handleSelectProvider('gemini')}
-            className={`text-left p-2.5 chamfer-sm border transition-colors cursor-pointer ${
+            className={`text-left p-2 chamfer-sm border transition-colors cursor-pointer ${
               provider === 'gemini'
                 ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
                 : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] hover:border-[var(--border-strong)]'
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="font-display text-sm font-semibold text-[var(--ink-primary)]">
+              <span className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
                 Google Gemini
               </span>
-              {provider === 'gemini' && <CheckCircle2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />}
+              {provider === 'gemini' && <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />}
             </div>
             <p className="text-[11px] text-[var(--ink-secondary)] mt-0.5 leading-snug">
               Recommended · 18+ required under Google’s terms.
@@ -896,17 +896,17 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
             role="radio"
             aria-checked={provider === 'custom'}
             onClick={() => handleSelectProvider('custom')}
-            className={`text-left p-2.5 chamfer-sm border transition-colors cursor-pointer ${
+            className={`text-left p-2 chamfer-sm border transition-colors cursor-pointer ${
               provider === 'custom'
                 ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
                 : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] hover:border-[var(--border-strong)]'
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="font-display text-sm font-semibold text-[var(--ink-primary)]">
+              <span className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
                 Custom Provider
               </span>
-              {provider === 'custom' && <CheckCircle2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />}
+              {provider === 'custom' && <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />}
             </div>
             <p className="text-[11px] text-[var(--ink-secondary)] mt-0.5 leading-snug">
               Any OpenAI-compatible HTTPS endpoint.
@@ -930,7 +930,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
               role="tab"
               aria-selected={settingsStep === step}
               onClick={() => setSettingsStep(step)}
-              className={`min-h-[30px] px-2 py-1 chamfer-xs border font-mono text-[10px] uppercase tracking-[0.06em] transition-colors cursor-pointer ${
+              className={`min-h-[28px] px-2 py-1 chamfer-xs border font-mono text-[10px] uppercase tracking-[0.06em] transition-colors cursor-pointer ${
                 settingsStep === step
                   ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)] font-semibold'
                   : done
@@ -945,24 +945,24 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
       )}
 
       {loadingConfig ? (
-        <p className="text-xs font-mono text-[var(--ink-muted)] py-3">Loading provider configuration...</p>
+        <p className="text-xs font-mono text-[var(--ink-muted)] py-2">Loading provider configuration...</p>
       ) : provider === 'gemini' ? (
-        <div className="space-y-3" data-testid="gemini-setup-stepper">
+        <div className="space-y-2" data-testid="gemini-setup-stepper">
           {/* Gemini has its own independent eligibility requirements. No global age/region declaration is used. */}
           <div
             id="gemini-eligibility"
             ref={geminiEligibilitySectionRef}
             tabIndex={-1}
             data-testid="gemini-provider-eligibility"
-            className="p-4 chamfer-sm border border-[var(--border-strong)] bg-[var(--surface-elevated)] text-xs space-y-3 focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+            className="p-2.5 chamfer-sm border border-[var(--border-strong)] bg-[var(--surface-elevated)] text-xs space-y-1.5 focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
           >
-            <div className="flex items-start gap-2.5">
+            <div className="flex items-start gap-2">
               {geminiEligibility.allowed ? (
-                <ShieldCheck className="w-4 h-4 text-[var(--state-success)] shrink-0 mt-0.5" />
+                <ShieldCheck className="w-3.5 h-3.5 text-[var(--state-success)] shrink-0 mt-0.5" />
               ) : (
-                <ShieldAlert className="w-4 h-4 text-[var(--state-warning)] shrink-0 mt-0.5" />
+                <ShieldAlert className="w-3.5 h-3.5 text-[var(--state-warning)] shrink-0 mt-0.5" />
               )}
-              <div className="space-y-1.5 leading-relaxed min-w-0">
+              <div className="space-y-1 leading-snug min-w-0">
                 <p className="font-semibold text-[var(--ink-primary)]">
                   Google Gemini API — Independent Eligibility
                 </p>
@@ -1061,20 +1061,20 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
           {/* STEP 1: GET GEMINI API KEY */}
           {(mode !== 'settings' || settingsStep === 1) && (
           <div
-            className={`p-4 chamfer-sm border transition-colors space-y-3 ${
+            className={`p-2.5 chamfer-sm border transition-colors space-y-2 ${
               step1Done
                 ? 'border-[var(--signal-emerald)]/40 bg-[var(--surface-canvas)]'
                 : 'border-[var(--accent-primary)]/50 bg-[var(--surface-canvas)]'
             }`}
           >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-start gap-3 min-w-0">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex items-start gap-2.5 min-w-0">
                 <StepBadge step={1} done={step1Done} active={!step1Done} />
                 <div className="space-y-0.5 min-w-0">
                   <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
                     Get Gemini API Key
                   </h2>
-                  <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                  <p className="text-xs text-[var(--ink-secondary)] leading-snug">
                     Open Google AI Studio in a new tab, create or copy your API key, then come right back here.
                   </p>
                 </div>
@@ -1088,7 +1088,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                   playInterfaceSound('toggle');
                   setOpenedStudio(true);
                 }}
-                className="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 chamfer-xs bg-[var(--accent-primary)] text-[var(--accent-ink)] text-xs font-semibold hover:opacity-95 transition-opacity whitespace-nowrap shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[34px] px-3.5 py-1.5 chamfer-xs bg-[var(--accent-primary)] text-[var(--accent-ink)] text-xs font-semibold hover:opacity-95 transition-opacity whitespace-nowrap shrink-0"
               >
                 <KeyRound className="w-3.5 h-3.5" />
                 Get Gemini API Key
@@ -1097,7 +1097,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
             </div>
 
             {/* Progressive Disclosure for Visual Copy Guide */}
-            <div className="pl-10">
+            <div className="pl-9">
               <button
                 type="button"
                 onClick={() => setShowCopyGuide((v) => !v)}
@@ -1115,7 +1115,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
           {/* STEP 2: PASTE API KEY */}
           {(mode !== 'settings' || settingsStep === 2) && (
           <div
-            className={`p-4 chamfer-sm border transition-colors space-y-3 ${
+            className={`p-2.5 chamfer-sm border transition-colors space-y-2 ${
               step2Done && isConnected
                 ? 'border-[var(--signal-emerald)]/40 bg-[var(--surface-canvas)]'
                 : step1Done && !step2Done
@@ -1123,9 +1123,9 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                   : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)]'
             }`}
           >
-            <div className="flex items-start gap-3">
+            <div className="flex items-start gap-2.5">
               <StepBadge step={2} done={step2Done} active={step1Done && !step2Done} />
-              <div className="flex-1 min-w-0 space-y-2.5">
+              <div className="flex-1 min-w-0 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label htmlFor="gemini-api-key-input" className="font-display text-sm font-semibold text-[var(--ink-primary)]">
                     Paste API Key
@@ -1218,7 +1218,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
           {/* STEP 3: TEST CONNECTION */}
           {(mode !== 'settings' || settingsStep === 3) && (
           <div
-            className={`p-4 chamfer-sm border transition-colors space-y-3 ${
+            className={`p-2.5 chamfer-sm border transition-colors space-y-2 ${
               isConnected
                 ? 'border-[var(--signal-emerald)]/50 bg-[var(--signal-emerald)]/6'
                 : step2Done
@@ -1226,8 +1226,8 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                   : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)]'
             }`}
           >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-start gap-3 min-w-0">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex items-start gap-2.5 min-w-0">
                 <StepBadge step={3} done={step3Done} active={step2Done && !step3Done} />
                 <div className="space-y-0.5 min-w-0">
                   <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">

@@ -219,24 +219,24 @@ export const ExperienceCommandDeck: React.FC<{ view?: 'overview' | 'activity' | 
   const inspectedNav = inspectedReward ? getSourceNavigationTarget(inspectedReward) : null;
 
   return (
-    <div className="space-y-3" data-testid="experience-command-deck">
+    <div className="space-y-2.5" data-testid="experience-command-deck">
       {/* ================================================================== */}
       {/* ZONE 1 & ZONE 2 TOP DECK (First Viewport Priority)                 */}
       {/* ================================================================== */}
       {view !== 'activity' && (
-      <div className="grid lg:grid-cols-12 gap-3 items-stretch">
+      <div className="grid lg:grid-cols-12 gap-2.5 items-stretch">
         {/* ZONE 1: Current Standing */}
         <ChamferPanel
           chamfer="md"
           brackets
           accentTop
-          className={`sigil-tier-${liveSigil.tier} lg:col-span-8 p-3 flex flex-col justify-between gap-2`}
+          className={`sigil-tier-${liveSigil.tier} lg:col-span-8 p-2.5 flex flex-col justify-between gap-1.5`}
           data-testid="command-deck-zone-standing"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2.5 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
             <div className="flex items-center gap-2.5 min-w-0">
               <OrbitalSignalSigil
-                size={64}
+                size={52}
                 tier={liveSigil.tier}
                 subTier={liveSigil.subTier}
                 progressPercent={levelInfo.progressPercent}
@@ -248,7 +248,7 @@ export const ExperienceCommandDeck: React.FC<{ view?: 'overview' | 'activity' | 
                 </p>
                 <div className="flex flex-wrap items-baseline gap-2">
                   <h2
-                    className="font-display text-lg sm:text-xl font-bold text-[var(--ink-primary)] tracking-tight leading-none"
+                    className="font-display text-lg font-bold text-[var(--ink-primary)] tracking-tight leading-none"
                     data-testid="vault-permanent-level"
                   >
                     LV {String(levelInfo.level).padStart(2, '0')}
@@ -265,7 +265,7 @@ export const ExperienceCommandDeck: React.FC<{ view?: 'overview' | 'activity' | 
 
             {/* 3-Column Clear Permanent vs Pending vs Provisional Displayed Strip */}
             <div className="grid grid-cols-3 gap-1.5 flex-1 min-w-[240px]">
-              <div className="px-2 py-1.5 chamfer-xs border border-[var(--sigil-primary)]/40 bg-[var(--surface-canvas)]">
+              <div className="px-2 py-1 chamfer-xs border border-[var(--sigil-primary)]/40 bg-[var(--surface-canvas)]">
                 <div className="flex items-center justify-between gap-1">
                   <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
                     Permanent
@@ -273,14 +273,14 @@ export const ExperienceCommandDeck: React.FC<{ view?: 'overview' | 'activity' | 
                   <ShieldCheck className="w-3 h-3 text-[var(--sigil-primary)] shrink-0" />
                 </div>
                 <p
-                  className="font-display text-base font-bold tabular-nums text-[var(--ink-primary)] leading-tight"
+                  className="font-display text-sm sm:text-base font-bold tabular-nums text-[var(--ink-primary)] leading-tight"
                   data-testid="vault-permanent-xp"
                 >
                   {xpSummary.committedXp}
                 </p>
               </div>
 
-              <div className="px-2 py-1.5 chamfer-xs border border-dashed border-[var(--highlight-primary)]/55 bg-[var(--surface-canvas)]">
+              <div className="px-2 py-1 chamfer-xs border border-dashed border-[var(--highlight-primary)]/55 bg-[var(--surface-canvas)]">
                 <div className="flex items-center justify-between gap-1">
                   <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--highlight-primary)]">
                     Pending
@@ -288,19 +288,19 @@ export const ExperienceCommandDeck: React.FC<{ view?: 'overview' | 'activity' | 
                   <Clock className="w-3 h-3 text-[var(--highlight-primary)] shrink-0" />
                 </div>
                 <p
-                  className="font-display text-base font-bold tabular-nums text-[var(--highlight-primary)] leading-tight"
+                  className="font-display text-sm sm:text-base font-bold tabular-nums text-[var(--highlight-primary)] leading-tight"
                   data-testid="vault-pending-xp"
                 >
                   +{xpSummary.pendingXp}
                 </p>
               </div>
 
-              <div className="px-2 py-1.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
+              <div className="px-2 py-1 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
                 <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--ink-muted)] block">
                   Displayed
                 </span>
                 <p
-                  className="font-display text-base font-bold tabular-nums text-[var(--ink-primary)] leading-tight"
+                  className="font-display text-sm sm:text-base font-bold tabular-nums text-[var(--ink-primary)] leading-tight"
                   data-testid="vault-displayed-xp"
                 >
                   {xpSummary.displayedXp}
@@ -311,7 +311,7 @@ export const ExperienceCommandDeck: React.FC<{ view?: 'overview' | 'activity' | 
 
           {/* DualXpGauge with Non-Color Pattern + Text Legend */}
           <div className="space-y-1">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-mono tabular-nums">
               <span className="text-[var(--ink-secondary)]">
                 LV {levelInfo.level} → {levelInfo.level + 1} ({levelInfo.xpIntoLevel}/{levelInfo.xpNeededInLevel} perm XP)
               </span>
@@ -329,7 +329,7 @@ export const ExperienceCommandDeck: React.FC<{ view?: 'overview' | 'activity' | 
               committedPercent={levelInfo.progressPercent}
               pendingPercent={xpSummary.pendingBarPercent}
               segments={24}
-              height={9}
+              height={8}
               committedColor="var(--sigil-primary)"
               pendingColor="var(--highlight-primary)"
               showEndMarkers
@@ -349,10 +349,10 @@ export const ExperienceCommandDeck: React.FC<{ view?: 'overview' | 'activity' | 
                 ? 'var(--highlight-primary)'
                 : 'var(--accent-primary)'
           }
-          className="lg:col-span-4 p-3 flex flex-col justify-between gap-2"
+          className="lg:col-span-4 p-2.5 flex flex-col justify-between gap-1.5"
           data-testid="command-deck-zone-today"
         >
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">

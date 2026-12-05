@@ -11,7 +11,7 @@
  */
 
 export type SigilTier = 1 | 2 | 3 | 4 | 5;
-export type SigilSize = 144 | 96 | 64 | 32;
+export type SigilSize = 144 | 96 | 64 | 52 | 32;
 
 export const SIGIL_TIERS: readonly SigilTier[] = [1, 2, 3, 4, 5] as const;
 
@@ -94,6 +94,7 @@ export const PREVIEW_MORPH_DURATION_MS = 320;
 
 export function getSigilStrokeScale(size: SigilSize): number {
   if (size === 32) return 1.38;
+  if (size === 52) return 1.18;
   if (size === 64) return 1.1;
   if (size === 144) return 0.92;
   return 1.0;

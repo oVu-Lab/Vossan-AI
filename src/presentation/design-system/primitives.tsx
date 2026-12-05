@@ -466,49 +466,51 @@ export const PageHeader: React.FC<{
   const words = title.split(/\s+/).filter(Boolean);
 
   return (
-    <div className="relative flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between pb-4 border-b border-[var(--border-subtle)]">
+    <div className="relative flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between pb-2 border-b border-[var(--border-subtle)] shrink-0">
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-[-1px] left-0 w-28 h-[1.5px]"
+        className="pointer-events-none absolute bottom-[-1px] left-0 w-24 h-[1.5px]"
         style={{
           background: 'linear-gradient(90deg, var(--accent-primary) 0%, transparent 100%)',
           opacity: 0.72,
         }}
       />
       <div className="min-w-0">
-        {kicker && (
-          <p className="text-[11px] font-medium tracking-[0.06em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] mb-1">
-            {kicker}
-          </p>
-        )}
-        <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[var(--ink-primary)] leading-tight">
-          {reducedMotion ? (
-            title
-          ) : (
-            words.map((word, index) => (
-              <motion.span
-                key={`${title}-${index}`}
-                initial={{ opacity: 0, y: 3 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: 0.16,
-                  delay: index * 0.035,
-                  ease: [0.16, 1, 0.3, 1],
-                }}
-                className="inline-block mr-[0.24em] last:mr-0"
-              >
-                {word}
-              </motion.span>
-            ))
+        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+          <h1 className="font-display text-lg sm:text-[21px] font-bold tracking-tight text-[var(--ink-primary)] leading-tight">
+            {reducedMotion ? (
+              title
+            ) : (
+              words.map((word, index) => (
+                <motion.span
+                  key={`${title}-${index}`}
+                  initial={{ opacity: 0, y: 3 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: 0.16,
+                    delay: index * 0.035,
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
+                  className="inline-block mr-[0.24em] last:mr-0"
+                >
+                  {word}
+                </motion.span>
+              ))
+            )}
+          </h1>
+          {kicker && (
+            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] opacity-85">
+              / {kicker}
+            </span>
           )}
-        </h1>
+        </div>
         {subtitle && (
-          <p className="mt-1 text-[13px] text-[var(--ink-secondary)] max-w-2xl leading-relaxed">
+          <p className="mt-0.5 text-xs text-[var(--ink-secondary)] max-w-2xl leading-snug">
             {subtitle}
           </p>
         )}
       </div>
-      {actions && <div className="flex items-center gap-2 flex-wrap shrink-0">{actions}</div>}
+      {actions && <div className="flex items-center gap-1.5 flex-wrap shrink-0">{actions}</div>}
     </div>
   );
 };
@@ -518,12 +520,12 @@ export const SectionHeader: React.FC<{
   subtitle?: string;
   action?: React.ReactNode;
 }> = ({ title, subtitle, action }) => (
-  <div className="flex items-center justify-between gap-3 mb-3">
+  <div className="flex items-center justify-between gap-2.5 mb-2 shrink-0">
     <div className="min-w-0">
-      <h2 className="font-display text-sm sm:text-[15px] font-semibold tracking-tight text-[var(--ink-primary)] leading-snug">
+      <h2 className="font-display text-[13.5px] sm:text-sm font-semibold tracking-tight text-[var(--ink-primary)] leading-snug">
         {title}
       </h2>
-      {subtitle && <p className="text-xs text-[var(--ink-muted)] leading-snug mt-0.5">{subtitle}</p>}
+      {subtitle && <p className="text-[11px] text-[var(--ink-muted)] leading-snug mt-0.5">{subtitle}</p>}
     </div>
     {action && <div className="shrink-0">{action}</div>}
   </div>
@@ -595,18 +597,18 @@ export const EmptyState: React.FC<{
   className?: string;
 }> = ({ icon, title, description, action, compact = false, className = '' }) => (
   <div
-    className={`relative flex flex-col items-center justify-center text-center ${compact ? 'py-5 px-4' : 'py-8 px-6'} ${className}`}
+    className={`relative flex flex-col items-center justify-center text-center ${compact ? 'py-3 px-3' : 'py-5 px-4'} ${className}`}
   >
     {icon && (
-      <div className="mb-2.5 w-10 h-10 chamfer-xs bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] inline-flex items-center justify-center">
+      <div className="mb-2 w-8 h-8 chamfer-xs bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] inline-flex items-center justify-center">
         {icon}
       </div>
     )}
     <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)]">{title}</h3>
     {description && (
-      <p className="mt-1 text-xs text-[var(--ink-secondary)] max-w-sm leading-relaxed">{description}</p>
+      <p className="mt-1 text-xs text-[var(--ink-secondary)] max-w-sm leading-snug">{description}</p>
     )}
-    {action && <div className="mt-3.5">{action}</div>}
+    {action && <div className="mt-2.5">{action}</div>}
   </div>
 );
 

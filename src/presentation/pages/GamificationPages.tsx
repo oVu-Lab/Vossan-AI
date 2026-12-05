@@ -16,7 +16,6 @@ import {
   Button,
   ConfirmDialog,
   Dialog,
-  EmptyState,
   ErrorState,
   Input,
   PageHeader,
@@ -169,13 +168,13 @@ export const ChallengesPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-2.5">
       <PageHeader
         kicker="Structured Commitments"
         title="Challenges"
         subtitle="Daily, weekly, and personal challenges for steady momentum."
         actions={
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <SegmentedTabs
               active={scopeFilter}
               onChange={setScopeFilter}
@@ -195,7 +194,7 @@ export const ChallengesPage: React.FC = () => {
         }
       />
 
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         <TelemetryMetric
           label="Active Quests"
           value={activeCount}
@@ -227,17 +226,26 @@ export const ChallengesPage: React.FC = () => {
       </section>
 
       {visible.length === 0 ? (
-        <ChamferPanel chamfer="md" variant="quiet" className="p-2">
-          <EmptyState
-            compact
-            icon={<Flame className="w-5 h-5" />}
-            title="No challenges in this scope"
-            description="Create a sustainable personal challenge or pick a starter blueprint below."
-            action={<Button size="sm" variant="secondary" onClick={() => setModalOpen(true)}>Create Challenge</Button>}
-          />
+        <ChamferPanel chamfer="md" variant="quiet" className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-7 h-7 chamfer-xs bg-[var(--accent-soft)] text-[var(--accent-primary)] inline-flex items-center justify-center shrink-0">
+              <Flame className="w-3.5 h-3.5" />
+            </span>
+            <div className="min-w-0">
+              <p className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)] leading-tight">
+                No challenges in this scope
+              </p>
+              <p className="text-[11px] text-[var(--ink-secondary)]">
+                Create a sustainable personal challenge or pick a starter blueprint below.
+              </p>
+            </div>
+          </div>
+          <Button size="sm" variant="secondary" onClick={() => setModalOpen(true)}>
+            Create Challenge
+          </Button>
         </ChamferPanel>
       ) : (
-        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4 items-stretch">
+        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-2.5 items-stretch max-h-[225px] overflow-y-auto overscroll-contain pr-0.5">
           {visible.map((ch) => {
             const pct = Math.min(100, Math.round((ch.currentCount / Math.max(1, ch.targetCount)) * 100));
             return (
@@ -248,7 +256,7 @@ export const ChallengesPage: React.FC = () => {
                 accentTop
                 accentColor={ch.completed ? 'var(--signal-emerald)' : 'var(--accent-primary)'}
                 interactive
-                className="p-4 sm:p-5 flex flex-col justify-between gap-3.5"
+                className="p-3.5 flex flex-col justify-between gap-2.5"
               >
                 <div className="space-y-1.5">
                   <div className="flex items-start justify-between gap-2">
@@ -307,26 +315,26 @@ export const ChallengesPage: React.FC = () => {
       )}
 
       {/* Curated Starter Blueprints */}
-      <ChamferPanel chamfer="md" variant="quiet" className="p-5 space-y-4">
+      <ChamferPanel chamfer="md" variant="quiet" className="p-3.5 space-y-2.5">
         <SectionHeader
           title="Sustainable Quest Blueprints"
           subtitle="One-click starter challenges designed for steady progress without burnout"
         />
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           {starterBlueprints.map((bp) => (
             <div
               key={bp.title}
-              className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] hover:border-[var(--border-strong)] transition-colors p-4 flex flex-col justify-between gap-3"
+              className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] hover:border-[var(--border-strong)] transition-colors p-3 flex flex-col justify-between gap-2"
             >
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <div className="flex items-center justify-between gap-1.5 font-mono text-[10px] uppercase">
                   <span className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
                     {bp.scope} · {bp.category}
                   </span>
                   <span className="text-[var(--highlight-primary)] font-semibold">+{bp.xpReward} XP</span>
                 </div>
-                <p className="font-display text-sm font-semibold text-[var(--ink-primary)] leading-snug">{bp.title}</p>
-                <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{bp.description}</p>
+                <p className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)] leading-snug">{bp.title}</p>
+                <p className="text-[11px] text-[var(--ink-secondary)] leading-snug line-clamp-2">{bp.description}</p>
               </div>
               <Button size="sm" variant="secondary" className="w-full" onClick={() => void handleAddBlueprint(bp)}>
                 <Plus className="w-3 h-3" />
@@ -469,34 +477,35 @@ export const AchievementsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       <PageHeader
         kicker="Experience Command Deck"
         title="Experience & Progression"
         subtitle="Permanent standing, pending XP, auditable activity ledger, and milestones."
-      />
-
-      <SegmentedTabs<'overview' | 'activity' | 'gallery' | 'themes'>
-        ariaLabel="Progression section"
-        active={view}
-        onChange={setView}
-        items={[
-          { id: 'overview', label: 'Standing' },
-          { id: 'activity', label: 'XP Ledger' },
-          { id: 'gallery', label: 'Gallery' },
-          { id: 'themes', label: 'Palettes' },
-        ]}
+        actions={
+          <SegmentedTabs<'overview' | 'activity' | 'gallery' | 'themes'>
+            ariaLabel="Progression section"
+            active={view}
+            onChange={setView}
+            items={[
+              { id: 'overview', label: 'Standing' },
+              { id: 'activity', label: 'XP Ledger' },
+              { id: 'gallery', label: 'Gallery' },
+              { id: 'themes', label: 'Palettes' },
+            ]}
+          />
+        }
       />
 
       {/* 4-Zone Experience Command Deck */}
       {view === 'overview' && (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           <ExperienceCommandDeck view="overview" />
 
           {/* Lower Standing Deck: Next Achievable Badges (7 cols) + XP Reward Schedule (5 cols) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
-            <ChamferPanel chamfer="md" className="lg:col-span-7 p-3.5 flex flex-col justify-between gap-2.5">
-              <div className="space-y-2.5">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch">
+            <ChamferPanel chamfer="md" className="lg:col-span-7 p-3 flex flex-col justify-between gap-2">
+              <div className="space-y-2">
                 <SectionHeader
                   title="Next Achievable Badges"
                   subtitle={`${data.userAchievements.length} of ${ACHIEVEMENT_CATALOG.length} permanent achievements unlocked`}
@@ -516,25 +525,25 @@ export const AchievementsPage: React.FC = () => {
                     .map((ach) => (
                       <div
                         key={ach.id}
-                        className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-2.5 flex flex-col justify-between gap-1.5"
+                        className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-2 flex flex-col justify-between gap-1"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
                             {ach.category}
                           </span>
-                          <span className="font-mono text-[10.5px] font-semibold text-[var(--highlight-primary)]">
+                          <span className="font-mono text-[10px] font-semibold text-[var(--highlight-primary)]">
                             +{ach.xpReward} XP
                           </span>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <HexBadge size={26} color="var(--accent-primary)">
-                            <Award className="w-3 h-3" />
+                        <div className="flex items-center gap-1.5">
+                          <HexBadge size={22} color="var(--accent-primary)">
+                            <Award className="w-2.5 h-2.5" />
                           </HexBadge>
                           <p className="font-display text-xs font-semibold text-[var(--ink-primary)] truncate">
                             {ach.title}
                           </p>
                         </div>
-                        <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
+                        <p className="text-[10.5px] text-[var(--ink-secondary)] leading-snug line-clamp-2">
                           {ach.unlockConditionText}
                         </p>
                       </div>
@@ -543,29 +552,32 @@ export const AchievementsPage: React.FC = () => {
               </div>
             </ChamferPanel>
 
-            <ChamferPanel chamfer="md" className="lg:col-span-5 p-3.5 flex flex-col justify-between gap-2.5">
+            <ChamferPanel chamfer="md" className="lg:col-span-5 p-3 flex flex-col justify-between gap-2">
               <div className="space-y-2">
                 <SectionHeader
                   title="How Permanent XP Works"
-                  subtitle="Activities accrue pending XP and settle at day close"
+                  subtitle="Pending XP settles automatically at day close"
                 />
-                <ul className="divide-y divide-[var(--border-subtle)] text-xs font-mono">
+                <ul className="grid grid-cols-2 gap-1.5 text-xs font-mono">
                   {[
-                    ['Focus Session', '+25 XP', 'Completed deep-work block'],
-                    ['Movement Session', '+30 XP', 'Workout, walk, or mobility'],
-                    ['Habit Check-In', '+15 XP', 'Scheduled habit completed'],
-                    ['Planner Task', '+10 XP', 'Priority task checked off'],
-                    ['Daily Reflection', '+20 XP', 'Evening review saved'],
-                    ['Breathing Reset', '+15 XP', 'Completed calm session'],
+                    ['Focus Session', '+25 XP', 'Deep-work block'],
+                    ['Movement', '+30 XP', 'Workout or walk'],
+                    ['Habit Check-In', '+15 XP', 'Scheduled habit'],
+                    ['Planner Task', '+10 XP', 'Task checked off'],
+                    ['Reflection', '+20 XP', 'Evening review'],
+                    ['Breathing Reset', '+15 XP', 'Calm session'],
                   ].map(([source, reward, note]) => (
-                    <li key={source} className="py-1.5 flex items-center justify-between gap-2">
+                    <li
+                      key={source}
+                      className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2 py-1.5 flex items-center justify-between gap-1.5"
+                    >
                       <div className="min-w-0">
-                        <span className="text-[var(--ink-primary)] font-sans font-medium block leading-tight">
+                        <span className="text-[11px] text-[var(--ink-primary)] font-sans font-medium block leading-tight truncate">
                           {source}
                         </span>
-                        <span className="text-[10px] font-sans text-[var(--ink-muted)]">{note}</span>
+                        <span className="text-[9.5px] font-sans text-[var(--ink-muted)] block truncate">{note}</span>
                       </div>
-                      <span className="text-[var(--highlight-primary)] font-semibold shrink-0 tabular-nums">
+                      <span className="text-[10.5px] text-[var(--highlight-primary)] font-semibold shrink-0 tabular-nums">
                         {reward}
                       </span>
                     </li>
@@ -575,7 +587,7 @@ export const AchievementsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setView('activity')}
-                className="w-full text-center font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline pt-1.5 border-t border-[var(--border-subtle)] cursor-pointer"
+                className="w-full text-center font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline pt-1 border-t border-[var(--border-subtle)] cursor-pointer"
               >
                 Inspect Full XP Activity Ledger →
               </button>
@@ -720,7 +732,7 @@ export const AchievementsPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-2.5">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-2 max-h-[430px] overflow-y-auto overscroll-contain pr-0.5">
           {filtered.map((ach) => {
             const unlockedAt = unlockedMap.get(ach.id);
             const isEquipped = data.profile.equippedBadgeId === ach.id;

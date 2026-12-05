@@ -303,7 +303,7 @@ export const TelemetryMetric: React.FC<{
     typeof progress === 'number' ? Math.max(0, Math.min(100, Math.round(progress))) : undefined;
 
   return (
-    <div className="relative hud-surface chamfer-sm px-4 py-3.5 flex flex-col justify-between gap-2 min-w-0 overflow-hidden">
+    <div className="relative hud-surface chamfer-sm px-3 py-2 flex flex-col justify-between gap-1 min-w-0 overflow-hidden">
       <span
         aria-hidden="true"
         className="pointer-events-none absolute top-0 left-0 right-6 h-[1.5px]"
@@ -312,13 +312,13 @@ export const TelemetryMetric: React.FC<{
           opacity: 0.55,
         }}
       />
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-[var(--ink-secondary)] truncate">
+      <div className="flex items-center justify-between gap-1.5">
+        <span className="text-[11px] font-medium text-[var(--ink-secondary)] truncate">
           {label}
         </span>
         {icon && (
           <span
-            className="w-7 h-7 chamfer-xs bg-[var(--surface-subtle)] inline-flex items-center justify-center shrink-0"
+            className="w-5 h-5 chamfer-xs bg-[var(--surface-subtle)] inline-flex items-center justify-center shrink-0 [&>svg]:w-3.5 [&>svg]:h-3.5"
             style={{ color: accentColor }}
           >
             {icon}
@@ -326,15 +326,15 @@ export const TelemetryMetric: React.FC<{
         )}
       </div>
       <div className="flex items-baseline justify-between gap-2 min-w-0">
-        <p className="font-display text-2xl font-bold tabular-nums text-[var(--ink-primary)] tracking-tight leading-none">
+        <p className="font-display text-lg sm:text-xl font-bold tabular-nums text-[var(--ink-primary)] tracking-tight leading-none">
           {value}
         </p>
-        {detail && <p className="text-xs text-[var(--ink-muted)] truncate">{detail}</p>}
+        {detail && <p className="text-[11px] text-[var(--ink-muted)] truncate">{detail}</p>}
       </div>
       {clampedProgress !== undefined && (
         <div
           aria-hidden="true"
-          className="h-[3px] w-full bg-[var(--surface-subtle)] overflow-hidden mt-0.5"
+          className="h-[2.5px] w-full bg-[var(--surface-subtle)] overflow-hidden mt-0.5"
         >
           <div
             className="h-full transition-[width] duration-300"

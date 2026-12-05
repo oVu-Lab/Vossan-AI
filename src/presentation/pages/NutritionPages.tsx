@@ -19,7 +19,6 @@ import {
   Button,
   ConfirmDialog,
   Dialog,
-  EmptyState,
   ErrorState,
   Input,
   PageHeader,
@@ -227,7 +226,7 @@ export const NutritionJournalPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-2.5">
       <PageHeader
         kicker="Balanced Nourishment"
         title="Nutrition Journal"
@@ -246,7 +245,7 @@ export const NutritionJournalPage: React.FC = () => {
         }
       />
 
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         <TelemetryMetric
           label="Today's Rhythm"
           value={`${todaySlotCount}/4`}
@@ -275,17 +274,17 @@ export const NutritionJournalPage: React.FC = () => {
         />
       </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        <ChamferPanel chamfer="md" variant="hero" accentTop className="lg:col-span-8 p-5 flex flex-col gap-4 min-w-0">
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+        <ChamferPanel chamfer="md" variant="hero" accentTop className="lg:col-span-8 p-3.5 flex flex-col gap-2.5 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <SectionHeader title="Meal History" subtitle={`${filteredMeals.length} shown · ${meals.length} total`} />
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1">
               {(['all', 'breakfast', 'lunch', 'dinner', 'snack'] as const).map((cat) => (
                 <button
                   key={cat}
                   type="button"
                   onClick={() => setCategoryFilter(cat)}
-                  className={`px-3 py-1.5 text-xs font-medium capitalize chamfer-xs border cursor-pointer transition-colors ${
+                  className={`px-2.5 py-1 text-xs font-medium capitalize chamfer-xs border cursor-pointer transition-colors ${
                     categoryFilter === cat
                       ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
                       : 'bg-[var(--surface-panel-quiet)] border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
@@ -298,37 +297,44 @@ export const NutritionJournalPage: React.FC = () => {
           </div>
 
           {filteredMeals.length === 0 ? (
-            <div className="space-y-4 flex-1 flex flex-col justify-between">
-              <EmptyState
-                compact
-                icon={<Utensils className="w-5 h-5" />}
-                title={meals.length === 0 ? 'No meals recorded yet' : `No ${categoryFilter} entries yet`}
-                description="Log a custom meal, scan a photo with AI, or tap a balanced starter template below."
-                action={
-                  <div className="flex flex-wrap items-center justify-center gap-2">
-                    <Button size="sm" variant="secondary" onClick={() => setModalOpen(true)}>
-                      <Plus className="w-3.5 h-3.5" />
-                      Record Meal
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={() => navigate('/nutrition/scanner')}>
-                      <Camera className="w-3.5 h-3.5" />
-                      Scan Meal Photo
-                    </Button>
+            <div className="space-y-2.5 flex-1 flex flex-col justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] px-3 py-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-7 h-7 chamfer-xs border border-[var(--accent-primary)]/30 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] flex items-center justify-center shrink-0">
+                    <Utensils className="w-3.5 h-3.5" />
                   </div>
-                }
-              />
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[var(--ink-primary)] truncate">
+                      {meals.length === 0 ? 'No meals recorded yet' : `No ${categoryFilter} entries yet`}
+                    </p>
+                    <p className="text-[11px] text-[var(--ink-secondary)] truncate">
+                      Log a custom meal, scan a photo, or tap a balanced starter below.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <Button size="sm" variant="secondary" onClick={() => setModalOpen(true)}>
+                    <Plus className="w-3.5 h-3.5" />
+                    Record Meal
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => navigate('/nutrition/scanner')}>
+                    <Camera className="w-3.5 h-3.5" />
+                    Scan Photo
+                  </Button>
+                </div>
+              </div>
 
-              <div className="space-y-3 pt-3 border-t border-[var(--border-subtle)]">
+              <div className="space-y-2">
                 <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
                   One-Click Balanced Meal Templates
                 </p>
-                <div className="grid sm:grid-cols-2 gap-3">
+                <div className="grid sm:grid-cols-2 gap-2.5">
                   {quickMealTemplates.map((tpl) => (
                     <button
                       key={tpl.name}
                       type="button"
                       onClick={() => void handleQuickLogMeal(tpl)}
-                      className="text-left chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] p-3.5 hover:border-[var(--accent-primary)]/60 transition-colors flex flex-col justify-between gap-2 cursor-pointer"
+                      className="text-left chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] p-2.5 hover:border-[var(--accent-primary)]/60 transition-colors flex flex-col justify-between gap-1 cursor-pointer"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
@@ -336,8 +342,8 @@ export const NutritionJournalPage: React.FC = () => {
                         </span>
                         <span className="font-mono text-[10px] uppercase text-[var(--signal-emerald)]">+ Log</span>
                       </div>
-                      <p className="font-display text-sm font-semibold text-[var(--ink-primary)]">{tpl.name}</p>
-                      <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{tpl.summary}</p>
+                      <p className="font-display text-[13px] font-semibold text-[var(--ink-primary)] truncate">{tpl.name}</p>
+                      <p className="text-[11px] text-[var(--ink-secondary)] line-clamp-1">{tpl.summary}</p>
                       <p className="font-mono text-[10px] text-[var(--ink-muted)] truncate">
                         {tpl.ingredients.join(' · ')}
                       </p>
@@ -347,13 +353,13 @@ export const NutritionJournalPage: React.FC = () => {
               </div>
             </div>
           ) : (
-            <ul className="grid md:grid-cols-2 gap-3.5">
+            <ul className="grid md:grid-cols-2 gap-2.5 max-h-[340px] overflow-y-auto overscroll-contain pr-0.5">
               {filteredMeals.map((m) => (
                 <li
                   key={m.id}
-                  className="p-4 chamfer-xs bg-[var(--surface-panel-quiet)] border border-[var(--border-subtle)] flex items-start justify-between gap-2.5"
+                  className="p-3 chamfer-xs bg-[var(--surface-panel-quiet)] border border-[var(--border-subtle)] flex items-start justify-between gap-2"
                 >
-                  <div className="space-y-1.5 min-w-0">
+                  <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-baseline gap-1.5">
                       <p className="text-sm font-semibold text-[var(--ink-primary)] truncate">{m.name}</p>
                       <span className="text-[10.5px] font-mono text-[var(--ink-muted)]">
@@ -361,14 +367,14 @@ export const NutritionJournalPage: React.FC = () => {
                         {m.aiAnalyzed ? ` · AI (${m.uncertaintyLevel ?? 'medium'})` : ''}
                       </span>
                     </div>
-                    {m.description && <p className="text-xs text-[var(--ink-secondary)] line-clamp-2">{m.description}</p>}
+                    {m.description && <p className="text-xs text-[var(--ink-secondary)] line-clamp-1">{m.description}</p>}
                     {m.ingredients.length > 0 && (
-                      <p className="text-xs text-[var(--ink-muted)] truncate">Ingredients: {m.ingredients.join(', ')}</p>
+                      <p className="text-[11px] text-[var(--ink-muted)] truncate">Ingredients: {m.ingredients.join(', ')}</p>
                     )}
                     {m.nutritionSummary && (
-                      <p className="text-xs text-[var(--ink-secondary)] line-clamp-2">{m.nutritionSummary}</p>
+                      <p className="text-[11px] text-[var(--ink-secondary)] line-clamp-1">{m.nutritionSummary}</p>
                     )}
-                    {m.notes && <p className="text-xs italic text-[var(--ink-muted)] truncate">Note: {m.notes}</p>}
+                    {m.notes && <p className="text-[11px] italic text-[var(--ink-muted)] truncate">Note: {m.notes}</p>}
                   </div>
                   <button
                     type="button"
@@ -384,8 +390,8 @@ export const NutritionJournalPage: React.FC = () => {
           )}
         </ChamferPanel>
 
-        <div className="lg:col-span-4 flex flex-col gap-4 min-w-0">
-          <ChamferPanel chamfer="md" variant="quiet" className="p-5 space-y-3">
+        <div className="lg:col-span-4 flex flex-col gap-2.5 min-w-0">
+          <ChamferPanel chamfer="md" variant="quiet" className="p-3.5 space-y-2">
             <SectionHeader title="Today's Meal Rhythm" subtitle={`${todayMeals.length} logged on ${todayKey}`} />
             <div className="hud-row-list">
               {mealSlots.map((slot) => {
@@ -393,13 +399,13 @@ export const NutritionJournalPage: React.FC = () => {
                 return (
                   <div
                     key={slot.id}
-                    className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2.5"
+                    className="py-1.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2"
                   >
                     <div className="min-w-0">
                       <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
                         {slot.label} · {matched ? matched.time : slot.defaultTime}
                       </p>
-                      <p className="text-xs font-medium text-[var(--ink-primary)] truncate mt-0.5">
+                      <p className="text-xs font-medium text-[var(--ink-primary)] truncate">
                         {matched ? matched.name : slot.hint}
                       </p>
                     </div>
@@ -420,11 +426,11 @@ export const NutritionJournalPage: React.FC = () => {
             </div>
           </ChamferPanel>
 
-          <ChamferPanel chamfer="md" variant="quiet" className="p-5 flex-1 flex flex-col justify-between gap-3">
-            <div className="space-y-2">
+          <ChamferPanel chamfer="md" variant="quiet" className="p-3.5 flex-1 flex flex-col justify-between gap-2">
+            <div className="space-y-1">
               <SectionHeader title="AI Food Photo Scanner" subtitle="Visual ingredient estimation" />
-              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-                Snap a plate to estimate ingredients and nutrition notes automatically. Photos are never stored on your device or Vossan servers.
+              <p className="text-[11.5px] text-[var(--ink-secondary)] leading-snug">
+                Snap a plate to estimate ingredients and nutrition notes automatically. Photos are never stored locally or on Vossan servers.
               </p>
             </div>
             <Button size="sm" variant="secondary" className="w-full" onClick={() => navigate('/nutrition/scanner')}>

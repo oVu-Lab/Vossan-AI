@@ -186,24 +186,24 @@ export const ProfilePremiumSection: React.FC = () => {
   };
 
   return (
-    <div className="space-y-3" data-testid="profile-premium-section">
+    <div className="space-y-2.5" data-testid="profile-premium-section">
       {/* 1. Plan Overview: Current Plan, Free vs Premium, Billing Status & API Key Separation */}
-      <ChamferPanel chamfer="md" accentTop className="p-3.5 space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+      <ChamferPanel chamfer="md" accentTop className="p-3 space-y-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="space-y-0.5 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <Sparkles className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+              <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
               <h2 className="font-display text-sm font-semibold tracking-wide text-[var(--ink-primary)]">
                 Plan
               </h2>
               <span
                 data-testid="current-plan-label"
-                className="font-mono text-[11px] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]"
+                className="font-mono text-[10.5px] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]"
               >
                 Current Plan: {currentPlanLabel}
               </span>
             </div>
-            <p className="text-xs text-[var(--ink-secondary)] leading-snug max-w-2xl">
+            <p className="text-[11.5px] text-[var(--ink-secondary)] leading-snug max-w-2xl">
               {localState.premiumModeEnabled
                 ? 'Optional cloud workspace features are open on this device. Your local IndexedDB database remains the primary store, and multi-device sync stays off until you explicitly enable it.'
                 : 'You are on the Free Plan. Your workspace runs privately on this device in IndexedDB with no account required and zero background cloud sync.'}
@@ -246,11 +246,11 @@ export const ProfilePremiumSection: React.FC = () => {
         {/* Paid Subscription Status (server-controlled centralized monthly billing; no fake checkout) */}
         <div
           data-testid="subscription-placeholder"
-          className="chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+          className="chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
         >
-          <div className="flex items-start gap-2.5">
-            <CreditCard className="w-4 h-4 text-[var(--ink-muted)] shrink-0 mt-0.5" />
-            <div className="space-y-1">
+          <div className="flex items-start gap-2">
+            <CreditCard className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
               {isPaidPremium ? (
                 <>
                   <p className="text-xs font-semibold text-[var(--ink-primary)]">
@@ -261,7 +261,7 @@ export const ProfilePremiumSection: React.FC = () => {
                         ? 'Active'
                         : entitlement?.subscriptionStatus ?? 'Active'}
                   </p>
-                  <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                  <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
                     {entitlement?.currentPeriodEndIso
                       ? entitlement.cancelAtPeriodEnd
                         ? `Paid access remains active until ${new Date(entitlement.currentPeriodEndIso).toLocaleDateString()}, after which your account switches to Free while preserving local IndexedDB data.`
@@ -278,7 +278,7 @@ export const ProfilePremiumSection: React.FC = () => {
                     Upgrade to Premium
                     {billingConfig.displayPrice ? ` · ${billingConfig.displayPrice} / month` : ' · Monthly Subscription'}
                   </p>
-                  <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                  <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
                     Monthly billing only. Cancel anytime through the payment portal; paid access continues until the end
                     of your billing period.{' '}
                     <strong className="text-[var(--ink-primary)]">
@@ -291,7 +291,7 @@ export const ProfilePremiumSection: React.FC = () => {
                   <p className="text-xs font-semibold text-[var(--ink-primary)]">
                     Upgrade to Premium · Paid Subscriptions Not Available Yet
                   </p>
-                  <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                  <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
                     {billingConfig?.unavailableReason ??
                       'Paid billing, pricing schedules, and payment checkout are not active yet. No payment details are collected.'}{' '}
                     <strong className="text-[var(--ink-primary)]">

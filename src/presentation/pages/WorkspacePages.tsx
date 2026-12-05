@@ -150,41 +150,41 @@ export const ProfilePage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-2.5">
       <PageHeader
         kicker="Personal Identity"
         title="Your Profile"
         subtitle="Stored locally on your device. Manage identity, focus pillars, badges, and optional sync."
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        {/* Identity Summary Card with 64px Crest */}
-        <ChamferPanel chamfer="md" variant="hero" accentTop className={`lg:col-span-4 sigil-tier-${liveSigil.tier} p-5 flex flex-col justify-between gap-4`}>
-          <div className="flex items-center gap-3.5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+        {/* Identity Summary Card with 52px Crest */}
+        <ChamferPanel chamfer="md" variant="hero" accentTop className={`lg:col-span-4 sigil-tier-${liveSigil.tier} p-3.5 flex flex-col justify-between gap-2.5`}>
+          <div className="flex items-center gap-3">
             <OrbitalSignalSigil
-              size={64}
+              size={52}
               tier={liveSigil.tier}
               subTier={liveSigil.subTier}
               progressPercent={levelInfo.progressPercent}
               ascensionTriggerId={ascensionTriggerId}
             />
             <div className="min-w-0 flex-1">
-              <h2 className="font-display text-lg font-bold tracking-tight text-[var(--ink-primary)] truncate">
+              <h2 className="font-display text-base sm:text-lg font-bold tracking-tight text-[var(--ink-primary)] truncate">
                 {data.profile.displayName}
               </h2>
-              <p className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[var(--sigil-primary)] truncate">
+              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--sigil-primary)] truncate">
                 Lvl {String(levelInfo.level).padStart(2, '0')} · {levelInfo.title} · {liveSpec.code}
               </p>
               {equippedBadge && (
-                <p className="text-xs font-medium text-[var(--highlight-primary)] mt-1 inline-flex items-center gap-1 truncate">
-                  <Award className="w-3.5 h-3.5 shrink-0" />
+                <p className="text-[11px] font-medium text-[var(--highlight-primary)] mt-0.5 inline-flex items-center gap-1 truncate">
+                  <Award className="w-3 h-3 shrink-0" />
                   <span className="truncate">{equippedBadge.title}</span>
                 </p>
               )}
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs">
               <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">Experience</span>
               <span className="font-mono tabular-nums text-[var(--ink-primary)]">
@@ -198,19 +198,19 @@ export const ProfilePage: React.FC = () => {
               committedPercent={levelInfo.progressPercent}
               pendingPercent={xpSummary.pendingBarPercent}
               segments={16}
-              height={6}
+              height={5}
               committedColor="var(--sigil-primary)"
               pendingColor="var(--highlight-primary)"
               label={`Profile XP progression: ${xpSummary.committedXp} permanent, ${xpSummary.pendingXp} pending`}
             />
-            <p className="text-xs text-[var(--ink-muted)] tabular-nums">
+            <p className="text-[11px] text-[var(--ink-muted)] tabular-nums">
               {xpSummary.committedXp} perm. XP · {data.profile.streakShields}{' '}
               {data.profile.streakShields === 1 ? 'shield' : 'shields'} · {unlockedAchievements.length}/
               {ACHIEVEMENT_CATALOG.length} badges
             </p>
           </div>
 
-          <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2">
+          <div className="pt-2 border-t border-[var(--border-subtle)] space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
                 Equipped Badge
@@ -223,11 +223,11 @@ export const ProfilePage: React.FC = () => {
               </Link>
             </div>
             {unlockedAchievements.length === 0 ? (
-              <p className="text-xs leading-relaxed text-[var(--ink-muted)]">
+              <p className="text-[11px] leading-snug text-[var(--ink-muted)]">
                 Complete habits or focus sessions to unlock equippable profile badges.
               </p>
             ) : (
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-1">
                 {unlockedAchievements.slice(0, 6).map((ach) => {
                   const selected = data.profile.equippedBadgeId === ach.id;
                   return (
@@ -238,7 +238,7 @@ export const ProfilePage: React.FC = () => {
                         playInterfaceSound('toggle');
                         void updateProfile({ equippedBadgeId: selected ? null : ach.id });
                       }}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs chamfer-xs border transition-colors cursor-pointer ${
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] chamfer-xs border transition-colors cursor-pointer ${
                         selected
                           ? 'border-[var(--accent-primary)]/60 bg-[var(--accent-soft)] text-[var(--ink-primary)]'
                           : 'border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]'
@@ -255,14 +255,14 @@ export const ProfilePage: React.FC = () => {
         </ChamferPanel>
 
         {/* Editable Profile Form */}
-        <ChamferPanel chamfer="md" className="lg:col-span-8 p-5 flex flex-col justify-between">
+        <ChamferPanel chamfer="md" className="lg:col-span-8 p-3.5 flex flex-col justify-between">
           <div>
             <SectionHeader
               title="Profile Details"
               subtitle="Personalizes dashboard greeting and AI coaching context"
             />
-            <form onSubmit={handleSave} className="space-y-4">
-              <div className="grid sm:grid-cols-2 gap-3.5">
+            <form onSubmit={handleSave} className="space-y-2.5">
+              <div className="grid sm:grid-cols-2 gap-2.5">
                 <Input
                   label="Display Name"
                   value={displayName}
@@ -270,43 +270,42 @@ export const ProfilePage: React.FC = () => {
                   placeholder="How should Vossan AI address you?"
                   maxLength={60}
                 />
-                <TextArea
+                <Input
                   label="Personal Intention or Bio"
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
-                  rows={1}
                   placeholder="What are you building this season?"
                   maxLength={240}
                 />
               </div>
-              <div>
-                <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)] mb-2">
-                  Focus Pillars
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {FOCUS_AREA_OPTIONS.map((area) => {
-                    const active = focusAreas.includes(area);
-                    return (
-                      <button
-                        key={area}
-                        type="button"
-                        onClick={() => toggleFocusArea(area)}
-                        aria-pressed={active}
-                        className={`px-3 py-1.5 chamfer-xs text-xs font-medium border transition-colors cursor-pointer min-h-[34px] sm:min-h-[32px] ${
-                          active
-                            ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
-                            : 'border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
-                        }`}
-                      >
-                        {active && <Check className="w-3 h-3 inline mr-1" />}
-                        {area}
-                      </button>
-                    );
-                  })}
+              <div className="flex flex-wrap items-end justify-between gap-2.5">
+                <div className="flex-1 min-w-[240px]">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)] mb-1.5">
+                    Focus Pillars
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {FOCUS_AREA_OPTIONS.map((area) => {
+                      const active = focusAreas.includes(area);
+                      return (
+                        <button
+                          key={area}
+                          type="button"
+                          onClick={() => toggleFocusArea(area)}
+                          aria-pressed={active}
+                          className={`px-2.5 py-1 chamfer-xs text-xs font-medium border transition-colors cursor-pointer min-h-[28px] ${
+                            active
+                              ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
+                              : 'border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
+                          }`}
+                        >
+                          {active && <Check className="w-3 h-3 inline mr-1" />}
+                          {area}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-              <div className="flex justify-end pt-2">
-                <Button type="submit" size="sm" disabled={saving}>
+                <Button type="submit" size="sm" disabled={saving} className="shrink-0">
                   {saving ? 'Saving...' : 'Save Profile'}
                 </Button>
               </div>
@@ -1510,35 +1509,35 @@ export const PrivacyPage: React.FC = () => {
   useRegisterContextualUtility(privacyUtilityConfig);
 
   return (
-    <div className="space-y-3" data-testid="privacy-page">
+    <div className="space-y-2" data-testid="privacy-page">
       <PageHeader
         kicker="Transparency & Control"
         title="Privacy & Data Flows"
         subtitle="Plain-language map of what stays on-device, what reaches external services, and your controls."
       />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 items-stretch">
-        <ChamferPanel chamfer="sm" className="p-3 space-y-1.5">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 items-stretch">
+        <ChamferPanel chamfer="sm" className="p-2.5 space-y-1">
           <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
-            <Database className="w-4 h-4 shrink-0" />
-            <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
+            <Database className="w-3.5 h-3.5 shrink-0" />
+            <h2 className="font-display text-xs font-semibold text-[var(--ink-primary)]">
               1. Local-First Storage (IndexedDB)
             </h2>
           </div>
-          <p className="text-xs text-[var(--ink-secondary)] leading-snug">
+          <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
             Your workspace — habits, goals, tasks, reflections, workouts, meals, focus sessions, and local AI
             conversation history — is stored on your device in IndexedDB (
-            <code className="font-mono text-[11px] text-[var(--ink-primary)]">{APP_CONFIG.dbName}</code>).
+            <code className="font-mono text-[10.5px] text-[var(--ink-primary)]">{APP_CONFIG.dbName}</code>).
           </p>
-          <p className="text-[11px] text-[var(--ink-muted)] leading-snug">
+          <p className="text-[10.5px] text-[var(--ink-muted)] leading-snug">
             Free Plan requires no account and performs zero background cloud sync.
           </p>
         </ChamferPanel>
 
-        <ChamferPanel chamfer="sm" className="p-3 space-y-1.5">
+        <ChamferPanel chamfer="sm" className="p-2.5 space-y-1">
           <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
-            <Sliders className="w-4 h-4 shrink-0" />
-            <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
+            <Sliders className="w-3.5 h-3.5 shrink-0" />
+            <h2 className="font-display text-xs font-semibold text-[var(--ink-primary)]">
               2. AI Request Modes: Direct BYOK vs. Proxy
             </h2>
           </div>
@@ -1548,7 +1547,7 @@ export const PrivacyPage: React.FC = () => {
             per-session AES-256-GCM storage, idempotency cache, HttpOnly <code className="font-mono text-[10px]">meridian_ai_sid</code> cookie,
             24h expiry.
           </p>
-          <p className="text-[11px] text-[var(--ink-muted)]">
+          <p className="text-[10.5px] text-[var(--ink-muted)]">
             Explicit disclosure approval required.{' '}
             <Link to="/ai-setup" className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">
               Manage AI Setup
@@ -1556,32 +1555,32 @@ export const PrivacyPage: React.FC = () => {
           </p>
         </ChamferPanel>
 
-        <ChamferPanel chamfer="sm" className="p-3 space-y-1.5">
+        <ChamferPanel chamfer="sm" className="p-2.5 space-y-1">
           <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
-            <Globe className="w-4 h-4 shrink-0" />
-            <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
+            <Globe className="w-3.5 h-3.5 shrink-0" />
+            <h2 className="font-display text-xs font-semibold text-[var(--ink-primary)]">
               3. External Services &amp; On-Device Media
             </h2>
           </div>
-          <p className="text-xs text-[var(--ink-secondary)] leading-snug">
+          <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
             Loading the web app involves standard hosting/asset requests (Cloudflare infrastructure, Turnstile where
             applicable, Google Fonts). External AI providers process requests under their own terms.
           </p>
-          <p className="text-[11px] text-[var(--ink-muted)] leading-snug">
+          <p className="text-[10.5px] text-[var(--ink-muted)] leading-snug">
             Posture camera mirror stays strictly on-device. Food/Outfit photos send only on Analyze. No analytics SDK or
             live ad scripts load in this build.
           </p>
         </ChamferPanel>
 
-        <ChamferPanel chamfer="sm" className="p-3 space-y-1.5 flex flex-col justify-between">
-          <div className="space-y-1.5">
+        <ChamferPanel chamfer="sm" className="p-2.5 space-y-1 flex flex-col justify-between">
+          <div className="space-y-1">
             <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
-              <Lock className="w-4 h-4 shrink-0" />
-              <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
+              <Lock className="w-3.5 h-3.5 shrink-0" />
+              <h2 className="font-display text-xs font-semibold text-[var(--ink-primary)]">
                 4. Optional Cloud Sync &amp; Portability
               </h2>
             </div>
-            <p className="text-xs text-[var(--ink-secondary)] leading-snug">
+            <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
               IndexedDB remains primary. Optional sync is selective; reflections and AI chat history stay local by
               default and require separate opt-in plus client-side AES-256-GCM end-to-end encryption.
             </p>
@@ -1600,15 +1599,15 @@ export const PrivacyPage: React.FC = () => {
           </div>
         </ChamferPanel>
 
-        <ChamferPanel chamfer="sm" className="p-3 space-y-1.5 flex flex-col justify-between">
-          <div className="space-y-1.5">
+        <ChamferPanel chamfer="sm" className="p-2.5 space-y-1 flex flex-col justify-between">
+          <div className="space-y-1">
             <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
-              <Shield className="w-4 h-4 shrink-0" />
-              <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
+              <Shield className="w-3.5 h-3.5 shrink-0" />
+              <h2 className="font-display text-xs font-semibold text-[var(--ink-primary)]">
                 5. Consent Withdrawal Controls
               </h2>
             </div>
-            <p className="text-xs text-[var(--ink-secondary)] leading-snug">
+            <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
               Withdrawing AI consent immediately blocks future transmissions. Advertising is disabled globally in this build.
             </p>
             <div className="flex flex-wrap gap-1.5 pt-0.5">
@@ -1661,34 +1660,34 @@ export const PrivacyPage: React.FC = () => {
               </Button>
             </div>
           </div>
-          <p className="text-[11px] text-[var(--ink-muted)] leading-snug">
+          <p className="text-[10.5px] text-[var(--ink-muted)] leading-snug">
             AI records: {Object.keys(data?.preferences.aiDisclosures ?? {}).length} · Ads: {advertisingStatusLabel} (
             {localState.adConsentState ?? (localState.adConsentGranted ? 'granted' : 'unknown')}).
           </p>
         </ChamferPanel>
 
-        <ChamferPanel chamfer="sm" className="p-3 space-y-1.5">
+        <ChamferPanel chamfer="sm" className="p-2.5 space-y-1">
           <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
-            <Shield className="w-4 h-4 shrink-0" />
-            <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
+            <Shield className="w-3.5 h-3.5 shrink-0" />
+            <h2 className="font-display text-xs font-semibold text-[var(--ink-primary)]">
               6. AI Provider Eligibility
             </h2>
           </div>
-          <p className="text-xs text-[var(--ink-secondary)] leading-snug">
+          <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
             No global country or age declaration is required for the local workspace. Each third-party AI provider is
             evaluated independently when connected. Google Gemini enforces its own 18+ and regional terms; Vossan never
             collects DOB or infers jurisdiction from IP.
           </p>
-          <p className="text-[11px] text-[var(--ink-muted)] leading-snug" data-testid="privacy-eligibility-status">
+          <p className="text-[10.5px] text-[var(--ink-muted)] leading-snug" data-testid="privacy-eligibility-status">
             Provider declarations are stored only for connected providers. No global eligibility declaration is collected.
           </p>
         </ChamferPanel>
 
-        <ChamferPanel chamfer="sm" className="p-3 space-y-1.5 md:col-span-2 lg:col-span-3">
+        <ChamferPanel chamfer="sm" className="p-2.5 space-y-1 md:col-span-2 lg:col-span-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
-              <FileText className="w-4 h-4 shrink-0" />
-              <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
+              <FileText className="w-3.5 h-3.5 shrink-0" />
+              <h2 className="font-display text-xs font-semibold text-[var(--ink-primary)]">
                 7. Public Policy Center & Privacy Contact
               </h2>
             </div>

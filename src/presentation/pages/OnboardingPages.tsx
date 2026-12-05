@@ -1378,15 +1378,15 @@ export const AISetupPage: React.FC = () => {
   useRegisterContextualUtility(aiSetupUtilityConfig);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       <PageHeader
         kicker="AI Configuration"
         title="AI Setup"
         subtitle="Connect Google Gemini or a custom HTTPS provider directly from your browser."
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
-        <ChamferPanel chamfer="lg" accentTop className="lg:col-span-8 p-3.5 sm:p-4 space-y-2.5 min-w-0">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch">
+        <ChamferPanel chamfer="lg" accentTop className="lg:col-span-8 p-3 space-y-2 min-w-0">
           <SectionHeader
             title="AI Provider"
             subtitle="Choose Google Gemini (recommended) or an OpenAI-compatible HTTPS endpoint."
@@ -1394,15 +1394,15 @@ export const AISetupPage: React.FC = () => {
           <AIProviderConnectPanel mode="settings" />
         </ChamferPanel>
 
-        <div className="lg:col-span-4 flex flex-col gap-3 min-w-0">
-          <ChamferPanel chamfer="md" accentTop className="p-3.5 space-y-2.5">
+        <div className="lg:col-span-4 flex flex-col gap-2.5 min-w-0">
+          <ChamferPanel chamfer="md" accentTop className="p-3 space-y-2">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-              <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
+              <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+              <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
                 Privacy &amp; Credentials
               </h2>
             </div>
-            <div className="space-y-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
+            <div className="space-y-1.5 text-[11.5px] leading-snug text-[var(--ink-secondary)]">
               <p>
                 Free local-first API keys are stored in this browser and sent directly to your chosen provider — never
                 uploaded to Vossan AI servers or included in JSON exports.
@@ -1414,23 +1414,23 @@ export const AISetupPage: React.FC = () => {
             </div>
           </ChamferPanel>
 
-          <ChamferPanel chamfer="md" className="p-3.5 flex-1 flex flex-col justify-between gap-2">
+          <ChamferPanel chamfer="md" className="p-3 flex-1 flex flex-col justify-between gap-2">
             <div>
               <SectionHeader title="Related Controls" subtitle="Workspace settings & data" />
-              <div className="flex flex-col gap-1.5">
+              <div className="grid grid-cols-2 gap-1.5">
                 {[
-                  { label: 'AI Personal Coach', to: '/coach' },
-                  { label: 'Workspace Settings', to: '/settings' },
-                  { label: 'Privacy Controls', to: '/privacy' },
-                  { label: 'Local Data Backup', to: '/data' },
+                  { label: 'AI Coach', to: '/coach' },
+                  { label: 'Settings', to: '/settings' },
+                  { label: 'Privacy', to: '/privacy' },
+                  { label: 'Data Backup', to: '/data' },
                 ].map((link) => (
                   <Link
                     key={link.to}
                     to={link.to}
-                    className="flex items-center justify-between chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-2 text-xs text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
+                    className="flex items-center justify-between gap-1 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-1.5 text-xs text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
                   >
-                    <span>{link.label}</span>
-                    <ArrowRight className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+                    <span className="truncate">{link.label}</span>
+                    <ArrowRight className="w-3 h-3 text-[var(--ink-muted)] shrink-0" />
                   </Link>
                 ))}
               </div>

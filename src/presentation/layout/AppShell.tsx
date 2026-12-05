@@ -369,27 +369,33 @@ export const AppShell: React.FC = () => {
       <div
         className={`relative z-10 flex min-h-0 w-full flex-1 items-stretch ${
           isLegacyNav
-            ? 'px-1.5 pt-1.5 sm:px-3.5 sm:pt-2 lg:px-4 lg:pl-0 lg:justify-start pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-3'
-            : 'justify-center px-1.5 pt-1.5 sm:px-3 sm:pt-2 lg:px-3.5 xl:px-6 2xl:px-8'
+            ? 'px-1.5 pt-1 sm:px-3.5 sm:pt-1.5 lg:px-4 lg:pl-0 lg:justify-start pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-2'
+            : 'justify-center px-1.5 pt-1 sm:px-3 sm:pt-1.5 lg:px-3.5 xl:px-6 2xl:px-8'
         }`}
-        style={isLegacyNav ? undefined : { paddingBottom: `calc(${dockHeight}px + 8px)` }}
+        style={isLegacyNav ? undefined : { paddingBottom: `calc(${dockHeight}px + 5px)` }}
       >
         {isLegacyNav ? (
           <>
             <LegacyNavigation />
             <div className="flex flex-1 min-w-0 h-full max-h-full flex-col min-h-0">
               <HudViewport sectionLabel={routeLabel} reducedMotion={reducedMotion}>
-                <main className="flex min-h-full shrink-0 flex-col px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-5 lg:px-7 lg:pt-5">
+                <main
+                  className={
+                    location.pathname === '/'
+                      ? 'flex min-h-full shrink-0 flex-col px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-5 lg:px-7 lg:pt-5'
+                      : 'flex min-h-full shrink-0 flex-col px-3.5 py-2 sm:px-5 sm:py-2.5 lg:px-6 lg:py-2.5'
+                  }
+                >
                   <motion.div
                     key={location.pathname}
                     variants={reducedMotion ? undefined : PAGE_TRANSITION_VARIANTS}
                     initial={reducedMotion ? undefined : 'initial'}
                     animate={reducedMotion ? undefined : 'animate'}
-                    className="flex-1 flex flex-col"
+                    className="flex-1 min-h-0 flex flex-col"
                   >
                     <Outlet />
                   </motion.div>
-                  <LegalFooter className="mt-8 shrink-0" />
+                  <LegalFooter className={location.pathname === '/' ? 'mt-8 shrink-0' : 'mt-2.5 shrink-0'} />
                 </main>
               </HudViewport>
             </div>
@@ -399,17 +405,23 @@ export const AppShell: React.FC = () => {
             <ContextualLeftUtility dockHeight={dockHeight} reducedMotion={reducedMotion} />
             <div className="flex flex-1 min-w-0 h-full max-h-full flex-col min-h-0 max-w-[1440px]">
               <HudViewport sectionLabel={routeLabel} reducedMotion={reducedMotion}>
-                <main className="flex min-h-full shrink-0 flex-col px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-5 lg:px-7 lg:pt-5">
+                <main
+                  className={
+                    location.pathname === '/'
+                      ? 'flex min-h-full shrink-0 flex-col px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-5 lg:px-7 lg:pt-5'
+                      : 'flex min-h-full shrink-0 flex-col px-3.5 py-2 sm:px-5 sm:py-2.5 lg:px-6 lg:py-2.5'
+                  }
+                >
                   <motion.div
                     key={location.pathname}
                     variants={reducedMotion ? undefined : PAGE_TRANSITION_VARIANTS}
                     initial={reducedMotion ? undefined : 'initial'}
                     animate={reducedMotion ? undefined : 'animate'}
-                    className="flex-1 flex flex-col"
+                    className="flex-1 min-h-0 flex flex-col"
                   >
                     <Outlet />
                   </motion.div>
-                  <LegalFooter className="mt-8 shrink-0" />
+                  <LegalFooter className={location.pathname === '/' ? 'mt-8 shrink-0' : 'mt-2.5 shrink-0'} />
                 </main>
               </HudViewport>
             </div>
