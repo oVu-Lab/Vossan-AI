@@ -48,7 +48,7 @@ import { classifyEndpointCategory } from './src/server/security/policyRegistry';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT) || 3000;
+const PORT = Number(process.env.MERIDIAN_PORT) || 3000;
 const VALID_CAPABILITIES = new Set<string>(Object.keys(AI_CAPABILITY_REGISTRY));
 
 export type AIStreamDiagnosticStage =

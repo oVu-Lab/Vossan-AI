@@ -128,14 +128,78 @@ export class LocalSqliteD1Database implements D1DatabaseLike {
     return { count: 1, duration: Date.now() - start };
   }
 
+  private hasTableColumn(tableName: string, columnName: string): boolean {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(tableName)) return false;
+    const rows = this.raw.prepare(`PRAGMA table_info("${tableName}")`).all() as Array<{ name?: string }>;
+    return rows.some((r) => r.name?.toLowerCase() === columnName.toLowerCase());
+  }
+
+  private execMigrationIdempotently(sql: string): void {
+    try {
+      this.raw.exec(sql);
+      return;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!msg.toLowerCase().includes('duplicate column name')) {
+        throw err;
+      }
+    }
+
+    // Reconcile pre-existing local dev SQLite files created before _meridian_migrations tracking existed:
+    // strip line comments, execute statement-by-statement, and skip ALTER TABLE ADD COLUMN if already present.
+    const withoutLineComments = sql
+      .split('\n')
+      .map((line) => {
+        const trimmed = line.trimStart();
+        return trimmed.startsWith('--') ? '' : line;
+      })
+      .join('\n');
+
+    const statements = withoutLineComments
+      .split(';')
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0);
+
+    for (const stmt of statements) {
+      const addColMatch = /^ALTER\s+TABLE\s+["'`]?([A-Za-z_][A-Za-z0-9_]*)["'`]?\s+ADD\s+COLUMN\s+["'`]?([A-Za-z_][A-Za-z0-9_]*)["'`]?/i.exec(
+        stmt,
+      );
+      if (addColMatch && this.hasTableColumn(addColMatch[1], addColMatch[2])) {
+        continue;
+      }
+      this.raw.exec(`${stmt};`);
+    }
+  }
+
   applyMigrationsDir(migrationsDir: string): string[] {
+    this.raw.exec(`
+      CREATE TABLE IF NOT EXISTS _meridian_migrations (
+        name TEXT PRIMARY KEY,
+        applied_at_ms INTEGER NOT NULL
+      );
+    `);
+
+    const existingRows = this.raw
+      .prepare('SELECT name FROM _meridian_migrations')
+      .all() as Array<{ name?: string }>;
+    const appliedSet = new Set(existingRows.map((r) => r.name).filter((n): n is string => Boolean(n)));
+
     const files = fs
       .readdirSync(migrationsDir)
       .filter((f) => f.endsWith('.sql'))
       .sort();
+
+    const recordStmt = this.raw.prepare(
+      'INSERT OR IGNORE INTO _meridian_migrations (name, applied_at_ms) VALUES (?, ?)',
+    );
+
     for (const file of files) {
+      if (appliedSet.has(file)) {
+        continue;
+      }
       const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
-      this.raw.exec(sql);
+      this.execMigrationIdempotently(sql);
+      recordStmt.run(file, Date.now());
     }
     return files;
   }
