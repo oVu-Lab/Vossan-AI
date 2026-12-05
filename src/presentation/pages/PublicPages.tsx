@@ -450,33 +450,55 @@ export const ContactPage: React.FC = () => {
 
 const FREE_PLAN_FEATURES = [
   'Core productivity workflows run locally on your device (habits, goals, planner, calendar, focus, reflections, analytics)',
-  'IndexedDB (MeridianLocalDB) is your primary local database — works offline for core workflows',
-  'No account required and zero unnecessary background cloud synchronization',
+  'IndexedDB (MeridianLocalDB) is your primary local database — works offline for core workflows under Apache License 2.0',
+  'No account required, zero background cloud synchronization, and zero advertising',
   'Bring your own API key (BYOK) for supported AI providers; provider charges are billed separately by your provider',
   'Built-in local JSON export and local storage reset controls in Data Management',
 ] as const;
 
-const PREMIUM_PLAN_PLANNED_FEATURES = [
-  'Optional multi-device cloud sync architecture while IndexedDB remains your primary local store',
-  'Selective sync so you control which workspace categories sync across devices',
-  'Explicit separate opt-in with client-side end-to-end encryption for sensitive reflections and AI conversation history',
-  'Optional cloud account export and permanent cloud account deletion controls',
-  'Paid subscription pricing, billing intervals, and payment checkout are not active yet',
+const FREE_PREMIUM_FEATURES = [
+  'Optional multi-device cloud sync while IndexedDB remains your primary local store',
+  'Client-side AES-256-GCM end-to-end encryption for opted-in reflections and AI Coach history',
+  'Access to hosted Leaderboard and Community features (ages 13+)',
+  'Supported by non-personalized ads by default (no cross-site behavioral profiling)',
+  'Free with zero ads during AdSense review preview; switch back to Local-First mode anytime',
 ] as const;
 
+const PAID_PREMIUM_FEATURES = [
+  'Everything in Free Premium — Multi-Device Sync, E2EE sensitive sync, Leaderboard, and Community',
+  'Zero advertising across all screens and zero ad scripts loaded',
+  '$0.99 USD/month billed monthly in advance via Stripe Checkout (auto-renews monthly)',
+  'Cancel anytime in one click via Manage Billing (Stripe Billing Portal) or email support',
+  'Cloud account data export and permanent cloud account deletion controls included',
+] as const;
+
+function readStripePaymentLink(): string | null {
+  try {
+    const raw = (import.meta as unknown as { env?: Record<string, string | undefined> })?.env?.VITE_STRIPE_PAYMENT_LINK;
+    if (typeof raw === 'string' && /^https:\/\/.+/.test(raw.trim())) {
+      return raw.trim();
+    }
+  } catch {
+    // Non-Vite test environment
+  }
+  return null;
+}
+
 export const PricingPage: React.FC = () => {
+  const stripePaymentLink = readStripePaymentLink();
+
   return (
     <PublicPageShell>
       <div className="space-y-3" data-testid="pricing-page">
         <PageHeader
           kicker="Plans"
           title="Simple, transparent Plans"
-          subtitle="Use Vossan Free locally today. Paid Premium subscriptions for optional cloud sync are planned and not currently available."
+          subtitle="Use Vossan Free locally forever under Apache 2.0, unlock hosted Sync & Community free with non-personalized ads, or go ad-free for $0.99/month."
         />
 
-        {/* Free vs Premium Plan Comparison */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
-          {/* Free Plan */}
+        {/* Three-Tier Plan Comparison */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-stretch">
+          {/* 1. Free Plan (Local-First BYOK) */}
           <ChamferPanel chamfer="lg" accentTop className="p-3.5 sm:p-4 flex flex-col justify-between gap-3">
             <div className="space-y-2.5">
               <div className="space-y-1">
@@ -490,7 +512,7 @@ export const PricingPage: React.FC = () => {
                   <span className="font-display text-lg font-bold text-[var(--ink-primary)]">$0</span>
                 </div>
                 <p className="text-xs text-[var(--ink-secondary)] leading-snug">
-                  Private, local-first productivity on your device with no account required and zero background cloud sync.
+                  Private, open-source local-first productivity on your device with no account required and zero ads.
                 </p>
               </div>
 
@@ -505,42 +527,76 @@ export const PricingPage: React.FC = () => {
             </div>
 
             <div className="pt-2.5 border-t border-[var(--border-subtle)] flex flex-wrap items-center gap-2">
-              <Link to="/" className="w-full sm:w-auto">
-                <Button variant="primary" size="sm" className="w-full sm:w-auto">
+              <Link to="/" className="w-full">
+                <Button variant="primary" size="sm" className="w-full">
                   Use Free Plan
                   <ArrowRight className="w-3.5 h-3.5" />
-                </Button>
-              </Link>
-              <Link to="/profile" className="w-full sm:w-auto">
-                <Button variant="ghost" size="sm" className="w-full sm:w-auto">
-                  View Current Plan in Profile
                 </Button>
               </Link>
             </div>
           </ChamferPanel>
 
-          {/* Premium Plan (Planned / Unavailable) */}
+          {/* 2. Free Premium (Ad-Supported, 13+) */}
           <ChamferPanel chamfer="lg" className="p-3.5 sm:p-4 flex flex-col justify-between gap-3">
             <div className="space-y-2.5">
               <div className="space-y-1">
-                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--ink-muted)]">
-                  Planned · Not Currently Available
+                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                  13+ · Ad-Supported
                 </p>
                 <div className="flex items-baseline justify-between gap-2 flex-wrap">
                   <h2 className="font-display text-lg font-bold tracking-tight text-[var(--ink-primary)]">
-                    Premium Plan
+                    Free Premium
                   </h2>
-                  <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
-                    Pricing not yet published
-                  </span>
+                  <span className="font-display text-lg font-bold text-[var(--ink-primary)]">$0</span>
                 </div>
                 <p className="text-xs text-[var(--ink-secondary)] leading-snug">
-                  Planned optional online services for selective multi-device synchronization while keeping IndexedDB as your primary local store.
+                  Unlock hosted Sync, Leaderboard, and Community without paying by opting into non-personalized ads.
                 </p>
               </div>
 
               <ul className="space-y-1.5 pt-2 border-t border-[var(--border-subtle)] text-xs text-[var(--ink-secondary)]">
-                {PREMIUM_PLAN_PLANNED_FEATURES.map((item) => (
+                {FREE_PREMIUM_FEATURES.map((item) => (
+                  <li key={item} className="flex items-start gap-2">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0 mt-0.5" />
+                    <span className="leading-snug">{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="pt-2.5 border-t border-[var(--border-subtle)] space-y-1.5">
+              <Link to="/profile" className="w-full block">
+                <Button variant="secondary" size="sm" className="w-full">
+                  Enable in Profile
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Button>
+              </Link>
+              <p className="text-[11px] text-[var(--ink-muted)] leading-snug">
+                Free with zero ads while AdSense review is pending; transitions automatically to non-personalized ads once approved.
+              </p>
+            </div>
+          </ChamferPanel>
+
+          {/* 3. Paid Premium ($0.99/month, Ad-Free) */}
+          <ChamferPanel chamfer="lg" accentTop className="p-3.5 sm:p-4 flex flex-col justify-between gap-3">
+            <div className="space-y-2.5">
+              <div className="space-y-1">
+                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                  Ad-Free · Monthly
+                </p>
+                <div className="flex items-baseline justify-between gap-2 flex-wrap">
+                  <h2 className="font-display text-lg font-bold tracking-tight text-[var(--ink-primary)]">
+                    Paid Premium
+                  </h2>
+                  <span className="font-display text-lg font-bold text-[var(--ink-primary)]">$0.99/mo</span>
+                </div>
+                <p className="text-xs text-[var(--ink-secondary)] leading-snug">
+                  Full hosted Sync, Leaderboard, and Community with zero advertising. Billed monthly via Stripe.
+                </p>
+              </div>
+
+              <ul className="space-y-1.5 pt-2 border-t border-[var(--border-subtle)] text-xs text-[var(--ink-secondary)]">
+                {PAID_PREMIUM_FEATURES.map((item) => (
                   <li key={item} className="flex items-start gap-2">
                     <Lock className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0 mt-0.5" />
                     <span className="leading-snug">{item}</span>
@@ -550,11 +606,30 @@ export const PricingPage: React.FC = () => {
             </div>
 
             <div className="pt-2.5 border-t border-[var(--border-subtle)] space-y-1.5">
-              <Button variant="secondary" size="sm" disabled className="w-full">
-                Paid Subscriptions Not Available Yet
-              </Button>
+              {stripePaymentLink ? (
+                <a
+                  href={stripePaymentLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 w-full min-h-[44px] sm:min-h-[34px] px-3 py-1.5 chamfer-sm text-xs font-semibold bg-[var(--accent-primary)] text-[var(--accent-ink)] hover:bg-[var(--accent-hover)] transition-colors"
+                >
+                  <span>Subscribe — $0.99/month</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              ) : (
+                <Link to="/profile" className="w-full block">
+                  <Button variant="secondary" size="sm" className="w-full">
+                    Manage Upgrade in Profile ($0.99/mo)
+                  </Button>
+                </Link>
+              )}
               <p className="text-[11px] text-[var(--ink-muted)] leading-snug">
-                No payment method is collected and no paid checkout is active. Pricing and billing terms will be published before subscriptions open.
+                Auto-renews at $0.99/month + applicable tax. Cancel anytime via Stripe Billing Portal or{' '}
+                {OFFICIAL_CONTACT_EMAIL}. See{' '}
+                <Link to="/legal/terms" className="underline hover:text-[var(--ink-primary)]">
+                  Terms of Service
+                </Link>
+                .
               </p>
             </div>
           </ChamferPanel>
@@ -570,12 +645,12 @@ export const PricingPage: React.FC = () => {
               </h2>
               <p className="text-xs text-[var(--ink-secondary)] leading-snug">
                 Vossan is an independent interface and productivity tool — not an AI model provider. Whether you use
-                the Free Plan or a future Premium Plan,{' '}
+                the Free Plan, Free Premium, or Paid Premium,{' '}
                 <strong className="text-[var(--ink-primary)]">
                   your AI provider accounts, API keys, and model usage charges are completely separate from Vossan
                 </strong>
-                . A future Vossan Premium subscription pays only for Vossan&apos;s own features and optional online
-                services — never for reselling your API key or pretending to include third-party AI usage.
+                . Paid Premium ($0.99/month) pays only for Vossan&apos;s own hosted ad-free Sync, Leaderboard, and
+                Community services — never for reselling your API key or pretending to include third-party AI usage.
               </p>
             </div>
           </div>
@@ -591,10 +666,10 @@ export const PricingPage: React.FC = () => {
             <div className="space-y-0.5">
               <p className="font-semibold text-[var(--ink-primary)]">Premium Purchase Eligibility</p>
               <p className="leading-snug">
-                Paid subscriptions are not active today. When checkout is available, you will confirm that you have
-                reached the age of majority applicable in your jurisdiction. That declaration is not proof of age;
-                The payment provider handles payment and any verification it requires, and specific legal requirements
-                still apply.
+                Before Paid Premium checkout, you confirm that you have reached the age of majority applicable in your
+                jurisdiction (or have a parent/guardian complete checkout where required by law). That declaration is
+                not proof of age; Stripe handles payment and any verification it requires, and applicable statutory
+                rights still apply.
               </p>
             </div>
           </div>

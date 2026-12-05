@@ -98,8 +98,12 @@ export const AdSenseSlot: React.FC<{
     const slotKey = `${config.publisherId ?? ''}:${slotId ?? ''}:${placementId}`;
     if (pushedSlotRef.current !== slotKey) {
       try {
-        const adsQueue = ((window as unknown as { adsbygoogle?: unknown[] }).adsbygoogle =
-          (window as unknown as { adsbygoogle?: unknown[] }).adsbygoogle || []);
+        const adsWindow = window as unknown as {
+          adsbygoogle?: unknown[] & { requestNonPersonalizedAds?: number };
+        };
+        const adsQueue = (adsWindow.adsbygoogle = adsWindow.adsbygoogle || []);
+        // Default to non-personalized ads (13+ audience posture; avoids behavioral profiling).
+        adsQueue.requestNonPersonalizedAds = 1;
         adsQueue.push({});
         pushedSlotRef.current = slotKey;
       } catch {

@@ -22,10 +22,10 @@
 
 The following must still be completed by the operator / counsel before publication:
 
-- **Operator structure (owner decision, December 3, 2026):** Vossan AI will **not** be registered as a company at this stage. "Vossan AI" is a public-facing product and website name only. No legal entity, LLC, corporation, registered business name, registered address, or business registration number exists or may be asserted. Operational responsibility is assigned by the owner to the guardian associated with the Vossan AI contact account; the guardian's identity is not published and independent legal authority is not claimed.
-- **Governing law / venue:** **not selected.** Owner specified the United States at country level only; no state, venue, or operator residence provided. No state has been assumed or invented; counsel must select or document that no defensible selection is possible.
-- **Effective date of this revision:** December 3, 2026 (owner-provided; **not** evidence that legal review or approval has occurred).
-- **Remaining for counsel:** validate publication identity and the unregistered structure (including for Stripe and future advertising), confirm effectiveness of the guardian assignment, determine state applicability using verified user counts, and select governing law/venue.
+- **Operator structure (updated December 5, 2026):** Individual operator (sole proprietor) operating under the public product/website name **Vossan AI**, based in the **State of Texas, United States**.
+- **Governing law / venue:** **State of Texas, United States** (subject to mandatory consumer-protection and privacy statutes in a user's home jurisdiction).
+- **Effective date of this revision:** December 5, 2026.
+- **Remaining optional legal step:** Formal attorney review before removing the `DRAFT` header prior to scaling paid/ad-supported operations.
 
 ## Evidence basis
 

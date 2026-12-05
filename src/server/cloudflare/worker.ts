@@ -64,7 +64,12 @@ import {
   normalizeWorkerProviderError,
   WorkerAIGateway,
 } from './aiGateway';
-import type { EmailDeliveryProviderPort } from './authService';
+import {
+  pruneDeletedAccountTombstones,
+  pruneExpiredAccountLifecycleEvents,
+  pruneExpiredAuthRateLimits,
+  type EmailDeliveryProviderPort,
+} from './authService';
 import { GlobalQuotaCoordinatorDO } from './globalQuotaCoordinatorDO';
 import { handlePremiumApiRoute, isPremiumApiRoute } from './premiumRoutes';
 import {
@@ -1178,6 +1183,41 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
         return respondJson(404, { code: 'INVALID_INPUT', message: 'Not found.', retryable: false, requestId }, setCookieHeaders);
       } finally {
         await flushFinish();
+      }
+    },
+    async scheduled(
+      controller: { cron?: string; scheduledTime?: number },
+      env: MeridianWorkerEnv,
+      ctx?: ExecutionContextLike,
+    ): Promise<void> {
+      const startedAtMs = nowProvider();
+      const runCleanup = async () => {
+        if (!env.MERIDIAN_DB) return;
+        const nowMs = controller?.scheduledTime ?? nowProvider();
+        const [rateLimits, lifecycleEvents, deletedTombstones] = await Promise.all([
+          pruneExpiredAuthRateLimits({ db: env.MERIDIAN_DB, nowMs, force: true }),
+          pruneExpiredAccountLifecycleEvents({ db: env.MERIDIAN_DB, nowMs, force: true }),
+          pruneDeletedAccountTombstones({ db: env.MERIDIAN_DB, nowMs, force: true }),
+        ]);
+        emitSafeAuditLog(
+          {
+            scope: 'meridian_worker',
+            requestId: generateCorrelationId('cron'),
+            route: `/__scheduled/${controller?.cron ?? 'manual'}`,
+            method: 'SCHEDULED',
+            status: 200,
+            durationMs: Math.max(0, nowProvider() - startedAtMs),
+            securityAction: 'allow',
+            errorCategory: `pruned_rl:${rateLimits.deletedCount}_evt:${lifecycleEvents.deletedCount}_acct:${deletedTombstones.deletedCount}`,
+          },
+          options.onAuditLog,
+        );
+      };
+
+      if (ctx?.waitUntil) {
+        ctx.waitUntil(runCleanup());
+      } else {
+        await runCleanup();
       }
     },
   };

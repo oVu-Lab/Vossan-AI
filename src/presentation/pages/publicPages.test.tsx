@@ -75,7 +75,7 @@ describe('Public Product Pages — About, Contact, Pricing & Zero-Backend Render
     }
   });
 
-  it('renders /pricing standalone with plain-language Free vs planned Premium Plans and zero invented billing details', () => {
+  it('renders /pricing standalone with three transparent tiers (Free, Free Premium, Paid Premium $0.99/mo)', () => {
     const html = renderToStaticMarkup(
       <MemoryRouter initialEntries={['/pricing']}>
         <PricingPage />
@@ -83,17 +83,16 @@ describe('Public Product Pages — About, Contact, Pricing & Zero-Backend Render
     );
 
     assert.match(html, /Free Plan/);
-    assert.match(html, /Premium Plan/);
+    assert.match(html, /Free Premium/);
+    assert.match(html, /Paid Premium/);
+    assert.match(html, /\$0\.99\/mo/);
+    assert.match(html, /non-personalized ads/i);
+    assert.match(html, /Cancel anytime/i);
     assert.match(html, /IndexedDB/);
-    assert.match(html, /Paid Subscriptions Not Available Yet/);
-    assert.match(html, /Pricing not yet published/);
     assert.match(html, /completely separate from Vossan/i);
     assert.match(html, /age of majority applicable in your jurisdiction/i);
     assert.match(html, /not proof of age/i);
     assert.match(html, /end-to-end encryption/i);
-    // Must never invent a paid subscription price, billing interval, or payment processor
-    assert.doesNotMatch(html, /\$[1-9][0-9]*\s*\/\s*(mo|month|yr|year)/i);
-    assert.doesNotMatch(html, /\b(Stripe|Paddle|Lemon\s*Squeezy|PayPal)\b/i);
     for (const phrase of FORBIDDEN_INTERNAL_PHRASES) {
       assert.equal(html.includes(phrase), false, `/pricing must not contain "${phrase}"`);
     }

@@ -74,6 +74,11 @@
 			}
 		}
 	],
+	"triggers": {
+		"crons": [
+			"0 3 * * *"
+		]
+	},
 	"vars": {
 		"ENVIRONMENT": "development",
 		"PREVIEW_PREMIUM_FREE_FOR_ALL": "true",
@@ -137,6 +142,11 @@
 					}
 				}
 			],
+			"triggers": {
+				"crons": [
+					"0 3 * * *"
+				]
+			},
 			"vars": {
 				"ENVIRONMENT": "preview",
 				"PREVIEW_PREMIUM_FREE_FOR_ALL": "true",
@@ -201,6 +211,11 @@
 					}
 				}
 			],
+			"triggers": {
+				"crons": [
+					"0 3 * * *"
+				]
+			},
 			"vars": {
 				"ENVIRONMENT": "production",
 				"PREVIEW_PREMIUM_FREE_FOR_ALL": "true",

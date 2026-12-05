@@ -9,7 +9,9 @@
 | `meridian_auth_sid` | Vossan AI Cloudflare Worker | Premium account session | `HttpOnly`, `Secure` on HTTPS, `SameSite=Lax`, path `/`, max-age per session | Yes, for account features |
 | `meridian_ai_sid` | Vossan AI Express server proxy | Server-side AI credential session | `HttpOnly`, `Path=/api/ai`, 24h max-age; `Secure`/`SameSite=None`/`Partitioned` on HTTPS | Yes, only for server-proxy AI path |
 
-No advertising or analytics cookies are set by current client source.
+| Google AdSense cookies (e.g., `__gads`, `__gpi`, `IDE` when active) | Google (`pagead2.googlesyndication.com`) | Frequency capping, aggregated ad reporting, and fraud/abuse prevention for **Non-Personalized Ads** (`requestNonPersonalizedAds = 1`) | Third-party, managed by Google; only loaded in **Free Premium (Ad-Supported)** mode after explicit user opt-in and active slot configuration | No (opt-in for Free Premium only) |
+
+No advertising or analytics cookies are set in **Free Local-First Mode** or **Paid Premium (Ad-Free) Mode**.
 
 ## localStorage
 

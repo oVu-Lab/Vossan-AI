@@ -2,24 +2,24 @@
 
 > **DRAFT — LEGAL REVIEW REQUIRED.** This draft describes verified source behavior. It is not legal advice and must not be published until counsel completes review and all placeholders are resolved.
 
-**Effective date of this revision:** December 3, 2026 (owner-provided; not evidence that legal review or approval has occurred)  
-**Controller / provider:** **No registered company.** Vossan AI is a public-facing product and website name only. No legal entity, LLC, corporation, registered business name, registered address, or business registration number exists or may be asserted. Operational responsibility is assigned by the owner to the guardian associated with the Vossan AI privacy contact account below (an owner-provided responsibility assignment; the guardian's identity is not published and independent legal authority is not claimed).  
+**Effective date of this revision:** December 5, 2026  
+**Controller / provider:** Individual operator (sole proprietor) operating under the product/website name **Vossan AI**, based in the **State of Texas, United States**.  
 **Privacy contact:** `vossan.contact@gmail.com`  
-**Review status:** DRAFT — not legal advice; counsel review incomplete; no U.S. state applicability determination has been made (see `docs/legal/US_STATE_LAW_RESEARCH.md`).
+**Review status:** DRAFT — updated for Texas sole-proprietor operation, 13+ non-personalized AdSense default, and $0.99/month Paid Premium; formal attorney review optional/pending before removing draft label.
 
 ## 1. Scope and product modes
 
 Vossan AI is an independent AI-powered interface and local-first productivity workspace (not an AI model provider, and not affiliated with Google or Gemini) with the following plan structure:
 
-1. **Free (Local-First Open-Source BYOK)** — free local-first workspace (`IndexedDB`) with user-supplied AI keys, zero server calls, and zero ads.
-2. **Free Premium (Ad-Supported)** — free hosted tier where users opt in to enable advertising (Google AdSense) to unlock **Multi-Device Sync**, **Leaderboard**, and **Community** without paying.
-3. **Paid Premium (Ad-Free)** — paid subscription removing advertising while providing full **Multi-Device Sync**, **Leaderboard**, and **Community** access.
+1. **Free (Local-First Open-Source BYOK)** — free local-first workspace (`IndexedDB`) with user-supplied AI keys, zero server calls, and zero ads (Apache 2.0 open-source client).
+2. **Free Premium (Ad-Supported)** — free hosted tier where users aged 13+ opt in to enable **non-personalized advertising (Google AdSense)** to unlock **Multi-Device Sync**, **Leaderboard**, and **Community** without paying.
+3. **Paid Premium (Ad-Free, $0.99/month)** — optional monthly paid subscription removing advertising while providing full **Multi-Device Sync**, **Leaderboard**, and **Community** access.
 
-The three-plan structure above reflects the owner's product design (updated December 5, 2026). **AdSense integration is enabled in `APP_CONFIG.ads.enabled = true` (`src/config/appConfig.ts`), but remains fail-closed until `VITE_ADSENSE_SLOT_*` unit IDs are published, site approval is completed, and the user opts into advertising.** Paid-Premium (Stripe) code paths exist in source but are not active or verified.
+**Preview-to-AdSense Transition:** During the AdSense review/preview period (`PREVIEW_PREMIUM_FREE_FOR_ALL=true`), Free Premium features are unlocked free with zero ads because `VITE_ADSENSE_SLOT_*` unit IDs are not yet published. Once Google AdSense approves the site and slot IDs are configured, users who have opted into Free Premium Mode will automatically be served **non-personalized ads** by default. Users may switch back to Free Local-First Mode (zero ads) or upgrade to Paid Premium ($0.99/month, ad-free) at any time.
 
 - **Local-First mode** — available now; Apache 2.0 open-source BYOK; no account required; workspace data stored in browser IndexedDB (`MeridianLocalDB`).
-- **Free Premium (Ad-Supported)** — opt-in account, sync, leaderboard, and community code paths exist in source; ad serving remains fail-closed pending AdSense slot IDs and site approval.
-- **Paid Premium (Ad-Free)** — Stripe code paths exist; **not active or verified**; subscription terms incomplete.
+- **Free Premium (Ad-Supported)** — opt-in account, sync, leaderboard, and community; defaults to non-personalized ads (`requestNonPersonalizedAds = 1`) once AdSense slots are active.
+- **Paid Premium (Ad-Free)** — $0.99/month via Stripe Checkout; no advertising.
 
 ## 2. Data that stays on your device
 
@@ -76,7 +76,18 @@ Sensitive sync entities (reflections and AI Coach history) require separate expl
 - **Cloudflare infrastructure** hosts static assets, Workers, Durable Objects, D1, and R2 when the cloud backend is deployed.
 - An optional transactional email provider may receive email address and verification/recovery tokens when configured.
 
-No analytics or behavioral tracking pixels are present in the current client source. Google AdSense integration is enabled in `APP_CONFIG.ads.enabled = true`, but remains fail-closed (zero ad requests) until `VITE_ADSENSE_SLOT_*` unit IDs are published, site approval completes, and the user opts into Free Premium advertising; Vossan AI also does **not** use IP geolocation to infer your state, country, or jurisdiction. **This limitation is deliberate:** Vossan AI does not collect state or country selection, residence, date of birth, age ranges, or guardian identity, and does not run analytics to infer location. Where a legal obligation cannot be satisfied without that information, the conflict is documented rather than silently resolved by collection — see `docs/legal/US_STATE_LAW_RESEARCH.md` section 8.
+No analytics or third-party behavioral tracking pixels are present in the client source. Vossan AI also does **not** use IP geolocation to infer your state, country, or jurisdiction. **This limitation is deliberate:** Vossan AI does not collect state or country selection, residence, date of birth, age ranges, or guardian identity, and does not run analytics to infer location.
+
+### 3.1 Google AdSense Cookies & Personalized vs. Non-Personalized Ads
+
+When you opt into **Free Premium (Ad-Supported)** and Google AdSense slots are active:
+
+- **Default Non-Personalized Ads (13+ Posture):** Vossan AI configures Google AdSense to request **Non-Personalized Ads by default** (`adsbygoogle.requestNonPersonalizedAds = 1` in `src/presentation/components/AdSenseSlot.tsx`). Non-personalized ads are served using contextual information (such as page context or coarse location derived by Google) rather than past cross-site behavioral profiling.
+- **AdSense Cookies & Local Identifiers:** Even for non-personalized ads, Google AdSense may set or read cookies or local browser identifiers for **frequency capping, aggregated ad reporting, and fraud/abuse prevention**. No AdSense script loads and no ad cookies are set in Free Local-First Mode or Paid Premium Mode.
+- **Your Advertising Choices:**
+  1. **Disable Ads via Local-First Mode:** Turn off Free Premium Mode in Settings/Profile at any time to return to Free Local-First BYOK mode with zero ad scripts or ad requests.
+  2. **Upgrade to Ad-Free Paid Premium:** Subscribe to Paid Premium ($0.99/month) to retain hosted Sync, Leaderboard, and Community with zero ads.
+  3. **Browser & Google Controls:** You may clear or block third-party cookies in your browser settings, or manage Google's ad preferences directly through Google's Ad Settings (`https://adssettings.google.com/`). Note that blocking ads while remaining in Free Premium Mode may restrict ad-funded Leaderboard/Community features while keeping your local data, export, deletion, and privacy controls accessible.
 
 ## 4. Purposes
 
