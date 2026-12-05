@@ -30,7 +30,6 @@ import {
   PageHeader,
   ProgressRing,
   SectionHeader,
-  SegmentedTabs,
   Select,
   TextArea,
 } from '../design-system/primitives';
@@ -84,6 +83,44 @@ export const GoalsPage: React.FC = () => {
             id: 'goals',
             title: 'Goal Tools',
             subtitle: `${activeGoalsCount} active`,
+            sections: [
+              {
+                id: 'goal-portfolio',
+                title: 'Milestone Portfolio',
+                defaultOpen: true,
+                content: (
+                  <div className="space-y-1.5">
+                    {data.goals
+                      .filter((g) => g.status === 'active')
+                      .slice(0, 5)
+                      .map((goal) => {
+                        const prog = calculateGoalProgress(goal, data.milestones, data.tasks, toDateKey());
+                        return (
+                          <div key={goal.id} className="space-y-0.5">
+                            <div className="flex items-baseline justify-between gap-2">
+                              <span className="truncate text-[10.5px] font-medium text-[var(--ink-primary)]">
+                                {goal.title}
+                              </span>
+                              <span className="shrink-0 font-mono text-[9.5px] tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                                {prog.percentComplete}%
+                              </span>
+                            </div>
+                            <div className="h-1 w-full bg-[var(--surface-subtle)]">
+                              <div
+                                className="h-full bg-[var(--accent-primary)]"
+                                style={{ width: `${prog.percentComplete}%` }}
+                              />
+                            </div>
+                            <p className="font-mono text-[8.5px] text-[var(--ink-muted)]">
+                              {prog.completedMilestones}/{prog.totalMilestones} milestones · {goal.targetDate}
+                            </p>
+                          </div>
+                        );
+                      })}
+                  </div>
+                ),
+              },
+            ],
             groups: [
               {
                 id: 'goal-actions',
@@ -270,28 +307,6 @@ export const GoalsPage: React.FC = () => {
         }
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <SegmentedTabs
-          active={statusTab}
-          onChange={setStatusTab}
-          items={[
-            { id: 'active', label: `Active (${data.goals.filter((g) => g.status === 'active').length})` },
-            { id: 'completed', label: `Completed (${data.goals.filter((g) => g.status === 'completed').length})` },
-            { id: 'all', label: 'All' },
-          ]}
-        />
-        <SegmentedTabs
-          active={horizonFilter}
-          onChange={setHorizonFilter}
-          items={[
-            { id: 'all', label: 'All Horizons' },
-            { id: 'short', label: 'Short' },
-            { id: 'medium', label: 'Medium' },
-            { id: 'long', label: 'Long' },
-          ]}
-        />
-      </div>
-
       {visibleGoals.length === 0 ? (
         <EmptyState
           compact
@@ -459,6 +474,82 @@ export const GoalDetailPage: React.FC = () => {
         ? {
             id: `goal-detail-${id}`,
             title: 'Goal Detail',
+            sections: (() => {
+              const utilityGoal = data.goals.find((g) => g.id === id);
+              if (!utilityGoal) return [];
+              const utilityTasks = data.tasks.filter((t) => t.goalId === utilityGoal.id);
+              return [
+                {
+                  id: 'gd-linked-tasks',
+                  title: `Linked Tasks · ${utilityTasks.length}`,
+                  defaultOpen: false,
+                  content: (
+                    <div className="space-y-1">
+                      {utilityTasks.length === 0 ? (
+                        <p className="text-[10.5px] text-[var(--ink-muted)]">
+                          Link tasks from the planner or AI Breakdown.
+                        </p>
+                      ) : (
+                        utilityTasks.slice(0, 8).map((task) => (
+                          <div key={task.id} className="flex items-center justify-between gap-2">
+                            <span
+                              className={`min-w-0 truncate text-[10.5px] ${
+                                task.completed
+                                  ? 'text-[var(--ink-muted)] line-through'
+                                  : 'text-[var(--ink-primary)]'
+                              }`}
+                            >
+                              {task.title}
+                            </span>
+                            <span className="shrink-0 font-mono text-[8.5px] text-[var(--ink-muted)]">
+                              {task.date.slice(5)}
+                            </span>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  ),
+                },
+                {
+                  id: 'gd-reflections',
+                  title: `Reflections · ${utilityGoal.reflections.length}`,
+                  defaultOpen: true,
+                  content: (
+                    <div className="space-y-1.5">
+                      <form onSubmit={handleAddReflection} className="space-y-1">
+                        <TextArea
+                          rows={2}
+                          aria-label="Goal reflection"
+                          placeholder="Lesson learned or next adjustment..."
+                          value={reflectionText}
+                          onChange={(e) => setReflectionText(e.target.value)}
+                          className="!text-[10.5px]"
+                        />
+                        <Button
+                          size="sm"
+                          type="submit"
+                          className="!min-h-[26px] !px-2 !text-[10px]"
+                          disabled={!reflectionText.trim() || savingReflection}
+                        >
+                          {savingReflection ? 'Saving...' : 'Add Note'}
+                        </Button>
+                      </form>
+                      {utilityGoal.reflections.slice(0, 4).map((reflection) => (
+                        <div
+                          key={reflection.id}
+                          className="border-t border-[var(--border-subtle)] pt-1 text-[10px]"
+                        >
+                          <span className="font-mono text-[8.5px] text-[var(--ink-muted)]">
+                            {reflection.date}
+                          </span>
+                          <p className="text-[var(--ink-primary)]">{reflection.text}</p>
+                        </div>
+                      ))}
+                    </div>
+                  ),
+                },
+              ];
+            })(),
             groups: [
               {
                 id: 'goal-detail-actions',
@@ -504,7 +595,6 @@ export const GoalDetailPage: React.FC = () => {
 
   const today = toDateKey();
   const milestones = data.milestones.filter((m) => m.goalId === goal.id).sort((a, b) => a.order - b.order);
-  const linkedTasks = data.tasks.filter((t) => t.goalId === goal.id);
   const prog = calculateGoalProgress(goal, data.milestones, data.tasks, today);
 
   const handleAddMilestone = async (e: React.FormEvent) => {
@@ -542,8 +632,9 @@ export const GoalDetailPage: React.FC = () => {
     await saveGoal({ ...goal, status, updatedAt: new Date().toISOString() });
   };
 
-  const handleAddReflection = async (e: React.FormEvent) => {
+  async function handleAddReflection(e: React.FormEvent) {
     e.preventDefault();
+    if (!goal) return;
     if (!reflectionText.trim() || savingReflection) return;
     setSavingReflection(true);
     try {
@@ -567,7 +658,7 @@ export const GoalDetailPage: React.FC = () => {
     } finally {
       setSavingReflection(false);
     }
-  };
+  }
 
   const runAIBreakdown = async () => {
     setAiOpen(true);
@@ -686,8 +777,8 @@ export const GoalDetailPage: React.FC = () => {
       </div>
 
       {/* Milestone Track & Progress */}
-      <div className="grid lg:grid-cols-12 gap-3 items-start">
-        <ChamferPanel chamfer="md" brackets accentTop className="lg:col-span-7 p-3.5 space-y-3">
+      <div className="grid gap-3 items-start">
+        <ChamferPanel chamfer="md" brackets accentTop className="p-3.5 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <SectionHeader
               title="Milestones"
@@ -751,48 +842,6 @@ export const GoalDetailPage: React.FC = () => {
           )}
         </ChamferPanel>
 
-        <div className="lg:col-span-5 space-y-3">
-          <ChamferPanel chamfer="md" className="p-3.5 space-y-2">
-            <SectionHeader title="Linked Action Tasks" subtitle={`${linkedTasks.length} connected`} />
-            {linkedTasks.length === 0 ? (
-              <p className="text-xs text-[var(--ink-muted)]">Link tasks from the Daily Planner or AI Breakdown.</p>
-            ) : (
-              <ul className="space-y-1 text-xs max-h-[140px] overflow-y-auto overscroll-contain">
-                {linkedTasks.map((t) => (
-                  <li key={t.id} className="flex items-center justify-between py-1 border-b border-[var(--border-subtle)] last:border-0">
-                    <span className={t.completed ? 'line-through text-[var(--ink-muted)]' : ''}>{t.title}</span>
-                    <span className="text-[10.5px] font-mono text-[var(--ink-muted)] shrink-0 ml-2">{t.date}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </ChamferPanel>
-
-          <ChamferPanel chamfer="md" className="p-3.5 space-y-2.5">
-            <SectionHeader title="Goal Reflections" subtitle="Notes & adjustments" />
-            <form onSubmit={handleAddReflection} className="space-y-2">
-              <TextArea
-                rows={2}
-                placeholder="Note a lesson learned or next adjustment..."
-                value={reflectionText}
-                onChange={(e) => setReflectionText(e.target.value)}
-              />
-              <Button size="sm" type="submit" disabled={!reflectionText.trim() || savingReflection}>
-                {savingReflection ? 'Saving...' : 'Add Note'}
-              </Button>
-            </form>
-            {goal.reflections.length > 0 && (
-              <ul className="space-y-1.5 pt-1 max-h-[130px] overflow-y-auto overscroll-contain">
-                {goal.reflections.map((r) => (
-                  <li key={r.id} className="p-2 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)] text-xs space-y-0.5">
-                    <span className="font-mono text-[10px] text-[var(--ink-muted)]">{r.date}</span>
-                    <p className="text-[var(--ink-primary)]">{r.text}</p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </ChamferPanel>
-        </div>
       </div>
 
       {/* AI Goal Breakdown Approval Modal */}

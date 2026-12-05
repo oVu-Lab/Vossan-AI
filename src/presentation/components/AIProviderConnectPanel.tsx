@@ -213,6 +213,11 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
   const [customTermsReviewedConfirmed, setCustomTermsReviewedConfirmed] = useState(false);
   const [savingCustomDeclaration, setSavingCustomDeclaration] = useState(false);
   const [geminiTermsReviewedConfirmed, setGeminiTermsReviewedConfirmed] = useState(false);
+  const [settingsStep, setSettingsStep] = useState<1 | 2 | 3>(1);
+  const [showEligibilityDetails, setShowEligibilityDetails] = useState(mode !== 'settings');
+  useEffect(() => {
+    if (mode === 'settings') setShowEligibilityDetails(false);
+  }, [mode]);
   const [savingGeminiDeclaration, setSavingGeminiDeclaration] = useState(false);
 
   const [loadingConfig, setLoadingConfig] = useState(true);
@@ -860,16 +865,16 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
   const step3Done = isConnected;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       {/* Settings Mode: Provider Selector */}
       {mode === 'settings' && (
-        <div role="radiogroup" aria-label="AI Provider" className="grid sm:grid-cols-2 gap-3">
+        <div role="radiogroup" aria-label="AI Provider" className="grid sm:grid-cols-2 gap-2">
           <button
             type="button"
             role="radio"
             aria-checked={provider === 'gemini'}
             onClick={() => handleSelectProvider('gemini')}
-            className={`text-left p-4 chamfer-sm border transition-colors cursor-pointer ${
+            className={`text-left p-2.5 chamfer-sm border transition-colors cursor-pointer ${
               provider === 'gemini'
                 ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
                 : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] hover:border-[var(--border-strong)]'
@@ -881,8 +886,8 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
               </span>
               {provider === 'gemini' && <CheckCircle2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />}
             </div>
-            <p className="text-xs text-[var(--ink-secondary)] mt-1 leading-relaxed">
-              Independent provider rule: Google Gemini API requires API users to be 18 or older under Google’s terms. This restriction applies only to Gemini, not to Vossan overall.
+            <p className="text-[11px] text-[var(--ink-secondary)] mt-0.5 leading-snug">
+              Recommended · 18+ required under Google’s terms.
             </p>
           </button>
 
@@ -891,7 +896,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
             role="radio"
             aria-checked={provider === 'custom'}
             onClick={() => handleSelectProvider('custom')}
-            className={`text-left p-4 chamfer-sm border transition-colors cursor-pointer ${
+            className={`text-left p-2.5 chamfer-sm border transition-colors cursor-pointer ${
               provider === 'custom'
                 ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
                 : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] hover:border-[var(--border-strong)]'
@@ -903,10 +908,39 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
               </span>
               {provider === 'custom' && <CheckCircle2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />}
             </div>
-            <p className="text-xs text-[var(--ink-secondary)] mt-1 leading-relaxed">
-              Connect any OpenAI-compatible HTTPS endpoint under its own terms and eligibility rules.
+            <p className="text-[11px] text-[var(--ink-secondary)] mt-0.5 leading-snug">
+              Any OpenAI-compatible HTTPS endpoint.
             </p>
           </button>
+        </div>
+      )}
+
+      {mode === 'settings' && provider === 'gemini' && (
+        <div className="grid grid-cols-3 gap-1.5" role="tablist" aria-label="Gemini setup steps">
+          {(
+            [
+              [1, '1 · Get Key', step1Done],
+              [2, '2 · Paste Key', step2Done],
+              [3, '3 · Test', step3Done],
+            ] as const
+          ).map(([step, label, done]) => (
+            <button
+              key={step}
+              type="button"
+              role="tab"
+              aria-selected={settingsStep === step}
+              onClick={() => setSettingsStep(step)}
+              className={`min-h-[30px] px-2 py-1 chamfer-xs border font-mono text-[10px] uppercase tracking-[0.06em] transition-colors cursor-pointer ${
+                settingsStep === step
+                  ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)] font-semibold'
+                  : done
+                    ? 'border-[var(--signal-emerald)]/40 text-[var(--ink-secondary)]'
+                    : 'border-[var(--border-subtle)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       )}
 
@@ -932,12 +966,27 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                 <p className="font-semibold text-[var(--ink-primary)]">
                   Google Gemini API — Independent Eligibility
                 </p>
-                <p className="text-[var(--ink-secondary)]">
-                  Google’s Gemini API Additional Terms require API users to be 18 or older and restrict some regions.
-                  Vossan enforces this rule only for Gemini connections; it does not apply Gemini’s 18+ rule to Vossan
-                  itself or to other providers.
-                </p>
-                <p className="text-[var(--ink-secondary)]">{geminiEligibility.message}</p>
+                {mode === 'settings' && (
+                  <button
+                    type="button"
+                    onClick={() => setShowEligibilityDetails((prev) => !prev)}
+                    aria-expanded={showEligibilityDetails}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer"
+                  >
+                    {showEligibilityDetails ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                    {showEligibilityDetails ? 'Hide eligibility details' : 'Read eligibility details'}
+                  </button>
+                )}
+                {(mode !== 'settings' || showEligibilityDetails) && (
+                  <>
+                    <p className="text-[var(--ink-secondary)]">
+                      Google’s Gemini API Additional Terms require API users to be 18 or older and restrict some
+                      regions. Vossan enforces this rule only for Gemini connections; it does not apply Gemini’s 18+
+                      rule to Vossan itself or to other providers.
+                    </p>
+                    <p className="text-[var(--ink-secondary)]">{geminiEligibility.message}</p>
+                  </>
+                )}
 
                 {savedGeminiDeclaration ? (
                   <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -1010,6 +1059,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
           </div>
 
           {/* STEP 1: GET GEMINI API KEY */}
+          {(mode !== 'settings' || settingsStep === 1) && (
           <div
             className={`p-4 chamfer-sm border transition-colors space-y-3 ${
               step1Done
@@ -1060,8 +1110,10 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
               {showCopyGuide && <AIStudioCopyGuide />}
             </div>
           </div>
+          )}
 
           {/* STEP 2: PASTE API KEY */}
+          {(mode !== 'settings' || settingsStep === 2) && (
           <div
             className={`p-4 chamfer-sm border transition-colors space-y-3 ${
               step2Done && isConnected
@@ -1161,8 +1213,10 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
               </div>
             </div>
           </div>
+          )}
 
           {/* STEP 3: TEST CONNECTION */}
+          {(mode !== 'settings' || settingsStep === 3) && (
           <div
             className={`p-4 chamfer-sm border transition-colors space-y-3 ${
               isConnected
@@ -1296,6 +1350,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
               </div>
             )}
           </div>
+          )}
 
           {/* STEP 4: CONTINUE TO PERSONAL CALIBRATION (Onboarding Mode Only) */}
           {mode === 'onboarding' && onContinue && (

@@ -36,7 +36,6 @@ import {
   PageHeader,
   ProgressRing,
   SectionHeader,
-  SegmentedTabs,
   Select,
   TextArea,
 } from '../design-system/primitives';
@@ -118,6 +117,45 @@ export const HabitsPage: React.FC = () => {
             id: 'habits',
             title: 'Habit Tools',
             subtitle: `${filteredHabits.length} shown`,
+            sections: [
+              {
+                id: 'habit-portfolio',
+                title: '30-Day Portfolio',
+                defaultOpen: true,
+                content: (
+                  <div className="space-y-1.5">
+                    {data.habits
+                      .filter((h) => !h.archived)
+                      .slice(0, 6)
+                      .map((habit) => {
+                        const stats = calculateHabitStats(habit, data.habitLogs, today);
+                        return (
+                          <div key={habit.id} className="space-y-0.5">
+                            <div className="flex items-baseline justify-between gap-2">
+                              <span className="truncate text-[10.5px] font-medium text-[var(--ink-primary)]">
+                                {habit.name}
+                              </span>
+                              <span className="shrink-0 font-mono text-[9.5px] tabular-nums text-[var(--ink-muted)]">
+                                {stats.completionRate30d}%
+                              </span>
+                            </div>
+                            <div className="h-1 w-full bg-[var(--surface-subtle)]">
+                              <div
+                                className="h-full bg-[var(--accent-primary)]"
+                                style={{ width: `${stats.completionRate30d}%` }}
+                              />
+                            </div>
+                            <p className="font-mono text-[8.5px] text-[var(--ink-muted)]">
+                              7d {stats.completedLast7d}/{stats.scheduledLast7d} · streak {stats.currentStreak}
+                              {stats.streakUnit === 'weeks' ? 'w' : 'd'}
+                            </p>
+                          </div>
+                        );
+                      })}
+                  </div>
+                ),
+              },
+            ],
             groups: [
               {
                 id: 'habit-actions',
@@ -196,7 +234,7 @@ export const HabitsPage: React.FC = () => {
             ],
           }
         : null,
-    [data, filteredHabits.length, openNew, activeCount, archivedCount, filterTab, categories, categoryFilter],
+    [data, filteredHabits.length, openNew, activeCount, archivedCount, filterTab, categories, categoryFilter, today],
   );
   useRegisterContextualUtility(habitsUtilityConfig);
 
@@ -306,33 +344,6 @@ export const HabitsPage: React.FC = () => {
         }
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <SegmentedTabs
-          active={filterTab}
-          onChange={setFilterTab}
-          items={[
-            { id: 'active', label: `Active (${data.habits.filter((h) => !h.archived).length})` },
-            { id: 'archived', label: `Archived (${data.habits.filter((h) => h.archived).length})` },
-          ]}
-        />
-        <div className="flex items-center gap-1.5 overflow-x-auto">
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setCategoryFilter(cat)}
-              className={`px-2 py-1 font-mono text-[10px] uppercase tracking-[0.06em] chamfer-xs transition-colors whitespace-nowrap cursor-pointer min-h-[34px] sm:min-h-[25px] ${
-                categoryFilter === cat
-                  ? 'bg-[var(--accent-primary)] text-[var(--accent-ink)] font-semibold'
-                  : 'bg-[var(--surface-elevated)] text-[var(--ink-secondary)] border border-[var(--border-subtle)] hover:text-[var(--ink-primary)]'
-              }`}
-            >
-              {cat === 'all' ? 'All' : cat}
-            </button>
-          ))}
-        </div>
-      </div>
-
       {filteredHabits.length === 0 ? (
         <EmptyState
           compact
@@ -350,7 +361,7 @@ export const HabitsPage: React.FC = () => {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 items-start gap-2.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 items-start gap-2.5">
           {filteredHabits.map((habit) => {
             const stats = calculateHabitStats(habit, data.habitLogs, today);
             const pct = Math.min(100, Math.round((stats.todayValue / Math.max(0.01, habit.targetValue)) * 100));

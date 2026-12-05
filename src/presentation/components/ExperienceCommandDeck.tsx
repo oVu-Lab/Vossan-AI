@@ -108,7 +108,9 @@ function getSourceCategoryShort(sourceType: RewardSourceType): string {
   return XP_SOURCE_CATALOG[sourceType]?.displayName ?? sourceType;
 }
 
-export const ExperienceCommandDeck: React.FC = () => {
+export const ExperienceCommandDeck: React.FC<{ view?: 'overview' | 'activity' | 'all' }> = ({
+  view = 'all',
+}) => {
   const { data, levelInfo, xpSummary, closeActiveDay, ascensionTriggerId } = useApp();
   const navigate = useNavigate();
 
@@ -221,6 +223,7 @@ export const ExperienceCommandDeck: React.FC = () => {
       {/* ================================================================== */}
       {/* ZONE 1 & ZONE 2 TOP DECK (First Viewport Priority)                 */}
       {/* ================================================================== */}
+      {view !== 'activity' && (
       <div className="grid lg:grid-cols-12 gap-3 items-stretch">
         {/* ZONE 1: Current Standing */}
         <ChamferPanel
@@ -434,10 +437,12 @@ export const ExperienceCommandDeck: React.FC = () => {
           </div>
         </ChamferPanel>
       </div>
+      )}
 
       {/* ================================================================== */}
       {/* ZONE 3 (Recent Experience Activity) & ZONE 4 (Progression/Targets) */}
       {/* ================================================================== */}
+      {view !== 'overview' && (
       <div className="grid lg:grid-cols-12 gap-3 items-start">
         {/* ZONE 3: Recent Experience Activity */}
         <ChamferPanel
@@ -691,6 +696,7 @@ export const ExperienceCommandDeck: React.FC = () => {
           </div>
         </ChamferPanel>
       </div>
+      )}
 
       {/* ================================================================== */}
       {/* Interactive Reward Record Inspector Dialog                         */}

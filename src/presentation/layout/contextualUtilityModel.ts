@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 export type UtilityIconName =
   | 'plus'
   | 'sparkles'
@@ -79,11 +81,24 @@ export interface ContextualUtilitySummary {
   accent?: 'cyan' | 'amber' | 'emerald' | 'coral';
 }
 
+/**
+ * A relocated page component rendered inside the contextual utility layer.
+ * Pages use this to keep secondary widgets (history, supplementary stats,
+ * filters, settings sections) available without occupying the central plate.
+ */
+export interface ContextualUtilitySection {
+  id: string;
+  title?: string;
+  defaultOpen?: boolean;
+  content: ReactNode;
+}
+
 export interface ContextualUtilityConfig {
   id: string;
   title: string;
   subtitle?: string;
   summary?: ContextualUtilitySummary[];
+  sections?: ContextualUtilitySection[];
   groups: ContextualUtilityGroup[];
 }
 
@@ -99,18 +114,13 @@ export const LEFT_UTILITY_WIDE_MIN_PX = 1536;
 /**
  * Routes where a floating left-side contextual utility would either compete
  * with an existing in-page sidebar (/coach), break serenity (/breathing),
- * or add unnecessary chrome to self-contained / standalone routes.
+ * or add chrome to standalone/public routes. Every other app route renders
+ * its own page-specific utility content.
  */
 const SUPPRESSED_ROUTE_PREFIXES = [
   '/breathing',
   '/coach',
   '/style',
-  '/wellness',
-  '/social',
-  '/challenges',
-  '/achievements',
-  '/leaderboard',
-  '/community',
   '/welcome',
   '/onboarding',
   '/legal',
@@ -134,7 +144,10 @@ export function isRouteSuppressedForLeftUtility(pathname: string): boolean {
 
 export function countUtilityItems(config: ContextualUtilityConfig | null): number {
   if (!config) return 0;
-  return config.groups.reduce((sum, group) => sum + group.items.length, 0);
+  return (
+    config.groups.reduce((sum, group) => sum + group.items.length, 0) +
+    (config.sections?.length ?? 0)
+  );
 }
 
 export function hasRenderableUtilityContent(
@@ -183,6 +196,19 @@ export function computeLeftWingWidthPx(viewportWidth: number): number {
     return Math.max(0, Math.floor((viewportWidth - plateWidth) / 2));
   }
   return 0;
+}
+
+/**
+ * Width of the expanded utility surface. Wide desktops tuck it fully inside
+ * the animated left wing; narrower desktops keep a slightly narrower on-demand
+ * drawer so it covers as little of the central plate as possible.
+ */
+export function computeUtilityPanelWidthPx(viewportWidth: number): number {
+  const wing = computeLeftWingWidthPx(viewportWidth);
+  if (viewportWidth >= LEFT_UTILITY_WIDE_MIN_PX) {
+    return Math.max(168, Math.min(220, wing - 14));
+  }
+  return 176;
 }
 
 /**

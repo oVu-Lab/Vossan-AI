@@ -36,6 +36,7 @@ import {
 } from 'lucide-react';
 import { useContextualUtility } from '../context/ContextualUtilityContext';
 import {
+  computeUtilityPanelWidthPx,
   hasRenderableUtilityContent,
   LEFT_UTILITY_DESKTOP_MIN_PX,
   LEFT_UTILITY_WIDE_MIN_PX,
@@ -43,6 +44,7 @@ import {
   selectRailQuickItems,
   type ContextualUtilityConfig,
   type ContextualUtilityItem,
+  type ContextualUtilitySection,
   type UtilityIconName,
 } from './contextualUtilityModel';
 import { playInterfaceSound } from '../design-system/sound';
@@ -122,6 +124,37 @@ const SUMMARY_ACCENT_COLOR: Record<string, string> = {
   coral: 'var(--signal-coral)',
 };
 
+const UtilitySectionDisclosure: React.FC<{
+  section: ContextualUtilitySection;
+  compactTouch?: boolean;
+}> = ({ section, compactTouch = false }) => {
+  const [open, setOpen] = useState(section.defaultOpen ?? true);
+
+  return (
+    <section className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/45">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-expanded={open}
+        className={`flex w-full items-center justify-between gap-2 px-2 text-left font-mono text-[8.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)] cursor-pointer ${
+          compactTouch ? 'min-h-[36px] py-1.5' : 'min-h-[24px] py-1'
+        }`}
+      >
+        <span className="truncate">{section.title ?? 'Details'}</span>
+        <ChevronRight
+          className={`h-3 w-3 shrink-0 transition-transform ${open ? 'rotate-90' : ''}`}
+          aria-hidden="true"
+        />
+      </button>
+      {open && (
+        <div className={`border-t border-[var(--border-subtle)] px-2 ${compactTouch ? 'py-2' : 'py-1.5'}`}>
+          {section.content}
+        </div>
+      )}
+    </section>
+  );
+};
+
 interface UtilityPanelBodyProps {
   config: ContextualUtilityConfig;
   reducedMotion: boolean;
@@ -173,6 +206,18 @@ const UtilityPanelBody: React.FC<UtilityPanelBodyProps> = ({
                 {stat.value}
               </p>
             </div>
+          ))}
+        </div>
+      )}
+
+      {config.sections && config.sections.length > 0 && (
+        <div className="space-y-1.5">
+          {config.sections.map((section) => (
+            <UtilitySectionDisclosure
+              key={section.id}
+              section={section}
+              compactTouch={compactTouch}
+            />
           ))}
         </div>
       )}
@@ -362,8 +407,8 @@ export const ContextualLeftUtility: React.FC<ContextualLeftUtilityProps> = ({
               bottom: `calc(${dockHeight}px + 12px)`,
               width: showExpandedPanel
                 ? isOverlayMode
-                  ? '196px'
-                  : 'clamp(124px, calc((100vw - min(82vw, 1520px)) / 2 - 14px), 184px)'
+                  ? `${computeUtilityPanelWidthPx(viewportWidth)}px`
+                  : `${computeUtilityPanelWidthPx(viewportWidth)}px`
                 : '32px',
             }}
             className={`hidden lg:flex fixed left-1.5 2xl:left-2 flex-col justify-center pointer-events-none ${
@@ -580,7 +625,8 @@ export const ContextualUtilityHeaderTrigger: React.FC<ContextualUtilityHeaderTri
             animate={reducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
             exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
             transition={{ duration: reducedMotion ? 0.01 : 0.14 }}
-            className="fixed left-2 right-2 sm:left-auto sm:right-3 top-[34px] sm:w-[272px] z-40 hud-surface chamfer-sm p-3 shadow-[var(--shadow-elevated)] border border-[var(--accent-primary)]/45"
+            style={{ position: 'fixed', zIndex: 40, maxHeight: 'calc(100dvh - 46px)' }}
+            className="left-2 right-2 sm:left-auto sm:right-3 top-[34px] sm:w-[272px] flex flex-col hud-surface chamfer-sm p-3 shadow-[var(--shadow-elevated)] border border-[var(--accent-primary)]/45"
           >
             <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-[var(--border-subtle)]">
               <div className="min-w-0">
@@ -601,12 +647,14 @@ export const ContextualUtilityHeaderTrigger: React.FC<ContextualUtilityHeaderTri
               </button>
             </div>
 
-            <UtilityPanelBody
-              config={config}
-              reducedMotion={reducedMotion}
-              compactTouch
-              onItemInvoked={() => setMobileMenuOpen(false)}
-            />
+            <div className="min-h-0 flex-1">
+              <UtilityPanelBody
+                config={config}
+                reducedMotion={reducedMotion}
+                compactTouch
+                onItemInvoked={() => setMobileMenuOpen(false)}
+              />
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

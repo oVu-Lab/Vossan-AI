@@ -1,7 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-  AlertTriangle,
-  ArrowRight,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -40,7 +38,6 @@ import {
   PageHeader,
   ProgressRing,
   SectionHeader,
-  SegmentedTabs,
   Select,
   TextArea,
 } from '../design-system/primitives';
@@ -138,6 +135,111 @@ export const DailyPlannerPage: React.FC = () => {
             id: 'planner',
             title: 'Planner Tools',
             subtitle: selectedDate === todayKey ? 'Today' : formatShortDate(selectedDate),
+            sections: [
+              ...(data.tasks.some((t) => !t.completed && t.date < todayKey)
+                ? [
+                    {
+                      id: 'planner-overdue',
+                      title: `Overdue · ${data.tasks.filter((t) => !t.completed && t.date < todayKey).length}`,
+                      defaultOpen: true,
+                      content: (
+                        <div className="space-y-1.5">
+                          {data.tasks
+                            .filter((t) => !t.completed && t.date < todayKey)
+                            .slice(0, 5)
+                            .map((task) => (
+                              <div key={task.id} className="space-y-0.5">
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleTask(task)}
+                                    aria-label={`Complete overdue task ${task.title}`}
+                                    className="shrink-0 cursor-pointer text-[var(--ink-muted)] hover:text-[var(--signal-emerald)]"
+                                  >
+                                    <Circle className="h-3 w-3" />
+                                  </button>
+                                  <span className="min-w-0 truncate text-[10.5px] text-[var(--ink-primary)]">
+                                    {task.title}
+                                  </span>
+                                </div>
+                                <div className="flex items-center justify-between pl-4">
+                                  <span className="font-mono text-[8.5px] text-[var(--ink-muted)]">
+                                    {formatShortDate(task.date)} · {task.estimatedMinutes}m
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleMoveOverdueToToday(task)}
+                                    className="font-mono text-[8.5px] uppercase tracking-[0.06em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer"
+                                  >
+                                    Move today
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                        </div>
+                      ),
+                    },
+                  ]
+                : []),
+              {
+                id: 'planner-reflection',
+                title: 'Daily Reflection',
+                defaultOpen: false,
+                content: (
+                  <div className="space-y-1.5">
+                    <form onSubmit={handleSaveReflection} className="space-y-1">
+                      <Input
+                        aria-label="What stood out today?"
+                        placeholder="What stood out today?"
+                        value={reflContent}
+                        onChange={(e) => setReflContent(e.target.value)}
+                        className="!text-[10.5px]"
+                      />
+                      <Input
+                        aria-label="One win or gratitude"
+                        placeholder="One win / gratitude"
+                        value={reflWin}
+                        onChange={(e) => setReflWin(e.target.value)}
+                        className="!text-[10.5px]"
+                      />
+                      <div className="flex items-center gap-1">
+                        <Select
+                          aria-label="Energy level"
+                          value={String(reflEnergy)}
+                          onChange={(e) => setReflEnergy(Number(e.target.value) as 1 | 2 | 3 | 4 | 5)}
+                          options={[
+                            { value: '1', label: 'Energy 1/5' },
+                            { value: '2', label: 'Energy 2/5' },
+                            { value: '3', label: 'Energy 3/5' },
+                            { value: '4', label: 'Energy 4/5' },
+                            { value: '5', label: 'Energy 5/5' },
+                          ]}
+                        />
+                        <Button
+                          size="sm"
+                          type="submit"
+                          className="!min-h-[26px] !px-2 !text-[10px] shrink-0"
+                          disabled={!reflContent.trim() || savingReflection}
+                        >
+                          {savingReflection ? 'Saving...' : 'Save'}
+                        </Button>
+                      </div>
+                    </form>
+                    {data.reflections
+                      .filter((r) => r.date === selectedDate)
+                      .slice(0, 3)
+                      .map((reflection) => (
+                        <div key={reflection.id} className="border-t border-[var(--border-subtle)] pt-1">
+                          <p className="text-[10px] text-[var(--ink-primary)] line-clamp-2">{reflection.content}</p>
+                          <p className="font-mono text-[8.5px] text-[var(--ink-muted)]">
+                            Energy {reflection.energyLevel}/5
+                          </p>
+                        </div>
+                      ))}
+                  </div>
+                ),
+              },
+            ],
             groups: [
               {
                 id: 'planner-actions',
@@ -208,15 +310,22 @@ export const DailyPlannerPage: React.FC = () => {
             ],
           }
         : null,
-    [data, selectedDate, todayKey, openNewTask],
+    [
+      data,
+      selectedDate,
+      todayKey,
+      openNewTask,
+      toggleTask,
+      reflContent,
+      reflWin,
+      reflEnergy,
+      savingReflection,
+    ],
   );
   useRegisterContextualUtility(plannerUtilityConfig);
 
   if (!data) return null;
 
-  const overdueTasks = data.tasks
-    .filter((t) => !t.completed && t.date < todayKey)
-    .sort((a, b) => a.date.localeCompare(b.date));
   const dayTasks = data.tasks.filter((t) => t.date === selectedDate).sort((a, b) => a.order - b.order);
   const completedCount = dayTasks.filter((t) => t.completed).length;
   const pct = dayTasks.length === 0 ? 0 : Math.round((completedCount / dayTasks.length) * 100);
@@ -232,7 +341,7 @@ export const DailyPlannerPage: React.FC = () => {
     }
   };
 
-  const handleMoveOverdueToToday = async (task: Task) => {
+  async function handleMoveOverdueToToday(task: Task) {
     await saveTask({
       ...task,
       date: todayKey,
@@ -240,7 +349,7 @@ export const DailyPlannerPage: React.FC = () => {
     });
     setSelectedDate(todayKey);
     pushToast({ title: `Moved "${task.title}" to today`, tone: 'info' });
-  };
+  }
 
   const openEditTask = (task: Task) => {
     setEditingTask(task);
@@ -373,7 +482,7 @@ export const DailyPlannerPage: React.FC = () => {
     pushToast({ title: `Added ${toSave.length} reviewed tasks to ${selectedDate}`, tone: 'success' });
   };
 
-  const handleSaveReflection = async (e: React.FormEvent) => {
+  async function handleSaveReflection(e: React.FormEvent) {
     e.preventDefault();
     if (!reflContent.trim() || savingReflection) return;
     setSavingReflection(true);
@@ -399,9 +508,7 @@ export const DailyPlannerPage: React.FC = () => {
     } finally {
       setSavingReflection(false);
     }
-  };
-
-  const dayReflections = data.reflections.filter((r) => r.date === selectedDate);
+  }
 
   return (
     <div className="space-y-2.5">
@@ -538,57 +645,6 @@ export const DailyPlannerPage: React.FC = () => {
         <SegmentedGauge percent={pct} segments={20} height={4} label={`Daily planner completion ${pct}%`} />
       </ChamferPanel>
 
-      {/* Overdue Tasks Recovery Tray */}
-      {overdueTasks.length > 0 && (
-        <ChamferPanel
-          chamfer="sm"
-          accentTop
-          accentColor="var(--signal-coral)"
-          className="p-2.5 space-y-1.5"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <AlertTriangle className="w-3.5 h-3.5 text-[var(--signal-coral)] shrink-0" />
-              <h2 className="font-display text-xs font-semibold text-[var(--ink-primary)]">
-                Overdue ({overdueTasks.length})
-              </h2>
-            </div>
-            <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-              Complete or reschedule
-            </span>
-          </div>
-          <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
-            {overdueTasks.slice(0, 6).map((task) => (
-              <li
-                key={task.id}
-                className="flex items-center justify-between gap-2 px-2 py-1 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]"
-              >
-                <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                  <button
-                    type="button"
-                    onClick={() => toggleTask(task)}
-                    aria-label={`Complete overdue task ${task.title}`}
-                    className="shrink-0 text-[var(--ink-muted)] hover:text-[var(--signal-emerald)] cursor-pointer"
-                  >
-                    <Circle className="w-3.5 h-3.5" />
-                  </button>
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium text-[var(--ink-primary)] truncate">{task.title}</p>
-                    <p className="text-[9.5px] font-mono text-[var(--ink-muted)]">
-                      {formatShortDate(task.date)} · {task.estimatedMinutes}m
-                    </p>
-                  </div>
-                </div>
-                <Button size="sm" variant="ghost" onClick={() => handleMoveOverdueToToday(task)}>
-                  Today
-                  <ArrowRight className="w-3 h-3" />
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </ChamferPanel>
-      )}
-
       {/* Morning / Afternoon / Evening Columns */}
       <div className="grid lg:grid-cols-3 gap-2.5 items-stretch">
         {BLOCKS.map((blk) => {
@@ -694,78 +750,6 @@ export const DailyPlannerPage: React.FC = () => {
           );
         })}
       </div>
-
-      {/* Compact Horizontal Daily Reflection Strip */}
-      <ChamferPanel chamfer="md" className="p-3">
-        <div className="grid lg:grid-cols-12 gap-3 items-start">
-          <form onSubmit={handleSaveReflection} className="lg:col-span-8 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] font-semibold">
-                Daily Reflection
-              </p>
-              <Button size="sm" type="submit" disabled={!reflContent.trim() || savingReflection}>
-                {savingReflection
-                  ? 'Saving...'
-                  : dayReflections.length > 0
-                    ? 'Add Reflection'
-                    : 'Save Reflection (+15 pending XP)'}
-              </Button>
-            </div>
-            <div className="grid sm:grid-cols-12 gap-2">
-              <div className="sm:col-span-6">
-                <Input
-                  aria-label="What stood out today?"
-                  placeholder="What stood out today or deserves focus tomorrow?"
-                  value={reflContent}
-                  onChange={(e) => setReflContent(e.target.value)}
-                />
-              </div>
-              <div className="sm:col-span-3">
-                <Input
-                  aria-label="One win or gratitude"
-                  placeholder="One win / gratitude"
-                  value={reflWin}
-                  onChange={(e) => setReflWin(e.target.value)}
-                />
-              </div>
-              <div className="sm:col-span-3">
-                <Select
-                  aria-label="Energy level"
-                  value={String(reflEnergy)}
-                  onChange={(e) => setReflEnergy(Number(e.target.value) as 1 | 2 | 3 | 4 | 5)}
-                  options={[
-                    { value: '1', label: 'Energy 1/5' },
-                    { value: '2', label: 'Energy 2/5' },
-                    { value: '3', label: 'Energy 3/5' },
-                    { value: '4', label: 'Energy 4/5' },
-                    { value: '5', label: 'Energy 5/5' },
-                  ]}
-                />
-              </div>
-            </div>
-          </form>
-
-          <div className="lg:col-span-4 lg:border-l lg:border-[var(--border-subtle)] lg:pl-3 space-y-1.5">
-            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-              Logged ({formatShortDate(selectedDate)})
-            </p>
-            {dayReflections.length === 0 ? (
-              <p className="text-xs text-[var(--ink-muted)]">No reflection logged for this date yet.</p>
-            ) : (
-              <div className="space-y-1 max-h-[84px] overflow-y-auto overscroll-contain">
-                {dayReflections.map((r) => (
-                  <div key={r.id} className="px-2 py-1.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]">
-                    <p className="text-xs text-[var(--ink-primary)] line-clamp-2">{r.content}</p>
-                    <p className="text-[10px] font-mono text-[var(--ink-muted)] mt-0.5">
-                      Energy {r.energyLevel}/5{r.gratitudeOrWin ? ` · Win: ${r.gratitudeOrWin}` : ''}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      </ChamferPanel>
 
       {/* Task Add/Edit Dialog */}
       <Dialog
@@ -963,6 +947,59 @@ export const CalendarPage: React.FC = () => {
             id: 'calendar',
             title: 'Schedule',
             subtitle: `${view.toUpperCase()} view`,
+            sections: (() => {
+              const dayTasks = data.tasks.filter((t) => t.date === anchorDate);
+              const dayEvents = data.calendarEvents.filter((e) => e.date === anchorDate);
+              const habitsScheduled = data.habits.filter(
+                (h) => !h.archived && isHabitScheduledOnDate(h, anchorDate),
+              ).length;
+              const habitsDone = data.habitLogs.filter(
+                (l) => l.date === anchorDate && l.completed,
+              ).length;
+              return [
+                {
+                  id: 'cal-day-snapshot',
+                  title: 'Day Snapshot',
+                  defaultOpen: true,
+                  content: (
+                    <div className="space-y-1">
+                      <p className="font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+                        {formatShortDate(anchorDate)}
+                      </p>
+                      <div className="grid grid-cols-3 gap-1">
+                        {[
+                          ['Events', String(dayEvents.length)],
+                          ['Tasks', `${dayTasks.filter((t) => t.completed).length}/${dayTasks.length}`],
+                          ['Habits', `${habitsDone}/${habitsScheduled}`],
+                        ].map(([label, value]) => (
+                          <div
+                            key={label}
+                            className="border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-1.5 py-1"
+                          >
+                            <p className="font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+                              {label}
+                            </p>
+                            <p className="font-mono text-[11px] font-semibold tabular-nums text-[var(--ink-primary)]">
+                              {value}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                      {dayEvents.slice(0, 3).map((event) => (
+                        <div key={event.id} className="flex items-start justify-between gap-2 pt-0.5">
+                          <span className="min-w-0 truncate text-[10px] text-[var(--ink-primary)]">
+                            {event.title}
+                          </span>
+                          <span className="shrink-0 font-mono text-[8.5px] text-[var(--ink-muted)]">
+                            {event.startTime}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ),
+                },
+              ];
+            })(),
             groups: [
               {
                 id: 'cal-actions',
@@ -1128,15 +1165,6 @@ export const CalendarPage: React.FC = () => {
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
-            <SegmentedTabs
-              active={view}
-              onChange={setView}
-              items={[
-                { id: 'day', label: 'Day' },
-                { id: 'week', label: 'Week' },
-                { id: 'month', label: 'Month' },
-              ]}
-            />
             <Button size="sm" onClick={() => { setEvDate(anchorDate); setEventModalOpen(true); }}>
               <Plus className="w-3.5 h-3.5" />
               Event
@@ -1176,7 +1204,7 @@ export const CalendarPage: React.FC = () => {
                     setAnchorDate(cell.dateKey);
                     setView('day');
                   }}
-                  className={`min-w-0 min-h-[54px] sm:min-h-[64px] xl:min-h-[78px] p-1 sm:p-1.5 text-left flex flex-col justify-between transition-colors hover:bg-[var(--surface-subtle)] cursor-pointer overflow-hidden ${
+                  className={`min-w-0 min-h-[52px] sm:min-h-[60px] xl:min-h-[68px] p-1 sm:p-1.5 text-left flex flex-col justify-between transition-colors hover:bg-[var(--surface-subtle)] cursor-pointer overflow-hidden ${
                     !cell.inMonth ? 'opacity-40' : ''
                   } ${isToday ? 'bg-[var(--accent-soft)]/50' : ''}`}
                 >

@@ -1359,6 +1359,25 @@ export const AISetupPage: React.FC = () => {
       id: 'ai-setup',
       title: 'Workspace',
       subtitle: 'AI Provider',
+      sections: [
+        {
+          id: 'ai-setup-privacy',
+          title: 'Privacy & Credentials',
+          defaultOpen: true,
+          content: (
+            <div className="space-y-1.5 text-[10px] leading-snug text-[var(--ink-secondary)]">
+              <p>
+                Free local-first API keys are stored in this browser and sent directly to your chosen provider — never
+                uploaded to Vossan AI servers or included in JSON exports.
+              </p>
+              <p className="text-[var(--ink-muted)]">
+                Browser storage is accessible to this browser environment and is not a hardware enclave or server-side
+                vault. Routing and quota balancing are automatic for Gemini.
+              </p>
+            </div>
+          ),
+        },
+      ],
       groups: [
         {
           id: 'ai-setup-workspace',
@@ -1378,15 +1397,15 @@ export const AISetupPage: React.FC = () => {
   useRegisterContextualUtility(aiSetupUtilityConfig);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       <PageHeader
         kicker="AI Configuration"
         title="AI Setup"
         subtitle="Connect Google Gemini or a custom HTTPS provider directly from your browser."
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-        <ChamferPanel chamfer="lg" accentTop className="lg:col-span-8 p-3.5 sm:p-4 space-y-3">
+      <div className="grid gap-3 items-start">
+        <ChamferPanel chamfer="lg" accentTop className="p-2.5 sm:p-3 space-y-2.5">
           <SectionHeader
             title="AI Provider"
             subtitle="Choose Google Gemini (recommended) or an OpenAI-compatible HTTPS endpoint."
@@ -1394,23 +1413,6 @@ export const AISetupPage: React.FC = () => {
           <AIProviderConnectPanel mode="settings" />
         </ChamferPanel>
 
-        <ChamferPanel chamfer="md" className="lg:col-span-4 p-3.5 space-y-2.5">
-          <div className="flex items-center gap-2 text-[var(--accent-primary)]">
-            <ShieldCheck className="w-4 h-4 shrink-0" />
-            <h2 className="font-display text-xs font-semibold uppercase tracking-[0.06em] text-[var(--ink-primary)]">
-              Privacy &amp; Credential Handling
-            </h2>
-          </div>
-          <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-            Free local-first API keys are stored locally in this browser on your device and sent directly to your chosen
-            provider — never uploaded to Vossan AI servers or included in JSON data exports. Browser-local storage is
-            accessible to this browser environment and is not equivalent to a hardware enclave or server-side secret vault.
-          </p>
-          <div className="flex items-start gap-2 text-[11px] text-[var(--ink-muted)] pt-2 border-t border-[var(--border-subtle)] leading-snug">
-            <Cpu className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--accent-primary)]" />
-            <span>Model selection, quota balancing, and fallback routing are managed automatically for Google Gemini.</span>
-          </div>
-        </ChamferPanel>
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, MessageSquare, Mic, MicOff, Send, Sparkles, Trash2 } from 'lucide-react';
 import { PROMPT_TEMPLATES, SOCIAL_SCENARIOS } from '../../domain/aiContracts';
 import { formatUserFacingAIError } from '../../domain/aiErrorPresentation';
@@ -6,8 +6,9 @@ import { getBrowserPermissionExplainer } from '../../domain/permissions';
 import { AISocialFeedbackSchema } from '../../domain/schemas';
 import type { SocialSession } from '../../domain/types';
 import { useApp } from '../context/AppContext';
+import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
 import { PermissionExplainerDialog, queryNativePermissionState } from '../components/JustInTimeConsent';
-import { Button, ConfirmDialog, ErrorState, InlineMarkdown, MarkdownView, PageHeader, SectionHeader, TextArea } from '../design-system/primitives';
+import { Button, ConfirmDialog, ErrorState, InlineMarkdown, MarkdownView, PageHeader, TextArea } from '../design-system/primitives';
 import { ChamferPanel } from '../design-system/hud';
 
 interface SpeechRecognitionLike {
@@ -53,6 +54,93 @@ export const SocialPracticePage: React.FC = () => {
       recognitionRef.current = null;
     };
   }, []);
+
+  const socialUtilityConfig = useMemo(() => {
+    if (!data) return null;
+    const meta =
+      SOCIAL_SCENARIOS.find((s) => s.id === (activeSession?.scenarioId ?? selectedScenarioId)) ??
+      SOCIAL_SCENARIOS[0];
+    return {
+      id: 'social-practice',
+      title: 'Practice Console',
+      subtitle: `${data.socialSessions.length} saved sessions`,
+      sections: [
+        {
+          id: 'social-brief',
+          title: 'Scenario Brief',
+          defaultOpen: true,
+          content: (
+            <div className="space-y-1.5">
+              <div>
+                <p className="font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+                  {meta.category} · Partner role
+                </p>
+                <p className="text-[10px] leading-snug text-[var(--ink-primary)]">{meta.partnerRole}</p>
+              </div>
+              <div className="border-t border-[var(--border-subtle)] pt-1">
+                <p className="font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+                  Coaching cue
+                </p>
+                <p className="text-[10px] leading-snug text-[var(--ink-secondary)]">{meta.tips}</p>
+              </div>
+            </div>
+          ),
+        },
+        {
+          id: 'social-history',
+          title: `Practice History · ${data.socialSessions.length}`,
+          defaultOpen: true,
+          content: (
+            <div className="space-y-1">
+              {data.socialSessions.length === 0 ? (
+                <p className="text-[10px] text-[var(--ink-muted)]">Completed sessions appear here.</p>
+              ) : (
+                data.socialSessions.slice(0, 6).map((session) => (
+                  <div key={session.id} className="flex items-start justify-between gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveSession(session);
+                        setReflectionInput(session.userReflection);
+                      }}
+                      className="min-w-0 flex-1 text-left cursor-pointer"
+                    >
+                      <p className="truncate text-[10px] font-medium text-[var(--ink-primary)]">
+                        {session.scenarioTitle}
+                      </p>
+                      <p className="font-mono text-[8px] text-[var(--ink-muted)]">
+                        {session.createdAt.slice(0, 10)} · {session.messages.length} turns
+                        {session.feedback ? ' · Feedback' : ''}
+                      </p>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteSession(session)}
+                      aria-label={`Delete session ${session.scenarioTitle}`}
+                      className="shrink-0 p-0.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          ),
+        },
+      ],
+      groups: [
+        {
+          id: 'social-related',
+          title: 'Related',
+          items: [
+            { id: 'social-coach', kind: 'link' as const, label: 'AI Coach', icon: 'sparkles' as const, to: '/coach' },
+            { id: 'social-planner', kind: 'link' as const, label: 'Daily Planner', icon: 'checkSquare' as const, to: '/planner' },
+          ],
+        },
+      ],
+    };
+  }, [data, activeSession, selectedScenarioId]);
+  useRegisterContextualUtility(socialUtilityConfig);
 
   if (!data) return null;
 
@@ -303,8 +391,8 @@ export const SocialPracticePage: React.FC = () => {
       </section>
 
       {/* Compact 2-Column Workspace: Active Roleplay Stage (8 cols) + Scenario Brief & History (4 cols) */}
-      <div className="grid lg:grid-cols-12 gap-3 items-start">
-        <section className="lg:col-span-8">
+      <div className="grid gap-3 items-start">
+        <section>
           <ChamferPanel chamfer="md" brackets accentTop className="p-3 sm:p-3.5 space-y-2.5">
             {!activeSession ? (
               <div className="py-5 text-center space-y-2.5">
@@ -445,57 +533,6 @@ export const SocialPracticePage: React.FC = () => {
           </ChamferPanel>
         </section>
 
-        <aside className="lg:col-span-4 space-y-2.5">
-          <ChamferPanel chamfer="md" className="p-3 space-y-2">
-            <SectionHeader title="Scenario Brief" subtitle={activeScenarioMeta.category} />
-            <div className="space-y-1.5 text-xs">
-              <div className="p-2 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]">
-                <p className="font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">Partner Role</p>
-                <p className="text-[var(--ink-primary)] mt-0.5 leading-snug">{activeScenarioMeta.partnerRole}</p>
-              </div>
-              <div className="p-2 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]">
-                <p className="font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">Coaching Cue</p>
-                <p className="text-[var(--ink-secondary)] mt-0.5 leading-snug">{activeScenarioMeta.tips}</p>
-              </div>
-            </div>
-          </ChamferPanel>
-
-          <ChamferPanel chamfer="md" className="p-3 space-y-2">
-            <SectionHeader title="Practice History" subtitle={`${data.socialSessions.length} saved`} />
-            {data.socialSessions.length === 0 ? (
-              <p className="text-xs text-[var(--ink-muted)]">Completed practice sessions appear here.</p>
-            ) : (
-              <ul className="divide-y divide-[var(--border-subtle)] max-h-[210px] overflow-y-auto overscroll-contain pr-1">
-                {data.socialSessions.map((sess) => (
-                  <li key={sess.id} className="py-1.5 flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveSession(sess);
-                        setReflectionInput(sess.userReflection);
-                      }}
-                      className="text-left flex-1 min-w-0 cursor-pointer"
-                    >
-                      <p className="text-xs font-medium text-[var(--ink-primary)] truncate">{sess.scenarioTitle}</p>
-                      <p className="text-[10px] text-[var(--ink-muted)] font-mono">
-                        {sess.createdAt.slice(0, 10)} · {sess.messages.length} turns
-                        {sess.feedback ? ' · Feedback' : ''}
-                      </p>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteSession(sess)}
-                      aria-label={`Delete session ${sess.scenarioTitle}`}
-                      className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer shrink-0"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </ChamferPanel>
-        </aside>
       </div>
 
       <PermissionExplainerDialog

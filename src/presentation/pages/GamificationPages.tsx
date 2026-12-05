@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Award, CheckCircle2, Flame, Lock, Plus, Trash2, Trophy } from 'lucide-react';
 import { toDateKey } from '../../domain/dates';
 import {
@@ -9,6 +9,7 @@ import {
 import { ChallengeCreateSchema } from '../../domain/schemas';
 import type { AccentPalette, Challenge, ChallengeScope } from '../../domain/types';
 import { useApp } from '../context/AppContext';
+import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
 import { AdSenseSlot } from '../components/AdSenseSlot';
 import { ExperienceCommandDeck } from '../components/ExperienceCommandDeck';
 import {
@@ -255,11 +256,62 @@ export const AchievementsPage: React.FC = () => {
   const {
     data,
     levelInfo,
+    xpSummary,
     setAccent,
     updateProfile,
     pushToast,
   } = useApp();
   const [catFilter, setCatFilter] = useState('all');
+  const [view, setView] = useState<'overview' | 'activity' | 'gallery' | 'themes'>('overview');
+
+  const achievementsUtilityConfig = useMemo(
+    () =>
+      data
+        ? {
+            id: 'achievements',
+            title: 'Progression',
+            subtitle: `LV ${levelInfo.level} · ${levelInfo.title}`,
+            summary: [
+              { label: 'Permanent XP', value: String(xpSummary.committedXp), accent: 'cyan' as const },
+              {
+                label: 'Unlocked',
+                value: `${data.userAchievements.length}/${ACHIEVEMENT_CATALOG.length}`,
+                accent: 'amber' as const,
+              },
+            ],
+            groups: [
+              {
+                id: 'achievement-views',
+                title: 'Sections',
+                items: (
+                  [
+                    ['overview', 'Standing'],
+                    ['activity', 'XP Ledger'],
+                    ['gallery', 'Gallery'],
+                    ['themes', 'Palettes'],
+                  ] as const
+                ).map(([id, label]) => ({
+                  id: `ach-view-${id}`,
+                  kind: 'action' as const,
+                  label,
+                  active: view === id,
+                  icon:
+                    id === 'overview'
+                      ? ('compass' as const)
+                      : id === 'activity'
+                        ? ('barChart' as const)
+                        : id === 'gallery'
+                          ? ('archive' as const)
+                          : ('palette' as const),
+                  onSelect: () => setView(id),
+                })),
+              },
+            ],
+          }
+        : null,
+    [data, levelInfo, xpSummary, view],
+  );
+  useRegisterContextualUtility(achievementsUtilityConfig);
 
   if (!data) return null;
 
@@ -283,10 +335,24 @@ export const AchievementsPage: React.FC = () => {
         subtitle="Permanent standing, pending XP, auditable activity ledger, and milestones."
       />
 
+      <SegmentedTabs<'overview' | 'activity' | 'gallery' | 'themes'>
+        ariaLabel="Progression section"
+        active={view}
+        onChange={setView}
+        items={[
+          { id: 'overview', label: 'Standing' },
+          { id: 'activity', label: 'XP Ledger' },
+          { id: 'gallery', label: 'Gallery' },
+          { id: 'themes', label: 'Palettes' },
+        ]}
+      />
+
       {/* 4-Zone Experience Command Deck */}
-      <ExperienceCommandDeck />
+      {view === 'overview' && <ExperienceCommandDeck view="overview" />}
+      {view === 'activity' && <ExperienceCommandDeck view="activity" />}
 
       {/* Unlockable Signal Palettes */}
+      {view === 'themes' && (
       <ChamferPanel chamfer="md" className="p-3 space-y-2">
         <SectionHeader title="Unlockable Signal Palettes" subtitle="Cosmetic themes unlocked through real consistency" />
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
@@ -327,8 +393,10 @@ export const AchievementsPage: React.FC = () => {
           })}
         </div>
       </ChamferPanel>
+      )}
 
       {/* Achievement Gallery */}
+      {view === 'gallery' && (
       <section className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <SectionHeader
@@ -406,6 +474,7 @@ export const AchievementsPage: React.FC = () => {
           })}
         </div>
       </section>
+      )}
     </div>
   );
 };

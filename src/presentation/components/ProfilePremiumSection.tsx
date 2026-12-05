@@ -341,19 +341,19 @@ export const ProfilePremiumSection: React.FC = () => {
           )}
         </div>
 
-        {/* Premium purchase declaration */}
-        <div className="space-y-2" data-testid="premium-purchase-declaration">
-          <label className="flex items-start gap-2 text-xs text-[var(--ink-secondary)] leading-relaxed">
-            <input
-              type="checkbox"
-              checked={premiumAgeConfirmed}
-              onChange={(event) => setPremiumAgeConfirmed(event.target.checked)}
-              className="mt-0.5 accent-[var(--accent-primary)]"
-            />
-            <span>{PREMIUM_PURCHASE_CHECKBOX_TEXT}</span>
-          </label>
-          <p className="text-xs text-[var(--ink-muted)] leading-relaxed">{PREMIUM_PURCHASE_NOTICE}</p>
-        </div>
+        {/* Premium purchase declaration (long-form notice lives in the contextual utility overlay) */}
+        <label
+          className="flex items-center gap-2 text-[11px] text-[var(--ink-secondary)] leading-snug"
+          data-testid="premium-purchase-declaration"
+        >
+          <input
+            type="checkbox"
+            checked={premiumAgeConfirmed}
+            onChange={(event) => setPremiumAgeConfirmed(event.target.checked)}
+            className="accent-[var(--accent-primary)]"
+          />
+          <span>I confirm I have reached the age of majority in my jurisdiction.</span>
+        </label>
 
         {/* Advertising consent control only renders when ad adapter is explicitly enabled */}
         {services.ads.enabled && localState.premiumModeEnabled && !isPaidPremium && (

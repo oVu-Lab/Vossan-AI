@@ -4,6 +4,7 @@ import type { ContextualUtilityConfig } from '../layout/contextualUtilityModel';
 interface ContextualUtilityContextValue {
   config: ContextualUtilityConfig | null;
   register: (ownerId: string, config: ContextualUtilityConfig | null) => void;
+  update: (ownerId: string, config: ContextualUtilityConfig | null) => void;
   unregister: (ownerId: string) => void;
   mobileMenuOpen: boolean;
   setMobileMenuOpen: React.Dispatch<React.SetStateAction<boolean>>;
@@ -21,23 +22,30 @@ export const ContextualUtilityProvider: React.FC<{ children: React.ReactNode }> 
     setConfig(nextConfig);
   }, []);
 
+  const update = useCallback((ownerId: string, nextConfig: ContextualUtilityConfig | null) => {
+    if (ownerIdRef.current !== ownerId) return;
+    setConfig(nextConfig);
+  }, []);
+
   const unregister = useCallback((ownerId: string) => {
     if (ownerIdRef.current === ownerId) {
       ownerIdRef.current = null;
       setConfig(null);
-      setMobileMenuOpen(false);
     }
   }, []);
+
+  const closeMenu = useCallback(() => setMobileMenuOpen(false), []);
 
   const value = useMemo(
     () => ({
       config,
       register,
+      update,
       unregister,
       mobileMenuOpen,
       setMobileMenuOpen,
     }),
-    [config, register, unregister, mobileMenuOpen],
+    [config, register, update, unregister, mobileMenuOpen],
   );
 
   return (
@@ -66,14 +74,21 @@ export function useRegisterContextualUtility(
   const ctx = useContext(ContextualUtilityContext);
   const ownerIdRef = useRef<string>(`util-${Math.random().toString(36).slice(2, 9)}`);
 
-  useEffect(() => {
-    if (!ctx) return;
-    ctx.register(ownerIdRef.current, config);
-  }, [ctx, config]);
+  const configRef = useRef<ContextualUtilityConfig | null>(config);
+  configRef.current = config;
 
+  // Register on mount and keep the latest config in the context. The effect
+  // only depends on the stable context object, so config identity changes do
+  // not re-run the register/unregister cycle (which previously reset the
+  // mobile utility menu's open state on every re-render).
   useEffect(() => {
     if (!ctx) return;
     const id = ownerIdRef.current;
+    ctx.register(id, configRef.current);
+
+    const sync = () => ctx.update(id, configRef.current);
+    sync();
+
     return () => {
       ctx.unregister(id);
     };

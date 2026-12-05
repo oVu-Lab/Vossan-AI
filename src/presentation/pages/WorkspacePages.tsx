@@ -11,7 +11,6 @@ import {
   Lock,
   Mail,
   Moon,
-  Palette,
   RefreshCw,
   Shield,
   Sliders,
@@ -98,6 +97,47 @@ export const ProfilePage: React.FC = () => {
             id: 'profile',
             title: 'Workspace',
             subtitle: 'Identity & Sync',
+            sections: [
+              {
+                id: 'profile-badges',
+                title: 'Equipped Badge',
+                defaultOpen: true,
+                content: (() => {
+                  const unlocked = ACHIEVEMENT_CATALOG.filter((a) =>
+                    data.userAchievements.some((u) => u.id === a.id),
+                  );
+                  return unlocked.length === 0 ? (
+                    <p className="text-[10px] leading-snug text-[var(--ink-muted)]">
+                      Complete habits or focus sessions to unlock equippable badges.
+                    </p>
+                  ) : (
+                    <div className="space-y-1">
+                      {unlocked.slice(0, 8).map((ach) => {
+                        const selected = data.profile.equippedBadgeId === ach.id;
+                        return (
+                          <button
+                            key={ach.id}
+                            type="button"
+                            onClick={() => {
+                              playInterfaceSound('toggle');
+                              void updateProfile({ equippedBadgeId: selected ? null : ach.id });
+                            }}
+                            className={`flex w-full items-center justify-between gap-1.5 px-1.5 py-1 text-left text-[10px] chamfer-xs border transition-colors cursor-pointer ${
+                              selected
+                                ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--ink-primary)]'
+                                : 'border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]'
+                            }`}
+                          >
+                            <span className="truncate">{ach.title}</span>
+                            {selected && <Check className="h-3 w-3 shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })(),
+              },
+            ],
             groups: [
               {
                 id: 'profile-workspace',
@@ -113,7 +153,7 @@ export const ProfilePage: React.FC = () => {
             ],
           }
         : null,
-    [data],
+    [data, updateProfile],
   );
   useRegisterContextualUtility(profileUtilityConfig);
 
@@ -210,39 +250,6 @@ export const ProfilePage: React.FC = () => {
             </p>
           </div>
 
-          <div className="pt-2.5 border-t border-[var(--border-subtle)]">
-            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] mb-1.5">
-              Equipped Badge
-            </p>
-            {unlockedAchievements.length === 0 ? (
-              <p className="text-[11px] text-[var(--ink-muted)]">
-                Complete habits or focus sessions to unlock equippable badges.
-              </p>
-            ) : (
-              <div className="flex flex-wrap gap-1.5">
-                {unlockedAchievements.map((ach) => {
-                  const selected = data.profile.equippedBadgeId === ach.id;
-                  return (
-                    <button
-                      key={ach.id}
-                      type="button"
-                      onClick={() => {
-                        playInterfaceSound('toggle');
-                        updateProfile({ equippedBadgeId: selected ? null : ach.id });
-                      }}
-                      className={`px-2 py-1 chamfer-xs text-[11px] font-medium border transition-colors cursor-pointer ${
-                        selected
-                          ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
-                          : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]'
-                      }`}
-                    >
-                      {ach.title}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
         </ChamferPanel>
 
         {/* Editable Profile Form */}
@@ -333,6 +340,9 @@ export const SettingsPage: React.FC = () => {
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
   );
   const [notifExplainerOpen, setNotifExplainerOpen] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<'appearance' | 'reminders' | 'consent'>(
+    'appearance',
+  );
 
   const settingsUtilityConfig = useMemo(
     () =>
@@ -340,18 +350,76 @@ export const SettingsPage: React.FC = () => {
         ? {
             id: 'settings',
             title: 'Settings',
-            subtitle: 'Jump to section',
+            subtitle: 'Workspace preferences',
+            sections: [
+              {
+                id: 'settings-palettes',
+                title: 'Signal Palettes',
+                defaultOpen: true,
+                content: (
+                  <div className="grid grid-cols-4 gap-1">
+                    {PALETTE_SWATCHES.map((swatch) => {
+                      const unlocked = getUnlockedPalettes(data.userAchievements, levelInfo.level).includes(
+                        swatch.id,
+                      );
+                      const active = data.preferences.accent === swatch.id;
+                      return (
+                        <button
+                          key={swatch.id}
+                          type="button"
+                          disabled={!unlocked}
+                          onClick={() => {
+                            playInterfaceSound('toggle');
+                            setAccent(swatch.id);
+                          }}
+                          aria-label={`${swatch.label}${unlocked ? '' : ' (locked)'}`}
+                          title={`${swatch.label}${unlocked ? '' : ` · ${swatch.unlockHint}`}`}
+                          className={`flex h-7 items-center justify-center border chamfer-xs transition-colors ${
+                            active
+                              ? 'border-[var(--accent-primary)] ring-1 ring-[var(--accent-primary)]'
+                              : 'border-[var(--border-subtle)]'
+                          } ${unlocked ? 'cursor-pointer' : 'opacity-45 cursor-not-allowed'}`}
+                        >
+                          <span
+                            className="h-4 w-4 chamfer-xs border border-white/15"
+                            style={{ backgroundColor: swatch.color }}
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+                ),
+              },
+            ],
             groups: [
               {
                 id: 'settings-sections',
                 title: 'Sections',
                 items: [
-                  { id: 'sec-appearance', kind: 'anchor' as const, label: 'Appearance', icon: 'palette' as const, targetId: 'settings-appearance' },
-                  { id: 'sec-ai', kind: 'anchor' as const, label: 'AI Voice', icon: 'sliders' as const, targetId: 'settings-ai' },
-                  { id: 'sec-tz', kind: 'anchor' as const, label: 'Timezone', icon: 'globe' as const, targetId: 'settings-timezone' },
-                  { id: 'sec-reminders', kind: 'anchor' as const, label: 'Reminders', icon: 'bell' as const, targetId: 'settings-reminders' },
-                  { id: 'sec-updates', kind: 'anchor' as const, label: 'App Updates', icon: 'smartphone' as const, targetId: 'settings-updates' },
-                  { id: 'sec-consent', kind: 'anchor' as const, label: 'Consent', icon: 'shield' as const, targetId: 'privacy-consent' },
+                  {
+                    id: 'sec-appearance',
+                    kind: 'action' as const,
+                    label: 'Appearance',
+                    icon: 'palette' as const,
+                    active: settingsSection === 'appearance',
+                    onSelect: () => setSettingsSection('appearance'),
+                  },
+                  {
+                    id: 'sec-reminders',
+                    kind: 'action' as const,
+                    label: 'Reminders & App',
+                    icon: 'bell' as const,
+                    active: settingsSection === 'reminders',
+                    onSelect: () => setSettingsSection('reminders'),
+                  },
+                  {
+                    id: 'sec-consent',
+                    kind: 'action' as const,
+                    label: 'Consent & Legal',
+                    icon: 'shield' as const,
+                    active: settingsSection === 'consent',
+                    onSelect: () => setSettingsSection('consent'),
+                  },
                 ],
               },
               {
@@ -366,13 +434,12 @@ export const SettingsPage: React.FC = () => {
             ],
           }
         : null,
-    [data],
+    [data, levelInfo.level, settingsSection, setAccent],
   );
   useRegisterContextualUtility(settingsUtilityConfig);
 
   if (!data) return <SkeletonBlock className="h-64" />;
 
-  const unlockedPalettes = getUnlockedPalettes(data.userAchievements, levelInfo.level);
   const notif = data.preferences.notifications;
   const detectedTz = getDefaultTimezone();
   const currentTz = data.preferences.timeZone || detectedTz;
@@ -457,10 +524,23 @@ export const SettingsPage: React.FC = () => {
         subtitle="Appearance, audio feedback, timezone, reminders, and consent controls."
       />
 
+      <SegmentedTabs<'appearance' | 'reminders' | 'consent'>
+        ariaLabel="Settings section"
+        active={settingsSection}
+        onChange={setSettingsSection}
+        items={[
+          { id: 'appearance', label: 'Appearance & AI' },
+          { id: 'reminders', label: 'Reminders & App' },
+          { id: 'consent', label: 'Consent & Legal' },
+        ]}
+      />
+
       {/* Compact 2-Column Bento Settings Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
         {/* Left Column: Appearance, Audio, Palettes & AI Voice */}
         <div className="space-y-3">
+          {settingsSection === 'appearance' && (
+            <>
           <ChamferPanel id="settings-appearance" chamfer="md" accentTop className="p-3.5 space-y-3 scroll-mt-2">
             <SectionHeader title="Appearance & Audio" subtitle="Themes, sound cues, and signal palettes" />
 
@@ -503,52 +583,6 @@ export const SettingsPage: React.FC = () => {
               </Button>
             </div>
 
-            <div className="pt-2.5 border-t border-[var(--border-subtle)] space-y-2">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-medium text-[var(--ink-primary)]">Signal Accent Palette</p>
-                <Palette className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                {PALETTE_SWATCHES.map((swatch) => {
-                  const isUnlocked = unlockedPalettes.includes(swatch.id);
-                  const isActive = data.preferences.accent === swatch.id;
-                  return (
-                    <button
-                      key={swatch.id}
-                      type="button"
-                      disabled={!isUnlocked}
-                      onClick={() => {
-                        playInterfaceSound('toggle');
-                        setAccent(swatch.id);
-                      }}
-                      className={`text-left p-2 chamfer-xs border transition-all ${
-                        isActive
-                          ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
-                          : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)]'
-                      } ${isUnlocked ? 'cursor-pointer hover:border-[var(--border-strong)]' : 'opacity-60 cursor-not-allowed'}`}
-                    >
-                      <div className="flex items-center justify-between gap-1.5">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span
-                            className="w-3.5 h-3.5 chamfer-xs border border-black/15 dark:border-white/20 shrink-0"
-                            style={{ backgroundColor: swatch.color }}
-                          />
-                          <p className="font-display text-xs font-semibold text-[var(--ink-primary)] truncate">
-                            {swatch.label}
-                          </p>
-                        </div>
-                        {isActive ? (
-                          <Check className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
-                        ) : !isUnlocked ? (
-                          <Lock className="w-3 h-3 text-[var(--ink-muted)] shrink-0" />
-                        ) : null}
-                      </div>
-                      <p className="text-[10px] text-[var(--ink-muted)] mt-0.5 truncate">{swatch.unlockHint}</p>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
           </ChamferPanel>
 
           {/* AI Provider & Coaching Voice */}
@@ -585,10 +619,13 @@ export const SettingsPage: React.FC = () => {
               />
             </div>
           </ChamferPanel>
+            </>
+          )}
         </div>
 
         {/* Right Column: Timezone, Local Reminders & App Updates */}
-        <div className="space-y-3">
+        <div className={`space-y-3 ${settingsSection === 'reminders' ? 'lg:col-span-2' : ''}`}>
+          {settingsSection === 'appearance' && (
           <ChamferPanel id="settings-timezone" chamfer="md" className="p-3.5 scroll-mt-2">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="flex items-start gap-2 min-w-0">
@@ -620,7 +657,10 @@ export const SettingsPage: React.FC = () => {
               </div>
             </div>
           </ChamferPanel>
+          )}
 
+          {settingsSection === 'reminders' && (
+            <>
           <ChamferPanel id="settings-reminders" chamfer="md" className="p-3.5 space-y-2.5 scroll-mt-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-start gap-2 min-w-0">
@@ -767,10 +807,12 @@ export const SettingsPage: React.FC = () => {
               </div>
             </div>
           </ChamferPanel>
+            </>
+          )}
         </div>
       </div>
 
-      <ConsentManagementSection />
+      {settingsSection === 'consent' && <ConsentManagementSection />}
 
       <PwaInstallGuideDialog
         open={guideOpen}
@@ -1268,7 +1310,7 @@ export const PrivacyPage: React.FC = () => {
         subtitle="Plain-language map of what stays on-device, what reaches external services, and your controls."
       />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
         <ChamferPanel chamfer="sm" className="p-3 space-y-1.5">
           <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
             <Database className="w-4 h-4 shrink-0" />
@@ -1293,20 +1335,12 @@ export const PrivacyPage: React.FC = () => {
               2. AI Request Modes: Direct BYOK vs. Proxy
             </h2>
           </div>
-          <p className="text-xs text-[var(--ink-secondary)] leading-snug">
-            Vossan is an independent interface — not an AI model provider.
+          <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
+            <strong className="text-[var(--ink-primary)]">Direct BYOK:</strong> prompts, context, images, and key go
+            browser → provider. <strong className="text-[var(--ink-primary)]">Server proxy:</strong> temporary
+            per-session AES-256-GCM storage, idempotency cache, HttpOnly <code className="font-mono text-[10px]">meridian_ai_sid</code> cookie,
+            24h expiry.
           </p>
-          <ul className="list-disc pl-4 space-y-1 text-[11px] text-[var(--ink-secondary)] leading-snug">
-            <li>
-              <strong className="text-[var(--ink-primary)]">Direct BYOK:</strong> Prompts, enabled context, images, and
-              API key go directly from your browser to your provider endpoint (browser-local storage, not a server vault).
-            </li>
-            <li>
-              <strong className="text-[var(--ink-primary)]">Server-proxy mode:</strong> Uses temporary per-session
-              AES-256-GCM storage, a 10-min idempotency cache, HttpOnly cookie (
-              <code className="font-mono text-[10px]">meridian_ai_sid</code>), and 24-hour expiration.
-            </li>
-          </ul>
           <p className="text-[11px] text-[var(--ink-muted)]">
             Explicit disclosure approval required.{' '}
             <Link to="/ai-setup" className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">
@@ -1443,12 +1477,12 @@ export const PrivacyPage: React.FC = () => {
           </p>
         </ChamferPanel>
 
-        <ChamferPanel chamfer="sm" className="p-3 space-y-2 md:col-span-2 lg:col-span-3">
+        <ChamferPanel chamfer="sm" className="p-3 space-y-1.5 md:col-span-2 lg:col-span-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
               <FileText className="w-4 h-4 shrink-0" />
               <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
-                7. Public Policy Center &amp; Privacy Contact
+                7. Public Policy Center & Privacy Contact
               </h2>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -1457,10 +1491,11 @@ export const PrivacyPage: React.FC = () => {
                   Policy Center
                 </Button>
               </Link>
-              <Link to="/settings#privacy-consent">
-                <Button variant="secondary" size="sm">
-                  Consent Settings
-                </Button>
+              <Link
+                to="/settings#privacy-consent"
+                className="inline-flex items-center min-h-[28px] px-2.5 text-[11px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
+              >
+                Consent Settings
               </Link>
               <a
                 href={`mailto:${OFFICIAL_CONTACT_EMAIL}`}
@@ -1474,39 +1509,39 @@ export const PrivacyPage: React.FC = () => {
           <div className="flex flex-wrap gap-1.5">
             <Link
               to="/legal/privacy"
-              className="inline-flex items-center min-h-[28px] px-2.5 text-[11px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
+              className="inline-flex items-center min-h-[24px] px-2 text-[10.5px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
             >
               Privacy Policy
             </Link>
             <Link
               to="/legal/terms"
-              className="inline-flex items-center min-h-[28px] px-2.5 text-[11px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
+              className="inline-flex items-center min-h-[24px] px-2 text-[10.5px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
             >
               Terms of Service
             </Link>
             <Link
               to="/legal/cookies"
-              className="inline-flex items-center min-h-[28px] px-2.5 text-[11px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
+              className="inline-flex items-center min-h-[24px] px-2 text-[10.5px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
             >
-              Cookie &amp; Local Storage Notice
+              Cookie Notice
             </Link>
             <Link
               to="/legal/advertising"
-              className="inline-flex items-center min-h-[28px] px-2.5 text-[11px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
+              className="inline-flex items-center min-h-[24px] px-2 text-[10.5px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
             >
-              Advertising Disclosure
+              Advertising
             </Link>
             <Link
               to="/legal/third-party-services"
-              className="inline-flex items-center min-h-[28px] px-2.5 text-[11px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
+              className="inline-flex items-center min-h-[24px] px-2 text-[10.5px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
             >
               Third-Party Services
             </Link>
             <Link
               to="/legal/data-retention"
-              className="inline-flex items-center min-h-[28px] px-2.5 text-[11px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
+              className="inline-flex items-center min-h-[24px] px-2 text-[10.5px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
             >
-              Data Retention &amp; Deletion
+              Data Retention
             </Link>
           </div>
         </ChamferPanel>

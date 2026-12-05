@@ -124,6 +124,34 @@ export const DashboardPage: React.FC = () => {
     ? Math.max(0, guidance.dailySummary.habitsScheduled - guidance.dailySummary.habitsCompleted)
     : 0;
 
+  const upcomingEvents = useMemo(
+    () =>
+      data
+        ? data.calendarEvents
+            .filter((e) => e.date >= today)
+            .sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`))
+            .slice(0, 4)
+        : [],
+    [data, today],
+  );
+
+  const unlockedDefs = useMemo(
+    () =>
+      data
+        ? data.userAchievements
+            .map((ua) => ({ ua, def: ACHIEVEMENT_CATALOG.find((c) => c.id === ua.id) }))
+            .filter(
+              (x): x is { ua: (typeof data.userAchievements)[number]; def: (typeof ACHIEVEMENT_CATALOG)[number] } =>
+                Boolean(x.def),
+            )
+            .slice(-3)
+            .reverse()
+        : [],
+    [data],
+  );
+
+  const xpToNextRank = Math.max(0, levelInfo.xpForNextLevel - levelInfo.currentXp);
+
   const dashboardUtilityConfig = useMemo(
     () =>
       data && guidance
@@ -141,6 +169,260 @@ export const DashboardPage: React.FC = () => {
                 label: 'Habits Due',
                 value: String(habitsLeftCount),
                 accent: habitsLeftCount > 0 ? ('cyan' as const) : ('emerald' as const),
+              },
+            ],
+            sections: [
+              {
+                id: 'dash-schedule',
+                title: `Schedule · ${upcomingEvents.length}`,
+                defaultOpen: true,
+                content: (
+                  <div className="space-y-1.5">
+                    {upcomingEvents.length === 0 ? (
+                      <p className="text-[10.5px] text-[var(--ink-muted)]">No upcoming events.</p>
+                    ) : (
+                      upcomingEvents.slice(0, 4).map((ev) => (
+                        <div key={ev.id} className="flex items-start justify-between gap-2">
+                          <span className="min-w-0 truncate text-[10.5px] font-medium text-[var(--ink-primary)]">
+                            {ev.title}
+                          </span>
+                          <span className="shrink-0 font-mono text-[9px] tabular-nums text-[var(--ink-muted)]">
+                            {ev.date === today ? ev.startTime : ev.date.slice(5)}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                    <Link
+                      to="/calendar"
+                      className="inline-flex items-center gap-1 pt-0.5 font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                    >
+                      <Calendar className="h-3 w-3" />
+                      Open calendar
+                    </Link>
+                  </div>
+                ),
+              },
+              {
+                id: 'dash-rhythm',
+                title: `7-Day Rhythm · ${weekAnalytics?.avgHabitConsistency ?? 0}%`,
+                defaultOpen: false,
+                content: (
+                  <div className="space-y-1.5">
+                    <div className="flex h-10 items-end gap-1">
+                      {(weekAnalytics?.dailySeries ?? []).map((pt) => (
+                        <div key={pt.date} className="flex h-full min-w-0 flex-1 flex-col justify-end gap-0.5">
+                          <div className="flex h-7 items-end border border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
+                            <div
+                              className="w-full bg-[var(--accent-primary)]"
+                              style={{ height: `${Math.max(pt.habitRate > 0 ? 12 : 3, pt.habitRate)}%` }}
+                            />
+                          </div>
+                          <span className="text-center font-mono text-[7.5px] text-[var(--ink-muted)]">
+                            {pt.label.split(' ')[1]}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    <Link
+                      to="/analytics"
+                      className="inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                    >
+                      <BarChart3 className="h-3 w-3" />
+                      Full analytics
+                    </Link>
+                  </div>
+                ),
+              },
+              {
+                id: 'dash-coach',
+                title: `AI Coach · ${data.preferences.coachingTone}`,
+                defaultOpen: true,
+                content: (
+                  <div className="space-y-1.5">
+                    <p className="text-[10.5px] leading-snug text-[var(--ink-secondary)]">
+                      7d:{' '}
+                      <strong className="font-mono tabular-nums text-[var(--ink-primary)]">
+                        {weekAnalytics?.totalHabitsCompleted ?? 0}
+                      </strong>{' '}
+                      habits ·{' '}
+                      <strong className="font-mono tabular-nums text-[var(--ink-primary)]">
+                        {weekAnalytics?.tasksCompleted ?? 0}
+                      </strong>{' '}
+                      tasks ·{' '}
+                      <strong className="font-mono tabular-nums text-[var(--ink-primary)]">
+                        {weekAnalytics?.totalFocusMinutes ?? 0}m
+                      </strong>{' '}
+                      focus
+                    </p>
+                    <div className="flex flex-wrap gap-1">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="!min-h-[26px] !px-2 !text-[10px]"
+                        onClick={() =>
+                          navigate('/coach', {
+                            state: {
+                              initialPrompt:
+                                'Review my recorded habits and tasks today and suggest one realistic next step.',
+                            },
+                          })
+                        }
+                      >
+                        <MessageSquare className="h-3 w-3" />
+                        Check-In
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="!min-h-[26px] !px-2 !text-[10px]"
+                        onClick={() => navigate('/reports/weekly')}
+                      >
+                        Weekly
+                      </Button>
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                id: 'dash-habits',
+                title: `Today's Habits · ${guidance.dailySummary.habitsCompleted}/${guidance.dailySummary.habitsScheduled}`,
+                defaultOpen: true,
+                content: (
+                  <div className="space-y-1.5">
+                    {guidance.scheduledHabits.length === 0 ? (
+                      <p className="text-[10px] text-[var(--ink-muted)]">No habits scheduled today.</p>
+                    ) : (
+                      guidance.scheduledHabits.slice(0, 6).map((item) => (
+                        <div key={item.habit.id} className="space-y-0.5">
+                          <div className="flex items-center justify-between gap-1.5">
+                            <Link
+                              to={`/habits/${item.habit.id}`}
+                              className="min-w-0 truncate text-[10px] font-medium text-[var(--ink-primary)] hover:text-[var(--accent-primary)]"
+                            >
+                              {item.habit.name}
+                            </Link>
+                            <span className="shrink-0 font-mono text-[9px] tabular-nums text-[var(--ink-muted)]">
+                              {Math.round(item.percent)}%
+                            </span>
+                          </div>
+                          <HabitProgressControl
+                            habit={item.habit}
+                            currentValue={item.stats.todayValue}
+                            completed={item.stats.todayCompleted}
+                            onCommitValue={(val) => logHabitProgress(item.habit, today, val)}
+                            variant="compact"
+                          />
+                        </div>
+                      ))
+                    )}
+                    <Link
+                      to="/habits"
+                      className="inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                    >
+                      All habits
+                      <ArrowRight className="h-3 w-3" />
+                    </Link>
+                  </div>
+                ),
+              },
+              {
+                id: 'dash-goals',
+                title: `Active Goals · ${guidance.activeGoals.length}`,
+                defaultOpen: true,
+                content: (
+                  <div className="space-y-1.5">
+                    {guidance.activeGoals.length === 0 ? (
+                      <p className="text-[10px] text-[var(--ink-muted)]">No active goals.</p>
+                    ) : (
+                      guidance.activeGoals.slice(0, 4).map(({ goal, nextMilestone }) => {
+                        const prog = calculateGoalProgress(goal, data.milestones, data.tasks, today);
+                        return (
+                          <Link key={goal.id} to={`/goals/${goal.id}`} className="block space-y-0.5">
+                            <div className="flex items-baseline justify-between gap-1.5">
+                              <span className="truncate text-[10px] font-medium text-[var(--ink-primary)]">
+                                {goal.title}
+                              </span>
+                              <span className="shrink-0 font-mono text-[9px] tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                                {prog.percentComplete}%
+                              </span>
+                            </div>
+                            <div className="h-1 w-full bg-[var(--surface-subtle)]">
+                              <div
+                                className="h-full bg-[var(--accent-primary)]"
+                                style={{ width: `${prog.percentComplete}%` }}
+                              />
+                            </div>
+                            <p className="truncate font-mono text-[8px] text-[var(--ink-muted)]">
+                              {prog.completedMilestones}/{prog.totalMilestones} ms
+                              {nextMilestone ? ` · ${nextMilestone.title}` : ''}
+                            </p>
+                          </Link>
+                        );
+                      })
+                    )}
+                    <Link
+                      to="/goals"
+                      className="inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                    >
+                      Manage goals
+                      <ArrowRight className="h-3 w-3" />
+                    </Link>
+                  </div>
+                ),
+              },
+              {
+                id: 'dash-standing',
+                title: `Standing · LV ${levelInfo.level}`,
+                defaultOpen: false,
+                content: (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between font-mono text-[10px] tabular-nums">
+                      <span>
+                        <span className="text-[var(--ink-muted)]">Permanent </span>
+                        <strong className="text-[var(--ink-primary)]">{xpSummary.committedXp}</strong>
+                      </span>
+                      <span>
+                        <span className="text-[var(--ink-muted)]">Pending </span>
+                        <strong className="text-[var(--highlight-primary)]">+{xpSummary.pendingXp}</strong>
+                      </span>
+                    </div>
+                    <DualXpGauge
+                      committedPercent={levelInfo.progressPercent}
+                      pendingPercent={xpSummary.pendingBarPercent}
+                      segments={12}
+                      height={4}
+                      label={`Experience progress: ${xpSummary.committedXp} permanent, ${xpSummary.pendingXp} pending`}
+                    />
+                    <div className="flex items-center justify-between text-[10px] text-[var(--ink-muted)]">
+                      <span className="inline-flex items-center gap-1">
+                        <Shield className="h-3 w-3 text-[var(--highlight-primary)]" />
+                        {data.profile.streakShields} shields
+                      </span>
+                      <span className="font-mono tabular-nums">
+                        {xpToNextRank} to LV {levelInfo.level + 1}
+                      </span>
+                    </div>
+                    {unlockedDefs.length > 0 && (
+                      <ul className="space-y-1 pt-0.5">
+                        {unlockedDefs.slice(0, 2).map(({ def }) => (
+                          <li key={def.id} className="flex items-center gap-1.5 text-[10px]">
+                            <Trophy className="h-3 w-3 shrink-0 text-[var(--highlight-primary)]" />
+                            <span className="truncate text-[var(--ink-primary)]">{def.title}</span>
+                            <span className="ml-auto shrink-0 font-mono text-[9px] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                              +{def.xpReward}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ),
+              },
+              {
+                id: 'dash-affirmation',
+                title: 'Daily Affirmation',
+                defaultOpen: false,
+                content: <DailyAffirmationCard />,
               },
             ],
             groups: [
@@ -194,7 +476,21 @@ export const DashboardPage: React.FC = () => {
             ],
           }
         : null,
-    [data, guidance, pendingTasksCount, habitsLeftCount],
+    [
+      data,
+      guidance,
+      pendingTasksCount,
+      habitsLeftCount,
+      upcomingEvents,
+      today,
+      weekAnalytics,
+      levelInfo,
+      xpSummary,
+      unlockedDefs,
+      xpToNextRank,
+      navigate,
+      logHabitProgress,
+    ],
   );
   useRegisterContextualUtility(dashboardUtilityConfig);
 
@@ -208,9 +504,7 @@ export const DashboardPage: React.FC = () => {
   );
 
   const isWidgetVisible = (id: DashboardWidgetId) => !data.preferences.hiddenWidgets.includes(id);
-  const tertiaryWidgets = data.preferences.dashboardOrder.filter(
-    (id) => id !== 'priorities' && isWidgetVisible(id),
-  );
+  const tertiaryWidgets: DashboardWidgetId[] = [];
 
   const moveWidget = async (id: DashboardWidgetId, direction: -1 | 1) => {
     const order = [...data.preferences.dashboardOrder];
@@ -249,22 +543,6 @@ export const DashboardPage: React.FC = () => {
     100,
     Math.round((dailySummary.focusMinutesToday / Math.max(15, dailySummary.focusGoalMinutes)) * 100),
   );
-
-  const xpToNextRank = Math.max(0, levelInfo.xpForNextLevel - levelInfo.currentXp);
-
-  const upcomingEvents = data.calendarEvents
-    .filter((e) => e.date >= today)
-    .sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`))
-    .slice(0, 4);
-
-  const unlockedDefs = data.userAchievements
-    .map((ua) => ({ ua, def: ACHIEVEMENT_CATALOG.find((c) => c.id === ua.id) }))
-    .filter(
-      (x): x is { ua: (typeof data.userAchievements)[number]; def: (typeof ACHIEVEMENT_CATALOG)[number] } =>
-        Boolean(x.def),
-    )
-    .slice(-3)
-    .reverse();
 
   const urgencyAccent =
     primaryAction.urgency === 'high'
@@ -677,7 +955,7 @@ export const DashboardPage: React.FC = () => {
       {/* SECONDARY COMPACT OPERATING BENTO GRID                             */}
       {/* ================================================================== */}
       {tertiaryWidgets.length > 0 && (
-        <section aria-label="Workspace modules" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 items-stretch">
+        <section aria-label="Workspace modules" className="grid grid-cols-1 md:grid-cols-2 gap-2.5 items-stretch">
           {tertiaryWidgets.map((widgetId) => {
             if (widgetId === 'habits') {
               return (
@@ -1009,9 +1287,6 @@ export const DashboardPage: React.FC = () => {
           })}
         </section>
       )}
-
-      {/* Compact Daily Affirmation Strip */}
-      <DailyAffirmationCard />
 
       {/* Premium-Only Responsive AdSense Slot (renders nothing in Free Mode) */}
       <AdSenseSlot placementId="dashboard_footer" />

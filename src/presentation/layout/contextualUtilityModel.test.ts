@@ -50,10 +50,16 @@ describe('contextualUtilityModel', () => {
   it('suppresses serene, sidebar-heavy, and standalone routes', () => {
     assert.equal(isRouteSuppressedForLeftUtility('/breathing'), true);
     assert.equal(isRouteSuppressedForLeftUtility('/coach'), true);
-    assert.equal(isRouteSuppressedForLeftUtility('/achievements'), true);
     assert.equal(isRouteSuppressedForLeftUtility('/style'), true);
     assert.equal(isRouteSuppressedForLeftUtility('/legal/privacy'), true);
     assert.equal(isRouteSuppressedForLeftUtility('/welcome'), true);
+    assert.equal(isRouteSuppressedForLeftUtility('/pricing'), true);
+
+    // App routes now carry their own page-specific utility content.
+    assert.equal(isRouteSuppressedForLeftUtility('/achievements'), false);
+    assert.equal(isRouteSuppressedForLeftUtility('/social'), false);
+    assert.equal(isRouteSuppressedForLeftUtility('/wellness'), false);
+    assert.equal(isRouteSuppressedForLeftUtility('/challenges'), false);
 
     assert.equal(isRouteSuppressedForLeftUtility('/'), false);
     assert.equal(isRouteSuppressedForLeftUtility('/habits'), false);

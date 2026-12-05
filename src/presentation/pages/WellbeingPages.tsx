@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   Camera,
@@ -25,6 +25,7 @@ import {
 import { AIOutfitFeedbackSchema } from '../../domain/schemas';
 import type { BreathingSession, OutfitEntry, WellnessEntry } from '../../domain/types';
 import { useApp } from '../context/AppContext';
+import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
 import {
   PermissionExplainerDialog,
   queryNativePermissionState,
@@ -72,6 +73,64 @@ export const WellnessPage: React.FC = () => {
   };
 
   useEffect(() => () => stopCamera(), []);
+
+  const wellnessUtilityConfig = useMemo(
+    () =>
+      data
+        ? {
+            id: 'wellness',
+            title: 'Wellness Console',
+            subtitle: `${data.wellnessEntries.length} check-ins`,
+            sections: [
+              {
+                id: 'wellness-history',
+                title: 'Recent Check-Ins',
+                defaultOpen: true,
+                content: (
+                  <div className="space-y-1">
+                    {data.wellnessEntries.length === 0 ? (
+                      <p className="text-[10px] text-[var(--ink-muted)]">
+                        Save a checklist to start your local posture history.
+                      </p>
+                    ) : (
+                      data.wellnessEntries.slice(0, 5).map((entry) => (
+                        <div key={entry.id} className="flex items-start justify-between gap-1.5">
+                          <div className="min-w-0">
+                            <p className="font-mono text-[9px] text-[var(--ink-primary)]">{entry.date}</p>
+                            <p className="line-clamp-2 text-[9px] leading-snug text-[var(--ink-muted)]">
+                              {entry.observations[0]}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteEntry(entry)}
+                            aria-label={`Delete wellness entry ${entry.date}`}
+                            className="shrink-0 p-0.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                ),
+              },
+            ],
+            groups: [
+              {
+                id: 'wellness-related',
+                title: 'Related',
+                items: [
+                  { id: 'well-focus', kind: 'link' as const, label: 'Focus', icon: 'timer' as const, to: '/focus' },
+                  { id: 'well-breathing', kind: 'link' as const, label: 'Breathing', icon: 'wind' as const, to: '/breathing' },
+                ],
+              },
+            ],
+          }
+        : null,
+    [data],
+  );
+  useRegisterContextualUtility(wellnessUtilityConfig);
 
   if (!data) return null;
   const caps = services.platform.getCapabilities();
@@ -246,27 +305,6 @@ export const WellnessPage: React.FC = () => {
             </div>
           )}
 
-          {data.wellnessEntries.length > 0 && (
-            <div className="pt-2.5 border-t border-[var(--border-subtle)] space-y-1.5">
-              <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">Recent Check-Ins</p>
-              {data.wellnessEntries.slice(0, 4).map((e) => (
-                <div key={e.id} className="flex items-center justify-between text-xs py-1 border-b border-[var(--border-subtle)] last:border-0 gap-2">
-                  <div className="min-w-0 truncate">
-                    <span className="font-mono text-[var(--ink-primary)]">{e.date}</span>
-                    <span className="text-[var(--ink-muted)] ml-2">{e.observations[0]}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDeleteEntry(e)}
-                    aria-label={`Delete wellness entry ${e.date}`}
-                    className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer shrink-0"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
         </ChamferPanel>
       </div>
 
