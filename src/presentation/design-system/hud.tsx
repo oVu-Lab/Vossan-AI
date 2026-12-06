@@ -1,6 +1,81 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { calculateFilledSegments } from './motion';
 import { SciFiSideEnvironments } from './SciFiSideEnvironments';
+
+export interface TelemetryChipProps {
+  icon?: React.ReactNode;
+  label: string;
+  value: React.ReactNode;
+  tone?: 'accent' | 'amber' | 'emerald' | 'magenta' | 'neutral';
+  to?: string;
+  onClick?: () => void;
+  animateChange?: boolean;
+  testId?: string;
+  ariaLabel?: string;
+  className?: string;
+}
+
+export const TelemetryChip: React.FC<TelemetryChipProps> = ({
+  icon,
+  label,
+  value,
+  tone = 'neutral',
+  to,
+  onClick,
+  animateChange = false,
+  testId,
+  ariaLabel,
+  className = '',
+}) => {
+  const [highlighted, setHighlighted] = useState(false);
+  const previousValue = useRef(value);
+  const tones = {
+    accent: 'var(--accent-primary)',
+    amber: 'var(--state-warning)',
+    emerald: 'var(--signal-emerald)',
+    magenta: 'var(--signal-magenta)',
+    neutral: 'var(--ink-secondary)',
+  };
+
+  useEffect(() => {
+    if (previousValue.current === value) return;
+    previousValue.current = value;
+    if (!animateChange || document.documentElement.dataset.hudIntensity === 'minimal') return;
+    setHighlighted(true);
+    const timeout = window.setTimeout(() => setHighlighted(false), 200);
+    return () => window.clearTimeout(timeout);
+  }, [animateChange, value]);
+
+  const content = (
+    <>
+      {icon && <span aria-hidden="true" className="shrink-0" style={{ color: tones[tone] }}>{icon}</span>}
+      <span className="min-w-0 leading-none">
+        <span className="block truncate font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+          {label}
+        </span>
+        <span className="mt-0.5 block truncate font-mono text-xs font-semibold tabular-nums text-[var(--ink-primary)]">
+          {value}
+        </span>
+      </span>
+    </>
+  );
+  const sharedProps = {
+    'data-testid': testId,
+    'aria-label': ariaLabel,
+    className: `inline-flex min-w-0 items-center gap-1.5 border bg-[var(--surface-scrim)] px-2 py-1 text-left transition-[border-color,box-shadow] duration-200 ${
+      highlighted ? 'border-[var(--accent-primary)] shadow-[0_0_0_1px_var(--accent-primary)]' : 'border-[var(--border-subtle)]'
+    } ${className}`,
+  };
+
+  if (to) {
+    return <Link to={to} {...sharedProps}>{content}</Link>;
+  }
+  if (onClick) {
+    return <button type="button" onClick={onClick} {...sharedProps}>{content}</button>;
+  }
+  return <div {...sharedProps}>{content}</div>;
+};
 
 /* -------------------------------------------------------------------------- */
 /* Corner Brackets SVG / CSS Overlay                                          */
