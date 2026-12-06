@@ -2,7 +2,7 @@
 
 Date: 2026-12-02. Repository: `/Users/julian/Projects/Vossan-AI`.
 
-This document continues the prior Product Quality Overhaul. It does **not** restart completed work. It records the completion sprint against `docs/PRODUCT_QUALITY_AUDIT.md`, `docs/PRODUCT_QUALITY_PROGRESS.md`, and `docs/PRODUCT_QUALITY_FINAL_REPORT.md`.
+This document continues the prior Product Quality Overhaul. It does **not** restart completed work. It records the completion sprint against `docs/archive/PRODUCT_QUALITY_AUDIT.md`, `docs/PRODUCT_QUALITY_PROGRESS.md`, and `docs/archive/PRODUCT_QUALITY_FINAL_REPORT.md`.
 
 ## Status summary
 

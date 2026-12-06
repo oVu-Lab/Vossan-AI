@@ -61,7 +61,8 @@ describe('legalPolicyAccess — public routes, navigation, footer, onboarding, s
   it('welcome consent dialog renders an unchecked welcome-terms-checkbox and the landing page keeps LegalFooter', () => {
     const consentSource = readRepoFile('src/presentation/marketing/WelcomeHeroParts.tsx');
     const welcomeSource = readRepoFile('src/presentation/pages/WelcomePage.tsx');
-    const launchFlowSource = readRepoFile('src/presentation/marketing/WelcomeLaunchFlow.tsx');
+    const launchFlowSource = readRepoFile('src/AppWelcomeLaunchFlow.tsx');
+    const appSource = readRepoFile('src/App.tsx');
     const chromeSource = readRepoFile('src/presentation/marketing/MarketingChrome.tsx');
 
     assert.match(consentSource, /const\s+\[termsChecked,\s*setTermsChecked\]\s*=\s*useState\(false\)/);
@@ -71,7 +72,8 @@ describe('legalPolicyAccess — public routes, navigation, footer, onboarding, s
     // Legal behavior: the same acceptTerms + acknowledgePrivacy calls as before the redesign.
     assert.match(launchFlowSource, /acceptTerms\(termsEvaluation\.status === 'renewal_required' \? 'terms_renewal' : 'first_use_terms'\)/);
     assert.match(launchFlowSource, /acknowledgePrivacy\(\)/);
-    assert.match(welcomeSource, /lazy\(\(\) => import\('\.\.\/marketing\/WelcomeLaunchFlow'\)\)/);
+    assert.match(appSource, /lazy\(\(\) => import\('\.\/AppWelcomeLaunchFlow'\)\)/);
+    assert.match(welcomeSource, /new Event\('vossan:launch'\)/);
     assert.match(welcomeSource, /<MarketingLayout\b/);
     assert.match(chromeSource, /<LegalFooter\b/);
   });

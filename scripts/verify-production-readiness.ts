@@ -83,8 +83,8 @@ export function verifyProductionReadiness(rootDir: string = process.cwd()): Read
     {
       id: 'migrations.ordered',
       status:
-        migrationFiles.length === 8 &&
-        migrationFiles.every((file, index) => file.startsWith(`000${index + 1}_`) || file.startsWith(`000${index + 1}`))
+        migrationFiles.length > 0 &&
+        migrationFiles.every((file, index) => file.startsWith(`${String(index + 1).padStart(4, '0')}_`))
           ? 'PASS'
           : 'BLOCKED',
       evidence: migrationFiles.join(', '),

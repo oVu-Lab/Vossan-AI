@@ -40,7 +40,7 @@ All commands were executed during this gate. Browser scripts ran outside the mac
 
 Evidence:
 - `e2e/screenshots/ai-coach-reliability-evidence.json` — 13 results, all PASS.
-- `docs/AI_COACH_LIFECYCLE_E2E_REPORT.md` — lifecycle defect and browser-evidence report.
+- `docs/archive/AI_COACH_LIFECYCLE_E2E_REPORT.md` — lifecycle defect and browser-evidence report.
 - CSRF E2E evidence: `e2e/screenshots/scenario-csrf-evidence.json`.
 
 The AI Coach reliability and Gemini recovery scenarios use deterministic mocked provider responses. They are **not** real Gemini compatibility, key-validity, quota, or streaming verification.
@@ -88,7 +88,7 @@ Statuses below reflect current evidence only, not prior claims.
 
 ### Accessibility evidence — PARTIAL / BLOCKED
 - Focus, dialog, semantics, reduced-motion, contrast, target-size, and public-route DOM checks pass.
-- `docs/ACCESSIBILITY_22AA_FINAL_AUDIT.md` records criterion-by-criterion evidence without claiming conformance.
+- `docs/archive/ACCESSIBILITY_22AA_FINAL_AUDIT.md` records criterion-by-criterion evidence without claiming conformance.
 - Real screen-reader, physical-device, text-spacing, 320px reflow, obscured-focus, and authenticated route-state evidence remains absent; P1-3/P1-5 PARTIAL and P1-4 BLOCKED.
 
 ### PWA behavior — PASS locally

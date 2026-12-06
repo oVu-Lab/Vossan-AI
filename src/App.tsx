@@ -1,6 +1,7 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter, useLocation } from 'react-router-dom';
 import { preloadableLazyRoute } from './presentation/routing/lazyRoute';
+import { MarketingServicesProvider } from './presentation/marketing/MarketingServicesContext';
 
 const WelcomePage = preloadableLazyRoute(
   () => import('./presentation/pages/WelcomePage').then((module) => ({ default: module.WelcomePage })),
@@ -35,6 +36,12 @@ const LegalPolicyDetailPage = preloadableLazyRoute(
   'LegalPolicyDetailPage',
 );
 const AppRuntime = lazy(() => import('./AppRuntime'));
+const WelcomeLaunchFlow = lazy(() => import('./AppWelcomeLaunchFlow'));
+
+async function getWaitlistTurnstileToken(): Promise<string | undefined> {
+  const { createTurnstileTokenProvider } = await import('./infrastructure/security/turnstileClient');
+  return createTurnstileTokenProvider()({ action: 'waitlist' });
+}
 
 const appRoutePatterns = [
   /^\/$/,
@@ -98,10 +105,25 @@ const PublicRoute: React.FC = () => {
 };
 
 export function App() {
+  const [launchRequested, setLaunchRequested] = useState(false);
+
+  useEffect(() => {
+    const handleLaunch = () => setLaunchRequested(true);
+    window.addEventListener('vossan:launch', handleLaunch);
+    return () => window.removeEventListener('vossan:launch', handleLaunch);
+  }, []);
+
   return (
-    <BrowserRouter>
-      <PublicRoute />
-    </BrowserRouter>
+    <MarketingServicesProvider getWaitlistTurnstileToken={getWaitlistTurnstileToken}>
+      <BrowserRouter>
+        <PublicRoute />
+        {launchRequested && (
+          <Suspense fallback={null}>
+            <WelcomeLaunchFlow onClose={() => setLaunchRequested(false)} />
+          </Suspense>
+        )}
+      </BrowserRouter>
+    </MarketingServicesProvider>
   );
 }
 

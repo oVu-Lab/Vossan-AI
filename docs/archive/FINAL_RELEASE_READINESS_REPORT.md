@@ -22,13 +22,13 @@ Automated tests passing does not authorize release. Remaining blockers require o
 ## 2. Completed Engineering Work
 
 - **CSRF implementation:** COMPLETE. `wrangler.worker.jsonc:84,148,212` sets `REQUIRE_STRICT_CSRF_TOKEN=true`.
-- **CSRF browser E2E:** 33/33 PASS per `docs/CSRF_BROWSER_E2E_REPORT.md`.
+- **CSRF browser E2E:** 33/33 PASS per `docs/archive/CSRF_BROWSER_E2E_REPORT.md`.
 - **Historical CSRF blocker resolved:** Prior `REQUIRE_STRICT_CSRF_TOKEN=false` finding is no longer present in current source.
 - **Release register updated:** `docs/RELEASE_BLOCKER_REGISTER.md`.
 - **Owner decision package created:** `docs/OWNER_RELEASE_DECISIONS.md`.
 - **Operational gap analysis created:** `docs/OPERATIONAL_GAP_ANALYSIS.md`.
 - **Accessibility fixes applied:** Shared dialog ARIA placement retained on the panel; form error/hint associations added; legal gate and mobile drawer focus management added; regression coverage added in `accessibilitySemantics.test.tsx`.
-- **Accessibility audit results created:** `docs/ACCESSIBILITY_AUDIT_RESULTS.md`.
+- **Accessibility audit results created:** `docs/archive/ACCESSIBILITY_AUDIT_RESULTS.md`.
 - **Production verification plan improved:** `docs/PRODUCTION_VERIFICATION_PLAN.md` with account deletion, monitoring/incident, backup/recovery, rollback, and stop-condition coverage.
 - **No-new-information constraint preserved:** No collection fields, age gates, country onboarding, guardian collection, IP inference, or eligibility questionnaires added.
 

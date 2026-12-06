@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-02  
 **Scope:** Authentication model, session cookies, origin/CSRF validation, state-changing HTTP methods, cross-origin requests, CORS configuration, webhook exceptions, Premium billing/account operations, sync/backup endpoints, and error handling.  
-**Status:** HISTORICAL — the findings below predate the completed strict-token recovery and are superseded by `docs/CSRF_ARCHITECTURE.md`, `docs/CSRF_IMPLEMENTATION_RECOVERY_REPORT.md`, and `docs/SECURITY_RELEASE_REASSESSMENT.md`. `REQUIRE_STRICT_CSRF_TOKEN` is now `true` in all Wrangler environments and the browser E2E passes 33/33. Production runtime verification remains BLOCKED.
+**Status:** HISTORICAL — the findings below predate the completed strict-token recovery and are superseded by `docs/CSRF_ARCHITECTURE.md`, `docs/archive/CSRF_IMPLEMENTATION_RECOVERY_REPORT.md`, and `docs/archive/SECURITY_RELEASE_REASSESSMENT.md`. `REQUIRE_STRICT_CSRF_TOKEN` is now `true` in all Wrangler environments and the browser E2E passes 33/33. Production runtime verification remains BLOCKED.
 
 > Recovery update: `REQUIRE_STRICT_CSRF_TOKEN` is now `true` in all Wrangler environments. A shared in-memory client token manager captures, stores, and replays `x-meridian-csrf-token`; tokens are bound to the active auth/AI session and a 15-minute epoch. The historical findings below remain useful background but no longer describe the final configuration. Finding 1 is RESOLVED locally; Finding 2 remains BLOCKED pending authorized production verification.
 

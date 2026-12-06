@@ -35,6 +35,7 @@ import { EXTRA_SYSTEMS, FEATURE_MODULES, type FeatureIconKey } from './featuresD
 import { LaunchCta, Reveal, RevealItem, SectionTitle } from './MarketingChrome';
 import { GITHUB_URL, LICENSE_NAME, MARKETING_FLAGS } from './marketingConfig';
 import { trackMarketingEvent } from './analytics';
+import { useMarketingServices } from './MarketingServicesContext';
 import { PLAN_SUMMARY } from './pricingData';
 import { Counter } from './WelcomeHeroParts';
 
@@ -607,6 +608,7 @@ export const FaqSection: React.FC = () => {
 /* 8. Final CTA band (+ optional waitlist form behind a flag, off by default) */
 /* -------------------------------------------------------------------------- */
 const WaitlistForm: React.FC = () => {
+  const { getWaitlistTurnstileToken } = useMarketingServices();
   const [email, setEmail] = useState('');
   const [state, setState] = useState<'idle' | 'sending' | 'done' | 'error'>('idle');
   const submit = async (e: React.FormEvent) => {
@@ -616,8 +618,7 @@ const WaitlistForm: React.FC = () => {
       const csrfResponse = await fetch('/api/waitlist', { credentials: 'same-origin' });
       const csrfToken = csrfResponse.headers.get('x-meridian-csrf-token');
       if (!csrfResponse.ok || !csrfToken) throw new Error('CSRF token unavailable');
-      const { createTurnstileTokenProvider } = await import('../../infrastructure/security/turnstileClient');
-      const turnstileToken = await createTurnstileTokenProvider()({ action: 'waitlist' });
+      const turnstileToken = await getWaitlistTurnstileToken();
       if (!turnstileToken) throw new Error('Human verification is required');
       const res = await fetch('/api/waitlist', {
         method: 'POST',

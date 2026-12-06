@@ -1,17 +1,18 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getAppContainer } from '../../bootstrap/container';
-import { AppProvider, useApp } from '../context/AppContext';
-import { LegalConsentProvider, useLegalConsent } from '../context/LegalConsentContext';
-import { PremiumProvider } from '../context/PremiumContext';
-import { WelcomeConsentDialog } from './WelcomeHeroParts';
-import { trackMarketingEvent } from './analytics';
+import { getAppContainer } from './bootstrap/container';
+import { AppProvider, useApp } from './presentation/context/AppContext';
+import { LegalConsentProvider, useLegalConsent } from './presentation/context/LegalConsentContext';
+import { PremiumProvider } from './presentation/context/PremiumContext';
+import { WelcomeConsentDialog } from './presentation/marketing/WelcomeHeroParts';
+import { trackMarketingEvent } from './presentation/marketing/analytics';
 
 const LaunchFlowContent: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const { data, loading, updateProfile } = useApp();
   const { termsEvaluation, acceptTerms, acknowledgePrivacy } = useLegalConsent();
   const navigate = useNavigate();
   const [dialogOpen, setDialogOpen] = useState(false);
+  const calibrationEventSent = useRef(false);
 
   const hasInProgressCalibration = Boolean(
     data?.calibrationSession &&
@@ -25,7 +26,12 @@ const LaunchFlowContent: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       setDialogOpen(true);
       return;
     }
-    navigate(data?.profile.onboardingCompleted && !hasInProgressCalibration ? '/' : '/onboarding');
+    const needsCalibration = !data?.profile.onboardingCompleted || hasInProgressCalibration;
+    if (needsCalibration && !calibrationEventSent.current) {
+      calibrationEventSent.current = true;
+      trackMarketingEvent('calibration_started');
+    }
+    navigate(needsCalibration ? '/onboarding' : '/');
   }, [data?.profile.onboardingCompleted, hasInProgressCalibration, loading, navigate, termsEvaluation.requiresAcceptance]);
 
   const recordFirstUseLegalAcceptance = () => {

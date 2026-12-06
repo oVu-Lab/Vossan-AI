@@ -340,7 +340,7 @@ in `docs/LEGAL_AND_PROVIDER_REVIEW_PACKAGE.md`.
 - **Why P1-3 remains unresolved:** Contrast, target-size, and public-route DOM defects
   were fixed and tested, but screen-reader, reflow, text-spacing, and the
   authenticated-route matrix remain incomplete.
-- **Why P1-5 remains unresolved:** `docs/ACCESSIBILITY_22AA_FINAL_AUDIT.md` records 7/7
+- **Why P1-5 remains unresolved:** `docs/archive/ACCESSIBILITY_22AA_FINAL_AUDIT.md` records 7/7
   public routes clean for landmarks, names, duplicate IDs, 44px targets, and overflow, but
   the authenticated, physical-device, and zoom/text-spacing audits remain.
 - **Exact action required:** Complete the criterion-by-criterion WCAG 2.2 AA matrix across
@@ -365,7 +365,7 @@ confirmations in their own right. Full question sets and non-fabrication rules a
 - **P1-23 — Live AI provider verification.** Real Gemini key validity, model availability,
   quota, regional availability, and streaming behavior with authorized keys. All current
   AI Coach and Gemini evidence is mock-based, per
-  `docs/AI_COACH_LIFECYCLE_E2E_REPORT.md` and `docs/FINAL_RELEASE_GATE_REPORT.md`.
+  `docs/archive/AI_COACH_LIFECYCLE_E2E_REPORT.md` and `docs/archive/FINAL_RELEASE_GATE_REPORT.md`.
   Requires an authorized environment with real credentials. Eligibility and disclosure
   gates must remain enforced — verification goes through the gates, never around them.
 - **Cloudflare platform confirmation.** Worker, Pages, D1, and Durable Object availability

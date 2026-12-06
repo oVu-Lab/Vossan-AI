@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { ArrowDown } from 'lucide-react';
 import { HudChip } from '../design-system/hud';
@@ -20,14 +20,11 @@ import {
   SocialProofSection,
 } from '../marketing/WelcomeSections';
 
-const WelcomeLaunchFlow = lazy(() => import('../marketing/WelcomeLaunchFlow'));
-
 /* -------------------------------------------------------------------------- */
 /* Screen 1: Welcome / marketing landing (own lazy chunk)                     */
 /* -------------------------------------------------------------------------- */
 export const WelcomePage: React.FC = () => {
   const location = useLocation();
-  const [launchRequested, setLaunchRequested] = useState(false);
   const [booting, skipBoot] = useBootSequence();
   const [showStickyCta, setShowStickyCta] = useState(false);
   const heroRef = useRef<HTMLElement>(null);
@@ -35,7 +32,7 @@ export const WelcomePage: React.FC = () => {
 
   const handleLaunch = useCallback(() => {
     trackMarketingEvent('hero_cta_click');
-    setLaunchRequested(true);
+    window.dispatchEvent(new Event('vossan:launch'));
   }, []);
 
   // Hash navigation (#faq, #modules, #demo) + deep link #launch from other public pages.
@@ -134,11 +131,6 @@ export const WelcomePage: React.FC = () => {
       </div>
       {!showStickyCta ? null : <div className="sm:hidden h-16" aria-hidden="true" />}
 
-      {launchRequested && (
-        <Suspense fallback={null}>
-          <WelcomeLaunchFlow onClose={() => setLaunchRequested(false)} />
-        </Suspense>
-      )}
     </MarketingLayout>
   );
 };

@@ -88,6 +88,8 @@ const notFoundMarkup = renderToString(
 );
 const { body: notFoundBody, head: notFoundHead } = extractPrerenderHead(notFoundMarkup);
 const notFoundHtml = htmlTemplate
+  .replace(/<title data-default-seo>[\s\S]*?<\/title>/, '')
+  .replace(/<meta data-default-seo name="description"[^>]*\/>/, '')
   .replace('</head>', `${notFoundHead}\n  </head>`)
   .replace('<div id="root"></div>', `<div id="root">${notFoundBody}</div>`);
 fs.writeFileSync(path.join(dist, '404.html'), notFoundHtml);

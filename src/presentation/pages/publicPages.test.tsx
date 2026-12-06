@@ -100,13 +100,15 @@ describe('Public Product Pages — About, Contact, Pricing & Zero-Backend Render
 
   it('wires /about, /contact, and /pricing as standalone public routes before AppShell and links them in LegalFooter', () => {
     const appSource = readRepoFile('src/App.tsx');
-    const appShellIndex = appSource.indexOf('element={<AppShell />}');
+    const runtimeSource = readRepoFile('src/AppRuntime.tsx');
+    const appShellIndex = runtimeSource.indexOf('element={<AppShell />}');
     assert.ok(appShellIndex !== -1);
 
     for (const route of ['/about', '/contact', '/pricing']) {
-      const idx = appSource.indexOf(`path="${route}"`);
-      assert.ok(idx !== -1, `App.tsx must register ${route}`);
+      const idx = runtimeSource.indexOf(`path="${route}"`);
+      assert.ok(idx !== -1, `AppRuntime.tsx must retain ${route}`);
       assert.ok(idx < appShellIndex, `${route} must be registered outside AppShell`);
+      assert.ok(appSource.includes(`pathname === '${route}'`), `App.tsx must select public ${route} without loading AppRuntime`);
     }
 
     const footerHtml = renderToStaticMarkup(

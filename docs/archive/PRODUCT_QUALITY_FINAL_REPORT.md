@@ -2,7 +2,7 @@
 
 Date: 2026-12-02. Repository: `/Users/julian/Projects/Vossan-AI`.
 
-Companion documents: `docs/PRODUCT_QUALITY_AUDIT.md`, `docs/PRODUCT_QUALITY_PROGRESS.md`, `docs/PRODUCT_QUALITY_PLAN.md`.
+Companion documents: `docs/archive/PRODUCT_QUALITY_AUDIT.md`, `docs/PRODUCT_QUALITY_PROGRESS.md`, `docs/PRODUCT_QUALITY_PLAN.md`.
 
 This sprint continued the existing Product Quality Overhaul. It did not redeploy, run remote migrations, modify production data, use live Stripe/production databases, commit, push, or merge. Local-first architecture, IndexedDB as the primary store, Premium account isolation, Gemini restrictions, and the advertising kill switch were preserved.
 
