@@ -80,6 +80,8 @@ export interface UserPreferences {
   >;
   notifications: NotificationPreference;
   dashboardOrder: DashboardWidgetId[];
+  dashboardLayout?: Partial<Record<DashboardWidgetId, 'S' | 'M' | 'L' | 'XL'>>;
+  dashboardDensity?: 'comfortable' | 'compact';
   navigationMode?: NavigationMode;
   hudIntensity?: 'minimal' | 'standard' | 'max';
   dockPins?: string[];

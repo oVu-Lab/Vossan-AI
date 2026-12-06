@@ -196,6 +196,7 @@ export const AppShell: React.FC = () => {
   const reducedMotion = useReducedMotionSafe();
   const hudIntensity = useHudIntensity(data?.preferences.hudIntensity);
   const [mobileOverflowOpen, setMobileOverflowOpen] = useState(false);
+  const [intensityPopoverOpen, setIntensityPopoverOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [isCompact, setIsCompact] = useState(
@@ -205,6 +206,7 @@ export const AppShell: React.FC = () => {
     () => typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches,
   );
   const [announcement, setAnnouncement] = useState('');
+  const [typedRankTitle, setTypedRankTitle] = useState('');
   const [localTime, setLocalTime] = useState(() => formatLocalTime(new Date()));
   const [aiLink, setAiLink] = useState<{ configured: boolean; provider: string }>({
     configured: false,
@@ -275,6 +277,25 @@ export const AppShell: React.FC = () => {
       setAnnouncement(`HUD intensity changed to ${hudIntensity.level}.`);
     }
   }, [hudIntensity.level]);
+
+  useEffect(() => {
+    if (!levelUpBanner) {
+      setTypedRankTitle('');
+      return;
+    }
+    if (hudIntensity.level === 'minimal') {
+      setTypedRankTitle(levelUpBanner.title);
+      return;
+    }
+    setTypedRankTitle('');
+    let index = 0;
+    const timer = window.setInterval(() => {
+      index += 1;
+      setTypedRankTitle(levelUpBanner.title.slice(0, index));
+      if (index >= levelUpBanner.title.length) window.clearInterval(timer);
+    }, 28);
+    return () => window.clearInterval(timer);
+  }, [hudIntensity.level, levelUpBanner?.level, levelUpBanner?.title]);
 
   const previousXp = React.useRef(xpSummary.displayedXp);
   useEffect(() => {
@@ -439,7 +460,7 @@ export const AppShell: React.FC = () => {
       {/* HUD Status Strip */}
       <header
         aria-label="HUD status strip"
-        className="relative z-20 flex h-[44px] shrink-0 items-center justify-between gap-1 border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)] pl-safe pr-safe pt-safe sm:h-[40px]"
+        className="relative z-20 flex min-h-[44px] shrink-0 items-center justify-between gap-1 border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)] pl-safe pr-safe pt-safe sm:min-h-[40px]"
       >
         <div className="flex min-w-0 items-center gap-1.5 pl-2 sm:pl-3">
           <Link to="/" className="group flex shrink-0 items-center gap-1.5" aria-label={`${APP_CONFIG.name} home`}>
@@ -465,20 +486,22 @@ export const AppShell: React.FC = () => {
             value={streak}
             tone="amber"
             ariaLabel={`Current streak ${streak}`}
+            animateChange={hudIntensity.level !== 'minimal'}
           />
           <TelemetryChip
             to="/achievements"
             testId={isCompact ? 'sidebar-xp-card' : undefined}
-            className="md:hidden !min-h-[36px] !px-1.5"
+            className="md:hidden !min-h-[44px] !px-1.5"
             label="XP + LV"
             value={`LV ${String(levelInfo.level).padStart(2, '0')} · ${xpSummary.displayedXp} XP`}
             ariaLabel={`Operator rank clearance: ${levelInfo.title}, level ${levelInfo.level}, ${xpSummary.displayedXp} XP`}
+            animateChange={hudIntensity.level !== 'minimal'}
           />
         </div>
 
         <div className="hidden min-w-0 flex-1 items-center justify-center gap-1.5 overflow-hidden px-1 md:flex">
-          <TelemetryChip className="!min-h-[32px]" label="Local Time" value={localTime} tone="accent" />
-          <TelemetryChip className="!min-h-[32px]" label="Streak" value={streak} tone="amber" />
+          <TelemetryChip className="!min-h-[32px]" label="Local Time" value={localTime} tone="accent" animateChange={hudIntensity.level !== 'minimal'} />
+          <TelemetryChip className="!min-h-[32px]" label="Streak" value={streak} tone="amber" animateChange={hudIntensity.level !== 'minimal'} />
           <TelemetryChip
             to="/achievements"
             testId={isCompact ? undefined : 'sidebar-xp-card'}
@@ -486,21 +509,39 @@ export const AppShell: React.FC = () => {
             label="XP + LV"
             value={`LV ${String(levelInfo.level).padStart(2, '0')} · ${xpSummary.displayedXp} XP`}
             ariaLabel={`Operator rank clearance: ${levelInfo.title}, level ${levelInfo.level}, ${xpSummary.displayedXp} XP`}
+            animateChange={hudIntensity.level !== 'minimal'}
           />
           <TelemetryChip
             label="Sync State"
             value={syncState}
             tone={syncState === 'Offline' ? 'amber' : 'emerald'}
-            animateChange
+            animateChange={hudIntensity.level !== 'minimal'}
           />
           <TelemetryChip
             label="AI Link"
             value={aiLink.configured ? `Ready · ${aiLink.provider}` : 'No key'}
             tone={aiLink.configured ? 'emerald' : 'neutral'}
+            animateChange={hudIntensity.level !== 'minimal'}
           />
         </div>
 
         <div className="flex shrink-0 items-center gap-1 pr-1.5 sm:gap-1.5 sm:pr-3">
+          <div className="relative hidden lg:block">
+            <button
+              type="button"
+              onClick={() => setIntensityPopoverOpen((open) => !open)}
+              aria-expanded={intensityPopoverOpen}
+              aria-haspopup="dialog"
+              className="inline-flex min-h-[36px] items-center border border-[var(--border-subtle)] bg-[var(--surface-scrim)] px-2 font-mono text-[11px] uppercase tracking-wide text-[var(--ink-secondary)]"
+            >
+              HUD: {hudIntensity.requestedLevel}
+            </button>
+            {intensityPopoverOpen && (
+              <div role="dialog" aria-label="HUD intensity controls" className="absolute right-0 top-full z-50 mt-2 w-64 border border-[var(--border-glow)] bg-[var(--surface-elevated)] p-3 shadow-[var(--shadow-elevated)]">
+                {intensitySelector}
+              </div>
+            )}
+          </div>
           <ContextualUtilityHeaderTrigger
             reducedMotion={reducedMotion}
             showOnDesktop={isLegacyNav}
@@ -815,13 +856,14 @@ export const AppShell: React.FC = () => {
       <Dialog
         open={Boolean(levelUpBanner)}
         onClose={dismissLevelUp}
-        title={levelUpBanner ? `Rank Clearance Elevated` : ''}
+        title={levelUpBanner ? 'RANK CLEARANCE ELEVATED' : ''}
         description="Consistent daily actions compound quietly."
         maxWidthClass="max-w-sm"
       >
         {levelUpBanner && bannerSigil && (
           <div className="text-center py-2 space-y-4">
-            <div className="flex justify-center">
+            <div className={`level-clearance-sigil relative flex justify-center ${hudIntensity.level === 'minimal' ? '' : 'sigil-ascension-ring'}`}>
+              <span aria-hidden="true" className={`level-clearance-flash ${hudIntensity.level === 'minimal' ? 'hidden' : 'sigil-ascension-flash'}`} />
               <OrbitalSignalSigil
                 size={96}
                 tier={bannerSigil.tier}
@@ -835,10 +877,10 @@ export const AppShell: React.FC = () => {
                 className="font-mono text-[10px] uppercase tracking-[0.14em]"
                 style={{ color: ORBITAL_SIGIL_SPECS[bannerSigil.tier].theme.primary }}
               >
-                Tier {bannerSigil.tier} · Level {levelUpBanner.level}
+                TIER {bannerSigil.tier} · LEVEL {levelUpBanner.level}
               </p>
-              <p className="font-display text-lg font-bold text-[var(--ink-primary)] tracking-tight mt-1">
-                {levelUpBanner.title}
+              <p className="font-display text-lg font-bold text-[var(--ink-primary)] tracking-tight mt-1" aria-live="polite">
+                {typedRankTitle}
               </p>
               <p className="text-xs text-[var(--ink-secondary)] mt-1">
                 Visit Achievements to inspect newly unlocked signal palettes and badges.
