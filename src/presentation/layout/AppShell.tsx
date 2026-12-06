@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, Outlet, useLocation } from 'react-router-dom';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Activity,
@@ -69,6 +69,8 @@ import {
 } from '../design-system/motion';
 import { playInterfaceSound, useSoundSettings } from '../design-system/sound';
 import { useHudIntensity, type HudIntensityLevel } from '../design-system/useHudIntensity';
+import type { ShortcutTargetLike } from './commandPaletteModel';
+import { parseNavigationChord, shouldIgnoreKeyboardShortcut } from './commandPaletteModel';
 import { ThirdPartyAIDisclosureDialog } from '../components/JustInTimeConsent';
 import { LegalAcceptanceGate } from '../components/LegalAcceptanceGate';
 import { LegalFooter } from '../components/LegalFooter';
@@ -139,9 +141,18 @@ const PREMIUM_NAV_GROUP: HudNavCluster = {
   ],
 };
 
+const LazyCommandPalette = lazy(() => import('./CommandPalette').then((module) => ({ default: module.CommandPalette })));
+
 function formatLocalTime(date: Date): string {
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
+
+const ShortcutRow: React.FC<{ keys: string; label: string }> = ({ keys, label }) => (
+  <div className="flex items-center justify-between gap-4 border-b border-[var(--border-subtle)] py-2 last:border-b-0">
+    <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">{keys}</dt>
+    <dd>{label}</dd>
+  </div>
+);
 
 export const AppShell: React.FC = () => {
   const {
@@ -149,6 +160,7 @@ export const AppShell: React.FC = () => {
     data,
     levelInfo,
     xpSummary,
+    logHabitProgress,
     ascensionTriggerId,
     toasts,
     dismissToast,
@@ -180,6 +192,7 @@ export const AppShell: React.FC = () => {
   const hudIntensity = useHudIntensity(data?.preferences.hudIntensity);
   const [mobileOverflowOpen, setMobileOverflowOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [isCompact, setIsCompact] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches,
   );
@@ -199,6 +212,7 @@ export const AppShell: React.FC = () => {
     purpose: ThirdPartyDisclosurePurpose;
   } | null>(null);
   const location = useLocation();
+  const navigate = useNavigate();
   const navigationMode: 'hud' | 'legacy' = data?.preferences.navigationMode ?? 'hud';
   const isLegacyNav = navigationMode === 'legacy';
   const activeRoute = visibleNavGroups.flatMap((group, groupIndex) =>
@@ -295,6 +309,47 @@ export const AppShell: React.FC = () => {
   const changeHudIntensity = (level: HudIntensityLevel) => {
     void updatePreferences({ hudIntensity: level });
   };
+  const chordStartedAt = useRef<number | null>(null);
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if (shouldIgnoreKeyboardShortcut(event.target as ShortcutTargetLike | null)) return;
+      const key = event.key.toLowerCase();
+      if ((event.metaKey || event.ctrlKey) && key === 'k') {
+        event.preventDefault();
+        setCommandPaletteOpen(true);
+        chordStartedAt.current = null;
+        return;
+      }
+      if (event.key === '/') {
+        event.preventDefault();
+        setCommandPaletteOpen(true);
+        chordStartedAt.current = null;
+        return;
+      }
+      if (event.key === '?') {
+        event.preventDefault();
+        setShortcutsOpen(true);
+        chordStartedAt.current = null;
+        return;
+      }
+
+      if (chordStartedAt.current !== null) {
+        const route = parseNavigationChord('g', key, Date.now() - chordStartedAt.current);
+        chordStartedAt.current = null;
+        if (route) {
+          event.preventDefault();
+          navigate(route);
+          setAnnouncement(`Navigated to ${route === '/' ? 'Dashboard' : route.slice(1)}.`);
+        }
+        return;
+      }
+      if (key === 'g' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        chordStartedAt.current = Date.now();
+      }
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, [navigate]);
   const syncState = !premium.account
     ? 'Local-only'
     : !isOnline || premium.syncUiStatus.isOffline
@@ -512,13 +567,42 @@ export const AppShell: React.FC = () => {
           </button>
         </div>
       </Sheet>
+      {commandPaletteOpen && (
+        <Suspense fallback={null}>
+          <LazyCommandPalette
+            open={commandPaletteOpen}
+            onClose={() => setCommandPaletteOpen(false)}
+            navigationGroups={visibleNavGroups}
+            pathname={location.pathname}
+            currentTheme={currentTheme}
+            onToggleTheme={toggleTheme}
+            soundEnabled={soundEnabled}
+            onToggleSound={toggleSound}
+            hudIntensity={hudIntensity.requestedLevel}
+            onChangeHudIntensity={changeHudIntensity}
+            habits={data?.habits ?? []}
+            habitLogs={data?.habitLogs ?? []}
+            dateKey={xpSummary.activeDayId}
+            onLogHabit={logHabitProgress}
+            announce={setAnnouncement}
+          />
+        </Suspense>
+      )}
       <Dialog
-        open={commandPaletteOpen}
-        onClose={() => setCommandPaletteOpen(false)}
-        title="Command palette"
-        description="Search routes and actions."
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
+        title="Keyboard shortcuts"
+        description="Keyboard navigation for the Vossan cockpit."
       >
-        <p className="text-sm text-[var(--ink-secondary)]">Command palette is opening…</p>
+        <dl className="space-y-2 text-sm text-[var(--ink-primary)]">
+          <ShortcutRow keys="⌘K / Ctrl+K or /" label="Open command palette" />
+          <ShortcutRow keys="?" label="Show this shortcuts sheet" />
+          <ShortcutRow keys="G D" label="Dashboard" />
+          <ShortcutRow keys="G C" label="Coach" />
+          <ShortcutRow keys="G F" label="Focus" />
+          <ShortcutRow keys="G H" label="Habits" />
+          <ShortcutRow keys="G P" label="Planner" />
+        </dl>
       </Dialog>
       <div className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</div>
 

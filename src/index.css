@@ -1894,6 +1894,33 @@
   border-color: var(--accent-primary);
 }
 
+.hud-command-palette-row {
+  position: relative;
+  isolation: isolate;
+}
+.hud-command-palette-row::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: repeating-linear-gradient(
+    180deg,
+    transparent 0,
+    transparent 3px,
+    color-mix(in srgb, var(--accent-primary) 18%, transparent) 3px,
+    color-mix(in srgb, var(--accent-primary) 18%, transparent) 4px
+  );
+}
+.hud-command-palette-row[aria-selected="true"]::after {
+  opacity: 0.6;
+}
+.hud-command-palette-row > * {
+  position: relative;
+  z-index: 1;
+}
+
 /* Power-on: clip-path reveal 0 → 100% in 420ms */
 @keyframes hud-power-on {
   from { clip-path: inset(0 100% 0 0); opacity: 0.4; }
