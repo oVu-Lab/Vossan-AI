@@ -3,9 +3,32 @@ build/
 dev-dist
 dist/
 coverage/
-e2e/screenshots/
-.DS_Store
-*.log
+.wrangler/
+.cache/
+*.tsbuildinfo
+
+# Local secrets & environment variables
 .env*
 !.env.example
+.dev.vars
+.dev.vars.*
+
+# Local databases
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+.meridian-premium-dev.sqlite*
+
+# Playwright & UI debug artifacts
+e2e/screenshots/
+.playwright-mcp/
+playwright-report/
+test-results/
+/*.png
+
+# OS, logs & local agent notes
+.DS_Store
+*.log
 Agents.md
+AGENTS.md
