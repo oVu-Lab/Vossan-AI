@@ -6,19 +6,19 @@ import { LegalConsentProvider } from './presentation/context/LegalConsentContext
 import { PremiumProvider } from './presentation/context/PremiumContext';
 import { AppShell } from './presentation/layout/AppShell';
 import { Button, ErrorState, SkeletonBlock } from './presentation/design-system/primitives';
-import { lazyWithRecovery } from './presentation/routing/lazyRoute';
+import { lazyWithRecovery, preloadableLazyRoute } from './presentation/routing/lazyRoute';
 
 // Route-level code splitting: public marketing routes, onboarding and the dashboard each ship
 // in their own chunk so /welcome does not download the logged-in app.
-const WelcomePage = lazyWithRecovery(
+const WelcomePage = preloadableLazyRoute(
   () => import('./presentation/pages/WelcomePage').then((m) => ({ default: m.WelcomePage })),
   'WelcomePage',
 );
-const FeaturePage = lazyWithRecovery(
+const FeaturePage = preloadableLazyRoute(
   () => import('./presentation/pages/MarketingPages').then((m) => ({ default: m.FeaturePage })),
   'FeaturePage',
 );
-const NotFoundPage = lazyWithRecovery(
+const NotFoundPage = preloadableLazyRoute(
   () => import('./presentation/pages/MarketingPages').then((m) => ({ default: m.NotFoundPage })),
   'NotFoundPage',
 );
@@ -130,15 +130,15 @@ const DataManagementPage = lazyWithRecovery(
   () => import('./presentation/pages/WorkspacePages').then((m) => ({ default: m.DataManagementPage })),
   'DataManagementPage',
 );
-const AboutPage = lazyWithRecovery(
+const AboutPage = preloadableLazyRoute(
   () => import('./presentation/pages/PublicPages').then((m) => ({ default: m.AboutPage })),
   'AboutPage',
 );
-const ContactPage = lazyWithRecovery(
+const ContactPage = preloadableLazyRoute(
   () => import('./presentation/pages/PublicPages').then((m) => ({ default: m.ContactPage })),
   'ContactPage',
 );
-const PricingPage = lazyWithRecovery(
+const PricingPage = preloadableLazyRoute(
   () => import('./presentation/pages/PublicPages').then((m) => ({ default: m.PricingPage })),
   'PricingPage',
 );
@@ -154,14 +154,42 @@ const CommunityPage = lazyWithRecovery(
   () => import('./presentation/pages/CommunityPage').then((m) => ({ default: m.CommunityPage })),
   'CommunityPage',
 );
-const PolicyCenterPage = lazyWithRecovery(
+const PolicyCenterPage = preloadableLazyRoute(
   () => import('./presentation/pages/LegalPolicyPages').then((m) => ({ default: m.PolicyCenterPage })),
   'PolicyCenterPage',
 );
-const LegalPolicyDetailPage = lazyWithRecovery(
+const LegalPolicyDetailPage = preloadableLazyRoute(
   () => import('./presentation/pages/LegalPolicyPages').then((m) => ({ default: m.LegalPolicyDetailPage })),
   'LegalPolicyDetailPage',
 );
+
+/**
+ * Public marketing routes render without waiting for the local IndexedDB vault, so prerendered
+ * HTML is replaced in a single commit and crawlers/first paint never see a loading skeleton.
+ */
+export function isPublicMarketingPath(pathname: string): boolean {
+  return (
+    pathname === '/welcome' ||
+    pathname === '/about' ||
+    pathname === '/contact' ||
+    pathname === '/pricing' ||
+    pathname === '/legal' ||
+    pathname.startsWith('/legal/') ||
+    pathname.startsWith('/features/')
+  );
+}
+
+/** Preloads the chunk for a public route (called by main.tsx before mounting). */
+export function preloadRouteForPath(pathname: string): Promise<void> {
+  if (pathname === '/welcome') return WelcomePage.preload();
+  if (pathname === '/about') return AboutPage.preload();
+  if (pathname === '/contact') return ContactPage.preload();
+  if (pathname === '/pricing') return PricingPage.preload();
+  if (pathname === '/legal') return PolicyCenterPage.preload();
+  if (pathname.startsWith('/legal/')) return LegalPolicyDetailPage.preload();
+  if (pathname.startsWith('/features/')) return FeaturePage.preload();
+  return Promise.resolve();
+}
 
 class AppErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -234,21 +262,23 @@ const FirstLaunchRedirectHandler: React.FC = () => {
   return null;
 };
 
-const RootRouter: React.FC = () => {
+const VaultBootScreen: React.FC = () => (
+  <div className="min-h-screen bg-[var(--surface-canvas)] flex items-center justify-center p-8">
+    <div className="w-full max-w-md space-y-3">
+      <SkeletonBlock className="h-10 w-40 mx-auto" />
+      <SkeletonBlock className="h-24 w-full" />
+    </div>
+  </div>
+);
+
+const AppRoutes: React.FC = () => {
   const { data, loading, error, refreshData } = useApp();
+  const location = useLocation();
+  const publicRoute = isPublicMarketingPath(location.pathname);
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-[var(--surface-canvas)] flex items-center justify-center p-8">
-        <div className="w-full max-w-md space-y-3">
-          <SkeletonBlock className="h-10 w-40 mx-auto" />
-          <SkeletonBlock className="h-24 w-full" />
-        </div>
-      </div>
-    );
-  }
+  if (loading && !publicRoute) return <VaultBootScreen />;
 
-  if (error) {
+  if (error && !publicRoute) {
     return (
       <div className="min-h-screen bg-[var(--surface-canvas)] flex items-center justify-center p-6">
         <div className="max-w-md w-full">
@@ -268,62 +298,66 @@ const RootRouter: React.FC = () => {
   );
 
   return (
-    <BrowserRouter>
-      <FirstLaunchRedirectHandler />
-      <Suspense fallback={<PageLoader />}>
-        <Routes>
-          {/* Standalone Entry, Onboarding & Public Legal Flows */}
-          <Route path="/welcome" element={<WelcomePage />} />
-          <Route path="/onboarding" element={<OnboardingPage />} />
-          <Route path="/about" element={<AboutPage />} />
-          <Route path="/contact" element={<ContactPage />} />
-          <Route path="/pricing" element={<PricingPage />} />
-          <Route path="/legal" element={<PolicyCenterPage />} />
-          <Route path="/legal/:slug" element={<LegalPolicyDetailPage />} />
-          <Route path="/features/:slug" element={<FeaturePage />} />
-          <Route path="*" element={<NotFoundPage />} />
+    <Suspense fallback={<PageLoader />}>
+      <Routes>
+        {/* Standalone Entry, Onboarding & Public Legal Flows */}
+        <Route path="/welcome" element={<WelcomePage />} />
+        <Route path="/onboarding" element={<OnboardingPage />} />
+        <Route path="/about" element={<AboutPage />} />
+        <Route path="/contact" element={<ContactPage />} />
+        <Route path="/pricing" element={<PricingPage />} />
+        <Route path="/legal" element={<PolicyCenterPage />} />
+        <Route path="/legal/:slug" element={<LegalPolicyDetailPage />} />
+        <Route path="/features/:slug" element={<FeaturePage />} />
+        <Route path="*" element={<NotFoundPage />} />
 
-          {/* Main Application Shell */}
-          <Route element={<AppShell />}>
-            <Route path="/privacy" element={<PrivacyPage />} />
-            <Route
-              path="/"
-              element={isFreshFirstLaunch ? <Navigate to="/welcome" replace /> : <DashboardPage />}
-            />
-            <Route path="/ai-setup" element={<AISetupPage />} />
-            <Route path="/coach" element={<AICoachPage />} />
-            <Route path="/planner" element={<DailyPlannerPage />} />
-            <Route path="/calendar" element={<CalendarPage />} />
-            <Route path="/habits" element={<HabitsPage />} />
-            <Route path="/habits/:id" element={<HabitDetailPage />} />
-            <Route path="/goals" element={<GoalsPage />} />
-            <Route path="/goals/:id" element={<GoalDetailPage />} />
-            <Route path="/workouts" element={<WorkoutsDashboardPage />} />
-            <Route path="/workouts/library" element={<WorkoutLibraryPage />} />
-            <Route path="/workouts/session" element={<WorkoutSessionPage />} />
-            <Route path="/workouts/session/:templateId" element={<WorkoutSessionPage />} />
-            <Route path="/nutrition" element={<NutritionJournalPage />} />
-            <Route path="/nutrition/scanner" element={<FoodScannerPage />} />
-            <Route path="/focus" element={<FocusPage />} />
-            <Route path="/social" element={<SocialPracticePage />} />
-            <Route path="/wellness" element={<WellnessPage />} />
-            <Route path="/style" element={<OutfitFeedbackPage />} />
-            <Route path="/breathing" element={<BreathingPage />} />
-            <Route path="/challenges" element={<ChallengesPage />} />
-            <Route path="/achievements" element={<AchievementsPage />} />
-            <Route path="/analytics" element={<AnalyticsPage />} />
-            <Route path="/reports/weekly" element={<WeeklyReportPage />} />
-            <Route path="/profile" element={<ProfilePage />} />
-            <Route path="/settings" element={<SettingsPage />} />
-            <Route path="/data" element={<DataManagementPage />} />
-            <Route path="/leaderboard" element={<LeaderboardPage />} />
-            <Route path="/community" element={<CommunityPage />} />
-          </Route>
-        </Routes>
-      </Suspense>
-    </BrowserRouter>
+        {/* Main Application Shell */}
+        <Route element={<AppShell />}>
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route
+            path="/"
+            element={isFreshFirstLaunch ? <Navigate to="/welcome" replace /> : <DashboardPage />}
+          />
+          <Route path="/ai-setup" element={<AISetupPage />} />
+          <Route path="/coach" element={<AICoachPage />} />
+          <Route path="/planner" element={<DailyPlannerPage />} />
+          <Route path="/calendar" element={<CalendarPage />} />
+          <Route path="/habits" element={<HabitsPage />} />
+          <Route path="/habits/:id" element={<HabitDetailPage />} />
+          <Route path="/goals" element={<GoalsPage />} />
+          <Route path="/goals/:id" element={<GoalDetailPage />} />
+          <Route path="/workouts" element={<WorkoutsDashboardPage />} />
+          <Route path="/workouts/library" element={<WorkoutLibraryPage />} />
+          <Route path="/workouts/session" element={<WorkoutSessionPage />} />
+          <Route path="/workouts/session/:templateId" element={<WorkoutSessionPage />} />
+          <Route path="/nutrition" element={<NutritionJournalPage />} />
+          <Route path="/nutrition/scanner" element={<FoodScannerPage />} />
+          <Route path="/focus" element={<FocusPage />} />
+          <Route path="/social" element={<SocialPracticePage />} />
+          <Route path="/wellness" element={<WellnessPage />} />
+          <Route path="/style" element={<OutfitFeedbackPage />} />
+          <Route path="/breathing" element={<BreathingPage />} />
+          <Route path="/challenges" element={<ChallengesPage />} />
+          <Route path="/achievements" element={<AchievementsPage />} />
+          <Route path="/analytics" element={<AnalyticsPage />} />
+          <Route path="/reports/weekly" element={<WeeklyReportPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/data" element={<DataManagementPage />} />
+          <Route path="/leaderboard" element={<LeaderboardPage />} />
+          <Route path="/community" element={<CommunityPage />} />
+        </Route>
+      </Routes>
+    </Suspense>
   );
 };
+
+const RootRouter: React.FC = () => (
+  <BrowserRouter>
+    <FirstLaunchRedirectHandler />
+    <AppRoutes />
+  </BrowserRouter>
+);
 
 export function App() {
   const services = getAppContainer();

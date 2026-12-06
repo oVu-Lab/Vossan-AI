@@ -692,6 +692,7 @@ export const DailyPlannerPage: React.FC = () => {
                     type="submit"
                     className="w-full"
                     disabled={!reflContent.trim() || savingReflection}
+                    aria-label={savingReflection ? 'Saving reflection' : 'Save reflection'}
                   >
                     {savingReflection ? 'Saving...' : 'Save'}
                   </Button>

@@ -170,7 +170,7 @@ export function useRevealVariants(): { container: Variants; item: Variants } {
   const reducedMotion = useReducedMotionSafe();
   if (reducedMotion) {
     return {
-      container: { hidden: { opacity: 0 }, visible: { opacity: 1, transition: { duration: 0.15 } } },
+      container: { hidden: { opacity: 1 }, visible: { opacity: 1 } },
       item: { hidden: { opacity: 1 }, visible: { opacity: 1 } },
     };
   }
