@@ -1892,7 +1892,7 @@
   border: 1px solid var(--border-glow);
   padding: 0.2rem 0.35rem;
   color: var(--accent-primary);
-  font: 600 10px/1 var(--font-mono);
+  font: 600 11px/1 var(--font-mono);
   letter-spacing: 0.08em;
 }
 .hud-panel-status-led {

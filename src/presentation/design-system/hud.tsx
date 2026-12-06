@@ -390,7 +390,7 @@ export const XpLevelRing: React.FC<{
           strokeDashoffset={-circumference * committed / 100}
         />
       </svg>
-      <span className="absolute flex flex-col items-center font-hud text-[9px] font-bold leading-none text-[var(--ink-primary)]">
+      <span className="absolute flex flex-col items-center font-hud text-[11px] font-bold leading-none text-[var(--ink-primary)]">
         LV {String(levelInfo.level).padStart(2, '0')}
       </span>
       <span className="sr-only">
@@ -604,7 +604,7 @@ export const HexReactorDial: React.FC<{
         </svg>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
           {calibrationRequired ? (
-            <span className="max-w-[92px] font-mono text-[9px] font-semibold tracking-wide text-[var(--ink-secondary)]">
+            <span className="max-w-[92px] font-mono text-[11px] font-semibold tracking-wide text-[var(--ink-secondary)]">
               CALIBRATION REQUIRED
             </span>
           ) : (
@@ -612,7 +612,7 @@ export const HexReactorDial: React.FC<{
               {displayPct}%
             </span>
           )}
-          <span className="mt-1 font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">Daily Core</span>
+          <span className="mt-1 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">Daily Core</span>
         </div>
       </div>
       {calibrationRequired && (
@@ -663,7 +663,7 @@ export const StreakEnergyMeter: React.FC<{
         })}
       </div>
       <span className="font-mono text-xs tabular-nums text-[var(--ink-primary)]">{streakLength}d</span>
-      {atRisk && <span className="font-mono text-[10px] uppercase text-[var(--highlight-primary)]">At risk</span>}
+      {atRisk && <span className="font-mono text-[11px] uppercase text-[var(--highlight-primary)]">At risk</span>}
       <span className="sr-only">Streak energy tier: {tier}.</span>
     </div>
   );

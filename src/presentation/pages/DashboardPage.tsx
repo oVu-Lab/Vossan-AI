@@ -49,7 +49,7 @@ import { OrbitalSignalSigil } from '../design-system/OrbitalSignalSigil';
 import { mapLevelToSigilTier, ORBITAL_SIGIL_SPECS } from '../design-system/orbitalSigilSpec';
 import { playInterfaceSound } from '../design-system/sound';
 import { useHudIntensity } from '../design-system/useHudIntensity';
-import { DASHBOARD_SIZE_SPANS, persistDashboardWidgetSize, reorderDashboardWidgets, type DashboardWidgetSize } from './dashboardLayoutModel';
+import { DASHBOARD_SIZE_SPANS, persistDashboardWidgetSize, reorderDashboardWidgets, resolveDashboardWidgetSize, type DashboardWidgetSize } from './dashboardLayoutModel';
 import type { HudPanelStatus } from '../design-system/HudPanel';
 
 const DashboardEditGrid = lazy(() => import('../components/DashboardEditGrid').then((module) => ({ default: module.DashboardEditGrid })));
@@ -117,7 +117,7 @@ const ConditionalDashboardWidgetGrid: React.FC<{
           <div
             key={widget}
             className="dashboard-layout-card"
-            style={{ '--dashboard-span': DASHBOARD_SIZE_SPANS[layout?.[widget] ?? 'M'] } as React.CSSProperties}
+            style={{ '--dashboard-span': DASHBOARD_SIZE_SPANS[resolveDashboardWidgetSize(layout, widget)] } as React.CSSProperties}
           >
             <MemoizedDashboardPanelContent version={panelVersions[widget]}>
               {childNodes[index]}
@@ -516,6 +516,7 @@ export const DashboardPage: React.FC = () => {
   const allVisibleWidgets: DashboardWidgetId[] = data.preferences.dashboardOrder.filter(
     (id): id is DashboardWidgetId => isWidgetVisible(id),
   );
+  const dashboardWidgets = editMode ? data.preferences.dashboardOrder : allVisibleWidgets;
   void tertiaryWidgets;
 
   const setWidgetSize = (id: DashboardWidgetId, size: DashboardWidgetSize) => {
@@ -591,7 +592,7 @@ export const DashboardPage: React.FC = () => {
                 type="button"
                 aria-pressed={(data.preferences.dashboardDensity ?? 'comfortable') === density}
                 onClick={() => void updatePreferences({ dashboardDensity: density })}
-                className="min-h-[36px] border border-[var(--border-subtle)] px-2 font-mono text-[11px] aria-pressed:border-[var(--accent-primary)] aria-pressed:text-[var(--accent-primary)]"
+                className="min-h-[44px] border border-[var(--border-subtle)] px-2 font-mono text-[11px] aria-pressed:border-[var(--accent-primary)] aria-pressed:text-[var(--accent-primary)] sm:min-h-[36px]"
               >
                 {density === 'comfortable' ? 'Comfortable' : 'Compact'}
               </button>
@@ -886,12 +887,12 @@ export const DashboardPage: React.FC = () => {
       {/* ================================================================== */}
       {/* CALM SUPPORTING BENTO GRID (Zero competing primary CTAs)           */}
       {/* ================================================================== */}
-      {allVisibleWidgets.length > 0 && (
+      {(allVisibleWidgets.length > 0 || editMode) && (
         <section aria-label="Workspace modules" className="relative overflow-hidden">
           {scanSweep && hudIntensity.effects.scanSweep && !hudIntensity.paused && <ScanSweep />}
           <ConditionalDashboardWidgetGrid
             editing={editMode}
-            widgets={allVisibleWidgets}
+            widgets={dashboardWidgets}
             hiddenWidgets={data.preferences.hiddenWidgets}
             layout={data.preferences.dashboardLayout}
             panelVersions={panelVersions}
@@ -899,7 +900,7 @@ export const DashboardPage: React.FC = () => {
             onSizeChange={setWidgetSize}
             onVisibilityToggle={toggleWidgetVisibility}
           >
-          {allVisibleWidgets.map((widgetId) => {
+          {dashboardWidgets.map((widgetId) => {
             if (widgetId === 'priorities') {
               return (
                 <HudPanel
@@ -910,7 +911,7 @@ export const DashboardPage: React.FC = () => {
                     ? `${dailySummary.overdueTasksCount} overdue · ${dailySummary.tasksCompleted}/${dailySummary.tasksTotalToday} tasks`
                     : `${dailySummary.tasksCompleted}/${dailySummary.tasksTotalToday} tasks · ${dailySummary.habitsCompleted}/${dailySummary.habitsScheduled} habits`}
                   status={dailySummary.overdueTasksCount > 0 ? 'attention' : 'nominal'}
-                  actions={<Link to="/planner" className="min-h-[36px] inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">Planner <ArrowRight className="w-3 h-3" /></Link>}
+                  actions={<Link to="/planner" className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">Planner <ArrowRight className="w-3 h-3" /></Link>}
                   boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
                   bootIndex={data.preferences.dashboardOrder.indexOf(widgetId) + 2}
                   compact={data.preferences.dashboardDensity === 'compact'}
@@ -1016,7 +1017,7 @@ export const DashboardPage: React.FC = () => {
                   title="TODAY'S HABITS"
                   subtitle={`${dailySummary.habitsCompleted}/${dailySummary.habitsScheduled} completed`}
                   telemetry={<StreakEnergyMeter streakLength={longestStreak} last7Days={streakDays} todayMet={todayHasCompletedHabit} />}
-                  actions={<Link to="/habits" className="min-h-[36px] inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">All <ArrowRight className="w-3 h-3" /></Link>}
+                  actions={<Link to="/habits" className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">All <ArrowRight className="w-3 h-3" /></Link>}
                   boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
                   bootIndex={data.preferences.dashboardOrder.indexOf(widgetId) + 2}
                   compact={data.preferences.dashboardDensity === 'compact'}
@@ -1075,7 +1076,7 @@ export const DashboardPage: React.FC = () => {
                   code="GOL-03"
                   title="ACTIVE GOALS"
                   subtitle={`${guidance.activeGoals.length} active`}
-                  actions={<Link to="/goals" className="min-h-[36px] inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">Manage <ArrowRight className="w-3 h-3" /></Link>}
+                  actions={<Link to="/goals" className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">Manage <ArrowRight className="w-3 h-3" /></Link>}
                   boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
                   bootIndex={data.preferences.dashboardOrder.indexOf(widgetId) + 2}
                   compact={data.preferences.dashboardDensity === 'compact'}
@@ -1138,7 +1139,7 @@ export const DashboardPage: React.FC = () => {
                   code="FOC-04"
                   title="SCHEDULE"
                   subtitle={`${upcomingEvents.length} upcoming`}
-                  actions={<Link to="/calendar" className="min-h-[36px] inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"><Calendar className="w-3.5 h-3.5" />Calendar</Link>}
+                  actions={<Link to="/calendar" className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"><Calendar className="w-3.5 h-3.5" />Calendar</Link>}
                   boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
                   bootIndex={data.preferences.dashboardOrder.indexOf(widgetId) + 2}
                   compact={data.preferences.dashboardDensity === 'compact'}
@@ -1189,7 +1190,7 @@ export const DashboardPage: React.FC = () => {
                   code="RHY-06"
                   title="RHYTHM OVERVIEW"
                   subtitle={`${weekAnalytics.avgHabitConsistency}% average consistency`}
-                  actions={<Link to="/analytics" className="min-h-[36px] inline-flex items-center text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">Analytics</Link>}
+                  actions={<Link to="/analytics" className="min-h-[44px] sm:min-h-[36px] inline-flex items-center text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">Analytics</Link>}
                   boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
                   bootIndex={data.preferences.dashboardOrder.indexOf(widgetId) + 2}
                   compact={data.preferences.dashboardDensity === 'compact'}
@@ -1230,7 +1231,7 @@ export const DashboardPage: React.FC = () => {
                   code="COM-05"
                   title="AI COACH"
                   subtitle={`${data.preferences.coachingTone} tone`}
-                  actions={<Link to="/coach" className="min-h-[36px] inline-flex items-center text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">Open</Link>}
+                  actions={<Link to="/coach" className="min-h-[44px] sm:min-h-[36px] inline-flex items-center text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">Open</Link>}
                   boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
                   bootIndex={data.preferences.dashboardOrder.indexOf(widgetId) + 2}
                   compact={data.preferences.dashboardDensity === 'compact'}
@@ -1287,7 +1288,7 @@ export const DashboardPage: React.FC = () => {
                   subtitle={xpSummary.hasProvisionalLevelPreview
                     ? `LV ${levelInfo.level} → ${xpSummary.provisionalLevel.level}`
                     : `LV ${levelInfo.level} · ${levelInfo.title}`}
-                  actions={<Link to="/achievements" className="min-h-[36px] inline-flex items-center text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">Ledger</Link>}
+                  actions={<Link to="/achievements" className="min-h-[44px] sm:min-h-[36px] inline-flex items-center text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">Ledger</Link>}
                   boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
                   bootIndex={data.preferences.dashboardOrder.indexOf(widgetId) + 2}
                   compact={data.preferences.dashboardDensity === 'compact'}

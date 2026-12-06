@@ -197,6 +197,7 @@ export const AppShell: React.FC = () => {
   const hudIntensity = useHudIntensity(data?.preferences.hudIntensity);
   const [mobileOverflowOpen, setMobileOverflowOpen] = useState(false);
   const [intensityPopoverOpen, setIntensityPopoverOpen] = useState(false);
+  const intensityPopoverRef = useRef<HTMLDivElement>(null);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [isCompact, setIsCompact] = useState(
@@ -220,6 +221,23 @@ export const AppShell: React.FC = () => {
   } | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
+  useEffect(() => {
+    if (!intensityPopoverOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIntensityPopoverOpen(false);
+    };
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (event.target instanceof Node && !intensityPopoverRef.current?.contains(event.target)) {
+        setIntensityPopoverOpen(false);
+      }
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    document.addEventListener('pointerdown', closeOnOutsidePointer);
+    return () => {
+      document.removeEventListener('keydown', closeOnEscape);
+      document.removeEventListener('pointerdown', closeOnOutsidePointer);
+    };
+  }, [intensityPopoverOpen]);
   const navigationMode: 'hud' | 'legacy' = data?.preferences.navigationMode ?? 'hud';
   const isLegacyNav = navigationMode === 'legacy';
   const activeRoute = visibleNavGroups.flatMap((group, groupIndex) =>
@@ -526,7 +544,7 @@ export const AppShell: React.FC = () => {
         </div>
 
         <div className="flex shrink-0 items-center gap-1 pr-1.5 sm:gap-1.5 sm:pr-3">
-          <div className="relative hidden lg:block">
+          <div className="relative hidden lg:block" ref={intensityPopoverRef}>
             <button
               type="button"
               onClick={() => setIntensityPopoverOpen((open) => !open)}
@@ -874,7 +892,7 @@ export const AppShell: React.FC = () => {
             </div>
             <div>
               <p
-                className="font-mono text-[10px] uppercase tracking-[0.14em]"
+                className="font-mono text-[11px] uppercase tracking-[0.14em]"
                 style={{ color: ORBITAL_SIGIL_SPECS[bannerSigil.tier].theme.primary }}
               >
                 TIER {bannerSigil.tier} · LEVEL {levelUpBanner.level}
