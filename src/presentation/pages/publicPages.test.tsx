@@ -121,6 +121,7 @@ describe('Public Product Pages — About, Contact, Pricing & Zero-Backend Render
     assert.match(footerHtml, /href="\/legal"/);
     assert.match(footerHtml, /aria-label="Secondary site links"/);
     assert.ok(footerHtml.includes('min-h-[44px]'));
-    assert.ok(!footerHtml.includes('min-h-[36px]'));
+    // Mobile targets stay 44px; desktop (sm:) may relax to the 36px HUD minimum.
+    assert.doesNotMatch(footerHtml, /(^|[\s"])min-h-\[36px\]/);
   });
 });

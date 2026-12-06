@@ -79,7 +79,7 @@ const NAV_GROUPS: HudNavCluster[] = [
     label: 'Daily Core',
     items: [
       { to: '/', label: 'Dashboard', description: 'Daily overview & next action', icon: LayoutDashboard },
-      { to: '/coach', label: 'AI Coach', description: 'Guided coaching & critique', icon: MessageSquare },
+      { to: '/coach', label: 'AI Coach', description: 'Guided coaching & reviews', icon: MessageSquare },
       { to: '/planner', label: 'Daily Planner', description: 'Tasks, blocks & reflections', icon: CheckSquare },
       { to: '/calendar', label: 'Calendar', description: 'Schedule & time blocks', icon: Calendar },
       { to: '/habits', label: 'Habits', description: 'Routines, streaks & targets', icon: Repeat },
