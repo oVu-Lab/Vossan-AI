@@ -130,7 +130,19 @@ const ConditionalDashboardWidgetGrid: React.FC<{
           <button type="button" onClick={() => moveTo(activeIndex - 1)} disabled={activeIndex === 0} aria-label="Previous dashboard panel" className="min-h-[44px] min-w-[44px] border border-[var(--border-subtle)] disabled:opacity-40">‹</button>
           <div className="flex items-center gap-1.5" role="group" aria-label="Dashboard panel pages">
             {childNodes.map((_, index) => (
-              <button key={index} type="button" onClick={() => moveTo(index)} aria-label={`Show dashboard panel ${index + 1} of ${childNodes.length}`} aria-current={index === activeIndex ? 'step' : undefined} className={`h-2 w-2 rounded-full ${index === activeIndex ? 'bg-[var(--accent-primary)]' : 'bg-[var(--border-strong)]'}`} />
+              <button
+                key={index}
+                type="button"
+                onClick={() => moveTo(index)}
+                aria-label={`Show dashboard panel ${index + 1} of ${childNodes.length}`}
+                aria-current={index === activeIndex ? 'step' : undefined}
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`h-2 w-2 rounded-full ${index === activeIndex ? 'bg-[var(--accent-primary)]' : 'bg-[var(--border-strong)]'}`}
+                />
+              </button>
             ))}
           </div>
           <button type="button" onClick={() => moveTo(activeIndex + 1)} disabled={activeIndex === childNodes.length - 1} aria-label="Next dashboard panel" className="min-h-[44px] min-w-[44px] border border-[var(--border-subtle)] disabled:opacity-40">›</button>
@@ -445,7 +457,16 @@ export const DashboardPage: React.FC = () => {
     toggleTask,
   ];
   const panelVersions: Record<DashboardWidgetId, readonly unknown[]> = {
-    priorities: [...panelCommonVersion, data.tasks, data.calendarEvents, data.habits, data.habitLogs, today],
+    priorities: [
+      ...panelCommonVersion,
+      data.tasks,
+      data.calendarEvents,
+      data.habits,
+      data.habitLogs,
+      data.goals,
+      data.milestones,
+      today,
+    ],
     habits: [...panelCommonVersion, data.habits, data.habitLogs, today],
     goals: [...panelCommonVersion, data.goals, data.tasks, data.milestones, today],
     focus: [...panelCommonVersion, data.calendarEvents, today],
