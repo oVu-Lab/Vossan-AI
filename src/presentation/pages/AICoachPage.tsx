@@ -745,9 +745,7 @@ export const AICoachPage: React.FC = () => {
   return (
     <div className="flex min-h-0 flex-col gap-2 lg:h-[calc(100dvh-var(--hud-dock-h,78px)-148px)] lg:min-h-[420px]">
       <PageHeader
-        kicker="Personal Context Engine"
         title="AI Personal Coach"
-        subtitle="Grounded in your local records; proposed workspace changes always require confirmation."
         actions={
           <Button size="sm" onClick={startNewConversation}>
             <MessageSquarePlus className="w-3.5 h-3.5" />
@@ -768,8 +766,8 @@ export const AICoachPage: React.FC = () => {
             </span>
           </div>
           {data.conversations.length === 0 ? (
-            <p className="text-[11px] text-[var(--ink-muted)] py-2 leading-snug">
-              Start a conversation to save threads locally.
+            <p className="text-[11px] text-[var(--ink-muted)] py-2">
+              No threads yet.
             </p>
           ) : (
             <ul className="space-y-1 overflow-y-auto overscroll-contain flex-1">
@@ -933,7 +931,6 @@ export const AICoachPage: React.FC = () => {
                 <EmptyState
                   compact
                   title="What would you like clarity on today?"
-                  description="Ask a coaching question or request updates to goals, habits, plans, or focus settings."
                 />
                 <div className="grid sm:grid-cols-2 gap-2">
                   {STARTER_PROMPTS.map((prompt) => (
@@ -1152,7 +1149,7 @@ export const AICoachPage: React.FC = () => {
                   runCoachTurn(input);
                 }
               }}
-              placeholder="Ask for coaching clarity or propose updates to goals, habits, plans, or focus..."
+              placeholder="Ask your coach or request workspace updates..."
               aria-label="Message AI Personal Coach"
               className="flex-1 resize-none chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2.5 py-1.5 text-base sm:text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--accent-primary)]"
             />

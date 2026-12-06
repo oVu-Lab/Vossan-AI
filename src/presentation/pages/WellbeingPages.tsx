@@ -186,16 +186,14 @@ export const WellnessPage: React.FC = () => {
   return (
     <div className="space-y-2">
       <PageHeader
-        kicker="Ergonomic Awareness"
-        title="Posture & Workspace Wellness"
-        subtitle="Non-medical desk ergonomics and self-check habits."
+        title="Posture & Wellness"
       />
 
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-2">
         <TelemetryMetric
           label="Ergonomic Readiness"
           value={`${ergonomicScore}%`}
-          detail={`${checkedCount}/5 criteria aligned`}
+          detail={`${checkedCount}/5`}
           accentColor="var(--accent-primary)"
           progress={ergonomicScore}
           icon={<Activity className="w-3.5 h-3.5" />}
@@ -203,21 +201,18 @@ export const WellnessPage: React.FC = () => {
         <TelemetryMetric
           label="Check-Ins Logged"
           value={data.wellnessEntries.length}
-          detail="Stored locally"
           accentColor="var(--signal-emerald)"
           icon={<ShieldCheck className="w-3.5 h-3.5" />}
         />
         <TelemetryMetric
           label="Reset Drills"
           value={`${completedDrills.length}/4`}
-          detail="Current session"
           accentColor="var(--highlight-primary)"
           progress={Math.round((completedDrills.length / 4) * 100)}
         />
         <TelemetryMetric
           label="Local Mirror"
           value={cameraActive ? 'LIVE' : 'STANDBY'}
-          detail="100% on-device video"
           accentColor="var(--signal-teal)"
           icon={<Camera className="w-3.5 h-3.5" />}
         />
@@ -225,16 +220,16 @@ export const WellnessPage: React.FC = () => {
 
       <div className="grid lg:grid-cols-12 gap-2.5 items-stretch">
         <ChamferPanel chamfer="md" variant="hero" accentTop className="lg:col-span-6 p-2.5 flex flex-col justify-between gap-1.5">
-          <SectionHeader title="Manual Ergonomic Checklist" subtitle="No camera required · Privacy-first local check" />
+          <SectionHeader title="Ergonomic Checklist" />
           <form onSubmit={handleSaveCheckin} className="space-y-1.5">
             <div className="hud-row-list">
               {(
                 [
-                  { key: 'screenAtEyeLevel', label: 'Top of screen sits comfortably near eye level' },
-                  { key: 'shouldersRelaxed', label: 'Shoulders feel relaxed and elbows rest near 90°' },
-                  { key: 'feetSupported', label: 'Feet are resting flat on the floor or a support' },
-                  { key: 'tookMovementBreak', label: 'Took a brief standing or stretching break in the past hour' },
-                  { key: 'lightingComfortable', label: 'Room lighting is balanced without harsh screen glare' },
+                  { key: 'screenAtEyeLevel', label: 'Screen top near eye level' },
+                  { key: 'shouldersRelaxed', label: 'Shoulders relaxed, elbows near 90°' },
+                  { key: 'feetSupported', label: 'Feet flat and supported' },
+                  { key: 'tookMovementBreak', label: 'Movement break in the past hour' },
+                  { key: 'lightingComfortable', label: 'Balanced lighting, low glare' },
                 ] as const
               ).map((item) => (
                 <label key={item.key} className="flex items-center gap-2 py-0.5 text-xs text-[var(--ink-primary)] cursor-pointer">
@@ -251,11 +246,11 @@ export const WellnessPage: React.FC = () => {
 
             <div className="pt-1.5 border-t border-[var(--border-subtle)] space-y-0.5">
               <p className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)] font-semibold">
-                General Ergonomic Observation
+                Observation
               </p>
               {computeObservations().slice(0, 1).map((o, idx) => (
                 <p key={idx} className="text-[11px] text-[var(--ink-secondary)] leading-snug truncate">
-                  • {o}
+                  {o}
                 </p>
               ))}
             </div>
@@ -280,17 +275,16 @@ export const WellnessPage: React.FC = () => {
         <div className="lg:col-span-6 flex flex-col gap-2 min-w-0">
           <ChamferPanel chamfer="md" className="p-2.5 space-y-1.5">
             <SectionHeader
-              title="Optional Local Alignment Mirror"
-              subtitle="100% on-device posture guide · Never uploaded"
+              title="Local Alignment Mirror"
             />
             {!caps.cameraAvailable ? (
-              <p className="text-xs text-[var(--ink-muted)] leading-snug">
-                Camera hardware is unavailable in this browser. Use the manual checklist on the left.
+              <p className="text-xs text-[var(--ink-muted)]">
+                Camera unavailable in this browser.
               </p>
             ) : !cameraActive ? (
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11px] text-[var(--ink-secondary)] leading-snug flex-1 min-w-[200px]">
-                  Camera is only requested when activated. Video stays strictly on-device and no frames are saved.
+                <p className="text-[11px] text-[var(--ink-secondary)] flex-1 min-w-[180px]">
+                  On-device video only. Never uploaded or saved.
                 </p>
                 <Button size="sm" variant="secondary" onClick={handleRequestCamera} className="shrink-0">
                   <Camera className="w-3.5 h-3.5" />
@@ -308,7 +302,7 @@ export const WellnessPage: React.FC = () => {
                   </div>
                 </div>
                 <div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
-                  <span>Align shoulders gently with the horizontal guide.</span>
+                  <span>Align shoulders with the guide.</span>
                   <Button size="sm" variant="secondary" onClick={stopCamera}>
                     Stop Camera
                   </Button>
@@ -320,11 +314,11 @@ export const WellnessPage: React.FC = () => {
           <ChamferPanel chamfer="md" variant="quiet" className="p-2.5 flex-1 flex flex-col gap-1.5">
             <SectionHeader
               title="Recent Check-Ins"
-              subtitle={`${data.wellnessEntries.length} saved locally`}
+              subtitle={`${data.wellnessEntries.length} saved`}
             />
             {data.wellnessEntries.length === 0 ? (
-              <div className="flex-1 flex flex-col justify-center text-xs text-[var(--ink-muted)] leading-snug">
-                Complete and save the ergonomic checklist on the left to build your local workspace posture history.
+              <div className="flex-1 flex flex-col justify-center text-xs text-[var(--ink-muted)]">
+                No check-ins yet.
               </div>
             ) : (
               <ul className="hud-row-list max-h-[104px] overflow-y-auto overscroll-contain">
@@ -362,15 +356,7 @@ export const WellnessPage: React.FC = () => {
 
       {/* Bottom Interactive Desk Reset Micro-Drills */}
       <ChamferPanel chamfer="md" variant="quiet" className="p-2.5 space-y-1.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <SectionHeader
-            title="2-Minute Desk Reset Micro-Drills"
-            subtitle="Tap each drill as you complete it to check off your movement break (non-medical)"
-          />
-          <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-            Consult a clinician for persistent pain
-          </span>
-        </div>
+        <SectionHeader title="2-Minute Desk Resets" subtitle="Non-medical · Tap when done" />
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
           {deskDrills.map((drill) => {
             const done = completedDrills.includes(drill.id);
@@ -398,7 +384,6 @@ export const WellnessPage: React.FC = () => {
                   </span>
                 </div>
                 <p className="font-display text-xs font-semibold text-[var(--ink-primary)] truncate">{drill.title}</p>
-                <p className="text-[10.5px] text-[var(--ink-secondary)] leading-snug truncate">{drill.cue}</p>
               </button>
             );
           })}
@@ -531,15 +516,13 @@ export const OutfitFeedbackPage: React.FC = () => {
   return (
     <div className="space-y-2.5">
       <PageHeader
-        kicker="Wardrobe Coordination"
         title="Style & Outfit Feedback"
-        subtitle="Clothing-focused guidance on color harmony, layering, and occasion suitability."
       />
 
       <div className="grid lg:grid-cols-12 gap-3 items-stretch">
         <ChamferPanel chamfer="md" variant="hero" accentTop className="lg:col-span-5 p-3.5 flex flex-col justify-between gap-2.5">
           <div className="space-y-2">
-            <SectionHeader title="Upload Outfit Photo" subtitle="Sent only for analysis · Not stored locally" />
+            <SectionHeader title="Upload Photo" subtitle="Photos are never saved" />
             <Select
               label="Target Occasion"
               value={occasion}
@@ -560,8 +543,8 @@ export const OutfitFeedbackPage: React.FC = () => {
             />
             <label className="flex flex-col items-center justify-center py-4 px-3 chamfer-sm border border-dashed border-[var(--border-strong)] bg-[var(--surface-canvas)] hover:border-[var(--accent-primary)] cursor-pointer text-center transition-colors">
               <Upload className="w-4 h-4 text-[var(--accent-primary)] mb-1" />
-              <span className="text-xs font-semibold text-[var(--ink-primary)]">Choose outfit photograph</span>
-              <span className="text-[10.5px] text-[var(--ink-muted)] mt-0.5">Flat-lay or mirror shot · JPEG, PNG, WebP · Max 5 MB</span>
+              <span className="text-xs font-semibold text-[var(--ink-primary)]">Choose outfit photo</span>
+              <span className="text-[10.5px] text-[var(--ink-muted)] mt-0.5">JPEG, PNG, WebP · Max 5 MB</span>
               <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFile} className="sr-only" />
             </label>
             {previewUrl && (
@@ -571,59 +554,37 @@ export const OutfitFeedbackPage: React.FC = () => {
           </div>
           <Button size="sm" onClick={handleAnalyze} disabled={!imagePayload || loading} className="w-full">
             <Palette className="w-3.5 h-3.5" />
-            {loading ? 'Reviewing Color & Fit Choices...' : 'Get Clothing Feedback'}
+            {loading ? 'Analyzing...' : 'Get Clothing Feedback'}
           </Button>
         </ChamferPanel>
 
         <ChamferPanel chamfer="md" variant="quiet" className="lg:col-span-7 p-3.5 flex flex-col gap-2.5 min-w-0">
-          <SectionHeader title="Saved Style Notes" subtitle={`${data.outfitEntries.length} reviews · Clothing-only critique`} />
+          <SectionHeader title="Saved Style Notes" subtitle={`${data.outfitEntries.length} saved`} />
           {data.outfitEntries.length === 0 ? (
-            <div className="flex-1 flex flex-col justify-between gap-2.5">
-              <div className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] px-3 py-2">
-                <p className="font-display text-xs font-semibold text-[var(--ink-primary)]">
-                  Ready to evaluate your next outfit
+            <div className="flex-1 flex flex-col justify-between gap-3">
+              <div className="space-y-2.5">
+                <p className="text-xs text-[var(--ink-secondary)]">
+                  Upload a photo on the left for clothing-only feedback on:
                 </p>
-                <p className="text-[11px] text-[var(--ink-secondary)] mt-0.5 leading-snug">
-                  Upload a flat-lay or outfit photo on the left for calm, practical styling notes across four garment dimensions.
-                </p>
-              </div>
-
-              <div className="grid sm:grid-cols-2 gap-2">
-                {[
-                  {
-                    pillar: '01 · Color Harmony',
-                    detail: 'Evaluates undertone balance, neutral anchors, and contrast ratios.',
-                  },
-                  {
-                    pillar: '02 · Garment Combinations',
-                    detail: 'Checks silhouette flow, texture pairing, and layering balance.',
-                  },
-                  {
-                    pillar: '03 · Occasion Fit',
-                    detail: `Calibrates formality and practicality for "${occasion}".`,
-                  },
-                  {
-                    pillar: '04 · Practical Swaps',
-                    detail: 'Suggests low-effort footwear, jacket, or accessory alternatives.',
-                  },
-                ].map((item) => (
-                  <div
-                    key={item.pillar}
-                    className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] p-2.5 space-y-0.5"
-                  >
-                    <p className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                      {item.pillar}
-                    </p>
-                    <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">{item.detail}</p>
-                  </div>
-                ))}
+                <div className="grid grid-cols-2 gap-2">
+                  {['01 · Color Harmony', '02 · Layering & Pairing', '03 · Occasion Fit', '04 · Practical Swaps'].map(
+                    (pillar) => (
+                      <div
+                        key={pillar}
+                        className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] px-2.5 py-2 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]"
+                      >
+                        {pillar}
+                      </div>
+                    ),
+                  )}
+                </div>
               </div>
 
               <div className="pt-2 border-t border-[var(--border-subtle)] space-y-1.5">
                 <p className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
-                  Quick-Select Target Occasion
+                  Occasion
                 </p>
-                <div className="flex flex-wrap gap-1">
+                <div className="flex flex-wrap gap-1.5">
                   {[
                     'Smart Casual / Office',
                     'Interview / Presentation',
@@ -892,13 +853,11 @@ export const BreathingPage: React.FC = () => {
   return (
     <div className="space-y-2.5">
       <PageHeader
-        kicker="Calm Reset"
-        title="Breathing & Mindfulness"
-        subtitle="Gentle visual breathing pacing for everyday calm and focus (non-medical)."
+        title="Breathing"
         actions={
           <Button variant="secondary" size="sm" onClick={() => setChimeOn((v) => !v)}>
             {chimeOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-            {chimeOn ? 'Soft Chime On' : 'Chime Muted'}
+            {chimeOn ? 'Chime On' : 'Chime Muted'}
           </Button>
         }
       />
@@ -922,7 +881,6 @@ export const BreathingPage: React.FC = () => {
                 { id: 'calm', label: 'Gentle 4-6' },
               ]}
             />
-            <p className="text-[11.5px] text-[var(--ink-secondary)] text-center">{cfg.subtitle}</p>
           </div>
 
           <div className="relative w-32 h-32 sm:w-36 sm:h-36 flex items-center justify-center" data-testid="breathing-visualizer">
@@ -1037,20 +995,20 @@ export const BreathingPage: React.FC = () => {
 
         <div className="lg:col-span-4 flex flex-col gap-2.5 min-w-0">
           <ChamferPanel chamfer="md" accentTop className="p-3.5 space-y-2">
-            <SectionHeader title="Optional Reflection" subtitle="Saved automatically on completion" />
+            <SectionHeader title="Reflection (optional)" />
             <TextArea
               rows={2}
-              placeholder="Notice how your shoulders, pace, or attention feel..."
+              placeholder="How do you feel after this reset?"
               value={reflection}
               onChange={(e) => setReflection(e.target.value)}
             />
           </ChamferPanel>
 
           <ChamferPanel chamfer="md" variant="quiet" className="p-3.5 flex-1 flex flex-col gap-2">
-            <SectionHeader title="Session History" subtitle={`${data.breathingSessions.length} completed sessions`} />
+            <SectionHeader title="Session History" subtitle={`${data.breathingSessions.length} logged`} />
             {data.breathingSessions.length === 0 ? (
-              <div className="flex-1 flex flex-col justify-center chamfer-xs border border-dashed border-[var(--border-subtle)] bg-[var(--surface-panel)] p-3 text-xs text-[var(--ink-muted)] leading-snug">
-                Completed sessions appear here along with your reflection notes and earn +15 pending XP on settlement.
+              <div className="flex-1 flex flex-col justify-center chamfer-xs border border-dashed border-[var(--border-subtle)] bg-[var(--surface-panel)] p-3 text-xs text-[var(--ink-muted)] text-center">
+                No sessions yet.
               </div>
             ) : (
               <ul className="divide-y divide-[var(--border-subtle)] text-xs max-h-[190px] overflow-y-auto overscroll-contain pr-1">

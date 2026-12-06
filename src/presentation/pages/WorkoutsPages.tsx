@@ -199,9 +199,7 @@ export const WorkoutsDashboardPage: React.FC = () => {
   return (
     <div className="space-y-2">
       <PageHeader
-        kicker="Sustainable Movement"
         title="Workouts & Activity"
-        subtitle="Strength routines, walks, mobility, and recovery days."
         actions={
           <>
             <Button size="sm" variant="secondary" onClick={() => navigate('/workouts/library')}>
@@ -223,7 +221,6 @@ export const WorkoutsDashboardPage: React.FC = () => {
         <TelemetryMetric
           label="This Week"
           value={`${last7Count}/${weeklyGoalSessions}`}
-          detail="Weekly cadence target"
           accentColor="var(--accent-primary)"
           progress={weeklyProgressPct}
           icon={<Activity className="w-3.5 h-3.5" />}
@@ -231,21 +228,19 @@ export const WorkoutsDashboardPage: React.FC = () => {
         <TelemetryMetric
           label="Total Movement"
           value={`${totalMinutes}m`}
-          detail={`${sessions.length} recorded sessions`}
+          detail={`${sessions.length} sessions`}
           accentColor="var(--signal-emerald)"
           icon={<Dumbbell className="w-3.5 h-3.5" />}
         />
         <TelemetryMetric
-          label="Saved Templates"
+          label="Templates"
           value={data.workoutTemplates.length}
-          detail="Guided set timers"
           accentColor="var(--highlight-primary)"
           icon={<Timer className="w-3.5 h-3.5" />}
         />
         <TelemetryMetric
           label="Avg Session"
           value={avgMinutes > 0 ? `${avgMinutes}m` : '15–25m'}
-          detail={avgMinutes > 0 ? 'Per logged workout' : 'Recommended range'}
           accentColor="var(--signal-teal)"
           icon={<Play className="w-3.5 h-3.5" />}
         />
@@ -256,7 +251,6 @@ export const WorkoutsDashboardPage: React.FC = () => {
         <ChamferPanel chamfer="md" variant="hero" accentTop className="lg:col-span-8 p-2.5 flex flex-col gap-1.5 min-w-0">
           <SectionHeader
             title="Quick-Start Routines"
-            subtitle="Guided exercise sequences with automatic rest timers"
             action={
               <Link
                 to="/workouts/library"
@@ -266,7 +260,11 @@ export const WorkoutsDashboardPage: React.FC = () => {
               </Link>
             }
           />
-          <div className="grid sm:grid-cols-2 gap-2 flex-1">
+          <div
+            className={`grid ${
+              data.workoutTemplates.length === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'
+            } gap-2 flex-1`}
+          >
             {data.workoutTemplates.slice(0, 2).map((tpl) => {
               const totalSets = tpl.exercises.reduce((sum, ex) => sum + ex.sets, 0);
               return (
@@ -289,7 +287,6 @@ export const WorkoutsDashboardPage: React.FC = () => {
                         Start
                       </Button>
                     </div>
-                    <p className="text-[11px] text-[var(--ink-secondary)] line-clamp-1">{tpl.description}</p>
                     <ul className="hud-row-list">
                       {tpl.exercises.slice(0, 2).map((ex) => (
                         <li
@@ -348,15 +345,10 @@ export const WorkoutsDashboardPage: React.FC = () => {
 
             {/* Recent Activity List */}
             <div className="pt-1.5 border-t border-[var(--border-subtle)]">
-              <SectionHeader
-                title="Recent Activity"
-                subtitle={`${sessions.length} recorded sessions`}
-              />
+              <SectionHeader title="Recent Activity" subtitle={`${sessions.length} logged`} />
               {sessions.length === 0 ? (
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
-                    No movement logged yet. Tap a preset or log a custom session.
-                  </p>
+                  <p className="text-xs text-[var(--ink-muted)]">No sessions yet.</p>
                   <Button size="sm" variant="secondary" className="shrink-0" onClick={() => setActivityModal(true)}>
                     Log
                   </Button>
@@ -399,10 +391,7 @@ export const WorkoutsDashboardPage: React.FC = () => {
       {/* Row 2: One-Click Quick-Log Deck (7 cols) + Exercise Spotlight (5 cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch">
         <ChamferPanel chamfer="md" className="lg:col-span-7 p-2.5 flex flex-col gap-1.5 min-w-0">
-          <SectionHeader
-            title="One-Click Quick Log"
-            subtitle="Record walks, mobility, cardio, or active recovery in one tap"
-          />
+          <SectionHeader title="Quick Log" />
           <div className="grid grid-cols-2 xl:grid-cols-3 gap-1.5 flex-1">
             {quickMovePresets.map((preset) => (
               <button
@@ -428,28 +417,24 @@ export const WorkoutsDashboardPage: React.FC = () => {
         <ChamferPanel chamfer="md" variant="quiet" className="lg:col-span-5 p-2.5 flex flex-col gap-1.5 min-w-0">
           <SectionHeader
             title="Exercise Spotlight"
-            subtitle="Joint-friendly movements from your local library"
             action={
               <Link
                 to="/workouts/library"
                 className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
               >
-                Full Library ({data.exercises.length}) →
+                All ({data.exercises.length}) →
               </Link>
             }
           />
           <div className="hud-row-list flex-1">
             {data.exercises.slice(0, 3).map((ex) => (
-              <div key={ex.id} className="py-1 first:pt-0 last:pb-0 flex items-center justify-between gap-2">
+              <div key={ex.id} className="py-1.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <p className="font-display text-xs font-semibold text-[var(--ink-primary)] truncate leading-tight">
                     {ex.name}
-                    <span className="ml-1.5 font-mono text-[9.5px] font-normal uppercase text-[var(--ink-muted)]">
-                      {ex.category} · {ex.muscleGroup}
-                    </span>
                   </p>
-                  <p className="text-[10.5px] text-[var(--ink-secondary)] truncate leading-tight">
-                    {ex.instructions}
+                  <p className="font-mono text-[9.5px] uppercase text-[var(--ink-muted)] truncate">
+                    {ex.category} · {ex.muscleGroup}
                   </p>
                 </div>
                 <span className="font-mono text-[10.5px] tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)] shrink-0">
@@ -650,9 +635,7 @@ export const WorkoutLibraryPage: React.FC = () => {
   return (
     <div className="space-y-2.5">
       <PageHeader
-        kicker="Routines & Movements"
         title="Workout Library"
-        subtitle="Reusable routines and joint-friendly exercise guides."
         actions={
           <>
             <Button size="sm" variant="secondary" onClick={() => navigate('/workouts')}>
@@ -667,7 +650,7 @@ export const WorkoutLibraryPage: React.FC = () => {
         }
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
         <ChamferPanel chamfer="md" variant="hero" accentTop className="lg:col-span-5 p-3.5 space-y-2 min-w-0">
           <SectionHeader title="Workout Templates" subtitle={`${data.workoutTemplates.length} templates`} />
           <div className="space-y-2 max-h-[430px] overflow-y-auto overscroll-contain pr-0.5">
@@ -735,7 +718,11 @@ export const WorkoutLibraryPage: React.FC = () => {
               ))}
             </div>
           </div>
-          <div className="grid sm:grid-cols-2 gap-2 max-h-[420px] overflow-y-auto overscroll-contain pr-0.5">
+          <div
+            className={`grid ${
+              filteredExercises.length === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'
+            } gap-2 max-h-[420px] overflow-y-auto overscroll-contain pr-0.5`}
+          >
             {filteredExercises.map((ex) => (
               <div key={ex.id} className="p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] space-y-0.5">
                 <div className="flex items-center justify-between gap-2">

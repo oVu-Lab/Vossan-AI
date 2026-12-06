@@ -281,9 +281,7 @@ export const SocialPracticePage: React.FC = () => {
   return (
     <div className="space-y-2.5">
       <PageHeader
-        kicker="Communication & Confidence"
-        title="Social Practice Simulator"
-        subtitle="Rehearse real conversations and review structured communication feedback."
+        title="Social Practice"
       />
 
       {/* 4-Column Scenario Selector */}
@@ -316,7 +314,6 @@ export const SocialPracticePage: React.FC = () => {
                 <p className="font-display text-[13px] font-semibold text-[var(--ink-primary)] truncate">
                   {sc.title}
                 </p>
-                <p className="text-[11px] text-[var(--ink-secondary)] line-clamp-1">{sc.tips}</p>
               </button>
             );
           })}
@@ -329,49 +326,34 @@ export const SocialPracticePage: React.FC = () => {
           <ChamferPanel chamfer="md" variant="hero" accentTop className="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
             {!activeSession ? (
               <div className="flex-1 flex flex-col justify-between gap-3">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-[var(--border-subtle)]">
-                  <div className="flex items-start gap-2.5">
-                    <div className="w-8 h-8 chamfer-xs border border-[var(--accent-primary)]/35 bg-[var(--accent-soft)] flex items-center justify-center shrink-0">
-                      <MessageSquare className="w-4 h-4 text-[var(--accent-strong)] dark:text-[var(--accent-primary)]" />
-                    </div>
-                    <div>
-                      <h2 className="font-display text-sm sm:text-base font-semibold text-[var(--ink-primary)]">
-                        Ready to rehearse a conversation
-                      </h2>
-                      <p className="text-xs text-[var(--ink-secondary)] mt-0.5 max-w-lg leading-snug">
-                        Pick any scenario card above or launch right in below. Practice natural replies by typing or optional voice dictation, then request a 6-point rubric review.
-                      </p>
-                    </div>
+                <div className="flex items-center gap-2.5 pb-2.5 border-b border-[var(--border-subtle)]">
+                  <div className="w-8 h-8 chamfer-xs border border-[var(--accent-primary)]/35 bg-[var(--accent-soft)] flex items-center justify-center shrink-0">
+                    <MessageSquare className="w-4 h-4 text-[var(--accent-strong)] dark:text-[var(--accent-primary)]" />
+                  </div>
+                  <div>
+                    <h2 className="font-display text-sm sm:text-base font-semibold text-[var(--ink-primary)]">
+                      Pick a scenario to start rehearsing
+                    </h2>
+                    <p className="text-xs text-[var(--ink-secondary)]">
+                      Type or use voice, then get 6-point rubric feedback.
+                    </p>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-3 gap-2">
                   {[
-                    {
-                      step: '01',
-                      title: 'Choose Scenario',
-                      detail: 'Select an everyday conversation, interview, or boundary-setting prompt above.',
-                    },
-                    {
-                      step: '02',
-                      title: 'Exchange Turns',
-                      detail: 'Respond naturally via text or microphone while the AI partner stays in character.',
-                    },
-                    {
-                      step: '03',
-                      title: 'Rubric Review',
-                      detail: 'Close the rehearsal to get calm feedback on clarity, listening, structure, and tone.',
-                    },
+                    { step: '01', title: 'Choose Scenario' },
+                    { step: '02', title: 'Exchange Turns' },
+                    { step: '03', title: 'Rubric Feedback' },
                   ].map((item) => (
                     <div
                       key={item.step}
-                      className="p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] space-y-1"
+                      className="p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] space-y-0.5"
                     >
                       <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
                         Step {item.step}
                       </span>
-                      <p className="font-display text-[13px] font-semibold text-[var(--ink-primary)]">{item.title}</p>
-                      <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">{item.detail}</p>
+                      <p className="font-display text-xs font-semibold text-[var(--ink-primary)]">{item.title}</p>
                     </div>
                   ))}
                 </div>
@@ -542,12 +524,12 @@ export const SocialPracticePage: React.FC = () => {
           <ChamferPanel chamfer="md" variant="quiet" className="p-3.5 flex-1 flex flex-col gap-2">
             <SectionHeader
               title="Practice History"
-              subtitle={`${data.socialSessions.length} saved sessions`}
+              subtitle={`${data.socialSessions.length} saved`}
             />
             {data.socialSessions.length === 0 ? (
               <div className="flex-1 flex items-center justify-center text-center py-3">
-                <p className="text-xs text-[var(--ink-muted)] leading-snug max-w-[240px]">
-                  Completed rehearsal transcripts and rubric feedback appear here for review.
+                <p className="text-xs text-[var(--ink-muted)]">
+                  No sessions yet.
                 </p>
               </div>
             ) : (

@@ -228,9 +228,7 @@ export const NutritionJournalPage: React.FC = () => {
   return (
     <div className="space-y-2.5">
       <PageHeader
-        kicker="Balanced Nourishment"
         title="Nutrition Journal"
-        subtitle="Meal consistency, food variety, and steady energy — without restrictive calorie pressure."
         actions={
           <>
             <Button variant="secondary" size="sm" onClick={() => navigate('/nutrition/scanner')}>
@@ -249,7 +247,6 @@ export const NutritionJournalPage: React.FC = () => {
         <TelemetryMetric
           label="Today's Rhythm"
           value={`${todaySlotCount}/4`}
-          detail="Meal check-in slots"
           accentColor="var(--accent-primary)"
           progress={rhythmPct}
           icon={<Utensils className="w-3.5 h-3.5" />}
@@ -257,19 +254,16 @@ export const NutritionJournalPage: React.FC = () => {
         <TelemetryMetric
           label="Meals Logged"
           value={meals.length}
-          detail="Local food journal"
           accentColor="var(--highlight-primary)"
         />
         <TelemetryMetric
-          label="Distinct Ingredients"
+          label="Ingredients"
           value={summary.varietyCount}
-          detail="Plant & food variety"
           accentColor="var(--signal-emerald)"
         />
         <TelemetryMetric
           label="Days Recorded"
           value={summary.uniqueDays}
-          detail="Consistent tracking"
           accentColor="var(--signal-teal)"
         />
       </section>
@@ -298,35 +292,9 @@ export const NutritionJournalPage: React.FC = () => {
 
           {filteredMeals.length === 0 ? (
             <div className="space-y-2.5 flex-1 flex flex-col justify-between">
-              <div className="flex flex-wrap items-center justify-between gap-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] px-3 py-2">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-7 h-7 chamfer-xs border border-[var(--accent-primary)]/30 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] flex items-center justify-center shrink-0">
-                    <Utensils className="w-3.5 h-3.5" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[var(--ink-primary)] truncate">
-                      {meals.length === 0 ? 'No meals recorded yet' : `No ${categoryFilter} entries yet`}
-                    </p>
-                    <p className="text-[11px] text-[var(--ink-secondary)] truncate">
-                      Log a custom meal, scan a photo, or tap a balanced starter below.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <Button size="sm" variant="secondary" onClick={() => setModalOpen(true)}>
-                    <Plus className="w-3.5 h-3.5" />
-                    Record Meal
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => navigate('/nutrition/scanner')}>
-                    <Camera className="w-3.5 h-3.5" />
-                    Scan Photo
-                  </Button>
-                </div>
-              </div>
-
               <div className="space-y-2">
                 <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
-                  One-Click Balanced Meal Templates
+                  {meals.length === 0 ? 'Quick-Log Starters' : `No ${categoryFilter} entries · Quick-Log Starters`}
                 </p>
                 <div className="grid sm:grid-cols-2 gap-2.5">
                   {quickMealTemplates.map((tpl) => (
@@ -334,7 +302,7 @@ export const NutritionJournalPage: React.FC = () => {
                       key={tpl.name}
                       type="button"
                       onClick={() => void handleQuickLogMeal(tpl)}
-                      className="text-left chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] p-2.5 hover:border-[var(--accent-primary)]/60 transition-colors flex flex-col justify-between gap-1 cursor-pointer"
+                      className="text-left chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] p-3 hover:border-[var(--accent-primary)]/60 transition-colors flex flex-col justify-between gap-1.5 cursor-pointer"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
@@ -342,57 +310,107 @@ export const NutritionJournalPage: React.FC = () => {
                         </span>
                         <span className="font-mono text-[10px] uppercase text-[var(--signal-emerald)]">+ Log</span>
                       </div>
-                      <p className="font-display text-[13px] font-semibold text-[var(--ink-primary)] truncate">{tpl.name}</p>
-                      <p className="text-[11px] text-[var(--ink-secondary)] line-clamp-1">{tpl.summary}</p>
-                      <p className="font-mono text-[10px] text-[var(--ink-muted)] truncate">
-                        {tpl.ingredients.join(' · ')}
-                      </p>
+                      <p className="font-display text-sm font-semibold text-[var(--ink-primary)] truncate">{tpl.name}</p>
                     </button>
                   ))}
                 </div>
               </div>
             </div>
           ) : (
-            <ul className="grid md:grid-cols-2 gap-2.5 max-h-[340px] overflow-y-auto overscroll-contain pr-0.5">
-              {filteredMeals.map((m) => (
-                <li
-                  key={m.id}
-                  className="p-3 chamfer-xs bg-[var(--surface-panel-quiet)] border border-[var(--border-subtle)] flex items-start justify-between gap-2"
-                >
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-baseline gap-1.5">
-                      <p className="text-sm font-semibold text-[var(--ink-primary)] truncate">{m.name}</p>
-                      <span className="text-[10.5px] font-mono text-[var(--ink-muted)]">
-                        {m.date} · {m.time} · {m.category}
-                        {m.aiAnalyzed ? ` · AI (${m.uncertaintyLevel ?? 'medium'})` : ''}
-                      </span>
+            <div className="flex-1 flex flex-col justify-between gap-2.5">
+              <ul
+                className={`grid ${
+                  filteredMeals.length === 1 ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'
+                } gap-2.5 max-h-[320px] overflow-y-auto overscroll-contain pr-0.5`}
+              >
+                {filteredMeals.map((m) => {
+                  const isSingle = filteredMeals.length === 1;
+                  return (
+                    <li
+                      key={m.id}
+                      className="p-3 chamfer-xs bg-[var(--surface-panel-quiet)] border border-[var(--border-subtle)] flex items-start justify-between gap-2.5"
+                    >
+                      <div className="space-y-1 min-w-0 flex-1">
+                        <div className="flex flex-wrap items-baseline gap-2">
+                          <p className={`font-display ${isSingle ? 'text-base' : 'text-sm truncate'} font-semibold text-[var(--ink-primary)]`}>
+                            {m.name}
+                          </p>
+                          <span className="text-[10.5px] font-mono text-[var(--ink-muted)]">
+                            {m.date} · {m.time} · {m.category}
+                            {m.aiAnalyzed ? ` · AI (${m.uncertaintyLevel ?? 'medium'})` : ''}
+                          </span>
+                        </div>
+                        {m.description && (
+                          <p className={`text-xs text-[var(--ink-secondary)] ${isSingle ? 'line-clamp-2' : 'line-clamp-1'}`}>
+                            {m.description}
+                          </p>
+                        )}
+                        {m.ingredients.length > 0 && (
+                          <p className={`text-[11px] text-[var(--ink-muted)] ${isSingle ? '' : 'truncate'}`}>
+                            Ingredients: {m.ingredients.join(', ')}
+                          </p>
+                        )}
+                        {m.nutritionSummary && (
+                          <p className={`text-[11px] text-[var(--ink-secondary)] ${isSingle ? 'line-clamp-2' : 'line-clamp-1'}`}>
+                            {m.nutritionSummary}
+                          </p>
+                        )}
+                        {m.notes && <p className="text-[11px] italic text-[var(--ink-muted)] truncate">Note: {m.notes}</p>}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteMeal(m)}
+                        aria-label={`Delete meal ${m.name}`}
+                        className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              {filteredMeals.length <= 2 && (() => {
+                const loggedNames = new Set(todayMeals.map((m) => m.name.toLowerCase()));
+                const quickChoices = quickMealTemplates
+                  .filter((tpl) => !loggedNames.has(tpl.name.toLowerCase()))
+                  .slice(0, 2);
+                const templatesToShow = quickChoices.length > 0 ? quickChoices : quickMealTemplates.slice(0, 2);
+                return (
+                  <div className="mt-auto pt-2.5 border-t border-[var(--border-subtle)] space-y-1.5">
+                    <p className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+                      One-Click Quick Log
+                    </p>
+                    <div className="grid sm:grid-cols-2 gap-2">
+                      {templatesToShow.map((tpl) => (
+                        <button
+                          key={tpl.name}
+                          type="button"
+                          onClick={() => void handleQuickLogMeal(tpl)}
+                          className="text-left px-2.5 py-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] hover:border-[var(--accent-primary)]/60 transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-display text-xs font-semibold text-[var(--ink-primary)] truncate">
+                              {tpl.name}
+                            </p>
+                            <p className="font-mono text-[9.5px] text-[var(--ink-muted)] truncate">
+                              {tpl.category} · {tpl.time}
+                            </p>
+                          </div>
+                          <span className="font-mono text-[10px] uppercase text-[var(--signal-emerald)] shrink-0">+ Log</span>
+                        </button>
+                      ))}
                     </div>
-                    {m.description && <p className="text-xs text-[var(--ink-secondary)] line-clamp-1">{m.description}</p>}
-                    {m.ingredients.length > 0 && (
-                      <p className="text-[11px] text-[var(--ink-muted)] truncate">Ingredients: {m.ingredients.join(', ')}</p>
-                    )}
-                    {m.nutritionSummary && (
-                      <p className="text-[11px] text-[var(--ink-secondary)] line-clamp-1">{m.nutritionSummary}</p>
-                    )}
-                    {m.notes && <p className="text-[11px] italic text-[var(--ink-muted)] truncate">Note: {m.notes}</p>}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDeleteMeal(m)}
-                    aria-label={`Delete meal ${m.name}`}
-                    className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer shrink-0"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </li>
-              ))}
-            </ul>
+                );
+              })()}
+            </div>
           )}
         </ChamferPanel>
 
         <div className="lg:col-span-4 flex flex-col gap-2.5 min-w-0">
           <ChamferPanel chamfer="md" variant="quiet" className="p-3.5 space-y-2">
-            <SectionHeader title="Today's Meal Rhythm" subtitle={`${todayMeals.length} logged on ${todayKey}`} />
+            <SectionHeader title="Today's Slots" subtitle={`${todayMeals.length}/4 logged`} />
             <div className="hud-row-list">
               {mealSlots.map((slot) => {
                 const matched = todayMeals.find((m) => m.category === slot.id);
@@ -405,8 +423,12 @@ export const NutritionJournalPage: React.FC = () => {
                       <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
                         {slot.label} · {matched ? matched.time : slot.defaultTime}
                       </p>
-                      <p className="text-xs font-medium text-[var(--ink-primary)] truncate">
-                        {matched ? matched.name : slot.hint}
+                      <p
+                        className={`text-xs font-medium truncate ${
+                          matched ? 'text-[var(--ink-primary)]' : 'text-[var(--ink-muted)]'
+                        }`}
+                      >
+                        {matched ? matched.name : 'Not logged'}
                       </p>
                     </div>
                     {matched ? (
@@ -428,14 +450,14 @@ export const NutritionJournalPage: React.FC = () => {
 
           <ChamferPanel chamfer="md" variant="quiet" className="p-3.5 flex-1 flex flex-col justify-between gap-2">
             <div className="space-y-1">
-              <SectionHeader title="AI Food Photo Scanner" subtitle="Visual ingredient estimation" />
-              <p className="text-[11.5px] text-[var(--ink-secondary)] leading-snug">
-                Snap a plate to estimate ingredients and nutrition notes automatically. Photos are never stored locally or on Vossan servers.
+              <SectionHeader title="AI Food Scanner" />
+              <p className="text-xs text-[var(--ink-secondary)]">
+                Estimate ingredients from a photo. Photos are never saved.
               </p>
             </div>
             <Button size="sm" variant="secondary" className="w-full" onClick={() => navigate('/nutrition/scanner')}>
               <Camera className="w-3.5 h-3.5" />
-              Launch Food Scanner
+              Scan Photo
             </Button>
           </ChamferPanel>
         </div>
@@ -651,21 +673,17 @@ export const FoodScannerPage: React.FC = () => {
           <ArrowLeft className="w-3 h-3" />
           Back to Nutrition Journal
         </Link>
-        <PageHeader
-          kicker="Visual Food Awareness"
-          title="AI Meal Photo Scanner"
-          subtitle="Approximate food identification from photos — always review and edit before saving."
-        />
+        <PageHeader title="AI Meal Photo Scanner" />
       </div>
 
       <div className="grid lg:grid-cols-12 gap-3 items-stretch">
         <ChamferPanel chamfer="md" accentTop className="lg:col-span-5 p-3.5 flex flex-col justify-between gap-3">
           <div className="space-y-2.5">
-            <SectionHeader title="1. Choose Photograph" subtitle="JPEG/PNG/WebP · Max 5 MB · Not stored locally" />
+            <SectionHeader title="1. Upload Photo" subtitle="JPEG, PNG, WebP · Max 5 MB" />
             <label className="flex flex-col items-center justify-center p-5 chamfer-sm border border-dashed border-[var(--border-strong)] bg-[var(--surface-canvas)] hover:border-[var(--accent-primary)] transition-colors cursor-pointer text-center">
               <Upload className="w-5 h-5 text-[var(--accent-primary)] mb-1.5" />
-              <span className="text-xs font-semibold text-[var(--ink-primary)]">Select a meal photo</span>
-              <span className="text-[11px] text-[var(--ink-muted)] mt-0.5">Sent to your AI provider only on Analyze</span>
+              <span className="text-xs font-semibold text-[var(--ink-primary)]">Select meal photo</span>
+              <span className="text-[11px] text-[var(--ink-muted)] mt-0.5">Not saved locally</span>
               <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFileChange} className="sr-only" />
             </label>
 
@@ -677,27 +695,19 @@ export const FoodScannerPage: React.FC = () => {
                   className="w-full max-h-48 object-cover image-frame-inset"
                 />
                 <Button size="sm" onClick={handleAnalyze} disabled={analyzing} className="w-full">
-                  {analyzing ? 'Estimating Ingredients...' : 'Analyze Photograph'}
+                  {analyzing ? 'Estimating...' : 'Analyze Photo'}
                 </Button>
               </div>
             )}
 
             {error && <ErrorState message={error} onRetry={imagePayload ? handleAnalyze : undefined} />}
           </div>
-
-          <div className="pt-2.5 border-t border-[var(--border-subtle)] space-y-1.5 text-[11px] text-[var(--ink-secondary)]">
-            <p className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
-              Tips for Accurate Visual Estimates
-            </p>
-            <p>• Frame the entire plate from slightly above in even lighting.</p>
-            <p>• Review sauces, oils, or hidden fillings before saving to your journal.</p>
-          </div>
         </ChamferPanel>
 
         <ChamferPanel chamfer="md" className="lg:col-span-7 p-3.5 space-y-2.5">
           <SectionHeader
-            title="2. Review & Edit Estimate"
-            subtitle={hasResult ? `Uncertainty: ${uncertainty.toUpperCase()}` : 'Analyze a photo or enter details manually.'}
+            title="2. Review & Save"
+            subtitle={hasResult ? `Uncertainty: ${uncertainty.toUpperCase()}` : undefined}
           />
           {corrections.length > 0 && (
             <div className="p-2.5 chamfer-xs bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[11px] text-[var(--ink-secondary)] space-y-0.5">

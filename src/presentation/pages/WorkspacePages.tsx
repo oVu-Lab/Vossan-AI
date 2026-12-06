@@ -152,9 +152,7 @@ export const ProfilePage: React.FC = () => {
   return (
     <div className="space-y-2.5">
       <PageHeader
-        kicker="Personal Identity"
-        title="Your Profile"
-        subtitle="Stored locally on your device. Manage identity, focus pillars, badges, and optional sync."
+        title="Profile"
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
@@ -223,8 +221,8 @@ export const ProfilePage: React.FC = () => {
               </Link>
             </div>
             {unlockedAchievements.length === 0 ? (
-              <p className="text-[11px] leading-snug text-[var(--ink-muted)]">
-                Complete habits or focus sessions to unlock equippable profile badges.
+              <p className="text-[11px] text-[var(--ink-muted)]">
+                Unlock badges via habits or focus.
               </p>
             ) : (
               <div className="flex flex-wrap gap-1">
@@ -257,10 +255,7 @@ export const ProfilePage: React.FC = () => {
         {/* Editable Profile Form */}
         <ChamferPanel chamfer="md" className="lg:col-span-8 p-3.5 flex flex-col justify-between">
           <div>
-            <SectionHeader
-              title="Profile Details"
-              subtitle="Personalizes dashboard greeting and AI coaching context"
-            />
+            <SectionHeader title="Profile Details" />
             <form onSubmit={handleSave} className="space-y-2.5">
               <div className="grid sm:grid-cols-2 gap-2.5">
                 <Input
@@ -271,7 +266,7 @@ export const ProfilePage: React.FC = () => {
                   maxLength={60}
                 />
                 <Input
-                  label="Personal Intention or Bio"
+                  label="Bio"
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
                   placeholder="What are you building this season?"
@@ -491,9 +486,7 @@ export const SettingsPage: React.FC = () => {
   return (
     <div className="space-y-3">
       <PageHeader
-        kicker="Workspace Preferences"
         title="Settings"
-        subtitle="Appearance, audio feedback, timezone, reminders, and consent controls."
       />
 
       <SegmentedTabs<'appearance' | 'navigation' | 'reminders' | 'consent'>
@@ -514,13 +507,10 @@ export const SettingsPage: React.FC = () => {
           {/* Left Column: Appearance, Audio & Signal Palettes */}
           <ChamferPanel id="settings-appearance" chamfer="md" accentTop className="p-3.5 sm:p-4 flex flex-col justify-between gap-3 scroll-mt-2">
             <div className="space-y-3">
-              <SectionHeader title="Appearance & Audio" subtitle="Themes, sound cues, and signal palettes" />
+              <SectionHeader title="Appearance & Audio" />
 
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs sm:text-sm font-medium text-[var(--ink-primary)]">Color Mode</p>
-                  <p className="text-[11px] text-[var(--ink-secondary)]">Obsidian Dark, Daylight Crisp, or System</p>
-                </div>
+                <p className="text-xs sm:text-sm font-medium text-[var(--ink-primary)]">Color Mode</p>
                 <SegmentedTabs<ThemeMode>
                   ariaLabel="Theme mode"
                   active={data.preferences.theme}
@@ -540,10 +530,7 @@ export const SettingsPage: React.FC = () => {
                   ) : (
                     <VolumeX className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />
                   )}
-                  <div>
-                    <p className="text-xs sm:text-sm font-medium text-[var(--ink-primary)]">Interface Sound Effects</p>
-                    <p className="text-[11px] text-[var(--ink-secondary)]">Optional local Web Audio cues (off by default)</p>
-                  </div>
+                  <p className="text-xs sm:text-sm font-medium text-[var(--ink-primary)]">Sound Effects</p>
                 </div>
                 <Button
                   variant={soundEnabled ? 'primary' : 'secondary'}
@@ -559,10 +546,7 @@ export const SettingsPage: React.FC = () => {
             {/* Signal Palettes */}
             <div className="pt-2.5 border-t border-[var(--border-subtle)] space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs sm:text-sm font-medium text-[var(--ink-primary)]">Signal Palettes</p>
-                  <p className="text-[11px] text-[var(--ink-secondary)]">Unlock cosmetic accents through real consistency</p>
-                </div>
+                <p className="text-xs sm:text-sm font-medium text-[var(--ink-primary)]">Signal Palettes</p>
                 <Link
                   to="/achievements"
                   className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline shrink-0"
@@ -613,14 +597,9 @@ export const SettingsPage: React.FC = () => {
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2 min-w-0">
                   <Sliders className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-                  <div className="min-w-0">
-                    <h3 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
-                      AI Provider &amp; Setup
-                    </h3>
-                    <p className="text-[11px] text-[var(--ink-secondary)] truncate">
-                      Automatic routing · Local-first BYOK configuration
-                    </p>
-                  </div>
+                  <h3 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)] truncate">
+                    AI Provider &amp; Setup
+                  </h3>
                 </div>
                 <Link to="/ai-setup" className="shrink-0">
                   <Button variant="secondary" size="sm">
@@ -629,10 +608,7 @@ export const SettingsPage: React.FC = () => {
                 </Link>
               </div>
               <div className="pt-2.5 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs font-medium text-[var(--ink-primary)]">Coaching Voice</p>
-                  <p className="text-[11px] text-[var(--ink-muted)]">Sets the tone for AI Coach &amp; Weekly Reviews</p>
-                </div>
+                <p className="text-xs font-medium text-[var(--ink-primary)]">Coaching Voice</p>
                 <SegmentedTabs
                   ariaLabel="Coaching voice"
                   active={data.preferences.coachingTone}
@@ -654,8 +630,8 @@ export const SettingsPage: React.FC = () => {
                     <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
                       Session Day &amp; Timezone
                     </h2>
-                    <p className="text-[11px] text-[var(--ink-secondary)] leading-snug mt-0.5">
-                      Active day: <span className="font-mono text-[var(--ink-primary)]">{xpSummary.activeDayId}</span> · controls midnight XP settlement and streak cutoffs.
+                    <p className="text-[11px] text-[var(--ink-secondary)] mt-0.5">
+                      Active day: <span className="font-mono text-[var(--ink-primary)]">{xpSummary.activeDayId}</span>
                     </p>
                   </div>
                 </div>
@@ -695,17 +671,11 @@ export const SettingsPage: React.FC = () => {
         <div className="space-y-3">
           <ChamferPanel id="settings-navigation" chamfer="md" accentTop className="p-3.5 sm:p-4 scroll-mt-2">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex items-start gap-2 min-w-0">
-                <PanelLeft className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
-                <div className="min-w-0">
-                  <h3 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
-                    Navigation Interface
-                  </h3>
-                  <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
-                    Choose the original left sidebar or the futuristic HUD command dock. Both preserve every route and
-                    action, and your choice is saved on this device.
-                  </p>
-                </div>
+              <div className="flex items-center gap-2 min-w-0">
+                <PanelLeft className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+                <h3 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
+                  Navigation Interface
+                </h3>
               </div>
               <div className="shrink-0">
                 <SegmentedTabs<'hud' | 'legacy'>
@@ -731,23 +701,13 @@ export const SettingsPage: React.FC = () => {
                   id: 'hud' as const,
                   title: 'Floating HUD Command Dock',
                   tag: 'Default · Max Canvas',
-                  description: 'Keeps the full viewport clear for dashboards and charts, pairing a slim page-specific left utility rail with a floating bottom command dock.',
-                  highlights: [
-                    'Maximizes horizontal workspace width for calendars and multi-column grids',
-                    'Contextual left rail adapts automatically to the active page actions',
-                    'One-click bottom command deck spans all core, wellbeing, and workspace routes',
-                  ],
+                  description: 'Full-width canvas with a slim contextual left rail and floating bottom dock.',
                 },
                 {
                   id: 'legacy' as const,
                   title: 'Classic Left Sidebar',
                   tag: 'Traditional · Always Visible',
-                  description: 'Keeps a persistent vertical navigation column pinned on the left edge with grouped section headers and a standard top utility bar.',
-                  highlights: [
-                    'Every route title stays visible at a glance without hovering icons',
-                    'Familiar desktop SaaS hierarchy for quick keyboard and mouse scanning',
-                    'Collapses cleanly into a slide-over drawer on mobile and tablet widths',
-                  ],
+                  description: 'Persistent vertical sidebar with labeled route links and top utility bar.',
                 },
               ]
             ).map((opt) => {
@@ -811,15 +771,7 @@ export const SettingsPage: React.FC = () => {
                       </svg>
                     </div>
 
-                    <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{opt.description}</p>
-                    <ul className="space-y-1 text-[11px] text-[var(--ink-secondary)]">
-                      {opt.highlights.map((item) => (
-                        <li key={item} className="flex items-start gap-1.5">
-                          <Check className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0 mt-0.5" />
-                          <span>{item}</span>
-                        </li>
-                      ))}
-                    </ul>
+                    <p className="text-xs text-[var(--ink-secondary)] leading-snug">{opt.description}</p>
                   </div>
 
                   <div className="pt-2.5 border-t border-[var(--border-subtle)] flex justify-end">
@@ -928,16 +880,11 @@ export const SettingsPage: React.FC = () => {
 
           <ChamferPanel id="settings-updates" chamfer="md" accentTop accentColor="var(--signal-emerald)" className="p-3.5 sm:p-4 flex flex-col justify-between gap-3 scroll-mt-2">
             <div className="space-y-3">
-              <div className="flex items-start gap-2 min-w-0">
-                <Smartphone className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
-                <div className="min-w-0">
-                  <h3 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
-                    App &amp; Offline Updates
-                  </h3>
-                  <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
-                    Install Vossan AI as a standalone desktop or mobile app and verify offline bundle readiness.
-                  </p>
-                </div>
+              <div className="flex items-center gap-2 min-w-0">
+                <Smartphone className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+                <h3 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
+                  App &amp; Offline Updates
+                </h3>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
@@ -1166,17 +1113,12 @@ export const DataManagementPage: React.FC = () => {
   return (
     <div className="space-y-3">
       <PageHeader
-        kicker="Data Ownership"
         title="Data Management"
-        subtitle="Export, inspect, import, or reset local IndexedDB storage anytime."
       />
 
       {/* Local Storage Inventory */}
       <ChamferPanel chamfer="md" accentTop className="p-3.5 space-y-2.5">
-        <SectionHeader
-          title="On-Device Storage Inventory"
-          subtitle="Stored locally in IndexedDB"
-        />
+        <SectionHeader title="Local Storage Inventory" />
         <div className="grid grid-cols-2 sm:grid-cols-5 xl:grid-cols-10 gap-1.5">
           {inventory.map((item) => (
             <div
@@ -1248,7 +1190,7 @@ export const DataManagementPage: React.FC = () => {
               </h2>
             </div>
             <p className="text-xs text-[var(--ink-secondary)] leading-snug">
-              Download a versioned archive of your habits, logs, goals, tasks, focus, workouts, meals, reflections, and achievements. Secrets stripped.
+              Download all local workspace records as JSON. API keys are excluded.
             </p>
           </div>
           <div>
@@ -1268,7 +1210,7 @@ export const DataManagementPage: React.FC = () => {
               </h2>
             </div>
             <p className="text-xs text-[var(--ink-secondary)] leading-snug">
-              Restore from a Vossan AI backup file. Validated and previewed with conflict-resolution options before saving.
+              Preview and merge or replace from a saved backup file.
             </p>
           </div>
           <div>
@@ -1295,7 +1237,7 @@ export const DataManagementPage: React.FC = () => {
               </h2>
             </div>
             <p className="text-xs text-[var(--ink-secondary)] leading-snug">
-              Remove AI chat threads or wipe all local IndexedDB tables permanently. Export a backup first.
+              Clear AI chats or permanently wipe local data.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -1511,9 +1453,7 @@ export const PrivacyPage: React.FC = () => {
   return (
     <div className="space-y-2" data-testid="privacy-page">
       <PageHeader
-        kicker="Transparency & Control"
         title="Privacy & Data Flows"
-        subtitle="Plain-language map of what stays on-device, what reaches external services, and your controls."
       />
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 items-stretch">

@@ -170,9 +170,7 @@ export const ChallengesPage: React.FC = () => {
   return (
     <div className="space-y-2.5">
       <PageHeader
-        kicker="Structured Commitments"
         title="Challenges"
-        subtitle="Daily, weekly, and personal challenges for steady momentum."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <SegmentedTabs
@@ -198,56 +196,50 @@ export const ChallengesPage: React.FC = () => {
         <TelemetryMetric
           label="Active Quests"
           value={activeCount}
-          detail="In progress"
           accentColor="var(--accent-primary)"
           icon={<Flame className="w-3.5 h-3.5" />}
         />
         <TelemetryMetric
           label="Completed"
           value={completedCount}
-          detail={`Of ${data.challenges.length} total`}
+          detail={`of ${data.challenges.length}`}
           accentColor="var(--signal-emerald)"
           icon={<CheckCircle2 className="w-3.5 h-3.5" />}
         />
         <TelemetryMetric
           label="XP Available"
           value={`+${availableXpPool}`}
-          detail="Pending upon completion"
           accentColor="var(--highlight-primary)"
           icon={<Trophy className="w-3.5 h-3.5" />}
         />
         <TelemetryMetric
           label="Quest Progress"
           value={`${avgCompletionPct}%`}
-          detail="Average completion"
           accentColor="var(--signal-teal)"
           progress={avgCompletionPct}
         />
       </section>
 
       {visible.length === 0 ? (
-        <ChamferPanel chamfer="md" variant="quiet" className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-7 h-7 chamfer-xs bg-[var(--accent-soft)] text-[var(--accent-primary)] inline-flex items-center justify-center shrink-0">
-              <Flame className="w-3.5 h-3.5" />
-            </span>
-            <div className="min-w-0">
-              <p className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)] leading-tight">
-                No challenges in this scope
-              </p>
-              <p className="text-[11px] text-[var(--ink-secondary)]">
-                Create a sustainable personal challenge or pick a starter blueprint below.
-              </p>
-            </div>
-          </div>
-          <Button size="sm" variant="secondary" onClick={() => setModalOpen(true)}>
-            Create Challenge
-          </Button>
+        <ChamferPanel chamfer="md" variant="quiet" className="px-3.5 py-2 flex items-center gap-2">
+          <Flame className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+          <p className="text-xs text-[var(--ink-secondary)]">
+            No challenges yet — add a starter below or create a custom quest.
+          </p>
         </ChamferPanel>
       ) : (
-        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-2.5 items-stretch max-h-[225px] overflow-y-auto overscroll-contain pr-0.5">
+        <div
+          className={`grid ${
+            visible.length === 1
+              ? 'grid-cols-1'
+              : visible.length === 2
+                ? 'grid-cols-1 md:grid-cols-2'
+                : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'
+          } gap-2.5 items-stretch max-h-[225px] overflow-y-auto overscroll-contain pr-0.5`}
+        >
           {visible.map((ch) => {
             const pct = Math.min(100, Math.round((ch.currentCount / Math.max(1, ch.targetCount)) * 100));
+            const isSingle = visible.length === 1;
             return (
               <ChamferPanel
                 as="article"
@@ -256,9 +248,11 @@ export const ChallengesPage: React.FC = () => {
                 accentTop
                 accentColor={ch.completed ? 'var(--signal-emerald)' : 'var(--accent-primary)'}
                 interactive
-                className="p-3.5 flex flex-col justify-between gap-2.5"
+                className={`p-3.5 flex ${
+                  isSingle ? 'flex-col md:flex-row md:items-center md:justify-between gap-4' : 'flex-col justify-between gap-2.5'
+                }`}
               >
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 flex-1 min-w-0">
                   <div className="flex items-start justify-between gap-2">
                     <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--ink-muted)]">
                       {ch.scope} · {ch.category} ·{' '}
@@ -281,7 +275,7 @@ export const ChallengesPage: React.FC = () => {
                   <p className="text-xs text-[var(--ink-secondary)] line-clamp-2 leading-relaxed">{ch.description}</p>
                 </div>
 
-                <div className="space-y-2.5">
+                <div className={`space-y-2.5 ${isSingle ? 'md:w-72 shrink-0' : ''}`}>
                   <div className="flex items-center justify-between text-[11px] font-mono tabular-nums">
                     <span className="text-[var(--ink-secondary)]">
                       Progress: {ch.currentCount}/{ch.targetCount}
@@ -316,10 +310,7 @@ export const ChallengesPage: React.FC = () => {
 
       {/* Curated Starter Blueprints */}
       <ChamferPanel chamfer="md" variant="quiet" className="p-3.5 space-y-2.5">
-        <SectionHeader
-          title="Sustainable Quest Blueprints"
-          subtitle="One-click starter challenges designed for steady progress without burnout"
-        />
+        <SectionHeader title="Starter Quests" />
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           {starterBlueprints.map((bp) => (
             <div
@@ -334,11 +325,10 @@ export const ChallengesPage: React.FC = () => {
                   <span className="text-[var(--highlight-primary)] font-semibold">+{bp.xpReward} XP</span>
                 </div>
                 <p className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)] leading-snug">{bp.title}</p>
-                <p className="text-[11px] text-[var(--ink-secondary)] leading-snug line-clamp-2">{bp.description}</p>
               </div>
               <Button size="sm" variant="secondary" className="w-full" onClick={() => void handleAddBlueprint(bp)}>
                 <Plus className="w-3 h-3" />
-                Add Quest ({bp.targetCount}×)
+                Add ({bp.targetCount}×)
               </Button>
             </div>
           ))}
@@ -479,9 +469,7 @@ export const AchievementsPage: React.FC = () => {
   return (
     <div className="space-y-2.5">
       <PageHeader
-        kicker="Experience Command Deck"
-        title="Experience & Progression"
-        subtitle="Permanent standing, pending XP, auditable activity ledger, and milestones."
+        title="Progression"
         actions={
           <SegmentedTabs<'overview' | 'activity' | 'gallery' | 'themes'>
             ariaLabel="Progression section"
@@ -507,8 +495,8 @@ export const AchievementsPage: React.FC = () => {
             <ChamferPanel chamfer="md" className="lg:col-span-7 p-3 flex flex-col justify-between gap-2">
               <div className="space-y-2">
                 <SectionHeader
-                  title="Next Achievable Badges"
-                  subtitle={`${data.userAchievements.length} of ${ACHIEVEMENT_CATALOG.length} permanent achievements unlocked`}
+                  title="Next Badges"
+                  subtitle={`${data.userAchievements.length}/${ACHIEVEMENT_CATALOG.length} unlocked`}
                   action={
                     <button
                       type="button"
@@ -554,29 +542,23 @@ export const AchievementsPage: React.FC = () => {
 
             <ChamferPanel chamfer="md" className="lg:col-span-5 p-3 flex flex-col justify-between gap-2">
               <div className="space-y-2">
-                <SectionHeader
-                  title="How Permanent XP Works"
-                  subtitle="Pending XP settles automatically at day close"
-                />
+                <SectionHeader title="XP Rewards" />
                 <ul className="grid grid-cols-2 gap-1.5 text-xs font-mono">
                   {[
-                    ['Focus Session', '+25 XP', 'Deep-work block'],
-                    ['Movement', '+30 XP', 'Workout or walk'],
-                    ['Habit Check-In', '+15 XP', 'Scheduled habit'],
-                    ['Planner Task', '+10 XP', 'Task checked off'],
-                    ['Reflection', '+20 XP', 'Evening review'],
-                    ['Breathing Reset', '+15 XP', 'Calm session'],
-                  ].map(([source, reward, note]) => (
+                    ['Focus Session', '+25 XP'],
+                    ['Movement', '+30 XP'],
+                    ['Habit Check-In', '+15 XP'],
+                    ['Planner Task', '+10 XP'],
+                    ['Reflection', '+20 XP'],
+                    ['Breathing Reset', '+15 XP'],
+                  ].map(([source, reward]) => (
                     <li
                       key={source}
-                      className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2 py-1.5 flex items-center justify-between gap-1.5"
+                      className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-2 flex items-center justify-between gap-1.5"
                     >
-                      <div className="min-w-0">
-                        <span className="text-[11px] text-[var(--ink-primary)] font-sans font-medium block leading-tight truncate">
-                          {source}
-                        </span>
-                        <span className="text-[9.5px] font-sans text-[var(--ink-muted)] block truncate">{note}</span>
-                      </div>
+                      <span className="text-[11px] text-[var(--ink-primary)] font-sans font-medium truncate">
+                        {source}
+                      </span>
                       <span className="text-[10.5px] text-[var(--highlight-primary)] font-semibold shrink-0 tabular-nums">
                         {reward}
                       </span>
@@ -589,7 +571,7 @@ export const AchievementsPage: React.FC = () => {
                 onClick={() => setView('activity')}
                 className="w-full text-center font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline pt-1 border-t border-[var(--border-subtle)] cursor-pointer"
               >
-                Inspect Full XP Activity Ledger →
+                Full XP Ledger →
               </button>
             </ChamferPanel>
           </div>
@@ -601,7 +583,7 @@ export const AchievementsPage: React.FC = () => {
       {view === 'themes' && (
         <div className="space-y-3">
           <ChamferPanel chamfer="md" accentTop className="p-3.5 space-y-2.5">
-            <SectionHeader title="Unlockable Signal Palettes" subtitle="Cosmetic HUD themes unlocked permanently through real consistency" />
+            <SectionHeader title="Signal Palettes" />
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
               {PALETTE_META.map((pal) => {
                 const unlocked = unlockedPalettes.includes(pal.id);
@@ -655,7 +637,7 @@ export const AchievementsPage: React.FC = () => {
                 subtitle={`Active signal: ${PALETTE_META.find((p) => p.id === data.preferences.accent)?.name ?? 'Glacier Cyan'}`}
               />
               <div className="grid sm:grid-cols-3 gap-2">
-                <TelemetryMetric label="Primary Signal" value="ACTIVE" detail="Accent hairlines" />
+                <TelemetryMetric label="Primary Signal" value="ACTIVE" />
                 <TelemetryMetric label="Standing Level" value={`LV ${levelInfo.level}`} detail={levelInfo.title} />
                 <TelemetryMetric
                   label="Palettes Owned"
@@ -673,7 +655,7 @@ export const AchievementsPage: React.FC = () => {
             </ChamferPanel>
 
             <ChamferPanel chamfer="md" className="lg:col-span-5 p-3.5 space-y-2.5">
-              <SectionHeader title="Palette Unlock Roadmap" subtitle="Permanent level milestones" />
+              <SectionHeader title="Unlock Roadmap" />
               <div className="space-y-2">
                 {[
                   { name: 'Cobalt Pulse', targetLevel: 3, swatch: '#60A5FA', alt: 'Or unlock Deep Work Hour' },
@@ -732,7 +714,17 @@ export const AchievementsPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-2 max-h-[430px] overflow-y-auto overscroll-contain pr-0.5">
+        <div
+          className={`grid ${
+            filtered.length === 1
+              ? 'grid-cols-1'
+              : filtered.length === 2
+                ? 'grid-cols-1 sm:grid-cols-2'
+                : filtered.length === 3
+                  ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
+                  : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4'
+          } gap-2 max-h-[430px] overflow-y-auto overscroll-contain pr-0.5`}
+        >
           {filtered.map((ach) => {
             const unlockedAt = unlockedMap.get(ach.id);
             const isEquipped = data.profile.equippedBadgeId === ach.id;

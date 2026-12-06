@@ -1379,44 +1379,59 @@ export const AISetupPage: React.FC = () => {
 
   return (
     <div className="space-y-2.5">
-      <PageHeader
-        kicker="AI Configuration"
-        title="AI Setup"
-        subtitle="Connect Google Gemini or a custom HTTPS provider directly from your browser."
-      />
+      <PageHeader title="AI Setup" />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch">
         <ChamferPanel chamfer="lg" accentTop className="lg:col-span-8 p-3 space-y-2 min-w-0">
-          <SectionHeader
-            title="AI Provider"
-            subtitle="Choose Google Gemini (recommended) or an OpenAI-compatible HTTPS endpoint."
-          />
+          <SectionHeader title="AI Provider" />
           <AIProviderConnectPanel mode="settings" />
         </ChamferPanel>
 
         <div className="lg:col-span-4 flex flex-col gap-2.5 min-w-0">
           <ChamferPanel chamfer="md" accentTop className="p-3 space-y-2">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+              <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
               <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
-                Privacy &amp; Credentials
+                Gemini Key Quick Checklist
               </h2>
             </div>
-            <div className="space-y-1.5 text-[11.5px] leading-snug text-[var(--ink-secondary)]">
-              <p>
-                Free local-first API keys are stored in this browser and sent directly to your chosen provider — never
-                uploaded to Vossan AI servers or included in JSON exports.
-              </p>
-              <p className="text-[11px] text-[var(--ink-muted)]">
-                Browser storage is accessible to this browser environment and is not a hardware enclave or server-side
-                vault. Routing and quota balancing are automatic for Gemini.
-              </p>
+            <ul className="space-y-1.5 text-[11px] leading-snug text-[var(--ink-secondary)]">
+              <li className="flex items-start justify-between gap-2 pb-1 border-b border-[var(--border-subtle)]">
+                <span className="font-mono text-[9.5px] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)] shrink-0">
+                  Key Format
+                </span>
+                <span className="text-right">Starts with <code className="font-mono text-[var(--ink-primary)]">AIza</code> (~39 chars, no spaces)</span>
+              </li>
+              <li className="flex items-start justify-between gap-2 pb-1 border-b border-[var(--border-subtle)]">
+                <span className="font-mono text-[9.5px] uppercase text-[var(--signal-emerald)] shrink-0">
+                  Free Tier
+                </span>
+                <span className="text-right">Works with Google AI Studio’s free API quota</span>
+              </li>
+              <li className="flex items-start justify-between gap-2">
+                <span className="font-mono text-[9.5px] uppercase text-[var(--highlight-primary)] shrink-0">
+                  Auto Routing
+                </span>
+                <span className="text-right">Models &amp; fallbacks are selected automatically</span>
+              </li>
+            </ul>
+          </ChamferPanel>
+
+          <ChamferPanel chamfer="md" className="p-3 space-y-1">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+              <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
+                Privacy &amp; Keys
+              </h2>
             </div>
+            <p className="text-[11px] leading-snug text-[var(--ink-secondary)]">
+              Keys stay in your browser and are never uploaded to Vossan servers or exported.
+            </p>
           </ChamferPanel>
 
           <ChamferPanel chamfer="md" className="p-3 flex-1 flex flex-col justify-between gap-2">
             <div>
-              <SectionHeader title="Related Controls" subtitle="Workspace settings & data" />
+              <SectionHeader title="Related" />
               <div className="grid grid-cols-2 gap-1.5">
                 {[
                   { label: 'AI Coach', to: '/coach' },

@@ -318,71 +318,31 @@ export const CommunityPage: React.FC = () => {
 
   const renderCommunityPreviewDeck = () => (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
-      <ChamferPanel chamfer="md" accentTop className="lg:col-span-7 p-3.5 sm:p-4 space-y-2.5">
-        <div>
-          <p className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-            Discussion Channels
-          </p>
-          <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)] mt-0.5">
-            Structured Topics for Real Progress
-          </h2>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {[
-            { name: 'Milestone', detail: 'Celebrate finished goals, streak recoveries, and completed focus sprints.' },
-            { name: 'Habit Tip', detail: 'Share sustainable cues, friction reducers, and realistic weekly schedules.' },
-            { name: 'Reflection Prompt', detail: 'Compare end-of-week takeaways and thoughtful review questions.' },
-            { name: 'Accountability', detail: 'Post a concrete commitment for the week and check back in.' },
-            { name: 'Question', detail: 'Ask peers how they handle scheduling bottlenecks or low-energy weeks.' },
-          ].map((ch) => (
+      <ChamferPanel chamfer="md" accentTop className="lg:col-span-7 p-3.5 space-y-2.5">
+        <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
+          Discussion Channels
+        </h2>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          {['Milestone', 'Habit Tip', 'Reflection Prompt', 'Accountability', 'Question'].map((name) => (
             <div
-              key={ch.name}
-              className="p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] space-y-1"
+              key={name}
+              className="px-2.5 py-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]"
             >
-              <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                {ch.name}
-              </p>
-              <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">{ch.detail}</p>
+              {name}
             </div>
           ))}
         </div>
       </ChamferPanel>
 
-      <ChamferPanel chamfer="md" accentTop accentColor="var(--signal-emerald)" className="lg:col-span-5 p-3.5 sm:p-4 flex flex-col justify-between gap-3">
-        <div className="space-y-2.5">
-          <div>
-            <p className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--signal-emerald)]">
-              Constructive Space
-            </p>
-            <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)] mt-0.5">
-              Privacy &amp; Moderation Standards
-            </h2>
-          </div>
-          <div className="space-y-2">
-            {[
-              {
-                title: 'Minimal Public Identity',
-                detail: 'Posts show only your chosen display name, @handle, and level. Private workspace entries are never exposed.',
-              },
-              {
-                title: 'Full Author Control',
-                detail: 'Edit or permanently delete any post or comment you publish at any time.',
-              },
-              {
-                title: 'One-Click Reporting',
-                detail: 'Flag spam or off-topic posts directly; community reports trigger automatic safety holds for review.',
-              },
-            ].map((rule) => (
-              <div
-                key={rule.title}
-                className="p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]"
-              >
-                <p className="text-xs font-semibold text-[var(--ink-primary)]">{rule.title}</p>
-                <p className="text-[11px] text-[var(--ink-secondary)] leading-snug mt-0.5">{rule.detail}</p>
-              </div>
-            ))}
-          </div>
-        </div>
+      <ChamferPanel chamfer="md" accentTop accentColor="var(--signal-emerald)" className="lg:col-span-5 p-3.5 space-y-2">
+        <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
+          Privacy &amp; Safety
+        </h2>
+        <ul className="space-y-1.5 text-xs text-[var(--ink-secondary)]">
+          <li>• Shows only display name, @handle, and level.</li>
+          <li>• Edit or delete your posts and comments anytime.</li>
+          <li>• One-click reporting with automatic safety holds.</li>
+        </ul>
       </ChamferPanel>
     </div>
   );
@@ -390,14 +350,10 @@ export const CommunityPage: React.FC = () => {
   if (!experience.showPremiumFeatures) {
     return (
       <div className="space-y-3">
-        <PageHeader
-          kicker="Premium Mode"
-          title="Community"
-          subtitle="Enable Premium Mode in your Profile to join the Vossan AI Community."
-        />
-        <ChamferPanel chamfer="lg" accentTop className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <PageHeader title="Community" />
+        <ChamferPanel chamfer="lg" accentTop className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p className="text-xs sm:text-sm text-[var(--ink-secondary)]">
-            Vossan AI is currently running in Free Local-First Mode. Enable Premium Mode (free during preview) from your Profile page to access Community discussions.
+            Enable Premium Mode in Profile to join Community discussions.
           </p>
           <Link to="/profile" className="shrink-0">
             <Button size="sm">Go to Profile</Button>
@@ -411,9 +367,7 @@ export const CommunityPage: React.FC = () => {
   return (
     <div className="space-y-3" data-testid="community-page">
       <PageHeader
-        kicker="Premium · Peer Accountability"
         title="Community"
-        subtitle="Share milestones, habit systems, and questions. Only your public handle, display name, and level are shown."
         actions={
           account ? (
             <div className="flex flex-wrap items-center gap-2">
@@ -445,9 +399,9 @@ export const CommunityPage: React.FC = () => {
       <AdBlockPremiumGate featureName="Community">
         {!account ? (
           <div className="space-y-3">
-            <ChamferPanel chamfer="lg" accentTop className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <ChamferPanel chamfer="lg" accentTop className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <p className="text-xs sm:text-sm text-[var(--ink-secondary)]">
-                Sign in to a Vossan AI cloud account in your Profile to view the community feed, publish posts, and join discussions.
+                Sign in on Profile to view the feed and join discussions.
               </p>
               <Link to="/profile" className="shrink-0">
                 <Button size="sm">Sign In on Profile</Button>
@@ -474,7 +428,11 @@ export const CommunityPage: React.FC = () => {
               </ChamferPanel>
             ) : (
               <div className="space-y-3">
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 items-stretch">
+                <div
+                  className={`grid ${
+                    feed.posts.length === 1 ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-2'
+                  } gap-2.5 items-stretch`}
+                >
                   {feed.posts.map((post) => (
                     <ChamferPanel key={post.id} chamfer="md" className="p-3 flex flex-col justify-between gap-2">
                       <div className="space-y-1.5">

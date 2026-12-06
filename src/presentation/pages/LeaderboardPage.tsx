@@ -40,37 +40,26 @@ export const LeaderboardPage: React.FC = () => {
       {[
         {
           icon: <ShieldCheck className="w-4 h-4 text-[var(--accent-primary)]" />,
-          kicker: 'Anti-Inflation Ledger',
-          title: 'Verified Committed XP Only',
-          detail:
-            'Standings are computed strictly from server-validated committed XP ledger entries after daily session settlement — never unchecked same-day clicks.',
+          title: 'Verified Committed XP',
+          detail: 'Computed only from settled daily XP ledger entries.',
         },
         {
           icon: <Trophy className="w-4 h-4 text-[var(--highlight-primary)]" />,
-          kicker: 'Three Ranking Horizons',
           title: 'Weekly, Monthly & All-Time',
-          detail:
-            'Fresh weekly and monthly cycles let anyone compete on current consistency while all-time standings honor sustained long-term effort.',
+          detail: 'Fresh seasonal resets alongside all-time standings.',
         },
         {
           icon: <Award className="w-4 h-4 text-[var(--signal-emerald)]" />,
-          kicker: 'Minimal Public Surface',
-          title: 'Handle, Level & Badge Only',
-          detail:
-            'Only your public display name, @handle, rank, and equipped badge appear. Private habits, tasks, reflections, and meals never leave your device.',
+          title: 'Handle & Badge Only',
+          detail: 'Private habits, tasks, and notes never leave your device.',
         },
       ].map((card) => (
-        <ChamferPanel key={card.title} chamfer="md" accentTop className="p-3.5 sm:p-4 flex flex-col justify-between gap-2.5">
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-2">
-              {card.icon}
-              <span className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
-                {card.kicker}
-              </span>
-            </div>
+        <ChamferPanel key={card.title} chamfer="md" accentTop className="p-3.5 flex flex-col gap-1.5">
+          <div className="flex items-center gap-2">
+            {card.icon}
             <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">{card.title}</h2>
-            <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{card.detail}</p>
           </div>
+          <p className="text-xs text-[var(--ink-secondary)] leading-snug">{card.detail}</p>
         </ChamferPanel>
       ))}
     </div>
@@ -79,14 +68,10 @@ export const LeaderboardPage: React.FC = () => {
   if (!experience.showPremiumFeatures) {
     return (
       <div className="space-y-3">
-        <PageHeader
-          kicker="Premium Mode"
-          title="Leaderboard"
-          subtitle="Enable Premium Mode in your Profile to view verified XP rankings."
-        />
-        <ChamferPanel chamfer="lg" accentTop className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <PageHeader title="Leaderboard" />
+        <ChamferPanel chamfer="lg" accentTop className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p className="text-xs sm:text-sm text-[var(--ink-secondary)]">
-            Vossan AI is currently in Free Local-First Mode. Enable Premium Mode (free during preview) from your Profile page to participate in the verified XP Leaderboard.
+            Enable Premium Mode in Profile to view verified XP rankings.
           </p>
           <Link to="/profile" className="shrink-0">
             <Button size="sm">Go to Profile</Button>
@@ -100,9 +85,7 @@ export const LeaderboardPage: React.FC = () => {
   return (
     <div className="space-y-3" data-testid="leaderboard-page">
       <PageHeader
-        kicker="Premium · Verified XP"
         title="Leaderboard"
-        subtitle="Rankings derived strictly from server-validated committed XP ledger entries."
         actions={
           account ? (
             <div className="flex flex-wrap items-center gap-2">
@@ -131,9 +114,9 @@ export const LeaderboardPage: React.FC = () => {
       <AdBlockPremiumGate featureName="Leaderboard">
         {!account ? (
           <div className="space-y-3">
-            <ChamferPanel chamfer="lg" accentTop className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <ChamferPanel chamfer="lg" accentTop className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <p className="text-xs sm:text-sm text-[var(--ink-secondary)]">
-                Sign in to a Vossan AI cloud account in your Profile and sync your committed XP ledger to appear on and view the cross-device Leaderboard.
+                Sign in on Profile and sync your XP ledger to view rankings.
               </p>
               <Link to="/profile" className="shrink-0">
                 <Button size="sm">Sign In on Profile</Button>

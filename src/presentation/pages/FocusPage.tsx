@@ -362,9 +362,7 @@ export const FocusPage: React.FC = () => {
   return (
     <div className="space-y-2.5">
       <PageHeader
-        kicker="Attention Chamber"
-        title="Focus & Distraction Management"
-        subtitle="Precision chronometer, brown-noise ambience, and distraction tracking."
+        title="Focus Timer"
         actions={
           <Button variant="secondary" size="sm" onClick={toggleSound} disabled={!caps.webAudioAvailable}>
             {soundOn ? <Volume2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" /> : <VolumeX className="w-3.5 h-3.5" />}
@@ -591,14 +589,11 @@ export const FocusPage: React.FC = () => {
           <ChamferPanel variant="quiet" chamfer="md" className="p-2.5 flex-1 flex flex-col gap-1">
             <SectionHeader
               title="Recent Sessions"
-              subtitle={`${data.focusSessions.length} total recorded`}
+              subtitle={`${data.focusSessions.length} logged`}
             />
             {recentSessions.length === 0 ? (
               <div className="flex-1 flex flex-col items-center justify-center text-center py-1">
-                <p className="text-xs font-medium text-[var(--ink-secondary)]">No focus blocks logged yet</p>
-                <p className="text-[11px] text-[var(--ink-muted)] leading-snug mt-0.5 max-w-xs">
-                  Start a chronometer block and log it to build your attention ledger.
-                </p>
+                <p className="text-xs text-[var(--ink-muted)]">No sessions yet.</p>
               </div>
             ) : (
               <ul className="hud-row-list max-h-[96px] overflow-y-auto overscroll-contain pr-0.5">
@@ -629,7 +624,7 @@ export const FocusPage: React.FC = () => {
         <ChamferPanel variant="quiet" chamfer="md" className="lg:col-span-6 p-2.5 flex flex-col gap-1.5 min-w-0">
           <SectionHeader
             title="Distraction Boundaries"
-            subtitle={`${data.focusSettings.distractingSites.length} sites flagged for mindful avoidance`}
+            subtitle={`${data.focusSettings.distractingSites.length} blocked`}
           />
           <form onSubmit={handleAddSite} className="flex gap-2">
             <input
@@ -644,8 +639,8 @@ export const FocusPage: React.FC = () => {
             </Button>
           </form>
           {data.focusSettings.distractingSites.length === 0 ? (
-            <p className="text-[11px] text-[var(--ink-muted)] leading-snug">
-              List sites or apps that commonly pull you out of deep work to keep your boundary explicit.
+            <p className="text-[11px] text-[var(--ink-muted)]">
+              Add sites to stay aware of common distractions.
             </p>
           ) : (
             <div className="flex flex-wrap gap-1.5 max-h-[56px] overflow-y-auto overscroll-contain">
@@ -671,8 +666,8 @@ export const FocusPage: React.FC = () => {
 
         <ChamferPanel variant="quiet" chamfer="md" className="lg:col-span-6 p-2.5 flex flex-col gap-1.5 min-w-0">
           <SectionHeader
-            title="Log Distraction Trigger"
-            subtitle="Spot recurring interruptions and adjust your environment"
+            title="Distraction Log"
+            subtitle={data.distractions.length > 0 ? `${data.distractions.length} logged` : undefined}
           />
           <form onSubmit={handleLogDistraction} className="flex flex-wrap sm:flex-nowrap items-center gap-2">
             <input

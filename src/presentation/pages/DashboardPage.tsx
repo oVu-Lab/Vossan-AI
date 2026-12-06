@@ -617,7 +617,6 @@ export const DashboardPage: React.FC = () => {
                       className="flex-1"
                       icon={<CheckSquare className="w-4 h-4" />}
                       title="Nothing queued yet"
-                      description="Add priorities in Daily Planner or create a habit."
                       action={
                         <Button size="sm" variant="secondary" onClick={() => navigate('/planner')}>
                           Plan Today
@@ -722,7 +721,6 @@ export const DashboardPage: React.FC = () => {
                       className="flex-1"
                       icon={<Repeat className="w-4 h-4" />}
                       title="No habits today"
-                      description="Build repeatable daily or weekly anchors."
                       action={
                         <Button size="sm" variant="secondary" onClick={() => navigate('/habits')}>
                           Create Habit
@@ -783,7 +781,6 @@ export const DashboardPage: React.FC = () => {
                       className="flex-1"
                       icon={<Target className="w-4 h-4" />}
                       title="No active goals"
-                      description="Track milestones tied to your daily habits."
                       action={
                         <Button size="sm" variant="secondary" onClick={() => navigate('/goals')}>
                           Add Goal
@@ -845,12 +842,9 @@ export const DashboardPage: React.FC = () => {
                       }
                     />
                     {upcomingEvents.length === 0 ? (
-                      <div className="flex-1 flex flex-col items-center justify-center text-center py-5 gap-1">
+                      <div className="flex-1 flex flex-col items-center justify-center text-center py-5">
                         <p className="text-[13px] font-medium text-[var(--ink-secondary)]">
                           Open schedule ahead
-                        </p>
-                        <p className="text-xs text-[var(--ink-muted)] leading-relaxed max-w-xs">
-                          Block a focus window or add a calendar checkpoint.
                         </p>
                       </div>
                     ) : (

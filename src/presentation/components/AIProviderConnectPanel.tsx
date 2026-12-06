@@ -54,24 +54,69 @@ export interface AIProviderConnectPanelProps {
   onContinue?: () => void;
 }
 
-const AIStudioCopyGuide: React.FC = () => {
+const AIStudioCopyGuide: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
+  const steps = [
+    {
+      num: '1',
+      title: 'Open Google AI Studio',
+      detail: 'Click "Get Gemini API Key" and sign in with Google.',
+    },
+    {
+      num: '2',
+      title: 'Click "Create API key"',
+      detail: 'Top-right button in AI Studio (free tier project works).',
+    },
+    {
+      num: '3',
+      title: 'Copy the AIza… key',
+      detail: 'Click the leftmost Copy icon on your key row below.',
+    },
+    {
+      num: '4',
+      title: 'Paste & Test in Step 2',
+      detail: 'Paste only the key (~39 chars, no spaces) and test.',
+    },
+  ];
+
   return (
-    <div className="space-y-2.5 pt-3 border-t border-[var(--border-subtle)]">
+    <div className="space-y-1.5 pt-1.5 border-t border-[var(--border-subtle)]">
+      {/* Clear 4-Step Visual Checklist */}
+      <ol className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+        {steps.map((s) => (
+          <li
+            key={s.num}
+            className="flex items-start gap-2 px-2 py-1 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)]"
+          >
+            <span className="w-4 h-4 mt-0.5 chamfer-xs bg-[var(--accent-soft)] border border-[var(--accent-primary)]/45 text-[var(--accent-strong)] dark:text-[var(--accent-primary)] font-mono text-[10px] font-bold flex items-center justify-center shrink-0">
+              {s.num}
+            </span>
+            <div className="min-w-0 leading-tight">
+              <p className="text-[11px] font-semibold text-[var(--ink-primary)]">{s.title}</p>
+              <p className="text-[10.5px] text-[var(--ink-secondary)] mt-0.5">{s.detail}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <MousePointerClick className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
-          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+        <div className="flex items-center gap-1.5">
+          <MousePointerClick className="w-3 h-3 text-[var(--accent-primary)] shrink-0" />
+          <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
             Where to Click in Google AI Studio
           </span>
         </div>
-        <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+        <span className="inline-flex items-center gap-1 font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
           <Copy className="w-3 h-3" />
-          Copy Key Icon
+          Leftmost Copy Icon
         </span>
       </div>
 
-      {/* Annotated 4:1 Screenshot Viewport with Precision Lock-On Reticle */}
-      <div className="group relative w-full aspect-[4/1] overflow-hidden chamfer-xs bg-[#171717] border border-[var(--border-strong)] image-frame-inset">
+      {/* Annotated Screenshot Viewport with Static Precision Reticle (Zero GPU Animation) */}
+      <div
+        className={`relative w-full overflow-hidden chamfer-xs bg-[#171717] border border-[var(--border-strong)] image-frame-inset ${
+          compact ? 'h-[50px]' : 'aspect-[4.5/1]'
+        }`}
+      >
         <img
           src="/assets/aistudio/image_2eea2dc0.png"
           alt="Google AI Studio API key actions bar showing the Copy API key icon highlighted on the left"
@@ -81,48 +126,28 @@ const AIStudioCopyGuide: React.FC = () => {
 
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 w-[72%] bg-gradient-to-l from-black/45 via-black/25 to-transparent transition-opacity duration-200 group-hover:opacity-75"
+          className="pointer-events-none absolute inset-y-0 right-0 w-[72%] bg-gradient-to-l from-black/55 via-black/30 to-transparent"
         />
 
-        {/* Animated Target Reticle Locked Onto the Copy Icon */}
+        {/* Crisp Static Target Reticle Locked Onto the Copy Icon */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute left-[14.75%] top-[51.8%] -translate-x-1/2 -translate-y-1/2 h-[70%] aspect-square flex items-center justify-center"
+          className="pointer-events-none absolute left-[14.75%] top-[51.8%] -translate-x-1/2 -translate-y-1/2 h-[74%] aspect-square flex items-center justify-center"
         >
-          <span className="absolute inset-0 rounded-full border-2 border-[var(--accent-primary)] sigil-ripple [animation-duration:2.4s]" />
-          <svg
-            viewBox="0 0 100 100"
-            className="absolute -inset-1.5 w-[calc(100%+12px)] h-[calc(100%+12px)] sigil-spin-cw [animation-duration:16s]"
-          >
-            <circle
-              cx="50"
-              cy="50"
-              r="46"
-              fill="none"
-              stroke="var(--accent-primary)"
-              strokeWidth="2"
-              strokeDasharray="10 8"
-              opacity="0.85"
-            />
-          </svg>
-          <span className="absolute inset-0 rounded-full border-2 border-[var(--accent-primary)] shadow-[0_0_18px_var(--accent-glow)]" />
+          <span className="absolute -inset-1 rounded-full border border-dashed border-[var(--accent-primary)]/75" />
+          <span className="absolute inset-0 rounded-full border-2 border-[var(--accent-primary)]" />
         </div>
 
         <div
           aria-hidden="true"
-          className="pointer-events-none hidden sm:flex items-center gap-1.5 absolute left-[24%] top-1/2 -translate-y-1/2"
+          className="pointer-events-none hidden sm:flex items-center gap-1.5 absolute left-[22.5%] top-1/2 -translate-y-1/2"
         >
-          <span className="w-4 h-px bg-[var(--accent-primary)]" />
-          <span className="px-2 py-0.5 chamfer-xs bg-[#080E18]/90 border border-[var(--accent-primary)]/70 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#67E8F9] shadow-sm whitespace-nowrap">
-            Click here to copy key
+          <span className="w-5 h-px bg-[var(--accent-primary)]" />
+          <span className="px-2 py-0.5 chamfer-xs bg-[#080E18]/95 border border-[var(--accent-primary)]/80 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#67E8F9] whitespace-nowrap">
+            Click this icon to copy your key
           </span>
         </div>
       </div>
-
-      <p className="text-[11px] text-[var(--ink-muted)] leading-relaxed">
-        Click <span className="font-medium text-[var(--ink-primary)]">Create API key</span> if you do not have one yet,
-        then click the <span className="font-medium text-[var(--ink-primary)]">Copy icon on the left</span> and paste it in Step 2 below.
-      </p>
     </div>
   );
 };
@@ -196,7 +221,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
   const [geminiKeyInput, setGeminiKeyInput] = useState('');
   const [showGeminiKey, setShowGeminiKey] = useState(false);
   const [openedStudio, setOpenedStudio] = useState(false);
-  const [showCopyGuide, setShowCopyGuide] = useState(false);
+  const [showCopyGuide, setShowCopyGuide] = useState(true);
 
   const [customBaseUrl, setCustomBaseUrl] = useState('');
   const [customKeyInput, setCustomKeyInput] = useState('');
@@ -954,18 +979,26 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
             ref={geminiEligibilitySectionRef}
             tabIndex={-1}
             data-testid="gemini-provider-eligibility"
-            className="p-2.5 chamfer-sm border border-[var(--border-strong)] bg-[var(--surface-elevated)] text-xs space-y-1.5 focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+            className="px-2.5 py-2 chamfer-sm border border-[var(--border-strong)] bg-[var(--surface-elevated)] text-xs space-y-1.5 focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
           >
-            <div className="flex items-start gap-2">
-              {geminiEligibility.allowed ? (
-                <ShieldCheck className="w-3.5 h-3.5 text-[var(--state-success)] shrink-0 mt-0.5" />
-              ) : (
-                <ShieldAlert className="w-3.5 h-3.5 text-[var(--state-warning)] shrink-0 mt-0.5" />
-              )}
-              <div className="space-y-1 leading-snug min-w-0">
-                <p className="font-semibold text-[var(--ink-primary)]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                {geminiEligibility.allowed ? (
+                  <ShieldCheck className="w-3.5 h-3.5 text-[var(--state-success)] shrink-0" />
+                ) : (
+                  <ShieldAlert className="w-3.5 h-3.5 text-[var(--state-warning)] shrink-0" />
+                )}
+                <p className="font-semibold text-[var(--ink-primary)] truncate">
                   Google Gemini API — Independent Eligibility
                 </p>
+                {savedGeminiDeclaration && (
+                  <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--ink-muted)]">
+                    · 18+ Confirmed ({new Date(savedGeminiDeclaration.declaredAtIso).toLocaleDateString()})
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                 {mode === 'settings' && (
                   <button
                     type="button"
@@ -974,88 +1007,81 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                     className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer"
                   >
                     {showEligibilityDetails ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-                    {showEligibilityDetails ? 'Hide eligibility details' : 'Read eligibility details'}
+                    {showEligibilityDetails ? 'Hide details' : 'Details'}
                   </button>
                 )}
-                {(mode !== 'settings' || showEligibilityDetails) && (
-                  <>
-                    <p className="text-[var(--ink-secondary)]">
-                      Google’s Gemini API Additional Terms require API users to be 18 or older and restrict some
-                      regions. Vossan enforces this rule only for Gemini connections; it does not apply Gemini’s 18+
-                      rule to Vossan itself or to other providers.
-                    </p>
-                    <p className="text-[var(--ink-secondary)]">{geminiEligibility.message}</p>
-                  </>
-                )}
-
-                {savedGeminiDeclaration ? (
-                  <div className="flex flex-wrap items-center gap-3 pt-1">
-                    <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                      18+ confirmed · verified provider policy ·{' '}
-                      {new Date(savedGeminiDeclaration.declaredAtIso).toLocaleDateString()}
-                    </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled={savingGeminiDeclaration}
-                      onClick={() => void handleClearGeminiDeclaration()}
-                    >
-                      Clear Gemini Declaration
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="space-y-2 pt-1">
-                    <label className="flex items-start gap-2.5 text-[var(--ink-secondary)] cursor-pointer">
-                      <input
-                        ref={geminiEligibilityCheckboxRef}
-                        type="checkbox"
-                        data-testid="gemini-provider-terms-checkbox"
-                        checked={geminiTermsReviewedConfirmed}
-                        onChange={(e) => {
-                          setGeminiTermsReviewedConfirmed(e.target.checked);
-                          if (e.target.checked) setFormError(null);
-                        }}
-                        className="mt-0.5 h-4 w-4 accent-[var(--accent-primary)] shrink-0"
-                      />
-                      <span>
-                        I confirm I am 18 or older, I have reviewed Google’s Gemini API Additional Terms, and I am not
-                        located in a region where Google restricts the Gemini API.
-                      </span>
-                    </label>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      data-testid="save-gemini-provider-declaration"
-                      disabled={!geminiTermsReviewedConfirmed || savingGeminiDeclaration}
-                      onClick={() => void handleSaveGeminiDeclaration()}
-                    >
-                      {savingGeminiDeclaration ? 'Saving...' : 'Save Gemini Eligibility'}
-                    </Button>
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <a
-                    href={geminiTermsUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
-                  >
-                    Google Gemini API Additional Terms
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
+                {savedGeminiDeclaration && (
                   <button
                     type="button"
-                    onClick={() => handleSelectProvider('custom')}
-                    className="inline-flex items-center gap-1 font-medium text-[var(--ink-primary)] underline hover:opacity-80 cursor-pointer"
+                    disabled={savingGeminiDeclaration}
+                    onClick={() => void handleClearGeminiDeclaration()}
+                    className="text-[11px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:underline cursor-pointer"
                   >
-                    Switch to a Custom Provider
+                    Clear Declaration
                   </button>
-                </div>
+                )}
+                <a
+                  href={geminiTermsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                >
+                  Terms
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => handleSelectProvider('custom')}
+                  className="text-[11px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] underline cursor-pointer"
+                >
+                  Use Custom Provider
+                </button>
               </div>
             </div>
+
+            {(mode !== 'settings' || showEligibilityDetails) && (
+              <div className="space-y-1 pl-5.5 text-[11px] leading-snug text-[var(--ink-secondary)]">
+                <p>
+                  Google’s Gemini API Additional Terms require API users to be 18 or older and restrict some regions.
+                  Vossan enforces this rule only for Gemini connections; it does not apply Gemini’s 18+ rule to Vossan
+                  itself or to other providers.
+                </p>
+                <p>{geminiEligibility.message}</p>
+              </div>
+            )}
+
+            {!savedGeminiDeclaration && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 pl-5.5">
+                <label className="flex items-start gap-2 text-[11.5px] text-[var(--ink-secondary)] cursor-pointer">
+                  <input
+                    ref={geminiEligibilityCheckboxRef}
+                    type="checkbox"
+                    data-testid="gemini-provider-terms-checkbox"
+                    checked={geminiTermsReviewedConfirmed}
+                    onChange={(e) => {
+                      setGeminiTermsReviewedConfirmed(e.target.checked);
+                      if (e.target.checked) setFormError(null);
+                    }}
+                    className="mt-0.5 h-4 w-4 accent-[var(--accent-primary)] shrink-0"
+                  />
+                  <span>
+                    I confirm I am 18 or older, I have reviewed Google’s Gemini API Additional Terms, and I am not
+                    located in a region where Google restricts the Gemini API.
+                  </span>
+                </label>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  data-testid="save-gemini-provider-declaration"
+                  disabled={!geminiTermsReviewedConfirmed || savingGeminiDeclaration}
+                  onClick={() => void handleSaveGeminiDeclaration()}
+                  className="shrink-0"
+                >
+                  {savingGeminiDeclaration ? 'Saving...' : 'Save Gemini Eligibility'}
+                </Button>
+              </div>
+            )}
           </div>
 
           {/* STEP 1: GET GEMINI API KEY */}
@@ -1067,48 +1093,65 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                 : 'border-[var(--accent-primary)]/50 bg-[var(--surface-canvas)]'
             }`}
           >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-start gap-2.5 min-w-0">
                 <StepBadge step={1} done={step1Done} active={!step1Done} />
                 <div className="space-y-0.5 min-w-0">
                   <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
-                    Get Gemini API Key
+                    Get Your Free Gemini API Key
                   </h2>
                   <p className="text-xs text-[var(--ink-secondary)] leading-snug">
-                    Open Google AI Studio in a new tab, create or copy your API key, then come right back here.
+                    Takes ~30 seconds in Google AI Studio — follow the 4 steps below, then paste your key in Step 2.
                   </p>
                 </div>
               </div>
 
-              <a
-                href={GOOGLE_AI_STUDIO_API_KEY_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => {
-                  playInterfaceSound('toggle');
-                  setOpenedStudio(true);
-                }}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[34px] px-3.5 py-1.5 chamfer-xs bg-[var(--accent-primary)] text-[var(--accent-ink)] text-xs font-semibold hover:opacity-95 transition-opacity whitespace-nowrap shrink-0"
-              >
-                <KeyRound className="w-3.5 h-3.5" />
-                Get Gemini API Key
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <a
+                  href={GOOGLE_AI_STUDIO_API_KEY_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => {
+                    playInterfaceSound('toggle');
+                    setOpenedStudio(true);
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[32px] px-3 py-1.5 chamfer-xs bg-[var(--accent-primary)] text-[var(--accent-ink)] text-xs font-semibold hover:opacity-95 transition-opacity whitespace-nowrap"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  Get Gemini API Key
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+                {mode === 'settings' && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setSettingsStep(2)}
+                  >
+                    Next: Paste Key
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Button>
+                )}
+              </div>
             </div>
 
-            {/* Progressive Disclosure for Visual Copy Guide */}
-            <div className="pl-9">
-              <button
-                type="button"
-                onClick={() => setShowCopyGuide((v) => !v)}
-                aria-expanded={showCopyGuide}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer"
-              >
-                {showCopyGuide ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                {showCopyGuide ? 'Hide visual copy guide' : 'Show where to copy your key in Google AI Studio'}
-              </button>
-              {showCopyGuide && <AIStudioCopyGuide />}
-            </div>
+            {/* Step-by-Step Visual Guide (Always visible on Step 1 in settings; collapsible in stacked onboarding) */}
+            {mode === 'settings' ? (
+              <AIStudioCopyGuide compact />
+            ) : (
+              <div className="space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => setShowCopyGuide((v) => !v)}
+                  aria-expanded={showCopyGuide}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer"
+                >
+                  {showCopyGuide ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                  {showCopyGuide ? 'Hide step-by-step key guide' : 'Show step-by-step guide & where to click in Google AI Studio'}
+                </button>
+                {showCopyGuide && <AIStudioCopyGuide />}
+              </div>
+            )}
           </div>
           )}
 
@@ -1198,6 +1241,21 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                       Clear
                     </Button>
                   )}
+                  {mode === 'settings' && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => {
+                        setSettingsStep(3);
+                        void handleTestConnection();
+                      }}
+                      disabled={testing || savingGeminiDeclaration || (!hasValidTypedGeminiKey && !geminiKeyStored && !geminiEnvReady)}
+                      className="shrink-0"
+                    >
+                      <Radio className="w-3.5 h-3.5" />
+                      Save &amp; Test
+                    </Button>
+                  )}
                 </div>
 
                 {geminiFormatError ? (
@@ -1205,10 +1263,21 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                     {geminiFormatError}
                   </p>
                 ) : (
-                  <p className="text-[11px] text-[var(--ink-muted)] flex items-center gap-1.5">
-                    <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
-                    Stored locally on this device and sent directly to Google Gemini — never uploaded to Vossan AI servers. Browser storage is accessible to this browser environment.
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--ink-muted)]">
+                    <span className="flex items-center gap-1.5">
+                      <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+                      Format: <code className="font-mono text-[var(--ink-primary)]">AIza…</code> (~39 chars, no spaces) · stored only in this browser.
+                    </span>
+                    {mode === 'settings' && (
+                      <button
+                        type="button"
+                        onClick={() => setSettingsStep(1)}
+                        className="text-[11px] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer"
+                      >
+                        ← Need a key? View guide
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
             </div>

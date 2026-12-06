@@ -44,10 +44,10 @@ import {
 } from '../design-system/primitives';
 import { ChamferPanel, DualXpGauge, SegmentedGauge } from '../design-system/hud';
 
-const BLOCKS: Array<{ id: DayBlock; label: string; hint: string; accent: string }> = [
-  { id: 'morning', label: 'Morning Plan', hint: 'Highest-clarity deep work and anchor habits', accent: 'var(--accent-primary)' },
-  { id: 'afternoon', label: 'Afternoon Plan', hint: 'Collaboration, steady execution, and movement', accent: 'var(--highlight-primary)' },
-  { id: 'evening', label: 'Evening Plan', hint: 'Wind-down, light wrap-up, and tomorrow prep', accent: 'var(--signal-cobalt)' },
+const BLOCKS: Array<{ id: DayBlock; label: string; accent: string }> = [
+  { id: 'morning', label: 'Morning', accent: 'var(--accent-primary)' },
+  { id: 'afternoon', label: 'Afternoon', accent: 'var(--highlight-primary)' },
+  { id: 'evening', label: 'Evening', accent: 'var(--signal-cobalt)' },
 ];
 
 const PRIORITY_STRIPE: Record<PriorityLevel, string> = {
@@ -399,7 +399,6 @@ export const DailyPlannerPage: React.FC = () => {
   return (
     <div className="space-y-2.5">
       <PageHeader
-        kicker="Structured Execution"
         title="Daily Planner"
         subtitle={formatDisplayDate(selectedDate)}
         actions={
@@ -556,7 +555,6 @@ export const DailyPlannerPage: React.FC = () => {
                       {items.length} · {blockMins}m
                     </span>
                   </div>
-                  <p className="text-[10.5px] text-[var(--ink-muted)] truncate">{blk.hint}</p>
                 </div>
                 <button
                   type="button"
@@ -571,9 +569,7 @@ export const DailyPlannerPage: React.FC = () => {
               <div className="pt-2 flex-1 min-h-[120px] max-h-[185px] overflow-y-auto overscroll-contain flex flex-col">
                 {items.length === 0 ? (
                   <div className="flex-1 flex flex-col items-center justify-center gap-1.5 py-3 text-center">
-                    <p className="text-xs text-[var(--ink-muted)]">
-                      Drop a task here or schedule a block
-                    </p>
+                    <p className="text-xs text-[var(--ink-muted)]">No tasks</p>
                     <Button size="sm" variant="ghost" onClick={() => openNewTask(blk.id)}>
                       <Plus className="w-3.5 h-3.5" />
                       Add Task
@@ -655,12 +651,8 @@ export const DailyPlannerPage: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
             <ChamferPanel variant="quiet" chamfer="md" className="lg:col-span-7 p-3 flex flex-col justify-between gap-2 min-w-0">
               <SectionHeader
-                title="Daily Reflection & Energy Check-In"
-                subtitle={
-                  dayReflections.length > 0
-                    ? `${dayReflections.length} saved for ${formatShortDate(selectedDate)}`
-                    : `Capture wins & energy for ${formatShortDate(selectedDate)}`
-                }
+                title="Daily Reflection"
+                subtitle={dayReflections.length > 0 ? `${dayReflections.length} saved` : undefined}
               />
               <form onSubmit={handleSaveReflection} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
                 <div className="sm:col-span-5">
@@ -729,8 +721,7 @@ export const DailyPlannerPage: React.FC = () => {
               {overdueTasks.length > 0 && (
                 <ChamferPanel chamfer="md" accentTop accentColor="var(--signal-coral)" className="p-3 space-y-1.5">
                   <SectionHeader
-                    title={`Overdue Triage (${overdueTasks.length})`}
-                    subtitle="Complete or move to today"
+                    title={`Overdue (${overdueTasks.length})`}
                   />
                   <div className="hud-row-list max-h-[96px] overflow-y-auto overscroll-contain">
                     {overdueTasks.slice(0, 6).map((task) => (
@@ -770,14 +761,11 @@ export const DailyPlannerPage: React.FC = () => {
               <ChamferPanel variant="quiet" chamfer="md" className="p-3 flex-1 flex flex-col gap-1.5">
                 <SectionHeader
                   title="Habits Scheduled"
-                  subtitle={`${scheduledHabits.length} due on ${formatShortDate(selectedDate)}`}
+                  subtitle={`${scheduledHabits.length} due`}
                 />
                 {scheduledHabits.length === 0 ? (
                   <div className="flex-1 flex flex-col items-center justify-center text-center py-2">
-                    <p className="text-xs text-[var(--ink-muted)] leading-snug max-w-xs">
-                      No habits scheduled for {formatShortDate(selectedDate)}. Add routines in Habit Tracker to pair
-                      them with your daily plan.
-                    </p>
+                    <p className="text-xs text-[var(--ink-muted)]">No habits scheduled.</p>
                   </div>
                 ) : (
                   <div className="space-y-1 max-h-[96px] overflow-y-auto overscroll-contain">
@@ -1148,7 +1136,6 @@ export const CalendarPage: React.FC = () => {
   return (
     <div className="space-y-2.5">
       <PageHeader
-        kicker="Unified Schedule"
         title={
           view === 'day'
             ? formatDisplayDate(anchorDate)
@@ -1292,8 +1279,8 @@ export const CalendarPage: React.FC = () => {
                     Scheduled Items
                   </p>
                   {snapshot.events.length === 0 && snapshot.tasks.length === 0 ? (
-                    <p className="text-xs text-[var(--ink-muted)] leading-snug">
-                      No events or tasks on {formatShortDate(anchorDate)}. Click any date to open its day agenda.
+                    <p className="text-xs text-[var(--ink-muted)]">
+                      No items scheduled.
                     </p>
                   ) : (
                     <div className="hud-row-list max-h-[160px] overflow-y-auto overscroll-contain">
@@ -1422,8 +1409,7 @@ export const CalendarPage: React.FC = () => {
                 <EmptyState
                   compact
                   className="flex-1"
-                  title="No events on this day"
-                  description="Add time-blocked commitments or checkpoints."
+                  title="No events scheduled"
                   action={
                     <Button size="sm" onClick={() => { setEvDate(anchorDate); setEventModalOpen(true); }}>
                       Add Event
@@ -1464,8 +1450,7 @@ export const CalendarPage: React.FC = () => {
                 <EmptyState
                   compact
                   className="flex-1"
-                  title={`No tasks on ${formatShortDate(anchorDate)}`}
-                  description="Tasks scheduled in Daily Planner and habits due on this date appear together here."
+                  title="No tasks scheduled"
                 />
               ) : (
                 <ul className="space-y-1">
