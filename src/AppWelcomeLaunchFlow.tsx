@@ -13,6 +13,8 @@ const LaunchFlowContent: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const navigate = useNavigate();
   const [dialogOpen, setDialogOpen] = useState(false);
   const calibrationEventSent = useRef(false);
+  const initializedRef = useRef(false);
+  const submittingRef = useRef(false);
 
   const hasInProgressCalibration = Boolean(
     data?.calibrationSession &&
@@ -21,7 +23,8 @@ const LaunchFlowContent: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   );
 
   useEffect(() => {
-    if (loading) return;
+    if (loading || initializedRef.current || submittingRef.current) return;
+    initializedRef.current = true;
     if (termsEvaluation.requiresAcceptance) {
       setDialogOpen(true);
       return;
@@ -42,14 +45,21 @@ const LaunchFlowContent: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   };
 
   const handleStartCalibration = () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     recordFirstUseLegalAcceptance();
-    trackMarketingEvent('calibration_started');
+    if (!calibrationEventSent.current) {
+      calibrationEventSent.current = true;
+      trackMarketingEvent('calibration_started');
+    }
     setDialogOpen(false);
     onClose();
     navigate('/onboarding');
   };
 
   const handleSkipToDashboard = async () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     recordFirstUseLegalAcceptance();
     setDialogOpen(false);
     await updateProfile({ onboardingCompleted: true });

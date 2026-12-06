@@ -11,7 +11,7 @@ window.addEventListener('appinstalled', () => trackMarketingEvent('pwa_installed
 // React 19's hoisted per-route metadata once the SPA mounts, so client navigation never shows
 // a stale <title>/<meta>.
 function removePrerenderedHead() {
-  document.querySelectorAll('[data-prerender]').forEach((node) => node.remove());
+  document.querySelectorAll('[data-prerender], [data-default-seo]').forEach((node) => node.remove());
 }
 
 const mount = () => {

@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
-import { BrowserRouter, useLocation } from 'react-router-dom';
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { preloadableLazyRoute } from './presentation/routing/lazyRoute';
 import { MarketingServicesProvider } from './presentation/marketing/MarketingServicesContext';
 
@@ -86,20 +86,23 @@ export function preloadRouteForPath(pathname: string): Promise<void> {
   return NotFoundPage.preload();
 }
 
-const PublicRoute: React.FC = () => {
+export const PublicRoute: React.FC = () => {
   const { pathname } = useLocation();
 
   if (!isPublicMarketingPath(pathname)) return <AppRuntime />;
 
   return (
     <Suspense fallback={null}>
-      {pathname === '/welcome' ? <WelcomePage /> :
-        pathname === '/about' ? <AboutPage /> :
-          pathname === '/contact' ? <ContactPage /> :
-            pathname === '/pricing' ? <PricingPage /> :
-              pathname === '/legal' ? <PolicyCenterPage /> :
-                pathname.startsWith('/legal/') ? <LegalPolicyDetailPage /> :
-                  pathname.startsWith('/features/') ? <FeaturePage /> : <NotFoundPage />}
+      <Routes>
+        <Route path="/welcome" element={<WelcomePage />} />
+        <Route path="/about" element={<AboutPage />} />
+        <Route path="/contact" element={<ContactPage />} />
+        <Route path="/pricing" element={<PricingPage />} />
+        <Route path="/legal" element={<PolicyCenterPage />} />
+        <Route path="/legal/:slug" element={<LegalPolicyDetailPage />} />
+        <Route path="/features/:slug" element={<FeaturePage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
     </Suspense>
   );
 };

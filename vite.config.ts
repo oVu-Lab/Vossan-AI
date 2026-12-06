@@ -147,8 +147,6 @@ export default defineConfig(({ command, mode }) => {
             /^\/manifest\.webmanifest$/,
             /^\/sitemap\.xml$/,
             /^\/robots\.txt$/,
-            /^\/sitemap\.xml$/,
-            /^\/robots\.txt$/,
           ],
           runtimeCaching: [
             // Security invariant: NEVER cache API, auth, billing, entitlement, sync, backup, or AI endpoints.
