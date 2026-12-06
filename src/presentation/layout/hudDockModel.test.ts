@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  getDefaultDockPins,
   isDockSpaceActivationKey,
   isHudRouteActive,
+  resolveDesktopDockItems,
+  resolveDockModuleGroups,
+  resolveDockPins,
+  resolveMobileDockItems,
   resolveActiveClusterLabel,
   resolveHudInfoDisplay,
   splitClustersIntoWings,
@@ -141,6 +146,35 @@ test('isHudRouteActive matches root strictly and nested routes by prefix', () =>
   assert.equal(isHudRouteActive('/habits', '/'), false);
   assert.equal(isHudRouteActive('/habits/abc-123', '/habits'), true);
   assert.equal(isHudRouteActive('/reports/weekly', '/reports/weekly'), true);
+  assert.equal(isHudRouteActive('/coach/settings', '/coach'), true);
+  assert.equal(isHudRouteActive('/coaching', '/coach'), false);
+});
+
+test('dock model defaults to Daily Core plus Focus and respects valid custom pins', () => {
+  assert.deepEqual(getDefaultDockPins(SAMPLE_CLUSTERS), [
+    '/',
+    '/coach',
+    '/planner',
+    '/calendar',
+    '/habits',
+    '/goals',
+    '/focus',
+  ]);
+  assert.deepEqual(resolveDockPins(SAMPLE_CLUSTERS, ['/settings', '/missing', '/settings']), ['/settings']);
+  assert.deepEqual(
+    resolveDesktopDockItems(SAMPLE_CLUSTERS, ['/focus', '/coach']).map((item) => item.to),
+    ['/coach', '/focus'],
+  );
+});
+
+test('mobile dock keeps its fixed keys and Modules groups include only non-fixed routes', () => {
+  assert.deepEqual(
+    resolveMobileDockItems(SAMPLE_CLUSTERS).map((item) => item.to),
+    ['/', '/coach', '/habits'],
+  );
+  const modules = resolveDockModuleGroups(SAMPLE_CLUSTERS, ['/', '/coach', '/habits']);
+  assert.equal(modules.flatMap((group) => group.items).length, 23);
+  assert.equal(modules[0]?.items[0]?.to, '/planner');
 });
 
 test('resolveHudInfoDisplay returns active mode when hovering or focusing the currently active route', () => {
@@ -175,4 +209,3 @@ test('isDockSpaceActivationKey detects Spacebar activation cleanly', () => {
   assert.equal(isDockSpaceActivationKey('Spacebar'), true);
   assert.equal(isDockSpaceActivationKey('Enter'), false);
 });
-

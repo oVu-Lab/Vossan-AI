@@ -229,8 +229,8 @@ const UtilityPanelBody: React.FC<UtilityPanelBodyProps> = ({
         return (
           <div key={group.id} className="space-y-1">
             {group.title && (
-              <p className="font-mono text-[8.5px] uppercase tracking-[0.13em] text-[var(--ink-muted)] px-0.5">
-                {group.title}
+              <p className="font-mono text-[11px] uppercase tracking-[0.13em] text-[var(--ink-secondary)] px-0.5">
+                SYS // {group.title}
               </p>
             )}
 
@@ -322,6 +322,7 @@ const UtilityPanelBody: React.FC<UtilityPanelBodyProps> = ({
 interface ContextualLeftUtilityProps {
   dockHeight: number;
   reducedMotion: boolean;
+  effectsPanelBoot: boolean;
 }
 
 /**
@@ -336,6 +337,7 @@ interface ContextualLeftUtilityProps {
 export const ContextualLeftUtility: React.FC<ContextualLeftUtilityProps> = ({
   dockHeight,
   reducedMotion,
+  effectsPanelBoot,
 }) => {
   const { config } = useContextualUtility();
   const location = useLocation();
@@ -387,7 +389,7 @@ export const ContextualLeftUtility: React.FC<ContextualLeftUtilityProps> = ({
     <div
       className={`pointer-events-auto relative ${
         overlay ? 'hud-left-utility-overlay' : 'hud-left-utility-surface'
-      } chamfer-sm p-2.5 flex flex-col gap-2 max-h-full min-h-0 overflow-hidden`}
+      } hud-glass hud-scrim ${effectsPanelBoot ? 'hud-power-on' : ''} chamfer-sm p-2.5 flex flex-col gap-2 max-h-full min-h-0 overflow-hidden`}
     >
       <span
         aria-hidden="true"
@@ -401,7 +403,7 @@ export const ContextualLeftUtility: React.FC<ContextualLeftUtilityProps> = ({
       <div className="flex shrink-0 items-start justify-between gap-1.5 pb-1.5 border-b border-[var(--border-subtle)]">
         <div className="min-w-0">
           <p className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] truncate leading-tight">
-            {config.title}
+            SYS // {config.title}
           </p>
           {config.subtitle && (
             <p className="text-[10px] text-[var(--ink-muted)] truncate mt-0.5 leading-tight">
@@ -433,7 +435,7 @@ export const ContextualLeftUtility: React.FC<ContextualLeftUtilityProps> = ({
   );
 
   const renderSlimRail = () => (
-    <div className="pointer-events-auto relative hud-left-utility-surface chamfer-xs py-1.5 px-1 flex flex-col items-center gap-1">
+    <div className={`pointer-events-auto relative hud-left-utility-surface hud-glass hud-scrim ${effectsPanelBoot ? 'hud-power-on' : ''} chamfer-xs py-1.5 px-1 flex flex-col items-center gap-1`}>
       <span
         aria-hidden="true"
         className="pointer-events-none absolute top-0 left-0 right-1.5 h-[1.5px] bg-[var(--accent-primary)] opacity-80"
@@ -570,6 +572,7 @@ export const ContextualLeftUtility: React.FC<ContextualLeftUtilityProps> = ({
 interface ContextualUtilityHeaderTriggerProps {
   reducedMotion: boolean;
   showOnDesktop?: boolean;
+  effectsPanelBoot?: boolean;
 }
 
 /**
@@ -579,6 +582,7 @@ interface ContextualUtilityHeaderTriggerProps {
 export const ContextualUtilityHeaderTrigger: React.FC<ContextualUtilityHeaderTriggerProps> = ({
   reducedMotion,
   showOnDesktop = false,
+  effectsPanelBoot = true,
 }) => {
   const { config, mobileMenuOpen, setMobileMenuOpen } = useContextualUtility();
   const location = useLocation();
@@ -645,7 +649,7 @@ export const ContextualUtilityHeaderTrigger: React.FC<ContextualUtilityHeaderTri
             exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
             transition={{ duration: reducedMotion ? 0.01 : 0.14 }}
             style={{ position: 'fixed', zIndex: 40, maxHeight: 'calc(100dvh - 46px)' }}
-            className="left-2 right-2 sm:left-auto sm:right-3 top-[34px] sm:w-[280px] flex flex-col hud-left-utility-overlay chamfer-sm p-3"
+            className={`left-2 right-2 sm:left-auto sm:right-3 top-[44px] sm:w-[280px] flex flex-col hud-left-utility-overlay hud-glass hud-scrim ${effectsPanelBoot ? 'hud-power-on' : ''} chamfer-sm p-3`}
           >
             <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-[var(--border-subtle)]">
               <div className="min-w-0">

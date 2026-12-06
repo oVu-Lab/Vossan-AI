@@ -170,6 +170,11 @@ export const AppShell: React.FC = () => {
     updatePreferences,
     pushToast,
   } = useApp();
+  const dockPinsWriteQueue = useRef<Promise<void>>(Promise.resolve());
+  const persistDockPins = useCallback((dockPins: string[]) => {
+    const write = dockPinsWriteQueue.current.then(() => updatePreferences({ dockPins }));
+    dockPinsWriteQueue.current = write.catch(() => undefined);
+  }, [updatePreferences]);
   const premium = usePremium();
   const visibleNavGroups = premium.experience.showPremiumFeatures ? [...NAV_GROUPS, PREMIUM_NAV_GROUP] : NAV_GROUPS;
   const bannerSigil = levelUpBanner ? mapLevelToSigilTier(levelUpBanner.level) : null;
@@ -496,7 +501,11 @@ export const AppShell: React.FC = () => {
         </div>
 
         <div className="flex shrink-0 items-center gap-1 pr-1.5 sm:gap-1.5 sm:pr-3">
-          <ContextualUtilityHeaderTrigger reducedMotion={reducedMotion} showOnDesktop={isLegacyNav} />
+          <ContextualUtilityHeaderTrigger
+            reducedMotion={reducedMotion}
+            showOnDesktop={isLegacyNav}
+            effectsPanelBoot={hudIntensity.effects.panelBoot}
+          />
           {(isInstallableNative || isInstallableIOS) && (
             <div className="hidden shrink-0 items-center gap-1.5 xl:flex">
               {isInstallableNative && <Button variant="secondary" size="sm" onClick={() => void promptInstall()}><Download className="h-3 w-3" />Install</Button>}
@@ -643,7 +652,11 @@ export const AppShell: React.FC = () => {
           </>
         ) : (
           <div className="flex h-full w-full min-w-0 max-w-[1680px] items-stretch justify-center gap-2 lg:gap-2.5">
-            <ContextualLeftUtility dockHeight={dockHeight} reducedMotion={reducedMotion} />
+            <ContextualLeftUtility
+              dockHeight={dockHeight}
+              reducedMotion={reducedMotion}
+              effectsPanelBoot={hudIntensity.effects.panelBoot}
+            />
             <div className="flex flex-1 min-w-0 h-full max-h-full flex-col min-h-0 max-w-[1440px]">
               <HudViewport sectionLabel={routeLabel} reducedMotion={reducedMotion}>
                 <main
@@ -675,8 +688,15 @@ export const AppShell: React.FC = () => {
         <HudCommandDock
           clusters={visibleNavGroups}
           pathname={location.pathname}
-          reducedMotion={reducedMotion}
+          reducedMotion={reducedMotion || hudIntensity.level === 'minimal'}
           onHeightChange={handleDockHeight}
+          dockPins={data?.preferences.dockPins}
+          onDockPinsChange={persistDockPins}
+          habits={data?.habits ?? []}
+          habitLogs={data?.habitLogs ?? []}
+          dateKey={xpSummary.activeDayId}
+          onLogHabit={logHabitProgress}
+          announce={setAnnouncement}
         />
       )}
 

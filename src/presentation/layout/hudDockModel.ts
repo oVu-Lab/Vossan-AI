@@ -17,7 +17,62 @@ export interface SplitDockWings<T> {
 }
 
 export function isHudRouteActive(pathname: string, to: string): boolean {
-  return to === '/' ? pathname === '/' : pathname.startsWith(to);
+  return to === '/'
+    ? pathname === '/'
+    : pathname === to || pathname.startsWith(`${to}/`);
+}
+
+export function getDefaultDockPins<
+  T extends { to: string; label: string; description?: string },
+>(clusters: HudDockGroupInput<T>[]): string[] {
+  const dailyCore = clusters.find((cluster) => cluster.label === 'Daily Core')?.items ?? [];
+  const focus = clusters.flatMap((cluster) => cluster.items).find((item) => item.to === '/focus');
+  return [...dailyCore.map((item) => item.to), ...(focus ? [focus.to] : [])];
+}
+
+export function resolveDockPins<
+  T extends { to: string; label: string; description?: string },
+>(clusters: HudDockGroupInput<T>[], dockPins?: string[]): string[] {
+  const available = new Set(clusters.flatMap((cluster) => cluster.items.map((item) => item.to)));
+  const requested = dockPins === undefined ? getDefaultDockPins(clusters) : dockPins;
+  return [...new Set(requested.filter((route) => available.has(route)))];
+}
+
+export function resolveDesktopDockItems<
+  T extends { to: string; label: string; description?: string },
+>(clusters: HudDockGroupInput<T>[], dockPins?: string[]): Array<T & { groupLabel: string }> {
+  const pins = new Set(resolveDockPins(clusters, dockPins));
+  return clusters.flatMap((cluster) =>
+    cluster.items
+      .filter((item) => pins.has(item.to))
+      .map((item) => ({ ...item, groupLabel: cluster.label })),
+  );
+}
+
+export function resolveMobileDockItems<
+  T extends { to: string; label: string; description?: string },
+>(clusters: HudDockGroupInput<T>[]): Array<T & { groupLabel: string }> {
+  const mobileRoutes = new Set(['/', '/coach', '/habits']);
+  return clusters.flatMap((cluster) =>
+    cluster.items
+      .filter((item) => mobileRoutes.has(item.to))
+      .map((item) => ({ ...item, groupLabel: cluster.label })),
+  );
+}
+
+export function resolveDockModuleGroups<
+  T extends { to: string; label: string; description?: string },
+>(
+  clusters: HudDockGroupInput<T>[],
+  excludedRoutes: string[] = [],
+): HudDockGroupInput<T>[] {
+  const excluded = new Set(excludedRoutes);
+  return clusters
+    .map((cluster) => ({
+      ...cluster,
+      items: cluster.items.filter((item) => !excluded.has(item.to)),
+    }))
+    .filter((cluster) => cluster.items.length > 0);
 }
 
 /**
@@ -155,4 +210,3 @@ export function resolveActiveClusterLabel<
 export function isDockSpaceActivationKey(key: string): boolean {
   return key === ' ' || key === 'Spacebar';
 }
-

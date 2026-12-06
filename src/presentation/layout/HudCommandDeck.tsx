@@ -1,12 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Boxes, Check, LayoutDashboard, MessageSquare, Pin, PinOff, Plus, Repeat, Timer } from 'lucide-react';
+import { motion } from 'motion/react';
+import type { Habit } from '../../domain/types';
+import { isHabitScheduledOnDate } from '../../domain/habits';
+import { Sheet } from '../design-system/Sheet';
 import {
   isDockSpaceActivationKey,
   isHudRouteActive,
-  resolveActiveClusterLabel,
+  resolveDesktopDockItems,
+  resolveDockModuleGroups,
+  resolveDockPins,
+  resolveMobileDockItems,
   resolveHudInfoDisplay,
-  splitClustersIntoWings,
 } from './hudDockModel';
 
 /* -------------------------------------------------------------------------- */
@@ -118,14 +124,43 @@ export const HudCommandDock: React.FC<{
   reducedMotion: boolean;
   operatorSlot?: React.ReactNode;
   onHeightChange?: (heightPx: number) => void;
-}> = ({ clusters, pathname, reducedMotion, operatorSlot, onHeightChange }) => {
+  dockPins?: string[];
+  onDockPinsChange?: (dockPins: string[]) => void;
+  habits?: Habit[];
+  habitLogs?: Array<Pick<import('../../domain/types').HabitLog, 'habitId' | 'date' | 'completed'>>;
+  dateKey?: string;
+  onLogHabit?: (habit: Habit, dateKey: string, value: number) => Promise<void>;
+  announce?: (message: string) => void;
+}> = ({
+  clusters,
+  pathname,
+  reducedMotion,
+  operatorSlot,
+  onHeightChange,
+  dockPins,
+  onDockPinsChange,
+  habits = [],
+  habitLogs = [],
+  dateKey = '',
+  onLogHabit,
+  announce,
+}) => {
   const dockRef = useRef<HTMLElement>(null);
   const activeRef = useRef<HTMLAnchorElement>(null);
-  const mobileStripRef = useRef<HTMLDivElement>(null);
   const heightRef = useRef(0);
+  const tooltipTimerRef = useRef<number | null>(null);
   const [hoveredTo, setHoveredTo] = useState<string | null>(null);
   const [focusedTo, setFocusedTo] = useState<string | null>(null);
+  const [tooltipTo, setTooltipTo] = useState<string | null>(null);
   const [routePulse, setRoutePulse] = useState(0);
+  const [modulesOpen, setModulesOpen] = useState(false);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [habitPickerOpen, setHabitPickerOpen] = useState(false);
+  const [mobileViewport, setMobileViewport] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches,
+  );
+  const latestPinsRef = useRef<string[] | null>(null);
+  const pendingPinsRef = useRef(false);
 
   const notifyHeight = useCallback(() => {
     const node = dockRef.current;
@@ -153,7 +188,14 @@ export const HudCommandDock: React.FC<{
   // Clear stale hover preview and trigger brief transition scan on section change
   useEffect(() => {
     setHoveredTo(null);
+    setFocusedTo(null);
+    setTooltipTo(null);
+    if (tooltipTimerRef.current !== null) window.clearTimeout(tooltipTimerRef.current);
+    tooltipTimerRef.current = null;
     setRoutePulse((count) => count + 1);
+    setModulesOpen(false);
+    setQuickAddOpen(false);
+    setHabitPickerOpen(false);
   }, [pathname]);
 
   const flatItems = useMemo(
@@ -164,10 +206,44 @@ export const HudCommandDock: React.FC<{
     [clusters],
   );
 
-  const wings = useMemo(() => splitClustersIntoWings(clusters), [clusters]);
-  const activeClusterLabel = useMemo(
-    () => resolveActiveClusterLabel(clusters, pathname),
-    [clusters, pathname],
+  const desktopItems = useMemo(
+    () => resolveDesktopDockItems(clusters, dockPins),
+    [clusters, dockPins],
+  );
+  const mobileItems = useMemo(
+    () => resolveMobileDockItems(clusters),
+    [clusters],
+  );
+  const effectivePins = useMemo(
+    () => resolveDockPins(clusters, dockPins),
+    [clusters, dockPins],
+  );
+  useEffect(() => {
+    const latestPins = latestPinsRef.current;
+    const hasCaughtUp =
+      latestPins !== null &&
+      latestPins.length === effectivePins.length &&
+      latestPins.every((route, index) => route === effectivePins[index]);
+    if (!pendingPinsRef.current || hasCaughtUp) {
+      latestPinsRef.current = effectivePins;
+      pendingPinsRef.current = false;
+    }
+  }, [dockPins, effectivePins]);
+  const moduleGroups = useMemo(
+    () => resolveDockModuleGroups(clusters, mobileViewport ? ['/', '/coach', '/habits'] : []),
+    [clusters, mobileViewport],
+  );
+  const scheduledHabits = useMemo(
+    () =>
+      habits.filter(
+        (habit) =>
+          !habit.archived &&
+          !habit.paused &&
+          dateKey !== '' &&
+          isHabitScheduledOnDate(habit, dateKey) &&
+          !habitLogs.some((log) => log.habitId === habit.id && log.date === dateKey && log.completed),
+      ),
+    [dateKey, habitLogs, habits],
   );
 
   const displayState = useMemo(
@@ -186,18 +262,30 @@ export const HudCommandDock: React.FC<{
     return flatItems.find((item) => item.to === displayState.route)?.icon ?? null;
   }, [flatItems, displayState.route]);
 
-  // Scroll active icon into view on narrow mobile strip
   useEffect(() => {
-    const active = activeRef.current;
-    if (!active) return;
-    const strip = mobileStripRef.current;
-    if (!strip) return;
-    active.scrollIntoView({
-      inline: 'center',
-      block: 'nearest',
-      behavior: reducedMotion ? 'auto' : 'smooth',
-    });
-  }, [pathname, reducedMotion]);
+    const query = window.matchMedia('(max-width: 768px)');
+    const updateViewport = () => setMobileViewport(query.matches);
+    updateViewport();
+    query.addEventListener('change', updateViewport);
+    return () => query.removeEventListener('change', updateViewport);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (tooltipTimerRef.current !== null) window.clearTimeout(tooltipTimerRef.current);
+    },
+    [],
+  );
+
+  const startTooltip = (to: string) => {
+    if (tooltipTimerRef.current !== null) window.clearTimeout(tooltipTimerRef.current);
+    tooltipTimerRef.current = window.setTimeout(() => setTooltipTo(to), 300);
+  };
+  const clearTooltip = (to: string) => {
+    if (tooltipTimerRef.current !== null) window.clearTimeout(tooltipTimerRef.current);
+    tooltipTimerRef.current = null;
+    setTooltipTo((current) => (current === to ? null : current));
+  };
 
   const handleRailKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
@@ -231,25 +319,26 @@ export const HudCommandDock: React.FC<{
     moveIconDockFocus(target, action);
   }, []);
 
-  const scrollMobileStrip = useCallback(
-    (direction: -1 | 1) => {
-      const strip = mobileStripRef.current;
-      if (!strip) return;
-      strip.scrollBy({
-        left: direction * 180,
-        behavior: reducedMotion ? 'auto' : 'smooth',
-      });
-    },
-    [reducedMotion],
-  );
+  const togglePin = (route: string) => {
+    const currentPins = latestPinsRef.current ?? effectivePins;
+    const nextPins = currentPins.includes(route)
+      ? currentPins.filter((pin) => pin !== route)
+      : [...currentPins, route];
+    latestPinsRef.current = nextPins;
+    pendingPinsRef.current = true;
+    onDockPinsChange?.(nextPins);
+  };
 
   const renderIconButton = (
     item: HudNavNode & { groupLabel: string },
     sizeClass: string,
     attachActiveRef = false,
+    layoutGroup = 'dock',
   ) => {
     const Icon = item.icon;
     const isActive = isHudRouteActive(pathname, item.to);
+    const tooltipId = `hud-dock-tooltip-${item.to.replace(/[^a-z0-9]+/gi, '-')}`;
+    const showTooltip = tooltipTo === item.to;
     return (
       <NavLink
         key={item.to}
@@ -262,291 +351,251 @@ export const HudCommandDock: React.FC<{
         data-section={item.label}
         data-cluster={item.groupLabel}
         data-testid={`hud-dock-key${isActive ? '-active' : ''}`}
-        onPointerEnter={() => setHoveredTo(item.to)}
-        onPointerLeave={() => setHoveredTo((prev) => (prev === item.to ? null : prev))}
-        onFocus={() => setFocusedTo(item.to)}
-        onBlur={() => setFocusedTo((prev) => (prev === item.to ? null : prev))}
-        className={`hud-icon-key hud-octagon-sm ${sizeClass} shrink-0`}
+        aria-describedby={showTooltip ? tooltipId : undefined}
+        onPointerEnter={() => {
+          setHoveredTo(item.to);
+          startTooltip(item.to);
+        }}
+        onPointerLeave={() => {
+          setHoveredTo((prev) => (prev === item.to ? null : prev));
+          clearTooltip(item.to);
+        }}
+        onFocus={() => {
+          setFocusedTo(item.to);
+          startTooltip(item.to);
+        }}
+        onBlur={() => {
+          setFocusedTo((prev) => (prev === item.to ? null : prev));
+          clearTooltip(item.to);
+        }}
+        className={`hud-icon-key hud-octagon-sm ${sizeClass} relative shrink-0`}
       >
         <Icon aria-hidden="true" className="h-[14px] w-[14px] shrink-0" />
         <span className="sr-only">{item.label}</span>
+        {showTooltip && (
+          <span id={tooltipId} role="tooltip" className="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-50 hidden w-48 -translate-x-1/2 flex-col gap-0.5 border border-[var(--border-glow)] bg-[var(--surface-scrim)] p-2 text-left shadow-[var(--shadow-elevated)] lg:flex">
+            <span className="text-xs font-semibold text-[var(--ink-primary)]">{item.label}</span>
+            <span className="text-xs text-[var(--ink-secondary)]">{item.description}</span>
+          </span>
+        )}
         {isActive && (
           <>
             <span aria-hidden="true" className="hud-icon-key-beacon" />
-            <span aria-hidden="true" className="hud-icon-key-pip" />
+            <motion.span
+              layoutId={`hud-active-under-glow-${layoutGroup}`}
+              transition={reducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              aria-hidden="true"
+              className="hud-icon-key-pip"
+            />
           </>
         )}
       </NavLink>
     );
   };
 
-  const renderRowWithClusterSeparators = (
-    row: Array<HudNavNode & { groupLabel: string }>,
-    sizeClass: string,
-  ) =>
-    row.map((item, idx) => {
-      const prev = idx > 0 ? row[idx - 1] : null;
-      const showDivider = prev !== null && prev.groupLabel !== item.groupLabel;
-      return (
-        <React.Fragment key={item.to}>
-          {showDivider && (
-            <span
-              aria-hidden="true"
-              className="mx-0.5 h-4 w-[1px] shrink-0 bg-[var(--border-strong)] opacity-60"
-            />
-          )}
-          {renderIconButton(item, sizeClass)}
-        </React.Fragment>
-      );
-    });
+  const renderDockAction = (
+    label: string,
+    description: string,
+    Icon: React.ComponentType<{ className?: string }>,
+    active: boolean,
+    onClick: () => void,
+    className = '',
+    layoutGroup = 'dock',
+  ) => (
+    <button
+      type="button"
+      data-console-action={label}
+      data-active={active}
+      data-testid={`hud-dock-key${active ? '-active' : ''}`}
+      aria-label={`${label} — ${description}`}
+      title={undefined}
+      onClick={onClick}
+      onPointerEnter={() => startTooltip(label)}
+      onPointerLeave={() => clearTooltip(label)}
+      onFocus={() => startTooltip(label)}
+      onBlur={() => clearTooltip(label)}
+      className={`hud-icon-key hud-octagon-sm relative flex shrink-0 items-center justify-center gap-1.5 ${className}`}
+    >
+      <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+      {label !== 'Quick Add' && <span className="sr-only">{label}</span>}
+      {label === 'Modules' && <span className="hidden text-xs font-medium lg:inline">{label}</span>}
+      {label === 'Quick Add' && <span className="sr-only">{label}</span>}
+      {tooltipTo === label && (
+        <span role="tooltip" className="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-50 hidden w-48 -translate-x-1/2 flex-col gap-0.5 border border-[var(--border-glow)] bg-[var(--surface-scrim)] p-2 text-left shadow-[var(--shadow-elevated)] lg:flex">
+          <span className="text-xs font-semibold text-[var(--ink-primary)]">{label}</span>
+          <span className="text-xs text-[var(--ink-secondary)]">{description}</span>
+        </span>
+      )}
+      {active && <motion.span layoutId={`hud-active-under-glow-${layoutGroup}`} transition={reducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }} aria-hidden="true" className="hud-icon-key-pip" />}
+    </button>
+  );
+
+  const renderModuleGroups = () => (
+    <div className="space-y-5">
+      {moduleGroups.map((group) => (
+        <section key={group.label} aria-labelledby={`dock-module-${group.label.replace(/[^a-z0-9]+/gi, '-')}`}>
+          <h3 id={`dock-module-${group.label.replace(/[^a-z0-9]+/gi, '-')}`} className="mb-2 border-b border-[var(--border-subtle)] pb-1 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+            {group.label}
+          </h3>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {group.items.map((item) => {
+              const Icon = item.icon;
+              const pinned = effectivePins.includes(item.to);
+              return (
+                <div key={item.to} className="flex min-w-0 items-center gap-2 border border-[var(--border-subtle)] bg-[var(--surface-scrim)] p-2">
+                  <NavLink to={item.to} onClick={() => setModulesOpen(false)} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 text-left">
+                    <Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--accent-strong)] dark:text-[var(--accent-primary)]" />
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium text-[var(--ink-primary)]">{item.label}</span>
+                      <span className="block truncate text-xs text-[var(--ink-secondary)]">{item.description ?? group.label}</span>
+                    </span>
+                  </NavLink>
+                  <button
+                    type="button"
+                    onClick={() => togglePin(item.to)}
+                    aria-pressed={pinned}
+                    aria-label={`${pinned ? 'Unpin' : 'Pin'} ${item.label} ${pinned ? 'from' : 'to'} desktop dock`}
+                    className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center border border-[var(--border-subtle)] text-[var(--accent-strong)] hover:border-[var(--accent-primary)] dark:text-[var(--accent-primary)]"
+                  >
+                    {pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+
+  const logHabit = async (habit: Habit) => {
+    if (!onLogHabit) return;
+    setQuickAddOpen(false);
+    setHabitPickerOpen(false);
+    try {
+      await onLogHabit(habit, dateKey, habit.targetValue);
+      announce?.(`${habit.name} completed.`);
+    } catch {
+      announce?.(`Could not log ${habit.name}.`);
+    }
+  };
 
   const infoSwapKey = `${displayState.mode}:${displayState.label}`;
   const isPreviewMode = displayState.mode === 'hover' || displayState.mode === 'focus';
+  const mobileDashboard = mobileItems.find((item) => item.to === '/');
+  const mobileCoach = mobileItems.find((item) => item.to === '/coach');
+  const mobileHabits = mobileItems.find((item) => item.to === '/habits');
+  const moduleActive = !desktopItems.some((item) => isHudRouteActive(pathname, item.to));
+
+  const renderInfoDisplay = (testId: string, className: string) => (
+    <div
+      data-testid={testId}
+      data-mode={displayState.mode}
+      aria-live="polite"
+      aria-atomic="true"
+      className={`hud-info-display relative flex min-w-0 flex-col items-center justify-center overflow-hidden text-center ${className}`}
+    >
+      {routePulse > 1 && !reducedMotion && (
+        <span key={`dock-scan-${routePulse}`} aria-hidden="true" className="hud-transition-scan pointer-events-none absolute top-0 inset-x-0 h-[1.5px]" />
+      )}
+      <span className="truncate font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+        {displayState.groupLabel} <span aria-hidden="true">·</span> {isPreviewMode ? 'PREVIEW' : 'ACTIVE'}
+      </span>
+      <span key={infoSwapKey} className={`flex min-w-0 items-center gap-1.5 font-display text-xs font-bold uppercase text-[var(--ink-primary)] ${reducedMotion ? '' : 'hud-info-text-swap'}`}>
+        {DisplayIcon && <DisplayIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />}
+        <span className="truncate">{displayState.label}</span>
+      </span>
+      {displayState.description && <span className="max-w-full truncate text-xs text-[var(--ink-secondary)]">{displayState.description}</span>}
+    </div>
+  );
 
   return (
     <nav
       ref={dockRef}
       aria-label="Section navigation dock"
       data-testid="hud-command-dock"
-      onPointerLeave={() => setHoveredTo(null)}
-      className="fixed bottom-1 sm:bottom-1.5 inset-x-0 z-30 flex justify-center px-2 sm:px-4 pointer-events-none pb-[env(safe-area-inset-bottom)]"
+      onPointerLeave={() => {
+        setHoveredTo(null);
+        setTooltipTo(null);
+        if (tooltipTimerRef.current !== null) window.clearTimeout(tooltipTimerRef.current);
+        tooltipTimerRef.current = null;
+      }}
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-2 pb-[env(safe-area-inset-bottom)] sm:px-4"
     >
       <div
         data-console-rail=""
         onKeyDown={handleRailKeyDown}
-        className="hud-console-shell pointer-events-auto relative w-full max-w-[376px] sm:max-w-[660px] lg:w-auto lg:max-w-[860px]"
+        className="hud-console-shell pointer-events-auto relative w-full max-w-[500px] md:max-w-[760px] lg:w-auto lg:max-w-[920px]"
       >
-        {/* Sharp chamfered outer frame + recessed chassis fill */}
         <div aria-hidden="true" className="hud-console-frame hud-octagon-md" />
         <div aria-hidden="true" className="hud-console-fill hud-octagon-md" />
 
-        {/* DESKTOP LAYOUT (>= lg): [ Left Wing ] [ CENTRAL INFO DISPLAY ] [ Right Wing ] */}
-        <div className="relative z-[1] hidden lg:flex items-center gap-2.5 px-3 py-1.5">
+        <div className="relative z-[1] hidden items-center justify-center gap-2 px-3 py-2 lg:flex">
           {operatorSlot && (
             <div className="shrink-0 pr-2 border-r border-[var(--border-subtle)]">
               {operatorSlot}
             </div>
           )}
-
-          {/* Left Icon Bank (2 balanced compact rows with subtle active-row beacon) */}
-          <div className="flex flex-col items-end gap-0.5" role="group" aria-label="Primary sections">
-            {wings.leftRows.map((row, rowIdx) => {
-              const rowHasActive = row.some((item) => item.groupLabel === activeClusterLabel);
-              return (
-                <div key={`left-row-${rowIdx}`} className="flex items-center gap-1">
-                  {renderRowWithClusterSeparators(row, 'h-[24px] w-[26px]')}
-                  <span
-                    aria-hidden="true"
-                    className={`ml-0.5 h-3 w-[2px] transition-opacity duration-200 ${
-                      rowHasActive ? 'bg-[var(--accent-primary)] opacity-85' : 'bg-[var(--border-subtle)] opacity-35'
-                    }`}
-                  />
-                </div>
-              );
-            })}
+          <div role="group" aria-label="Primary dock modules" className="flex items-center gap-1">
+            {desktopItems.map((item) => renderIconButton(item, 'h-8 w-8', true, 'desktop'))}
           </div>
+          {renderInfoDisplay('hud-nav-info-display', 'h-[52px] w-[180px] shrink-0 px-2 py-1')}
+          {renderDockAction('Modules', 'Browse all modules and customize pinned routes', Boxes, moduleActive, () => setModulesOpen(true), 'h-8 px-2', 'desktop')}
+        </div>
 
-          {/* Central HUD Navigation Information Display */}
-          <div
-            data-testid="hud-nav-info-display"
-            data-mode={displayState.mode}
-            aria-live="polite"
-            aria-atomic="true"
-            className="hud-info-display hud-octagon-sm w-[212px] h-[50px] shrink-0 px-2.5 py-1 flex flex-col justify-center items-center text-center overflow-hidden"
-          >
-            {/* Precision top/bottom micro-accent brackets */}
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute top-0 left-6 right-6 h-[1.5px] bg-[var(--accent-primary)] opacity-75"
-            />
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute bottom-0 left-10 right-10 h-[1px] bg-[var(--accent-primary)] opacity-45"
-            />
-            {/* Brief one-shot optical scan line on section transition */}
-            {!reducedMotion && routePulse > 1 && (
-              <span
-                key={`dock-scan-${routePulse}`}
-                aria-hidden="true"
-                className="hud-transition-scan pointer-events-none absolute top-0 inset-x-0 h-[1.5px]"
-              />
-            )}
-
-            <div
-              key={infoSwapKey}
-              className={`min-w-0 w-full ${reducedMotion ? '' : 'hud-info-text-swap'}`}
-            >
-              <div className="flex items-center justify-center gap-1.5 font-mono text-[8.5px] uppercase tracking-[0.15em] text-[var(--ink-muted)]">
-                <span className="truncate">{displayState.groupLabel}</span>
-                <span aria-hidden="true" className="text-[var(--border-strong)]">·</span>
-                <span
-                  className={
-                    isPreviewMode
-                      ? 'text-[var(--accent-strong)] dark:text-[var(--accent-primary)] font-semibold'
-                      : 'text-[var(--ink-secondary)]'
-                  }
-                >
-                  {isPreviewMode ? 'PREVIEW' : 'ACTIVE'}
-                </span>
-              </div>
-              <div className="flex items-center justify-center gap-1.5 mt-0.5 min-w-0">
-                {DisplayIcon && (
-                  <DisplayIcon
-                    aria-hidden="true"
-                    className={`h-3 w-3 shrink-0 ${
-                      isPreviewMode
-                        ? 'text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
-                        : 'text-[var(--accent-primary)] opacity-90'
-                    }`}
-                  />
-                )}
-                <p className="font-display text-[12px] font-bold tracking-[0.06em] uppercase text-[var(--ink-primary)] truncate leading-tight">
-                  {displayState.label}
-                </p>
-              </div>
-              {displayState.description && (
-                <p className="text-[10px] text-[var(--ink-secondary)] truncate mt-0.5 leading-tight">
-                  {displayState.description}
-                </p>
-              )}
-            </div>
-          </div>
-
-          {/* Right Icon Bank (2 balanced compact rows with subtle active-row beacon) */}
-          <div className="flex flex-col items-start gap-0.5" role="group" aria-label="Workspace and review sections">
-            {wings.rightRows.map((row, rowIdx) => {
-              const rowHasActive = row.some((item) => item.groupLabel === activeClusterLabel);
-              return (
-                <div key={`right-row-${rowIdx}`} className="flex items-center gap-1">
-                  <span
-                    aria-hidden="true"
-                    className={`mr-0.5 h-3 w-[2px] transition-opacity duration-200 ${
-                      rowHasActive ? 'bg-[var(--accent-primary)] opacity-85' : 'bg-[var(--border-subtle)] opacity-35'
-                    }`}
-                  />
-                  {renderRowWithClusterSeparators(row, 'h-[24px] w-[26px]')}
-                </div>
-              );
-            })}
+        <div className="relative z-[1] hidden flex-col items-center gap-1 px-3 py-1.5 min-[769px]:flex lg:hidden">
+          {operatorSlot && <div className="shrink-0">{operatorSlot}</div>}
+          {renderInfoDisplay('hud-nav-info-display-tablet', 'min-h-[28px] w-full px-2 py-1')}
+          <div className="flex flex-wrap items-center justify-center gap-1">
+            {desktopItems.map((item) => renderIconButton(item, 'h-8 w-8', false, 'tablet'))}
+            {renderDockAction('Modules', 'Browse all modules and customize pinned routes', Boxes, moduleActive, () => setModulesOpen(true), 'h-8 px-2', 'tablet')}
           </div>
         </div>
 
-        {/* TABLET LAYOUT (sm to < lg): Central HUD Readout above symmetric 2-row icon array */}
-        <div className="relative z-[1] hidden sm:flex lg:hidden flex-col items-center gap-1 px-3 py-1.5">
-          <div className="flex items-center justify-center gap-2 w-full">
-            {operatorSlot && <div className="shrink-0">{operatorSlot}</div>}
-            <div
-              data-testid="hud-nav-info-display-tablet"
-              data-mode={displayState.mode}
-              aria-live="polite"
-              aria-atomic="true"
-              className="hud-info-display hud-octagon-sm flex-1 max-w-[360px] mx-auto px-2.5 py-0.5 flex items-center justify-center gap-2 text-center min-h-[24px]"
-            >
-              <div
-                key={`tab-${infoSwapKey}`}
-                className={`flex items-center justify-center gap-1.5 min-w-0 ${reducedMotion ? '' : 'hud-info-text-swap'}`}
-              >
-                {DisplayIcon && (
-                  <DisplayIcon aria-hidden="true" className="h-3 w-3 shrink-0 text-[var(--accent-primary)]" />
-                )}
-                <span className="font-display text-[11px] font-bold tracking-[0.06em] uppercase text-[var(--ink-primary)] whitespace-nowrap">
-                  {displayState.label}
-                </span>
-                {displayState.description && (
-                  <>
-                    <span aria-hidden="true" className="text-[var(--border-strong)] text-[10px]">·</span>
-                    <span className="text-[10px] text-[var(--ink-secondary)] truncate">
-                      {displayState.description}
-                    </span>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-col items-center gap-1 w-full">
-            <div className="flex items-center justify-center gap-1 flex-nowrap">
-              {renderRowWithClusterSeparators(
-                flatItems.slice(0, Math.ceil(flatItems.length / 2)),
-                'h-[26px] w-[28px]',
-              )}
-            </div>
-            <div className="flex items-center justify-center gap-1 flex-nowrap">
-              {renderRowWithClusterSeparators(
-                flatItems.slice(Math.ceil(flatItems.length / 2)),
-                'h-[26px] w-[28px]',
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* MOBILE LAYOUT (< sm): Compact Active Section Readout + Accessible Scrollable Icon Strip */}
-        <div className="relative z-[1] flex sm:hidden flex-col gap-1 px-2 py-1.5">
-          <div
-            data-testid="hud-nav-info-display-mobile"
-            data-mode={displayState.mode}
-            aria-live="polite"
-            aria-atomic="true"
-            className="hud-info-display hud-octagon-sm px-2.5 py-0.5 flex items-center justify-between gap-2 min-h-[22px]"
-          >
-            <span className="font-mono text-[8px] uppercase tracking-[0.13em] text-[var(--ink-muted)] shrink-0">
-              {displayState.groupLabel}
-            </span>
-            <span
-              key={`mob-${infoSwapKey}`}
-              className={`inline-flex items-center gap-1.5 font-display text-[10.5px] font-bold tracking-[0.06em] uppercase text-[var(--ink-primary)] truncate ${
-                reducedMotion ? '' : 'hud-info-text-swap'
-              }`}
-            >
-              {DisplayIcon && (
-                <DisplayIcon aria-hidden="true" className="h-3 w-3 shrink-0 text-[var(--accent-primary)]" />
-              )}
-              <span className="truncate">{displayState.label}</span>
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => scrollMobileStrip(-1)}
-              aria-label="Scroll sections left"
-              className="flex h-[36px] w-[24px] shrink-0 items-center justify-center chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] active:border-[var(--accent-primary)] cursor-pointer"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-
-            <div
-              ref={mobileStripRef}
-              className="hud-console-strip flex flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain py-0.5"
-            >
-              {flatItems.map((item, idx) => {
-                const prev = idx > 0 ? flatItems[idx - 1] : null;
-                const showDivider = prev !== null && prev.groupLabel !== item.groupLabel;
-                return (
-                  <React.Fragment key={item.to}>
-                    {showDivider && (
-                      <span
-                        aria-hidden="true"
-                        className="mx-0.5 h-5 w-[1px] shrink-0 bg-[var(--border-strong)] opacity-55"
-                      />
-                    )}
-                    {renderIconButton(item, 'h-[36px] w-[36px]', true)}
-                  </React.Fragment>
-                );
-              })}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => scrollMobileStrip(1)}
-              aria-label="Scroll sections right"
-              className="flex h-[36px] w-[24px] shrink-0 items-center justify-center chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] active:border-[var(--accent-primary)] cursor-pointer"
-            >
-              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
+        <div className="relative z-[1] flex items-center justify-between gap-2 px-3 py-1.5 min-[769px]:hidden">
+          <div className="sr-only">{renderInfoDisplay('hud-nav-info-display-mobile', '')}</div>
+          {mobileDashboard && renderIconButton(mobileDashboard, 'h-11 w-11', true, 'mobile')}
+          {mobileCoach && renderIconButton(mobileCoach, 'h-11 w-11', false, 'mobile')}
+          {renderDockAction('Quick Add', 'Create a task, log a habit, start focus, or ask Coach', Plus, false, () => setQuickAddOpen(true), '!-mt-3 !h-12 !w-12 rounded-full border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-ink)] shadow-[0_0_16px_var(--accent-glow)]', 'mobile')}
+          {mobileHabits && renderIconButton(mobileHabits, 'h-11 w-11', false, 'mobile')}
+          {renderDockAction('Modules', 'Browse all modules', Boxes, moduleActive, () => setModulesOpen(true), 'h-11 w-11', 'mobile')}
         </div>
       </div>
+
+      <Sheet open={modulesOpen} onClose={() => setModulesOpen(false)} title="Modules" fullScreen={mobileViewport}>
+        {renderModuleGroups()}
+      </Sheet>
+
+      <Sheet
+        open={quickAddOpen}
+        onClose={() => {
+          setQuickAddOpen(false);
+          setHabitPickerOpen(false);
+        }}
+        title={habitPickerOpen ? 'Log Habit' : 'Quick Add'}
+        side="bottom"
+      >
+        {habitPickerOpen ? (
+          <div className="space-y-2">
+            {scheduledHabits.length > 0 ? scheduledHabits.map((habit) => (
+              <button key={habit.id} type="button" onClick={() => void logHabit(habit)} className="flex min-h-[48px] w-full items-center gap-3 border border-[var(--border-subtle)] bg-[var(--surface-scrim)] px-3 text-left text-sm text-[var(--ink-primary)]">
+                <Check className="h-4 w-4 text-[var(--signal-emerald)]" />{habit.name}
+              </button>
+            )) : (
+              <NavLink to="/habits" onClick={() => setQuickAddOpen(false)} className="flex min-h-[48px] items-center justify-center border border-[var(--border-subtle)] text-sm text-[var(--ink-primary)]">
+                Open Habits
+              </NavLink>
+            )}
+          </div>
+        ) : (
+          <div className="grid gap-2 sm:grid-cols-2">
+            <NavLink to="/planner" onClick={() => setQuickAddOpen(false)} className="flex min-h-[48px] items-center gap-2 border border-[var(--border-subtle)] bg-[var(--surface-scrim)] px-3 text-sm text-[var(--ink-primary)]"><Plus className="h-4 w-4 text-[var(--accent-primary)]" />New Task</NavLink>
+            <button type="button" onClick={() => setHabitPickerOpen(true)} className="flex min-h-[48px] items-center gap-2 border border-[var(--border-subtle)] bg-[var(--surface-scrim)] px-3 text-left text-sm text-[var(--ink-primary)]"><Repeat className="h-4 w-4 text-[var(--accent-primary)]" />Log Habit</button>
+            <NavLink to="/focus" onClick={() => setQuickAddOpen(false)} className="flex min-h-[48px] items-center gap-2 border border-[var(--border-subtle)] bg-[var(--surface-scrim)] px-3 text-sm text-[var(--ink-primary)]"><Timer className="h-4 w-4 text-[var(--accent-primary)]" />Start Focus</NavLink>
+            <NavLink to="/coach" onClick={() => setQuickAddOpen(false)} className="flex min-h-[48px] items-center gap-2 border border-[var(--border-subtle)] bg-[var(--surface-scrim)] px-3 text-sm text-[var(--ink-primary)]"><MessageSquare className="h-4 w-4 text-[var(--accent-primary)]" />Ask Coach</NavLink>
+          </div>
+        )}
+      </Sheet>
     </nav>
   );
 };
