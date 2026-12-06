@@ -2115,3 +2115,16 @@
     display: none;
   }
 }
+
+/* Command Core orbit + satellites (transform-only) */
+@keyframes hud-orbit-spin { to { transform: rotate(360deg); } }
+.hud-orbit-slow { animation: hud-orbit-spin 48s linear infinite; }
+.hud-orbit-reverse { animation: hud-orbit-spin 32s linear infinite reverse; }
+@keyframes hud-satellite-float {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -6px, 0); }
+}
+.hud-satellite-float { animation: hud-satellite-float 6s var(--ease-out) infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .hud-orbit-slow, .hud-orbit-reverse, .hud-satellite-float { animation: none !important; }
+}

@@ -5,12 +5,35 @@ import { AppProvider, useApp } from './presentation/context/AppContext';
 import { LegalConsentProvider } from './presentation/context/LegalConsentContext';
 import { PremiumProvider } from './presentation/context/PremiumContext';
 import { AppShell } from './presentation/layout/AppShell';
-import { DashboardPage } from './presentation/pages/DashboardPage';
-import { AISetupPage, OnboardingPage, WelcomePage } from './presentation/pages/OnboardingPages';
 import { Button, ErrorState, SkeletonBlock } from './presentation/design-system/primitives';
 import { lazyWithRecovery } from './presentation/routing/lazyRoute';
 
-// Route-level code splitting for secondary and chart-heavy modules
+// Route-level code splitting: public marketing routes, onboarding and the dashboard each ship
+// in their own chunk so /welcome does not download the logged-in app.
+const WelcomePage = lazyWithRecovery(
+  () => import('./presentation/pages/WelcomePage').then((m) => ({ default: m.WelcomePage })),
+  'WelcomePage',
+);
+const FeaturePage = lazyWithRecovery(
+  () => import('./presentation/pages/MarketingPages').then((m) => ({ default: m.FeaturePage })),
+  'FeaturePage',
+);
+const NotFoundPage = lazyWithRecovery(
+  () => import('./presentation/pages/MarketingPages').then((m) => ({ default: m.NotFoundPage })),
+  'NotFoundPage',
+);
+const DashboardPage = lazyWithRecovery(
+  () => import('./presentation/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })),
+  'DashboardPage',
+);
+const OnboardingPage = lazyWithRecovery(
+  () => import('./presentation/pages/OnboardingPages').then((m) => ({ default: m.OnboardingPage })),
+  'OnboardingPage',
+);
+const AISetupPage = lazyWithRecovery(
+  () => import('./presentation/pages/OnboardingPages').then((m) => ({ default: m.AISetupPage })),
+  'AISetupPage',
+);
 const AICoachPage = lazyWithRecovery(
   () => import('./presentation/pages/AICoachPage').then((m) => ({ default: m.AICoachPage })),
   'AICoachPage',
@@ -257,6 +280,8 @@ const RootRouter: React.FC = () => {
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/legal" element={<PolicyCenterPage />} />
           <Route path="/legal/:slug" element={<LegalPolicyDetailPage />} />
+          <Route path="/features/:slug" element={<FeaturePage />} />
+          <Route path="*" element={<NotFoundPage />} />
 
           {/* Main Application Shell */}
           <Route element={<AppShell />}>
@@ -291,9 +316,8 @@ const RootRouter: React.FC = () => {
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/data" element={<DataManagementPage />} />
-                <Route path="/leaderboard" element={<LeaderboardPage />} />
-                <Route path="/community" element={<CommunityPage />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="/leaderboard" element={<LeaderboardPage />} />
+            <Route path="/community" element={<CommunityPage />} />
           </Route>
         </Routes>
       </Suspense>

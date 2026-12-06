@@ -21,6 +21,7 @@ import {
 import { APP_CONFIG } from '../../config/appConfig';
 import { OFFICIAL_CONTACT_EMAIL } from '../../domain/legalConsent';
 import { MarketingLayout } from '../marketing/MarketingChrome';
+import { PUBLIC_ROUTE_META, Seo } from '../seo/Seo';
 import { FREE_PLAN_FEATURES, FREE_PREMIUM_FEATURES, PAID_PREMIUM_FEATURES } from '../marketing/pricingData';
 import { ChamferPanel } from '../design-system/hud';
 import { Button, PageHeader } from '../design-system/primitives';
@@ -44,6 +45,7 @@ export const PublicPageShell: React.FC<PublicPageShellProps> = ({ children, maxW
 export const AboutPage: React.FC = () => {
   return (
     <PublicPageShell>
+      <Seo {...PUBLIC_ROUTE_META['/about']} path="/about" />
       <div className="space-y-3" data-testid="about-page">
         <PageHeader
           kicker="About Vossan"
@@ -269,6 +271,7 @@ export const ContactPage: React.FC = () => {
 
   return (
     <PublicPageShell maxWidthClass="max-w-5xl">
+      <Seo {...PUBLIC_ROUTE_META['/contact']} path="/contact" />
       <div className="space-y-3" data-testid="contact-page">
         <PageHeader
           kicker="Contact"
@@ -396,6 +399,7 @@ export const PricingPage: React.FC = () => {
 
   return (
     <PublicPageShell>
+      <Seo {...PUBLIC_ROUTE_META['/pricing']} path="/pricing" />
       <div className="space-y-3" data-testid="pricing-page">
         <PageHeader
           kicker="Plans"

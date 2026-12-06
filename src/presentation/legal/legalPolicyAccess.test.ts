@@ -55,12 +55,20 @@ describe('legalPolicyAccess — public routes, navigation, footer, onboarding, s
     assert.equal(LEGAL_POLICY_CATALOG.length, 6);
   });
 
-  it('src/presentation/pages/OnboardingPages.tsx renders unchecked welcome-terms-checkbox and LegalFooter', () => {
-    const onboardingSource = readRepoFile('src/presentation/pages/OnboardingPages.tsx');
+  it('welcome consent dialog renders an unchecked welcome-terms-checkbox and the landing page keeps LegalFooter', () => {
+    const consentSource = readRepoFile('src/presentation/marketing/WelcomeHeroParts.tsx');
+    const welcomeSource = readRepoFile('src/presentation/pages/WelcomePage.tsx');
+    const chromeSource = readRepoFile('src/presentation/marketing/MarketingChrome.tsx');
 
-    assert.match(onboardingSource, /const\s+\[termsChecked,\s*setTermsChecked\]\s*=\s*useState\(false\)/);
-    assert.match(onboardingSource, /data-testid="welcome-terms-checkbox"/);
-    assert.match(onboardingSource, /<LegalFooter\b/);
+    assert.match(consentSource, /const\s+\[termsChecked,\s*setTermsChecked\]\s*=\s*useState\(false\)/);
+    assert.match(consentSource, /data-testid="welcome-terms-checkbox"/);
+    assert.match(consentSource, /data-testid="welcome-start-calibration"/);
+    assert.match(consentSource, /data-testid="welcome-skip-dashboard"/);
+    // Legal behavior: the same acceptTerms + acknowledgePrivacy calls as before the redesign.
+    assert.match(welcomeSource, /acceptTerms\(termsEvaluation\.status === 'renewal_required' \? 'terms_renewal' : 'first_use_terms'\)/);
+    assert.match(welcomeSource, /acknowledgePrivacy\(\)/);
+    assert.match(welcomeSource, /<MarketingLayout\b/);
+    assert.match(chromeSource, /<LegalFooter\b/);
   });
 
   it('src/presentation/pages/WorkspacePages.tsx mounts ConsentManagementSection in SettingsPage and links to /legal in PrivacyPage', () => {

@@ -1,0 +1,72 @@
+import React from 'react';
+import { SITE_NAME } from '../marketing/marketingConfig';
+import { canonicalUrl, OG_IMAGE_URL, type JsonLd } from './structuredData';
+
+export interface SeoProps {
+  /** ≤ 60 characters. */
+  title: string;
+  /** ≤ 155 characters. */
+  description: string;
+  /** Route path, e.g. "/pricing". */
+  path: string;
+  image?: string;
+  noindex?: boolean;
+  jsonLd?: JsonLd[];
+}
+
+/**
+ * Per-route metadata using React 19 native metadata hoisting: <title>, <meta> and <link>
+ * rendered here are hoisted into <head>. JSON-LD uses a non-executable data block
+ * (type="application/ld+json"), so the strict script-src CSP is unaffected.
+ */
+export const Seo: React.FC<SeoProps> = ({ title, description, path, image = OG_IMAGE_URL, noindex = false, jsonLd = [] }) => {
+  const url = canonicalUrl(path);
+  return (
+    <>
+      <title>{title}</title>
+      <meta name="description" content={description} />
+      {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={url} />}
+      <meta property="og:type" content="website" />
+      <meta property="og:site_name" content={SITE_NAME} />
+      <meta property="og:title" content={title} />
+      <meta property="og:description" content={description} />
+      <meta property="og:url" content={url} />
+      <meta property="og:image" content={image} />
+      <meta property="og:image:width" content="1200" />
+      <meta property="og:image:height" content="630" />
+      <meta name="twitter:card" content="summary_large_image" />
+      <meta name="twitter:title" content={title} />
+      <meta name="twitter:description" content={description} />
+      <meta name="twitter:image" content={image} />
+      {jsonLd.map((data, i) => (
+        <script
+          key={i}
+          type="application/ld+json"
+          // JSON data block (not executed). Escape "<" to prevent breaking out of the element.
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '\\u003c') }}
+        />
+      ))}
+    </>
+  );
+};
+
+export const PUBLIC_ROUTE_META = {
+  '/about': {
+    title: 'About Vossan — the private AI Personal OS',
+    description:
+      'Vossan is an independent, local-first AI Personal OS. Learn what it is, what it is not, and how your data and AI keys stay under your control.',
+  },
+  '/pricing': {
+    title: 'Vossan Pricing — free local, $0.99/mo ad-free',
+    description:
+      'Free forever on your device. Optional hosted sync free with non-personalized ads, or ad-free Paid Premium for $0.99/month. AI usage billed by your provider.',
+  },
+  '/contact': {
+    title: 'Contact Vossan — support, feedback & privacy',
+    description: 'Email Vossan for general inquiries, technical support, product feedback, or privacy and data requests.',
+  },
+  '/legal': {
+    title: 'Vossan Policy Center — terms, privacy & more',
+    description: 'Read the Vossan Terms of Service, Privacy Policy and related policies in one public policy center.',
+  },
+} as const;

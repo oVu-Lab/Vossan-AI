@@ -229,6 +229,8 @@ export const AppShell: React.FC = () => {
 
   return (
     <ContextualUtilityProvider>
+      <title>{`${routeLabel} · Vossan`}</title>
+      <meta name="robots" content="noindex" />
       <div
         className="relative h-[100dvh] overflow-hidden flex flex-col bg-[var(--surface-canvas)] text-[var(--ink-primary)]"
         style={{ '--hud-dock-h': `${dockHeight}px` } as React.CSSProperties}

@@ -64,7 +64,7 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
         <Link to="/welcome" aria-label="Vossan home" className="inline-flex items-center gap-2 min-h-[44px] shrink-0">
           <MeridianMark className="w-7 h-7" />
-          <span className="font-hud text-[15px] font-bold tracking-[0.18em] text-[var(--ink-primary)]">VOSSAN</span>
+          <span className="hidden min-[400px]:inline font-hud text-[15px] font-bold tracking-[0.18em] text-[var(--ink-primary)]">VOSSAN</span>
         </Link>
 
         <nav aria-label="Primary" className="hidden sm:flex items-center gap-1">
