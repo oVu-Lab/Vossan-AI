@@ -29,13 +29,15 @@ test('app CSP allows only the established AdSense runtime origins', () => {
   );
   assert.equal(
     directive(csp, 'connect-src'),
-    `connect-src 'self' https://generativelanguage.googleapis.com https://challenges.cloudflare.com https://fonts.googleapis.com https://fonts.gstatic.com ${adsenseOrigin}`,
+    `connect-src 'self' https://generativelanguage.googleapis.com https://challenges.cloudflare.com ${adsenseOrigin}`,
   );
   assert.equal(directive(csp, 'img-src'), "img-src 'self' data: blob:");
 
   assert.doesNotMatch(csp, /https:\/\/googleads\.g\.doubleclick\.net/);
   assert.doesNotMatch(csp, /https:\/\/www\.google-analytics\.com/);
   assert.doesNotMatch(csp, /\*/);
+  // Fonts are self-hosted: no Google Fonts origins anywhere in the CSP.
+  assert.doesNotMatch(csp, /fonts\.googleapis\.com|fonts\.gstatic\.com/);
   assert.doesNotMatch(directive(csp, 'script-src'), /unsafe-eval/);
 });
 

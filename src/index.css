@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./fonts.css";
 @custom-variant dark (&:where(.dark, .dark *));
 /* ==========================================================================
    Meridian Visual System — Holographic Command Deck × Personal OS
@@ -7,10 +8,22 @@
    ========================================================================== */
 :root {
   /* Fonts: Plus Jakarta Sans for crisp modern headings & UI, JetBrains Mono for telemetry, Orbitron strictly for HUD dials */
-  --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-hud: 'Orbitron', 'Plus Jakarta Sans', system-ui, sans-serif;
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  /* Self-hosted (src/fonts.css): no third-party font CDN requests. */
+  --font-display: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-hud: 'Orbitron', 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  --font-sans: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* HUD type scale (marketing + cockpit) */
+  --type-display: clamp(2.5rem, 6vw, 4.75rem);
+  --type-h2: clamp(1.75rem, 3.2vw, 2.5rem);
+  --type-hud-label: 11px;
+
+  /* Motion spec: micro 120 / UI 200 / panel 420 / hero 900 */
+  --duration-micro: 120ms;
+  --duration-ui: 200ms;
+  --duration-panel-reveal: 420ms;
+  --duration-hero: 900ms;
 
   /* Light Mode — Architectural Studio Instrument Deck */
   --surface-canvas: #F0F4F9;
@@ -24,7 +37,7 @@
   /* Typography Ink */
   --ink-primary: #0B1324;
   --ink-secondary: #3B4C63;
-  --ink-muted: #5A6B82;
+  --ink-muted: #526278;
 
   /* Precision Hairline Borders */
   --border-subtle: rgba(15, 23, 42, 0.09);
@@ -33,7 +46,7 @@
 
   /* Primary Signal Accent (Default: Meridian Glacier Cyan — 'pine' slot preserved for data compatibility) */
   --accent-primary: #075985;
-  --accent-hover: #075985;
+  --accent-hover: #0369A1;
   --accent-strong: #075985;
   --accent-soft: rgba(7, 89, 133, 0.11);
   --accent-ink: #FFFFFF;
@@ -105,13 +118,26 @@
   --hud-frame-gap: 5px;
   --hud-plate-gap: 6px;
   --surface-grid-fine: rgba(15, 23, 42, 0.032);
+
+  /* HUD glass & effect tokens (light studio variants) */
+  --surface-panel-glass: rgba(255, 255, 255, 0.78);
+  --surface-scrim: rgba(250, 252, 255, 0.86);
+  --signal-magenta: #A21CAF;
+  --hud-scan: rgba(7, 89, 133, 0.05);
+  --hud-noise-opacity: 0.02;
+  --hud-scanline-opacity: 0.025;
+  --hud-horizon: rgba(7, 89, 133, 0.08);
 }
 
 .dark {
   /* Obsidian Studio Command Deck — Layered Depth & Calm Contrast */
-  --surface-canvas: #050912;
-  --surface-elevated: #0B1220;
+  --surface-canvas: #03060D;
+  --surface-elevated: #0A1120;
   --surface-panel: #0D1525;
+  /* Glass panel fill (spec: rgba(10,18,32,.62)). Kept separate from --surface-panel so
+     existing solid dialogs/tabs keep their contrast guarantees. */
+  --surface-panel-glass: rgba(10, 18, 32, 0.62);
+  --surface-scrim: rgba(5, 9, 18, 0.72);
   --surface-panel-quiet: rgba(11, 18, 32, 0.54);
   --surface-subtle: #111C30;
   --surface-hover: #172640;
@@ -121,7 +147,7 @@
   /* Typography Ink (High Contrast + Optical Compensation) */
   --ink-primary: #F1F6FC;
   --ink-secondary: #A6BAD3;
-  --ink-muted: #768CA9;
+  --ink-muted: #7D93B0;
 
   /* Precision Hairline Borders */
   --border-subtle: rgba(148, 184, 224, 0.11);
@@ -139,7 +165,12 @@
   /* Meridian Calibrated Domain Accents */
   --highlight-primary: #F0B429;
   --highlight-soft: rgba(240, 180, 41, 0.13);
-  --signal-emerald: #10B981;
+  --signal-emerald: #34D399;
+  --signal-magenta: #E879F9;
+  --hud-scan: rgba(34, 211, 238, 0.06);
+  --hud-noise-opacity: 0.035;
+  --hud-scanline-opacity: 0.04;
+  --hud-horizon: rgba(34, 211, 238, 0.10);
   --signal-emerald-soft: rgba(16, 185, 129, 0.13);
   --signal-indigo: #818CF8;
   --signal-indigo-soft: rgba(129, 140, 248, 0.13);
@@ -1827,5 +1858,260 @@
   /* Illumination-only accents must stay visible (static) with motion reduced */
   .hud-telemetry-pulse {
     opacity: 0.6 !important;
+  }
+}
+
+/* ==========================================================================
+   HUD System v2 — glass surfaces, layered backdrop, data ornaments
+   (shared by the marketing surface and the in-app cockpit)
+   ========================================================================== */
+.hud-glass {
+  position: relative;
+  background-color: var(--surface-panel-glass);
+  border: 1px solid var(--border-glow);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: inset 0 1px 0 rgba(186, 230, 253, 0.10), var(--shadow-subtle);
+}
+:root:not(.dark) .hud-glass {
+  border-color: var(--border-strong);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), var(--shadow-elevated);
+}
+/* Solid scrim behind text that sits over animated layers (WCAG worst-case contrast). */
+.hud-scrim {
+  background-color: var(--surface-scrim);
+}
+.hud-glass-hover {
+  transition: transform var(--duration-ui) var(--ease-out), border-color var(--duration-ui) var(--ease-out);
+}
+@media (hover: hover) {
+  .hud-glass-hover:hover {
+    transform: translateY(-2px);
+    border-color: var(--accent-primary);
+  }
+}
+.hud-glass-hover:focus-within {
+  border-color: var(--accent-primary);
+}
+
+/* Power-on: clip-path reveal 0 → 100% in 420ms */
+@keyframes hud-power-on {
+  from { clip-path: inset(0 100% 0 0); opacity: 0.4; }
+  to { clip-path: inset(0 0 0 0); opacity: 1; }
+}
+.hud-power-on {
+  animation: hud-power-on var(--duration-panel-reveal) var(--ease-out) both;
+}
+
+/* Layered backdrop: horizon glow · perspective floor · scanlines · noise · vignette */
+.hud-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.hud-horizon-glow {
+  background:
+    radial-gradient(ellipse 70% 45% at 50% 38%, var(--hud-horizon) 0%, transparent 70%),
+    radial-gradient(ellipse 40% 30% at 85% 10%, rgba(232, 121, 249, 0.05) 0%, transparent 70%);
+}
+.hud-grid-floor {
+  position: absolute;
+  left: -50%;
+  right: -50%;
+  bottom: -10%;
+  height: 70%;
+  transform: perspective(600px) rotateX(60deg);
+  transform-origin: 50% 100%;
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.9), transparent 85%);
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.9), transparent 85%);
+  opacity: 0.55;
+}
+.hud-grid-floor > .hud-bg-grid {
+  position: absolute;
+  inset: -96px 0 0 0;
+  animation: hud-grid-drift 40s linear infinite;
+  will-change: transform;
+}
+@keyframes hud-grid-drift {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, 96px, 0); }
+}
+.hud-scanlines {
+  background-image: repeating-linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.9) 0px,
+    rgba(255, 255, 255, 0.9) 1px,
+    transparent 1px,
+    transparent 2px
+  );
+  opacity: var(--hud-scanline-opacity);
+  mix-blend-mode: overlay;
+}
+.hud-noise {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 120px 120px;
+  opacity: var(--hud-noise-opacity);
+}
+.hud-vignette {
+  background: radial-gradient(ellipse 85% 80% at 50% 45%, transparent 55%, rgba(2, 5, 11, 0.78) 100%);
+}
+:root:not(.dark) .hud-vignette {
+  background: radial-gradient(ellipse 85% 80% at 50% 45%, transparent 60%, rgba(15, 23, 42, 0.08) 100%);
+}
+/* Cursor spotlight (driven by --spot-x/--spot-y written in rAF) */
+.hud-spotlight {
+  background: radial-gradient(
+    520px circle at var(--spot-x, 50%) var(--spot-y, 40%),
+    rgba(34, 211, 238, 0.09),
+    transparent 60%
+  );
+  transition: opacity var(--duration-ui) var(--ease-out);
+}
+
+/* Typography helpers */
+.hud-display {
+  font-family: var(--font-display);
+  font-size: var(--type-display);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  font-weight: 800;
+}
+.hud-h2 {
+  font-family: var(--font-display);
+  font-size: var(--type-h2);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  font-weight: 700;
+}
+.hud-micro {
+  font-family: var(--font-mono);
+  font-size: var(--type-hud-label);
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+}
+.hud-numeral-glow {
+  text-shadow: 0 0 18px var(--accent-glow);
+}
+
+/* Data ornaments */
+.hud-tick-ruler {
+  background-image: repeating-linear-gradient(90deg, var(--border-strong) 0 1px, transparent 1px 8px);
+  height: 6px;
+  opacity: 0.6;
+}
+@keyframes hud-caret-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+.hud-caret {
+  display: inline-block;
+  animation: hud-caret-blink 1s steps(1) infinite;
+}
+
+/* Button sheen sweep (600ms) on hover */
+.hud-sheen {
+  position: relative;
+  overflow: hidden;
+}
+.hud-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.35) 50%, transparent 70%);
+  transform: translateX(-120%);
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .hud-sheen:hover::after {
+    transition: transform 600ms var(--ease-out);
+    transform: translateX(120%);
+  }
+}
+
+/* Glitch-in for display headings (≤ 900ms, transform/opacity only) */
+@keyframes hud-glitch-in {
+  0% { opacity: 0; transform: translateX(-4px) skewX(-6deg); filter: blur(4px); }
+  35% { opacity: 1; transform: translateX(2px) skewX(3deg); filter: blur(0); }
+  55% { transform: translateX(-1px) skewX(-1deg); }
+  100% { opacity: 1; transform: none; }
+}
+.hud-glitch-in {
+  animation: hud-glitch-in 600ms var(--ease-out) both;
+}
+
+/* Route glitch (cockpit Max intensity): RGB-split clones on headings only, ≤160ms */
+.hud-route-glitch {
+  position: relative;
+}
+.hud-route-glitch::before,
+.hud-route-glitch::after {
+  content: attr(data-glitch-text);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  animation: hud-route-glitch 160ms steps(2) 1;
+}
+.hud-route-glitch::before {
+  color: color-mix(in srgb, var(--accent-primary) 35%, transparent);
+  clip-path: inset(0 0 55% 0);
+  --glitch-x: -2px;
+}
+.hud-route-glitch::after {
+  color: color-mix(in srgb, var(--signal-magenta) 35%, transparent);
+  clip-path: inset(50% 0 0 0);
+  --glitch-x: 2px;
+}
+@keyframes hud-route-glitch {
+  0% { opacity: 1; transform: translateX(var(--glitch-x)); }
+  100% { opacity: 0; transform: translateX(0); }
+}
+
+/* Safe-area helpers for the installed PWA */
+.pb-safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+.bottom-safe { bottom: env(safe-area-inset-bottom); }
+
+/* Reduced transparency: drop blur, fall back to solid panels */
+@media (prefers-reduced-transparency: reduce) {
+  .hud-glass {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background-color: var(--surface-panel);
+  }
+  .hud-scanlines,
+  .hud-noise,
+  .hud-spotlight {
+    display: none;
+  }
+}
+[data-hud-intensity='minimal'] .hud-glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background-color: var(--surface-panel);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-power-on,
+  .hud-glitch-in,
+  .hud-caret,
+  .hud-grid-floor > .hud-bg-grid,
+  .hud-route-glitch::before,
+  .hud-route-glitch::after {
+    animation: none !important;
+  }
+  .hud-power-on,
+  .hud-glitch-in {
+    clip-path: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+  .hud-route-glitch::before,
+  .hud-route-glitch::after,
+  .hud-spotlight {
+    display: none !important;
+  }
+  .hud-sheen::after {
+    display: none;
   }
 }

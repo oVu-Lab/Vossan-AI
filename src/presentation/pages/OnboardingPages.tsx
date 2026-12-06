@@ -43,7 +43,7 @@ import { useLegalConsent } from '../context/LegalConsentContext';
 import { AmbientCommandBackdrop, ChamferPanel, SegmentedGauge } from '../design-system/hud';
 import { Button, Input, PageHeader, SectionHeader } from '../design-system/primitives';
 import { playInterfaceSound } from '../design-system/sound';
-import { MeridianMark } from '../layout/AppShell';
+import { MeridianMark } from '../design-system/BrandMark';
 
 /* -------------------------------------------------------------------------- */
 /* Screen 1: Welcome Page                                                     */
