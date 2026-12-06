@@ -19,16 +19,19 @@ function readRepoFile(relPath: string): string {
 }
 
 describe('legalPolicyAccess — public routes, navigation, footer, onboarding, settings, registration & kill switch', () => {
-  it('src/App.tsx registers standalone /legal and /legal/:slug routes outside AppShell and wraps with LegalConsentProvider', () => {
+  it('public routes stay outside the lazy app runtime and app runtime retains the legal route definitions', () => {
     const appSource = readRepoFile('src/App.tsx');
+    const runtimeSource = readRepoFile('src/AppRuntime.tsx');
 
-    assert.match(appSource, /<LegalConsentProvider>/);
-    assert.match(appSource, /<Route\s+path="\/legal"\s+element=\{<PolicyCenterPage\s*\/>\}\s*\/>/);
-    assert.match(appSource, /<Route\s+path="\/legal\/:slug"\s+element=\{<LegalPolicyDetailPage\s*\/>\}\s*\/>/);
+    assert.match(runtimeSource, /<LegalConsentProvider>/);
+    assert.match(runtimeSource, /<Route\s+path="\/legal"\s+element=\{<PolicyCenterPage\s*\/>\}\s*\/>/);
+    assert.match(runtimeSource, /<Route\s+path="\/legal\/:slug"\s+element=\{<LegalPolicyDetailPage\s*\/>\}\s*\/>/);
+    assert.match(appSource, /const AppRuntime = lazy\(\(\) => import\('\.\/AppRuntime'\)\)/);
+    assert.doesNotMatch(appSource, /AppProvider|PremiumProvider|LegalConsentProvider|AppShell/);
 
-    const legalRouteIndex = appSource.indexOf('path="/legal"');
-    const legalSlugRouteIndex = appSource.indexOf('path="/legal/:slug"');
-    const appShellRouteIndex = appSource.indexOf('element={<AppShell />}');
+    const legalRouteIndex = runtimeSource.indexOf('path="/legal"');
+    const legalSlugRouteIndex = runtimeSource.indexOf('path="/legal/:slug"');
+    const appShellRouteIndex = runtimeSource.indexOf('element={<AppShell />}');
 
     assert.ok(legalRouteIndex !== -1 && legalSlugRouteIndex !== -1 && appShellRouteIndex !== -1);
     assert.ok(
@@ -58,6 +61,7 @@ describe('legalPolicyAccess — public routes, navigation, footer, onboarding, s
   it('welcome consent dialog renders an unchecked welcome-terms-checkbox and the landing page keeps LegalFooter', () => {
     const consentSource = readRepoFile('src/presentation/marketing/WelcomeHeroParts.tsx');
     const welcomeSource = readRepoFile('src/presentation/pages/WelcomePage.tsx');
+    const launchFlowSource = readRepoFile('src/presentation/marketing/WelcomeLaunchFlow.tsx');
     const chromeSource = readRepoFile('src/presentation/marketing/MarketingChrome.tsx');
 
     assert.match(consentSource, /const\s+\[termsChecked,\s*setTermsChecked\]\s*=\s*useState\(false\)/);
@@ -65,8 +69,9 @@ describe('legalPolicyAccess — public routes, navigation, footer, onboarding, s
     assert.match(consentSource, /data-testid="welcome-start-calibration"/);
     assert.match(consentSource, /data-testid="welcome-skip-dashboard"/);
     // Legal behavior: the same acceptTerms + acknowledgePrivacy calls as before the redesign.
-    assert.match(welcomeSource, /acceptTerms\(termsEvaluation\.status === 'renewal_required' \? 'terms_renewal' : 'first_use_terms'\)/);
-    assert.match(welcomeSource, /acknowledgePrivacy\(\)/);
+    assert.match(launchFlowSource, /acceptTerms\(termsEvaluation\.status === 'renewal_required' \? 'terms_renewal' : 'first_use_terms'\)/);
+    assert.match(launchFlowSource, /acknowledgePrivacy\(\)/);
+    assert.match(welcomeSource, /lazy\(\(\) => import\('\.\.\/marketing\/WelcomeLaunchFlow'\)\)/);
     assert.match(welcomeSource, /<MarketingLayout\b/);
     assert.match(chromeSource, /<LegalFooter\b/);
   });

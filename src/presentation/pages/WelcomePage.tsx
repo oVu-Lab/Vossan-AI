@@ -1,15 +1,14 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { ArrowDown } from 'lucide-react';
-import { useApp } from '../context/AppContext';
-import { useLegalConsent } from '../context/LegalConsentContext';
 import { HudChip } from '../design-system/hud';
 import { CommandCore } from '../marketing/CommandCore';
 import { LaunchCta, MarketingLayout } from '../marketing/MarketingChrome';
 import { POSITIONING } from '../marketing/marketingConfig';
 import { Seo } from '../seo/Seo';
 import { buildOrganizationJsonLd, buildSoftwareApplicationJsonLd, buildFaqJsonLd } from '../seo/structuredData';
-import { BootTerminal, useBootSequence, useMagnetic, WelcomeConsentDialog } from '../marketing/WelcomeHeroParts';
+import { BootTerminal, useBootSequence, useMagnetic } from '../marketing/WelcomeHeroParts';
+import { trackMarketingEvent } from '../marketing/analytics';
 import {
   FaqSection,
   FinalCtaSection,
@@ -21,54 +20,23 @@ import {
   SocialProofSection,
 } from '../marketing/WelcomeSections';
 
+const WelcomeLaunchFlow = lazy(() => import('../marketing/WelcomeLaunchFlow'));
+
 /* -------------------------------------------------------------------------- */
 /* Screen 1: Welcome / marketing landing (own lazy chunk)                     */
 /* -------------------------------------------------------------------------- */
 export const WelcomePage: React.FC = () => {
-  const { data, updateProfile } = useApp();
-  const { termsEvaluation, acceptTerms, acknowledgePrivacy } = useLegalConsent();
-  const navigate = useNavigate();
   const location = useLocation();
-  const [consentOpen, setConsentOpen] = useState(false);
+  const [launchRequested, setLaunchRequested] = useState(false);
   const [booting, skipBoot] = useBootSequence();
   const [showStickyCta, setShowStickyCta] = useState(false);
   const heroRef = useRef<HTMLElement>(null);
   const magneticRef = useMagnetic<HTMLButtonElement>(6);
 
-  const hasInProgressCalibration = Boolean(
-    data?.calibrationSession &&
-      data.calibrationSession.stage !== 'complete' &&
-      (data.calibrationSession.messages.length > 0 || data.calibrationSession.stage !== 'intro'),
-  );
-
-  const recordFirstUseLegalAcceptance = () => {
-    if (termsEvaluation.requiresAcceptance) {
-      acceptTerms(termsEvaluation.status === 'renewal_required' ? 'terms_renewal' : 'first_use_terms');
-      acknowledgePrivacy();
-    }
-  };
-
-  const handleStartCalibration = () => {
-    recordFirstUseLegalAcceptance();
-    setConsentOpen(false);
-    navigate('/onboarding');
-  };
-
-  const handleSkipToDashboard = async () => {
-    recordFirstUseLegalAcceptance();
-    setConsentOpen(false);
-    await updateProfile({ onboardingCompleted: true });
-    navigate('/');
-  };
-
   const handleLaunch = useCallback(() => {
-    if (termsEvaluation.requiresAcceptance) {
-      setConsentOpen(true);
-      return;
-    }
-    // Terms already accepted: skip the dialog.
-    navigate(data?.profile.onboardingCompleted && !hasInProgressCalibration ? '/' : '/onboarding');
-  }, [termsEvaluation.requiresAcceptance, navigate, data?.profile.onboardingCompleted, hasInProgressCalibration]);
+    trackMarketingEvent('hero_cta_click');
+    setLaunchRequested(true);
+  }, []);
 
   // Hash navigation (#faq, #modules, #demo) + deep link #launch from other public pages.
   useEffect(() => {
@@ -166,15 +134,11 @@ export const WelcomePage: React.FC = () => {
       </div>
       {!showStickyCta ? null : <div className="sm:hidden h-16" aria-hidden="true" />}
 
-      <WelcomeConsentDialog
-        open={consentOpen}
-        onClose={() => setConsentOpen(false)}
-        termsVersion={termsEvaluation.currentPolicyVersion}
-        hasInProgressCalibration={hasInProgressCalibration}
-        onboardingCompleted={Boolean(data?.profile.onboardingCompleted)}
-        onStartCalibration={handleStartCalibration}
-        onSkipToDashboard={() => void handleSkipToDashboard()}
-      />
+      {launchRequested && (
+        <Suspense fallback={null}>
+          <WelcomeLaunchFlow onClose={() => setLaunchRequested(false)} />
+        </Suspense>
+      )}
     </MarketingLayout>
   );
 };

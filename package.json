@@ -1,18 +1,18 @@
 {
   "name": "vossan-ai",
-  "description": "Vossan AI — Personal Operating System for personal growth, self-understanding, planning, and execution.",
+  "description": "Your life, on a heads-up display.",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
     "start": "node server.ts",
-    "build": "vite build",
+    "build": "node scripts/generate-og.mjs && node --import tsx scripts/generate-sitemap.mjs && vite build && node --import tsx scripts/prerender.mjs && node scripts/check-bundle-budget.mjs",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test src/domain/habits.test.ts src/domain/gamification.test.ts src/domain/goals.test.ts src/domain/nextAction.test.ts src/domain/xpLedger.test.ts src/domain/syncContracts.test.ts src/domain/aiErrorPresentation.test.ts src/domain/adContracts.test.ts src/domain/legalConsent.test.ts src/domain/eligibility.test.ts src/domain/pwaContracts.test.ts src/application/dataPortability.test.ts src/application/cloudBackupRestoreRegression.test.ts src/application/storageReliability.test.ts src/application/aiService.test.ts src/application/localRoutingService.test.ts src/application/calibrationService.test.ts src/application/personalContextAndActions.test.ts src/application/coachSafetyMatrix.test.ts src/application/aiCoachReliability.test.ts src/application/coachStreaming.test.ts src/application/coachTimeoutFallback.test.ts src/application/xpService.test.ts src/application/xpSyncAndConcurrency.test.ts src/application/aiCoachXpIntelligence.test.ts src/application/localFirstAndPremiumBoundaries.test.ts src/application/premiumModeAndAds.test.ts src/application/syncEngine.test.ts src/application/window4Integration.test.ts src/infrastructure/ads/adSenseRuntime.test.ts src/infrastructure/ai/aiDisclosureRegression.test.ts src/infrastructure/ai/geminiDecisions.test.ts src/infrastructure/crypto/e2eeCrypto.test.ts src/infrastructure/legal/localLegalConsentStore.test.ts src/infrastructure/legal/localEligibilitySync.test.ts src/infrastructure/pwa/pwaLifecycleManager.test.ts src/infrastructure/pwa/pwaInstallController.test.ts src/infrastructure/security/turnstileClient.test.ts src/infrastructure/security/csrfTokenStore.test.ts src/infrastructure/ai/httpGeminiCsrf.test.ts src/infrastructure/ai/geminiIntegrationRecovery.test.ts src/infrastructure/premium/httpPremiumCsrf.test.ts src/server/ai/aiGovernance.test.ts src/server/ai/planGenerationFallback.test.ts src/server/security/securityPolicy.test.ts src/server/security/securityHeaders.test.ts src/server/security/csrfStrict.test.ts src/server/cloudflare/csrfWorkerIntegration.test.ts src/server/cloudflare/workerBackend.test.ts src/server/cloudflare/premiumBackend.test.ts src/server/cloudflare/window1Integrity.test.ts src/server/cloudflare/window3AccountAndE2ee.test.ts src/server/cloudflare/legalConsentServer.test.ts src/server/cloudflare/billingAndBackups.test.ts scripts/verify-ads-config.test.ts scripts/verify-wrangler-config.test.ts scripts/verify-production-readiness.test.ts scripts/pages-proxy-and-routing.test.ts scripts/deploy-production.test.ts src/presentation/design-system/inputFocus.test.tsx src/presentation/design-system/accessibilitySemantics.test.tsx src/presentation/design-system/accessibilityContrast.test.ts src/presentation/design-system/markdownRendering.test.tsx src/presentation/design-system/confirmDialog.test.tsx src/presentation/components/profilePremium.test.tsx src/presentation/components/adSenseSlot.test.tsx src/presentation/components/pwaInstallExperience.test.tsx src/presentation/legal/legalPolicyAccess.test.ts src/presentation/pages/publicPages.test.tsx src/presentation/routing/lazyRoute.test.ts src/presentation/layout/contextualUtilityModel.test.ts",
+    "test": "node --import tsx --test \"src/**/*.test.ts\" \"src/**/*.test.tsx\" \"scripts/**/*.test.ts\"",
     "test:worker": "node --import tsx --test src/domain/syncContracts.test.ts src/domain/eligibility.test.ts src/infrastructure/crypto/e2eeCrypto.test.ts src/infrastructure/security/turnstileClient.test.ts src/infrastructure/security/csrfTokenStore.test.ts src/infrastructure/ai/httpGeminiCsrf.test.ts src/infrastructure/ai/geminiIntegrationRecovery.test.ts src/infrastructure/premium/httpPremiumCsrf.test.ts src/server/security/securityPolicy.test.ts src/server/security/csrfStrict.test.ts src/server/cloudflare/csrfWorkerIntegration.test.ts src/server/cloudflare/workerBackend.test.ts src/server/cloudflare/premiumBackend.test.ts src/server/cloudflare/window1Integrity.test.ts src/server/cloudflare/window3AccountAndE2ee.test.ts src/server/cloudflare/legalConsentServer.test.ts src/server/cloudflare/billingAndBackups.test.ts scripts/verify-wrangler-config.test.ts scripts/pages-proxy-and-routing.test.ts",
     "worker:bundle:check": "esbuild src/server/cloudflare/worker.ts --bundle --format=esm --platform=neutral --conditions=workerd,worker,browser --outfile=/tmp/vossan-worker-bundle.mjs",
     "worker:config:check": "node --import tsx scripts/verify-wrangler-config.ts",
@@ -29,9 +29,6 @@
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@fontsource/orbitron": "^5.3.1",
     "@google/genai": "^3.6.1",
-    "@tailwindcss/vite": "^4.3.3",
-    "@vitejs/plugin-react": "^6.1.1",
-    "dependency-cruiser": "^18.9.0",
     "dexie": "^4.4.7",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
@@ -41,8 +38,6 @@
     "react-dom": "^19.0.1",
     "react-router-dom": "^7.18.7",
     "recharts": "^3.11.2",
-    "vite": "^8.3.0",
-    "vite-plugin-pwa": "^2.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -50,10 +45,15 @@
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@tailwindcss/vite": "^4.3.3",
+    "@vitejs/plugin-react": "^6.1.1",
     "autoprefixer": "^10.4.21",
+    "dependency-cruiser": "^18.9.0",
     "esbuild": "^0.28.2",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vite": "^8.3.0",
+    "vite-plugin-pwa": "^2.0.0"
   }
 }

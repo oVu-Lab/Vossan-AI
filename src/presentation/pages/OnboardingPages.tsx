@@ -44,6 +44,7 @@ import { AmbientCommandBackdrop, ChamferPanel, SegmentedGauge } from '../design-
 import { Button, Input, PageHeader, SectionHeader } from '../design-system/primitives';
 import { playInterfaceSound } from '../design-system/sound';
 import { MeridianMark } from '../design-system/BrandMark';
+import { trackMarketingEvent } from '../marketing/analytics';
 
 /* Screen 1 (Welcome) lives in ./WelcomePage.tsx as its own lazy chunk. */
 
@@ -803,6 +804,7 @@ export const OnboardingPage: React.FC = () => {
         minVisualDelay,
       ]);
 
+      trackMarketingEvent('calibration_completed');
       setInitCompleted(true);
       setSession(applyResult.snapshot.calibrationSession ?? { ...session, stage: 'complete' });
       setTimeout(() => {

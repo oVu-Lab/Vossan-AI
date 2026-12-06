@@ -23,6 +23,7 @@ import {
   IDEMPOTENCY_HEADER_NAME,
   maybeIssueCsrfHeader,
   parseAllowedOrigins,
+  parseCookieHeader,
   readBoundedJsonBody,
   TURNSTILE_HEADER_NAME,
   verifyCsrfAndOrigin,
@@ -88,6 +89,8 @@ import type {
 
 export { SessionCoordinatorDO, GlobalQuotaCoordinatorDO, UserSyncCoordinatorDO };
 
+const WAITLIST_COOKIE_NAME = 'vossan_waitlist_sid';
+
 /**
  * Meridian Minimal-Compute Cloudflare Workers Backend Entry Point (L2 Server).
  *
@@ -138,6 +141,20 @@ function selectEdgeRateLimiter(
     return env.EDGE_AI_RATE_LIMITER ?? env.EDGE_API_RATE_LIMITER;
   }
   return env.EDGE_API_RATE_LIMITER;
+}
+
+function normalizeWaitlistEmail(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const email = value.trim().toLowerCase();
+  if (email.length > 254) return null;
+  const at = email.lastIndexOf('@');
+  if (at < 1 || at > 64 || at === email.length - 1) return null;
+  const local = email.slice(0, at);
+  const domain = email.slice(at + 1);
+  if (local.startsWith('.') || local.endsWith('.') || local.includes('..')) return null;
+  if (!/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+$/i.test(local)) return null;
+  if (!/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(domain)) return null;
+  return email;
 }
 
 async function sessionDoFetch<T>(
@@ -304,7 +321,7 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
       // Signed payment provider webhooks (/api/billing/webhook) are server-to-server HMAC-SHA256 authenticated,
       // not browser cookie requests, so they bypass browser CSRF checks and verify Stripe-Signature instead.
       const isSignedWebhookRoute = pathname === '/api/billing/webhook' && method === 'POST';
-      if (!isSignedWebhookRoute) {
+      if (!isSignedWebhookRoute && pathname !== '/api/waitlist') {
         const csrfCheck = await verifyCsrfAndOrigin({
           request,
           sessionId: existingSid,
@@ -349,6 +366,88 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
         });
       }
 
+      if (pathname === '/api/waitlist') {
+        const cookies = parseCookieHeader(request.headers.get('cookie'));
+        const waitlistSid = cookies[WAITLIST_COOKIE_NAME];
+        if (method === 'GET') {
+          const sidForToken = waitlistSid && /^[a-f0-9]{64}$/.test(waitlistSid) ? waitlistSid : generateSessionId();
+          const waitlistCsrfToken = await maybeIssueCsrfHeader(sidForToken, env.CSRF_SIGNING_SECRET, nowProvider());
+          const extraHeaders: Record<string, string> = {};
+          if (waitlistSid !== sidForToken) {
+            extraHeaders['Set-Cookie'] =
+              `${WAITLIST_COOKIE_NAME}=${sidForToken}; Path=/api/waitlist; HttpOnly; Max-Age=86400; SameSite=Lax${isHttps ? '; Secure' : ''}`;
+          }
+          if (waitlistCsrfToken) extraHeaders[CSRF_HEADER_NAME] = waitlistCsrfToken;
+          return respondJson(
+            200,
+            { enabled: Boolean(env.MERIDIAN_DB && env.TURNSTILE_ENABLED === 'true' && env.TURNSTILE_SECRET_KEY) },
+            extraHeaders,
+          );
+        }
+        if (method !== 'POST') {
+          return respondJson(405, { code: 'METHOD_NOT_ALLOWED', message: 'Use POST to join the waitlist.', retryable: false, requestId });
+        }
+        if (!waitlistSid || !/^[a-f0-9]{64}$/.test(waitlistSid)) {
+          return respondJson(403, { code: 'AUTH_ERROR', message: 'Waitlist security token is missing.', retryable: false, requestId });
+        }
+        const csrfCheck = await verifyCsrfAndOrigin({
+          request,
+          sessionId: waitlistSid,
+          allowedOrigins,
+          csrfSigningSecret: env.CSRF_SIGNING_SECRET,
+          requireStrictCsrfToken: true,
+          nowMs: nowProvider(),
+        });
+        if (!csrfCheck.ok) {
+          return respondJson(403, { code: 'AUTH_ERROR', message: 'Forbidden request origin or missing security header.', retryable: false, requestId });
+        }
+        if (!env.MERIDIAN_DB || env.TURNSTILE_ENABLED !== 'true' || !env.TURNSTILE_SECRET_KEY) {
+          return respondJson(503, { code: 'WAITLIST_UNAVAILABLE', message: 'Waitlist sign-up is temporarily unavailable.', retryable: true, requestId });
+        }
+
+        const bodyRes = await readBoundedJsonBody(request, 4 * 1024);
+        if (!bodyRes.ok) {
+          return respondJson(bodyRes.status, { code: bodyRes.code, message: bodyRes.message, retryable: false, requestId });
+        }
+        const waitlistBody =
+          bodyRes.data && typeof bodyRes.data === 'object' && !Array.isArray(bodyRes.data)
+            ? (bodyRes.data as Record<string, unknown>)
+            : {};
+        const email = normalizeWaitlistEmail(waitlistBody.email);
+        if (!email) {
+          return respondJson(400, { code: 'INVALID_INPUT', message: 'Enter a valid email address.', retryable: false, requestId });
+        }
+
+        const turnstileToken =
+          request.headers.get(TURNSTILE_HEADER_NAME) ??
+          (typeof waitlistBody.turnstileToken === 'string' ? waitlistBody.turnstileToken : undefined);
+        const turnstile = await verifyTurnstileToken({
+          token: turnstileToken,
+          secretKey: env.TURNSTILE_SECRET_KEY,
+          remoteIp: clientIp,
+          expectedHostname: env.TURNSTILE_EXPECTED_HOSTNAME || url.hostname,
+          expectedAction: 'waitlist',
+          failMode: 'closed',
+          nowMs: nowProvider(),
+          fetchImpl: options.fetchImpl,
+        });
+        if (!turnstile.ok) {
+          return respondJson(403, {
+            code: 'TURNSTILE_REQUIRED',
+            message: 'Verification challenge failed or expired. Please try again.',
+            retryable: true,
+            requestId,
+          });
+        }
+
+        await env.MERIDIAN_DB.prepare(
+          'INSERT OR IGNORE INTO waitlist (email, created_at) VALUES (?, ?)',
+        )
+          .bind(email, new Date(nowProvider()).toISOString())
+          .run();
+        return respondJson(200, { accepted: true });
+      }
+
       const knownRoute =
         (pathname === '/api/ai/health' && method === 'GET') ||
         (pathname === '/api/ai/eligibility' && method === 'POST') ||
@@ -369,6 +468,7 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
           const stub = env.SESSION_COORDINATOR.get(env.SESSION_COORDINATOR.idFromName(hash));
           await sessionDoFetch(stub, hash, '/session/record-abuse', 'POST', { signal: 'unknown_route_enumeration' }).catch(() => {});
         }
+
         return respondJson(
           404,
           { code: 'INVALID_INPUT', message: 'API endpoint not found.', retryable: false, requestId },

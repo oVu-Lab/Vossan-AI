@@ -1,9 +1,11 @@
 import {createRoot} from 'react-dom/client';
 import App, { isPublicMarketingPath, preloadRouteForPath } from './App.tsx';
 import {installVitePreloadErrorRecovery} from './presentation/routing/lazyRoute.ts';
+import { trackMarketingEvent } from './presentation/marketing/analytics.ts';
 import './index.css';
 
 installVitePreloadErrorRecovery();
+window.addEventListener('appinstalled', () => trackMarketingEvent('pwa_installed'));
 
 // Static head tags written by the build-time prerender (scripts/prerender.mjs) are replaced by
 // React 19's hoisted per-route metadata once the SPA mounts, so client navigation never shows

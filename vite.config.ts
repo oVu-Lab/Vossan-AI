@@ -68,12 +68,12 @@ export default defineConfig(({ command, mode }) => {
           id: '/',
           name: 'Vossan AI — Personal Operating System',
           short_name: 'Vossan',
-          description: 'Vossan AI is a calm, local-first Personal Operating System for personal growth, self-understanding, AI coaching, habit tracking, daily planning, and execution.',
+          description: 'Vossan is the free, private AI Personal OS for habits, goals, focus, fitness, and growth — everything stays on your device.',
           lang: 'en',
           dir: 'ltr',
           categories: ['productivity', 'lifestyle', 'health'],
-          theme_color: '#040812',
-          background_color: '#020408',
+          theme_color: '#03060D',
+          background_color: '#03060D',
           display: 'standalone',
           display_override: ['standalone', 'minimal-ui'],
           orientation: 'any',
@@ -136,6 +136,7 @@ export default defineConfig(({ command, mode }) => {
           skipWaiting: false,
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globIgnores: ['assets/aistudio/**', 'og/**'],
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [
             /^\/api\//,
@@ -144,6 +145,10 @@ export default defineConfig(({ command, mode }) => {
             /^\/sw\.js$/,
             /^\/registerSW\.js$/,
             /^\/manifest\.webmanifest$/,
+            /^\/sitemap\.xml$/,
+            /^\/robots\.txt$/,
+            /^\/sitemap\.xml$/,
+            /^\/robots\.txt$/,
           ],
           runtimeCaching: [
             // Security invariant: NEVER cache API, auth, billing, entitlement, sync, backup, or AI endpoints.
@@ -226,6 +231,7 @@ export default defineConfig(({ command, mode }) => {
       },
     },
     build: {
+      manifest: true,
       rolldownOptions: {
         output: {
           // Split stable third-party libraries into their own chunks so app-only

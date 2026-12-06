@@ -34,6 +34,7 @@ import { FAQ_ITEMS } from './faqData';
 import { EXTRA_SYSTEMS, FEATURE_MODULES, type FeatureIconKey } from './featuresData';
 import { LaunchCta, Reveal, RevealItem, SectionTitle } from './MarketingChrome';
 import { GITHUB_URL, LICENSE_NAME, MARKETING_FLAGS } from './marketingConfig';
+import { trackMarketingEvent } from './analytics';
 import { PLAN_SUMMARY } from './pricingData';
 import { Counter } from './WelcomeHeroParts';
 
@@ -229,6 +230,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
   const select = (id: DemoTabId, focus = false) => {
     setAutoCycle(false);
     setActive(id);
+    trackMarketingEvent('demo_tab_interacted');
     if (focus) tabRefs.current[id]?.focus();
   };
 
@@ -611,11 +613,21 @@ const WaitlistForm: React.FC = () => {
     e.preventDefault();
     setState('sending');
     try {
+      const csrfResponse = await fetch('/api/waitlist', { credentials: 'same-origin' });
+      const csrfToken = csrfResponse.headers.get('x-meridian-csrf-token');
+      if (!csrfResponse.ok || !csrfToken) throw new Error('CSRF token unavailable');
+      const { createTurnstileTokenProvider } = await import('../../infrastructure/security/turnstileClient');
+      const turnstileToken = await createTurnstileTokenProvider()({ action: 'waitlist' });
+      if (!turnstileToken) throw new Error('Human verification is required');
       const res = await fetch('/api/waitlist', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-meridian-csrf-token': csrfToken,
+          'x-meridian-turnstile-token': turnstileToken,
+        },
         credentials: 'same-origin',
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, turnstileToken }),
       });
       setState(res.ok ? 'done' : 'error');
     } catch {

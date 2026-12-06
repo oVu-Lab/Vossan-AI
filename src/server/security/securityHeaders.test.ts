@@ -6,6 +6,8 @@ import test from 'node:test';
 import { buildApiSecurityHeaders, buildAppSecurityHeaders } from './securityHeaders';
 
 const adsenseOrigin = 'https://pagead2.googlesyndication.com';
+const cloudflareAnalyticsScriptOrigin = 'https://static.cloudflareinsights.com';
+const cloudflareAnalyticsConnectOrigin = 'https://cloudflareinsights.com';
 
 function directive(csp: string, name: string): string {
   const match = csp
@@ -21,7 +23,7 @@ test('app CSP allows only the established AdSense runtime origins', () => {
 
   assert.equal(
     directive(csp, 'script-src'),
-    `script-src 'self' https://challenges.cloudflare.com ${adsenseOrigin}`,
+    `script-src 'self' https://challenges.cloudflare.com ${adsenseOrigin} ${cloudflareAnalyticsScriptOrigin}`,
   );
   assert.equal(
     directive(csp, 'frame-src'),
@@ -29,7 +31,7 @@ test('app CSP allows only the established AdSense runtime origins', () => {
   );
   assert.equal(
     directive(csp, 'connect-src'),
-    `connect-src 'self' https://generativelanguage.googleapis.com https://challenges.cloudflare.com ${adsenseOrigin}`,
+    `connect-src 'self' https://generativelanguage.googleapis.com https://challenges.cloudflare.com ${adsenseOrigin} ${cloudflareAnalyticsConnectOrigin}`,
   );
   assert.equal(directive(csp, 'img-src'), "img-src 'self' data: blob:");
 
