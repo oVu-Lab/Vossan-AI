@@ -1,6 +1,7 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -10,27 +11,51 @@ import {
   loadAdsEnv,
   readAdsConfigFromEnv,
   validateAdsConfig,
-} from './scripts/verify-ads-config';
+} from './scripts/verify-ads-config.ts';
 
-export default defineConfig(({ mode }) => {
+function resolveWritableViteCacheDir(rootDir: string): string {
+  const defaultDir = path.resolve(rootDir, 'node_modules/.vite');
+  const nodeModulesDir = path.resolve(rootDir, 'node_modules');
+  try {
+    if (fs.existsSync(defaultDir)) {
+      fs.accessSync(defaultDir, fs.constants.W_OK);
+      return defaultDir;
+    }
+    fs.accessSync(nodeModulesDir, fs.constants.W_OK);
+    return defaultDir;
+  } catch {
+    const uid = typeof process.getuid === 'function' ? process.getuid() : 'user';
+    return path.join(os.tmpdir(), `vossan-vite-cache-${uid}`);
+  }
+}
+
+export default defineConfig(({ command, mode }) => {
   const env = loadAdsEnv('.', mode);
   const adsValidation = validateAdsConfig(env, { mode: 'template', rootDir: '.' });
   const adsConfig = readAdsConfigFromEnv(env);
-  const validPublisherId = adsValidation.summary.publisherConfigured ? adsConfig.publisherId : null;
+  const validPublisherId =
+    adsValidation.ok && adsValidation.summary.publisherConfigured ? adsConfig.publisherId : null;
   for (const warning of adsValidation.warnings) {
     console.warn(`[ads-config] WARN: ${warning}`);
   }
   if (!adsValidation.ok) {
     const details = adsValidation.errors.map((e) => `  - ${e}`).join('\n');
-    throw new Error(`AdSense build-time config validation failed:\n${details}`);
+    if (command === 'serve') {
+      console.warn(
+        `[ads-config] WARN: Dev server ignoring incomplete AdSense config (failing closed, no ads):\n${details}`,
+      );
+    } else {
+      throw new Error(`AdSense build-time config validation failed:\n${details}`);
+    }
   }
   const definedAdsEnv: Record<string, string> = {};
   for (const [key, value] of Object.entries(env)) {
     if (key.startsWith('VITE_ADSENSE_')) {
-      definedAdsEnv[`import.meta.env.${key}`] = JSON.stringify(value);
+      definedAdsEnv[`import.meta.env.${key}`] = JSON.stringify(adsValidation.ok ? value : '');
     }
   }
   return {
+    cacheDir: resolveWritableViteCacheDir(import.meta.dirname),
     define: definedAdsEnv,
     plugins: [
       react(),

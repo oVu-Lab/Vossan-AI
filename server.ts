@@ -1,6 +1,8 @@
 import 'dotenv/config';
 import express, { type Request, type Response } from 'express';
+import fs from 'fs';
 import http from 'http';
+import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import {
@@ -1086,10 +1088,32 @@ async function createServer() {
   const aiApi = createAIApiRouter();
   app.use('/api/ai', aiApi.router);
 
-  // Local SQLite D1 + UserSyncCoordinatorDO bridge for Premium Mode development
-  const localDbPath = process.env.MERIDIAN_LOCAL_D1_PATH || path.resolve(__dirname, '.meridian-premium-dev.sqlite');
-  const localD1 = new LocalSqliteD1Database(localDbPath);
-  localD1.applyMigrationsDir(path.resolve(__dirname, 'migrations'));
+  // Local SQLite D1 + UserSyncCoordinatorDO bridge for Premium Mode development.
+  // Fall back to a per-UID tmp file (or in-memory DB) if the workspace sqlite file is not writable
+  // by the current runtime user (e.g., non-root preview user after a root-owned snapshot).
+  const preferredDbPath = process.env.MERIDIAN_LOCAL_D1_PATH || path.resolve(__dirname, '.meridian-premium-dev.sqlite');
+  const migrationsDir = path.resolve(__dirname, 'migrations');
+  const uidTag = typeof process.getuid === 'function' ? String(process.getuid()) : 'dev';
+  const openLocalD1 = (): LocalSqliteD1Database => {
+    const candidates = [
+      preferredDbPath,
+      path.join(os.tmpdir(), `meridian-premium-dev-${uidTag}.sqlite`),
+      ':memory:',
+    ];
+    let lastErr: unknown;
+    for (const candidate of candidates) {
+      try {
+        const db = new LocalSqliteD1Database(candidate);
+        db.applyMigrationsDir(migrationsDir);
+        return db;
+      } catch (err) {
+        lastErr = err;
+        console.warn(`[local-d1] Could not initialize SQLite at ${candidate}, trying fallback:`, err instanceof Error ? err.message : err);
+      }
+    }
+    throw lastErr;
+  };
+  const localD1 = openLocalD1();
   const localSyncDo = createInMemorySyncCoordinatorNamespace();
 
   app.use('/api', async (req: Request, res: Response, next) => {
@@ -1170,7 +1194,23 @@ async function createServer() {
   if (!isProd) {
     const disableHmr = process.env.DISABLE_HMR === 'true';
     const { createServer: createViteServer } = await import('vite');
+    const resolveWritableCacheDir = (): string => {
+      const defaultDir = path.resolve(__dirname, 'node_modules/.vite');
+      const nodeModulesDir = path.resolve(__dirname, 'node_modules');
+      try {
+        if (fs.existsSync(defaultDir)) {
+          fs.accessSync(defaultDir, fs.constants.W_OK);
+          return defaultDir;
+        }
+        fs.accessSync(nodeModulesDir, fs.constants.W_OK);
+        return defaultDir;
+      } catch {
+        return path.join(os.tmpdir(), `vossan-vite-cache-${uidTag}`);
+      }
+    };
     const vite = await createViteServer({
+      configLoader: 'native',
+      cacheDir: resolveWritableCacheDir(),
       server: {
         middlewareMode: true,
         port: PORT,
