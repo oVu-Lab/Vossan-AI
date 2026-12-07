@@ -89,25 +89,26 @@ export const HudChartFrame: React.FC<HudChartFrameProps> = ({
   columns,
   rows,
   children,
-  height = 'h-[124px]',
+  height = 'h-[96px] sm:h-[104px]',
   className = '',
 }) => {
   const [tableView, setTableView] = useState(false);
   const summaryId = useId();
   return (
-    <ChamferPanel chamfer="md" className={`hud-chart-frame p-3 ${className}`}>
-      <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)]">{title}</h3>
-          <p id={summaryId} className="mt-0.5 text-xs text-[var(--ink-secondary)]" aria-live="polite">{summary}</p>
+    <ChamferPanel chamfer="md" className={`hud-chart-frame p-2 ${className}`}>
+      <div className="mb-1 flex h-[26px] items-center justify-between gap-2 overflow-hidden">
+        <div className="flex min-w-0 items-baseline gap-1.5">
+          <h3 className="shrink-0 font-display text-xs font-semibold text-[var(--ink-primary)]">{title}</h3>
+          <p id={summaryId} className="min-w-0 truncate font-mono text-[10px] text-[var(--ink-secondary)]" aria-live="polite">{summary}</p>
         </div>
         <button
           type="button"
           onClick={() => setTableView((current) => !current)}
           aria-pressed={tableView}
-          className="min-h-[44px] border border-[var(--border-subtle)] px-2 font-mono text-[11px] text-[var(--ink-secondary)] sm:min-h-[36px]"
+          aria-label={tableView ? 'View as chart' : 'View as table'}
+          className="inline-flex h-[26px] shrink-0 items-center border border-[var(--border-subtle)] px-1.5 font-mono text-[10px] text-[var(--ink-secondary)]"
         >
-          View as {tableView ? 'chart' : 'table'}
+          {tableView ? 'Chart' : 'Table'}
         </button>
       </div>
       {tableView ? (

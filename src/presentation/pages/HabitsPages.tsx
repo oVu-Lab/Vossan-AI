@@ -1156,7 +1156,7 @@ export const HabitDetailPage: React.FC = () => {
                         onKeyDown={(event) => handleHeatmapKeyDown(event, index)}
                         title={readout}
                         aria-label={`${readout}${cell.shieldUsed ? ' · SHIELDED' : ''}`}
-                        className={`habit-heatmap-cell group relative min-h-[44px] h-5 w-full min-w-[44px] sm:min-w-[14px] sm:min-h-0 border transition-transform cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)] ${
+                        className={`habit-heatmap-cell group relative min-h-[44px] h-5 w-full min-w-[44px] sm:h-4 sm:min-h-0 sm:min-w-[14px] border transition-transform cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)] ${
                           isSelected
                             ? 'ring-2 ring-[var(--ink-primary)] scale-110 z-10'
                             : cell.shieldUsed

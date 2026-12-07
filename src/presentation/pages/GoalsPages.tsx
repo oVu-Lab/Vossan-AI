@@ -323,7 +323,7 @@ export const GoalsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-2.5">
+    <div className="flex h-full min-h-0 flex-col gap-2.5">
       <PageHeader
         title="Goals & Milestones"
         actions={
@@ -386,7 +386,7 @@ export const GoalsPage: React.FC = () => {
       </section>
 
       {/* Main 12-Column Deck: Goals Grid / Starters (8 cols) + Milestone Portfolio (4 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-12">
         <div className="lg:col-span-8 min-w-0">
           {visibleGoals.length === 0 ? (
             statusTab === 'completed' ? (
@@ -435,11 +435,11 @@ export const GoalsPage: React.FC = () => {
               </ChamferPanel>
             )
           ) : (
-            <div className="flex flex-col gap-3 h-full">
+            <div className="flex min-h-0 flex-1 flex-col gap-3">
               <div
                 className={`grid ${
                   visibleGoals.length === 1 ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'
-                } items-start gap-3 max-h-[385px] overflow-y-auto overscroll-contain pr-0.5`}
+                } min-h-0 flex-1 items-start gap-3 overflow-y-auto overscroll-contain pr-0.5`}
               >
                 {visibleGoals.map((goal) => {
                   const prog = calculateGoalProgress(goal, data.milestones, data.tasks, today);
@@ -457,7 +457,7 @@ export const GoalsPage: React.FC = () => {
                       accentTop
                       accentColor={accent}
                       interactive
-                      className="p-3.5 flex flex-col justify-between gap-2.5"
+                      className="p-3 flex flex-col justify-between gap-2"
                     >
                       <div className="space-y-1">
                         <div className="flex items-center justify-between gap-2">
@@ -496,26 +496,18 @@ export const GoalsPage: React.FC = () => {
                       />
 
                       {goal.status === 'active' && (
-                        <div className="space-y-1">
+                        <p className="flex min-w-0 items-center gap-1.5 truncate font-mono text-[10px] uppercase text-[var(--ink-secondary)]">
                           {prog.isOverdue ? (
-                            <p className="flex items-center gap-1.5 font-mono text-[11px] uppercase text-[var(--highlight-primary)]">
-                              <span aria-hidden="true" className="h-2 w-2 bg-[var(--highlight-primary)]" />
-                              <strong>OVERDUE</strong> · T+{Math.abs(prog.daysRemaining)} DAYS OVERDUE
-                            </p>
+                            <strong className="shrink-0 text-[var(--highlight-primary)]">OVERDUE · T+{Math.abs(prog.daysRemaining)}D</strong>
                           ) : (
-                            <p className="font-mono text-[11px] uppercase text-[var(--ink-secondary)]">
-                              T-{prog.daysRemaining} DAYS
-                            </p>
+                            <span className="shrink-0">T-{prog.daysRemaining} DAYS</span>
                           )}
                           {nextMilestone && (
-                            <p className="truncate text-[12px] text-[var(--ink-secondary)]">
-                              <span className="font-mono text-[11px] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                                NEXT WAYPOINT
-                              </span>
-                              {' · '}{nextMilestone.title}
-                            </p>
+                            <span className="min-w-0 truncate">
+                              <span className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">NEXT WAYPOINT</span> · {nextMilestone.title}
+                            </span>
                           )}
-                        </div>
+                        </p>
                       )}
 
                       <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-xs">

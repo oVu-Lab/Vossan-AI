@@ -175,7 +175,7 @@ export const AnalyticsPage: React.FC = () => {
     overview.reflectionsCount > 0;
 
   return (
-    <div className="space-y-2.5">
+    <div className="flex h-full min-h-0 flex-col gap-2.5">
       <PageHeader
         title="Progress Analytics"
         subtitle={`${overview.startDate} to ${overview.endDate} (${overview.daysCount} days)`}

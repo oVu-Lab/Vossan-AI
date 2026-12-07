@@ -537,54 +537,56 @@ export const SettingsPage: React.FC = () => {
                 />
               </div>
 
-              <div className="pt-2.5 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  {soundEnabled ? (
-                    <Volume2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-                  ) : (
-                    <VolumeX className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />
-                  )}
-                  <p className="text-xs sm:text-sm font-medium text-[var(--ink-primary)]">Sound Effects</p>
-                </div>
-                <Button
-                  variant={soundEnabled ? 'primary' : 'secondary'}
-                  size="sm"
-                  onClick={handleToggleSound}
-                  aria-pressed={soundEnabled}
-                >
-                  {soundEnabled ? 'Sound: On' : 'Sound: Off'}
-                </Button>
-              </div>
-
-              <div className="pt-2.5 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs sm:text-sm font-medium text-[var(--ink-primary)]">Haptics</p>
-                <Button
-                  variant={hapticsEnabled ? 'primary' : 'secondary'}
-                  size="sm"
-                  onClick={handleToggleHaptics}
-                  aria-pressed={hapticsEnabled}
-                >
-                  {hapticsEnabled ? 'Haptics: On' : 'Haptics: Off'}
-                </Button>
-              </div>
-
-              <div className="pt-2.5 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs sm:text-sm font-medium text-[var(--ink-primary)]">HUD Intensity</p>
-                <SegmentedTabs
-                  ariaLabel="HUD Intensity"
-                  active={data.preferences.hudIntensity ?? 'standard'}
-                  onChange={(intensity) => void updatePreferences({ hudIntensity: intensity })}
-                  items={[
-                    { id: 'minimal', label: 'Minimal' },
-                    { id: 'standard', label: 'Standard' },
-                    { id: 'max', label: 'Max' },
-                  ]}
-                />
-                {hudIntensity.cappedReason && (
-                  <p className="basis-full text-[11px] text-[var(--ink-secondary)]">
-                    Capped to {hudIntensity.level[0]?.toUpperCase()}{hudIntensity.level.slice(1)}: {hudIntensity.cappedReason}
+              <div className="grid grid-cols-1 gap-2 border-t border-[var(--border-subtle)] pt-2.5 sm:grid-cols-3">
+                <div className="flex flex-col gap-1">
+                  <p className="flex items-center gap-1.5 text-xs font-medium text-[var(--ink-primary)]">
+                    {soundEnabled ? (
+                      <Volume2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
+                    ) : (
+                      <VolumeX className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]" />
+                    )}
+                    Sound
                   </p>
-                )}
+                  <Button
+                    variant={soundEnabled ? 'primary' : 'secondary'}
+                    size="sm"
+                    onClick={handleToggleSound}
+                    aria-pressed={soundEnabled}
+                  >
+                    {soundEnabled ? 'On' : 'Off'}
+                  </Button>
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <p className="text-xs font-medium text-[var(--ink-primary)]">Haptics</p>
+                  <Button
+                    variant={hapticsEnabled ? 'primary' : 'secondary'}
+                    size="sm"
+                    onClick={handleToggleHaptics}
+                    aria-pressed={hapticsEnabled}
+                  >
+                    {hapticsEnabled ? 'On' : 'Off'}
+                  </Button>
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <p className="text-xs font-medium text-[var(--ink-primary)]">HUD Intensity</p>
+                  <SegmentedTabs
+                    ariaLabel="HUD Intensity"
+                    active={data.preferences.hudIntensity ?? 'standard'}
+                    onChange={(intensity) => void updatePreferences({ hudIntensity: intensity })}
+                    items={[
+                      { id: 'minimal', label: 'Min' },
+                      { id: 'standard', label: 'Std' },
+                      { id: 'max', label: 'Max' },
+                    ]}
+                  />
+                  {hudIntensity.cappedReason && (
+                    <p className="text-[11px] text-[var(--ink-secondary)]">
+                      Capped to {hudIntensity.level[0]?.toUpperCase()}{hudIntensity.level.slice(1)}: {hudIntensity.cappedReason}
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
 

@@ -19,6 +19,7 @@ export interface TelemetryChipProps {
   testId?: string;
   ariaLabel?: string;
   className?: string;
+  compact?: boolean;
 }
 
 export const TelemetryChip: React.FC<TelemetryChipProps> = ({
@@ -32,6 +33,7 @@ export const TelemetryChip: React.FC<TelemetryChipProps> = ({
   testId,
   ariaLabel,
   className = '',
+  compact = false,
 }) => {
   const [highlighted, setHighlighted] = useState(false);
   const previousValue = useRef(value);
@@ -55,20 +57,29 @@ export const TelemetryChip: React.FC<TelemetryChipProps> = ({
   const content = (
     <>
       {icon && <span aria-hidden="true" className="shrink-0" style={{ color: tones[tone] }}>{icon}</span>}
-      <span className="min-w-0 leading-none">
-        <span className="block truncate font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
-          {label}
+      {compact ? (
+        <span className="flex min-w-0 items-baseline gap-1 whitespace-nowrap leading-none">
+          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">{label}</span>
+          <span className="font-mono text-[11px] font-semibold tabular-nums text-[var(--ink-primary)]">{value}</span>
         </span>
-        <span className="mt-0.5 block truncate font-mono text-xs font-semibold tabular-nums text-[var(--ink-primary)]">
-          {value}
+      ) : (
+        <span className="min-w-0 leading-none">
+          <span className="block truncate font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+            {label}
+          </span>
+          <span className="mt-0.5 block truncate font-mono text-xs font-semibold tabular-nums text-[var(--ink-primary)]">
+            {value}
+          </span>
         </span>
-      </span>
+      )}
     </>
   );
   const sharedProps = {
     'data-testid': testId,
     'aria-label': ariaLabel,
-    className: `inline-flex min-w-0 items-center gap-1.5 border bg-[var(--surface-scrim)] px-2 py-1 text-left transition-[border-color,box-shadow] duration-200 ${
+    className: `inline-flex min-w-0 items-center gap-1.5 border bg-[var(--surface-scrim)] text-left transition-[border-color,box-shadow] duration-200 ${
+      compact ? 'h-[24px] min-h-0 max-sm:h-[36px] px-1.5' : 'px-2 py-1'
+    } ${
       highlighted ? 'border-[var(--accent-primary)] shadow-[0_0_0_1px_var(--accent-primary)]' : 'border-[var(--border-subtle)]'
     } ${className}`,
   };

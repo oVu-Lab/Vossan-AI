@@ -586,19 +586,19 @@ export const AppShell: React.FC = () => {
       {/* HUD Status Strip */}
       <header
         aria-label="HUD status strip"
-        className="relative z-20 flex min-h-[44px] shrink-0 items-center justify-between gap-1 border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)] pl-safe pr-safe pt-safe sm:min-h-[40px]"
+        className="relative z-20 flex min-h-[44px] shrink-0 items-center justify-between gap-1 border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)] pl-safe pr-safe pt-safe sm:h-[34px] sm:min-h-0"
       >
-        <div className="flex min-w-0 items-center gap-1.5 pl-2 sm:pl-3">
+        <div className="flex min-w-0 shrink-0 items-center gap-1.5 pl-2 sm:pl-3">
           <Link to="/" className="group flex shrink-0 items-center gap-1.5" aria-label={`${APP_CONFIG.name} home`}>
             <MeridianMark className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:scale-105" />
             <span className="hidden font-display text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--ink-primary)] sm:inline">
               {APP_CONFIG.name}
             </span>
           </Link>
-          <span className="hidden h-4 w-px bg-[var(--border-strong)] opacity-40 md:block" aria-hidden="true" />
+          <span className="hidden h-3 w-px bg-[var(--border-strong)] opacity-40 sm:block" aria-hidden="true" />
           <span
             key={location.pathname}
-            className={`hidden min-w-0 truncate font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] md:block ${
+            className={`hidden min-w-0 truncate font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] sm:block ${
               hudIntensity.effects.glitchRoute ? 'hud-route-glitch' : ''
             }`}
             aria-label="Active module"
@@ -607,7 +607,8 @@ export const AppShell: React.FC = () => {
             {routeCode} / {routeLabel}
           </span>
           <TelemetryChip
-            className="md:hidden !min-h-[36px] !px-1.5"
+            compact
+            className="sm:hidden"
             label="Streak"
             value={streak}
             tone="amber"
@@ -617,7 +618,8 @@ export const AppShell: React.FC = () => {
           <TelemetryChip
             to="/achievements"
             testId={isCompact ? 'sidebar-xp-card' : undefined}
-            className="md:hidden !min-h-[44px] !px-1.5"
+            compact
+            className="sm:hidden"
             label="XP + LV"
             value={`LV ${String(levelInfo.level).padStart(2, '0')} · ${xpSummary.displayedXp} XP`}
             ariaLabel={`Operator rank clearance: ${levelInfo.title}, level ${levelInfo.level}, ${xpSummary.displayedXp} XP`}
@@ -625,68 +627,62 @@ export const AppShell: React.FC = () => {
           />
         </div>
 
-        <div className="hidden min-w-0 flex-1 items-center justify-center gap-1.5 overflow-hidden px-1 md:flex">
-          <TelemetryChip className="!min-h-[32px]" label="Local Time" value={localTime} tone="accent" animateChange={hudIntensity.level !== 'minimal'} />
-          <TelemetryChip className="!min-h-[32px]" label="Streak" value={streak} tone="amber" animateChange={hudIntensity.level !== 'minimal'} />
+        <div className="hidden min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden px-1 sm:flex">
           <TelemetryChip
             to="/achievements"
             testId={isCompact ? undefined : 'sidebar-xp-card'}
-            className="!min-h-[32px]"
+            compact
             label="XP + LV"
             value={`LV ${String(levelInfo.level).padStart(2, '0')} · ${xpSummary.displayedXp} XP`}
             ariaLabel={`Operator rank clearance: ${levelInfo.title}, level ${levelInfo.level}, ${xpSummary.displayedXp} XP`}
             animateChange={hudIntensity.level !== 'minimal'}
           />
-          <TelemetryChip
-            label="Sync State"
-            value={syncState}
-            tone={syncState === 'Offline' ? 'amber' : 'emerald'}
-            animateChange={hudIntensity.level !== 'minimal'}
-          />
-          <TelemetryChip
-            label="AI Link"
-            value={aiLink.configured ? `Ready · ${aiLink.provider}` : 'No key'}
-            tone={aiLink.configured ? 'emerald' : 'neutral'}
-            animateChange={hudIntensity.level !== 'minimal'}
-          />
+          <div className="hidden md:block">
+            <TelemetryChip compact label="Streak" value={streak} tone="amber" ariaLabel={`Current streak ${streak}`} animateChange={hudIntensity.level !== 'minimal'} />
+          </div>
+          <div className="hidden xl:block">
+            <TelemetryChip compact label="Local Time" value={localTime} tone="accent" animateChange={hudIntensity.level !== 'minimal'} />
+          </div>
+          <div className="hidden xl:block">
+            <TelemetryChip
+              compact
+              label="Sync"
+              value={syncState}
+              tone={syncState === 'Offline' ? 'amber' : 'emerald'}
+              animateChange={hudIntensity.level !== 'minimal'}
+            />
+          </div>
+          <div className="hidden 2xl:block">
+            <TelemetryChip
+              compact
+              label="AI"
+              value={aiLink.configured ? 'Ready' : 'No key'}
+              tone={aiLink.configured ? 'emerald' : 'neutral'}
+              animateChange={hudIntensity.level !== 'minimal'}
+            />
+          </div>
         </div>
 
         <div className="flex shrink-0 items-center gap-1 pr-1.5 sm:gap-1.5 sm:pr-3">
-          <div className="relative hidden lg:block" ref={intensityPopoverRef}>
-            <button
-              type="button"
-              onClick={() => setIntensityPopoverOpen((open) => !open)}
-              aria-expanded={intensityPopoverOpen}
-              aria-haspopup="dialog"
-              className="inline-flex min-h-[36px] items-center border border-[var(--border-subtle)] bg-[var(--surface-scrim)] px-2 font-mono text-[11px] uppercase tracking-wide text-[var(--ink-secondary)]"
-            >
-              HUD: {hudIntensity.requestedLevel}
-            </button>
-            {intensityPopoverOpen && (
-              <div role="dialog" aria-label="HUD intensity controls" className="absolute right-0 top-full z-50 mt-2 w-64 border border-[var(--border-glow)] bg-[var(--surface-elevated)] p-3 shadow-[var(--shadow-elevated)]">
-                {intensitySelector}
-              </div>
-            )}
-          </div>
           <ContextualUtilityHeaderTrigger
             reducedMotion={reducedMotion}
             showOnDesktop={isLegacyNav}
             effectsPanelBoot={hudIntensity.effects.panelBoot}
           />
           {(isInstallableNative || isInstallableIOS) && (
-            <div className="hidden shrink-0 items-center gap-1.5 xl:flex">
-              {isInstallableNative && <Button variant="secondary" size="sm" onClick={() => void promptInstall()}><Download className="h-3 w-3" />Install</Button>}
-              {isInstallableIOS && <Button variant="secondary" size="sm" onClick={openGuide}><Download className="h-3 w-3" />iOS</Button>}
+            <div className="hidden shrink-0 items-center gap-1 2xl:flex">
+              {isInstallableNative && <Button variant="secondary" size="sm" className="!min-h-[26px] !py-0 !px-2 !text-[10px]" onClick={() => void promptInstall()}><Download className="h-3 w-3" />Install</Button>}
+              {isInstallableIOS && <Button variant="secondary" size="sm" className="!min-h-[26px] !py-0 !px-2 !text-[10px]" onClick={openGuide}><Download className="h-3 w-3" />iOS</Button>}
             </div>
           )}
           <button
             type="button"
             onClick={() => setCommandPaletteOpen(true)}
             aria-label="Search or command… ⌘K"
-            className="hidden min-h-[32px] items-center gap-2 border border-[var(--border-subtle)] bg-[var(--surface-scrim)] px-2.5 text-xs text-[var(--ink-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--ink-primary)] sm:inline-flex"
+            className="hidden h-[26px] min-h-0 items-center gap-1.5 border border-[var(--border-subtle)] bg-[var(--surface-scrim)] px-1.5 text-[10px] text-[var(--ink-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--ink-primary)] sm:inline-flex"
           >
             <Command className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="hidden lg:inline">Search or command…</span>
+            <span className="hidden xl:inline">Search…</span>
             <kbd className="font-mono text-[11px]">⌘K</kbd>
           </button>
           <button
@@ -698,18 +694,46 @@ export const AppShell: React.FC = () => {
             <Command className="h-4 w-4" aria-hidden="true" />
           </button>
           <div className="hidden items-center gap-1 lg:flex">
-            <button type="button" onClick={toggleSound} aria-pressed={soundEnabled} aria-label={soundEnabled ? 'Mute interface sound effects' : 'Enable interface sound effects'} className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--accent-primary)]">
+            <button type="button" onClick={toggleSound} aria-pressed={soundEnabled} aria-label={soundEnabled ? 'Mute interface sound effects' : 'Enable interface sound effects'} className="inline-flex h-[26px] min-h-0 w-[26px] items-center justify-center border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--accent-primary)]">
               {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
             </button>
-            <button type="button" onClick={toggleTheme} aria-label={currentTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--accent-primary)]">
+            <button type="button" onClick={toggleTheme} aria-label={currentTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} className="inline-flex h-[26px] min-h-0 w-[26px] items-center justify-center border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--accent-primary)]">
               {currentTheme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
             </button>
-            <Link to="/coach" className="inline-flex min-h-[32px] items-center gap-1 border border-[var(--accent-primary)]/40 bg-[var(--accent-soft)] px-2 text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+            <Link to="/coach" className="inline-flex h-[26px] min-h-0 items-center gap-1 border border-[var(--accent-primary)]/40 bg-[var(--accent-soft)] px-1.5 text-[10px] font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
               <MessageSquare className="h-3 w-3" />Ask Coach
             </Link>
-            <button type="button" data-testid={isMobileControls ? undefined : 'navigation-mode-toggle'} onClick={() => { playInterfaceSound('toggle'); void updatePreferences({ navigationMode: isLegacyNav ? 'hud' : 'legacy' }); }} aria-pressed={isLegacyNav} aria-label={isLegacyNav ? 'Switch to HUD navigation' : 'Switch to legacy navigation'} className="inline-flex min-h-[32px] items-center gap-1 border border-[var(--border-subtle)] px-2 font-mono text-[11px] uppercase tracking-wide text-[var(--ink-secondary)]">
-              <PanelLeft className="h-3 w-3" aria-hidden="true" /><span>{isLegacyNav ? 'Legacy Nav' : 'HUD Nav'}</span>
+            <button type="button" data-testid={isMobileControls ? undefined : 'navigation-mode-toggle'} onClick={() => { playInterfaceSound('toggle'); void updatePreferences({ navigationMode: isLegacyNav ? 'hud' : 'legacy' }); }} aria-pressed={isLegacyNav} aria-label={isLegacyNav ? 'Switch to HUD navigation' : 'Switch to legacy navigation'} className="inline-flex h-[26px] min-h-0 items-center gap-1 border border-[var(--border-subtle)] px-1.5 font-mono text-[10px] uppercase tracking-wide text-[var(--ink-secondary)]">
+              <PanelLeft className="h-3 w-3" aria-hidden="true" /><span className="hidden 2xl:inline">{isLegacyNav ? 'Legacy' : 'HUD'}</span>
             </button>
+          </div>
+          <div className="relative hidden lg:block" ref={intensityPopoverRef}>
+            <button
+              type="button"
+              onClick={() => setIntensityPopoverOpen((open) => !open)}
+              aria-expanded={intensityPopoverOpen}
+              aria-haspopup="dialog"
+              aria-label="System menu: sound, theme, HUD intensity, navigation mode"
+              className="inline-flex h-[26px] min-h-0 items-center justify-center border border-[var(--border-subtle)] bg-[var(--surface-scrim)] px-1.5 text-[var(--ink-secondary)] hover:border-[var(--accent-primary)]"
+            >
+              <Settings className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+            {intensityPopoverOpen && (
+              <div role="dialog" aria-label="System menu" className="absolute right-0 top-full z-50 mt-2 w-64 border border-[var(--border-glow)] bg-[var(--surface-elevated)] p-3 shadow-[var(--shadow-elevated)]">
+                <div className="mb-2 flex gap-1 border-b border-[var(--border-subtle)] pb-2 lg:hidden">
+                  <button type="button" onClick={toggleSound} aria-pressed={soundEnabled} aria-label={soundEnabled ? 'Mute interface sound effects' : 'Enable interface sound effects'} className="inline-flex min-h-[36px] flex-1 items-center justify-center border border-[var(--border-subtle)] text-[var(--ink-secondary)]">
+                    {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+                  </button>
+                  <button type="button" onClick={toggleTheme} aria-label={currentTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} className="inline-flex min-h-[36px] flex-1 items-center justify-center border border-[var(--border-subtle)] text-[var(--ink-secondary)]">
+                    {currentTheme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+                  </button>
+                </div>
+                {intensitySelector}
+                <button type="button" data-testid="navigation-mode-toggle-menu" onClick={() => { playInterfaceSound('toggle'); void updatePreferences({ navigationMode: isLegacyNav ? 'hud' : 'legacy' }); setIntensityPopoverOpen(false); }} className="mt-2 flex min-h-[36px] w-full items-center gap-2 border border-[var(--border-subtle)] px-2 font-mono text-[10px] uppercase tracking-wide text-[var(--ink-secondary)]">
+                  <PanelLeft className="h-3 w-3" aria-hidden="true" />{isLegacyNav ? 'HUD nav' : 'Legacy nav'}
+                </button>
+              </div>
+            )}
           </div>
           <button
             type="button"
@@ -800,7 +824,7 @@ export const AppShell: React.FC = () => {
                   className={
                     location.pathname === '/'
                       ? 'flex min-h-full shrink-0 flex-col px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-5 lg:px-7 lg:pt-5'
-                      : 'flex min-h-full shrink-0 flex-col px-3.5 py-2 sm:px-5 sm:py-2.5 lg:px-6 lg:py-2.5'
+                      : 'flex h-full min-h-0 flex-1 shrink flex-col overflow-hidden px-3.5 py-2 sm:px-5 sm:py-2.5 lg:px-6 lg:py-2.5'
                   }
                 >
                   <motion.div
@@ -812,7 +836,7 @@ export const AppShell: React.FC = () => {
                   >
                     <Outlet />
                   </motion.div>
-                  <LegalFooter className={location.pathname === '/' ? 'mt-8 shrink-0' : 'mt-2.5 shrink-0'} />
+                  <LegalFooter compact={location.pathname !== '/'} className={location.pathname === '/' ? 'mt-8 shrink-0' : 'mt-1 shrink-0'} />
                 </main>
               </HudViewport>
             </div>
@@ -830,7 +854,7 @@ export const AppShell: React.FC = () => {
                   className={
                     location.pathname === '/'
                       ? 'flex min-h-full shrink-0 flex-col px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-5 lg:px-7 lg:pt-5'
-                      : 'flex min-h-full shrink-0 flex-col px-3.5 py-2 sm:px-5 sm:py-2.5 lg:px-6 lg:py-2.5'
+                      : 'flex h-full min-h-0 flex-1 shrink flex-col overflow-hidden px-3.5 py-2 sm:px-5 sm:py-2.5 lg:px-6 lg:py-2.5'
                   }
                 >
                   <motion.div
@@ -842,7 +866,7 @@ export const AppShell: React.FC = () => {
                   >
                     <Outlet />
                   </motion.div>
-                  <LegalFooter className={location.pathname === '/' ? 'mt-8 shrink-0' : 'mt-2.5 shrink-0'} />
+                  <LegalFooter compact={location.pathname !== '/'} className={location.pathname === '/' ? 'mt-8 shrink-0' : 'mt-1 shrink-0'} />
                 </main>
               </HudViewport>
             </div>

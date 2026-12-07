@@ -36,8 +36,8 @@ export const Button: React.FC<ButtonProps> = ({
       'chamfer-sm bg-[var(--state-danger)] text-white font-semibold border border-[var(--state-danger)] hover:opacity-90',
   };
   const sizes: Record<NonNullable<ButtonProps['size']>, string> = {
-    sm: 'text-xs px-3 py-1 min-h-[44px] sm:min-h-[36px]',
-    md: 'text-[13px] px-4 py-1.5 min-h-[44px] sm:min-h-[36px]',
+    sm: 'text-xs px-3 py-1 min-h-[44px] sm:min-h-[28px]',
+    md: 'text-[13px] px-4 py-1.5 min-h-[44px] sm:min-h-[32px]',
     lg: 'text-sm px-5 py-2 min-h-[44px] sm:min-h-[40px]',
   };
 
@@ -431,7 +431,7 @@ export function SegmentedTabs<T extends string>({
               if (!isSelected) playInterfaceSound('toggle');
               onChange(item.id);
             }}
-            className={`relative px-3 py-1 text-xs font-medium chamfer-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px] sm:min-h-[36px] ${
+            className={`relative px-3 py-1 text-xs font-medium chamfer-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px] sm:min-h-[28px] ${
               isSelected
                 ? 'text-[var(--ink-primary)] font-semibold'
                 : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'

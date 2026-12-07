@@ -757,7 +757,7 @@ export const AICoachPage: React.FC = () => {
     : 0;
 
   return (
-    <div className="flex min-h-0 flex-col gap-2 lg:h-[calc(100dvh-var(--hud-dock-h,78px)-148px)] lg:min-h-[420px]">
+    <div className="flex h-full min-h-0 flex-col gap-2">
       <PageHeader
         title="AI Personal Coach"
         actions={

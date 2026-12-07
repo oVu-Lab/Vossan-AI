@@ -440,17 +440,17 @@ export const HudCommandDock: React.FC<{
           <h3 id={`dock-module-${group.label.replace(/[^a-z0-9]+/gi, '-')}`} className="mb-2 border-b border-[var(--border-subtle)] pb-1 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
             {group.label}
           </h3>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid gap-2 min-[560px]:grid-cols-2">
             {group.items.map((item) => {
               const Icon = item.icon;
               const pinned = effectivePins.includes(item.to);
               return (
-                <div key={item.to} className="flex min-w-0 items-center gap-2 border border-[var(--border-subtle)] bg-[var(--surface-scrim)] p-2">
-                  <NavLink to={item.to} onClick={() => setModulesOpen(false)} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 text-left">
+                <div key={item.to} className="flex min-w-0 items-stretch border border-[var(--border-subtle)] bg-[var(--surface-scrim)]">
+                  <NavLink to={item.to} onClick={() => setModulesOpen(false)} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 p-2 text-left">
                     <Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--accent-strong)] dark:text-[var(--accent-primary)]" />
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium text-[var(--ink-primary)]">{item.label}</span>
-                      <span className="block truncate text-xs text-[var(--ink-secondary)]">{item.description ?? group.label}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium leading-tight text-[var(--ink-primary)]">{item.label}</span>
+                      <span className="block text-xs leading-tight text-[var(--ink-secondary)]">{item.description ?? group.label}</span>
                     </span>
                   </NavLink>
                   <button
@@ -458,7 +458,7 @@ export const HudCommandDock: React.FC<{
                     onClick={() => togglePin(item.to)}
                     aria-pressed={pinned}
                     aria-label={`${pinned ? 'Unpin' : 'Pin'} ${item.label} ${pinned ? 'from' : 'to'} desktop dock`}
-                    className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center border border-[var(--border-subtle)] text-[var(--accent-strong)] hover:border-[var(--accent-primary)] dark:text-[var(--accent-primary)]"
+                    className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center border-l border-[var(--border-subtle)] text-[var(--accent-strong)] hover:border-[var(--accent-primary)] dark:text-[var(--accent-primary)]"
                   >
                     {pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
                   </button>
@@ -533,17 +533,17 @@ export const HudCommandDock: React.FC<{
         <div aria-hidden="true" className="hud-console-frame hud-octagon-md" />
         <div aria-hidden="true" className="hud-console-fill hud-octagon-md" />
 
-        <div className="relative z-[1] hidden items-center justify-center gap-2 px-3 py-2 lg:flex">
+        <div className="relative z-[1] hidden items-center justify-center gap-2 px-3 py-1 lg:flex">
           {operatorSlot && (
             <div className="shrink-0 pr-2 border-r border-[var(--border-subtle)]">
               {operatorSlot}
             </div>
           )}
           <div role="group" aria-label="Primary dock modules" className="flex items-center gap-1">
-            {desktopItems.map((item) => renderIconButton(item, 'h-8 w-8', true, 'desktop'))}
+            {desktopItems.map((item) => renderIconButton(item, 'h-7 w-7', true, 'desktop'))}
           </div>
-          {renderInfoDisplay('hud-nav-info-display', 'h-[52px] w-[180px] shrink-0 px-2 py-1')}
-          {renderDockAction('Modules', 'Browse all modules and customize pinned routes', Boxes, moduleActive, () => setModulesOpen(true), 'h-8 px-2', 'desktop')}
+          {renderInfoDisplay('hud-nav-info-display', 'h-[44px] w-[180px] shrink-0 px-2 py-1')}
+          {renderDockAction('Modules', 'Browse all modules and customize pinned routes', Boxes, moduleActive, () => setModulesOpen(true), 'h-7 px-2', 'desktop')}
         </div>
 
         <div className="relative z-[1] hidden flex-col items-center gap-1 px-3 py-1.5 min-[769px]:flex lg:hidden">
@@ -565,7 +565,12 @@ export const HudCommandDock: React.FC<{
         </div>
       </div>
 
-      <Sheet open={modulesOpen} onClose={() => setModulesOpen(false)} title="Modules" fullScreen={mobileViewport}>
+      <Sheet
+        open={modulesOpen}
+        onClose={() => setModulesOpen(false)}
+        title="Modules"
+        maxWidthClass={mobileViewport ? undefined : 'w-[min(92vw,640px)]'}
+      >
         {renderModuleGroups()}
       </Sheet>
 
