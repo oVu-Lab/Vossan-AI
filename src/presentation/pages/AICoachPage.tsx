@@ -803,10 +803,10 @@ export const AICoachPage: React.FC = () => {
                 return (
                   <li
                     key={conv.id}
-                    className={`group chamfer-xs px-2 py-1 transition-colors border ${
+                    className={`group relative chamfer-xs pl-2.5 pr-2 py-1.5 transition-colors border ${
                       isActive
-                        ? 'bg-[var(--accent-soft)] border-[var(--accent-primary)]/45'
-                        : 'border-transparent hover:bg-[var(--surface-subtle)]'
+                        ? 'bg-[var(--surface-subtle)] border-[var(--accent-hover)]/45 border-l-2 border-l-[var(--accent-hover)] shadow-[inset_2px_0_10px_-3px_rgba(44,232,255,0.45)]'
+                        : 'bg-[var(--surface-elevated)]/70 border-[var(--border-subtle)]/60 hover:bg-[var(--surface-subtle)] hover:border-[var(--border-strong)]'
                     }`}
                   >
                     {renamingId === conv.id ? (
@@ -996,20 +996,35 @@ export const AICoachPage: React.FC = () => {
                     key={msg.id}
                     className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
                   >
-                    <span className="font-mono text-[11px] tracking-[0.11em] uppercase text-[var(--ink-muted)] mb-0.5">
-                      {msg.role === 'user' ? data.profile.displayName : 'VOSSAN://COACH'}
+                    <span className="font-mono text-[10.5px] tracking-[0.12em] uppercase text-[var(--ink-muted)] mb-1 inline-flex items-center gap-1.5">
+                      {msg.role === 'user' ? (
+                        <>
+                          <span className="text-[var(--accent-strong)]">OPERATOR // TX</span>
+                          <span>· {data.profile.displayName}</span>
+                        </>
+                      ) : (
+                        <>
+                          <span aria-hidden="true" className="h-[5px] w-[5px] bg-[var(--accent-hover)] shadow-[0_0_6px_var(--accent-hover)]" />
+                          <span className="text-[var(--ink-secondary)]">VOSSAN://COACH · DIRECT</span>
+                        </>
+                      )}
                     </span>
                     <div
-                      className={`max-w-[90%] chamfer-sm px-3 py-2 ${
+                      className={`relative max-w-[90%] chamfer-sm overflow-hidden ${
                         msg.role === 'user'
-                          ? 'bg-[var(--accent-primary)] text-[var(--accent-ink)]'
-                          : 'bg-[var(--surface-canvas)] border border-[var(--border-subtle)] border-l-2 border-l-[var(--accent-primary)] text-[var(--ink-primary)]'
+                          ? 'bg-[var(--surface-panel)] border border-[var(--border-strong)] border-r-[3px] border-r-[var(--accent-hover)] px-3.5 py-2.5 text-[var(--ink-primary)] shadow-[0_8px_22px_rgba(0,0,0,0.65)]'
+                          : 'bg-[var(--surface-elevated)] border border-[var(--border-subtle)] px-4 py-3 text-[var(--ink-primary)] shadow-[0_12px_28px_rgba(0,0,0,0.72)]'
                       }`}
                     >
+                      {msg.role === 'assistant' && (
+                        <span aria-hidden="true" className="ai-spectral-rail pointer-events-none absolute top-0 inset-x-0 h-[2px]" />
+                      )}
                       {msg.role === 'user' ? (
-                        <p className="text-xs sm:text-[13px] whitespace-pre-wrap font-medium leading-snug">{msg.content}</p>
+                        <p className="text-xs sm:text-[13px] whitespace-pre-wrap font-medium leading-relaxed">{msg.content}</p>
                       ) : (
-                        <MarkdownView content={msg.content} />
+                        <div className="pt-0.5 leading-relaxed">
+                          <MarkdownView content={msg.content} />
+                        </div>
                       )}
                     </div>
 
@@ -1066,9 +1081,14 @@ export const AICoachPage: React.FC = () => {
                             type="button"
                             disabled={isResponding}
                             onClick={() => runCoachTurn(fp)}
-                            className="text-[11px] px-2.5 py-1 chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)] hud-interactive hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
+                            className="group relative inline-flex items-center gap-1.5 text-[11px] pl-3 pr-2.5 py-1.5 mecha-keycap text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
                           >
-                            {fp}
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute left-[2px] top-[3px] bottom-[3px] w-[2px] bg-[var(--accent-primary)] group-hover:bg-[var(--accent-hover)] transition-colors"
+                            />
+                            <ChevronRight aria-hidden="true" className="w-3 h-3 text-[var(--accent-strong)] shrink-0" />
+                            <span>{fp}</span>
                           </button>
                         ))}
                       </div>
@@ -1089,7 +1109,7 @@ export const AICoachPage: React.FC = () => {
                       VOSSAN://COACH · STREAMING
                       <CoachWaveform level={hudIntensity.level} paused={hudIntensity.paused} />
                     </span>
-                    <div className="max-w-[90%] chamfer-sm px-3 py-2 bg-[var(--surface-canvas)] border border-[var(--accent-primary)]/50 border-l-2 border-l-[var(--accent-primary)] text-[var(--ink-primary)]">
+                    <div className="relative max-w-[90%] chamfer-sm overflow-hidden px-4 py-3 bg-[var(--surface-elevated)] border border-[var(--border-strong)] text-[var(--ink-primary)]"><span aria-hidden="true" className="ai-spectral-rail pointer-events-none absolute top-0 inset-x-0 h-[2px]" />
                       <MarkdownView content={streamingText} streaming={!reducedMotion} />
                       <span aria-hidden="true" className="coach-streaming-caret">▍</span>
                     </div>
