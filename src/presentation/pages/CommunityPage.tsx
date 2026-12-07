@@ -349,7 +349,7 @@ export const CommunityPage: React.FC = () => {
 
   if (!experience.showPremiumFeatures) {
     return (
-      <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
+      <div className="flex flex-col gap-3">
         <PageHeader title="Community" />
         <ChamferPanel chamfer="lg" accentTop className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p className="text-xs sm:text-sm text-[var(--ink-secondary)]">
@@ -365,7 +365,7 @@ export const CommunityPage: React.FC = () => {
   }
 
   return (
-    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0" data-testid="community-page">
+    <div className="flex flex-col gap-3" data-testid="community-page">
       <PageHeader
         title="Community"
         actions={
@@ -438,7 +438,7 @@ export const CommunityPage: React.FC = () => {
                 <div
                   className={`grid ${
                     feed.posts.length === 1 ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-2'
-                  } gap-2.5 items-stretch lg:min-h-0 lg:flex-1 lg:overflow-y-auto`}
+                  } gap-2.5 items-stretch`}
                 >
                   {feed.posts.map((post) => (
                     <ChamferPanel key={post.id} chamfer="md" className="p-3 flex flex-col justify-between gap-2">
