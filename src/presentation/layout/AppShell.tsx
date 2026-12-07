@@ -547,6 +547,7 @@ export const AppShell: React.FC = () => {
   };
 
   const isBreathingRoute = location.pathname.startsWith('/breathing');
+  const isViewportLockedRoute = location.pathname === '/coach';
   const isInstallableNative = !isInstalled && offer.kind === 'native_prompt';
   const isInstallableIOS = !isInstalled && isIOS;
   const intensitySelector = (
@@ -593,7 +594,7 @@ export const AppShell: React.FC = () => {
           aria-hidden="true"
           className="pointer-events-none absolute top-0 inset-x-0 h-[1px] opacity-40"
           style={{
-            background: 'linear-gradient(90deg, transparent 0%, rgba(140, 197, 255, 0.56) 22%, rgba(46, 139, 255, 0.72) 50%, rgba(140, 197, 255, 0.56) 78%, transparent 100%)',
+            background: 'linear-gradient(90deg, transparent 0%, rgba(37, 117, 255, 0.52) 20%, rgba(44, 232, 255, 0.85) 50%, rgba(37, 117, 255, 0.52) 80%, transparent 100%)',
           }}
         />
         {!reducedMotion && hudIntensity.level !== 'minimal' && (
@@ -844,9 +845,11 @@ export const AppShell: React.FC = () => {
               <HudViewport sectionLabel={routeLabel} reducedMotion={reducedMotion}>
                 <main
                   className={
-                    location.pathname === '/'
-                      ? 'flex min-h-full shrink-0 flex-col px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-5 lg:px-7 lg:pt-5'
-                      : 'flex min-h-full shrink-0 flex-col px-3.5 py-1.5 sm:px-5 sm:py-2 lg:h-full lg:min-h-0 lg:flex-1 lg:px-5 lg:py-2'
+                    isViewportLockedRoute
+                      ? 'flex min-h-full shrink-0 flex-col px-3.5 py-1.5 sm:px-5 sm:py-2 lg:h-full lg:min-h-0 lg:flex-1 lg:px-5 lg:py-2'
+                      : location.pathname === '/'
+                        ? 'flex min-h-full shrink-0 flex-col px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-5 lg:px-7 lg:pt-5'
+                        : 'flex min-h-full shrink-0 flex-col px-3.5 pb-5 pt-3 sm:px-5 sm:pb-6 sm:pt-3.5 lg:px-6 lg:pt-4'
                   }
                 >
                   <motion.div
@@ -855,16 +858,16 @@ export const AppShell: React.FC = () => {
                     initial={reducedMotion ? undefined : 'initial'}
                     animate={reducedMotion ? undefined : 'animate'}
                     className={
-                      location.pathname === '/'
-                        ? 'flex-1 min-h-0 flex flex-col'
-                        : 'flex-1 min-h-0 flex flex-col lg:overflow-y-auto lg:overscroll-contain lg:pb-1.5'
+                      isViewportLockedRoute
+                        ? 'flex-1 min-h-0 flex flex-col lg:overflow-y-auto lg:overscroll-contain lg:pb-1.5'
+                        : 'flex-1 min-h-0 flex flex-col'
                     }
                   >
                     <Outlet />
                   </motion.div>
                   <LegalFooter
                     compact={location.pathname !== '/'}
-                    className={location.pathname === '/' ? 'mt-8 shrink-0 relative z-10' : 'mt-1.5 shrink-0 relative z-10'}
+                    className={isViewportLockedRoute ? 'mt-1.5 shrink-0 relative z-10' : 'mt-auto pt-4 shrink-0 relative z-10'}
                   />
                 </main>
               </HudViewport>
@@ -881,9 +884,11 @@ export const AppShell: React.FC = () => {
               <HudViewport sectionLabel={routeLabel} reducedMotion={reducedMotion}>
                 <main
                   className={
-                    location.pathname === '/'
-                      ? 'flex min-h-full shrink-0 flex-col px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-5 lg:px-7 lg:pt-5'
-                      : 'flex min-h-full shrink-0 flex-col px-3.5 py-1.5 sm:px-5 sm:py-2 lg:h-full lg:min-h-0 lg:flex-1 lg:px-5 lg:py-2'
+                    isViewportLockedRoute
+                      ? 'flex min-h-full shrink-0 flex-col px-3.5 py-1.5 sm:px-5 sm:py-2 lg:h-full lg:min-h-0 lg:flex-1 lg:px-5 lg:py-2'
+                      : location.pathname === '/'
+                        ? 'flex min-h-full shrink-0 flex-col px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-5 lg:px-7 lg:pt-5'
+                        : 'flex min-h-full shrink-0 flex-col px-3.5 pb-5 pt-3 sm:px-5 sm:pb-6 sm:pt-3.5 lg:px-6 lg:pt-4'
                   }
                 >
                   <motion.div
@@ -892,16 +897,16 @@ export const AppShell: React.FC = () => {
                     initial={reducedMotion ? undefined : 'initial'}
                     animate={reducedMotion ? undefined : 'animate'}
                     className={
-                      location.pathname === '/'
-                        ? 'flex-1 min-h-0 flex flex-col'
-                        : 'flex-1 min-h-0 flex flex-col lg:overflow-y-auto lg:overscroll-contain lg:pb-1.5'
+                      isViewportLockedRoute
+                        ? 'flex-1 min-h-0 flex flex-col lg:overflow-y-auto lg:overscroll-contain lg:pb-1.5'
+                        : 'flex-1 min-h-0 flex flex-col'
                     }
                   >
                     <Outlet />
                   </motion.div>
                   <LegalFooter
                     compact={location.pathname !== '/'}
-                    className={location.pathname === '/' ? 'mt-8 shrink-0 relative z-10' : 'mt-1.5 shrink-0 relative z-10'}
+                    className={isViewportLockedRoute ? 'mt-1.5 shrink-0 relative z-10' : 'mt-auto pt-4 shrink-0 relative z-10'}
                   />
                 </main>
               </HudViewport>
