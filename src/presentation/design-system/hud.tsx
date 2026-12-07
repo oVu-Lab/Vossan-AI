@@ -490,47 +490,84 @@ export const TelemetryMetric: React.FC<{
 }> = ({ label, value, detail, accentColor = 'var(--accent-primary)', icon, progress }) => {
   const clampedProgress =
     typeof progress === 'number' ? Math.max(0, Math.min(100, Math.round(progress))) : undefined;
+  const numericValue = typeof value === 'number' ? value : Number.parseFloat(String(value).replace(/[^0-9.-]/g, ''));
+  const hasActiveSignal = clampedProgress !== undefined ? clampedProgress > 0 : Number.isFinite(numericValue) && numericValue > 0;
+  const filledSegments =
+    clampedProgress !== undefined
+      ? calculateFilledSegments(clampedProgress, 8)
+      : hasActiveSignal
+        ? 4
+        : 0;
 
   return (
-    <div className="relative mecha-frame mecha-cut-sm px-3 py-2 flex flex-col justify-between gap-1 min-w-0 overflow-hidden">
+    <div className="relative mecha-frame mecha-cut-sm px-3 py-2 min-h-[54px] flex flex-col justify-between gap-1 min-w-0 overflow-hidden">
       <span
         aria-hidden="true"
         className="pointer-events-none absolute top-[1px] left-1 right-6 h-[1.5px]"
         style={{
-          background: `linear-gradient(90deg, ${accentColor} 0%, transparent 58%)`,
-          opacity: 0.72,
+          background: `linear-gradient(90deg, ${accentColor} 0%, transparent 62%)`,
+          opacity: 0.78,
         }}
       />
-      <div className="flex items-center justify-between gap-1.5">
-        <span className="text-[11px] font-medium text-[var(--ink-secondary)] truncate">
-          {label}
-        </span>
-        {icon && (
+      <div className="flex items-center justify-between gap-1.5 min-w-0">
+        <span className="inline-flex items-center gap-1.5 min-w-0">
           <span
-            className="w-5 h-5 chamfer-xs bg-[var(--surface-subtle)] inline-flex items-center justify-center shrink-0 [&>svg]:w-3.5 [&>svg]:h-3.5"
+            aria-hidden="true"
+            className="h-[5px] w-[5px] shrink-0"
+            style={{
+              backgroundColor: hasActiveSignal ? accentColor : 'var(--border-strong)',
+              boxShadow: hasActiveSignal ? `0 0 6px ${accentColor}` : undefined,
+            }}
+          />
+          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.11em] text-[var(--ink-secondary)] truncate">
+            {label}
+          </span>
+        </span>
+        {detail ? (
+          <span className="font-mono text-[10px] text-[var(--ink-muted)] truncate shrink-0 max-w-[46%]">
+            {detail}
+          </span>
+        ) : icon ? (
+          <span
+            className="w-4 h-4 inline-flex items-center justify-center shrink-0 [&>svg]:w-3.5 [&>svg]:h-3.5"
             style={{ color: accentColor }}
           >
             {icon}
           </span>
-        )}
+        ) : null}
       </div>
-      <div className="flex items-baseline justify-between gap-2 min-w-0">
-        <p className="font-display text-lg sm:text-xl font-bold tabular-nums text-[var(--ink-primary)] tracking-tight leading-none">
+      <div className="flex items-center justify-between gap-2 min-w-0">
+        <p className="font-hud text-lg sm:text-[20px] font-bold tabular-nums text-[var(--ink-primary)] tracking-tight leading-none truncate">
           {value}
         </p>
-        {detail && <p className="text-[11px] text-[var(--ink-muted)] truncate">{detail}</p>}
-      </div>
-      {clampedProgress !== undefined && (
-        <div
-          aria-hidden="true"
-          className="h-[2.5px] w-full bg-[var(--surface-subtle)] overflow-hidden mt-0.5"
-        >
-          <div
-            className="h-full transition-[width] duration-300"
-            style={{ width: `${clampedProgress}%`, backgroundColor: accentColor }}
-          />
+        <div className="flex items-center gap-1.5 shrink-0">
+          <div aria-hidden="true" className="flex items-center gap-[2px] h-[10px]">
+            {Array.from({ length: 8 }).map((_, idx) => {
+              const lit = idx < filledSegments;
+              return (
+                <span
+                  key={idx}
+                  className="w-[4px] h-full"
+                  style={{
+                    backgroundColor: lit ? accentColor : 'var(--surface-subtle)',
+                    border: lit ? `1px solid ${accentColor}` : '1px solid var(--border-subtle)',
+                    opacity: lit ? (idx === filledSegments - 1 ? 1 : 0.82) : 0.65,
+                    boxShadow: lit && idx === filledSegments - 1 ? `0 0 6px ${accentColor}` : undefined,
+                  }}
+                />
+              );
+            })}
+          </div>
+          {icon && detail && (
+            <span
+              className="w-4 h-4 inline-flex items-center justify-center shrink-0 [&>svg]:w-3.5 [&>svg]:h-3.5"
+              style={{ color: accentColor }}
+            >
+              {icon}
+            </span>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 };
@@ -1234,17 +1271,13 @@ export const HudEmptyState: React.FC<{
   description: string;
   action: React.ReactNode;
 }> = ({ code, title, description, action }) => (
-  <div className="mecha-empty-bay relative p-3.5">
-    <p className="mb-1 flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-      <Crosshair className="h-3.5 w-3.5 text-[var(--accent-strong)]" aria-hidden="true" />
-      <span>{code}</span>
-    </p>
-    <EmptyState
-      title={title}
-      description={description}
-      action={action}
-    />
-  </div>
+  <EmptyState
+    kicker={code}
+    icon={<Crosshair className="h-4 w-4" aria-hidden="true" />}
+    title={title}
+    description={description}
+    action={action}
+  />
 );
 
 export const HudAlert: React.FC<{
