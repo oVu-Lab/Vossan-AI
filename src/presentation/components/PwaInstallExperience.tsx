@@ -25,19 +25,19 @@ function IosInstallVisual({ browser }: { browser: PwaBrowserKind }) {
     <div
       data-testid="pwa-ios-visual-guide"
       aria-hidden="true"
-      className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-4"
+      className="mecha-frame mecha-cut-md mecha-frame-quiet p-4"
     >
-      <div className="mx-auto w-full max-w-[220px] overflow-hidden rounded-[1.6rem] border-2 border-[var(--border-strong)] bg-[var(--surface-elevated)] shadow-[var(--shadow-elevated)]">
+      <div className="mx-auto w-full max-w-[220px] overflow-hidden chamfer-sm border-2 border-[var(--border-strong)] bg-[var(--surface-elevated)] shadow-[var(--shadow-elevated)]">
         <div className="flex items-center justify-center border-b border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2">
           <span className="font-mono text-[9px] tracking-[0.14em] uppercase text-[var(--ink-muted)]">
             {needsSafari ? 'Safari' : 'vossan.ai'}
           </span>
         </div>
         <div className="space-y-2 p-3">
-          <div className="h-2 w-3/4 rounded-full bg-[var(--border-subtle)]" />
-          <div className="h-2 w-full rounded-full bg-[var(--border-subtle)]" />
-          <div className="h-2 w-2/3 rounded-full bg-[var(--border-subtle)]" />
-          <div className="mt-3 flex items-center gap-2 rounded-lg border border-[var(--accent-primary)] bg-[var(--accent-soft)] px-2.5 py-2">
+          <div className="h-2 w-3/4 bg-[var(--border-subtle)]" />
+          <div className="h-2 w-full bg-[var(--border-subtle)]" />
+          <div className="h-2 w-2/3 bg-[var(--border-subtle)]" />
+          <div className="mt-3 flex items-center gap-2 chamfer-xs border border-[var(--accent-primary)] bg-[var(--accent-soft)] px-2.5 py-2">
             <PlusSquare className="h-4 w-4 text-[var(--accent-primary)]" />
             <span className="text-[11px] font-semibold text-[var(--ink-primary)]">
               Add to Home Screen
@@ -82,7 +82,7 @@ export const PwaInstallGuideDialog: React.FC<{
         {isThirdPartyIosBrowser && (
           <div
             data-testid="pwa-ios-safari-note"
-            className="flex items-start gap-2 rounded-lg border border-[var(--state-warning)] bg-[var(--surface-subtle)] px-3 py-2.5 text-xs text-[var(--ink-secondary)]"
+            className="flex items-start gap-2 chamfer-xs border border-[var(--state-warning)] bg-[var(--surface-subtle)] px-3 py-2.5 text-xs text-[var(--ink-secondary)]"
           >
             <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-[var(--state-warning)]" />
             <p>
@@ -149,10 +149,10 @@ export const PwaInstallExperience: React.FC<PwaInstallExperienceProps> = ({
           role="region"
           aria-label="Install Vossan"
           aria-live="polite"
-          className="fixed top-[calc(4.5rem+env(safe-area-inset-top))] left-4 right-4 sm:right-auto sm:max-w-sm z-30 hud-surface chamfer-sm border border-[var(--accent-primary)] px-4 py-3 shadow-[var(--shadow-elevated)]"
+          className="fixed top-[calc(4.5rem+env(safe-area-inset-top))] left-4 right-4 sm:right-auto sm:max-w-sm z-30 mecha-frame mecha-cut-sm mecha-frame-hero px-4 py-3 shadow-[var(--shadow-elevated)]"
         >
           <div className="flex items-start gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)]">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center chamfer-xs bg-[var(--accent-soft)]">
               <Download className="h-4 w-4 text-[var(--accent-primary)]" />
             </div>
             <div className="min-w-0 flex-1">
@@ -188,10 +188,10 @@ export const PwaInstallExperience: React.FC<PwaInstallExperienceProps> = ({
           role="region"
           aria-label="Install Vossan on iOS"
           aria-live="polite"
-          className="fixed top-[calc(4.5rem+env(safe-area-inset-top))] left-4 right-4 sm:right-auto sm:max-w-sm z-30 hud-surface chamfer-sm border border-[var(--accent-primary)] px-4 py-3 shadow-[var(--shadow-elevated)]"
+          className="fixed top-[calc(4.5rem+env(safe-area-inset-top))] left-4 right-4 sm:right-auto sm:max-w-sm z-30 mecha-frame mecha-cut-sm mecha-frame-hero px-4 py-3 shadow-[var(--shadow-elevated)]"
         >
           <div className="flex items-start gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)]">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center chamfer-xs bg-[var(--accent-soft)]">
               <Smartphone className="h-4 w-4 text-[var(--accent-primary)]" />
             </div>
             <div className="min-w-0 flex-1">

@@ -24,21 +24,17 @@ export const Button: React.FC<ButtonProps> = ({
   ...rest
 }) => {
   const base =
-    'inline-flex items-center justify-center gap-1.5 font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.985] select-none';
+    'group mecha-btn inline-flex items-center justify-center gap-1.5 font-medium whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed select-none';
   const variants: Record<NonNullable<ButtonProps['variant']>, string> = {
-    primary:
-      'chamfer-sm bg-[var(--accent-primary)] text-[var(--accent-ink)] font-semibold border border-[var(--accent-primary)] hover:bg-[var(--accent-hover)] shadow-[var(--shadow-subtle)]',
-    secondary:
-      'chamfer-xs bg-[var(--surface-subtle)] text-[var(--ink-primary)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)]',
-    ghost:
-      'chamfer-xs bg-transparent text-[var(--ink-secondary)] border border-transparent hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]',
-    danger:
-      'chamfer-sm bg-[var(--state-danger)] text-white font-semibold border border-[var(--state-danger)] hover:opacity-90',
+    primary: 'mecha-btn-primary hud-sheen font-semibold tracking-[0.01em]',
+    secondary: 'mecha-btn-secondary font-medium',
+    ghost: 'mecha-btn-ghost font-medium',
+    danger: 'mecha-btn-danger font-semibold tracking-[0.01em]',
   };
   const sizes: Record<NonNullable<ButtonProps['size']>, string> = {
     sm: 'text-xs px-3 py-1 min-h-[44px] sm:min-h-[28px]',
-    md: 'text-[13px] px-4 py-1.5 min-h-[44px] sm:min-h-[32px]',
-    lg: 'text-sm px-5 py-2 min-h-[44px] sm:min-h-[40px]',
+    md: 'text-[13px] px-4 py-1.5 min-h-[44px] sm:min-h-[36px]',
+    lg: 'text-sm px-5 py-2 min-h-[44px] sm:min-h-[42px]',
   };
 
   const handleClick: React.MouseEventHandler<HTMLButtonElement> = (e) => {
@@ -52,10 +48,74 @@ export const Button: React.FC<ButtonProps> = ({
     <button
       type={type}
       onClick={handleClick}
-      className={`${base} ${variants[variant]} ${sizes[size]} ${className}`}
+      className={`${base} ${variants[variant]} ${sizes[size]} ${
+        variant === 'primary' ? 'pr-6' : variant === 'secondary' ? 'pl-4 pr-3.5' : ''
+      } ${className}`}
       {...rest}
     >
-      {children}
+      {variant === 'primary' && (
+        <>
+          {/* Left tactical armed trigger notch + 5% tactical signal orange armed micro-pip */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-[3px] top-[5px] bottom-[5px] w-[2.5px] bg-[#F5F9FF] opacity-65 transition-opacity duration-150 group-hover:opacity-95"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute right-[4px] top-[4px] h-[4.5px] w-[4.5px] bg-[var(--signal-tactical)] shadow-[0_0_6px_var(--signal-tactical)]"
+          />
+          {/* Right diagonal industrial grip hatch */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute right-[10px] top-[5px] bottom-[5px] w-[10px] opacity-38"
+            style={{
+              backgroundImage:
+                'repeating-linear-gradient(-45deg, #F5F9FF 0 1.5px, transparent 1.5px 4px)',
+            }}
+          />
+          <CornerBrackets color="#F5F9FF" size={6} snapOnHover inset={3} />
+        </>
+      )}
+      {variant === 'secondary' && (
+        <>
+          {/* Machined left indicator blade: crisp ice-blue -> blazing aerospace cobalt on hover */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-[2px] top-[4px] bottom-[4px] w-[3.5px] bg-[var(--accent-strong)] opacity-78 transition-[background-color,box-shadow,opacity] duration-150 group-hover:bg-[var(--accent-primary)] group-hover:opacity-100 group-hover:shadow-[0_0_8px_var(--accent-primary)] group-focus-visible:bg-[var(--accent-primary)] group-focus-visible:opacity-100"
+          />
+          {/* Crisp top-edge ice-blue catchlight */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-[1px] left-[8px] right-[12px] h-[1px] opacity-60"
+            style={{
+              background: 'linear-gradient(90deg, rgba(140, 197, 255, 0.80) 0%, rgba(140, 197, 255, 0.14) 100%)',
+            }}
+          />
+          {/* Right micro-chevron hardware index */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute right-[5px] bottom-[3px] h-[4px] w-[4px] border-r border-b border-[var(--border-strong)] opacity-75 transition-colors duration-150 group-hover:border-[var(--signal-tactical)]"
+          />
+          <CornerBrackets color="rgba(140, 197, 255, 0.82)" size={5} snapOnHover inset={2} />
+        </>
+      )}
+      {variant === 'ghost' && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none font-mono text-[11px] text-[var(--ink-primary)] opacity-0 -translate-x-1 transition-[opacity,transform] duration-150 group-hover:opacity-90 group-hover:translate-x-0 group-focus-visible:opacity-90 group-focus-visible:translate-x-0"
+        >
+          [
+        </span>
+      )}
+      <span className="relative z-10 inline-flex items-center justify-center gap-1.5">{children}</span>
+      {variant === 'ghost' && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none font-mono text-[11px] text-[var(--ink-primary)] opacity-0 translate-x-1 transition-[opacity,transform] duration-150 group-hover:opacity-90 group-hover:translate-x-0 group-focus-visible:opacity-90 group-focus-visible:translate-x-0"
+        >
+          ]
+        </span>
+      )}
     </button>
   );
 };
@@ -77,7 +137,7 @@ export const Input: React.FC<InputProps> = ({ label, error, hint, id, className 
   return (
     <div className="flex flex-col gap-1.5">
       {label && (
-        <label htmlFor={inputId} className="text-xs font-medium text-[var(--ink-secondary)]">
+        <label htmlFor={inputId} className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--ink-secondary)]">
           {label}
         </label>
       )}
@@ -85,10 +145,8 @@ export const Input: React.FC<InputProps> = ({ label, error, hint, id, className 
         id={inputId}
         aria-invalid={error ? true : rest['aria-invalid']}
         aria-describedby={describedBy}
-        className={`w-full chamfer-xs border bg-[var(--surface-elevated)] px-3 py-1.5 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors min-h-[40px] sm:min-h-[34px] focus:outline-none ${
-          error
-            ? 'border-[var(--state-danger)]'
-            : 'border-[var(--border-subtle)] focus:border-[var(--accent-primary)] focus:bg-[var(--surface-hover)]'
+        className={`w-full mecha-input px-3 py-1.5 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] min-h-[40px] sm:min-h-[34px] focus:outline-none ${
+          error ? '!border-[var(--state-danger)]' : ''
         } ${className}`}
         {...rest}
       />
@@ -119,7 +177,7 @@ export const TextArea: React.FC<TextAreaProps> = ({ label, error, hint, id, clas
   return (
     <div className="flex flex-col gap-1.5">
       {label && (
-        <label htmlFor={inputId} className="text-xs font-medium text-[var(--ink-secondary)]">
+        <label htmlFor={inputId} className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--ink-secondary)]">
           {label}
         </label>
       )}
@@ -127,10 +185,8 @@ export const TextArea: React.FC<TextAreaProps> = ({ label, error, hint, id, clas
         id={inputId}
         aria-invalid={error ? true : rest['aria-invalid']}
         aria-describedby={describedBy}
-        className={`w-full chamfer-xs border bg-[var(--surface-elevated)] px-3 py-2 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors focus:outline-none ${
-          error
-            ? 'border-[var(--state-danger)]'
-            : 'border-[var(--border-subtle)] focus:border-[var(--accent-primary)] focus:bg-[var(--surface-hover)]'
+        className={`w-full mecha-input px-3 py-2 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none ${
+          error ? '!border-[var(--state-danger)]' : ''
         } ${className}`}
         {...rest}
       />
@@ -170,10 +226,8 @@ export const Select: React.FC<SelectProps> = ({ label, options, error, hint, id,
         id={selectId}
         aria-invalid={error ? true : rest['aria-invalid']}
         aria-describedby={describedBy}
-        className={`w-full chamfer-xs border bg-[var(--surface-elevated)] px-2.5 py-1 text-sm sm:text-xs text-[var(--ink-primary)] min-h-[38px] sm:min-h-[30px] focus:outline-none ${
-          error
-            ? 'border-[var(--state-danger)]'
-            : 'border-[var(--border-subtle)] focus:border-[var(--accent-primary)]'
+        className={`w-full mecha-input px-2.5 py-1 text-sm sm:text-xs text-[var(--ink-primary)] min-h-[38px] sm:min-h-[30px] focus:outline-none ${
+          error ? '!border-[var(--state-danger)]' : ''
         } ${className}`}
         {...rest}
       >
@@ -292,7 +346,7 @@ export const Dialog: React.FC<DialogProps> = ({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={reducedMotion ? { duration: 0 } : MOTION_TRANSITIONS.fast}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 p-0 sm:p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/82 p-0 sm:p-4"
           onClick={(e) => {
             if (e.target === e.currentTarget) onCloseRef.current();
           }}
@@ -307,15 +361,14 @@ export const Dialog: React.FC<DialogProps> = ({
             initial={reducedMotion ? undefined : 'hidden'}
             animate={reducedMotion ? undefined : 'visible'}
             exit={reducedMotion ? undefined : 'exit'}
-            className={`relative w-full ${maxWidthClass} max-h-[90dvh] sm:max-h-[86dvh] overflow-y-auto overscroll-contain hud-surface chamfer-md p-3 sm:p-3.5 pb-safe shadow-[var(--shadow-elevated)]`}
+            className={`relative w-full ${maxWidthClass} max-h-[90dvh] sm:max-h-[86dvh] overflow-y-auto overscroll-contain mecha-frame mecha-cut-md mecha-frame-hero p-3.5 sm:p-4 pb-safe shadow-[var(--shadow-elevated)]`}
           >
-            <CornerBrackets size={8} />
+            <CornerBrackets size={9} allFour inset={3} color="var(--accent-strong)" />
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute top-0 left-0 right-4 h-[1px]"
+              className="pointer-events-none absolute top-[1px] left-1 right-4 h-[1px]"
               style={{
-                background: 'linear-gradient(90deg, var(--accent-primary) 0%, transparent 72%)',
-                opacity: 0.78,
+                background: 'linear-gradient(90deg, rgba(140, 197, 255, 0.62) 0%, transparent 72%)',
               }}
             />
             <div className="flex items-start justify-between gap-2.5 pb-2 border-b border-[var(--border-subtle)]">
@@ -330,7 +383,7 @@ export const Dialog: React.FC<DialogProps> = ({
                 type="button"
                 onClick={onClose}
                 aria-label="Close dialog"
-                className="min-h-[32px] min-w-[32px] flex items-center justify-center chamfer-xs border border-transparent text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors shrink-0"
+                className="min-h-[32px] min-w-[32px] flex items-center justify-center mecha-keycap cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -417,7 +470,7 @@ export function SegmentedTabs<T extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className="inline-flex items-center gap-0.5 chamfer-xs bg-[var(--surface-subtle)] p-1 border border-[var(--border-subtle)] max-w-full overflow-x-auto"
+      className="mecha-trough relative inline-flex items-center gap-0.5 p-1 max-w-full overflow-x-auto"
     >
       {items.map((item) => {
         const isSelected = item.id === active;
@@ -431,19 +484,28 @@ export function SegmentedTabs<T extends string>({
               if (!isSelected) playInterfaceSound('toggle');
               onChange(item.id);
             }}
-            className={`relative px-3 py-1 text-xs font-medium chamfer-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px] sm:min-h-[28px] ${
+            className={`relative px-3 py-1 font-mono text-[10.5px] uppercase tracking-[0.09em] transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px] sm:min-h-[26px] ${
               isSelected
                 ? 'text-[var(--ink-primary)] font-semibold'
-                : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
             }`}
           >
             {isSelected && (
               <motion.span
                 layoutId={`seg-tab-${groupId}`}
                 transition={reducedMotion ? { duration: 0 } : MOTION_TRANSITIONS.fast}
-                className="absolute inset-0 chamfer-xs bg-[var(--surface-panel)] border border-[var(--border-strong)] shadow-[var(--shadow-subtle)]"
+                className="mecha-trough-slider absolute inset-0"
                 aria-hidden="true"
-              />
+              >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-0 left-0.5 right-2 h-[2.5px] bg-[var(--accent-primary)] shadow-[0_0_9px_var(--accent-primary)]"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute bottom-[1px] left-1 right-1 h-[1px] bg-[var(--border-strong)] opacity-55"
+                />
+              </motion.span>
             )}
             <span className="relative z-10">{item.label}</span>
           </button>
@@ -469,10 +531,9 @@ export const PageHeader: React.FC<{
     <div className="relative flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between pb-2 border-b border-[var(--border-subtle)] shrink-0">
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-[-1px] left-0 w-24 h-[1.5px]"
+        className="pointer-events-none absolute bottom-[-1px] left-0 w-32 h-[1.5px]"
         style={{
-          background: 'linear-gradient(90deg, var(--accent-primary) 0%, transparent 100%)',
-          opacity: 0.72,
+          background: 'linear-gradient(90deg, var(--accent-primary) 0%, rgba(140, 197, 255, 0.55) 55%, transparent 100%)',
         }}
       />
       <div className="min-w-0">
@@ -505,7 +566,7 @@ export const PageHeader: React.FC<{
             )}
           </h1>
           {kicker && (
-            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] opacity-85">
+            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
               / {kicker}
             </span>
           )}

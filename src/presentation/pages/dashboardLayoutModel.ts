@@ -5,11 +5,11 @@ export type DashboardWidgetSize = 'S' | 'M' | 'L' | 'XL';
 export const DEFAULT_DASHBOARD_LAYOUT: Readonly<Record<DashboardWidgetId, DashboardWidgetSize>> = {
   priorities: 'M',
   habits: 'M',
-  goals: 'M',
-  focus: 'M',
-  coach: 'M',
-  achievements: 'M',
+  goals: 'S',
+  focus: 'S',
+  coach: 'S',
   weekly: 'L',
+  achievements: 'S',
 };
 
 export const DASHBOARD_SIZE_SPANS: Readonly<Record<DashboardWidgetSize, number>> = {

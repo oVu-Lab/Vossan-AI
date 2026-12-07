@@ -25,13 +25,13 @@ import { ACHIEVEMENT_CATALOG } from '../../domain/gamification';
 import { calculateGoalProgress } from '../../domain/goals';
 import { formatHabitProgressLabel } from '../../domain/habitProgress';
 import { computeDashboardGuidance } from '../../domain/nextAction';
-import type { DashboardWidgetId } from '../../domain/types';
+import type { DashboardWidgetId, UserPreferences } from '../../domain/types';
 import { AdSenseSlot } from '../components/AdSenseSlot';
 import { DailyAffirmationCard } from '../components/DailyAffirmationCard';
 import { HabitProgressControl } from '../components/HabitProgressControl';
 import { useApp } from '../context/AppContext';
 import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
-import { Button, Dialog, ProgressRing } from '../design-system/primitives';
+import { Button, Dialog, ProgressRing, SegmentedTabs } from '../design-system/primitives';
 import {
   ChamferPanel,
   DualXpGauge,
@@ -41,7 +41,6 @@ import {
   HudSkeleton,
   StreakEnergyMeter,
   SegmentedGauge,
-  XpLevelRing,
 } from '../design-system/hud';
 import { HudPanel } from '../design-system/HudPanel';
 import { HudChartFrame } from '../design-system/HudChartFrame';
@@ -59,12 +58,68 @@ const DashboardEditGrid = lazy(() => import('../components/DashboardEditGrid').t
 const DashboardRhythmChart = lazy(() => import('../components/DashboardRhythmChart').then((module) => ({ default: module.DashboardRhythmChart })));
 const ScanSweep = lazy(() => import('../effects/ScanSweep').then((module) => ({ default: module.ScanSweep })));
 const DashboardParallaxBinder = lazy(() => import('../effects/DashboardParallaxGrid').then((module) => ({ default: module.DashboardParallaxBinder })));
-const DataTicks = lazy(() => import('../effects/DataTicks').then((module) => ({ default: module.DataTicks })));
 
-const HudDataTicks: React.FC<{ intensityLevel: 'minimal' | 'standard' | 'max'; paused: boolean }> = (props) =>
-  props.intensityLevel === 'minimal' || props.paused
-    ? null
-    : <Suspense fallback={null}><DataTicks {...props} /></Suspense>;
+const PanelTelemetry: React.FC<{ label: string; value?: string | number; tone?: 'neutral' | 'emerald' | 'amber' }> = ({
+  label,
+  value,
+  tone = 'neutral',
+}) => (
+  <span className="hidden sm:inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] tabular-nums whitespace-nowrap">
+    <span>{label}</span>
+    {value !== undefined && (
+      <strong
+        className={
+          tone === 'emerald'
+            ? 'font-semibold text-[var(--signal-emerald)]'
+            : tone === 'amber'
+              ? 'font-semibold text-[var(--highlight-primary)]'
+              : 'font-semibold text-[var(--ink-primary)]'
+        }
+      >
+        {value}
+      </strong>
+    )}
+  </span>
+);
+
+const ChannelLedBar: React.FC<{
+  percent: number;
+  color: string;
+  segments?: number;
+  standby?: boolean;
+}> = ({ percent, color, segments = 8, standby = false }) => {
+  const clamped = Math.max(0, Math.min(100, percent));
+  const filled = standby ? 0 : Math.round((clamped / 100) * segments);
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-flex items-center gap-[2.5px] shrink-0"
+    >
+      {Array.from({ length: segments }, (_, index) => {
+        const active = index < filled;
+        const isLeading = active && index === filled - 1;
+        return (
+          <span
+            key={index}
+            className="h-[7px] w-[5px] sm:w-[6px] transition-[background-color,box-shadow,opacity] duration-200"
+            style={{
+              backgroundColor: active
+                ? color
+                : standby
+                  ? 'rgba(148, 163, 184, 0.16)'
+                  : 'var(--surface-subtle)',
+              border: active
+                ? `1px solid ${color}`
+                : '1px solid var(--border-subtle)',
+              boxShadow: isLeading ? `0 0 7px ${color}` : undefined,
+              opacity: active ? (isLeading ? 1 : 0.88) : 0.85,
+            }}
+          />
+        );
+      })}
+    </span>
+  );
+};
 
 const MemoizedDashboardPanelContent = React.memo(
   ({ children }: { version: readonly unknown[]; children: React.ReactNode }) => <>{children}</>,
@@ -154,11 +209,11 @@ const ConditionalDashboardWidgetGrid: React.FC<{
                 onClick={() => moveTo(index)}
                 aria-label={`Show dashboard panel ${index + 1} of ${childNodes.length}`}
                 aria-current={index === activeIndex ? 'step' : undefined}
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center chamfer-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
               >
                 <span
                   aria-hidden="true"
-                  className={`h-2 w-2 rounded-full ${index === activeIndex ? 'bg-[var(--accent-primary)]' : 'bg-[var(--border-strong)]'}`}
+                  className={`h-1.5 transition-all ${index === activeIndex ? 'w-4 bg-[var(--accent-primary)]' : 'w-2 bg-[var(--border-strong)]'}`}
                 />
               </button>
             ))}
@@ -565,6 +620,17 @@ export const DashboardPage: React.FC = () => {
     : calibrationRequired
       ? ['priorities' as DashboardWidgetId, ...allVisibleWidgets.filter((id) => id !== 'priorities' && id !== 'habits' && id !== 'goals')]
       : allVisibleWidgets;
+  const effectiveDashboardLayout: UserPreferences['dashboardLayout'] =
+    calibrationRequired && !editMode
+      ? {
+          ...data.preferences.dashboardLayout,
+          priorities: 'M',
+          focus: 'M',
+          coach: 'S',
+          weekly: 'S',
+          achievements: 'S',
+        }
+      : data.preferences.dashboardLayout;
   void tertiaryWidgets;
 
   const setWidgetSize = (id: DashboardWidgetId, size: DashboardWidgetSize) => {
@@ -591,9 +657,9 @@ export const DashboardPage: React.FC = () => {
             />
           </Link>
           <div className="min-w-0">
-            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+            <p className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
               {new Date().toLocaleDateString('en-US', { weekday: 'short', day: '2-digit', month: 'short' }).toUpperCase()}
-              {' · '}{guidance.currentBlock} BLOCK · {levelInfo.title.toUpperCase()} LV {String(levelInfo.level).padStart(2, '0')}
+              {' · '}{guidance.currentBlock} BLOCK · <span className="text-[var(--ink-primary)]">{levelInfo.title.toUpperCase()} LV {String(levelInfo.level).padStart(2, '0')}</span>
               <span className={`hidden xl:inline sigil-tier-${liveSigil.tier} text-[var(--ink-muted)]`}> · {sigilTheme.family}</span>
             </p>
             <h1 className="mt-0.5 truncate font-display text-2xl font-bold tracking-tight leading-tight text-[var(--ink-primary)] sm:text-3xl">
@@ -606,45 +672,64 @@ export const DashboardPage: React.FC = () => {
           <Link
             to="/achievements"
             data-testid="dashboard-xp-header"
-            className="inline-flex min-h-[44px] w-fit items-center gap-2 border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-2.5 py-1 hover:border-[var(--border-strong)] transition-colors"
+            className="group mecha-btn mecha-btn-secondary inline-flex min-h-[44px] sm:min-h-[36px] w-fit items-center gap-2.5 pl-1.5 pr-3.5 py-1"
           >
-            <XpLevelRing displayedXp={xpSummary.displayedXp} pendingXp={xpSummary.pendingXp} pendingPercent={xpSummary.pendingBarPercent} levelInfo={levelInfo} />
-            <span className="font-mono text-xs font-semibold tabular-nums text-[var(--ink-primary)]">
-              {xpSummary.displayedXp} XP
+            {/* Inverted titanium rank cell */}
+            <span
+              className="inline-flex h-[24px] items-center justify-center px-2 font-hud text-[11px] font-bold tracking-[0.08em] text-[var(--surface-canvas)] bg-[var(--ink-primary)] shrink-0"
+              style={{
+                clipPath: 'polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%)',
+              }}
+            >
+              LV {String(levelInfo.level).padStart(2, '0')}
             </span>
-            {xpSummary.pendingXp > 0 && (
-              <span className="font-mono text-[11px] tabular-nums text-[var(--highlight-primary)]">
-                +{xpSummary.pendingXp}
+            {/* 8-segment live XP power cell */}
+            <span className="inline-flex flex-col justify-center gap-1 min-w-0">
+              <span className="inline-flex items-baseline gap-1.5 leading-none">
+                <span className="font-mono text-[11.5px] font-semibold tabular-nums text-[var(--ink-primary)]">
+                  {xpSummary.displayedXp} XP
+                </span>
+                {xpSummary.pendingXp > 0 && (
+                  <span className="font-mono text-[10.5px] font-semibold tabular-nums text-[var(--highlight-primary)]">
+                    +{xpSummary.pendingXp}
+                  </span>
+                )}
+                <span className="hidden md:inline font-mono text-[9.5px] tracking-[0.06em] text-[var(--ink-muted)] tabular-nums">
+                  // {xpToNextRank} TO LV {levelInfo.level + 1}
+                </span>
               </span>
-            )}
-            <span className="hidden md:inline text-[11px] text-[var(--ink-muted)] tabular-nums">
-              · {xpToNextRank} to LV {levelInfo.level + 1}
+              <ChannelLedBar
+                percent={levelInfo.progressPercent}
+                color="var(--accent-primary)"
+                segments={8}
+              />
+            </span>
+            <span className="sr-only">
+              Level {levelInfo.level}, {xpSummary.displayedXp} displayed XP, {xpSummary.pendingXp} pending XP.
             </span>
           </Link>
           <div className="grid grid-cols-3 gap-1.5 sm:flex sm:items-center sm:gap-2">
-            <Button className="min-h-[44px] justify-center" size="sm" variant="secondary" onClick={() => navigate('/planner')}>
+            <Button className="min-h-[44px] sm:min-h-[34px] justify-center" size="sm" variant="secondary" onClick={() => navigate('/planner')}>
               <Plus className="w-3.5 h-3.5" />Task
             </Button>
-            <Button className="min-h-[44px] justify-center" size="sm" variant="secondary" onClick={() => navigate('/focus')}>
+            <Button className="min-h-[44px] sm:min-h-[34px] justify-center" size="sm" variant="secondary" onClick={() => navigate('/focus')}>
               <Timer className="w-3.5 h-3.5" />Focus
             </Button>
-            <Button className="min-h-[44px] justify-center" size="sm" variant={editMode ? 'primary' : 'ghost'} onClick={() => setEditMode((editing) => !editing)}>
+            <Button className="min-h-[44px] sm:min-h-[34px] justify-center" size="sm" variant={editMode ? 'primary' : 'ghost'} onClick={() => setEditMode((editing) => !editing)}>
               <ArrowUpDown className="w-3.5 h-3.5" />Edit layout
             </Button>
           </div>
           <div className="flex min-h-[40px] items-center gap-2 sm:ml-auto">
-            <span className="font-mono text-[11px] uppercase text-[var(--ink-muted)]">Density</span>
-            {(['comfortable', 'compact'] as const).map((density) => (
-              <button
-                key={density}
-                type="button"
-                aria-pressed={(data.preferences.dashboardDensity ?? 'comfortable') === density}
-                onClick={() => void updatePreferences({ dashboardDensity: density })}
-                className="min-h-[44px] border border-[var(--border-subtle)] px-2 font-mono text-[11px] aria-pressed:border-[var(--accent-primary)] aria-pressed:text-[var(--accent-primary)] sm:min-h-[36px]"
-              >
-                {density === 'comfortable' ? 'Comfortable' : 'Compact'}
-              </button>
-            ))}
+            <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">Density</span>
+            <SegmentedTabs
+              ariaLabel="Dashboard density"
+              active={data.preferences.dashboardDensity ?? 'comfortable'}
+              onChange={(density) => void updatePreferences({ dashboardDensity: density })}
+              items={[
+                { id: 'comfortable', label: 'Comfortable' },
+                { id: 'compact', label: 'Compact' },
+              ]}
+            />
             {editMode && (
               <Button size="sm" variant="ghost" onClick={() => setCustomizeOpen(true)}>Classic customize</Button>
             )}
@@ -684,37 +769,40 @@ export const DashboardPage: React.FC = () => {
           code="PRI-01"
           title="PRIMARY OBJECTIVE"
           subtitle={primaryAction.contextTag}
-          telemetry={<HudDataTicks intensityLevel={hudIntensity.level} paused={hudIntensity.paused} />}
+          hero
+          telemetry={
+            calibrationRequired
+              ? <PanelTelemetry label="STATUS:" value="STANDBY" tone="amber" />
+              : <PanelTelemetry label="QUEUE:" value={guidance.topTodayItems.length} tone={guidance.topTodayItems.length > 0 ? 'emerald' : 'neutral'} />
+          }
           status={primaryStatus}
           boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
           bootIndex={0}
           compact={data.preferences.dashboardDensity === 'compact'}
           editing={editMode}
-          className="lg:col-span-7 min-w-0 flex flex-col justify-between gap-5"
+          className="lg:col-span-7 min-w-0 flex flex-col justify-between"
           testId="dashboard-next-action"
         >
+          <div className="flex h-full flex-col justify-between gap-4">
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span
-                className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide"
-                style={{ color: urgencyAccent }}
-              >
+              <span className="inline-flex items-center gap-2 font-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
                 <span
                   className="w-2 h-2 inline-block shrink-0"
                   style={{ backgroundColor: urgencyAccent }}
                   aria-hidden="true"
                 />
-                Recommended Next Step · {primaryAction.contextTag}
+                Recommended Next Step
               </span>
               {(primaryAction.estimatedLabel || primaryAction.progressLabel) && (
-                <span className="font-mono text-xs tabular-nums text-[var(--ink-secondary)] shrink-0">
+                <span className="font-mono text-[11px] tabular-nums text-[var(--ink-secondary)] shrink-0">
                   {primaryAction.progressLabel ?? primaryAction.estimatedLabel}
                 </span>
               )}
             </div>
             {primaryAction.estimatedLabel && (
-              <div aria-label={`Estimated time ${primaryAction.estimatedLabel}`} className="h-1 w-full overflow-hidden bg-[var(--surface-subtle)]">
-                <div className="h-full w-full bg-[var(--accent-primary)] opacity-75" />
+              <div aria-label={`Estimated time ${primaryAction.estimatedLabel}`} className="h-[3px] w-full overflow-hidden bg-[var(--surface-subtle)]">
+                <div className="h-full w-1/3 bg-[var(--accent-primary)]" />
               </div>
             )}
 
@@ -797,6 +885,7 @@ export const DashboardPage: React.FC = () => {
               </div>
             )}
           </div>
+          </div>
         </HudPanel>
         {xpFlight && (
           <span
@@ -817,14 +906,18 @@ export const DashboardPage: React.FC = () => {
         <HudPanel
           code="DC-00"
           title="DAILY CORE"
-          telemetry={<HudDataTicks intensityLevel={hudIntensity.level} paused={hudIntensity.paused} />}
+          telemetry={
+            calibrationRequired
+              ? <PanelTelemetry label="SYNC:" value="LOCAL" tone="emerald" />
+              : <PanelTelemetry label="CORE:" value={`${dailySummary.overallProgressPercent}%`} tone="emerald" />
+          }
           boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
           bootIndex={1}
           compact={data.preferences.dashboardDensity === 'compact'}
           editing={editMode}
           className="dashboard-daily-core-panel lg:col-span-5 min-w-0 flex flex-col justify-center overflow-hidden"
         >
-          <div className="flex flex-row items-center gap-3 h-full min-w-0">
+          <div className="flex flex-col sm:flex-row items-center gap-4 h-full min-w-0 justify-center">
             <div className="shrink-0">
               <HexReactorDial
                 size="md"
@@ -841,93 +934,114 @@ export const DashboardPage: React.FC = () => {
               />
             </div>
 
-            {!calibrationRequired && (
+            {calibrationRequired ? (
+              <div className="flex-1 w-full min-w-0 hud-row-list">
+                {[
+                  { ch: 'CH-01', label: 'Habits', state: 'OFFLINE', color: 'var(--accent-primary)', to: '/habits' },
+                  { ch: 'CH-02', label: 'Tasks', state: 'STANDBY', color: 'var(--ink-primary)', to: '/planner' },
+                  { ch: 'CH-03', label: 'Focus', state: '00m / 45m', color: 'var(--signal-emerald)', to: '/focus' },
+                  { ch: 'CH-04', label: 'Goals', state: 'UNSET', color: 'var(--highlight-primary)', to: '/goals' },
+                ].map((row) => (
+                  <Link
+                    key={row.ch}
+                    to={row.to}
+                    className="flex flex-col gap-1 py-2 first:pt-0 last:pb-0 group transition-colors"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2 min-w-0">
+                        <span
+                          aria-hidden="true"
+                          className="h-[5px] w-[5px] rounded-full shrink-0 opacity-75 transition-opacity group-hover:opacity-100"
+                          style={{ backgroundColor: row.color, boxShadow: `0 0 6px ${row.color}` }}
+                        />
+                        <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)] group-hover:text-[var(--ink-secondary)]">
+                          {row.ch}
+                        </span>
+                        <span className="text-xs font-medium text-[var(--ink-primary)] group-hover:text-[var(--accent-primary)] transition-colors truncate">
+                          {row.label}
+                        </span>
+                      </span>
+                      <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--ink-secondary)] tabular-nums shrink-0">
+                        {row.state}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pl-[13px]">
+                      <ChannelLedBar percent={0} color={row.color} segments={8} standby />
+                      <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                        ARMED
+                      </span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            ) : (
             <div className="flex-1 w-full min-w-0 hud-row-list">
-              <Link
-                to="/habits"
-                className="flex flex-col gap-1.5 py-2 first:pt-0 last:pb-0 group transition-colors"
-              >
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="inline-flex items-center gap-1.5 text-[var(--ink-secondary)] group-hover:text-[var(--ink-primary)] transition-colors">
-                    <Repeat className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
-                    Habits
-                  </span>
-                  <span className="font-mono font-semibold tabular-nums text-[var(--ink-primary)]">
-                    {dailySummary.habitsCompleted}/{dailySummary.habitsScheduled}
-                    <span className="text-[var(--ink-muted)] font-normal ml-1.5">{habitPct}%</span>
-                  </span>
-                </div>
-                <SegmentedGauge percent={habitPct} segments={10} height={3} label={`Habits ${habitPct}%`} />
-              </Link>
-
-              <Link
-                to="/planner"
-                className="flex flex-col gap-1.5 py-2 first:pt-0 last:pb-0 group transition-colors"
-              >
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="inline-flex items-center gap-1.5 text-[var(--ink-secondary)] group-hover:text-[var(--ink-primary)] transition-colors">
-                    <CheckSquare className="w-3.5 h-3.5 text-[var(--highlight-primary)] shrink-0" />
-                    Tasks
-                  </span>
-                  <span className="font-mono font-semibold tabular-nums text-[var(--ink-primary)]">
-                    {dailySummary.tasksCompleted}/{dailySummary.tasksTotalToday}
-                    <span className="text-[var(--ink-muted)] font-normal ml-1.5">{taskPct}%</span>
-                  </span>
-                </div>
-                <SegmentedGauge
-                  percent={taskPct}
-                  segments={10}
-                  height={3}
-                  color="var(--highlight-primary)"
-                  label={`Tasks ${taskPct}%`}
-                />
-              </Link>
-
-              <Link
-                to="/focus"
-                className="flex flex-col gap-1.5 py-2 first:pt-0 last:pb-0 group transition-colors"
-              >
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="inline-flex items-center gap-1.5 text-[var(--ink-secondary)] group-hover:text-[var(--ink-primary)] transition-colors">
-                    <Timer className="w-3.5 h-3.5 text-[var(--signal-emerald)] shrink-0" />
-                    Focus
-                  </span>
-                  <span className="font-mono font-semibold tabular-nums text-[var(--ink-primary)]">
-                    {dailySummary.focusMinutesToday}/{dailySummary.focusGoalMinutes}m
-                    <span className="text-[var(--ink-muted)] font-normal ml-1.5">{focusPct}%</span>
-                  </span>
-                </div>
-                <SegmentedGauge
-                  percent={focusPct}
-                  segments={10}
-                  height={3}
-                  color="var(--signal-emerald)"
-                  label={`Focus ${focusPct}%`}
-                />
-              </Link>
-
-              <Link
-                to="/goals"
-                className="flex flex-col gap-1.5 py-2 first:pt-0 last:pb-0 group transition-colors"
-              >
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="inline-flex items-center gap-1.5 text-[var(--ink-secondary)] group-hover:text-[var(--ink-primary)] transition-colors">
-                    <Target className="w-3.5 h-3.5 text-[var(--signal-cobalt)] shrink-0" />
-                    Goals
-                  </span>
-                  <span className="font-mono font-semibold tabular-nums text-[var(--ink-primary)]">
-                    {dailySummary.activeGoalsCount} active
-                    <span className="text-[var(--ink-muted)] font-normal ml-1.5">{dailySummary.averageGoalProgress}%</span>
-                  </span>
-                </div>
-                <SegmentedGauge
-                  percent={dailySummary.averageGoalProgress}
-                  segments={10}
-                  height={3}
-                  color="var(--signal-cobalt)"
-                  label={`Goals ${dailySummary.averageGoalProgress}%`}
-                />
-              </Link>
+              {[
+                {
+                  ch: 'CH-01',
+                  label: 'Habits',
+                  to: '/habits',
+                  pct: habitPct,
+                  color: 'var(--accent-primary)',
+                  readout: `${dailySummary.habitsCompleted}/${dailySummary.habitsScheduled}`,
+                },
+                {
+                  ch: 'CH-02',
+                  label: 'Tasks',
+                  to: '/planner',
+                  pct: taskPct,
+                  color: 'var(--ink-primary)',
+                  readout: `${dailySummary.tasksCompleted}/${dailySummary.tasksTotalToday}`,
+                },
+                {
+                  ch: 'CH-03',
+                  label: 'Focus',
+                  to: '/focus',
+                  pct: focusPct,
+                  color: 'var(--signal-emerald)',
+                  readout: `${dailySummary.focusMinutesToday}/${dailySummary.focusGoalMinutes}m`,
+                },
+                {
+                  ch: 'CH-04',
+                  label: 'Goals',
+                  to: '/goals',
+                  pct: dailySummary.averageGoalProgress,
+                  color: 'var(--highlight-primary)',
+                  readout: `${dailySummary.activeGoalsCount} active`,
+                },
+              ].map((row) => (
+                <Link
+                  key={row.ch}
+                  to={row.to}
+                  className="flex flex-col gap-1.5 py-2 first:pt-0 last:pb-0 group transition-colors"
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                      <span
+                        aria-hidden="true"
+                        className="h-[5px] w-[5px] rounded-full shrink-0"
+                        style={{ backgroundColor: row.color, boxShadow: `0 0 6px ${row.color}` }}
+                      />
+                      <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                        {row.ch}
+                      </span>
+                      <span className="font-medium text-[var(--ink-secondary)] group-hover:text-[var(--ink-primary)] transition-colors truncate">
+                        {row.label}
+                      </span>
+                    </span>
+                    <span className="font-mono text-[11px] font-semibold tabular-nums text-[var(--ink-primary)] shrink-0">
+                      {row.readout}
+                      <span className="text-[var(--ink-muted)] font-normal ml-1.5">{row.pct}%</span>
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pl-[13px]">
+                    <ChannelLedBar percent={row.pct} color={row.color} segments={8} />
+                    <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
+                      {row.pct >= 100 ? 'LOCKED' : row.pct > 0 ? 'LIVE' : 'IDLE'}
+                    </span>
+                  </div>
+                </Link>
+              ))}
             </div>
             )}
           </div>
@@ -944,7 +1058,7 @@ export const DashboardPage: React.FC = () => {
             editing={editMode}
             widgets={dashboardWidgets}
             hiddenWidgets={data.preferences.hiddenWidgets}
-            layout={data.preferences.dashboardLayout}
+            layout={effectiveDashboardLayout}
             intensityLevel={hudIntensity.level}
             paused={hudIntensity.paused || editMode}
             panelVersions={panelVersions}
@@ -955,6 +1069,10 @@ export const DashboardPage: React.FC = () => {
           {dashboardWidgets.map((widgetId) => {
             if (widgetId === 'priorities') {
               if (calibrationRequired && !editMode) {
+                const onlineCount =
+                  (data.profile.onboardingCompleted ? 1 : 0) +
+                  (data.habits.length > 0 ? 1 : 0) +
+                  (data.goals.length > 0 ? 1 : 0);
                 return (
                   <HudPanel
                     key="initialize-systems"
@@ -962,21 +1080,33 @@ export const DashboardPage: React.FC = () => {
                     title="INITIALIZE YOUR SYSTEMS"
                     subtitle="Three steps to bring your daily core online"
                     status="attention"
-                    telemetry={<HudDataTicks intensityLevel={hudIntensity.level} paused={hudIntensity.paused} />}
+                    telemetry={<PanelTelemetry label="READY:" value={`${onlineCount}/3 ONLINE`} tone={onlineCount > 0 ? 'emerald' : 'amber'} />}
                     boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
                     className="min-w-0"
                   >
                     <ol className="space-y-2">
                       {[
-                        ['/onboarding', 'Calibrate your workspace'],
-                        ['/habits', 'Add your first habit'],
-                        ['/goals', 'Set a goal'],
-                      ].map(([to, label], index) => (
+                        ['/onboarding', 'Calibrate your workspace', 'STEP 01'],
+                        ['/habits', 'Add your first habit', 'STEP 02'],
+                        ['/goals', 'Set a goal', 'STEP 03'],
+                      ].map(([to, label, tag], index) => (
                         <li key={to}>
-                          <Link to={to} className="flex min-h-[44px] items-center gap-3 border border-[var(--border-subtle)] px-3 text-[13px] text-[var(--ink-primary)] hover:border-[var(--accent-primary)]">
-                            <span className="font-mono text-[11px] text-[var(--accent-primary)]">0{index + 1}</span>
-                            <span>{label}</span>
-                            <ArrowRight className="ml-auto h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                          <Link
+                            to={to}
+                            className="group mecha-btn mecha-btn-secondary flex min-h-[44px] items-center gap-3 pl-3.5 pr-3 text-[13px] text-[var(--ink-primary)]"
+                          >
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute left-[2px] top-[5px] bottom-[5px] w-[3px] bg-[var(--ink-secondary)] opacity-85 transition-[background-color,box-shadow] duration-150 group-hover:bg-[var(--accent-primary)] group-hover:shadow-[0_0_8px_var(--accent-primary)]"
+                            />
+                            <span className="inline-flex h-5 items-center bg-[var(--surface-subtle)] border border-[var(--border-subtle)] px-1.5 font-mono text-[10px] font-semibold text-[var(--ink-secondary)] group-hover:border-[var(--accent-primary)] group-hover:text-[var(--ink-primary)] transition-colors">
+                              0{index + 1}
+                            </span>
+                            <span className="font-medium truncate">{label}</span>
+                            <span className="ml-auto hidden sm:inline font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                              {tag}
+                            </span>
+                            <ArrowRight className="h-3.5 w-3.5 text-[var(--ink-secondary)] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[var(--accent-primary)] shrink-0" />
                           </Link>
                         </li>
                       ))}
@@ -992,9 +1122,9 @@ export const DashboardPage: React.FC = () => {
                   subtitle={dailySummary.overdueTasksCount > 0
                     ? `${dailySummary.overdueTasksCount} overdue · ${dailySummary.tasksCompleted}/${dailySummary.tasksTotalToday} tasks`
                     : `${dailySummary.tasksCompleted}/${dailySummary.tasksTotalToday} tasks · ${dailySummary.habitsCompleted}/${dailySummary.habitsScheduled} habits`}
-                  telemetry={<HudDataTicks intensityLevel={hudIntensity.level} paused={hudIntensity.paused} />}
+                  telemetry={<PanelTelemetry label="QUEUE:" value={guidance.topTodayItems.length} />}
                   status={dailySummary.overdueTasksCount > 0 ? 'attention' : 'nominal'}
-                  actions={<Link to="/planner" className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">Planner <ArrowRight className="w-3 h-3" /></Link>}
+                  actions={<Link to="/planner" className="min-h-[44px] sm:min-h-[32px] inline-flex items-center gap-1 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">Planner <ArrowRight className="w-3 h-3" /></Link>}
                   boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
                   bootIndex={data.preferences.dashboardOrder.indexOf(widgetId) + 2}
                   compact={data.preferences.dashboardDensity === 'compact'}
@@ -1098,8 +1228,8 @@ export const DashboardPage: React.FC = () => {
                   code="HAB-02"
                   title="TODAY'S HABITS"
                   subtitle={`${dailySummary.habitsCompleted}/${dailySummary.habitsScheduled} completed`}
-                  telemetry={<div className="flex items-center gap-2"><HudDataTicks intensityLevel={hudIntensity.level} paused={hudIntensity.paused} /><StreakEnergyMeter streakLength={longestStreak} last7Days={streakDays} todayMet={todayHasCompletedHabit} /></div>}
-                  actions={<Link to="/habits" className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">All <ArrowRight className="w-3 h-3" /></Link>}
+                  telemetry={<StreakEnergyMeter streakLength={longestStreak} last7Days={streakDays} todayMet={todayHasCompletedHabit} />}
+                  actions={<Link to="/habits" className="min-h-[44px] sm:min-h-[32px] inline-flex items-center gap-1 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">All <ArrowRight className="w-3 h-3" /></Link>}
                   boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
                   bootIndex={data.preferences.dashboardOrder.indexOf(widgetId) + 2}
                   compact={data.preferences.dashboardDensity === 'compact'}
@@ -1195,8 +1325,8 @@ export const DashboardPage: React.FC = () => {
                   code="GOL-03"
                   title="ACTIVE GOALS"
                   subtitle={`${guidance.activeGoals.length} active`}
-                  telemetry={<HudDataTicks intensityLevel={hudIntensity.level} paused={hudIntensity.paused} />}
-                  actions={<Link to="/goals" className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">Manage <ArrowRight className="w-3 h-3" /></Link>}
+                  telemetry={<PanelTelemetry label="COUNT:" value={guidance.activeGoals.length} />}
+                  actions={<Link to="/goals" className="min-h-[44px] sm:min-h-[32px] inline-flex items-center gap-1 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">Manage <ArrowRight className="w-3 h-3" /></Link>}
                   boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
                   bootIndex={data.preferences.dashboardOrder.indexOf(widgetId) + 2}
                   compact={data.preferences.dashboardDensity === 'compact'}
@@ -1264,8 +1394,8 @@ export const DashboardPage: React.FC = () => {
                   code="FOC-04"
                   title="SCHEDULE"
                   subtitle={`${upcomingEvents.length} upcoming`}
-                  telemetry={<HudDataTicks intensityLevel={hudIntensity.level} paused={hudIntensity.paused} />}
-                  actions={<Link to="/calendar" className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"><Calendar className="w-3.5 h-3.5" />Calendar</Link>}
+                  telemetry={<PanelTelemetry label="SLOTS:" value={`${upcomingEvents.length} BLOCKS`} />}
+                  actions={<Link to="/calendar" className="min-h-[44px] sm:min-h-[32px] inline-flex items-center gap-1 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"><Calendar className="w-3.5 h-3.5" />Calendar</Link>}
                   boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
                   bootIndex={data.preferences.dashboardOrder.indexOf(widgetId) + 2}
                   compact={data.preferences.dashboardDensity === 'compact'}
@@ -1321,8 +1451,8 @@ export const DashboardPage: React.FC = () => {
                   code="RHY-06"
                   title="RHYTHM OVERVIEW"
                   subtitle={`${weekAnalytics.avgHabitConsistency}% average consistency`}
-                  telemetry={<HudDataTicks intensityLevel={hudIntensity.level} paused={hudIntensity.paused} />}
-                  actions={<Link to="/analytics" className="min-h-[44px] sm:min-h-[36px] inline-flex items-center text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">Analytics</Link>}
+                  telemetry={<PanelTelemetry label="RANGE:" value="7D WINDOW" />}
+                  actions={<Link to="/analytics" className="min-h-[44px] sm:min-h-[32px] inline-flex items-center font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">Analytics</Link>}
                   boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
                   bootIndex={data.preferences.dashboardOrder.indexOf(widgetId) + 2}
                   compact={data.preferences.dashboardDensity === 'compact'}
@@ -1367,8 +1497,8 @@ export const DashboardPage: React.FC = () => {
                   code="COM-05"
                   title="AI COACH"
                   subtitle={`${data.preferences.coachingTone} tone`}
-                  telemetry={<HudDataTicks intensityLevel={hudIntensity.level} paused={hudIntensity.paused} />}
-                  actions={<Link to="/coach" className="min-h-[44px] sm:min-h-[36px] inline-flex items-center text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">Open</Link>}
+                  telemetry={<PanelTelemetry label="LINK:" value={data.messages.length > 0 ? 'ACTIVE' : 'STANDBY'} tone={data.messages.length > 0 ? 'emerald' : 'neutral'} />}
+                  actions={<Link to="/coach" className="min-h-[44px] sm:min-h-[32px] inline-flex items-center font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">Open</Link>}
                   boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
                   bootIndex={data.preferences.dashboardOrder.indexOf(widgetId) + 2}
                   compact={data.preferences.dashboardDensity === 'compact'}
@@ -1413,9 +1543,9 @@ export const DashboardPage: React.FC = () => {
                       <MessageSquare className="w-3.5 h-3.5" />
                       Quick Check-In
                     </Button>
-                    <Link to="/coach" className="inline-flex min-h-[44px] items-center border border-[var(--accent-primary)] px-3 font-mono text-[11px] uppercase text-[var(--accent-primary)]">
+                    <Button size="sm" variant="secondary" onClick={() => navigate('/coach')}>
                       Transmit
-                    </Link>
+                    </Button>
                     <Button size="sm" variant="ghost" onClick={() => navigate('/reports/weekly')}>
                       Weekly Report
                     </Button>
@@ -1433,8 +1563,8 @@ export const DashboardPage: React.FC = () => {
                   subtitle={xpSummary.hasProvisionalLevelPreview
                     ? `LV ${levelInfo.level} → ${xpSummary.provisionalLevel.level}`
                     : `LV ${levelInfo.level} · ${levelInfo.title}`}
-                  telemetry={<HudDataTicks intensityLevel={hudIntensity.level} paused={hudIntensity.paused} />}
-                  actions={<Link to="/achievements" className="min-h-[44px] sm:min-h-[36px] inline-flex items-center text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">Ledger</Link>}
+                  telemetry={<PanelTelemetry label="RANK:" value={`LV ${String(levelInfo.level).padStart(2, '0')}`} />}
+                  actions={<Link to="/achievements" className="min-h-[44px] sm:min-h-[32px] inline-flex items-center font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">Ledger</Link>}
                   boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
                   bootIndex={data.preferences.dashboardOrder.indexOf(widgetId) + 2}
                   compact={data.preferences.dashboardDensity === 'compact'}

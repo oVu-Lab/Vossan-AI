@@ -16,14 +16,14 @@ test('dashboard size presets map to 12-column spans and resolve widget defaults'
   assert.deepEqual(DEFAULT_DASHBOARD_LAYOUT, {
     priorities: 'M',
     habits: 'M',
-    goals: 'M',
-    focus: 'M',
-    coach: 'M',
-    achievements: 'M',
+    goals: 'S',
+    focus: 'S',
+    coach: 'S',
     weekly: 'L',
+    achievements: 'S',
   });
   assert.equal(resolveDashboardWidgetSize({ goals: 'XL' }, 'goals'), 'XL');
-  assert.equal(resolveDashboardWidgetSize(undefined, 'goals'), 'M');
+  assert.equal(resolveDashboardWidgetSize(undefined, 'goals'), 'S');
 });
 
 test('dashboard reordering is immutable and ignores unknown or unchanged items', () => {

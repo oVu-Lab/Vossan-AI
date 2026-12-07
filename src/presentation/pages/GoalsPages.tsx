@@ -900,7 +900,7 @@ export const GoalDetailPage: React.FC = () => {
         description: `Supports goal: ${goal.title}`,
         category: goal.category,
         icon: 'compass',
-        color: '#22D3EE',
+        color: '#FF5A1F',
         frequencyType: h.frequencyType,
         selectedWeekdays: [1, 2, 3, 4, 5],
         weeklyTarget: h.weeklyTarget,

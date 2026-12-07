@@ -4,7 +4,7 @@ import { getAppContainer } from './bootstrap/container';
 import { AppProvider, useApp } from './presentation/context/AppContext';
 import { LegalConsentProvider, useLegalConsent } from './presentation/context/LegalConsentContext';
 import { PremiumProvider } from './presentation/context/PremiumContext';
-import { WelcomeConsentDialog } from './presentation/marketing/WelcomeHeroParts';
+import { WelcomeConsentDialog } from './presentation/marketing/WelcomeConsentDialog';
 import { trackMarketingEvent } from './presentation/marketing/analytics';
 
 const LaunchFlowContent: React.FC<{ onClose: () => void }> = ({ onClose }) => {

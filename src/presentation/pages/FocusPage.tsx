@@ -167,7 +167,7 @@ export const FocusPage: React.FC = () => {
         triggerHudBurst({
           x: bounds.left + bounds.width / 2,
           y: bounds.top + bounds.height / 2,
-          color: '#67E8F9',
+          color: '#FF5A1F',
           count: 140,
           intensity: hudIntensity.level,
         });

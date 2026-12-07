@@ -1,14 +1,31 @@
 /**
- * Pre-seeded FAKE data for the marketing "Live Command Deck" demo.
+ * Pre-seeded FAKE data for the marketing "Live Command Deck" interactive sandbox.
  * Static JSON only — this module must never import Dexie, AppContext or any service.
  */
 export type DemoTabId = 'dashboard' | 'coach' | 'habits' | 'focus';
 
+export interface DemoHabitItem {
+  id: string;
+  name: string;
+  streak: number;
+  done: boolean;
+  schedule: string;
+}
+
+export interface DemoCoachPrompt {
+  id: 'run' | 'sprint' | 'audit';
+  label: string;
+  userMessage: string;
+  coachReply: string;
+  deployLabel: string;
+  deploySummary: string;
+}
+
 export const DEMO_TABS: ReadonlyArray<{ id: DemoTabId; label: string; code: string }> = [
   { id: 'dashboard', label: 'Dashboard', code: 'DC-01' },
-  { id: 'coach', label: 'AI Coach', code: 'COM-05' },
   { id: 'habits', label: 'Habits', code: 'HAB-02' },
   { id: 'focus', label: 'Focus', code: 'FOC-05' },
+  { id: 'coach', label: 'AI Coach', code: 'COM-05' },
 ];
 
 export const DEMO_DASHBOARD = {
@@ -28,17 +45,47 @@ export const DEMO_COACH_EXCHANGE: ReadonlyArray<{ role: 'user' | 'coach'; text: 
   { role: 'user', text: 'I keep skipping my evening run. What should I change?' },
   {
     role: 'coach',
-    text: 'You hit 4 of 5 morning habits but only 1 of 5 evening runs this week. Try moving the run to 07:10, right after your stretch habit — it inherits that streak. Want me to propose the change?',
+    text: 'You hit 4 of 5 morning habits but only 1 of 5 evening runs this week. Move the run to 07:10 right after Morning stretch so it inherits your 21-day anchor streak.',
   },
 ];
 
-export const DEMO_HABITS = [
-  { name: 'Morning stretch', streak: 21, done: true },
-  { name: 'Read 20 pages', streak: 9, done: true },
-  { name: 'Hydrate 2L', streak: 14, done: true },
-  { name: 'Evening run', streak: 2, done: false },
-  { name: 'Journal', streak: 5, done: false },
-] as const;
+export const DEMO_COACH_PROMPTS: readonly DemoCoachPrompt[] = [
+  {
+    id: 'run',
+    label: 'Fix my evening run',
+    userMessage: 'I keep skipping my evening run. What should I change?',
+    coachReply:
+      'Your morning anchor is 80% reliable, while post-18:00 completion drops to 20%. Re-anchor Evening run to 07:10 right after Morning stretch to protect the streak.',
+    deployLabel: 'Deploy to Demo · Reschedule + Lock In',
+    deploySummary: 'Evening run re-anchored to 07:10 and logged (+1 streak).',
+  },
+  {
+    id: 'sprint',
+    label: 'Plan my next 2 hours',
+    userMessage: 'Plan my next 2 hours for maximum deep work output.',
+    coachReply:
+      'Lock a 50-minute uninterrupted architecture sprint now, take a 10-minute reset, then close your Q1 learning plan objective while cognitive load is still high.',
+    deployLabel: 'Deploy to Demo · Arm 50m Sprint',
+    deploySummary: 'Focus chronometer armed to 50:00 and Primary Objective primed.',
+  },
+  {
+    id: 'audit',
+    label: 'Audit my week',
+    userMessage: 'Audit my week and flag the fastest leverage point.',
+    coachReply:
+      'Focus throughput is up 18% and morning routines are nominal. Closing Journal tonight pushes your 5-week heatmap into peak density and adds +25 XP toward Level 13.',
+    deployLabel: 'Deploy to Demo · Close Journal +25 XP',
+    deploySummary: 'Journal habit logged and +25 XP credited to Wayfinder bar.',
+  },
+];
+
+export const DEMO_HABITS: readonly DemoHabitItem[] = [
+  { id: 'stretch', name: 'Morning stretch', streak: 21, done: true, schedule: '06:50' },
+  { id: 'read', name: 'Read 20 pages', streak: 9, done: true, schedule: '07:25' },
+  { id: 'hydrate', name: 'Hydrate 2L', streak: 14, done: true, schedule: 'ALL DAY' },
+  { id: 'run', name: 'Evening run', streak: 2, done: false, schedule: '18:30' },
+  { id: 'journal', name: 'Journal', streak: 5, done: false, schedule: '21:15' },
+];
 
 /** 5 weeks × 7 days intensity grid (0–4), deterministic. */
 export const DEMO_HEATMAP: readonly number[] = [

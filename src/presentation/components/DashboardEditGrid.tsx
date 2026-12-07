@@ -68,13 +68,13 @@ const SortableWidget: React.FC<{
         opacity: isDragging ? 0.55 : 1,
       } as React.CSSProperties}
     >
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border border-dashed border-[var(--border-glow)] bg-[var(--surface-scrim)] p-1.5">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-dashed border-[var(--border-glow)] bg-[var(--surface-elevated)] p-1.5">
         <button
           type="button"
           {...attributes}
           {...listeners}
           aria-label={`Drag ${id} panel`}
-          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center border border-[var(--border-subtle)] text-[var(--ink-secondary)] sm:min-h-[36px] sm:min-w-[36px]"
+          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[7px] hud-btn-secondary text-[var(--ink-secondary)] cursor-grab sm:min-h-[34px] sm:min-w-[34px]"
         >
           <GripVertical className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -82,19 +82,21 @@ const SortableWidget: React.FC<{
           type="button"
           onClick={onVisibilityToggle}
           aria-pressed={!hidden}
-          className="inline-flex min-h-[44px] items-center gap-1 border border-[var(--border-subtle)] px-2 text-xs sm:min-h-[36px]"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[7px] hud-btn-secondary px-2.5 text-xs cursor-pointer sm:min-h-[34px]"
         >
           {hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
           {hidden ? 'Show panel' : 'Visible'}
         </button>
-        <div className="flex items-center gap-1" role="group" aria-label={`${id} panel size`}>
+        <div className="flex items-center gap-0.5 hud-seg-trough p-0.5" role="group" aria-label={`${id} panel size`}>
           {(['S', 'M', 'L', 'XL'] as const).map((option) => (
             <button
               key={option}
               type="button"
               onClick={() => onSizeChange(option)}
               aria-pressed={size === option}
-              className="min-h-[44px] min-w-[44px] border border-[var(--border-subtle)] font-mono text-[11px] aria-pressed:border-[var(--accent-primary)] aria-pressed:text-[var(--accent-primary)] sm:min-h-[36px] sm:min-w-[36px]"
+              className={`min-h-[44px] min-w-[44px] rounded-[6px] font-mono text-[11px] cursor-pointer transition-colors sm:min-h-[30px] sm:min-w-[32px] ${
+                size === option ? 'hud-seg-thumb text-[var(--accent-primary)] font-semibold' : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+              }`}
             >
               {option}
             </button>
@@ -102,7 +104,7 @@ const SortableWidget: React.FC<{
         </div>
       </div>
       {hidden ? (
-        <div className="flex min-h-24 items-center justify-center border border-dashed border-[var(--border-subtle)] text-xs text-[var(--ink-muted)]">
+        <div className="flex min-h-24 items-center justify-center rounded-[10px] border border-dashed border-[var(--border-subtle)] text-xs text-[var(--ink-muted)]">
           Panel hidden
         </div>
       ) : children}

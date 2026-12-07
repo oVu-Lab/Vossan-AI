@@ -376,7 +376,7 @@ export const HudCommandDock: React.FC<{
         <Icon aria-hidden="true" className="h-[14px] w-[14px] shrink-0" />
         <span className="sr-only">{item.label}</span>
         {showTooltip && (
-          <span id={tooltipId} role="tooltip" className="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-50 hidden w-48 -translate-x-1/2 flex-col gap-0.5 border border-[var(--border-glow)] bg-[var(--surface-scrim)] p-2 text-left shadow-[var(--shadow-elevated)] lg:flex">
+          <span id={tooltipId} role="tooltip" className="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-50 hidden w-48 -translate-x-1/2 flex-col gap-0.5 border border-[var(--border-strong)] bg-[var(--surface-scrim)] p-2 text-left shadow-[var(--shadow-elevated)] lg:flex">
             <span className="text-xs font-semibold text-[var(--ink-primary)]">{item.label}</span>
             <span className="text-xs text-[var(--ink-secondary)]">{item.description}</span>
           </span>
@@ -424,7 +424,7 @@ export const HudCommandDock: React.FC<{
       {label === 'Modules' && <span className="hidden text-xs font-medium lg:inline">{label}</span>}
       {label === 'Quick Add' && <span className="sr-only">{label}</span>}
       {tooltipTo === label && (
-        <span role="tooltip" className="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-50 hidden w-48 -translate-x-1/2 flex-col gap-0.5 border border-[var(--border-glow)] bg-[var(--surface-scrim)] p-2 text-left shadow-[var(--shadow-elevated)] lg:flex">
+        <span role="tooltip" className="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-50 hidden w-48 -translate-x-1/2 flex-col gap-0.5 border border-[var(--border-strong)] bg-[var(--surface-scrim)] p-2 text-left shadow-[var(--shadow-elevated)] lg:flex">
           <span className="text-xs font-semibold text-[var(--ink-primary)]">{label}</span>
           <span className="text-xs text-[var(--ink-secondary)]">{description}</span>
         </span>
@@ -437,7 +437,7 @@ export const HudCommandDock: React.FC<{
     <div className="space-y-5">
       {moduleGroups.map((group) => (
         <section key={group.label} aria-labelledby={`dock-module-${group.label.replace(/[^a-z0-9]+/gi, '-')}`}>
-          <h3 id={`dock-module-${group.label.replace(/[^a-z0-9]+/gi, '-')}`} className="mb-2 border-b border-[var(--border-subtle)] pb-1 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+          <h3 id={`dock-module-${group.label.replace(/[^a-z0-9]+/gi, '-')}`} className="mb-2 border-b border-[var(--border-subtle)] pb-1 font-mono text-[10.5px] uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
             {group.label}
           </h3>
           <div className="grid gap-2 min-[560px]:grid-cols-2">
@@ -445,9 +445,9 @@ export const HudCommandDock: React.FC<{
               const Icon = item.icon;
               const pinned = effectivePins.includes(item.to);
               return (
-                <div key={item.to} className="flex min-w-0 items-stretch border border-[var(--border-subtle)] bg-[var(--surface-scrim)]">
-                  <NavLink to={item.to} onClick={() => setModulesOpen(false)} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 p-2 text-left">
-                    <Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--accent-strong)] dark:text-[var(--accent-primary)]" />
+                <div key={item.to} className="mecha-keycap flex min-w-0 items-stretch">
+                  <NavLink to={item.to} onClick={() => setModulesOpen(false)} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2.5 p-2 text-left">
+                    <Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--ink-secondary)]" />
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-medium leading-tight text-[var(--ink-primary)]">{item.label}</span>
                       <span className="block text-xs leading-tight text-[var(--ink-secondary)]">{item.description ?? group.label}</span>
@@ -458,7 +458,9 @@ export const HudCommandDock: React.FC<{
                     onClick={() => togglePin(item.to)}
                     aria-pressed={pinned}
                     aria-label={`${pinned ? 'Unpin' : 'Pin'} ${item.label} ${pinned ? 'from' : 'to'} desktop dock`}
-                    className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center border-l border-[var(--border-subtle)] text-[var(--accent-strong)] hover:border-[var(--accent-primary)] dark:text-[var(--accent-primary)]"
+                    className={`inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center border-l border-[var(--border-subtle)] cursor-pointer transition-colors ${
+                      pinned ? 'text-[var(--accent-primary)]' : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                    }`}
                   >
                     {pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
                   </button>
@@ -498,11 +500,27 @@ export const HudCommandDock: React.FC<{
       aria-atomic="true"
       className={`hud-info-display relative flex min-w-0 flex-col items-center justify-center overflow-hidden text-center ${className}`}
     >
+      {/* Crisp 4-corner micro-targeting brackets inside OLED readout */}
+      <span aria-hidden="true" className="pointer-events-none absolute top-[3px] left-[3px] h-[5px] w-[5px] border-t border-l border-[var(--border-strong)] opacity-80" />
+      <span aria-hidden="true" className="pointer-events-none absolute top-[3px] right-[3px] h-[5px] w-[5px] border-t border-r border-[var(--border-strong)] opacity-80" />
+      <span aria-hidden="true" className="pointer-events-none absolute bottom-[3px] left-[3px] h-[5px] w-[5px] border-b border-l border-[var(--border-strong)] opacity-80" />
+      <span aria-hidden="true" className="pointer-events-none absolute bottom-[3px] right-[3px] h-[5px] w-[5px] border-b border-r border-[var(--border-strong)] opacity-80" />
+
       {routePulse > 1 && !reducedMotion && (
         <span key={`dock-scan-${routePulse}`} aria-hidden="true" className="hud-transition-scan pointer-events-none absolute top-0 inset-x-0 h-[1.5px]" />
       )}
-      <span className="truncate font-mono text-[9.5px] leading-none uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-        {displayState.groupLabel} <span aria-hidden="true">·</span> {isPreviewMode ? 'PREVIEW' : 'ACTIVE'}
+      <span className="inline-flex max-w-full items-center gap-1.5 truncate font-mono text-[9.5px] leading-none uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+        <span
+          aria-hidden="true"
+          className="h-[4.5px] w-[4.5px] rounded-full shrink-0"
+          style={{
+            backgroundColor: isPreviewMode ? 'var(--accent-primary)' : 'var(--signal-emerald)',
+            boxShadow: isPreviewMode ? '0 0 6px var(--accent-primary)' : '0 0 6px var(--signal-emerald)',
+          }}
+        />
+        <span className="truncate">
+          {displayState.groupLabel} <span aria-hidden="true">·</span> {isPreviewMode ? 'PREVIEW' : 'ACTIVE'}
+        </span>
       </span>
       <span key={infoSwapKey} className={`flex min-w-0 items-center gap-1.5 font-display text-xs font-bold leading-tight uppercase text-[var(--ink-primary)] ${reducedMotion ? '' : 'hud-info-text-swap'}`}>
         {DisplayIcon && <DisplayIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />}
@@ -528,22 +546,35 @@ export const HudCommandDock: React.FC<{
       <div
         data-console-rail=""
         onKeyDown={handleRailKeyDown}
-        className="hud-console-shell pointer-events-auto relative w-full max-w-[500px] md:max-w-[760px] lg:w-auto lg:max-w-[920px]"
+        className="hud-console-shell pointer-events-auto relative w-full max-w-[500px] md:max-w-[760px] lg:w-auto lg:max-w-[940px]"
       >
+        {/* Protruding machined wing stabilizer blades (desktop avionics silhouette) */}
+        <span aria-hidden="true" className="hud-dock-wing-left hidden lg:block" />
+        <span aria-hidden="true" className="hud-dock-wing-right hidden lg:block" />
+
         <div aria-hidden="true" className="hud-console-frame hud-octagon-md" />
         <div aria-hidden="true" className="hud-console-fill hud-octagon-md" />
 
-        <div className="relative z-[1] hidden items-center justify-center gap-2 px-3 py-1 lg:flex">
+        {/* Bright machined titanium-cobalt top catchlight ridge */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-[1.5px] left-5 right-5 z-[2] h-[1.5px]"
+          style={{
+            background: 'linear-gradient(90deg, transparent 0%, rgba(140, 197, 255, 0.72) 18%, rgba(46, 139, 255, 0.85) 50%, rgba(140, 197, 255, 0.72) 82%, transparent 100%)',
+          }}
+        />
+
+        <div className="relative z-[1] hidden items-center justify-center gap-2.5 px-4 py-1.5 lg:flex">
           {operatorSlot && (
             <div className="shrink-0 pr-2 border-r border-[var(--border-subtle)]">
               {operatorSlot}
             </div>
           )}
-          <div role="group" aria-label="Primary dock modules" className="flex items-center gap-1">
-            {desktopItems.map((item) => renderIconButton(item, 'h-7 w-7', true, 'desktop'))}
+          <div role="group" aria-label="Primary dock modules" className="flex items-center gap-1.5">
+            {desktopItems.map((item) => renderIconButton(item, 'h-8 w-8', true, 'desktop'))}
           </div>
-          {renderInfoDisplay('hud-nav-info-display', 'h-[50px] w-[204px] shrink-0 px-2.5 py-1 justify-center gap-0.5')}
-          {renderDockAction('Modules', 'Browse all modules and customize pinned routes', Boxes, moduleActive, () => setModulesOpen(true), 'h-7 px-2', 'desktop')}
+          {renderInfoDisplay('hud-nav-info-display', 'h-[54px] w-[216px] shrink-0 px-3.5 py-1.5 justify-center gap-0.5')}
+          {renderDockAction('Modules', 'Browse all modules and customize pinned routes', Boxes, moduleActive, () => setModulesOpen(true), 'h-8 px-2.5', 'desktop')}
         </div>
 
         <div className="relative z-[1] hidden flex-col items-center gap-1 px-3 py-1.5 min-[769px]:flex lg:hidden">
@@ -559,7 +590,7 @@ export const HudCommandDock: React.FC<{
           <div className="sr-only">{renderInfoDisplay('hud-nav-info-display-mobile', '')}</div>
           {mobileDashboard && renderIconButton(mobileDashboard, 'h-11 w-11', true, 'mobile')}
           {mobileCoach && renderIconButton(mobileCoach, 'h-11 w-11', false, 'mobile')}
-          {renderDockAction('Quick Add', 'Create a task, log a habit, start focus, or ask Coach', Plus, false, () => setQuickAddOpen(true), '!-mt-3 !h-12 !w-12 rounded-full border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-ink)] shadow-[0_0_16px_var(--accent-glow)]', 'mobile')}
+          {renderDockAction('Quick Add', 'Create a task, log a habit, start focus, or ask Coach', Plus, false, () => setQuickAddOpen(true), '!-mt-3 !h-12 !w-12 hud-octagon-sm !border-[var(--accent-strong)] !bg-[var(--accent-primary)] !text-[#F5F9FF] shadow-[0_0_16px_var(--accent-glow)]', 'mobile')}
           {mobileHabits && renderIconButton(mobileHabits, 'h-11 w-11', false, 'mobile')}
           {renderDockAction('Modules', 'Browse all modules', Boxes, moduleActive, () => setModulesOpen(true), 'h-11 w-11', 'mobile')}
         </div>
@@ -626,9 +657,9 @@ export const HudViewport: React.FC<{
         <span aria-hidden="true" className="hud-plate-frame hud-octagon absolute" />
         <span aria-hidden="true" className="hud-plate-fill hud-octagon absolute" />
 
-        {/* Subtle corner accents on top-left and bottom-right diagonals */}
-        <span aria-hidden="true" className="hud-plate-notch n-tl opacity-65" />
-        <span aria-hidden="true" className="hud-plate-notch n-br opacity-65" />
+        {/* Crisp titanium corner accents on top-left and bottom-right diagonals */}
+        <span aria-hidden="true" className="hud-plate-notch n-tl opacity-90" />
+        <span aria-hidden="true" className="hud-plate-notch n-br opacity-90" />
 
         {/* Scrollable content layer inside the display plate */}
         <div className="absolute inset-0 z-[1] px-1.5 py-1 sm:px-2 sm:py-1">

@@ -59,7 +59,7 @@ describe('legalPolicyAccess — public routes, navigation, footer, onboarding, s
   });
 
   it('welcome consent dialog renders an unchecked welcome-terms-checkbox and the landing page keeps LegalFooter', () => {
-    const consentSource = readRepoFile('src/presentation/marketing/WelcomeHeroParts.tsx');
+    const consentSource = readRepoFile('src/presentation/marketing/WelcomeConsentDialog.tsx');
     const welcomeSource = readRepoFile('src/presentation/pages/WelcomePage.tsx');
     const launchFlowSource = readRepoFile('src/AppWelcomeLaunchFlow.tsx');
     const appSource = readRepoFile('src/App.tsx');

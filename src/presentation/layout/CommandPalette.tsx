@@ -265,7 +265,7 @@ const PaletteRow: React.FC<{
     value={value}
     keywords={keywords}
     onSelect={onSelect}
-    className="hud-command-palette-row group flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-sm border border-transparent px-3 py-1.5 text-sm text-[var(--ink-primary)] aria-selected:border-[var(--accent-primary)]/50 aria-selected:bg-[var(--accent-soft)] aria-selected:shadow-[inset_0_0_20px_var(--accent-soft)]"
+    className="hud-command-palette-row group flex min-h-11 cursor-pointer items-center justify-between gap-3 chamfer-xs border border-transparent px-3 py-1.5 text-sm text-[var(--ink-primary)] aria-selected:border-[var(--accent-primary)]/50 aria-selected:bg-[var(--accent-soft)] aria-selected:shadow-[inset_0_0_20px_var(--accent-soft)]"
   >
     <span className="min-w-0">
       <span className="block truncate font-medium">{label}{active ? ' · Current' : ''}</span>

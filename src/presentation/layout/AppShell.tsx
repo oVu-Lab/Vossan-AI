@@ -315,7 +315,7 @@ export const AppShell: React.FC = () => {
     triggerHudBurst({
       x: window.innerWidth / 2,
       y: window.innerHeight / 3,
-      color: '#67E8F9',
+      color: '#2E8BFF',
       count: 120,
       intensity: hudIntensity.level,
     });
@@ -586,8 +586,19 @@ export const AppShell: React.FC = () => {
       {/* HUD Status Strip */}
       <header
         aria-label="HUD status strip"
-        className="relative z-20 flex min-h-[44px] shrink-0 items-center justify-between gap-1 border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)] pl-safe pr-safe pt-safe sm:h-[34px] sm:min-h-0"
+        className="relative z-20 flex min-h-[44px] shrink-0 items-center justify-between gap-1 border-b border-[var(--border-strong)]/60 bg-gradient-to-b from-[var(--surface-panel)] to-[var(--surface-elevated)] pl-safe pr-safe pt-safe sm:h-[34px] sm:min-h-0 overflow-x-clip shadow-[0_6px_18px_-10px_rgba(0,0,0,0.9)]"
       >
+        {/* Crisp top specular titanium edge + animated bottom optical scan pulse */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 inset-x-0 h-[1px] opacity-40"
+          style={{
+            background: 'linear-gradient(90deg, transparent 0%, rgba(140, 197, 255, 0.56) 22%, rgba(46, 139, 255, 0.72) 50%, rgba(140, 197, 255, 0.56) 78%, transparent 100%)',
+          }}
+        />
+        {!reducedMotion && hudIntensity.level !== 'minimal' && (
+          <span aria-hidden="true" className="mecha-header-laser" />
+        )}
         <div className="flex min-w-0 shrink-0 items-center gap-1.5 pl-2 sm:pl-3">
           <Link to="/" className="group flex shrink-0 items-center gap-1.5" aria-label={`${APP_CONFIG.name} home`}>
             <MeridianMark className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:scale-105" />
@@ -595,16 +606,22 @@ export const AppShell: React.FC = () => {
               {APP_CONFIG.name}
             </span>
           </Link>
-          <span className="hidden h-3 w-px bg-[var(--border-strong)] opacity-40 sm:block" aria-hidden="true" />
+          <span className="hidden font-mono text-[10px] text-[var(--border-strong)] select-none sm:inline" aria-hidden="true">//</span>
           <span
             key={location.pathname}
-            className={`hidden min-w-0 truncate font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] sm:block ${
+            className={`hidden min-w-0 items-center gap-1.5 truncate font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)] sm:inline-flex ${
               hudIntensity.effects.glitchRoute ? 'hud-route-glitch' : ''
             }`}
             aria-label="Active module"
             data-glitch-text={`${routeCode} / ${routeLabel}`}
           >
-            {routeCode} / {routeLabel}
+            <span
+              aria-hidden="true"
+              className="h-[5px] w-[5px] rounded-full bg-[var(--accent-primary)] shadow-[0_0_6px_var(--accent-primary)] shrink-0"
+            />
+            <span className="font-semibold text-[var(--ink-primary)]">{routeCode}</span>
+            <span className="text-[var(--ink-muted)]">/</span>
+            <span className="truncate text-[var(--ink-primary)]">{routeLabel}</span>
           </span>
           <TelemetryChip
             compact
@@ -627,22 +644,26 @@ export const AppShell: React.FC = () => {
           />
         </div>
 
-        <div className="hidden min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden px-1 sm:flex">
+        <div className="hidden min-w-0 flex-1 items-center justify-center gap-1.5 overflow-hidden px-1 sm:flex">
           <TelemetryChip
             to="/achievements"
             testId={isCompact ? undefined : 'sidebar-xp-card'}
             compact
             label="XP + LV"
+            tone="accent"
             value={`LV ${String(levelInfo.level).padStart(2, '0')} · ${xpSummary.displayedXp} XP`}
             ariaLabel={`Operator rank clearance: ${levelInfo.title}, level ${levelInfo.level}, ${xpSummary.displayedXp} XP`}
             animateChange={hudIntensity.level !== 'minimal'}
           />
+          <span className="hidden font-mono text-[9.5px] text-[var(--border-strong)] opacity-60 select-none md:inline" aria-hidden="true">//</span>
           <div className="hidden md:block">
             <TelemetryChip compact label="Streak" value={streak} tone="amber" ariaLabel={`Current streak ${streak}`} animateChange={hudIntensity.level !== 'minimal'} />
           </div>
+          <span className="hidden font-mono text-[9.5px] text-[var(--border-strong)] opacity-60 select-none xl:inline" aria-hidden="true">//</span>
           <div className="hidden xl:block">
-            <TelemetryChip compact label="Local Time" value={localTime} tone="accent" animateChange={hudIntensity.level !== 'minimal'} />
+            <TelemetryChip compact label="Local Time" value={localTime} tone="neutral" animateChange={hudIntensity.level !== 'minimal'} />
           </div>
+          <span className="hidden font-mono text-[9.5px] text-[var(--border-strong)] opacity-60 select-none xl:inline" aria-hidden="true">//</span>
           <div className="hidden xl:block">
             <TelemetryChip
               compact
@@ -652,6 +673,7 @@ export const AppShell: React.FC = () => {
               animateChange={hudIntensity.level !== 'minimal'}
             />
           </div>
+          <span className="hidden font-mono text-[9.5px] text-[var(--border-strong)] opacity-60 select-none 2xl:inline" aria-hidden="true">//</span>
           <div className="hidden 2xl:block">
             <TelemetryChip
               compact
@@ -679,31 +701,31 @@ export const AppShell: React.FC = () => {
             type="button"
             onClick={() => setCommandPaletteOpen(true)}
             aria-label="Search or command… ⌘K"
-            className="hidden h-[26px] min-h-0 items-center gap-1.5 border border-[var(--border-subtle)] bg-[var(--surface-scrim)] px-1.5 text-[10px] text-[var(--ink-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--ink-primary)] sm:inline-flex"
+            className="mecha-keycap hidden h-[26px] min-h-0 items-center gap-1.5 px-2.5 text-[10px] sm:inline-flex cursor-pointer"
           >
             <Command className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden xl:inline">Search…</span>
-            <kbd className="font-mono text-[11px]">⌘K</kbd>
+            <kbd className="font-mono text-[10.5px] text-[var(--ink-primary)]">⌘K</kbd>
           </button>
           <button
             type="button"
             onClick={() => setCommandPaletteOpen(true)}
             aria-label="Open command palette"
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center border border-[var(--border-subtle)] bg-[var(--surface-scrim)] text-[var(--accent-strong)] sm:hidden"
+            className="mecha-keycap inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-[var(--ink-primary)] sm:hidden cursor-pointer"
           >
             <Command className="h-4 w-4" aria-hidden="true" />
           </button>
           <div className="hidden items-center gap-1 lg:flex">
-            <button type="button" onClick={toggleSound} aria-pressed={soundEnabled} aria-label={soundEnabled ? 'Mute interface sound effects' : 'Enable interface sound effects'} className="inline-flex h-[26px] min-h-0 w-[26px] items-center justify-center border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--accent-primary)]">
+            <button type="button" onClick={toggleSound} aria-pressed={soundEnabled} aria-label={soundEnabled ? 'Mute interface sound effects' : 'Enable interface sound effects'} className="mecha-keycap inline-flex h-[26px] min-h-0 w-[28px] items-center justify-center cursor-pointer">
               {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
             </button>
-            <button type="button" onClick={toggleTheme} aria-label={currentTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} className="inline-flex h-[26px] min-h-0 w-[26px] items-center justify-center border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--accent-primary)]">
+            <button type="button" onClick={toggleTheme} aria-label={currentTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} className="mecha-keycap inline-flex h-[26px] min-h-0 w-[28px] items-center justify-center cursor-pointer">
               {currentTheme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
             </button>
-            <Link to="/coach" className="inline-flex h-[26px] min-h-0 items-center gap-1 border border-[var(--accent-primary)]/40 bg-[var(--accent-soft)] px-1.5 text-[10px] font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-              <MessageSquare className="h-3 w-3" />Ask Coach
+            <Link to="/coach" className="mecha-keycap inline-flex h-[26px] min-h-0 items-center gap-1.5 px-2.5 text-[10px] font-medium text-[var(--ink-primary)]">
+              <MessageSquare className="h-3 w-3 text-[var(--signal-emerald)]" />Ask Coach
             </Link>
-            <button type="button" data-testid={isMobileControls ? undefined : 'navigation-mode-toggle'} onClick={() => { playInterfaceSound('toggle'); void updatePreferences({ navigationMode: isLegacyNav ? 'hud' : 'legacy' }); }} aria-pressed={isLegacyNav} aria-label={isLegacyNav ? 'Switch to HUD navigation' : 'Switch to legacy navigation'} className="inline-flex h-[26px] min-h-0 items-center gap-1 border border-[var(--border-subtle)] px-1.5 font-mono text-[10px] uppercase tracking-wide text-[var(--ink-secondary)]">
+            <button type="button" data-testid={isMobileControls ? undefined : 'navigation-mode-toggle'} onClick={() => { playInterfaceSound('toggle'); void updatePreferences({ navigationMode: isLegacyNav ? 'hud' : 'legacy' }); }} aria-pressed={isLegacyNav} aria-label={isLegacyNav ? 'Switch to HUD navigation' : 'Switch to legacy navigation'} className="mecha-keycap inline-flex h-[26px] min-h-0 items-center gap-1 px-2 font-mono text-[10px] uppercase tracking-wide cursor-pointer">
               <PanelLeft className="h-3 w-3" aria-hidden="true" /><span className="hidden 2xl:inline">{isLegacyNav ? 'Legacy' : 'HUD'}</span>
             </button>
           </div>
@@ -714,22 +736,22 @@ export const AppShell: React.FC = () => {
               aria-expanded={intensityPopoverOpen}
               aria-haspopup="dialog"
               aria-label="System menu: sound, theme, HUD intensity, navigation mode"
-              className="inline-flex h-[26px] min-h-0 items-center justify-center border border-[var(--border-subtle)] bg-[var(--surface-scrim)] px-1.5 text-[var(--ink-secondary)] hover:border-[var(--accent-primary)]"
+              className="mecha-keycap inline-flex h-[26px] min-h-0 w-[28px] items-center justify-center cursor-pointer"
             >
               <Settings className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
             {intensityPopoverOpen && (
-              <div role="dialog" aria-label="System menu" className="absolute right-0 top-full z-50 mt-2 w-64 border border-[var(--border-glow)] bg-[var(--surface-elevated)] p-3 shadow-[var(--shadow-elevated)]">
+              <div role="dialog" aria-label="System menu" className="mecha-frame mecha-cut-sm absolute right-0 top-full z-50 mt-2 w-64 p-3 shadow-[var(--shadow-elevated)]">
                 <div className="mb-2 flex gap-1 border-b border-[var(--border-subtle)] pb-2 lg:hidden">
-                  <button type="button" onClick={toggleSound} aria-pressed={soundEnabled} aria-label={soundEnabled ? 'Mute interface sound effects' : 'Enable interface sound effects'} className="inline-flex min-h-[36px] flex-1 items-center justify-center border border-[var(--border-subtle)] text-[var(--ink-secondary)]">
+                  <button type="button" onClick={toggleSound} aria-pressed={soundEnabled} aria-label={soundEnabled ? 'Mute interface sound effects' : 'Enable interface sound effects'} className="mecha-keycap inline-flex min-h-[36px] flex-1 items-center justify-center">
                     {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
                   </button>
-                  <button type="button" onClick={toggleTheme} aria-label={currentTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} className="inline-flex min-h-[36px] flex-1 items-center justify-center border border-[var(--border-subtle)] text-[var(--ink-secondary)]">
+                  <button type="button" onClick={toggleTheme} aria-label={currentTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} className="mecha-keycap inline-flex min-h-[36px] flex-1 items-center justify-center">
                     {currentTheme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
                   </button>
                 </div>
                 {intensitySelector}
-                <button type="button" data-testid="navigation-mode-toggle-menu" onClick={() => { playInterfaceSound('toggle'); void updatePreferences({ navigationMode: isLegacyNav ? 'hud' : 'legacy' }); setIntensityPopoverOpen(false); }} className="mt-2 flex min-h-[36px] w-full items-center gap-2 border border-[var(--border-subtle)] px-2 font-mono text-[10px] uppercase tracking-wide text-[var(--ink-secondary)]">
+                <button type="button" data-testid="navigation-mode-toggle-menu" onClick={() => { playInterfaceSound('toggle'); void updatePreferences({ navigationMode: isLegacyNav ? 'hud' : 'legacy' }); setIntensityPopoverOpen(false); }} className="mecha-keycap mt-2 flex min-h-[36px] w-full items-center gap-2 px-2.5 font-mono text-[10px] uppercase tracking-wide cursor-pointer">
                   <PanelLeft className="h-3 w-3" aria-hidden="true" />{isLegacyNav ? 'HUD nav' : 'Legacy nav'}
                 </button>
               </div>
@@ -740,7 +762,7 @@ export const AppShell: React.FC = () => {
             onClick={() => setMobileOverflowOpen(true)}
             aria-label="Open system controls"
             aria-haspopup="dialog"
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center border border-[var(--border-subtle)] bg-[var(--surface-scrim)] text-[var(--ink-secondary)] lg:hidden"
+            className="mecha-keycap inline-flex min-h-[44px] min-w-[44px] items-center justify-center lg:hidden cursor-pointer"
           >
             <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
           </button>

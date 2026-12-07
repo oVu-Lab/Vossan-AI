@@ -6,6 +6,7 @@ import { SciFiSideEnvironments } from './SciFiSideEnvironments';
 import { playInterfaceSound } from './sound';
 import { Button, EmptyState } from './primitives';
 import { CornerBrackets } from './CornerBrackets';
+import { MechaArmorClamps } from './MechaArmorClamps';
 export { CornerBrackets } from './CornerBrackets';
 
 export interface TelemetryChipProps {
@@ -56,10 +57,23 @@ export const TelemetryChip: React.FC<TelemetryChipProps> = ({
 
   const content = (
     <>
-      {icon && <span aria-hidden="true" className="shrink-0" style={{ color: tones[tone] }}>{icon}</span>}
+      {icon ? (
+        <span aria-hidden="true" className="shrink-0" style={{ color: tones[tone] }}>
+          {icon}
+        </span>
+      ) : (
+        <span
+          aria-hidden="true"
+          className="h-[5px] w-[5px] rounded-full shrink-0"
+          style={{
+            backgroundColor: tones[tone],
+            boxShadow: tone === 'neutral' ? undefined : `0 0 6px ${tones[tone]}`,
+          }}
+        />
+      )}
       {compact ? (
-        <span className="flex min-w-0 items-baseline gap-1 whitespace-nowrap leading-none">
-          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">{label}</span>
+        <span className="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap leading-none">
+          <span className="font-mono text-[9.5px] uppercase tracking-[0.11em] text-[var(--ink-secondary)]">{label}</span>
           <span className="font-mono text-[11px] font-semibold tabular-nums text-[var(--ink-primary)]">{value}</span>
         </span>
       ) : (
@@ -77,10 +91,9 @@ export const TelemetryChip: React.FC<TelemetryChipProps> = ({
   const sharedProps = {
     'data-testid': testId,
     'aria-label': ariaLabel,
-    className: `inline-flex min-w-0 items-center gap-1.5 border bg-[var(--surface-scrim)] text-left transition-[border-color,box-shadow] duration-200 ${
-      compact ? 'h-[24px] min-h-0 max-sm:h-[36px] px-1.5' : 'px-2 py-1'
-    } ${
-      highlighted ? 'border-[var(--accent-primary)] shadow-[0_0_0_1px_var(--accent-primary)]' : 'border-[var(--border-subtle)]'
+    'data-active': highlighted ? 'true' : undefined,
+    className: `mecha-keycap inline-flex min-w-0 items-center gap-1.5 text-left ${
+      compact ? 'h-[25px] min-h-0 max-sm:h-[36px] px-2.5' : 'px-3 py-1.5'
     } ${className}`,
   };
 
@@ -94,16 +107,20 @@ export const TelemetryChip: React.FC<TelemetryChipProps> = ({
 };
 
 /* -------------------------------------------------------------------------- */
-/* Chamfered Instrument Panel (3-Tier Surface Grammar: hero / default / quiet)*/
+/* Chamfered Instrument Panel (Double-Layer Beveled Obsidian Armor Frame)     */
 /* -------------------------------------------------------------------------- */
 export interface ChamferPanelProps extends React.HTMLAttributes<HTMLElement> {
   as?: 'section' | 'div' | 'article' | 'aside';
   variant?: 'default' | 'hero' | 'quiet';
-  chamfer?: 'sm' | 'md' | 'lg';
+  chamfer?: 'xs' | 'sm' | 'md' | 'lg';
   brackets?: boolean;
+  snapBrackets?: boolean;
   accentTop?: boolean;
   accentColor?: string;
   interactive?: boolean;
+  trackPointer?: boolean;
+  indexCode?: string;
+  clamps?: boolean;
 }
 
 export const ChamferPanel: React.FC<ChamferPanelProps> = ({
@@ -111,40 +128,107 @@ export const ChamferPanel: React.FC<ChamferPanelProps> = ({
   variant = 'default',
   chamfer = 'md',
   brackets = false,
+  snapBrackets = false,
   accentTop = false,
-  accentColor = 'var(--accent-primary)',
+  accentColor = 'var(--border-strong)',
   interactive = false,
+  trackPointer = false,
+  indexCode,
+  clamps,
   className = '',
+  onPointerMove,
+  onPointerLeave,
   children,
   ...rest
 }) => {
+  const showClamps = clamps ?? chamfer !== 'xs';
   const Tag = as;
-  const chamferClass = chamfer === 'lg' ? 'chamfer-lg' : chamfer === 'sm' ? 'chamfer-sm' : 'chamfer-md';
-  const surfaceClass =
+  const rafRef = useRef<number | null>(null);
+  const cutClass =
+    chamfer === 'lg'
+      ? 'mecha-cut-lg'
+      : chamfer === 'sm'
+        ? 'mecha-cut-sm'
+        : chamfer === 'xs'
+          ? 'mecha-cut-xs'
+          : 'mecha-cut-md';
+  const variantClass =
     variant === 'hero'
-      ? 'hud-surface-hero'
+      ? 'mecha-frame-hero'
       : variant === 'quiet'
-        ? 'hud-surface-quiet'
-        : 'hud-surface';
+        ? 'mecha-frame-quiet'
+        : '';
+
+  const handlePointerMove: React.PointerEventHandler<HTMLElement> = (event) => {
+    onPointerMove?.(event);
+    if (!trackPointer || event.pointerType !== 'mouse') return;
+    const target = event.currentTarget;
+    const clientX = event.clientX;
+    const clientY = event.clientY;
+    if (rafRef.current !== null) return;
+    rafRef.current = window.requestAnimationFrame(() => {
+      rafRef.current = null;
+      const rect = target.getBoundingClientRect();
+      target.style.setProperty('--mx', `${Math.round(clientX - rect.left)}px`);
+      target.style.setProperty('--my', `${Math.round(clientY - rect.top)}px`);
+    });
+  };
+
+  const handlePointerLeave: React.PointerEventHandler<HTMLElement> = (event) => {
+    onPointerLeave?.(event);
+    if (!trackPointer) return;
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    event.currentTarget.style.setProperty('--mx', '-999px');
+    event.currentTarget.style.setProperty('--my', '-999px');
+  };
+
+  useEffect(
+    () => () => {
+      if (rafRef.current !== null) window.cancelAnimationFrame(rafRef.current);
+    },
+    [],
+  );
 
   return (
     <Tag
-      className={`${surfaceClass} ${chamferClass} ${
-        interactive ? 'hud-interactive transition-[background-color,border-color,transform] duration-150' : ''
-      } ${className}`}
+      onPointerMove={trackPointer ? handlePointerMove : onPointerMove}
+      onPointerLeave={trackPointer ? handlePointerLeave : onPointerLeave}
+      className={`mecha-frame ${cutClass} ${variantClass} ${
+        interactive ? 'group mecha-frame-interactive' : ''
+      } ${trackPointer ? 'mecha-track-rim' : ''} ${className}`}
       {...rest}
     >
+      {showClamps && (
+        <MechaArmorClamps
+          chamfer={chamfer}
+          hero={variant === 'hero'}
+          accentColor={accentTop ? accentColor : undefined}
+        />
+      )}
       {(accentTop || variant === 'hero') && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-0 left-0 right-5 h-[1.5px]"
+          className="pointer-events-none absolute top-[1px] left-1 right-5 h-[1.5px] z-10"
           style={{
-            background: `linear-gradient(90deg, ${accentColor} 0%, transparent 68%)`,
-            opacity: variant === 'hero' ? 0.85 : 0.45,
+            background: `linear-gradient(90deg, ${variant === 'hero' ? 'var(--accent-strong)' : accentColor} 0%, transparent 72%)`,
+            opacity: variant === 'hero' ? 0.94 : 0.62,
           }}
         />
       )}
-      {(brackets || variant === 'hero') && <CornerBrackets color={accentColor} />}
+      {variant === 'hero' && (
+        <span aria-hidden="true" className="mecha-panel-trace-packet" />
+      )}
+      {(brackets || snapBrackets || variant === 'hero') && (
+        <CornerBrackets
+          color={variant === 'hero' ? 'var(--accent-strong)' : accentColor}
+          allFour={variant === 'hero' || snapBrackets}
+          snapOnHover={snapBrackets}
+          indexCode={indexCode}
+        />
+      )}
       {children}
     </Tag>
   );
@@ -408,13 +492,13 @@ export const TelemetryMetric: React.FC<{
     typeof progress === 'number' ? Math.max(0, Math.min(100, Math.round(progress))) : undefined;
 
   return (
-    <div className="relative hud-surface chamfer-sm px-3 py-2 flex flex-col justify-between gap-1 min-w-0 overflow-hidden">
+    <div className="relative mecha-frame mecha-cut-sm px-3 py-2 flex flex-col justify-between gap-1 min-w-0 overflow-hidden">
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 left-0 right-6 h-[1.5px]"
+        className="pointer-events-none absolute top-[1px] left-1 right-6 h-[1.5px]"
         style={{
-          background: `linear-gradient(90deg, ${accentColor} 0%, transparent 55%)`,
-          opacity: 0.55,
+          background: `linear-gradient(90deg, ${accentColor} 0%, transparent 58%)`,
+          opacity: 0.72,
         }}
       />
       <div className="flex items-center justify-between gap-1.5">
@@ -452,7 +536,7 @@ export const TelemetryMetric: React.FC<{
 };
 
 /* -------------------------------------------------------------------------- */
-/* Meridian Signature Hex-Core Momentum Reactor (Compact Dashboard Module)    */
+/* Vossan Precision Hex-Core Momentum Reactor (60-Tick Azimuth Avionics Dial) */
 /* -------------------------------------------------------------------------- */
 export const HexReactorDial: React.FC<{
   habitPct: number;
@@ -487,11 +571,11 @@ export const HexReactorDial: React.FC<{
   const displayPctRef = useRef(intensityLevel === 'minimal' ? overallPct : 0);
   const [shockwave, setShockwave] = useState(false);
   const previousPct = useRef(overallPct);
-  const dialSize = size === 'sm' ? 'w-[96px] h-[96px] xl:w-[106px] xl:h-[106px]' : 'h-[140px] w-[140px]';
+  const dialSize = size === 'sm' ? 'w-[108px] h-[108px] xl:w-[116px] xl:h-[116px]' : 'h-[156px] w-[156px]';
   const tracks = [
-    { radius: 102, value: habitPct, color: 'var(--accent-primary)', width: 7 },
-    { radius: 86, value: taskPct, color: 'var(--highlight-primary)', width: 6 },
-    { radius: 70, value: focusPct, color: 'var(--signal-emerald)', width: 5 },
+    { radius: 95, value: habitPct, color: 'var(--accent-primary)', width: 5.5 },
+    { radius: 83, value: taskPct, color: 'var(--ink-primary)', width: 4.5 },
+    { radius: 72, value: focusPct, color: 'var(--signal-emerald)', width: 4 },
   ];
 
   useEffect(() => {
@@ -546,78 +630,299 @@ export const HexReactorDial: React.FC<{
     };
   }, [inView, intensityLevel, overallPct]);
 
+  const animated = intensityLevel !== 'minimal' && !paused;
   const label = ariaLabel ?? `Daily progress ${overallPct}%: habits ${habitPct}%, tasks ${taskPct}%, focus ${focusPct}%`;
+  const activeGoalTicks = Math.round((clamped(goalsPct) / 100) * 60);
+
   return (
     <div ref={dialRef} className="flex flex-col items-center" data-testid="hex-momentum-reactor">
       <div className={`relative ${dialSize} flex items-center justify-center`}>
-        <svg viewBox="0 0 240 240" className="h-full w-full" role="img" aria-label={label}>
-          <circle cx="120" cy="120" r="112" fill="none" stroke="var(--accent-primary)" strokeDasharray="3 7" strokeOpacity="0.3" />
-          {Array.from({ length: 28 }, (_, index) => {
-            const angle = (index / 28) * Math.PI * 2 - Math.PI / 2;
-            const active = index < Math.round(clamped(goalsPct) / 100 * 28);
+        <svg viewBox="-10 -10 260 260" className="h-full w-full" role="img" aria-label={label}>
+          <defs>
+            <linearGradient id="vossan-radar-sweep" x1="120" y1="120" x2="196" y2="52" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#8CC5FF" stopOpacity="0.48" />
+              <stop offset="48%" stopColor="#2E8BFF" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="#2E8BFF" stopOpacity="0" />
+            </linearGradient>
+            <radialGradient id="vossan-hex-core" cx="50%" cy="42%" r="62%">
+              <stop offset="0%" stopColor="var(--surface-hover)" stopOpacity="1" />
+              <stop offset="66%" stopColor="var(--surface-panel)" stopOpacity="0.99" />
+              <stop offset="100%" stopColor="var(--surface-canvas)" stopOpacity="1" />
+            </radialGradient>
+            <radialGradient id="vossan-core-glow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor={calibrationRequired ? 'var(--accent-primary)' : 'var(--accent-strong)'} stopOpacity="0.24" />
+              <stop offset="55%" stopColor={calibrationRequired ? 'var(--signal-tactical)' : 'var(--signal-emerald)'} stopOpacity="0.06" />
+              <stop offset="100%" stopColor="var(--accent-primary)" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+
+          {/* Subtle reactor core ambient radial bloom */}
+          <circle cx="120" cy="120" r="92" fill="url(#vossan-core-glow)" />
+
+          {/* Outer precision machined titanium azimuth bezel */}
+          <circle
+            cx="120"
+            cy="120"
+            r="116"
+            fill="none"
+            stroke="var(--border-strong)"
+            strokeWidth="1.25"
+            strokeOpacity="0.72"
+          />
+          <circle
+            cx="120"
+            cy="120"
+            r="105"
+            fill="none"
+            stroke="var(--border-subtle)"
+            strokeWidth="0.9"
+            strokeOpacity="0.75"
+          />
+
+          {/* 60-tick machined titanium azimuth ring (6° spacing, major 30°, bold cardinal N/E/S/W) */}
+          {Array.from({ length: 60 }, (_, index) => {
+            const angle = (index / 60) * Math.PI * 2 - Math.PI / 2;
+            const isCardinal = index % 15 === 0;
+            const isMajor = index % 5 === 0;
+            const innerR = isCardinal ? 103.5 : isMajor ? 106.5 : 109.5;
+            const outerR = isCardinal ? 117.5 : isMajor ? 116 : 114.5;
+            const isGoalActive = !calibrationRequired && index < activeGoalTicks;
             return (
               <line
                 key={index}
-                x1={120 + Math.cos(angle) * 108}
-                y1={120 + Math.sin(angle) * 108}
-                x2={120 + Math.cos(angle) * 114}
-                y2={120 + Math.sin(angle) * 114}
-                stroke={active ? 'var(--signal-cobalt)' : 'var(--border-subtle)'}
-                strokeWidth="2"
+                x1={120 + Math.cos(angle) * innerR}
+                y1={120 + Math.sin(angle) * innerR}
+                x2={120 + Math.cos(angle) * outerR}
+                y2={120 + Math.sin(angle) * outerR}
+                stroke={
+                  isGoalActive
+                    ? 'var(--signal-emerald)'
+                    : isCardinal
+                      ? 'var(--ink-primary)'
+                      : isMajor
+                        ? 'var(--ink-secondary)'
+                        : 'var(--border-strong)'
+                }
+                strokeWidth={isCardinal ? '2.2' : isMajor ? '1.35' : '0.95'}
+                strokeOpacity={isGoalActive ? 0.96 : isCardinal ? 0.94 : isMajor ? 0.78 : 0.45}
               />
             );
           })}
+
+          {/* Crisp N / E / S / W cardinal micro-markers cleanly outside the azimuth bezel */}
+          <g
+            fill="var(--ink-secondary)"
+            fontFamily="var(--font-mono)"
+            fontSize="7.5"
+            fontWeight="700"
+            textAnchor="middle"
+            dominantBaseline="central"
+            opacity="0.92"
+          >
+            <text x="120" y="-2">N</text>
+            <text x="242" y="120">E</text>
+            <text x="120" y="242">S</text>
+            <text x="-2" y="120">W</text>
+          </g>
+
+          {/* Counter-rotating dashed titanium optical targeting reticle */}
+          <g className={animated ? 'mecha-reactor-reticle-ccw' : undefined}>
+            <circle
+              cx="120"
+              cy="120"
+              r="101.5"
+              fill="none"
+              stroke="var(--ink-secondary)"
+              strokeWidth="1.2"
+              strokeDasharray="12 7 3 7"
+              strokeOpacity="0.68"
+            />
+            <polygon
+              points="120,21 206,70.5 206,169.5 120,219 34,169.5 34,70.5"
+              fill="none"
+              stroke="var(--border-strong)"
+              strokeWidth="0.9"
+              strokeDasharray="6 18"
+              strokeOpacity="0.62"
+            />
+          </g>
+
+          {/* Clearly visible rotating sapphire-ice conic radar sweep wedge */}
+          {animated && (
+            <g className="mecha-reactor-sweep">
+              <path
+                d="M 120 120 L 120 26 A 94 94 0 0 1 198 68 Z"
+                fill="url(#vossan-radar-sweep)"
+              />
+              <line
+                x1="120"
+                y1="120"
+                x2="120"
+                y2="25"
+                stroke="#8CC5FF"
+                strokeWidth="1.75"
+                strokeOpacity="0.92"
+              />
+              <circle cx="120" cy="27" r="2.4" fill="#F0F6FF" opacity="0.96" />
+            </g>
+          )}
+
+          {/* Concentric grooved progress tracks + dual-stroke luminous arcs */}
           {tracks.map(({ radius, value, color, width }, index) => {
             const circumference = 2 * Math.PI * radius;
+            const standbyArc = circumference * (0.14 + index * 0.04);
             return (
               <g key={radius} transform="rotate(-90 120 120)">
-                <circle cx="120" cy="120" r={radius} fill="none" stroke="var(--surface-subtle)" strokeWidth={width} opacity={calibrationRequired ? 0.35 : 1} />
+                {/* Carved metallic groove channel */}
                 <circle
-                  cx="120" cy="120" r={radius} fill="none" stroke={color} strokeWidth={width}
-                  strokeDasharray={circumference}
-                  strokeDashoffset={arcsDrawn ? circumference * (1 - clamped(value) / 100) : circumference}
-                  strokeLinecap="butt"
-                  className={calibrationRequired ? '' : 'hud-daily-core-arc'}
-                  style={{ transitionDelay: intensityLevel === 'minimal' ? '0ms' : `${index * 120}ms` }}
+                  cx="120"
+                  cy="120"
+                  r={radius}
+                  fill="none"
+                  stroke="var(--border-strong)"
+                  strokeWidth={width + 1.5}
+                  strokeOpacity={calibrationRequired ? 0.32 : 0.36}
                 />
+                <circle
+                  cx="120"
+                  cy="120"
+                  r={radius}
+                  fill="none"
+                  stroke="var(--surface-subtle)"
+                  strokeWidth={width}
+                  strokeOpacity="0.96"
+                />
+                {/* Armed standby calibration guide segment when calibrationRequired */}
+                {calibrationRequired ? (
+                  <circle
+                    cx="120"
+                    cy="120"
+                    r={radius}
+                    fill="none"
+                    stroke={color}
+                    strokeWidth={width - 1}
+                    strokeDasharray={`${standbyArc} ${circumference - standbyArc}`}
+                    strokeDashoffset={-index * 28}
+                    strokeOpacity="0.58"
+                  />
+                ) : (
+                  <>
+                    {/* Soft luminous under-halo stroke (compositor cheap) */}
+                    <circle
+                      cx="120"
+                      cy="120"
+                      r={radius}
+                      fill="none"
+                      stroke={color}
+                      strokeWidth={width + 3}
+                      strokeOpacity="0.22"
+                      strokeDasharray={circumference}
+                      strokeDashoffset={arcsDrawn ? circumference * (1 - clamped(value) / 100) : circumference}
+                      strokeLinecap="butt"
+                      className="hud-daily-core-arc"
+                      style={{ transitionDelay: intensityLevel === 'minimal' ? '0ms' : `${index * 110}ms` }}
+                    />
+                    {/* Crisp primary telemetry arc */}
+                    <circle
+                      cx="120"
+                      cy="120"
+                      r={radius}
+                      fill="none"
+                      stroke={color}
+                      strokeWidth={width}
+                      strokeDasharray={circumference}
+                      strokeDashoffset={arcsDrawn ? circumference * (1 - clamped(value) / 100) : circumference}
+                      strokeLinecap="butt"
+                      className="hud-daily-core-arc"
+                      style={{ transitionDelay: intensityLevel === 'minimal' ? '0ms' : `${index * 110}ms` }}
+                    />
+                  </>
+                )}
               </g>
             );
           })}
+
+          {/* Inner double hexagonal obsidian armor core + crisp titanium bevel */}
+          <polygon
+            points="120,60 172,90 172,150 120,180 68,150 68,90"
+            fill="url(#vossan-hex-core)"
+            stroke="var(--ink-secondary)"
+            strokeWidth="1.6"
+            strokeOpacity="0.88"
+          />
+          <polygon
+            points="120,67 166,93.5 166,146.5 120,173 74,146.5 74,93.5"
+            fill="none"
+            stroke={calibrationRequired ? 'var(--signal-tactical)' : 'var(--accent-strong)'}
+            strokeWidth="1.15"
+            strokeDasharray="5 3"
+            strokeOpacity="0.72"
+          />
+          {/* High-contrast targeting crosshair needles framing the central hex core */}
+          <line x1="120" y1="50" x2="120" y2="65" stroke="var(--accent-strong)" strokeWidth="1.5" strokeOpacity="0.88" />
+          <line x1="120" y1="175" x2="120" y2="190" stroke="var(--accent-strong)" strokeWidth="1.5" strokeOpacity="0.88" />
+          <line x1="52" y1="120" x2="67" y2="120" stroke="var(--accent-strong)" strokeWidth="1.5" strokeOpacity="0.88" />
+          <line x1="173" y1="120" x2="188" y2="120" stroke="var(--accent-strong)" strokeWidth="1.5" strokeOpacity="0.88" />
+
           {intensityLevel === 'max' && !paused && !calibrationRequired && (
-            <circle r="3" fill="var(--accent-primary)" className="hud-photon-packet">
-              <animateMotion dur="3s" repeatCount="indefinite" path="M120 18 A102 102 0 1 1 119.9 18" />
+            <circle r="3" fill="#8CC5FF" className="hud-photon-packet">
+              <animateMotion dur="3.6s" repeatCount="indefinite" path="M120 25 A95 95 0 1 1 119.9 25" />
             </circle>
           )}
           {shockwave && intensityLevel !== 'minimal' && (
             <circle cx="120" cy="120" r="52" fill="none" stroke="var(--signal-emerald)" strokeWidth="2" className="hud-daily-core-shockwave" />
           )}
-          {calibrationRequired && intensityLevel !== 'minimal' && !paused && (
-            <polygon points="120,28 212,120 120,212 28,120" fill="none" stroke="var(--accent-primary)" strokeDasharray="4 5" className="hud-reticle-spin" />
-          )}
         </svg>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
           {calibrationRequired ? (
-            <span className="max-w-[92px] font-mono text-[11px] font-semibold tracking-wide text-[var(--ink-secondary)]">
-              CALIBRATION REQUIRED
-            </span>
+            <>
+              <span className="font-hud text-[26px] font-bold leading-none tracking-tight text-[var(--ink-primary)] tabular-nums">
+                00%
+              </span>
+              <span className="mt-1 inline-flex items-center gap-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.18em] text-[var(--highlight-primary)]">
+                <span aria-hidden="true" className="h-[5px] w-[5px] rounded-full bg-[var(--highlight-primary)] shadow-[0_0_6px_var(--highlight-primary)]" />
+                STANDBY
+              </span>
+            </>
           ) : (
-            <span className="font-hud text-[40px] font-bold leading-none tracking-tight text-[var(--ink-primary)] tabular-nums">
-              {displayPct}%
-            </span>
+            <>
+              <span className="font-hud text-[30px] font-bold leading-none tracking-tight text-[var(--ink-primary)] tabular-nums">
+                {displayPct}%
+              </span>
+              <span className="mt-1 inline-flex items-center gap-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.16em] text-[var(--signal-emerald)]">
+                <span aria-hidden="true" className="h-[5px] w-[5px] rounded-full bg-[var(--signal-emerald)] shadow-[0_0_6px_var(--signal-emerald)]" />
+                ONLINE
+              </span>
+            </>
           )}
-          <span className="mt-1 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">Daily Core</span>
         </div>
       </div>
       {calibrationRequired && (
-        <Link to="/onboarding" className="mt-1 min-h-[44px] inline-flex items-center text-xs font-medium text-[var(--accent-primary)] underline">
-          Run calibration
+        <Link
+          to="/onboarding"
+          className="group mecha-btn mecha-btn-secondary mt-2.5 inline-flex min-h-[34px] items-center gap-2 pl-4 pr-3.5 py-1 font-mono text-[10.5px] font-semibold uppercase tracking-[0.1em]"
+        >
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-[2px] top-[4px] bottom-[4px] w-[3.5px] bg-[var(--accent-primary)] shadow-[0_0_8px_var(--accent-primary)]"
+          />
+          <span className="relative z-10">Initialize Core →</span>
         </Link>
       )}
       {showLegend && !calibrationRequired && (
-        <div className="mt-1.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 font-mono text-[10.5px] tabular-nums text-[var(--ink-secondary)]">
-          <span>Habits <strong>{habitPct}%</strong></span>
-          <span>Tasks <strong>{taskPct}%</strong></span>
-          <span>Focus <strong>{focusPct}%</strong></span>
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 font-mono text-[10.5px] tabular-nums text-[var(--ink-secondary)]">
+          <span className="inline-flex items-center gap-1">
+            <span aria-hidden="true" className="h-1.5 w-1.5 bg-[var(--accent-primary)]" />
+            Habits <strong className="text-[var(--ink-primary)]">{habitPct}%</strong>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span aria-hidden="true" className="h-1.5 w-1.5 bg-[var(--ink-primary)]" />
+            Tasks <strong className="text-[var(--ink-primary)]">{taskPct}%</strong>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span aria-hidden="true" className="h-1.5 w-1.5 bg-[var(--signal-emerald)]" />
+            Focus <strong className="text-[var(--ink-primary)]">{focusPct}%</strong>
+          </span>
         </div>
       )}
     </div>
@@ -663,41 +968,247 @@ export const StreakEnergyMeter: React.FC<{
 };
 
 /* -------------------------------------------------------------------------- */
-/* Ambient Operating Environment Backdrop (Zero-JS, Low-GPU Architectural HUD) */
+/* Ambient Operating Environment Backdrop (48px Coord Grid + PCB Data Stream) */
 /* -------------------------------------------------------------------------- */
 export const AmbientCommandBackdrop: React.FC<{
   pathname?: string;
   reducedMotion?: boolean;
-}> = ({ pathname, reducedMotion = false }) => (
-  <div
-    aria-hidden="true"
-    className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
-  >
-    {/* Subtle atmospheric horizon glow (pure static CSS gradients, zero GPU blur) */}
+}> = ({ pathname, reducedMotion = false }) => {
+  useEffect(() => {
+    const syncVisibility = () => {
+      document.documentElement.dataset.pageHidden = document.hidden ? 'true' : 'false';
+    };
+    syncVisibility();
+    document.addEventListener('visibilitychange', syncVisibility);
+    return () => document.removeEventListener('visibilitychange', syncVisibility);
+  }, []);
+
+  const edgeCoords = ['00', '10', '20', '30', '40', '50', '60', '70', '80', '90'];
+
+  return (
     <div
-      className="absolute inset-0 opacity-30 dark:opacity-75"
-      style={{
-        background:
-          'radial-gradient(ellipse 68% 48% at 50% 42%, rgba(34, 211, 238, 0.06) 0%, rgba(14, 165, 233, 0.018) 44%, transparent 74%)',
-      }}
-    />
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+    >
+      {/* Layer 1: Abyssal sapphire top-horizon volumetric bloom + bottom-center deep-ocean dock glow */}
+      <div
+        className="absolute inset-0 opacity-24 dark:opacity-100"
+        style={{
+          background:
+            'radial-gradient(ellipse 68% 42% at 50% 0%, rgba(29, 107, 255, 0.16) 0%, rgba(16, 232, 154, 0.032) 48%, transparent 74%), radial-gradient(ellipse 46% 24% at 50% 100%, rgba(29, 107, 255, 0.12) 0%, transparent 72%)',
+        }}
+      />
 
-    {/* Quiet architectural grid */}
-    <div className="absolute inset-0 hud-bg-grid opacity-40 dark:opacity-55" />
+      {/* Layer 2: Clearly visible 48px ice-cobalt architectural coordinate grid + crisp 192px + crosshair intersections */}
+      <div className="absolute inset-0 mecha-coord-grid" />
+      <svg className="absolute inset-0 h-full w-full opacity-50 dark:opacity-95" aria-hidden="true">
+        <defs>
+          <pattern id="vossan-crosshair-192" width="192" height="192" patternUnits="userSpaceOnUse">
+            <path
+              d="M 192 0 L 184 0 M 0 0 L 8 0 M 0 192 L 0 184 M 0 0 L 0 8 M 96 90 L 96 102 M 90 96 L 102 96"
+              stroke="rgba(140, 197, 255, 0.24)"
+              strokeWidth="1"
+              fill="none"
+            />
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#vossan-crosshair-192)" />
+      </svg>
 
-    {/* Static ultra-subtle architectural side framing */}
-    <SciFiSideEnvironments pathname={pathname} reducedMotion={reducedMotion} />
+      {/* Layer 3A: Full-viewport static 45°-elbow PCB bus trunk lines & junction nodes (painted once) */}
+      <svg
+        viewBox="0 0 1440 900"
+        preserveAspectRatio="none"
+        className="absolute inset-0 h-full w-full opacity-45 dark:opacity-95"
+        aria-hidden="true"
+      >
+        {/* Main ice-cobalt avionics bus rails */}
+        <g fill="none" stroke="rgba(140, 197, 255, 0.20)" strokeWidth="1.2">
+          <path d="M 0 108 H 184 L 220 144 H 520 L 552 112 H 888 L 920 144 H 1244 L 1280 108 H 1440" />
+          <path d="M 0 792 H 210 L 246 756 H 612 L 642 786 H 800 L 830 756 H 1212 L 1248 792 H 1440" />
+          <path d="M 52 0 V 248 L 84 280 V 624 L 52 656 V 900" />
+          <path d="M 1388 0 V 214 L 1356 246 V 650 L 1388 682 V 900" />
+          <path d="M 288 0 V 92 L 320 124 H 460 L 492 92 H 680" />
+          <path d="M 1152 900 V 810 L 1120 778 H 960 L 928 810 H 760" />
+          <path d="M 0 450 H 76 L 108 418 H 168" />
+          <path d="M 1440 450 H 1364 L 1332 482 H 1272" />
+        </g>
 
-    {/* Perimeter vignette anchoring attention on the central workspace */}
-    <div
-      className="absolute inset-0 opacity-0 dark:opacity-100"
-      style={{
-        background:
-          'radial-gradient(ellipse 84% 82% at 50% 48%, transparent 56%, rgba(2, 5, 11, 0.72) 100%)',
-      }}
-    />
-  </div>
-);
+        {/* Secondary Aerospace Cobalt & Cyber-Jade live telemetry sub-rails */}
+        <g fill="none" stroke="rgba(46, 139, 255, 0.34)" strokeWidth="1.05">
+          <path d="M 1440 116 H 1286 L 1250 152 H 928" />
+          <path d="M 1380 900 V 688 L 1348 656 V 340" />
+        </g>
+        <g fill="none" stroke="rgba(16, 232, 154, 0.28)" strokeWidth="1">
+          <path d="M 0 116 H 178 L 214 152 H 516" />
+          <path d="M 1440 784 H 1252 L 1216 748 H 842" />
+          <path d="M 60 0 V 242 L 92 274 V 590" />
+        </g>
+
+        {/* Dual-ring machined PCB solder junction nodes */}
+        <g fill="none" stroke="rgba(140, 197, 255, 0.42)" strokeWidth="1">
+          <circle cx="184" cy="108" r="5" />
+          <circle cx="520" cy="144" r="5" />
+          <circle cx="920" cy="144" r="5" />
+          <circle cx="1280" cy="108" r="5" />
+          <circle cx="246" cy="756" r="5" />
+          <circle cx="830" cy="756" r="5" />
+          <circle cx="84" cy="280" r="5" />
+          <circle cx="1356" cy="246" r="5" />
+          <circle cx="108" cy="418" r="4.5" />
+          <circle cx="1332" cy="482" r="4.5" />
+        </g>
+        <g fill="rgba(191, 219, 254, 0.72)">
+          <circle cx="184" cy="108" r="2.2" />
+          <circle cx="520" cy="144" r="2.2" />
+          <circle cx="920" cy="144" r="2.2" />
+          <circle cx="1280" cy="108" r="2.2" />
+          <circle cx="246" cy="756" r="2.2" />
+          <circle cx="830" cy="756" r="2.2" />
+          <circle cx="84" cy="280" r="2.2" />
+          <circle cx="1356" cy="246" r="2.2" />
+        </g>
+        {/* Glowing electric ice-blue, cyber-jade & rare tactical orange active junction vias */}
+        <circle cx="214" cy="152" r="3" fill="#60A5FA" className={reducedMotion ? undefined : 'mecha-via-pulse'} />
+        <circle cx="1216" cy="748" r="3" fill="#10E89A" className={reducedMotion ? undefined : 'mecha-via-pulse'} />
+        <circle cx="1250" cy="152" r="3" fill="#60A5FA" className={reducedMotion ? undefined : 'mecha-via-pulse'} />
+        <circle cx="1348" cy="656" r="2.8" fill="#FF6B2C" className={reducedMotion ? undefined : 'mecha-via-pulse'} />
+      </svg>
+
+      {/* Layer 3B: Pixel-exact 45°-elbow corner PCB bus clusters with offset-path luminous data packets */}
+      <div className="pointer-events-none absolute top-0 left-0 h-[240px] w-[460px] hidden sm:block opacity-55 dark:opacity-100">
+        <svg viewBox="0 0 460 240" width="460" height="240" className="absolute inset-0">
+          <path
+            d="M 12 68 H 144 L 184 108 H 380 L 420 68"
+            fill="none"
+            stroke="rgba(96, 165, 250, 0.42)"
+            strokeWidth="1.25"
+          />
+          <circle cx="144" cy="68" r="3" fill="#60A5FA" />
+          <circle cx="380" cy="108" r="3" fill="#60A5FA" />
+        </svg>
+        {!reducedMotion && (
+          <span
+            className="mecha-pcb-rail-packet h-[2.5px] w-[38px]"
+            style={{
+              offsetPath: "path('M 12 68 H 144 L 184 108 H 380 L 420 68')",
+              background: 'linear-gradient(90deg, transparent 0%, #60A5FA 62%, #F0F6FF 100%)',
+              boxShadow: '0 0 10px rgba(96, 165, 250, 0.92)',
+              animationDuration: '5.6s',
+              animationDelay: '-2.1s',
+            }}
+          />
+        )}
+      </div>
+
+      <div className="pointer-events-none absolute bottom-0 right-0 h-[240px] w-[460px] hidden sm:block opacity-55 dark:opacity-100">
+        <svg viewBox="0 0 460 240" width="460" height="240" className="absolute inset-0">
+          <path
+            d="M 448 168 H 316 L 276 128 H 84 L 44 168"
+            fill="none"
+            stroke="rgba(16, 232, 154, 0.36)"
+            strokeWidth="1.25"
+          />
+          <circle cx="316" cy="168" r="3" fill="#10E89A" />
+          <circle cx="84" cy="128" r="3" fill="#10E89A" />
+        </svg>
+        {!reducedMotion && (
+          <span
+            className="mecha-pcb-rail-packet h-[2.5px] w-[34px]"
+            style={{
+              offsetPath: "path('M 448 168 H 316 L 276 128 H 84 L 44 168')",
+              background: 'linear-gradient(90deg, transparent 0%, #10E89A 62%, #F0F6FF 100%)',
+              boxShadow: '0 0 10px rgba(16, 232, 154, 0.86)',
+              animationDuration: '6.4s',
+              animationDelay: '-3.0s',
+            }}
+          />
+        )}
+      </div>
+
+      {/* Layer 3C: Luminous Electric Ice-Blue (#60A5FA), Cyber-Jade (#10E89A) & rare Tactical Orange gliding bus packets */}
+      {!reducedMotion && (
+        <div className="absolute inset-0 overflow-hidden opacity-60 dark:opacity-95" aria-hidden="true">
+          <span
+            className="mecha-pcb-packet-x absolute left-0 top-[12%] h-[2px] w-[96px]"
+            style={{
+              background: 'linear-gradient(90deg, transparent 0%, rgba(96, 165, 250, 0.94) 64%, #F0F6FF 96%, transparent 100%)',
+              boxShadow: '0 0 10px rgba(46, 139, 255, 0.78)',
+              animationDelay: '-2.2s',
+            }}
+          />
+          <span
+            className="mecha-pcb-packet-x-rev absolute left-0 top-[88%] h-[2px] w-[84px]"
+            style={{
+              background: 'linear-gradient(270deg, transparent 0%, rgba(16, 232, 154, 0.88) 62%, #F0F6FF 95%, transparent 100%)',
+              boxShadow: '0 0 9px rgba(16, 232, 154, 0.65)',
+              animationDelay: '-4.1s',
+            }}
+          />
+          <span
+            className="mecha-pcb-packet-x absolute left-0 top-[50%] h-[1.5px] w-[68px]"
+            style={{
+              background: 'linear-gradient(90deg, transparent 0%, rgba(255, 107, 44, 0.82) 68%, #F0F6FF 96%, transparent 100%)',
+              boxShadow: '0 0 8px rgba(255, 107, 44, 0.62)',
+              animationDuration: '10.6s',
+              animationDelay: '-5.8s',
+            }}
+          />
+          <span
+            className="mecha-pcb-packet-y absolute top-0 left-[3.61%] h-[82px] w-[2px]"
+            style={{
+              background: 'linear-gradient(180deg, transparent 0%, rgba(96, 165, 250, 0.92) 65%, #F0F6FF 95%, transparent 100%)',
+              boxShadow: '0 0 10px rgba(46, 139, 255, 0.72)',
+              animationDelay: '-2.9s',
+            }}
+          />
+          <span
+            className="mecha-pcb-packet-y-rev absolute top-0 left-[96.39%] h-[78px] w-[2px]"
+            style={{
+              background: 'linear-gradient(0deg, transparent 0%, rgba(16, 232, 154, 0.86) 65%, #F0F6FF 95%, transparent 100%)',
+              boxShadow: '0 0 9px rgba(16, 232, 154, 0.62)',
+              animationDelay: '-5.0s',
+            }}
+          />
+        </div>
+      )}
+
+      {/* Layer 4: Vertical outer-edge coordinate rulers (00..90) on >= xl viewports */}
+      <div className="hidden xl:flex fixed left-1.5 top-[48px] bottom-[84px] flex-col justify-between items-start select-none opacity-65 dark:opacity-80">
+        {edgeCoords.map((coord) => (
+          <div key={`L-${coord}`} className="flex items-center gap-1">
+            <span className="h-[1px] w-2 bg-[var(--border-strong)]" />
+            <span className="font-mono text-[8.5px] leading-none tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
+              {coord}
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="hidden xl:flex fixed right-1.5 top-[48px] bottom-[84px] flex-col justify-between items-end select-none opacity-65 dark:opacity-80">
+        {edgeCoords.map((coord) => (
+          <div key={`R-${coord}`} className="flex items-center gap-1">
+            <span className="font-mono text-[8.5px] leading-none tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
+              {coord}
+            </span>
+            <span className="h-[1px] w-2 bg-[var(--border-strong)]" />
+          </div>
+        ))}
+      </div>
+
+      {/* Static ultra-subtle architectural side framing */}
+      <SciFiSideEnvironments pathname={pathname} reducedMotion={reducedMotion} />
+
+      {/* Restrained perimeter vignette (keeps outer PCB rails & edge rulers clearly visible) */}
+      <div
+        className="absolute inset-0 opacity-0 dark:opacity-100"
+        style={{
+          background:
+            'radial-gradient(ellipse 92% 90% at 50% 48%, transparent 62%, rgba(3, 4, 6, 0.62) 100%)',
+        }}
+      />
+    </div>
+  );
+};
 
 export const HudSkeleton: React.FC<{
   bootText?: string;
@@ -708,10 +1219,10 @@ export const HudSkeleton: React.FC<{
   className = 'min-h-24',
   intensityLevel = 'standard',
 }) => (
-  <ChamferPanel chamfer="md" variant="quiet" className={`hud-skeleton relative overflow-hidden border border-[var(--border-subtle)] ${className}`}>
+  <ChamferPanel chamfer="md" variant="quiet" className={`hud-skeleton relative overflow-hidden ${className}`}>
     {intensityLevel !== 'minimal' && <span aria-hidden="true" className="hud-skeleton-sweep pointer-events-none absolute inset-0" />}
     <div className="relative z-10 flex h-full min-h-12 items-center gap-2 px-3">
-      <span aria-hidden="true" className="h-2 w-2 shrink-0 bg-[var(--accent-primary)]" />
+      <span aria-hidden="true" className="h-2 w-2 shrink-0 bg-[var(--signal-emerald)]" />
       <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">{bootText}</span>
     </div>
   </ChamferPanel>
@@ -723,16 +1234,17 @@ export const HudEmptyState: React.FC<{
   description: string;
   action: React.ReactNode;
 }> = ({ code, title, description, action }) => (
-  <ChamferPanel chamfer="md" variant="quiet" className="p-3">
-    <p className="mb-1 flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wide text-[var(--accent-primary)]">
-      <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />{code}
+  <div className="mecha-empty-bay relative p-3.5">
+    <p className="mb-1 flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+      <Crosshair className="h-3.5 w-3.5 text-[var(--accent-strong)]" aria-hidden="true" />
+      <span>{code}</span>
     </p>
     <EmptyState
       title={title}
       description={description}
       action={action}
     />
-  </ChamferPanel>
+  </div>
 );
 
 export const HudAlert: React.FC<{
@@ -742,8 +1254,14 @@ export const HudAlert: React.FC<{
   onRetry?: () => void;
   details?: string;
 }> = ({ code, message, title = 'ALERT', onRetry, details }) => (
-  <section role="alert" className="hud-glass relative overflow-hidden border border-[var(--signal-coral)]/60 p-3">
-    <span aria-hidden="true" className="hud-scrim pointer-events-none absolute inset-0 z-0 opacity-80" />
+  <ChamferPanel
+    as="section"
+    role="alert"
+    chamfer="sm"
+    accentTop
+    accentColor="var(--signal-coral)"
+    className="relative overflow-hidden p-3"
+  >
     <div className="relative z-10 flex flex-wrap items-start justify-between gap-3">
       <div className="flex items-start gap-2.5">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--signal-coral)]" aria-hidden="true" />
@@ -774,11 +1292,11 @@ export const HudAlert: React.FC<{
         </Button>
       )}
     </div>
-  </section>
+  </ChamferPanel>
 );
 
 /* -------------------------------------------------------------------------- */
-/* Glass Panel (extends ChamferPanel with blur, glow border, power-on reveal) */
+/* Glass Panel (Obsidian Armor Frame with power-on reveal & hover lift)       */
 /* -------------------------------------------------------------------------- */
 export interface GlassPanelProps extends ChamferPanelProps {
   /** Animated clip-path "power-on" reveal (420ms). Disabled automatically under reduced motion via CSS. */
@@ -800,10 +1318,10 @@ export const GlassPanel: React.FC<GlassPanelProps> = ({
 }) => (
   <ChamferPanel
     brackets={brackets}
-    className={`hud-glass ${powerOn ? 'hud-power-on' : ''} ${hoverLift ? 'hud-glass-hover' : ''} ${className}`}
+    interactive={hoverLift || rest.interactive}
+    className={`${powerOn ? 'hud-power-on' : ''} ${hoverLift ? 'hud-glass-hover' : ''} ${className}`}
     {...rest}
   >
-    {scrim && <span aria-hidden="true" className="pointer-events-none absolute inset-0 hud-scrim opacity-70" />}
     <div className={scrim ? 'relative' : 'contents'}>{children}</div>
   </ChamferPanel>
 );

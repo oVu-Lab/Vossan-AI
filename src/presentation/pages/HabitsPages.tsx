@@ -44,7 +44,7 @@ import { ChamferPanel, CornerBrackets, SegmentedGauge, TelemetryMetric } from '.
 import { useHudIntensity } from '../design-system/useHudIntensity';
 
 const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const HABIT_COLORS = ['#22D3EE', '#10B981', '#F0B429', '#818CF8', '#2DD4BF', '#F87171'];
+const HABIT_COLORS = ['#FF5A1F', '#10E89A', '#F5B731', '#C084FC', '#38D9A9', '#F87171'];
 const HABIT_CATEGORIES = ['Mindfulness', 'Learning', 'Movement', 'Planning', 'Focus', 'Health', 'Creativity', 'Social'];
 const HABIT_BLUEPRINTS: Array<{
   name: string;
@@ -59,7 +59,7 @@ const HABIT_BLUEPRINTS: Array<{
     name: 'Deep Work Block',
     description: 'Single uninterrupted focus session before checking messages.',
     category: 'Focus',
-    color: '#22D3EE',
+    color: '#FF5A1F',
     frequencyType: 'weekdays',
     targetValue: 45,
     unit: 'min',

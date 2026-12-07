@@ -4,6 +4,7 @@ import { Github, Menu, Rocket } from 'lucide-react';
 import { motion, type Variants } from 'motion/react';
 import { LegalFooter } from '../components/LegalFooter';
 import { MeridianMark } from '../design-system/BrandMark';
+import { CornerBrackets } from '../design-system/CornerBrackets';
 import { useReducedMotionSafe } from '../design-system/motion';
 import { Sheet } from '../design-system/Sheet';
 import { FEATURE_MODULES } from './featuresData';
@@ -18,8 +19,26 @@ export const MARKETING_NAV = [
 
 const HERO_EASE = [0.16, 1, 0.3, 1] as const;
 
+const LEFT_TELEMETRY_LINES = [
+  'PKT 0x9F2A · VAULT 0.2ms · E2EE READY',
+  'SYS-01 · LOCAL INDEXEDDB · 0 BYTES SENT',
+  'BUS 440Hz · CORE SYNC · NOMINAL',
+  'KEYRING · BYOK DIRECT · ZERO PROXY',
+  'PKT 0x4C11 · CSP STRICT · ISOLATED',
+  'FRAME 0xA80 · HABIT ENGINE · ONLINE',
+];
+
+const RIGHT_TELEMETRY_LINES = [
+  'RADAR SWEEP · SECTOR 04 · LOCK READY',
+  'CHRONO · 25:00 / 50:00 · CALIBRATED',
+  'AES-256-GCM · CLIENT DERIVED KEY',
+  'XP ENGINE · DUAL-BALANCE · VERIFIED',
+  'OFFLINE CACHE · PWA READY · LOCAL',
+  'UPLINK · DIRECT PROVIDER · ARMED',
+];
+
 /* -------------------------------------------------------------------------- */
-/* Launch CTA (button when a handler is provided, otherwise a link)           */
+/* Launch CTA — Asymmetric 45° Mecha Trigger with Snap-In Lock Reticles       */
 /* -------------------------------------------------------------------------- */
 export const LaunchCta: React.FC<{
   onLaunch?: () => void;
@@ -29,42 +48,88 @@ export const LaunchCta: React.FC<{
   testId?: string;
   magneticRef?: React.Ref<HTMLButtonElement>;
 }> = ({ onLaunch, label = 'Launch Vossan', size = 'sm', className = '', testId, magneticRef }) => {
-  const cls = `hud-sheen inline-flex items-center justify-center gap-2 chamfer-sm font-semibold whitespace-nowrap bg-[var(--accent-primary)] text-[var(--accent-ink)] border border-[var(--accent-primary)] hover:bg-[var(--accent-hover)] transition-colors ${
-    size === 'lg' ? 'min-h-[48px] px-6 text-base' : 'min-h-[44px] sm:min-h-[36px] px-3.5 text-sm'
+  const cls = `group mecha-btn mecha-btn-primary hud-sheen inline-flex items-center justify-center gap-2 font-semibold whitespace-nowrap cursor-pointer select-none ${
+    size === 'lg' ? 'min-h-[48px] px-6 text-base' : 'min-h-[44px] sm:min-h-[36px] px-4 text-sm'
   } ${className}`;
+  const inner = (
+    <>
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute left-[3px] top-[6px] bottom-[6px] w-[2.5px] bg-[#F5F9FF] opacity-70"
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute right-[4px] top-[4px] h-[5px] w-[5px] bg-[var(--signal-tactical)] shadow-[0_0_6px_var(--signal-tactical)]"
+      />
+      <CornerBrackets color="#F5F9FF" size={6} snapOnHover inset={3} />
+      <Rocket className="w-4 h-4 shrink-0 relative z-10" aria-hidden="true" />
+      <span className="relative z-10">{label}</span>
+    </>
+  );
   if (onLaunch) {
     return (
       <button ref={magneticRef} type="button" onClick={onLaunch} className={cls} data-testid={testId}>
-        <Rocket className="w-4 h-4 shrink-0" aria-hidden="true" />
-        <span>{label}</span>
+        {inner}
       </button>
     );
   }
   return (
     <Link to="/welcome#launch" className={cls} data-testid={testId}>
-      <Rocket className="w-4 h-4 shrink-0" aria-hidden="true" />
-      <span>{label}</span>
+      {inner}
     </Link>
   );
 };
 
 /* -------------------------------------------------------------------------- */
-/* Header                                                                     */
+/* Header + 2px Scroll-Progress Laser Beam                                    */
 /* -------------------------------------------------------------------------- */
 export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch }) => {
   const [menuOpen, setMenuOpen] = useState(false);
+  const progressRef = useRef<HTMLSpanElement>(null);
+  const reducedMotion = useReducedMotionSafe();
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || reducedMotion) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const ratio = Math.max(0, Math.min(1, window.scrollY / max));
+      if (progressRef.current) {
+        progressRef.current.style.transform = `scaleX(${ratio.toFixed(4)})`;
+      }
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [reducedMotion]);
+
   const linkCls = ({ isActive }: { isActive: boolean }) =>
-    `inline-flex items-center min-h-[36px] px-3 chamfer-xs text-sm font-medium whitespace-nowrap transition-colors ${
+    `inline-flex items-center min-h-[36px] px-3 chamfer-xs font-mono text-xs uppercase tracking-[0.1em] whitespace-nowrap transition-colors border ${
       isActive
-        ? 'text-[var(--accent-strong)] bg-[var(--accent-soft)]'
-        : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
+        ? 'text-[var(--accent-strong)] dark:text-[var(--accent-primary)] bg-[var(--accent-soft)] border-[var(--border-glow)]'
+        : 'text-[var(--ink-secondary)] border-transparent hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] hover:border-[var(--border-subtle)]'
     }`;
+
   return (
-    <header className="sticky top-0 z-40 pt-safe border-b border-[var(--border-subtle)] bg-[var(--surface-scrim)] [backdrop-filter:blur(12px)]">
+    <header className="sticky top-0 z-40 pt-safe border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
-        <Link to="/welcome" aria-label="Vossan home" className="inline-flex items-center gap-2 min-h-[44px] shrink-0">
+        <Link to="/welcome" aria-label="Vossan home" className="inline-flex items-center gap-2.5 min-h-[44px] shrink-0">
           <MeridianMark className="w-7 h-7" />
-          <span className="hidden min-[400px]:inline font-hud text-[15px] font-bold tracking-[0.18em] text-[var(--ink-primary)]">VOSSAN</span>
+          <span className="hidden min-[400px]:inline font-hud text-[15px] font-bold tracking-[0.2em] text-[var(--ink-primary)]">
+            VOSSAN
+          </span>
+          <span className="hidden md:inline font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)] border-l border-[var(--border-subtle)] pl-2.5">
+            OS // LOCAL
+          </span>
         </Link>
 
         <nav aria-label="Primary" className="hidden sm:flex items-center gap-1">
@@ -96,6 +161,18 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
         </div>
       </div>
 
+      {/* 2px scroll-progress tactical laser beam */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none block h-[2px] w-full bg-[var(--border-subtle)] overflow-hidden"
+      >
+        <span
+          ref={progressRef}
+          className="block h-full w-full origin-left bg-[var(--accent-primary)] shadow-[0_0_8px_var(--accent-glow)]"
+          style={{ transform: 'scaleX(0)' }}
+        />
+      </span>
+
       <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title="// NAVIGATION">
         <nav aria-label="Mobile primary" className="flex flex-col gap-1">
           {[...MARKETING_NAV, { to: '/contact', label: 'Contact' }, { to: '/legal', label: 'Policies' }].map((item) => (
@@ -115,11 +192,12 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
 };
 
 /* -------------------------------------------------------------------------- */
-/* Layered HUD backdrop (+ cursor spotlight on fine pointers)                 */
+/* Layered Obsidian HUD Backdrop + Wide-Desktop Cockpit Visor Telemetry Rails */
 /* -------------------------------------------------------------------------- */
 export const MarketingBackdrop: React.FC<{ spotlight?: boolean }> = ({ spotlight = true }) => {
   const reducedMotion = useReducedMotionSafe();
   const spotRef = useRef<HTMLDivElement>(null);
+  const coordRef = useRef<HTMLSpanElement>(null);
   const [fine, setFine] = useState(false);
 
   useEffect(() => {
@@ -140,6 +218,9 @@ export const MarketingBackdrop: React.FC<{ spotlight?: boolean }> = ({ spotlight
         frame = 0;
         spotRef.current?.style.setProperty('--spot-x', `${x}px`);
         spotRef.current?.style.setProperty('--spot-y', `${y}px`);
+        if (coordRef.current) {
+          coordRef.current.textContent = `X: ${String(Math.round(x)).padStart(4, '0')} · Y: ${String(Math.round(y)).padStart(4, '0')}`;
+        }
       });
     };
     window.addEventListener('pointermove', onMove, { passive: true });
@@ -157,14 +238,54 @@ export const MarketingBackdrop: React.FC<{ spotlight?: boolean }> = ({ spotlight
       </div>
       {spotlight && fine && !reducedMotion && <div ref={spotRef} className="hud-layer hud-spotlight" />}
       <div className="hud-layer hud-scanlines" />
-      <div className="hud-layer hud-noise" />
       <div className="hud-layer hud-vignette" />
+
+      {/* Wide-desktop cockpit visor edge telemetry strips (zero layout impact, zero React re-renders) */}
+      <div className="hidden xl:flex fixed left-2 top-20 bottom-8 w-5 flex-col items-center justify-between opacity-45 overflow-hidden select-none">
+        <span className="h-2 w-2 border-t border-l border-[var(--accent-primary)]" />
+        <div className="relative flex-1 w-full overflow-hidden my-3">
+          <div
+            className={`flex flex-col gap-6 whitespace-nowrap font-mono text-[9px] tracking-[0.18em] uppercase text-[var(--ink-muted)] ${
+              reducedMotion ? '' : 'mecha-telemetry-scroll'
+            }`}
+            style={{ writingMode: 'vertical-rl' }}
+          >
+            {[...LEFT_TELEMETRY_LINES, ...LEFT_TELEMETRY_LINES].map((line, idx) => (
+              <span key={idx}>{line}</span>
+            ))}
+          </div>
+        </div>
+        <span className="h-2 w-2 border-b border-l border-[var(--signal-emerald)]" />
+      </div>
+
+      <div className="hidden xl:flex fixed right-2 top-20 bottom-8 w-5 flex-col items-center justify-between opacity-50 overflow-hidden select-none">
+        <span
+          ref={coordRef}
+          className="font-mono text-[9px] tracking-[0.16em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)] whitespace-nowrap"
+          style={{ writingMode: 'vertical-rl' }}
+        >
+          X: 0720 · Y: 0340
+        </span>
+        <div className="relative flex-1 w-full overflow-hidden my-3">
+          <div
+            className={`flex flex-col gap-6 whitespace-nowrap font-mono text-[9px] tracking-[0.18em] uppercase text-[var(--ink-muted)] ${
+              reducedMotion ? '' : 'mecha-telemetry-scroll-rev'
+            }`}
+            style={{ writingMode: 'vertical-rl' }}
+          >
+            {[...RIGHT_TELEMETRY_LINES, ...RIGHT_TELEMETRY_LINES].map((line, idx) => (
+              <span key={idx}>{line}</span>
+            ))}
+          </div>
+        </div>
+        <span className="h-2 w-2 border-b border-r border-[var(--accent-primary)]" />
+      </div>
     </div>
   );
 };
 
 /* -------------------------------------------------------------------------- */
-/* Section reveal (fade + translateY(16px) + blur(6px) → 0, stagger 60ms)      */
+/* Section reveal (fade + translateY(14px) → 0, zero blur repaints)           */
 /* -------------------------------------------------------------------------- */
 export function useRevealVariants(): { container: Variants; item: Variants } {
   const reducedMotion = useReducedMotionSafe();
@@ -175,10 +296,10 @@ export function useRevealVariants(): { container: Variants; item: Variants } {
     };
   }
   return {
-    container: { hidden: {}, visible: { transition: { staggerChildren: 0.06 } } },
+    container: { hidden: {}, visible: { transition: { staggerChildren: 0.05 } } },
     item: {
-      hidden: { opacity: 0, y: 16, filter: 'blur(6px)' },
-      visible: { opacity: 1, y: 0, filter: 'blur(0px)', transition: { duration: 0.42, ease: HERO_EASE } },
+      hidden: { opacity: 0, y: 14 },
+      visible: { opacity: 1, y: 0, transition: { duration: 0.36, ease: HERO_EASE } },
     },
   };
 }
@@ -199,7 +320,7 @@ export const Reveal: React.FC<{
       variants={container}
       initial="hidden"
       whileInView="visible"
-      viewport={{ once: true, amount: 0.3 }}
+      viewport={{ once: true, amount: 0.25 }}
       {...rest}
     >
       {children}
@@ -231,8 +352,10 @@ export const SectionTitle: React.FC<{ code: string; title: string; id?: string; 
   sub,
 }) => (
   <div className="space-y-2 max-w-3xl">
-    <p className="hud-micro text-[var(--accent-strong)]">
-      <span className="font-hud font-semibold">{code}</span> {'//'}
+    <p className="inline-flex items-center gap-2 hud-micro text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+      <span aria-hidden="true" className="h-1.5 w-1.5 bg-[var(--accent-primary)]" />
+      <span className="font-hud font-semibold">{code}</span>
+      <span className="text-[var(--ink-muted)]">{'//'}</span>
     </p>
     <h2 id={id} className="hud-h2 text-[var(--ink-primary)]">
       {title}
@@ -245,7 +368,7 @@ export const SectionTitle: React.FC<{ code: string; title: string; id?: string; 
 /* Footer                                                                     */
 /* -------------------------------------------------------------------------- */
 export const MarketingFooter: React.FC = () => (
-  <div className="relative z-10 border-t border-[var(--border-subtle)] bg-[var(--surface-scrim)]">
+  <div className="relative z-10 border-t border-[var(--border-subtle)] bg-[var(--surface-elevated)]">
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-4">
       <div className="grid gap-4 sm:grid-cols-[1fr_auto] items-start">
         <nav aria-label="Feature pages">
@@ -267,7 +390,7 @@ export const MarketingFooter: React.FC = () => (
           href={GITHUB_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[36px] px-3 chamfer-xs border border-[var(--border-subtle)] text-sm text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
+          className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[36px] px-3 chamfer-xs border border-[var(--border-subtle)] text-sm text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)]"
         >
           <Github className="w-4 h-4" aria-hidden="true" />
           <span>GitHub · Open source · {LICENSE_NAME}</span>

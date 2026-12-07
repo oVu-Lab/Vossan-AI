@@ -89,7 +89,7 @@ function drawFrame(now: number) {
   animationFrame = requestAnimationFrame((next) => drawFrame(next));
 }
 
-export function burst({ x, y, color = '#67E8F9', count = 24, intensity }: ParticleBurstOptions): void {
+export function burst({ x, y, color = '#2E8BFF', count = 24, intensity }: ParticleBurstOptions): void {
   const cap = particleCapForIntensity(intensity);
   if (!cap || typeof document === 'undefined' || document.hidden) return;
   if (particles.length > cap) particles.splice(0, particles.length - cap);

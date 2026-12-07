@@ -47,24 +47,32 @@ export const Sheet: React.FC<SheetProps> = ({ open, onClose, title, side = 'righ
             animate={reducedMotion ? { opacity: 1 } : { x: 0, y: 0 }}
             exit={reducedMotion ? { opacity: 0 } : offscreen}
             transition={reducedMotion ? { duration: 0.12 } : { duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-            className={`hud-glass pointer-events-auto absolute flex flex-col p-4 gap-3 ${
+            className={`pointer-events-auto absolute flex flex-col p-4 gap-3 border-[var(--border-strong)] shadow-[var(--shadow-elevated)] ${
               fullScreen
                 ? 'inset-0 h-full w-full pt-safe pb-safe'
                 : side === 'right'
-                ? `top-0 right-0 h-full ${maxWidthClass ?? 'w-[min(86vw,360px)]'} pt-safe pb-safe`
-                : 'left-0 right-0 bottom-0 max-h-[85dvh] pb-safe-bottom'
+                ? `top-0 right-0 h-full border-l ${maxWidthClass ?? 'w-[min(86vw,360px)]'} pt-safe pb-safe`
+                : 'left-0 right-0 bottom-0 border-t max-h-[85dvh] pb-safe-bottom'
             }`}
-            style={{ position: 'absolute', backgroundColor: 'var(--surface-panel)' }}
+            style={{ position: 'absolute', backgroundColor: 'var(--surface-panel)', borderRadius: 0 }}
           >
-            <div className="flex items-center justify-between gap-2">
-              <h2 id={titleId} className="hud-micro text-[var(--accent-strong)]">
-                {title}
-              </h2>
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-0 left-0 right-0 h-[2px]"
+              style={{ background: 'linear-gradient(90deg, var(--accent-primary) 0%, transparent 78%)' }}
+            />
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
+              <div className="flex items-center gap-2">
+                <span aria-hidden="true" className="h-1.5 w-1.5 bg-[var(--accent-primary)]" />
+                <h2 id={titleId} className="hud-micro text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                  {title}
+                </h2>
+              </div>
               <button
                 type="button"
                 onClick={onClose}
                 aria-label={`Close ${title}`}
-                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center chamfer-xs text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]"
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center chamfer-xs border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] cursor-pointer transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>

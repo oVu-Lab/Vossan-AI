@@ -386,10 +386,10 @@ export const ChallengesPage: React.FC = () => {
 /* Screen 23: Achievements, Levels & Signal Palette Rewards                   */
 /* -------------------------------------------------------------------------- */
 const PALETTE_META: Array<{ id: AccentPalette; name: string; swatch: string; unlockHint: string }> = [
-  { id: 'pine', name: 'Glacier Cyan', swatch: '#22D3EE', unlockHint: 'Default Vossan AI signal' },
-  { id: 'cobalt', name: 'Cobalt Pulse', swatch: '#60A5FA', unlockHint: 'Unlock via Deep Work Hour or Level 3' },
-  { id: 'sage', name: 'Emerald Signal', swatch: '#34D399', unlockHint: 'Unlock via Steady Cadence or Level 5' },
-  { id: 'slate', name: 'Titanium Slate', swatch: '#94A3B8', unlockHint: 'Unlock via Summit Reached or Level 7' },
+  { id: 'pine', name: 'Aerospace Cobalt', swatch: '#2E8BFF', unlockHint: 'Default Vossan AI aerospace cobalt' },
+  { id: 'cobalt', name: 'Indigo Vector', swatch: '#818CF8', unlockHint: 'Unlock via Deep Work Hour or Level 3' },
+  { id: 'sage', name: 'Bio-Jade Signal', swatch: '#10E89A', unlockHint: 'Unlock via Steady Cadence or Level 5' },
+  { id: 'slate', name: 'Titanium White', swatch: '#F0F6FF', unlockHint: 'Unlock via Summit Reached or Level 7' },
 ];
 
 export const AchievementsPage: React.FC = () => {
@@ -498,12 +498,12 @@ export const AchievementsPage: React.FC = () => {
 
       {/* 4-Zone Experience Command Deck */}
       {view === 'overview' && (
-        <div className="space-y-2.5">
+        <div className="flex flex-col gap-2.5 lg:min-h-0 lg:flex-1">
           <div className="shrink-0"><ExperienceCommandDeck view="overview" /></div>
 
           {/* Lower Standing Deck: Next Achievable Badges (7 cols) + XP Reward Schedule (5 cols) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch lg:min-h-0 lg:flex-1">
-            <ChamferPanel chamfer="md" className="lg:col-span-7 p-3 flex flex-col justify-between gap-2">
+            <ChamferPanel chamfer="md" trackPointer className="lg:col-span-7 p-3 flex flex-col justify-between gap-2 lg:min-h-0 lg:overflow-y-auto">
               <div className="space-y-2">
                 <SectionHeader
                   title="Next Badges"
@@ -520,7 +520,7 @@ export const AchievementsPage: React.FC = () => {
                 />
                 <div className="grid sm:grid-cols-2 gap-2">
                   {ACHIEVEMENT_CATALOG.filter((a) => !unlockedMap.has(a.id))
-                    .slice(0, 1)
+                    .slice(0, 4)
                     .map((ach) => {
                       let current = 0;
                       let target = 1;
@@ -577,7 +577,7 @@ export const AchievementsPage: React.FC = () => {
               </div>
             </ChamferPanel>
 
-            <ChamferPanel chamfer="md" className="lg:col-span-5 p-3 flex flex-col justify-between gap-2">
+            <ChamferPanel chamfer="md" trackPointer className="lg:col-span-5 p-3 flex flex-col justify-between gap-2 lg:min-h-0 lg:overflow-y-auto">
               <div className="space-y-2">
                 <SectionHeader title="XP Rewards" />
                 <ul className="grid grid-cols-2 gap-1.5 text-xs font-mono">

@@ -134,8 +134,8 @@ const AIStudioCopyGuide: React.FC<{ compact?: boolean }> = ({ compact = false })
           aria-hidden="true"
           className="pointer-events-none absolute left-[14.75%] top-[51.8%] -translate-x-1/2 -translate-y-1/2 h-[74%] aspect-square flex items-center justify-center"
         >
-          <span className="absolute -inset-1 rounded-full border border-dashed border-[var(--accent-primary)]/75" />
-          <span className="absolute inset-0 rounded-full border-2 border-[var(--accent-primary)]" />
+          <span className="absolute -inset-1 chamfer-xs border border-dashed border-[var(--accent-primary)]/75" />
+          <span className="absolute inset-0 chamfer-xs border-2 border-[var(--accent-primary)]" />
         </div>
 
         <div
@@ -143,7 +143,7 @@ const AIStudioCopyGuide: React.FC<{ compact?: boolean }> = ({ compact = false })
           className="pointer-events-none hidden sm:flex items-center gap-1.5 absolute left-[22.5%] top-1/2 -translate-y-1/2"
         >
           <span className="w-5 h-px bg-[var(--accent-primary)]" />
-          <span className="px-2 py-0.5 chamfer-xs bg-[#080E18]/95 border border-[var(--accent-primary)]/80 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#67E8F9] whitespace-nowrap">
+          <span className="px-2 py-0.5 chamfer-xs bg-[#08090C]/95 border border-[var(--accent-primary)]/80 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--accent-strong)] whitespace-nowrap">
             Click this icon to copy your key
           </span>
         </div>

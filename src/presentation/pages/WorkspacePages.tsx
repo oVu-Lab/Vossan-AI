@@ -75,10 +75,10 @@ const FOCUS_AREA_OPTIONS = [
 ];
 
 const PALETTE_SWATCHES: Array<{ id: AccentPalette; label: string; color: string; unlockHint: string }> = [
-  { id: 'pine', label: 'Glacier Cyan', color: '#22D3EE', unlockHint: 'Default command palette' },
-  { id: 'cobalt', label: 'Cobalt Pulse', color: '#818CF8', unlockHint: 'Unlock at Level 3 or 60m Focus' },
-  { id: 'sage', label: 'Emerald Signal', color: '#10B981', unlockHint: 'Unlock at Level 5 or 10 Habits' },
-  { id: 'slate', label: 'Titanium Slate', color: '#94A3B8', unlockHint: 'Unlock at Level 7 or 1 Goal' },
+  { id: 'pine', label: 'Aerospace Cobalt', color: '#2E8BFF', unlockHint: 'Default abyssal cobalt avionics palette' },
+  { id: 'cobalt', label: 'Indigo Vector', color: '#818CF8', unlockHint: 'Unlock at Level 3 or 60m Focus' },
+  { id: 'sage', label: 'Bio-Jade Signal', color: '#10E89A', unlockHint: 'Unlock at Level 5 or 10 Habits' },
+  { id: 'slate', label: 'Titanium White', color: '#F0F6FF', unlockHint: 'Unlock at Level 7 or 1 Goal' },
 ];
 
 /* -------------------------------------------------------------------------- */
@@ -157,9 +157,10 @@ export const ProfilePage: React.FC = () => {
         title="Profile"
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch lg:min-h-0 lg:flex-1">
-        {/* Identity Summary Card with 52px Crest */}
-        <ChamferPanel chamfer="md" variant="hero" accentTop className={`lg:col-span-4 sigil-tier-${liveSigil.tier} p-3.5 flex flex-col justify-between gap-2.5`}>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:flex-1 lg:min-h-0">
+        <div className="lg:col-span-5 flex flex-col gap-2.5 lg:min-h-0 lg:overflow-y-auto lg:pr-1 overscroll-contain">
+          {/* Identity Summary Card with 52px Crest */}
+          <ChamferPanel chamfer="md" variant="hero" accentTop className={`sigil-tier-${liveSigil.tier} p-3.5 flex flex-col justify-between gap-2.5 shrink-0`}>
           <div className="flex items-center gap-3">
             <OrbitalSignalSigil
               size={52}
@@ -254,8 +255,8 @@ export const ProfilePage: React.FC = () => {
           </div>
         </ChamferPanel>
 
-        {/* Editable Profile Form */}
-        <ChamferPanel chamfer="md" className="lg:col-span-8 p-3.5 flex flex-col justify-between">
+          {/* Editable Profile Form */}
+          <ChamferPanel chamfer="md" className="p-3.5 flex flex-col justify-between shrink-0">
           <div>
             <SectionHeader title="Profile Details" />
             <form onSubmit={handleSave} className="space-y-2.5">
@@ -308,11 +309,14 @@ export const ProfilePage: React.FC = () => {
               </div>
             </form>
           </div>
-        </ChamferPanel>
-      </div>
+          </ChamferPanel>
+        </div>
 
-      {/* Full Premium Mode Controls, Subscription Placeholder, Sync, Devices, Conflicts & Account Lifecycle */}
-      <ProfilePremiumSection />
+        {/* Full Premium Mode Controls, Subscription Placeholder, Sync, Devices, Conflicts & Account Lifecycle */}
+        <div className="lg:col-span-7 flex flex-col gap-2.5 lg:min-h-0 lg:overflow-y-auto lg:pr-1 overscroll-contain">
+          <ProfilePremiumSection />
+        </div>
+      </div>
     </div>
   );
 };

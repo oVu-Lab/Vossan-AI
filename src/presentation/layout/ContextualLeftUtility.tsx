@@ -389,21 +389,25 @@ export const ContextualLeftUtility: React.FC<ContextualLeftUtilityProps> = ({
     <div
       className={`pointer-events-auto relative ${
         overlay ? 'hud-left-utility-overlay' : 'hud-left-utility-surface'
-      } hud-glass hud-scrim ${effectsPanelBoot ? 'hud-power-on' : ''} chamfer-sm p-2.5 flex flex-col gap-2 max-h-full min-h-0 overflow-hidden`}
+      } ${effectsPanelBoot ? 'hud-power-on' : ''} chamfer-sm p-2.5 flex flex-col gap-2 max-h-full min-h-0 overflow-hidden`}
     >
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 left-0 right-3 h-[1.5px] bg-[var(--accent-primary)] opacity-85"
+        className="pointer-events-none absolute top-0 left-0 right-4 h-[2px]"
+        style={{
+          background: 'linear-gradient(90deg, rgba(235, 242, 255, 0.72) 0%, rgba(235, 242, 255, 0.14) 68%, transparent 100%)',
+        }}
       />
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute left-0 top-2.5 bottom-2.5 w-[2px] bg-[var(--accent-primary)]/50"
+        className="pointer-events-none absolute left-0 top-3 bottom-3 w-[2px] bg-[var(--border-strong)] opacity-75"
       />
 
       <div className="flex shrink-0 items-start justify-between gap-1.5 pb-1.5 border-b border-[var(--border-subtle)]">
         <div className="min-w-0">
-          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] truncate leading-tight">
-            SYS // {config.title}
+          <p className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-primary)] truncate leading-tight">
+            <span aria-hidden="true" className="h-[5px] w-[5px] rounded-full bg-[var(--accent-primary)] shadow-[0_0_6px_var(--accent-primary)] shrink-0" />
+            <span className="truncate">SYS // {config.title}</span>
           </p>
           {config.subtitle && (
             <p className="text-xs text-[var(--ink-muted)] truncate mt-0.5 leading-tight">
@@ -416,7 +420,7 @@ export const ContextualLeftUtility: React.FC<ContextualLeftUtilityProps> = ({
           onClick={handleToggleExpand}
           aria-label={overlay ? 'Close contextual tools' : 'Collapse contextual tools'}
           title={overlay ? 'Close' : 'Collapse to rail'}
-          className="shrink-0 flex items-center justify-center w-5 h-5 chamfer-xs text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
+          className="mecha-keycap shrink-0 flex items-center justify-center w-6 h-6 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
         >
           {overlay ? (
             <X className="w-3 h-3" aria-hidden="true" />
@@ -435,10 +439,10 @@ export const ContextualLeftUtility: React.FC<ContextualLeftUtilityProps> = ({
   );
 
   const renderSlimRail = () => (
-    <div className={`pointer-events-auto relative hud-left-utility-surface hud-glass hud-scrim ${effectsPanelBoot ? 'hud-power-on' : ''} chamfer-xs py-1.5 px-1 flex flex-col items-center gap-1`}>
+    <div className={`pointer-events-auto relative hud-left-utility-surface ${effectsPanelBoot ? 'hud-power-on' : ''} chamfer-xs py-2 px-1 flex flex-col items-center gap-1.5`}>
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 left-0 right-1.5 h-[1.5px] bg-[var(--accent-primary)] opacity-80"
+        className="pointer-events-none absolute top-0 left-0 right-1.5 h-[2px] bg-[var(--ink-secondary)] opacity-85"
       />
       <button
         type="button"
@@ -446,13 +450,13 @@ export const ContextualLeftUtility: React.FC<ContextualLeftUtilityProps> = ({
         aria-label={`Expand ${config.title} tools`}
         aria-expanded={false}
         title={`Expand ${config.title}`}
-        className="flex items-center justify-center w-6 h-6 chamfer-xs text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:bg-[var(--accent-soft)] cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
+        className="mecha-keycap flex items-center justify-center w-6 h-6 text-[var(--accent-strong)] dark:text-[var(--accent-primary)] cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
       >
         <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
       </button>
 
       {quickRailItems.length > 0 && (
-        <span aria-hidden="true" className="w-4 h-[1px] bg-[var(--border-subtle)] my-0.5" />
+        <span aria-hidden="true" className="w-4 h-[1px] bg-[var(--border-strong)] opacity-60 my-0.5" />
       )}
 
       {quickRailItems.map((item) => {
@@ -464,8 +468,8 @@ export const ContextualLeftUtility: React.FC<ContextualLeftUtilityProps> = ({
               onClick={() => playInterfaceSound('toggle')}
               aria-label={item.label}
               title={item.label}
-              className={`flex items-center justify-center w-6 h-6 chamfer-xs transition-colors focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)] ${
-                item.active ? 'hud-left-utility-item-active' : 'hud-left-utility-item'
+              className={`mecha-keycap flex items-center justify-center w-6 h-6 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)] ${
+                item.active ? '!border-[var(--accent-primary)] !text-[var(--accent-primary)]' : ''
               }`}
             >
               {renderUtilityIcon(item.icon, 'w-3.5 h-3.5')}
@@ -484,7 +488,7 @@ export const ContextualLeftUtility: React.FC<ContextualLeftUtilityProps> = ({
               }}
               aria-label={item.label}
               title={item.label}
-              className="flex items-center justify-center w-6 h-6 chamfer-xs cursor-pointer hud-left-utility-item focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
+              className="mecha-keycap flex items-center justify-center w-6 h-6 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
             >
               {renderUtilityIcon(item.icon, 'w-3.5 h-3.5')}
             </button>
@@ -504,12 +508,12 @@ export const ContextualLeftUtility: React.FC<ContextualLeftUtilityProps> = ({
             }}
             aria-label={item.label}
             title={item.label}
-            className={`flex items-center justify-center w-6 h-6 chamfer-xs cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)] ${
+            className={`flex items-center justify-center w-6 h-6 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)] ${
               isPrimary
-                ? 'bg-[var(--accent-primary)] text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]'
+                ? 'chamfer-xs bg-[var(--accent-primary)] text-[#F5F9FF] hover:bg-[var(--accent-hover)] shadow-[0_0_10px_var(--accent-glow)]'
                 : item.active
-                  ? 'hud-left-utility-item-active'
-                  : 'hud-left-utility-item'
+                  ? 'mecha-keycap !border-[var(--accent-primary)] !text-[var(--accent-primary)]'
+                  : 'mecha-keycap'
             }`}
           >
             {renderUtilityIcon(item.icon, 'w-3.5 h-3.5')}

@@ -58,14 +58,14 @@ const ZONE_RESPONSES: Record<EnvZoneId, EnvVisualResponse> = {
     zone: 'practice',
     focusYPercent: 46,
     activeConduitIndex: 1,
-    harmonicAccent: '#38BDF8',
+    harmonicAccent: 'var(--signal-emerald)',
     schematicOffsetDeg: 36,
   },
   growth: {
     zone: 'growth',
     focusYPercent: 60,
     activeConduitIndex: 2,
-    harmonicAccent: '#60A5FA',
+    harmonicAccent: 'var(--highlight-primary)',
     schematicOffsetDeg: 72,
   },
   workspace: {
@@ -79,7 +79,7 @@ const ZONE_RESPONSES: Record<EnvZoneId, EnvVisualResponse> = {
     zone: 'premium',
     focusYPercent: 52,
     activeConduitIndex: 2,
-    harmonicAccent: '#38BDF8',
+    harmonicAccent: 'var(--signal-magenta)',
     schematicOffsetDeg: 144,
   },
 };

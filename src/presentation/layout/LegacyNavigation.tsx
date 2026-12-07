@@ -159,8 +159,8 @@ export const LegacyNavigation: React.FC = () => {
                     className={({ isActive }) =>
                       `relative flex items-center gap-2.5 px-3 py-1.5 chamfer-xs text-sm font-medium transition-colors whitespace-nowrap ${
                         isActive
-                          ? 'bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
-                          : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
+                          ? 'bg-[var(--surface-subtle)] text-[var(--ink-primary)]'
+                          : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)]/60 hover:text-[var(--ink-primary)]'
                       }`
                     }
                   >
@@ -372,7 +372,7 @@ export const LegacyNavigation: React.FC = () => {
                               className={({ isActive }) =>
                                 `flex items-center gap-3 px-3 min-h-[44px] chamfer-xs text-sm font-medium ${
                                   isActive
-                                    ? 'bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] border-l-2 border-[var(--accent-primary)]'
+                                    ? 'bg-[var(--surface-subtle)] text-[var(--ink-primary)] border-l-2 border-[var(--accent-primary)]'
                                     : 'text-[var(--ink-secondary)]'
                                 }`
                               }

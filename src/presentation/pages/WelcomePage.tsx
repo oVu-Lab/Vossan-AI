@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { ArrowDown } from 'lucide-react';
-import { HudChip } from '../design-system/hud';
+import { CornerBrackets } from '../design-system/CornerBrackets';
+import { MechaChip as HudChip } from '../marketing/MechaSurface';
 import { CommandCore } from '../marketing/CommandCore';
 import { LaunchCta, MarketingLayout } from '../marketing/MarketingChrome';
 import { POSITIONING } from '../marketing/marketingConfig';
@@ -21,7 +22,7 @@ import {
 } from '../marketing/WelcomeSections';
 
 /* -------------------------------------------------------------------------- */
-/* Screen 1: Welcome / marketing landing (own lazy chunk)                     */
+/* Screen 1: Welcome / Obsidian Mecha Interactive Showcase (own lazy chunk)   */
 /* -------------------------------------------------------------------------- */
 export const WelcomePage: React.FC = () => {
   const location = useLocation();
@@ -59,6 +60,8 @@ export const WelcomePage: React.FC = () => {
     return () => io.disconnect();
   }, []);
 
+  const [beforeHighlight, afterHighlight] = POSITIONING.oneLiner.split('heads-up');
+
   return (
     <MarketingLayout onLaunch={handleLaunch}>
       <Seo
@@ -68,20 +71,40 @@ export const WelcomePage: React.FC = () => {
         jsonLd={[buildSoftwareApplicationJsonLd(), buildOrganizationJsonLd(), buildFaqJsonLd()]}
       />
 
-      {/* Hero */}
+      {/* Obsidian Mecha Hero Stage */}
       <section
         ref={heroRef}
         aria-labelledby="hero-title"
         className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-10 sm:pt-16 lg:pt-20 pb-12 grid lg:grid-cols-12 gap-10 items-center"
       >
         <div className="lg:col-span-7 space-y-6 relative">
-          <p className="hud-micro text-[var(--accent-strong)]">{POSITIONING.kicker}</p>
+          <div className="inline-flex items-center gap-2.5 border-l-2 border-[var(--accent-primary)] pl-3">
+            <span aria-hidden="true" className="h-1.5 w-1.5 bg-[var(--signal-emerald)]" />
+            <p className="hud-micro text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+              {POSITIONING.kicker}
+            </p>
+          </div>
+
           <h1 id="hero-title" className="hud-display text-[var(--ink-primary)] hud-glitch-in">
-            {POSITIONING.oneLiner.split('heads-up')[0]}
-            <span className="whitespace-nowrap">heads-up</span>
-            {POSITIONING.oneLiner.split('heads-up')[1]}
+            {beforeHighlight}
+            <span className="relative inline-block">
+              <span className="text-[var(--accent-primary)] dark:bg-gradient-to-r dark:from-[#F0F6FF] dark:via-[#8CC5FF] dark:to-[#2E8BFF] dark:bg-clip-text dark:text-transparent">
+                heads-up{afterHighlight}
+              </span>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -bottom-1 left-0 right-0 h-[3px]"
+                style={{
+                  background: 'linear-gradient(90deg, var(--accent-primary) 0%, var(--accent-strong) 62%, var(--signal-emerald) 100%)',
+                }}
+              />
+            </span>
           </h1>
-          <p className="text-base sm:text-lg leading-relaxed text-[var(--ink-secondary)] max-w-xl">{POSITIONING.sub}</p>
+
+          <p className="text-base sm:text-lg leading-relaxed text-[var(--ink-secondary)] max-w-xl">
+            {POSITIONING.sub}
+          </p>
+
           <div className="flex flex-col sm:flex-row sm:items-center gap-3">
             <LaunchCta
               onLaunch={handleLaunch}
@@ -92,11 +115,15 @@ export const WelcomePage: React.FC = () => {
             />
             <a
               href="#demo"
-              className="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 chamfer-sm border border-[var(--border-strong)] text-base font-medium text-[var(--ink-primary)] hover:border-[var(--accent-primary)] hover:bg-[var(--accent-soft)]"
+              className="group mecha-btn mecha-btn-secondary inline-flex items-center justify-center gap-2 min-h-[48px] px-5 text-base font-medium cursor-pointer"
             >
-              Try the live demo <ArrowDown className="w-4 h-4" aria-hidden="true" />
+              <CornerBrackets color="var(--accent-primary)" size={5} snapOnHover inset={2} />
+              <span className="relative z-10 inline-flex items-center gap-2">
+                Try the live demo <ArrowDown className="w-4 h-4 text-[var(--accent-primary)]" aria-hidden="true" />
+              </span>
             </a>
           </div>
+
           <ul className="flex flex-wrap gap-2" aria-label="Highlights">
             {POSITIONING.proofChips.map((chip, i) => (
               <li key={chip}>
@@ -105,7 +132,8 @@ export const WelcomePage: React.FC = () => {
             ))}
           </ul>
         </div>
-        <div className="lg:col-span-5 relative min-h-[320px] flex items-center">
+
+        <div className="lg:col-span-5 relative min-h-[340px] flex items-center justify-center">
           {booting ? <BootTerminal onSkip={skipBoot} /> : <CommandCore poweredOn />}
         </div>
       </section>
@@ -122,7 +150,7 @@ export const WelcomePage: React.FC = () => {
       {/* Sticky bottom CTA (mobile only, after the hero) */}
       <div
         inert={!showStickyCta}
-        className={`sm:hidden fixed inset-x-0 bottom-0 z-30 px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] bg-[var(--surface-scrim)] border-t border-[var(--border-subtle)] transition-transform duration-200 ${
+        className={`sm:hidden fixed inset-x-0 bottom-0 z-30 px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] bg-[var(--surface-elevated)] border-t border-[var(--border-subtle)] transition-transform duration-200 ${
           showStickyCta ? 'translate-y-0' : 'translate-y-full'
         }`}
         data-testid="welcome-sticky-cta"
@@ -130,7 +158,6 @@ export const WelcomePage: React.FC = () => {
         <LaunchCta onLaunch={handleLaunch} label="Launch Vossan — free" className="w-full" />
       </div>
       {!showStickyCta ? null : <div className="sm:hidden h-16" aria-hidden="true" />}
-
     </MarketingLayout>
   );
 };
