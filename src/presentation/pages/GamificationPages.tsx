@@ -169,7 +169,7 @@ export const ChallengesPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
+    <div className="flex flex-col gap-3">
       <PageHeader
         title="Challenges"
         actions={
@@ -241,7 +241,7 @@ export const ChallengesPage: React.FC = () => {
               : visible.length === 2
                 ? 'grid-cols-1 md:grid-cols-2'
                 : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'
-          } gap-2.5 items-stretch max-h-[225px] overflow-y-auto overscroll-contain pr-0.5 lg:max-h-none lg:min-h-0 lg:flex-1`}
+          } gap-2.5 items-stretch`}
         >
           {visible.map((ch) => {
             const pct = Math.min(100, Math.round((ch.currentCount / Math.max(1, ch.targetCount)) * 100));
@@ -483,7 +483,7 @@ export const AchievementsPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
+    <div className="flex flex-col gap-3">
       <PageHeader
         title="Progression"
         actions={
@@ -507,8 +507,8 @@ export const AchievementsPage: React.FC = () => {
           <div className="shrink-0"><ExperienceCommandDeck view="overview" /></div>
 
           {/* Lower Standing Deck: Next Achievable Badges (7 cols) + XP Reward Schedule (5 cols) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch lg:min-h-0 lg:flex-1">
-            <ChamferPanel chamfer="md" trackPointer className="lg:col-span-7 p-3 flex flex-col justify-between gap-2 lg:min-h-0 lg:overflow-y-auto">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+            <ChamferPanel chamfer="md" trackPointer className="lg:col-span-7 p-3.5 flex flex-col justify-between gap-2.5">
               <div className="space-y-2">
                 <SectionHeader
                   title="Next Badges"
@@ -582,7 +582,7 @@ export const AchievementsPage: React.FC = () => {
               </div>
             </ChamferPanel>
 
-            <ChamferPanel chamfer="md" trackPointer className="lg:col-span-5 p-3 flex flex-col justify-between gap-2 lg:min-h-0 lg:overflow-y-auto">
+            <ChamferPanel chamfer="md" trackPointer className="lg:col-span-5 p-3.5 flex flex-col justify-between gap-2.5">
               <div className="space-y-2">
                 <SectionHeader title="XP Rewards" />
                 <ul className="grid grid-cols-2 gap-1.5 text-xs font-mono">
@@ -765,7 +765,7 @@ export const AchievementsPage: React.FC = () => {
                 : filtered.length === 3
                   ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
                   : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4'
-          } gap-2 max-h-[430px] overflow-y-auto overscroll-contain pr-0.5`}
+          } gap-2`}
         >
           {filtered.map((ach) => {
             const unlockedAt = unlockedMap.get(ach.id);

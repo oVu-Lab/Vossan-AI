@@ -175,7 +175,7 @@ export const AnalyticsPage: React.FC = () => {
     overview.reflectionsCount > 0;
 
   return (
-    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
+    <div className="flex flex-col gap-3">
       <PageHeader
         title="Progress Analytics"
         subtitle={`${overview.startDate} to ${overview.endDate} (${overview.daysCount} days)`}
@@ -613,7 +613,7 @@ export const WeeklyReportPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
+    <div className="flex flex-col gap-3">
       <PageHeader
         title="Weekly Report"
         subtitle={`${formatDisplayDate(weekStart)} — ${formatDisplayDate(weekEnd)}`}
@@ -706,7 +706,7 @@ export const WeeklyReportPage: React.FC = () => {
             </div>
 
             {activeSnapshot?.aiReview ? (
-              <div className="mt-2 space-y-2 text-xs max-h-[210px] overflow-y-auto overscroll-contain pr-0.5">
+              <div className="mt-2 space-y-2 text-xs">
                 <div>
                   <h3 className="font-mono text-[10px] uppercase tracking-[0.08em] font-semibold text-[var(--ink-primary)] mb-0.5">Recorded Achievements</h3>
                   <ul className="space-y-0.5 list-disc pl-4 text-[var(--ink-secondary)]">
@@ -779,7 +779,7 @@ export const WeeklyReportPage: React.FC = () => {
                 No saved snapshots yet.
               </div>
             ) : (
-              <div className="space-y-1.5 max-h-[195px] overflow-y-auto overscroll-contain pr-0.5">
+              <div className="space-y-1.5">
                 {sortedSnapshots.map((snap) => {
                   const isSelected = activeSnapshot?.id === snap.id;
                   return (
