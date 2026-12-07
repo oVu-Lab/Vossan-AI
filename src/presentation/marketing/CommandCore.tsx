@@ -244,11 +244,12 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
           CORE // MK-IV
         </span>
 
-        <div className="mecha-recess-bay relative w-full aspect-square overflow-visible">
+        <div className="relative w-full aspect-square">
+          <div aria-hidden="true" className="mecha-recess-bay pointer-events-none absolute inset-0" />
           {interactive && <IdleParticles />}
 
           <motion.div
-            className="absolute inset-0"
+            className="absolute inset-0 z-10"
             style={interactive ? { rotateX, rotateY, transformStyle: 'preserve-3d' } : undefined}
           >
             <svg
