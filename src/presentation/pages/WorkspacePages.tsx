@@ -152,13 +152,13 @@ export const ProfilePage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
+    <div className="flex flex-col gap-3">
       <PageHeader
         title="Profile"
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:flex-1 lg:min-h-0">
-        <div className="lg:col-span-5 flex flex-col gap-2.5 lg:min-h-0 lg:overflow-y-auto lg:pr-1 overscroll-contain">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        <div className="lg:col-span-5 flex flex-col gap-3">
           {/* Identity Summary Card with 52px Crest */}
           <ChamferPanel chamfer="md" variant="hero" accentTop className={`sigil-tier-${liveSigil.tier} p-3.5 flex flex-col justify-between gap-2.5 shrink-0`}>
           <div className="flex items-center gap-3">
@@ -313,7 +313,7 @@ export const ProfilePage: React.FC = () => {
         </div>
 
         {/* Full Premium Mode Controls, Subscription Placeholder, Sync, Devices, Conflicts & Account Lifecycle */}
-        <div className="lg:col-span-7 flex flex-col gap-2.5 lg:min-h-0 lg:overflow-y-auto lg:pr-1 overscroll-contain">
+        <div className="lg:col-span-7 flex flex-col gap-3">
           <ProfilePremiumSection />
         </div>
       </div>
@@ -502,7 +502,7 @@ export const SettingsPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
+    <div className="flex flex-col gap-3">
       <PageHeader
         title="Settings"
       />
@@ -1162,7 +1162,7 @@ export const DataManagementPage: React.FC = () => {
   ];
 
   return (
-    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
+    <div className="flex flex-col gap-3">
       <PageHeader
         title="Data Management"
       />
@@ -1502,7 +1502,7 @@ export const PrivacyPage: React.FC = () => {
   useRegisterContextualUtility(privacyUtilityConfig);
 
   return (
-    <div className="flex flex-col gap-2 lg:h-full lg:min-h-0" data-testid="privacy-page">
+    <div className="flex flex-col gap-3" data-testid="privacy-page">
       <PageHeader
         title="Privacy & Data Flows"
       />
