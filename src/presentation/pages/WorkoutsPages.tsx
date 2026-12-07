@@ -260,50 +260,56 @@ export const WorkoutsDashboardPage: React.FC = () => {
               </Link>
             }
           />
-          <div
-            className={`grid ${
-              data.workoutTemplates.length === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'
-            } gap-2 flex-1`}
-          >
-            {data.workoutTemplates.slice(0, 2).map((tpl) => {
-              const totalSets = tpl.exercises.reduce((sum, ex) => sum + ex.sets, 0);
-              return (
-                <div
-                  key={tpl.id}
-                  className="chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] hover:border-[var(--border-strong)] p-2.5 flex flex-col justify-between gap-1.5 transition-colors"
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] truncate">
-                          {tpl.category} · {tpl.estimatedMinutes}m · {totalSets} sets
-                        </p>
-                        <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)] leading-snug truncate">
-                          {tpl.name}
-                        </h3>
+          <div className="mecha-recess-bay p-2 flex-1 min-h-0 overflow-y-auto overscroll-contain">
+            <div
+              className={`grid ${
+                data.workoutTemplates.length === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'
+              } gap-2`}
+            >
+              {data.workoutTemplates.slice(0, 2).map((tpl, idx) => {
+                const totalSets = tpl.exercises.reduce((sum, ex) => sum + ex.sets, 0);
+                return (
+                  <div
+                    key={tpl.id}
+                    className="group relative chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] hover:border-[var(--accent-primary)] p-2.5 pl-3.5 flex flex-col justify-between gap-1.5 transition-colors"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-0 top-1.5 bottom-1.5 w-[2.5px] bg-[var(--accent-strong)] opacity-75 group-hover:bg-[var(--accent-primary)] group-hover:opacity-100"
+                    />
+                    <div className="space-y-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.09em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] truncate">
+                            RT-0{idx + 1} · {tpl.category} · {tpl.estimatedMinutes}m · {totalSets} sets
+                          </p>
+                          <h3 className="font-display text-[13px] font-semibold text-[var(--ink-primary)] leading-snug truncate">
+                            {tpl.name}
+                          </h3>
+                        </div>
+                        <Button size="sm" variant="secondary" onClick={() => navigate(`/workouts/session/${tpl.id}`)} className="shrink-0 sm:!min-h-[26px] !py-0.5 !px-2.5">
+                          <Play className="w-3 h-3" />
+                          Start
+                        </Button>
                       </div>
-                      <Button size="sm" variant="secondary" onClick={() => navigate(`/workouts/session/${tpl.id}`)} className="shrink-0">
-                        <Play className="w-3 h-3" />
-                        Start
-                      </Button>
+                      <ul className="hud-row-list">
+                        {tpl.exercises.slice(0, 2).map((ex) => (
+                          <li
+                            key={ex.exerciseId}
+                            className="flex items-center justify-between gap-2 py-0.5 text-[11px] font-mono"
+                          >
+                            <span className="truncate text-[var(--ink-primary)]">{ex.name}</span>
+                            <span className="shrink-0 text-[10px] text-[var(--ink-muted)] tabular-nums">
+                              {ex.sets}×{ex.reps} · {ex.restSeconds}s
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
-                    <ul className="hud-row-list">
-                      {tpl.exercises.slice(0, 2).map((ex) => (
-                        <li
-                          key={ex.exerciseId}
-                          className="flex items-center justify-between gap-2 py-0.5 text-[11px] font-mono"
-                        >
-                          <span className="truncate text-[var(--ink-primary)]">{ex.name}</span>
-                          <span className="shrink-0 text-[10px] text-[var(--ink-muted)] tabular-nums">
-                            {ex.sets}×{ex.reps} · {ex.restSeconds}s
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         </ChamferPanel>
 
@@ -347,9 +353,12 @@ export const WorkoutsDashboardPage: React.FC = () => {
             <div className="pt-1.5 border-t border-[var(--border-subtle)]">
               <SectionHeader title="Recent Activity" subtitle={`${sessions.length} logged`} />
               {sessions.length === 0 ? (
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs text-[var(--ink-muted)]">No sessions yet.</p>
-                  <Button size="sm" variant="secondary" className="shrink-0" onClick={() => setActivityModal(true)}>
+                <div className="mecha-empty-bay px-2.5 py-2 flex items-center justify-between gap-2">
+                  <div>
+                    <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">LOG-00 // STANDBY</p>
+                    <p className="text-[11px] text-[var(--ink-muted)]">No sessions yet.</p>
+                  </div>
+                  <Button size="sm" variant="secondary" className="shrink-0 sm:!min-h-[26px] !py-0.5 !px-2.5" onClick={() => setActivityModal(true)}>
                     Log
                   </Button>
                 </div>
