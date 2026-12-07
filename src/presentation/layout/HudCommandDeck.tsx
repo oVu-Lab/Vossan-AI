@@ -509,24 +509,19 @@ export const HudCommandDock: React.FC<{
       {routePulse > 1 && !reducedMotion && (
         <span key={`dock-scan-${routePulse}`} aria-hidden="true" className="hud-transition-scan pointer-events-none absolute top-0 inset-x-0 h-[1.5px]" />
       )}
-      <span className="inline-flex max-w-full items-center gap-1.5 truncate font-mono text-[9.5px] leading-none uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+      <span key={infoSwapKey} className={`flex max-w-full min-w-0 items-center gap-1.5 font-display text-[13px] font-bold leading-tight uppercase text-[var(--ink-primary)] ${reducedMotion ? '' : 'hud-info-text-swap'}`}>
         <span
           aria-hidden="true"
-          className="h-[4.5px] w-[4.5px] rounded-full shrink-0"
+          className="h-[5px] w-[5px] rounded-full shrink-0"
           style={{
             backgroundColor: isPreviewMode ? 'var(--accent-primary)' : 'var(--signal-emerald)',
             boxShadow: isPreviewMode ? '0 0 6px var(--accent-primary)' : '0 0 6px var(--signal-emerald)',
           }}
         />
-        <span className="truncate">
-          {displayState.groupLabel} <span aria-hidden="true">·</span> {isPreviewMode ? 'PREVIEW' : 'ACTIVE'}
-        </span>
-      </span>
-      <span key={infoSwapKey} className={`flex min-w-0 items-center gap-1.5 font-display text-xs font-bold leading-tight uppercase text-[var(--ink-primary)] ${reducedMotion ? '' : 'hud-info-text-swap'}`}>
         {DisplayIcon && <DisplayIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />}
         <span className="truncate">{displayState.label}</span>
       </span>
-      {displayState.description && <span className="max-w-full truncate text-[10.5px] leading-tight text-[var(--ink-secondary)]">{displayState.description}</span>}
+      {displayState.description && <span className="max-w-full truncate text-[11px] leading-tight text-[var(--ink-secondary)]">{displayState.description}</span>}
     </div>
   );
 
@@ -564,17 +559,17 @@ export const HudCommandDock: React.FC<{
           }}
         />
 
-        <div className="relative z-[1] hidden items-center justify-center gap-2.5 px-4 py-1.5 lg:flex">
+        <div className="relative z-[1] hidden items-center justify-center gap-2 px-3.5 py-1 lg:flex">
           {operatorSlot && (
             <div className="shrink-0 pr-2 border-r border-[var(--border-subtle)]">
               {operatorSlot}
             </div>
           )}
           <div role="group" aria-label="Primary dock modules" className="flex items-center gap-1.5">
-            {desktopItems.map((item) => renderIconButton(item, 'h-8 w-8', true, 'desktop'))}
+            {desktopItems.map((item) => renderIconButton(item, 'h-7 w-7', true, 'desktop'))}
           </div>
-          {renderInfoDisplay('hud-nav-info-display', 'h-[54px] w-[216px] shrink-0 px-3.5 py-1.5 justify-center gap-0.5')}
-          {renderDockAction('Modules', 'Browse all modules and customize pinned routes', Boxes, moduleActive, () => setModulesOpen(true), 'h-8 px-2.5', 'desktop')}
+          {renderInfoDisplay('hud-nav-info-display', 'h-[48px] w-[212px] shrink-0 px-3 py-1 justify-center gap-0.5')}
+          {renderDockAction('Modules', 'Browse all modules and customize pinned routes', Boxes, moduleActive, () => setModulesOpen(true), 'h-7 px-2.5', 'desktop')}
         </div>
 
         <div className="relative z-[1] hidden flex-col items-center gap-1 px-3 py-1.5 min-[769px]:flex lg:hidden">

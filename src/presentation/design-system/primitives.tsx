@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef } from 'react';
-import { AlertTriangle, X } from 'lucide-react';
+import { AlertTriangle, Crosshair, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { AdPlacementId, AdProviderAdapter } from '../../domain/adContracts';
 import { CornerBrackets } from './CornerBrackets';
@@ -587,12 +587,18 @@ export const SectionHeader: React.FC<{
   subtitle?: string;
   action?: React.ReactNode;
 }> = ({ title, subtitle, action }) => (
-  <div className="flex items-center justify-between gap-2.5 mb-2 shrink-0">
-    <div className="min-w-0">
-      <h2 className="font-display text-[13.5px] sm:text-sm font-semibold tracking-tight text-[var(--ink-primary)] leading-snug">
-        {title}
-      </h2>
-      {subtitle && <p className="text-[11px] text-[var(--ink-muted)] leading-snug mt-0.5">{subtitle}</p>}
+  <div className="flex items-center justify-between gap-2.5 mb-2 pb-1.5 border-b border-[var(--border-subtle)] shrink-0">
+    <div className="flex items-stretch gap-2 min-w-0">
+      <span
+        aria-hidden="true"
+        className="w-[2px] shrink-0 bg-[var(--accent-strong)] shadow-[0_0_6px_var(--accent-glow)]"
+      />
+      <div className="min-w-0">
+        <h2 className="font-display text-[13px] sm:text-[13.5px] font-bold uppercase tracking-[0.04em] text-[var(--ink-primary)] leading-snug">
+          {title}
+        </h2>
+        {subtitle && <p className="text-[11px] text-[var(--ink-muted)] leading-snug mt-0.5">{subtitle}</p>}
+      </div>
     </div>
     {action && <div className="shrink-0">{action}</div>}
   </div>
@@ -657,25 +663,27 @@ export const ProgressRing: React.FC<{
 /* -------------------------------------------------------------------------- */
 export const EmptyState: React.FC<{
   icon?: React.ReactNode;
+  kicker?: string;
   title: string;
   description?: string;
   action?: React.ReactNode;
   compact?: boolean;
   className?: string;
-}> = ({ icon, title, description, action, compact = false, className = '' }) => (
+}> = ({ icon, kicker, title, description, action, compact = false, className = '' }) => (
   <div
-    className={`relative flex flex-col items-center justify-center text-center ${compact ? 'py-3 px-3' : 'py-5 px-4'} ${className}`}
+    className={`mecha-empty-bay relative flex flex-col items-center justify-center text-center ${compact ? 'py-2.5 px-3 gap-1' : 'py-4 px-3.5 gap-1.5'} ${className}`}
   >
-    {icon && (
-      <div className="mb-2 w-8 h-8 chamfer-xs bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] inline-flex items-center justify-center">
-        {icon}
-      </div>
-    )}
-    <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)]">{title}</h3>
+    <div className="inline-flex h-7 w-7 items-center justify-center chamfer-xs border border-[var(--border-strong)] bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+      {icon ?? <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />}
+    </div>
+    <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+      {kicker ?? 'STANDBY // AWAITING INPUT'}
+    </span>
+    <h3 className="font-display text-[13.5px] font-bold tracking-tight text-[var(--ink-primary)] leading-snug">{title}</h3>
     {description && (
-      <p className="mt-1 text-xs text-[var(--ink-secondary)] max-w-sm leading-snug">{description}</p>
+      <p className="text-[11.5px] text-[var(--ink-secondary)] max-w-sm leading-snug">{description}</p>
     )}
-    {action && <div className="mt-2.5">{action}</div>}
+    {action && <div className="mt-1">{action}</div>}
   </div>
 );
 
