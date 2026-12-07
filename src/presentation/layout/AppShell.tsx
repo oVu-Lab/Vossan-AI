@@ -854,23 +854,30 @@ export const AppShell: React.FC = () => {
                     variants={reducedMotion ? undefined : PAGE_TRANSITION_VARIANTS}
                     initial={reducedMotion ? undefined : 'initial'}
                     animate={reducedMotion ? undefined : 'animate'}
-                    className="flex-1 min-h-0 flex flex-col"
+                    className={
+                      location.pathname === '/'
+                        ? 'flex-1 min-h-0 flex flex-col'
+                        : 'flex-1 min-h-0 flex flex-col lg:overflow-y-auto lg:overscroll-contain lg:pb-1.5'
+                    }
                   >
                     <Outlet />
                   </motion.div>
-                  <LegalFooter compact={location.pathname !== '/'} className={location.pathname === '/' ? 'mt-8 shrink-0' : 'mt-1 shrink-0'} />
+                  <LegalFooter
+                    compact={location.pathname !== '/'}
+                    className={location.pathname === '/' ? 'mt-8 shrink-0 relative z-10' : 'mt-1.5 shrink-0 relative z-10'}
+                  />
                 </main>
               </HudViewport>
             </div>
           </>
         ) : (
-          <div className="flex h-full w-full min-w-0 max-w-[1680px] items-stretch justify-center gap-2 lg:gap-2.5">
+          <div className="flex h-full w-full min-w-0 lg:max-w-[1140px] xl:max-w-[1220px] 2xl:max-w-[1300px] mx-auto items-stretch justify-center gap-2 lg:gap-2.5">
             <ContextualLeftUtility
               dockHeight={dockHeight}
               reducedMotion={reducedMotion}
               effectsPanelBoot={hudIntensity.effects.panelBoot}
             />
-            <div className="flex flex-1 min-w-0 h-full max-h-full flex-col min-h-0 max-w-[1440px]">
+            <div className="flex flex-1 min-w-0 h-full max-h-full flex-col min-h-0">
               <HudViewport sectionLabel={routeLabel} reducedMotion={reducedMotion}>
                 <main
                   className={
@@ -884,11 +891,18 @@ export const AppShell: React.FC = () => {
                     variants={reducedMotion ? undefined : PAGE_TRANSITION_VARIANTS}
                     initial={reducedMotion ? undefined : 'initial'}
                     animate={reducedMotion ? undefined : 'animate'}
-                    className="flex-1 min-h-0 flex flex-col"
+                    className={
+                      location.pathname === '/'
+                        ? 'flex-1 min-h-0 flex flex-col'
+                        : 'flex-1 min-h-0 flex flex-col lg:overflow-y-auto lg:overscroll-contain lg:pb-1.5'
+                    }
                   >
                     <Outlet />
                   </motion.div>
-                  <LegalFooter compact={location.pathname !== '/'} className={location.pathname === '/' ? 'mt-8 shrink-0' : 'mt-1 shrink-0'} />
+                  <LegalFooter
+                    compact={location.pathname !== '/'}
+                    className={location.pathname === '/' ? 'mt-8 shrink-0 relative z-10' : 'mt-1.5 shrink-0 relative z-10'}
+                  />
                 </main>
               </HudViewport>
             </div>
