@@ -184,7 +184,7 @@ export const WellnessPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-2 lg:h-full lg:min-h-0">
+    <div className="flex flex-col gap-3">
       <PageHeader
         title="Posture & Wellness"
       />
@@ -337,7 +337,7 @@ export const WellnessPage: React.FC = () => {
                 No check-ins yet.
               </div>
             ) : (
-              <ul className="hud-row-list max-h-[104px] overflow-y-auto overscroll-contain">
+              <ul className="hud-row-list">
                 {data.wellnessEntries.slice(0, 6).map((entry) => (
                   <li
                     key={entry.id}
@@ -530,7 +530,7 @@ export const OutfitFeedbackPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
+    <div className="flex flex-col gap-3">
       <PageHeader
         title="Style & Outfit Feedback"
       />
@@ -625,7 +625,7 @@ export const OutfitFeedbackPage: React.FC = () => {
               </div>
             </div>
           ) : (
-            <div className="space-y-2 max-h-[410px] overflow-y-auto overscroll-contain pr-1">
+            <div className="space-y-2">
               {data.outfitEntries.map((entry) => (
                 <ChamferPanel as="article" key={entry.id} chamfer="sm" className="p-3 space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
@@ -867,7 +867,7 @@ export const BreathingPage: React.FC = () => {
   const scale = running ? currentPhase.scale : 1;
 
   return (
-    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
+    <div className="flex flex-col gap-3">
       <PageHeader
         title="Breathing"
         actions={
@@ -1027,7 +1027,7 @@ export const BreathingPage: React.FC = () => {
                 No sessions yet.
               </div>
             ) : (
-              <ul className="divide-y divide-[var(--border-subtle)] text-xs max-h-[190px] overflow-y-auto overscroll-contain pr-1">
+              <ul className="divide-y divide-[var(--border-subtle)] text-xs">
                 {data.breathingSessions.slice(0, 8).map((s) => (
                   <li key={s.id} className="py-1.5 flex items-start justify-between gap-2">
                     <div className="min-w-0">
