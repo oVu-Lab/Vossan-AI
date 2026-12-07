@@ -2,7 +2,7 @@ import React, { useEffect, useId, useRef } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { AdPlacementId, AdProviderAdapter } from '../../domain/adContracts';
-import { CornerBrackets } from './hud';
+import { CornerBrackets } from './CornerBrackets';
 import { DIALOG_VARIANTS, MOTION_TRANSITIONS, useReducedMotionSafe } from './motion';
 import { playInterfaceSound } from './sound';
 

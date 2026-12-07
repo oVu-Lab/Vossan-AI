@@ -69,6 +69,8 @@ import {
 } from '../design-system/motion';
 import { playInterfaceSound, useSoundSettings } from '../design-system/sound';
 import { useHudIntensity, type HudIntensityLevel } from '../design-system/useHudIntensity';
+import { triggerHudHaptic } from '../effects/triggerHudHaptic';
+import { triggerHudBurst } from '../effects/triggerHudBurst';
 import type { ShortcutTargetLike } from './commandPaletteModel';
 import { parseNavigationChord, shouldIgnoreKeyboardShortcut } from './commandPaletteModel';
 import { ThirdPartyAIDisclosureDialog } from '../components/JustInTimeConsent';
@@ -198,6 +200,12 @@ export const AppShell: React.FC = () => {
   const [mobileOverflowOpen, setMobileOverflowOpen] = useState(false);
   const [intensityPopoverOpen, setIntensityPopoverOpen] = useState(false);
   const intensityPopoverRef = useRef<HTMLDivElement>(null);
+  const toastTimersRef = useRef(new Map<string, {
+    timeout: number | null;
+    startedAt: number;
+    remaining: number;
+    pausedFor: Set<string>;
+  }>());
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [isCompact, setIsCompact] = useState(
@@ -221,6 +229,106 @@ export const AppShell: React.FC = () => {
   } | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
+  const scheduleToastTimer = useCallback((id: string, remaining = 5000) => {
+    const timer = toastTimersRef.current.get(id) ?? {
+      timeout: null,
+      startedAt: 0,
+      remaining,
+      pausedFor: new Set<string>(),
+    };
+    timer.remaining = remaining;
+    if (timer.pausedFor.size > 0) {
+      toastTimersRef.current.set(id, timer);
+      return;
+    }
+    timer.startedAt = Date.now();
+    timer.timeout = window.setTimeout(() => {
+      toastTimersRef.current.delete(id);
+      dismissToast(id);
+    }, remaining);
+    toastTimersRef.current.set(id, timer);
+  }, [dismissToast]);
+  const pauseToastTimer = useCallback((id: string, reason: string) => {
+    const timer = toastTimersRef.current.get(id);
+    if (!timer || timer.pausedFor.has(reason)) return;
+    timer.pausedFor.add(reason);
+    if (timer.timeout !== null) {
+      window.clearTimeout(timer.timeout);
+      timer.remaining = Math.max(0, timer.remaining - (Date.now() - timer.startedAt));
+      timer.timeout = null;
+    }
+  }, []);
+  const resumeToastTimer = useCallback((id: string, reason: string) => {
+    const timer = toastTimersRef.current.get(id);
+    if (!timer) return;
+    timer.pausedFor.delete(reason);
+    if (timer.pausedFor.size === 0 && timer.timeout === null) {
+      scheduleToastTimer(id, timer.remaining);
+    }
+  }, [scheduleToastTimer]);
+  useEffect(() => {
+    const visibleIds = new Set(toasts.map((toast) => toast.id));
+    for (const [id, timer] of toastTimersRef.current) {
+      if (!visibleIds.has(id)) {
+        if (timer.timeout !== null) window.clearTimeout(timer.timeout);
+        toastTimersRef.current.delete(id);
+      }
+    }
+    for (const toast of toasts) {
+      if (!toastTimersRef.current.has(toast.id)) scheduleToastTimer(toast.id);
+    }
+  }, [toasts, scheduleToastTimer]);
+  useEffect(() => () => {
+    for (const timer of toastTimersRef.current.values()) {
+      if (timer.timeout !== null) window.clearTimeout(timer.timeout);
+    }
+    toastTimersRef.current.clear();
+  }, []);
+  const seenAchievementIdsRef = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!data) return;
+    const currentIds = new Set(data.userAchievements.map((achievement) => achievement.id));
+    if (seenAchievementIdsRef.current === null) {
+      seenAchievementIdsRef.current = currentIds;
+      return;
+    }
+    const unlocked = [...currentIds].some((id) => !seenAchievementIdsRef.current?.has(id));
+    seenAchievementIdsRef.current = currentIds;
+    if (!unlocked || hudIntensity.level === 'minimal') return;
+    triggerHudHaptic('success');
+    playInterfaceSound('burst');
+    triggerHudBurst({
+      x: window.innerWidth / 2,
+      y: window.innerHeight / 3,
+      color: '#FBBF24',
+      count: 100,
+      intensity: hudIntensity.level,
+    });
+  }, [data?.userAchievements, hudIntensity.level]);
+  const previousLevelUpRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!levelUpBanner || previousLevelUpRef.current === levelUpBanner.level) return;
+    previousLevelUpRef.current = levelUpBanner.level;
+    if (hudIntensity.level === 'minimal') return;
+    triggerHudHaptic('success');
+    playInterfaceSound('burst');
+    triggerHudBurst({
+      x: window.innerWidth / 2,
+      y: window.innerHeight / 3,
+      color: '#67E8F9',
+      count: 120,
+      intensity: hudIntensity.level,
+    });
+  }, [levelUpBanner?.level, hudIntensity.level]);
+  const seenErrorToastIdsRef = useRef(new Set<string>());
+  useEffect(() => {
+    const newError = toasts.some((toast) => {
+      const isNewError = toast.tone === 'error' && !seenErrorToastIdsRef.current.has(toast.id);
+      seenErrorToastIdsRef.current.add(toast.id);
+      return isNewError;
+    });
+    if (newError) playInterfaceSound('alert');
+  }, [toasts]);
   useEffect(() => {
     if (!intensityPopoverOpen) return;
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -815,9 +923,8 @@ export const AppShell: React.FC = () => {
 
       {/* Animated Toast Notifications */}
       <div
-        aria-live={toasts.some((t) => t.tone === 'error') ? 'assertive' : 'polite'}
-        role={toasts.some((t) => t.tone === 'error') ? 'alert' : 'status'}
-        style={{ bottom: isLegacyNav ? 'calc(4.5rem + env(safe-area-inset-bottom))' : `calc(${dockHeight}px + 1.25rem)` }}
+        aria-label="Notifications"
+        style={{ top: 'calc(3.5rem + env(safe-area-inset-top) + 1rem)' }}
         className="fixed right-4 z-50 flex flex-col gap-1.5 max-w-xs w-[calc(100vw-2rem)] sm:w-auto pointer-events-none"
       >
         <AnimatePresence initial={false}>
@@ -838,14 +945,22 @@ export const AppShell: React.FC = () => {
                 initial={reducedMotion ? undefined : 'hidden'}
                 animate={reducedMotion ? undefined : 'visible'}
                 exit={reducedMotion ? undefined : 'exit'}
-                className="relative pointer-events-auto flex items-start justify-between gap-2.5 hud-surface chamfer-sm px-3 py-2 shadow-[var(--shadow-elevated)]"
+                role={t.tone === 'error' ? 'alert' : 'status'}
+                onMouseEnter={() => pauseToastTimer(t.id, 'hover')}
+                onMouseLeave={() => resumeToastTimer(t.id, 'hover')}
+                onFocusCapture={() => pauseToastTimer(t.id, 'focus')}
+                onBlurCapture={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget as Node | null)) resumeToastTimer(t.id, 'focus');
+                }}
+                className="hud-glass relative pointer-events-auto flex items-start justify-between gap-2.5 chamfer-sm px-3 py-2 shadow-[var(--shadow-elevated)]"
               >
+                <span aria-hidden="true" className="hud-scrim pointer-events-none absolute inset-0 z-0 opacity-80" />
                 <span
                   aria-hidden="true"
                   className="absolute top-0 left-0 right-3 h-[1.5px]"
                   style={{ backgroundColor: topTone }}
                 />
-                <div className="flex items-start gap-2">
+                <div className="relative z-10 flex items-start gap-2">
                   {t.tone === 'celebration' ? (
                     <Award className="w-3.5 h-3.5 text-[var(--highlight-primary)] mt-0.5 shrink-0" />
                   ) : (
@@ -860,7 +975,7 @@ export const AppShell: React.FC = () => {
                   type="button"
                   onClick={() => dismissToast(t.id)}
                   aria-label="Dismiss notification"
-                  className="text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer p-0.5"
+                  className="relative z-10 min-h-[32px] min-w-[32px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer p-1"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>

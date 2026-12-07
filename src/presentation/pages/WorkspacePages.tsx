@@ -61,6 +61,7 @@ import { OrbitalSignalSigil } from '../design-system/OrbitalSignalSigil';
 import { mapLevelToSigilTier, ORBITAL_SIGIL_SPECS } from '../design-system/orbitalSigilSpec';
 import { playInterfaceSound, useSoundSettings } from '../design-system/sound';
 import { useHudIntensity } from '../design-system/useHudIntensity';
+import { useHapticsSettings } from '../effects/haptics';
 
 const FOCUS_AREA_OPTIONS = [
   'Deep Focus',
@@ -322,6 +323,7 @@ export const ProfilePage: React.FC = () => {
 export const SettingsPage: React.FC = () => {
   const { data, levelInfo, xpSummary, setTheme, setAccent, updatePreferences, pushToast } = useApp();
   const { soundEnabled, toggleSound } = useSoundSettings();
+  const { hapticsEnabled, toggleHaptics } = useHapticsSettings();
   const hudIntensity = useHudIntensity(data?.preferences.hudIntensity);
   const {
     isInstalled,
@@ -485,6 +487,16 @@ export const SettingsPage: React.FC = () => {
     });
   };
 
+  const handleToggleHaptics = () => {
+    const next = !hapticsEnabled;
+    toggleHaptics();
+    pushToast({
+      title: next ? 'Haptics enabled' : 'Haptics disabled',
+      description: 'Touch-device vibration feedback preference updated.',
+      tone: 'info',
+    });
+  };
+
   return (
     <div className="space-y-3">
       <PageHeader
@@ -541,6 +553,18 @@ export const SettingsPage: React.FC = () => {
                   aria-pressed={soundEnabled}
                 >
                   {soundEnabled ? 'Sound: On' : 'Sound: Off'}
+                </Button>
+              </div>
+
+              <div className="pt-2.5 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs sm:text-sm font-medium text-[var(--ink-primary)]">Haptics</p>
+                <Button
+                  variant={hapticsEnabled ? 'primary' : 'secondary'}
+                  size="sm"
+                  onClick={handleToggleHaptics}
+                  aria-pressed={hapticsEnabled}
+                >
+                  {hapticsEnabled ? 'Haptics: On' : 'Haptics: Off'}
                 </Button>
               </div>
 

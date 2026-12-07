@@ -168,10 +168,7 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
 
   const pushToast = useCallback((toast: Omit<ToastItem, 'id'>) => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    setToasts((prev) => [...prev.slice(-3), { ...toast, id }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 4200);
+    setToasts((prev) => [...prev.slice(-2), { ...toast, id }]);
   }, []);
 
   const dismissToast = useCallback((id: string) => {

@@ -31,12 +31,14 @@ import { DailyAffirmationCard } from '../components/DailyAffirmationCard';
 import { HabitProgressControl } from '../components/HabitProgressControl';
 import { useApp } from '../context/AppContext';
 import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
-import { Button, Dialog, EmptyState, ProgressRing } from '../design-system/primitives';
+import { Button, Dialog, ProgressRing } from '../design-system/primitives';
 import {
   ChamferPanel,
   DualXpGauge,
   HexBadge,
   HexReactorDial,
+  HudEmptyState,
+  HudSkeleton,
   StreakEnergyMeter,
   SegmentedGauge,
   XpLevelRing,
@@ -44,7 +46,8 @@ import {
 import { HudPanel } from '../design-system/HudPanel';
 import { HudChartFrame } from '../design-system/HudChartFrame';
 import { summarizeHudChart } from '../design-system/hudChartModel';
-import { ScanSweep } from '../effects/ScanSweep';
+import { triggerHudBurst } from '../effects/triggerHudBurst';
+import { triggerHudHaptic } from '../effects/triggerHudHaptic';
 import { OrbitalSignalSigil } from '../design-system/OrbitalSignalSigil';
 import { mapLevelToSigilTier, ORBITAL_SIGIL_SPECS } from '../design-system/orbitalSigilSpec';
 import { playInterfaceSound } from '../design-system/sound';
@@ -54,6 +57,14 @@ import type { HudPanelStatus } from '../design-system/HudPanel';
 
 const DashboardEditGrid = lazy(() => import('../components/DashboardEditGrid').then((module) => ({ default: module.DashboardEditGrid })));
 const DashboardRhythmChart = lazy(() => import('../components/DashboardRhythmChart').then((module) => ({ default: module.DashboardRhythmChart })));
+const ScanSweep = lazy(() => import('../effects/ScanSweep').then((module) => ({ default: module.ScanSweep })));
+const DashboardParallaxGrid = lazy(() => import('../effects/DashboardParallaxGrid').then((module) => ({ default: module.DashboardParallaxGrid })));
+const DataTicks = lazy(() => import('../effects/DataTicks').then((module) => ({ default: module.DataTicks })));
+
+const HudDataTicks: React.FC<{ intensityLevel: 'minimal' | 'standard' | 'max'; paused: boolean }> = (props) =>
+  props.intensityLevel === 'minimal' || props.paused
+    ? null
+    : <Suspense fallback={null}><DataTicks {...props} /></Suspense>;
 
 const MemoizedDashboardPanelContent = React.memo(
   ({ children }: { version: readonly unknown[]; children: React.ReactNode }) => <>{children}</>,
@@ -71,8 +82,10 @@ const ConditionalDashboardWidgetGrid: React.FC<{
   onReorder: (active: DashboardWidgetId, over: DashboardWidgetId) => void;
   onSizeChange: (widget: DashboardWidgetId, size: DashboardWidgetSize) => void;
   onVisibilityToggle: (widget: DashboardWidgetId) => void;
+  intensityLevel: 'minimal' | 'standard' | 'max';
+  paused: boolean;
   children: React.ReactNode;
-}> = ({ editing, widgets, hiddenWidgets, layout, panelVersions, onReorder, onSizeChange, onVisibilityToggle, children }) => {
+}> = ({ editing, widgets, hiddenWidgets, layout, panelVersions, onReorder, onSizeChange, onVisibilityToggle, intensityLevel, paused, children }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const childNodes = React.Children.toArray(children);
@@ -84,7 +97,7 @@ const ConditionalDashboardWidgetGrid: React.FC<{
     if (parent && card) parent.scrollTo({ left: card.offsetLeft - parent.offsetLeft, behavior: 'smooth' });
   };
   return editing ? (
-    <Suspense fallback={<div className="min-h-40 animate-pulse border border-[var(--border-subtle)] bg-[var(--surface-subtle)]" />}>
+    <Suspense fallback={<HudSkeleton className="min-h-40" bootText="ARRANGING DASHBOARD PANELS…" />}>
       <DashboardEditGrid
         widgets={widgets}
         hiddenWidgets={hiddenWidgets}
@@ -102,9 +115,19 @@ const ConditionalDashboardWidgetGrid: React.FC<{
     </Suspense>
   ) : (
     <>
-      <div
-        ref={scrollRef}
-        className="dashboard-widget-grid"
+      <Suspense fallback={<div className="dashboard-widget-grid">{widgets.map((widget) => (
+        <div
+          key={widget}
+          className="dashboard-layout-card"
+          style={{ '--dashboard-span': DASHBOARD_SIZE_SPANS[resolveDashboardWidgetSize(layout, widget)] } as React.CSSProperties}
+        >
+          <HudSkeleton intensityLevel={intensityLevel} className="min-h-40 w-full" bootText={`LOADING ${WIDGET_LABELS[widget].toUpperCase()}…`} />
+        </div>
+      ))}</div>}>
+      <DashboardParallaxGrid
+        intensityLevel={intensityLevel}
+        paused={paused}
+        gridRef={scrollRef}
         onScroll={(event) => {
           const node = event.currentTarget;
           if (node.clientWidth > 768) return;
@@ -124,7 +147,8 @@ const ConditionalDashboardWidgetGrid: React.FC<{
             </MemoizedDashboardPanelContent>
           </div>
         ))}
-      </div>
+      </DashboardParallaxGrid>
+      </Suspense>
       {childNodes.length > 1 && (
         <div className="mt-2 flex items-center justify-center gap-2 md:hidden">
           <button type="button" onClick={() => moveTo(activeIndex - 1)} disabled={activeIndex === 0} aria-label="Previous dashboard panel" className="min-h-[44px] min-w-[44px] border border-[var(--border-subtle)] disabled:opacity-40">‹</button>
@@ -380,6 +404,32 @@ export const DashboardPage: React.FC = () => {
   if (!data || !guidance || !weekAnalytics) return null;
 
   const { primaryAction, dailySummary } = guidance;
+  const commitHabitProgress = async (
+    habit: (typeof data.habits)[number],
+    dateKey: string,
+    value: number,
+    anchor?: HTMLElement,
+  ) => {
+    const alreadyCompleted = data.habitLogs.some(
+      (log) => log.habitId === habit.id && log.date === dateKey && log.completed,
+    );
+    await logHabitProgress(habit, dateKey, value);
+    if (value < habit.targetValue || alreadyCompleted || hudIntensity.level === 'minimal') return;
+    const completesSchedule = dateKey === today && guidance.scheduledHabits.length > 0 &&
+      guidance.scheduledHabits.every((scheduled) =>
+        scheduled.stats.todayCompleted || scheduled.habit.id === habit.id,
+      );
+    triggerHudHaptic('success');
+    playInterfaceSound(completesSchedule ? 'burst' : 'complete');
+    const bounds = anchor?.getBoundingClientRect();
+    triggerHudBurst({
+      x: bounds ? bounds.left + bounds.width / 2 : window.innerWidth / 2,
+      y: bounds ? bounds.top + bounds.height / 2 : window.innerHeight / 3,
+      color: habit.color,
+      count: completesSchedule ? 72 : 14,
+      intensity: hudIntensity.level,
+    });
+  };
   const hasPausedCalibration = Boolean(
     data.calibrationSession &&
       data.calibrationSession.stage !== 'complete' &&
@@ -516,7 +566,11 @@ export const DashboardPage: React.FC = () => {
   const allVisibleWidgets: DashboardWidgetId[] = data.preferences.dashboardOrder.filter(
     (id): id is DashboardWidgetId => isWidgetVisible(id),
   );
-  const dashboardWidgets = editMode ? data.preferences.dashboardOrder : allVisibleWidgets;
+  const dashboardWidgets = editMode
+    ? data.preferences.dashboardOrder
+    : calibrationRequired
+      ? ['priorities' as DashboardWidgetId, ...allVisibleWidgets.filter((id) => id !== 'priorities' && id !== 'habits' && id !== 'goals')]
+      : allVisibleWidgets;
   void tertiaryWidgets;
 
   const setWidgetSize = (id: DashboardWidgetId, size: DashboardWidgetSize) => {
@@ -636,6 +690,7 @@ export const DashboardPage: React.FC = () => {
           code="PRI-01"
           title="PRIMARY OBJECTIVE"
           subtitle={primaryAction.contextTag}
+          telemetry={<HudDataTicks intensityLevel={hudIntensity.level} paused={hudIntensity.paused} />}
           status={primaryStatus}
           boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
           bootIndex={0}
@@ -720,7 +775,7 @@ export const DashboardPage: React.FC = () => {
                 habit={primaryHabitItem.habit}
                 currentValue={primaryHabitItem.stats.todayValue}
                 completed={primaryHabitItem.stats.todayCompleted}
-                onCommitValue={(val) => logHabitProgress(primaryHabitItem.habit, today, val)}
+                onCommitValue={(val) => commitHabitProgress(primaryHabitItem.habit, today, val)}
                 variant="compact"
               />
             ) : primaryAction.kind === 'start_setup' ? (
@@ -768,6 +823,7 @@ export const DashboardPage: React.FC = () => {
         <HudPanel
           code="DC-00"
           title="DAILY CORE"
+          telemetry={<HudDataTicks intensityLevel={hudIntensity.level} paused={hudIntensity.paused} />}
           boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
           bootIndex={1}
           compact={data.preferences.dashboardDensity === 'compact'}
@@ -887,14 +943,16 @@ export const DashboardPage: React.FC = () => {
       {/* ================================================================== */}
       {/* CALM SUPPORTING BENTO GRID (Zero competing primary CTAs)           */}
       {/* ================================================================== */}
-      {(allVisibleWidgets.length > 0 || editMode) && (
+      {(allVisibleWidgets.length > 0 || editMode || calibrationRequired) && (
         <section aria-label="Workspace modules" className="relative overflow-hidden">
-          {scanSweep && hudIntensity.effects.scanSweep && !hudIntensity.paused && <ScanSweep />}
+          {scanSweep && hudIntensity.effects.scanSweep && !hudIntensity.paused && <Suspense fallback={null}><ScanSweep /></Suspense>}
           <ConditionalDashboardWidgetGrid
             editing={editMode}
             widgets={dashboardWidgets}
             hiddenWidgets={data.preferences.hiddenWidgets}
             layout={data.preferences.dashboardLayout}
+            intensityLevel={hudIntensity.level}
+            paused={hudIntensity.paused || editMode}
             panelVersions={panelVersions}
             onReorder={reorderWidgets}
             onSizeChange={setWidgetSize}
@@ -902,6 +960,36 @@ export const DashboardPage: React.FC = () => {
           >
           {dashboardWidgets.map((widgetId) => {
             if (widgetId === 'priorities') {
+              if (calibrationRequired && !editMode) {
+                return (
+                  <HudPanel
+                    key="initialize-systems"
+                    code="INIT-00"
+                    title="INITIALIZE YOUR SYSTEMS"
+                    subtitle="Three steps to bring your daily core online"
+                    status="attention"
+                    telemetry={<HudDataTicks intensityLevel={hudIntensity.level} paused={hudIntensity.paused} />}
+                    boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
+                    className="min-w-0"
+                  >
+                    <ol className="space-y-2">
+                      {[
+                        ['/onboarding', 'Calibrate your workspace'],
+                        ['/habits', 'Add your first habit'],
+                        ['/goals', 'Set a goal'],
+                      ].map(([to, label], index) => (
+                        <li key={to}>
+                          <Link to={to} className="flex min-h-[44px] items-center gap-3 border border-[var(--border-subtle)] px-3 text-[13px] text-[var(--ink-primary)] hover:border-[var(--accent-primary)]">
+                            <span className="font-mono text-[11px] text-[var(--accent-primary)]">0{index + 1}</span>
+                            <span>{label}</span>
+                            <ArrowRight className="ml-auto h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                          </Link>
+                        </li>
+                      ))}
+                    </ol>
+                  </HudPanel>
+                );
+              }
               return (
                 <HudPanel
                   key={widgetId}
@@ -910,6 +998,7 @@ export const DashboardPage: React.FC = () => {
                   subtitle={dailySummary.overdueTasksCount > 0
                     ? `${dailySummary.overdueTasksCount} overdue · ${dailySummary.tasksCompleted}/${dailySummary.tasksTotalToday} tasks`
                     : `${dailySummary.tasksCompleted}/${dailySummary.tasksTotalToday} tasks · ${dailySummary.habitsCompleted}/${dailySummary.habitsScheduled} habits`}
+                  telemetry={<HudDataTicks intensityLevel={hudIntensity.level} paused={hudIntensity.paused} />}
                   status={dailySummary.overdueTasksCount > 0 ? 'attention' : 'nominal'}
                   actions={<Link to="/planner" className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">Planner <ArrowRight className="w-3 h-3" /></Link>}
                   boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
@@ -920,11 +1009,10 @@ export const DashboardPage: React.FC = () => {
                 >
 
                   {guidance.topTodayItems.length === 0 ? (
-                    <EmptyState
-                      compact
-                      className="flex-1"
-                      icon={<CheckSquare className="w-4 h-4" />}
+                    <HudEmptyState
+                      code="PRI-01"
                       title="Nothing queued yet"
+                      description="Your priority queue is clear."
                       action={
                         <Button size="sm" variant="secondary" onClick={() => navigate('/planner')}>
                           Plan Today
@@ -993,7 +1081,7 @@ export const DashboardPage: React.FC = () => {
                                 habit={hItem.habit}
                                 currentValue={hItem.stats.todayValue}
                                 completed={hItem.stats.todayCompleted}
-                                onCommitValue={(val) => logHabitProgress(hItem.habit, today, val)}
+                                onCommitValue={(val) => commitHabitProgress(hItem.habit, today, val)}
                                 variant="compact"
                               />
                             </li>
@@ -1016,7 +1104,7 @@ export const DashboardPage: React.FC = () => {
                   code="HAB-02"
                   title="TODAY'S HABITS"
                   subtitle={`${dailySummary.habitsCompleted}/${dailySummary.habitsScheduled} completed`}
-                  telemetry={<StreakEnergyMeter streakLength={longestStreak} last7Days={streakDays} todayMet={todayHasCompletedHabit} />}
+                  telemetry={<div className="flex items-center gap-2"><HudDataTicks intensityLevel={hudIntensity.level} paused={hudIntensity.paused} /><StreakEnergyMeter streakLength={longestStreak} last7Days={streakDays} todayMet={todayHasCompletedHabit} /></div>}
                   actions={<Link to="/habits" className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">All <ArrowRight className="w-3 h-3" /></Link>}
                   boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
                   bootIndex={data.preferences.dashboardOrder.indexOf(widgetId) + 2}
@@ -1025,11 +1113,10 @@ export const DashboardPage: React.FC = () => {
                   className="min-w-0 flex flex-col"
                 >
                   {guidance.scheduledHabits.length === 0 ? (
-                    <EmptyState
-                      compact
-                      className="flex-1"
-                      icon={<Repeat className="w-4 h-4" />}
+                    <HudEmptyState
+                      code="HAB-02"
                       title="No habits today"
+                      description="No scheduled habits need attention today."
                       action={
                         <Button size="sm" variant="secondary" onClick={() => navigate('/habits')}>
                           Create Habit
@@ -1054,17 +1141,55 @@ export const DashboardPage: React.FC = () => {
                             </div>
                             <ProgressRing percent={item.percent} size={26} strokeWidth={2.5} color={item.habit.color} />
                           </div>
-                          <HabitProgressControl
-                            habit={item.habit}
-                            currentValue={item.stats.todayValue}
-                            completed={item.stats.todayCompleted}
-                            onCommitValue={(val) => logHabitProgress(item.habit, today, val)}
-                            variant="compact"
-                          />
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              aria-label={`${item.stats.todayCompleted ? 'Mark incomplete' : 'Complete'} ${item.habit.name}`}
+                              aria-pressed={item.stats.todayCompleted}
+                              onClick={async (event) => {
+                                const completing = !item.stats.todayCompleted;
+                                await commitHabitProgress(
+                                  item.habit,
+                                  today,
+                                  completing ? item.habit.targetValue : 0,
+                                  event.currentTarget,
+                                );
+                              }}
+                              className={`min-h-[44px] min-w-[44px] border px-2 font-mono text-[11px] uppercase transition-[background-color,box-shadow] ${item.stats.todayCompleted ? 'border-[var(--signal-emerald)] bg-[var(--signal-emerald)]/20 shadow-[0_0_10px_var(--signal-emerald)]' : 'border-[var(--border-subtle)]'}`}
+                            >
+                              {item.stats.todayCompleted ? 'Logged' : 'Log'}
+                            </button>
+                            <HabitProgressControl
+                              habit={item.habit}
+                              currentValue={item.stats.todayValue}
+                              completed={item.stats.todayCompleted}
+                              onCommitValue={(val) => commitHabitProgress(item.habit, today, val)}
+                              variant="compact"
+                            />
+                          </div>
                         </li>
                       ))}
                     </ul>
                   )}
+                  <div className="mt-2 border-t border-[var(--border-subtle)] pt-2">
+                    <p className="mb-1 font-mono text-[11px] uppercase tracking-wide text-[var(--ink-muted)]">
+                      5-week signal · {data.habitLogs.filter((log) => log.completed && log.date >= addDays(today, -34)).length} completions
+                    </p>
+                    <div role="img" aria-label="Five-week habit completion summary" className="grid grid-cols-7 gap-1">
+                      {Array.from({ length: 35 }, (_, index) => {
+                        const date = addDays(today, index - 34);
+                        const count = data.habitLogs.filter((log) => log.date === date && log.completed).length;
+                        return (
+                          <span
+                            key={date}
+                            title={`${date}: ${count} habits completed`}
+                            className="h-2.5 border border-[var(--border-subtle)]"
+                            style={{ backgroundColor: count ? 'var(--accent-primary)' : 'var(--surface-subtle)', opacity: count ? Math.min(1, 0.35 + count * 0.2) : 1 }}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
                 </HudPanel>
               );
             }
@@ -1076,6 +1201,7 @@ export const DashboardPage: React.FC = () => {
                   code="GOL-03"
                   title="ACTIVE GOALS"
                   subtitle={`${guidance.activeGoals.length} active`}
+                  telemetry={<HudDataTicks intensityLevel={hudIntensity.level} paused={hudIntensity.paused} />}
                   actions={<Link to="/goals" className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">Manage <ArrowRight className="w-3 h-3" /></Link>}
                   boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
                   bootIndex={data.preferences.dashboardOrder.indexOf(widgetId) + 2}
@@ -1084,11 +1210,10 @@ export const DashboardPage: React.FC = () => {
                   className="min-w-0 flex flex-col"
                 >
                   {guidance.activeGoals.length === 0 ? (
-                    <EmptyState
-                      compact
-                      className="flex-1"
-                      icon={<Target className="w-4 h-4" />}
+                    <HudEmptyState
+                      code="GOL-03"
                       title="No active goals"
+                      description="Add a goal to define your next mission."
                       action={
                         <Button size="sm" variant="secondary" onClick={() => navigate('/goals')}>
                           Add Goal
@@ -1099,6 +1224,9 @@ export const DashboardPage: React.FC = () => {
                     <div className="hud-row-list max-h-[210px] overflow-y-auto overscroll-contain -mx-1 px-1">
                       {guidance.activeGoals.slice(0, 4).map(({ goal, nextMilestone }) => {
                         const prog = calculateGoalProgress(goal, data.milestones, data.tasks, today);
+                        const daysLabel = prog.isOverdue
+                          ? `T+${Math.abs(prog.daysRemaining)} DAYS OVERDUE`
+                          : `T-${prog.daysRemaining} DAYS`;
                         return (
                           <Link
                             key={goal.id}
@@ -1119,9 +1247,12 @@ export const DashboardPage: React.FC = () => {
                               height={3}
                               label={`${goal.title} progress`}
                             />
-                            <p className="text-[11px] text-[var(--ink-muted)] truncate">
-                              {prog.completedMilestones}/{prog.totalMilestones} milestones
-                              {nextMilestone ? ` · Next: ${nextMilestone.title}` : ` · Target ${goal.targetDate}`}
+                            <p className="flex items-center gap-1.5 font-mono text-[11px] uppercase text-[var(--ink-secondary)] truncate">
+                              {prog.isOverdue && <><span aria-hidden="true" className="h-2 w-2 shrink-0 bg-[var(--highlight-primary)]" /><strong className="text-[var(--highlight-primary)]">OVERDUE</strong> · </>}
+                              <span>{daysLabel}</span>
+                            </p>
+                            <p className="text-[12px] text-[var(--ink-muted)] truncate">
+                              {nextMilestone ? <>NEXT WAYPOINT · {nextMilestone.title}</> : `${prog.completedMilestones}/${prog.totalMilestones} milestones complete`}
                             </p>
                           </Link>
                         );
@@ -1139,6 +1270,7 @@ export const DashboardPage: React.FC = () => {
                   code="FOC-04"
                   title="SCHEDULE"
                   subtitle={`${upcomingEvents.length} upcoming`}
+                  telemetry={<HudDataTicks intensityLevel={hudIntensity.level} paused={hudIntensity.paused} />}
                   actions={<Link to="/calendar" className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"><Calendar className="w-3.5 h-3.5" />Calendar</Link>}
                   boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
                   bootIndex={data.preferences.dashboardOrder.indexOf(widgetId) + 2}
@@ -1148,11 +1280,16 @@ export const DashboardPage: React.FC = () => {
                 >
                   <div className="flex-1 flex flex-col">
                     {upcomingEvents.length === 0 ? (
-                      <div className="flex-1 flex flex-col items-center justify-center text-center py-5">
-                        <p className="text-[13px] font-medium text-[var(--ink-secondary)]">
-                          Open schedule ahead
-                        </p>
-                      </div>
+                      <HudEmptyState
+                        code="FOC-04"
+                        title="No scheduled events"
+                        description="Your calendar is clear for now."
+                        action={
+                          <Button size="sm" variant="secondary" onClick={() => navigate('/calendar')}>
+                            Open Calendar
+                          </Button>
+                        }
+                      />
                     ) : (
                       <ul className="hud-row-list">
                         {upcomingEvents.slice(0, 3).map((ev) => (
@@ -1190,6 +1327,7 @@ export const DashboardPage: React.FC = () => {
                   code="RHY-06"
                   title="RHYTHM OVERVIEW"
                   subtitle={`${weekAnalytics.avgHabitConsistency}% average consistency`}
+                  telemetry={<HudDataTicks intensityLevel={hudIntensity.level} paused={hudIntensity.paused} />}
                   actions={<Link to="/analytics" className="min-h-[44px] sm:min-h-[36px] inline-flex items-center text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">Analytics</Link>}
                   boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
                   bootIndex={data.preferences.dashboardOrder.indexOf(widgetId) + 2}
@@ -1217,7 +1355,11 @@ export const DashboardPage: React.FC = () => {
                         <DashboardRhythmChart data={weekAnalytics.dailySeries} intensity={hudIntensity.level} />
                       </Suspense>
                     ) : (
-                      <div className="h-full w-full animate-pulse border border-[var(--border-subtle)] bg-[var(--surface-subtle)]" aria-label="Loading rhythm chart" />
+                      <HudSkeleton
+                        intensityLevel={hudIntensity.level}
+                        className="h-48 w-full"
+                        bootText="RENDERING RHYTHM DATA…"
+                      />
                     )}
                   </HudChartFrame>
                 </HudPanel>
@@ -1231,6 +1373,7 @@ export const DashboardPage: React.FC = () => {
                   code="COM-05"
                   title="AI COACH"
                   subtitle={`${data.preferences.coachingTone} tone`}
+                  telemetry={<HudDataTicks intensityLevel={hudIntensity.level} paused={hudIntensity.paused} />}
                   actions={<Link to="/coach" className="min-h-[44px] sm:min-h-[36px] inline-flex items-center text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">Open</Link>}
                   boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
                   bootIndex={data.preferences.dashboardOrder.indexOf(widgetId) + 2}
@@ -1239,6 +1382,11 @@ export const DashboardPage: React.FC = () => {
                   className="min-w-0 flex flex-col justify-between gap-3"
                 >
                   <div>
+                    {data.messages.filter((message) => message.role === 'assistant').slice(-1).map((message) => (
+                      <p key={message.id} className="mb-2 line-clamp-3 text-[12px] leading-relaxed text-[var(--ink-primary)]">
+                        {message.content}
+                      </p>
+                    ))}
                     <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
                       Last 7 days:{' '}
                       <strong className="font-mono tabular-nums text-[var(--ink-primary)]">
@@ -1271,6 +1419,9 @@ export const DashboardPage: React.FC = () => {
                       <MessageSquare className="w-3.5 h-3.5" />
                       Quick Check-In
                     </Button>
+                    <Link to="/coach" className="inline-flex min-h-[44px] items-center border border-[var(--accent-primary)] px-3 font-mono text-[11px] uppercase text-[var(--accent-primary)]">
+                      Transmit
+                    </Link>
                     <Button size="sm" variant="ghost" onClick={() => navigate('/reports/weekly')}>
                       Weekly Report
                     </Button>
@@ -1288,6 +1439,7 @@ export const DashboardPage: React.FC = () => {
                   subtitle={xpSummary.hasProvisionalLevelPreview
                     ? `LV ${levelInfo.level} → ${xpSummary.provisionalLevel.level}`
                     : `LV ${levelInfo.level} · ${levelInfo.title}`}
+                  telemetry={<HudDataTicks intensityLevel={hudIntensity.level} paused={hudIntensity.paused} />}
                   actions={<Link to="/achievements" className="min-h-[44px] sm:min-h-[36px] inline-flex items-center text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">Ledger</Link>}
                   boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
                   bootIndex={data.preferences.dashboardOrder.indexOf(widgetId) + 2}
@@ -1323,9 +1475,9 @@ export const DashboardPage: React.FC = () => {
                   </div>
                   {unlockedDefs.length > 0 ? (
                     <ul className="hud-row-list pt-1">
-                      {unlockedDefs.slice(0, 2).map(({ def }) => (
+                      {unlockedDefs.slice(0, 3).map(({ def }) => (
                         <li key={def.id} className="flex items-center gap-2 py-1.5 first:pt-0 last:pb-0 text-xs">
-                          <HexBadge size={20} active color="var(--highlight-primary)">
+                          <HexBadge size={20} active color="var(--highlight-primary)" className={dashboardBoot && hudIntensity.level !== 'minimal' ? 'hud-sheen' : ''}>
                             <Trophy className="w-3 h-3" />
                           </HexBadge>
                           <span className="font-medium text-[var(--ink-primary)] truncate">{def.title}</span>
@@ -1336,16 +1488,43 @@ export const DashboardPage: React.FC = () => {
                       ))}
                     </ul>
                   ) : (
-                    <div className="flex items-center justify-between gap-2 pt-3 border-t border-[var(--border-subtle)] text-xs text-[var(--ink-muted)]">
-                      <span>0 badges unlocked yet</span>
-                      <Link
-                        to="/achievements"
-                        className="font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
-                      >
-                        Browse Badges
-                      </Link>
-                    </div>
+                    <HudEmptyState
+                      code="ACH-07"
+                      title="No badges unlocked yet"
+                      description="Keep building your rhythm to earn your first achievement."
+                      action={
+                        <Button size="sm" variant="secondary" onClick={() => navigate('/achievements')}>
+                          Browse Badges
+                        </Button>
+                      }
+                    />
                   )}
+                  {(() => {
+                    const unlockedIds = new Set(data.userAchievements.map((achievement) => achievement.id));
+                    const next = ACHIEVEMENT_CATALOG.find((achievement) => !unlockedIds.has(achievement.id));
+                    if (!next) return null;
+                    const values: Record<string, [number, number]> = {
+                      'first-habit': [data.habitLogs.filter((log) => log.completed).length, 1],
+                      'habit-ten': [data.habitLogs.filter((log) => log.completed).length, 10],
+                      'first-focus': [data.focusSessions.filter((session) => session.completed && session.mode !== 'break').length, 1],
+                      'focus-hour': [data.focusSessions.filter((session) => session.completed && session.mode !== 'break').reduce((sum, session) => sum + session.durationMinutes, 0), 60],
+                      'planner-five': [data.tasks.filter((task) => task.completed).length, 5],
+                      'first-reflection': [data.reflections.length, 1],
+                      'goal-finisher': [data.goals.filter((goal) => goal.status === 'completed').length, 1],
+                      'social-practice': [data.socialSessions.length, 1],
+                      'calm-breath': [data.breathingSessions.length, 1],
+                      'movement-mover': [data.workoutSessions.length, 3],
+                      'challenge-champion': [data.challenges.filter((challenge) => challenge.completed).length, 1],
+                    };
+                    const [current, target] = values[next.id] ?? [0, 1];
+                    const percent = Math.min(100, Math.round((current / target) * 100));
+                    return (
+                      <div className="mt-2 border-t border-[var(--border-subtle)] pt-2">
+                        <p className="mb-1 font-mono text-[11px] uppercase text-[var(--ink-secondary)]">Next unlock · {next.title}</p>
+                        <SegmentedGauge percent={percent} segments={10} height={4} label={`${next.title} achievement progress ${percent}%`} />
+                      </div>
+                    );
+                  })()}
                 </HudPanel>
               );
             }

@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Archive,
@@ -40,7 +40,8 @@ import {
   Select,
   TextArea,
 } from '../design-system/primitives';
-import { ChamferPanel, SegmentedGauge, TelemetryMetric } from '../design-system/hud';
+import { ChamferPanel, CornerBrackets, SegmentedGauge, TelemetryMetric } from '../design-system/hud';
+import { useHudIntensity } from '../design-system/useHudIntensity';
 
 const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const HABIT_COLORS = ['#22D3EE', '#10B981', '#F0B429', '#818CF8', '#2DD4BF', '#F87171'];
@@ -970,10 +971,12 @@ export const HabitDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { data, logHabitProgress, useStreakShield } = useApp();
+  const hudIntensity = useHudIntensity(data?.preferences.hudIntensity);
   const [noteInput, setNoteInput] = useState('');
   const [selectedCellDate, setSelectedCellDate] = useState(toDateKey());
   const [selectedDateAmount, setSelectedDateAmount] = useState('');
   const [selectedDateError, setSelectedDateError] = useState<string | null>(null);
+  const heatmapGridRef = useRef<HTMLDivElement>(null);
 
   const habitDetailUtilityConfig = useMemo(
     () =>
@@ -1030,6 +1033,23 @@ export const HabitDetailPage: React.FC = () => {
     setSelectedDateAmount(existing ? formatHabitNumber(existing.value) : '');
     setNoteInput(existing?.note ?? '');
     setSelectedDateError(null);
+  };
+
+  const handleHeatmapKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const columnCount = 13;
+    const nextIndex = event.key === 'ArrowRight' ? index + 1
+      : event.key === 'ArrowLeft' ? index - 1
+        : event.key === 'ArrowDown' ? index + columnCount
+          : event.key === 'ArrowUp' ? index - columnCount
+            : index;
+    if (nextIndex === index) return;
+    event.preventDefault();
+    const clampedIndex = Math.max(0, Math.min(heatmap.length - 1, nextIndex));
+    handleSelectMatrixDate(heatmap[clampedIndex].date);
+    heatmapGridRef.current
+      ?.querySelectorAll<HTMLButtonElement>('[role="gridcell"]')
+      .item(clampedIndex)
+      ?.focus();
   };
 
   const handleSaveSelectedDate = async (e: React.FormEvent) => {
@@ -1116,27 +1136,24 @@ export const HabitDetailPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-13 gap-1 overflow-x-auto pb-1">
-              {heatmap.map((cell) => {
-                const bgOpacity =
-                  cell.intensity === 4
-                    ? 1
-                    : cell.intensity === 3
-                      ? 0.74
-                      : cell.intensity === 2
-                        ? 0.48
-                        : cell.intensity === 1
-                          ? 0.24
-                          : 0;
+            <div ref={heatmapGridRef} role="grid" aria-label="91-day habit completion heatmap. Use arrow keys to navigate." className="grid grid-cols-13 gap-1 overflow-x-auto pb-1">
+              {heatmap.map((cell, index) => {
+                const ratio = Math.min(1, cell.value / Math.max(0.01, habit.targetValue));
+                const percent = Math.round(ratio * 100);
+                const date = new Date(`${cell.date}T12:00:00`);
+                const readout = `${date.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase()} ${date.toLocaleDateString('en-US', { day: '2-digit', month: 'short' }).toUpperCase()} · ${formatHabitNumber(cell.value)}/${formatHabitNumber(habit.targetValue)} · ${percent}%`;
                 const isSelected = cell.date === selectedCellDate;
                 return (
                   <button
                     key={cell.date}
                     type="button"
+                    role="gridcell"
+                    tabIndex={isSelected ? 0 : -1}
                     onClick={() => handleSelectMatrixDate(cell.date)}
-                    title={`${cell.date}: ${formatHabitProgressLabel(cell.value, habit.targetValue, habit.unit)}${cell.shieldUsed ? ' (Shielded)' : ''}`}
-                    aria-label={`${cell.date} ${cell.completed ? 'completed' : 'not completed'}`}
-                    className={`h-5 w-full min-w-[14px] border transition-transform cursor-pointer ${
+                    onKeyDown={(event) => handleHeatmapKeyDown(event, index)}
+                    title={readout}
+                    aria-label={`${readout}${cell.shieldUsed ? ' · SHIELDED' : ''}`}
+                    className={`habit-heatmap-cell group relative min-h-[44px] h-5 w-full min-w-[44px] sm:min-w-[14px] sm:min-h-0 border transition-transform cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)] ${
                       isSelected
                         ? 'ring-2 ring-[var(--ink-primary)] scale-110 z-10'
                         : cell.shieldUsed
@@ -1144,10 +1161,20 @@ export const HabitDetailPage: React.FC = () => {
                           : 'border-[var(--border-subtle)]'
                     }`}
                     style={{
-                      backgroundColor: cell.intensity > 0 ? habit.color : 'var(--surface-subtle)',
-                      opacity: cell.intensity > 0 ? bgOpacity : 1,
+                      backgroundColor: ratio > 0 ? habit.color : 'var(--surface-subtle)',
+                      opacity: ratio > 0 ? Math.max(0.14, ratio) : 1,
+                      boxShadow: percent === 100 ? `0 0 7px ${habit.color}80` : undefined,
                     }}
-                  />
+                  >
+                    {cell.date === today && (
+                      <span aria-hidden="true" className={`pointer-events-none absolute inset-0 ${hudIntensity.level !== 'minimal' && !hudIntensity.paused ? 'hud-today-bracket-pulse' : ''}`}>
+                        <CornerBrackets color="var(--accent-primary)" size={7} />
+                      </span>
+                    )}
+                    <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1 hidden -translate-x-1/2 whitespace-nowrap border border-[var(--border-glow)] bg-[var(--surface-elevated)] px-2 py-1 font-mono text-[11px] text-[var(--ink-primary)] group-hover:block group-focus:block">
+                      {readout}
+                    </span>
+                  </button>
                 );
               })}
             </div>

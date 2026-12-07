@@ -39,6 +39,19 @@ import { Button, ConfirmDialog, EmptyState, ErrorState, MarkdownView, PageHeader
 import { ChamferPanel, SegmentedGauge } from '../design-system/hud';
 import { MOTION_TRANSITIONS, useReducedMotionSafe } from '../design-system/motion';
 import { playInterfaceSound } from '../design-system/sound';
+import { useHudIntensity, type HudIntensityLevel } from '../design-system/useHudIntensity';
+
+const CoachWaveform: React.FC<{ level: HudIntensityLevel; paused: boolean }> = ({ level, paused }) => (
+  <span aria-hidden="true" className={`coach-waveform inline-flex h-5 items-center gap-[2px] ${level === 'minimal' ? 'coach-waveform-static' : paused ? 'coach-waveform-paused' : ''}`}>
+    {Array.from({ length: level === 'max' ? 24 : 3 }, (_, index) => (
+      <span
+        key={index}
+        className={`coach-waveform-bar ${level === 'max' ? 'coach-waveform-max' : level === 'standard' ? 'coach-waveform-standard' : ''}`}
+        style={{ animationDelay: `${(index % 8) * 70}ms` }}
+      />
+    ))}
+  </span>
+);
 
 const STARTER_PROMPTS = [
   'Give me my daily feedback — how are my goals, habits, and experience progressing today?',
@@ -141,6 +154,7 @@ export const AICoachPage: React.FC = () => {
   const navigate = useNavigate();
   const navState = location.state as { initialPrompt?: string } | null;
   const reducedMotion = useReducedMotionSafe();
+  const hudIntensity = useHudIntensity(data?.preferences.hudIntensity);
 
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
   const [respondingConvId, setRespondingConvId] = useState<string | null>(null);
@@ -842,8 +856,9 @@ export const AICoachPage: React.FC = () => {
         </ChamferPanel>
 
         {/* Main Communication Workspace */}
-        <ChamferPanel chamfer="md" brackets accentTop className="lg:col-span-9 flex flex-col min-h-[340px] sm:min-h-[380px] max-h-[65dvh] lg:h-full lg:max-h-full">
-          <div className="px-3 py-1.5 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
+        <ChamferPanel chamfer="md" brackets accentTop className="hud-glass relative lg:col-span-9 flex flex-col min-h-[340px] sm:min-h-[380px] max-h-[65dvh] lg:h-full lg:max-h-full">
+          <span aria-hidden="true" className="hud-scrim pointer-events-none absolute inset-0 z-0 opacity-60" />
+          <div className="relative z-10 px-3 py-1.5 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--ink-secondary)]">
                 Coach Channel
@@ -861,7 +876,8 @@ export const AICoachPage: React.FC = () => {
                 </button>
               )}
             </div>
-            <span className="font-mono text-[10px] text-[var(--ink-muted)]" data-testid="coach-routing-status">
+            <span className="inline-flex min-h-[32px] items-center border border-[var(--border-glow)] px-2 font-mono text-[11px] uppercase tracking-wide text-[var(--accent-strong)] dark:text-[var(--accent-primary)]" data-testid="coach-routing-status">
+              AI LINK ·{' '}
               {isResponding && respondingConvId === activeConvId
                 ? `${getPhaseMeta(turnPhase).headline}...`
                 : formatRoutingBadge(lastRouting)}
@@ -876,7 +892,7 @@ export const AICoachPage: React.FC = () => {
                 animate={{ opacity: 1, height: 'auto' }}
                 exit={reducedMotion ? undefined : { opacity: 0, height: 0 }}
                 transition={MOTION_TRANSITIONS.standard}
-                className="overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)]/45"
+                className="relative z-10 overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)]/45"
               >
                 <div className="px-3.5 py-2 grid sm:grid-cols-12 gap-2.5 items-start">
                   <div className="sm:col-span-8 space-y-1">
@@ -925,7 +941,7 @@ export const AICoachPage: React.FC = () => {
             )}
           </AnimatePresence>
 
-          <div className="flex-1 overflow-y-auto overscroll-contain p-3.5 space-y-3">
+          <div className="relative z-10 flex-1 overflow-y-auto overscroll-contain p-3.5 space-y-3">
             {activeMessages.length === 0 && !(isResponding && respondingConvId === activeConvId) ? (
               <div className="py-2 space-y-3">
                 <EmptyState
@@ -952,8 +968,8 @@ export const AICoachPage: React.FC = () => {
                     key={msg.id}
                     className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
                   >
-                    <span className="font-mono text-[9.5px] tracking-[0.11em] uppercase text-[var(--ink-muted)] mb-0.5">
-                      {msg.role === 'user' ? data.profile.displayName : 'Vossan AI Coach'}
+                    <span className="font-mono text-[11px] tracking-[0.11em] uppercase text-[var(--ink-muted)] mb-0.5">
+                      {msg.role === 'user' ? data.profile.displayName : 'VOSSAN://COACH'}
                     </span>
                     <div
                       className={`max-w-[90%] chamfer-sm px-3 py-2 ${
@@ -1040,12 +1056,14 @@ export const AICoachPage: React.FC = () => {
                     className="flex flex-col items-start"
                     data-testid="coach-streaming-message"
                   >
-                    <span className="font-mono text-[9.5px] tracking-[0.12em] uppercase text-[var(--accent-primary)] mb-0.5 flex items-center gap-1">
+                    <span className="font-mono text-[11px] tracking-[0.12em] uppercase text-[var(--accent-primary)] mb-0.5 flex items-center gap-2">
                       <Sparkles className="w-3 h-3" />
-                      Vossan AI Coach · Streaming
+                      VOSSAN://COACH · STREAMING
+                      <CoachWaveform level={hudIntensity.level} paused={hudIntensity.paused} />
                     </span>
                     <div className="max-w-[90%] chamfer-sm px-3 py-2 bg-[var(--surface-canvas)] border border-[var(--accent-primary)]/50 border-l-2 border-l-[var(--accent-primary)] text-[var(--ink-primary)]">
                       <MarkdownView content={streamingText} streaming={!reducedMotion} />
+                      <span aria-hidden="true" className="coach-streaming-caret">▍</span>
                     </div>
                   </motion.article>
                 )}
@@ -1068,9 +1086,10 @@ export const AICoachPage: React.FC = () => {
                       className="flex flex-col items-start"
                       data-testid="coach-phase-indicator"
                     >
-                      <span className="font-mono text-[9.5px] tracking-[0.12em] uppercase text-[var(--accent-primary)] mb-0.5 flex items-center gap-1">
+                      <span className="font-mono text-[11px] tracking-[0.12em] uppercase text-[var(--accent-primary)] mb-0.5 flex items-center gap-2">
                         <Sparkles className="w-3 h-3" />
                         Vossan AI Coach · {activePhase.headline}
+                        <CoachWaveform level={hudIntensity.level} paused={hudIntensity.paused} />
                       </span>
                       <div className="w-full max-w-[88%] chamfer-sm px-3 py-2.5 bg-[var(--surface-canvas)] border border-[var(--accent-primary)]/50 border-l-2 border-l-[var(--accent-primary)] space-y-2">
                         <div className="grid grid-cols-4 gap-1.5">
@@ -1137,7 +1156,7 @@ export const AICoachPage: React.FC = () => {
               e.preventDefault();
               runCoachTurn(input);
             }}
-            className="p-2.5 border-t border-[var(--border-subtle)] flex items-end gap-2 bg-[var(--surface-subtle)]/40"
+            className="relative z-10 p-2.5 border-t border-[var(--border-subtle)] flex items-end gap-2 bg-[var(--surface-subtle)]/40"
           >
             <textarea
               rows={2}

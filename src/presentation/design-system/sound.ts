@@ -16,7 +16,30 @@ export type SoundCue =
   | 'xp'
   | 'levelUp'
   | 'focusStart'
-  | 'focusComplete';
+  | 'focusComplete'
+  | 'panelBoot'
+  | 'navigate'
+  | 'alert'
+  | 'burst';
+
+export const SOUND_CUES: readonly SoundCue[] = [
+  'confirm',
+  'toggle',
+  'complete',
+  'xp',
+  'levelUp',
+  'focusStart',
+  'focusComplete',
+  'panelBoot',
+  'navigate',
+  'alert',
+  'burst',
+];
+
+export const SOUND_CUE_LIMITS = {
+  maxDurationMs: 120,
+  maxGain: 0.08,
+} as const;
 
 let sharedCtx: AudioContext | null = null;
 let lastCueTime = 0;
@@ -123,6 +146,18 @@ export function playInterfaceSound(cue: SoundCue, force = false): void {
         playTone(ctx, 523.25, 0, 0.15, 0.045, 'sine');
         playTone(ctx, 659.25, 0.13, 0.18, 0.045, 'sine');
         playTone(ctx, 783.99, 0.26, 0.32, 0.05, 'sine');
+        break;
+      case 'panelBoot':
+        playTone(ctx, 520, 0, 0.08, 0.025, 'sine', 680);
+        break;
+      case 'navigate':
+        playTone(ctx, 460, 0, 0.065, 0.025, 'triangle', 560);
+        break;
+      case 'alert':
+        playTone(ctx, 330, 0, 0.1, 0.05, 'triangle', 250);
+        break;
+      case 'burst':
+        playTone(ctx, 660, 0, 0.1, 0.045, 'sine', 990);
         break;
     }
   } catch {

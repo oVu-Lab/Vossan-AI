@@ -26,6 +26,7 @@ import {
 } from '../design-system/primitives';
 import { ChamferPanel, HexBadge, SegmentedGauge, TelemetryMetric } from '../design-system/hud';
 import { playInterfaceSound } from '../design-system/sound';
+import { useHudIntensity } from '../design-system/useHudIntensity';
 
 /* -------------------------------------------------------------------------- */
 /* Screen 22: Challenges Page                                                 */
@@ -402,6 +403,16 @@ export const AchievementsPage: React.FC = () => {
   } = useApp();
   const [catFilter, setCatFilter] = useState('all');
   const [view, setView] = useState<'overview' | 'activity' | 'gallery' | 'themes'>('overview');
+  const [firstAchievementsView] = useState(() => {
+    try {
+      if (window.sessionStorage.getItem('vossan:achievements-sheen')) return false;
+      window.sessionStorage.setItem('vossan:achievements-sheen', '1');
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  const hudIntensity = useHudIntensity(data?.preferences.hudIntensity);
 
   const achievementsUtilityConfig = useMemo(
     () =>
@@ -509,17 +520,41 @@ export const AchievementsPage: React.FC = () => {
                 />
                 <div className="grid sm:grid-cols-2 gap-2">
                   {ACHIEVEMENT_CATALOG.filter((a) => !unlockedMap.has(a.id))
-                    .slice(0, 4)
-                    .map((ach) => (
+                    .slice(0, 1)
+                    .map((ach) => {
+                      let current = 0;
+                      let target = 1;
+                      if (ach.id === 'first-habit' || ach.id === 'habit-ten') {
+                        current = data.habitLogs.filter((log) => log.completed).length;
+                        target = ach.id === 'habit-ten' ? 10 : 1;
+                      } else if (ach.id === 'first-focus' || ach.id === 'focus-hour') {
+                        const sessions = data.focusSessions.filter((session) => session.completed && session.mode !== 'break');
+                        current = ach.id === 'focus-hour'
+                          ? sessions.reduce((sum, session) => sum + session.durationMinutes, 0)
+                          : sessions.length;
+                        target = ach.id === 'focus-hour' ? 60 : 1;
+                      } else if (ach.id === 'planner-five') {
+                        current = data.tasks.filter((task) => task.completed).length;
+                        target = 5;
+                      } else if (ach.id === 'first-reflection') current = data.reflections.length;
+                      else if (ach.id === 'goal-finisher') current = data.goals.filter((goal) => goal.status === 'completed').length;
+                      else if (ach.id === 'social-practice') current = data.socialSessions.length;
+                      else if (ach.id === 'calm-breath') current = data.breathingSessions.length;
+                      else if (ach.id === 'movement-mover') {
+                        current = data.workoutSessions.length;
+                        target = 3;
+                      } else if (ach.id === 'challenge-champion') current = data.challenges.filter((challenge) => challenge.completed).length;
+                      const progress = Math.min(100, Math.round((current / target) * 100));
+                      return (
                       <div
                         key={ach.id}
                         className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-2 flex flex-col justify-between gap-1"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+                          <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
                             {ach.category}
                           </span>
-                          <span className="font-mono text-[10px] font-semibold text-[var(--highlight-primary)]">
+                          <span className="font-mono text-[11px] font-semibold text-[var(--highlight-primary)]">
                             +{ach.xpReward} XP
                           </span>
                         </div>
@@ -531,11 +566,13 @@ export const AchievementsPage: React.FC = () => {
                             {ach.title}
                           </p>
                         </div>
-                        <p className="text-[10.5px] text-[var(--ink-secondary)] leading-snug line-clamp-2">
+                        <p className="text-[12px] text-[var(--ink-secondary)] leading-snug line-clamp-2">
                           {ach.unlockConditionText}
                         </p>
+                        <SegmentedGauge percent={progress} segments={10} height={4} label={`${ach.title} progress ${progress}%`} />
                       </div>
-                    ))}
+                    );
+                    })}
                 </div>
               </div>
             </ChamferPanel>
@@ -749,7 +786,12 @@ export const AchievementsPage: React.FC = () => {
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <HexBadge size={30} active={Boolean(unlockedAt)} color="var(--highlight-primary)">
+                    <HexBadge
+                      size={30}
+                      active={Boolean(unlockedAt)}
+                      color="var(--highlight-primary)"
+                      className={unlockedAt && firstAchievementsView && hudIntensity.level !== 'minimal' ? 'hud-sheen' : ''}
+                    >
                       {unlockedAt ? <Trophy className="w-3.5 h-3.5" /> : <Award className="w-3.5 h-3.5" />}
                     </HexBadge>
                     <h3 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)] leading-snug">
