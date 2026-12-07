@@ -387,7 +387,7 @@ export const GoalsPage: React.FC = () => {
 
       {/* Main 12-Column Deck: Goals Grid / Starters (8 cols) + Milestone Portfolio (4 cols) */}
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-12">
-        <div className="lg:col-span-8 min-w-0">
+        <div className="lg:col-span-8 min-w-0 flex min-h-0 flex-col lg:h-full">
           {visibleGoals.length === 0 ? (
             statusTab === 'completed' ? (
               <ChamferPanel chamfer="md" variant="quiet" className="p-2 h-full flex items-center justify-center">

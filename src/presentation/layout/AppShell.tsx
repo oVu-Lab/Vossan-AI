@@ -209,7 +209,7 @@ export const AppShell: React.FC = () => {
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [isCompact, setIsCompact] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches,
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches,
   );
   const [isMobileControls, setIsMobileControls] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches,
@@ -443,7 +443,7 @@ export const AppShell: React.FC = () => {
   }, [todayCompletedHabits]);
 
   useEffect(() => {
-    const compactQuery = window.matchMedia('(max-width: 767px)');
+    const compactQuery = window.matchMedia('(max-width: 639px)');
     const controlsQuery = window.matchMedia('(max-width: 1023px)');
     const updateBreakpoints = () => {
       setIsCompact(compactQuery.matches);
@@ -824,7 +824,7 @@ export const AppShell: React.FC = () => {
                   className={
                     location.pathname === '/'
                       ? 'flex min-h-full shrink-0 flex-col px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-5 lg:px-7 lg:pt-5'
-                      : 'flex h-full min-h-0 flex-1 shrink flex-col overflow-hidden px-3.5 py-2 sm:px-5 sm:py-2.5 lg:px-6 lg:py-2.5'
+                      : 'flex min-h-full shrink-0 flex-col px-3.5 py-2 sm:px-5 sm:py-2.5 lg:h-full lg:min-h-0 lg:flex-1 lg:shrink lg:overflow-hidden lg:px-6 lg:py-2.5'
                   }
                 >
                   <motion.div
@@ -854,7 +854,7 @@ export const AppShell: React.FC = () => {
                   className={
                     location.pathname === '/'
                       ? 'flex min-h-full shrink-0 flex-col px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-5 lg:px-7 lg:pt-5'
-                      : 'flex h-full min-h-0 flex-1 shrink flex-col overflow-hidden px-3.5 py-2 sm:px-5 sm:py-2.5 lg:px-6 lg:py-2.5'
+                      : 'flex min-h-full shrink-0 flex-col px-3.5 py-2 sm:px-5 sm:py-2.5 lg:h-full lg:min-h-0 lg:flex-1 lg:shrink lg:overflow-hidden lg:px-6 lg:py-2.5'
                   }
                 >
                   <motion.div
