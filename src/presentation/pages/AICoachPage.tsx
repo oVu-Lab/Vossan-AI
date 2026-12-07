@@ -4,8 +4,10 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   Check,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   Copy,
+  Crosshair,
   Edit3,
   Layers,
   MessageSquarePlus,
@@ -780,9 +782,20 @@ export const AICoachPage: React.FC = () => {
             </span>
           </div>
           {data.conversations.length === 0 ? (
-            <p className="text-[11px] text-[var(--ink-muted)] py-2">
-              No threads yet.
-            </p>
+            <div className="mecha-empty-bay flex-1 flex flex-col items-center justify-center gap-1.5 p-3 text-center">
+              <span
+                aria-hidden="true"
+                className="inline-flex h-6 w-6 items-center justify-center chamfer-xs border border-[var(--border-strong)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
+              >
+                <Crosshair className="w-3.5 h-3.5" />
+              </span>
+              <p className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+                CH-00 // STANDBY
+              </p>
+              <p className="text-[11px] text-[var(--ink-muted)] leading-snug">
+                No threads yet.
+              </p>
+            </div>
           ) : (
             <ul className="space-y-1 overflow-y-auto overscroll-contain flex-1">
               {data.conversations.map((conv) => {
@@ -949,14 +962,29 @@ export const AICoachPage: React.FC = () => {
                   title="What would you like clarity on today?"
                 />
                 <div className="grid sm:grid-cols-2 gap-2">
-                  {STARTER_PROMPTS.map((prompt) => (
+                  {STARTER_PROMPTS.map((prompt, index) => (
                     <button
                       key={prompt}
                       type="button"
                       onClick={() => runCoachTurn(prompt)}
-                      className="text-left p-2.5 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] hud-interactive text-xs text-[var(--ink-primary)] leading-snug transition-colors cursor-pointer"
+                      className="group relative flex items-center justify-between gap-2.5 text-left pl-3.5 pr-2.5 py-2.5 mecha-keycap transition-colors cursor-pointer"
                     >
-                      {prompt}
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute left-[2px] top-[4px] bottom-[4px] w-[2.5px] bg-[var(--accent-strong)] opacity-75 transition-[background-color,box-shadow,opacity] duration-150 group-hover:bg-[var(--accent-primary)] group-hover:opacity-100 group-hover:shadow-[0_0_8px_var(--accent-primary)]"
+                      />
+                      <span className="min-w-0 flex-1 space-y-0.5">
+                        <span className="block font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                          CMD-{String(index + 1).padStart(2, '0')}
+                        </span>
+                        <span className="block text-xs text-[var(--ink-primary)] leading-snug">
+                          {prompt}
+                        </span>
+                      </span>
+                      <ChevronRight
+                        aria-hidden="true"
+                        className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[var(--accent-primary)]"
+                      />
                     </button>
                   ))}
                 </div>

@@ -48,41 +48,51 @@ const GOAL_CATEGORIES = [
 ];
 
 const GOAL_STARTERS: Array<{
+  code: string;
   title: string;
   description: string;
   category: string;
+  shortCategory: string;
   horizon: GoalHorizon;
   priority: PriorityLevel;
   offsetDays: number;
 }> = [
   {
+    code: 'BP-01',
     title: 'Ship a Personal Portfolio Project',
     description: 'Plan, build, and publish one complete project end-to-end.',
     category: 'Productivity',
+    shortCategory: 'PRODUCTIVITY',
     horizon: 'short',
     priority: 'high',
     offsetDays: 30,
   },
   {
+    code: 'BP-02',
     title: 'Build a Consistent 5K Running Base',
     description: 'Progress steadily from 3 weekly runs to a comfortable 5K.',
     category: 'Fitness and general activity',
+    shortCategory: 'FITNESS',
     horizon: 'medium',
     priority: 'medium',
     offsetDays: 60,
   },
   {
+    code: 'BP-03',
     title: 'Master a Core Technical Skill',
     description: 'Complete structured study modules and 3 practical exercises.',
     category: 'Skills',
+    shortCategory: 'SKILLS',
     horizon: 'medium',
     priority: 'high',
     offsetDays: 75,
   },
   {
+    code: 'BP-04',
     title: 'Strengthen Confident Communication',
     description: 'Practice concise speaking, listening, and weekly reflection.',
     category: 'Social confidence',
+    shortCategory: 'SOCIAL',
     horizon: 'long',
     priority: 'medium',
     offsetDays: 120,
@@ -399,38 +409,63 @@ export const GoalsPage: React.FC = () => {
                 />
               </ChamferPanel>
             ) : (
-              <ChamferPanel chamfer="md" variant="hero" accentTop className="p-3.5 space-y-2.5 min-w-0">
-                <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
+              <ChamferPanel chamfer="md" variant="hero" accentTop className="p-3 flex flex-col gap-2 min-w-0 lg:h-full lg:min-h-0 overflow-hidden">
+                <div className="hud-panel-header !mb-0 !pb-1.5 shrink-0">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-6 h-6 chamfer-xs bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] inline-flex items-center justify-center shrink-0">
-                      <Target className="w-3.5 h-3.5" />
-                    </span>
-                    <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)] leading-tight">
+                    <span className="hud-panel-code" data-signal="cobalt">BP-00</span>
+                    <h2 className="font-display text-[13px] font-bold uppercase tracking-[0.06em] text-[var(--ink-primary)] leading-tight truncate">
                       Starter Goals
                     </h2>
                   </div>
+                  <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)] shrink-0">
+                    4 MISSION BLUEPRINTS
+                  </span>
                 </div>
-                <div className="grid min-w-0 sm:grid-cols-2 gap-2.5">
-                  {GOAL_STARTERS.map((starter) => (
-                    <div
-                      key={starter.title}
-                      className="min-w-0 p-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] hover:border-[var(--border-strong)] transition-colors flex flex-col justify-between gap-2"
-                    >
-                      <div className="space-y-1 min-w-0">
-                        <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-muted)] truncate">
-                          {starter.category} · {starter.horizon}-term · {starter.offsetDays}d
-                        </p>
-                        <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)] leading-snug truncate">
-                          {starter.title}
-                        </h3>
+                <div className="mecha-recess-bay p-2 flex-1 min-h-0 overflow-y-auto overscroll-contain">
+                  <div className="grid min-w-0 sm:grid-cols-2 gap-2">
+                    {GOAL_STARTERS.map((starter) => (
+                      <div
+                        key={starter.title}
+                        className="group relative min-w-0 p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] hover:border-[var(--accent-primary)] transition-colors flex flex-col justify-between gap-2"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute left-0 top-1.5 bottom-1.5 w-[2px] bg-[var(--accent-strong)] opacity-60 group-hover:opacity-100 group-hover:bg-[var(--accent-primary)] transition-opacity"
+                        />
+                        <div className="space-y-1.5 min-w-0 pl-1.5">
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span className="inline-flex items-center px-1.5 py-0.5 border border-[var(--border-strong)] bg-[var(--accent-soft)] font-mono text-[9.5px] font-semibold uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] whitespace-nowrap">
+                              {starter.shortCategory}
+                            </span>
+                            <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-secondary)] whitespace-nowrap tabular-nums">
+                              {starter.horizon.toUpperCase()} · T+{starter.offsetDays}D
+                            </span>
+                          </div>
+                          <h3 className="font-display text-[13px] font-semibold text-[var(--ink-primary)] leading-snug">
+                            {starter.title}
+                          </h3>
+                          <p className="text-[11px] text-[var(--ink-secondary)] leading-snug line-clamp-2">
+                            {starter.description}
+                          </p>
+                          <div className="flex items-center gap-1.5 pt-0.5 font-mono text-[9.5px] text-[var(--ink-muted)]" aria-hidden="true">
+                            <span className="text-[var(--accent-primary)]">◆</span>
+                            <span className="h-[1px] flex-1 bg-[var(--border-strong)]" />
+                            <span className="text-[var(--ink-secondary)]">◇</span>
+                            <span className="h-[1px] flex-1 bg-[var(--border-subtle)]" />
+                            <span>◇</span>
+                          </div>
+                        </div>
+                        <div className="pt-1.5 pl-1.5 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
+                          <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                            {starter.code}
+                          </span>
+                          <Button size="sm" variant="secondary" className="sm:!min-h-[26px] !py-0.5 !px-2.5" onClick={() => openStarterGoal(starter)}>
+                            Use Template
+                          </Button>
+                        </div>
                       </div>
-                      <div className="pt-2 border-t border-[var(--border-subtle)] flex justify-end">
-                        <Button size="sm" variant="secondary" onClick={() => openStarterGoal(starter)}>
-                          Use Template
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
               </ChamferPanel>
             )
@@ -583,56 +618,87 @@ export const GoalsPage: React.FC = () => {
         </div>
 
         {/* Right 4-Col Panel: Milestone Portfolio & Horizon Mix */}
-        <ChamferPanel as="aside" chamfer="md" variant="quiet" className="lg:col-span-4 p-3.5 flex flex-col justify-between gap-2.5 min-w-0">
-          <div className="space-y-2.5">
+        <ChamferPanel as="aside" chamfer="md" variant="quiet" className="lg:col-span-4 p-3 flex flex-col justify-between gap-2 min-w-0 lg:h-full lg:min-h-0 overflow-hidden">
+          <div className="flex flex-col flex-1 min-h-0 gap-2">
             <SectionHeader
               title="Milestone Portfolio"
-              subtitle={activeGoals.length > 0 ? `${activeGoals.length} active` : undefined}
+              subtitle={activeGoals.length > 0 ? `${activeGoals.length} active` : 'Horizon schematic'}
             />
             {activeGoalProgress.length === 0 ? (
-              <p className="text-xs text-[var(--ink-muted)] leading-snug">
-                Add a goal to track milestones and deadlines here.
-              </p>
+              <div className="mecha-empty-bay flex-1 flex flex-col items-center justify-center gap-2 p-3 text-center">
+                <svg viewBox="0 0 220 74" className="w-full max-w-[220px] h-[74px]" aria-hidden="true">
+                  <line x1="18" y1="36" x2="202" y2="36" stroke="var(--border-strong)" strokeWidth="1.2" strokeDasharray="4 3" />
+                  <polygon points="36,28 44,36 36,44 28,36" fill="var(--accent-soft)" stroke="var(--accent-primary)" strokeWidth="1.4" />
+                  <polygon points="110,29 117,36 110,43 103,36" fill="var(--surface-panel)" stroke="var(--accent-strong)" strokeWidth="1.2" />
+                  <polygon points="184,29 191,36 184,43 177,36" fill="var(--surface-panel)" stroke="var(--signal-emerald)" strokeWidth="1.2" />
+                  <text x="36" y="60" textAnchor="middle" fill="var(--ink-secondary)" fontFamily="var(--font-mono)" fontSize="8.5">T+30D</text>
+                  <text x="110" y="60" textAnchor="middle" fill="var(--ink-secondary)" fontFamily="var(--font-mono)" fontSize="8.5">T+60D</text>
+                  <text x="184" y="60" textAnchor="middle" fill="var(--ink-secondary)" fontFamily="var(--font-mono)" fontSize="8.5">T+120D</text>
+                  <text x="110" y="15" textAnchor="middle" fill="var(--ink-muted)" fontFamily="var(--font-mono)" fontSize="8" letterSpacing="1.4">HORIZON WAYPOINT TRACK</text>
+                </svg>
+                <p className="text-[11.5px] text-[var(--ink-secondary)] leading-snug max-w-[220px]">
+                  Select a mission blueprint or create a custom goal to arm milestone telemetry.
+                </p>
+              </div>
             ) : (
-              <div className="hud-row-list max-h-[260px] overflow-y-auto overscroll-contain">
-                {activeGoalProgress.slice(0, 6).map(({ goal, prog }) => (
-                  <div key={goal.id} className="space-y-1 py-2 first:pt-0 last:pb-0">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <Link
-                        to={`/goals/${goal.id}`}
-                        className="truncate text-xs font-medium text-[var(--ink-primary)] hover:text-[var(--accent-primary)] transition-colors"
-                      >
-                        {goal.title}
-                      </Link>
-                      <span className="shrink-0 font-mono text-[10.5px] font-semibold tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                        {prog.percentComplete}%
-                      </span>
+              <div className="mecha-recess-bay p-2 flex-1 min-h-0 overflow-y-auto overscroll-contain">
+                <div className="hud-row-list">
+                  {activeGoalProgress.slice(0, 8).map(({ goal, prog }) => (
+                    <div key={goal.id} className="space-y-1 py-2 first:pt-0 last:pb-0">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <Link
+                          to={`/goals/${goal.id}`}
+                          className="truncate text-xs font-medium text-[var(--ink-primary)] hover:text-[var(--accent-primary)] transition-colors"
+                        >
+                          {goal.title}
+                        </Link>
+                        <span className="shrink-0 font-mono text-[10.5px] font-semibold tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                          {prog.percentComplete}%
+                        </span>
+                      </div>
+                      <SegmentedGauge
+                        percent={prog.percentComplete}
+                        segments={12}
+                        height={4}
+                        label={`${goal.title} milestone progress`}
+                      />
+                      <div className="flex items-center justify-between font-mono text-[9.5px] tabular-nums text-[var(--ink-muted)]">
+                        <span>{prog.completedMilestones}/{prog.totalMilestones} milestones</span>
+                        <span>{goal.targetDate}</span>
+                      </div>
                     </div>
-                    <SegmentedGauge
-                      percent={prog.percentComplete}
-                      segments={12}
-                      height={4}
-                      label={`${goal.title} milestone progress`}
-                    />
-                    <div className="flex items-center justify-between font-mono text-[9.5px] tabular-nums text-[var(--ink-muted)]">
-                      <span>{prog.completedMilestones}/{prog.totalMilestones} milestones</span>
-                      <span>{goal.targetDate}</span>
-                    </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             )}
           </div>
 
-          <div className="pt-2 border-t border-[var(--border-subtle)] grid grid-cols-3 gap-1.5 text-center">
-            {(['short', 'medium', 'long'] as const).map((hz) => (
-              <div key={hz} className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] py-1.5 px-1">
-                <p className="font-mono text-[9px] uppercase tracking-[0.06em] text-[var(--ink-muted)]">{hz}</p>
-                <p className="font-display text-sm font-bold tabular-nums text-[var(--ink-primary)]">
-                  {data.goals.filter((g) => g.horizon === hz && g.status === 'active').length}
-                </p>
-              </div>
-            ))}
+          <div className="pt-2 border-t border-[var(--border-subtle)] grid grid-cols-3 gap-1.5 text-center shrink-0">
+            {([
+              { id: 'short' as const, label: 'SHORT', color: 'var(--accent-primary)' },
+              { id: 'medium' as const, label: 'MEDIUM', color: 'var(--accent-strong)' },
+              { id: 'long' as const, label: 'LONG', color: 'var(--signal-emerald)' },
+            ]).map((hz) => {
+              const count = data.goals.filter((g) => g.horizon === hz.id && g.status === 'active').length;
+              return (
+                <div key={hz.id} className="mecha-recess-bay py-1.5 px-1.5 flex flex-col items-center gap-1">
+                  <p className="font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">{hz.label}</p>
+                  <p className="font-hud text-sm font-bold tabular-nums text-[var(--ink-primary)] leading-none">{count}</p>
+                  <div className="flex items-center gap-[2px] w-full justify-center" aria-hidden="true">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                      <span
+                        key={i}
+                        className="h-[3px] flex-1"
+                        style={{
+                          backgroundColor: i < Math.min(4, count) ? hz.color : 'var(--surface-subtle)',
+                          border: '1px solid var(--border-subtle)',
+                        }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </ChamferPanel>
       </div>
@@ -900,7 +966,7 @@ export const GoalDetailPage: React.FC = () => {
         description: `Supports goal: ${goal.title}`,
         category: goal.category,
         icon: 'compass',
-        color: '#FF5A1F',
+        color: '#2E8BFF',
         frequencyType: h.frequencyType,
         selectedWeekdays: [1, 2, 3, 4, 5],
         weeklyTarget: h.weeklyTarget,
