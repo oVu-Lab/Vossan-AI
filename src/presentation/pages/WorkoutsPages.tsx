@@ -197,7 +197,7 @@ export const WorkoutsDashboardPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-2 lg:h-full lg:min-h-0">
+    <div className="flex flex-col gap-3">
       <PageHeader
         title="Workouts & Activity"
         actions={
@@ -260,7 +260,7 @@ export const WorkoutsDashboardPage: React.FC = () => {
               </Link>
             }
           />
-          <div className="mecha-recess-bay p-2 flex-1 min-h-0 overflow-y-auto overscroll-contain">
+          <div className="mecha-recess-bay p-2.5">
             <div
               className={`grid ${
                 data.workoutTemplates.length === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'
@@ -363,7 +363,7 @@ export const WorkoutsDashboardPage: React.FC = () => {
                   </Button>
                 </div>
               ) : (
-                <ul className="hud-row-list max-h-[82px] overflow-y-auto overscroll-contain">
+                <ul className="hud-row-list">
                   {sessions.slice(0, 6).map((session) => (
                     <li
                       key={session.id}
@@ -662,7 +662,7 @@ export const WorkoutLibraryPage: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
         <ChamferPanel chamfer="md" variant="hero" accentTop className="lg:col-span-5 p-3.5 space-y-2 min-w-0">
           <SectionHeader title="Workout Templates" subtitle={`${data.workoutTemplates.length} templates`} />
-          <div className="space-y-2 max-h-[430px] overflow-y-auto overscroll-contain pr-0.5">
+          <div className="space-y-2">
             {data.workoutTemplates.map((tpl) => (
               <div key={tpl.id} className="p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] space-y-1.5">
                 <div className="flex items-start justify-between gap-2">
@@ -730,7 +730,7 @@ export const WorkoutLibraryPage: React.FC = () => {
           <div
             className={`grid ${
               filteredExercises.length === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'
-            } gap-2 max-h-[420px] overflow-y-auto overscroll-contain pr-0.5`}
+            } gap-2`}
           >
             {filteredExercises.map((ex) => (
               <div key={ex.id} className="p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] space-y-0.5">
