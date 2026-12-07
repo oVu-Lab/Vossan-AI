@@ -167,7 +167,7 @@ export const FocusPage: React.FC = () => {
         triggerHudBurst({
           x: bounds.left + bounds.width / 2,
           y: bounds.top + bounds.height / 2,
-          color: '#FF5A1F',
+          color: '#2E8BFF',
           count: 140,
           intensity: hudIntensity.level,
         });
@@ -666,8 +666,11 @@ export const FocusPage: React.FC = () => {
               subtitle={`${data.focusSessions.length} logged`}
             />
             {recentSessions.length === 0 ? (
-              <div className="flex-1 flex flex-col items-center justify-center text-center py-1">
-                <p className="text-xs text-[var(--ink-muted)]">No sessions yet.</p>
+              <div className="mecha-empty-bay flex-1 flex flex-col items-center justify-center text-center gap-0.5 py-2 px-2">
+                <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+                  FS-00 // STANDBY
+                </span>
+                <p className="text-[11px] text-[var(--ink-muted)]">No sessions yet.</p>
               </div>
             ) : (
               <ul className="hud-row-list max-h-[96px] overflow-y-auto overscroll-contain pr-0.5">
@@ -706,7 +709,7 @@ export const FocusPage: React.FC = () => {
               placeholder="e.g., news-site.com, social feed..."
               value={newSite}
               onChange={(e) => setNewSite(e.target.value)}
-              className="min-w-0 flex-1 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-2.5 py-1 font-mono text-xs text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
+              className="min-w-0 flex-1 mecha-input px-2.5 py-1 font-mono text-xs text-[var(--ink-primary)] focus:outline-none"
             />
             <Button type="submit" size="sm" variant="secondary" disabled={!newSite.trim() || savingSite}>
               Add Site
@@ -749,14 +752,14 @@ export const FocusPage: React.FC = () => {
               placeholder="Phone alert, chat tab..."
               value={distractionSource}
               onChange={(e) => setDistractionSource(e.target.value)}
-              className="min-w-0 flex-1 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-2.5 py-1 text-xs text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
+              className="min-w-0 flex-1 mecha-input px-2.5 py-1 text-xs text-[var(--ink-primary)] focus:outline-none"
             />
             <input
               aria-label="Optional adjustment"
               placeholder="Adjustment for next block"
               value={distractionNote}
               onChange={(e) => setDistractionNote(e.target.value)}
-              className="min-w-0 flex-1 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-2.5 py-1 text-xs text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
+              className="min-w-0 flex-1 mecha-input px-2.5 py-1 text-xs text-[var(--ink-primary)] focus:outline-none"
             />
             <Button
               type="submit"
