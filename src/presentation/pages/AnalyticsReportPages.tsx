@@ -214,7 +214,7 @@ export const AnalyticsPage: React.FC = () => {
               value={customStart}
               max={today}
               onChange={(e) => setCustomStart(e.target.value)}
-              className="chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-panel)] px-2 py-1 font-mono text-xs text-[var(--ink-primary)]"
+              className="mecha-input px-2 py-1 font-mono text-xs text-[var(--ink-primary)]"
             />
           </label>
           <label className="inline-flex items-center gap-2 text-xs text-[var(--ink-secondary)]">
@@ -224,7 +224,7 @@ export const AnalyticsPage: React.FC = () => {
               value={customEnd}
               max={today}
               onChange={(e) => setCustomEnd(e.target.value)}
-              className="chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-panel)] px-2 py-1 font-mono text-xs text-[var(--ink-primary)]"
+              className="mecha-input px-2 py-1 font-mono text-xs text-[var(--ink-primary)]"
             />
           </label>
         </ChamferPanel>

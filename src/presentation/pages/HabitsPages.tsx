@@ -44,7 +44,7 @@ import { ChamferPanel, CornerBrackets, SegmentedGauge, TelemetryMetric } from '.
 import { useHudIntensity } from '../design-system/useHudIntensity';
 
 const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const HABIT_COLORS = ['#FF5A1F', '#10E89A', '#F5B731', '#C084FC', '#38D9A9', '#F87171'];
+const HABIT_COLORS = ['#2E8BFF', '#10E89A', '#F5B731', '#C084FC', '#38D9A9', '#FF6B2C'];
 const HABIT_CATEGORIES = ['Mindfulness', 'Learning', 'Movement', 'Planning', 'Focus', 'Health', 'Creativity', 'Social'];
 const HABIT_BLUEPRINTS: Array<{
   name: string;
@@ -59,7 +59,7 @@ const HABIT_BLUEPRINTS: Array<{
     name: 'Deep Work Block',
     description: 'Single uninterrupted focus session before checking messages.',
     category: 'Focus',
-    color: '#FF5A1F',
+    color: '#2E8BFF',
     frequencyType: 'weekdays',
     targetValue: 45,
     unit: 'min',
@@ -466,49 +466,58 @@ export const HabitsPage: React.FC = () => {
                 />
               </ChamferPanel>
             ) : (
-              <ChamferPanel chamfer="md" variant="hero" accentTop className="p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
+              <ChamferPanel chamfer="md" variant="hero" accentTop className="p-3 flex flex-col gap-2 min-w-0 lg:h-full lg:min-h-0 overflow-hidden">
+                <div className="hud-panel-header !mb-0 !pb-1.5 shrink-0">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-6 h-6 chamfer-xs bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] inline-flex items-center justify-center shrink-0">
-                      <Flame className="w-3.5 h-3.5" />
-                    </span>
-                    <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)] leading-tight">
+                    <span className="hud-panel-code" data-signal="cobalt">HB-00</span>
+                    <h2 className="font-display text-[13px] font-bold uppercase tracking-[0.06em] text-[var(--ink-primary)] leading-tight truncate">
                       Quick-Start Habits
                     </h2>
                   </div>
+                  <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)] shrink-0">
+                    {HABIT_BLUEPRINTS.length} PROTOCOLS
+                  </span>
                 </div>
-                <div className="grid sm:grid-cols-2 gap-2.5">
-                  {HABIT_BLUEPRINTS.map((bp) => (
-                    <div
-                      key={bp.name}
-                      className="p-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] hover:border-[var(--border-strong)] transition-colors flex flex-col justify-between gap-2"
-                    >
-                      <div className="space-y-1 min-w-0">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)] truncate">
-                            {bp.category} · {bp.frequencyType}
-                          </span>
-                          <span
-                            className="w-2.5 h-2.5 chamfer-xs shrink-0"
-                            style={{ backgroundColor: bp.color }}
-                            aria-hidden="true"
-                          />
+                <div className="mecha-recess-bay p-2 flex-1 min-h-0 overflow-y-auto overscroll-contain">
+                  <div className="grid sm:grid-cols-2 gap-2">
+                    {HABIT_BLUEPRINTS.map((bp, idx) => (
+                      <div
+                        key={bp.name}
+                        className="group relative p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] hover:border-[var(--accent-primary)] transition-colors flex flex-col justify-between gap-2"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute left-0 top-1.5 bottom-1.5 w-[2.5px]"
+                          style={{ backgroundColor: bp.color }}
+                        />
+                        <div className="space-y-1 min-w-0 pl-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.09em] text-[var(--ink-secondary)] truncate">
+                              {bp.category} · {bp.frequencyType}
+                            </span>
+                            <span className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--ink-muted)] shrink-0">
+                              HB-{String(idx + 1).padStart(2, '0')}
+                            </span>
+                          </div>
+                          <h3 className="font-display text-[13px] font-semibold text-[var(--ink-primary)] truncate">
+                            {bp.name}
+                          </h3>
+                          <p className="text-[11px] text-[var(--ink-secondary)] leading-snug line-clamp-2">
+                            {bp.description}
+                          </p>
                         </div>
-                        <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)] truncate">
-                          {bp.name}
-                        </h3>
+                        <div className="flex items-center justify-between gap-2 pt-1.5 pl-1.5 border-t border-[var(--border-subtle)]">
+                          <span className="font-mono text-[10px] uppercase tabular-nums text-[var(--ink-secondary)]">
+                            TARGET {bp.targetValue} {bp.unit}
+                          </span>
+                          <Button size="sm" variant="secondary" className="sm:!min-h-[26px] !py-0.5 !px-2.5" onClick={() => void handleAddBlueprint(bp)}>
+                            <Plus className="w-3 h-3" />
+                            Add
+                          </Button>
+                        </div>
                       </div>
-                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)]">
-                        <span className="font-mono text-[10px] tabular-nums text-[var(--ink-muted)]">
-                          {bp.targetValue} {bp.unit}
-                        </span>
-                        <Button size="sm" variant="secondary" onClick={() => void handleAddBlueprint(bp)}>
-                          <Plus className="w-3 h-3" />
-                          Add
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
               </ChamferPanel>
             )
@@ -728,16 +737,30 @@ export const HabitsPage: React.FC = () => {
         </div>
 
         {/* Right 4-Col Panel: 30-Day Habit Portfolio */}
-        <ChamferPanel as="aside" chamfer="md" variant="quiet" className="lg:col-span-4 p-3.5 flex flex-col justify-between gap-2.5 min-w-0">
-          <div className="space-y-2.5">
+        <ChamferPanel as="aside" chamfer="md" variant="quiet" className="lg:col-span-4 p-3 flex flex-col justify-between gap-2 min-w-0 lg:h-full lg:min-h-0 overflow-hidden">
+          <div className="flex flex-col flex-1 min-h-0 gap-2">
             <SectionHeader
               title="30-Day Portfolio"
-              subtitle={activeHabits.length > 0 ? `${activeHabits.length} active` : undefined}
+              subtitle={activeHabits.length > 0 ? `${activeHabits.length} active` : 'Cadence matrix'}
             />
             {activeStatsList.length === 0 ? (
-              <p className="text-xs text-[var(--ink-muted)] leading-snug">
-                Add a habit to track 30-day consistency and streaks here.
-              </p>
+              <div className="mecha-empty-bay flex-1 flex flex-col items-center justify-center gap-2 p-3 text-center">
+                <div className="grid grid-cols-10 gap-1 w-full max-w-[190px]" aria-hidden="true">
+                  {Array.from({ length: 30 }).map((_, idx) => (
+                    <span
+                      key={idx}
+                      className="h-2.5 border border-[var(--border-subtle)] bg-[var(--surface-panel)]"
+                      style={{ opacity: idx % 7 === 0 ? 0.85 : 0.45 }}
+                    />
+                  ))}
+                </div>
+                <p className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+                  30D MATRIX // STANDBY
+                </p>
+                <p className="text-[11.5px] text-[var(--ink-muted)] leading-snug">
+                  Add a habit to track 30-day consistency and streaks here.
+                </p>
+              </div>
             ) : (
               <div className="space-y-2.5 max-h-[280px] overflow-y-auto overscroll-contain">
                 {activeStatsList.slice(0, 8).map(({ habit, stats }) => (

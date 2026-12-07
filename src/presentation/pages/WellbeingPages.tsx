@@ -232,14 +232,27 @@ export const WellnessPage: React.FC = () => {
                   { key: 'lightingComfortable', label: 'Balanced lighting, low glare' },
                 ] as const
               ).map((item) => (
-                <label key={item.key} className="flex items-center gap-2 py-0.5 text-xs text-[var(--ink-primary)] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={checklist[item.key]}
-                    onChange={() => setChecklist((c) => ({ ...c, [item.key]: !c[item.key] }))}
-                    className="h-3.5 w-3.5 accent-[var(--accent-primary)] shrink-0"
+                <label
+                  key={item.key}
+                  className="flex items-center justify-between gap-2 py-1 px-2 border border-transparent hover:border-[var(--border-subtle)] hover:bg-[var(--surface-panel-quiet)] text-xs text-[var(--ink-primary)] cursor-pointer transition-colors"
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={checklist[item.key]}
+                      onChange={() => setChecklist((c) => ({ ...c, [item.key]: !c[item.key] }))}
+                      className="h-3.5 w-3.5 accent-[var(--accent-primary)] shrink-0"
+                    />
+                    <span className="leading-snug truncate">{item.label}</span>
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="h-[5px] w-[5px] shrink-0"
+                    style={{
+                      backgroundColor: checklist[item.key] ? 'var(--signal-emerald)' : 'var(--border-strong)',
+                      boxShadow: checklist[item.key] ? '0 0 6px var(--signal-emerald)' : undefined,
+                    }}
                   />
-                  <span className="leading-snug">{item.label}</span>
                 </label>
               ))}
             </div>
@@ -282,10 +295,13 @@ export const WellnessPage: React.FC = () => {
                 Camera unavailable in this browser.
               </p>
             ) : !cameraActive ? (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11px] text-[var(--ink-secondary)] flex-1 min-w-[180px]">
-                  On-device video only. Never uploaded or saved.
-                </p>
+              <div className="mecha-empty-bay p-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex-1 min-w-[180px] space-y-0.5">
+                  <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">OPTICAL MIRROR // STANDBY</p>
+                  <p className="text-[11px] text-[var(--ink-muted)]">
+                    On-device video only. Never uploaded or saved.
+                  </p>
+                </div>
                 <Button size="sm" variant="secondary" onClick={handleRequestCamera} className="shrink-0">
                   <Camera className="w-3.5 h-3.5" />
                   Enable Camera Mirror

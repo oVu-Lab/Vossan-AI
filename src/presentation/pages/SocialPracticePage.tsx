@@ -287,7 +287,7 @@ export const SocialPracticePage: React.FC = () => {
       {/* 4-Column Scenario Selector */}
       <section aria-label="Practice scenarios">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-          {SOCIAL_SCENARIOS.map((sc) => {
+          {SOCIAL_SCENARIOS.map((sc, idx) => {
             const isCurrent = activeSession?.scenarioId === sc.id;
             return (
               <button
@@ -295,19 +295,28 @@ export const SocialPracticePage: React.FC = () => {
                 type="button"
                 onClick={() => startScenario(sc.id)}
                 aria-pressed={isCurrent}
-                className={`w-full text-left px-2.5 py-2 chamfer-xs border transition-colors cursor-pointer flex flex-col justify-between gap-0.5 ${
+                className={`group relative w-full text-left pl-3.5 pr-2.5 py-2 chamfer-xs border transition-colors cursor-pointer flex flex-col justify-between gap-0.5 ${
                   isCurrent
-                    ? 'border-[var(--accent-primary)]/60 bg-[var(--accent-soft)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--surface-panel)] hover:border-[var(--border-strong)]'
+                    ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--surface-panel)] hover:border-[var(--accent-strong)]'
                 }`}
               >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-0 top-1.5 bottom-1.5 w-[2.5px]"
+                  style={{
+                    backgroundColor: isCurrent ? 'var(--accent-primary)' : 'var(--border-strong)',
+                    boxShadow: isCurrent ? '0 0 8px var(--accent-primary)' : undefined,
+                  }}
+                />
                 <div className="flex items-center justify-between gap-1.5">
-                  <p className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)] truncate">
-                    {sc.category}
+                  <p className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.09em] text-[var(--ink-secondary)] truncate">
+                    SC-0{idx + 1} · {sc.category}
                   </p>
                   {isCurrent && (
-                    <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] font-semibold shrink-0">
-                      Active
+                    <span className="inline-flex items-center gap-1 font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--signal-emerald)] font-semibold shrink-0">
+                      <span aria-hidden="true" className="h-[5px] w-[5px] bg-[var(--signal-emerald)] shadow-[0_0_6px_var(--signal-emerald)]" />
+                      ACTIVE
                     </span>
                   )}
                 </div>
@@ -323,7 +332,7 @@ export const SocialPracticePage: React.FC = () => {
       {/* 2-Column Workspace: Active Roleplay Stage (8 cols) + Scenario Brief & History (4 cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch lg:min-h-0 lg:flex-1">
         <section className="lg:col-span-8 min-w-0 flex flex-col lg:min-h-0">
-          <ChamferPanel chamfer="md" variant="hero" accentTop className="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
+          <ChamferPanel chamfer="md" variant="hero" accentTop className="p-3 flex-1 flex flex-col justify-between gap-2 lg:min-h-0 overflow-hidden">
             {!activeSession ? (
               <div className="flex-1 flex flex-col justify-between gap-3">
                 <div className="flex items-center gap-2.5 pb-2.5 border-b border-[var(--border-subtle)]">
@@ -348,7 +357,7 @@ export const SocialPracticePage: React.FC = () => {
                   ].map((item) => (
                     <div
                       key={item.step}
-                      className="p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] space-y-0.5"
+                      className="mecha-recess-bay p-2.5 space-y-0.5"
                     >
                       <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
                         Step {item.step}

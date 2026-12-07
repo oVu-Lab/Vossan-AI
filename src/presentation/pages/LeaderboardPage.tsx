@@ -158,14 +158,21 @@ export const LeaderboardPage: React.FC = () => {
             ) : error ? (
               <ErrorState title="Could not load leaderboard" message={error} onRetry={loadLeaderboard} />
             ) : !board || board.entries.length === 0 ? (
-              <ChamferPanel chamfer="lg" className="p-5 text-center space-y-1.5">
-                <Medal className="w-6 h-6 text-[var(--ink-muted)] mx-auto" />
-                <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
-                  No verified XP entries for this period yet
-                </h2>
-                <p className="text-xs text-[var(--ink-secondary)] max-w-md mx-auto">
-                  Complete daily actions, settle your day session, and run Multi-Device Sync from Profile to post verified XP ledger entries.
-                </p>
+              <ChamferPanel chamfer="lg" className="p-3 lg:flex-1 flex flex-col">
+                <div className="mecha-empty-bay flex-1 flex flex-col items-center justify-center p-4 text-center gap-1.5">
+                  <span className="inline-flex h-7 w-7 items-center justify-center chamfer-xs border border-[var(--border-strong)] bg-[var(--accent-soft)] text-[var(--accent-strong)]">
+                    <Medal className="w-4 h-4" />
+                  </span>
+                  <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                    LEDGER // STANDBY
+                  </span>
+                  <h2 className="font-display text-sm font-bold text-[var(--ink-primary)]">
+                    No verified XP entries for this period yet
+                  </h2>
+                  <p className="text-xs text-[var(--ink-secondary)] max-w-md mx-auto">
+                    Complete daily actions, settle your day session, and run Multi-Device Sync from Profile to post verified XP ledger entries.
+                  </p>
+                </div>
               </ChamferPanel>
             ) : (
               <ChamferPanel chamfer="lg" className="flex min-h-0 flex-1 flex-col overflow-hidden">

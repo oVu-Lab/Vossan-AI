@@ -222,11 +222,16 @@ export const ChallengesPage: React.FC = () => {
       </section>
 
       {visible.length === 0 ? (
-        <ChamferPanel chamfer="md" variant="quiet" className="px-3.5 py-2 flex items-center gap-2">
-          <Flame className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
-          <p className="text-xs text-[var(--ink-secondary)]">
-            No challenges yet — add a starter below or create a custom quest.
-          </p>
+        <ChamferPanel chamfer="md" variant="quiet" className="p-2 shrink-0">
+          <div className="mecha-empty-bay px-3 py-2 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <Flame className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+              <p className="text-xs text-[var(--ink-secondary)] truncate">
+                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] mr-2">CH-00 // STANDBY</span>
+                No challenges yet. Add a starter below or create a custom quest.
+              </p>
+            </div>
+          </div>
         </ChamferPanel>
       ) : (
         <div

@@ -269,7 +269,7 @@ export const NutritionJournalPage: React.FC = () => {
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch lg:min-h-0 lg:flex-1">
-        <ChamferPanel chamfer="md" variant="hero" accentTop className="lg:col-span-8 p-3.5 flex flex-col gap-2.5 min-w-0 lg:min-h-0">
+        <ChamferPanel chamfer="md" variant="hero" accentTop className="lg:col-span-8 p-3 flex flex-col gap-2 min-w-0 lg:min-h-0 lg:h-full overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <SectionHeader title="Meal History" subtitle={`${filteredMeals.length} shown · ${meals.length} total`} />
             <div className="flex flex-wrap gap-1">
@@ -291,29 +291,31 @@ export const NutritionJournalPage: React.FC = () => {
           </div>
 
           {filteredMeals.length === 0 ? (
-            <div className="space-y-2.5 flex-1 flex flex-col justify-between">
-              <div className="space-y-2">
-                <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
-                  {meals.length === 0 ? 'Quick-Log Starters' : `No ${categoryFilter} entries · Quick-Log Starters`}
-                </p>
-                <div className="grid sm:grid-cols-2 gap-2.5">
-                  {quickMealTemplates.map((tpl) => (
-                    <button
-                      key={tpl.name}
-                      type="button"
-                      onClick={() => void handleQuickLogMeal(tpl)}
-                      className="text-left chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] p-3 hover:border-[var(--accent-primary)]/60 transition-colors flex flex-col justify-between gap-1.5 cursor-pointer"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                          {tpl.category} · {tpl.time}
-                        </span>
-                        <span className="font-mono text-[10px] uppercase text-[var(--signal-emerald)]">+ Log</span>
-                      </div>
-                      <p className="font-display text-sm font-semibold text-[var(--ink-primary)] truncate">{tpl.name}</p>
-                    </button>
-                  ))}
-                </div>
+            <div className="mecha-recess-bay p-2 flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-2">
+              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                {meals.length === 0 ? 'ML-00 // QUICK-LOG STARTERS' : `NO ${categoryFilter.toUpperCase()} ENTRIES // QUICK-LOG STARTERS`}
+              </p>
+              <div className="grid sm:grid-cols-2 gap-2">
+                {quickMealTemplates.map((tpl, idx) => (
+                  <button
+                    key={tpl.name}
+                    type="button"
+                    onClick={() => void handleQuickLogMeal(tpl)}
+                    className="group relative text-left chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] p-2.5 pl-3.5 hover:border-[var(--accent-primary)] transition-colors flex flex-col justify-between gap-1.5 cursor-pointer"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-0 top-1.5 bottom-1.5 w-[2.5px] bg-[var(--accent-strong)] opacity-70 group-hover:bg-[var(--accent-primary)] group-hover:opacity-100"
+                    />
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.09em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                        ML-0{idx + 1} · {tpl.category} · {tpl.time}
+                      </span>
+                      <span className="font-mono text-[10px] font-semibold uppercase text-[var(--signal-emerald)]">+ LOG</span>
+                    </div>
+                    <p className="font-display text-[13px] font-semibold text-[var(--ink-primary)] truncate">{tpl.name}</p>
+                  </button>
+                ))}
               </div>
             </div>
           ) : (
@@ -355,7 +357,7 @@ export const NutritionJournalPage: React.FC = () => {
                             {m.nutritionSummary}
                           </p>
                         )}
-                        {m.notes && <p className="text-[11px] italic text-[var(--ink-muted)] truncate">Note: {m.notes}</p>}
+                        {m.notes && <p className="text-[11px] text-[var(--ink-muted)] truncate">Note: {m.notes}</p>}
                       </div>
                       <button
                         type="button"
