@@ -29,6 +29,7 @@
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@fontsource/orbitron": "^5.3.1",
     "@google/genai": "^3.6.1",
+    "cmdk": "^1.1.1",
     "dexie": "^4.4.7",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",

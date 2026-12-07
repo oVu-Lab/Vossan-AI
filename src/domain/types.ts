@@ -81,6 +81,8 @@ export interface UserPreferences {
   notifications: NotificationPreference;
   dashboardOrder: DashboardWidgetId[];
   navigationMode?: NavigationMode;
+  hudIntensity?: 'minimal' | 'standard' | 'max';
+  dockPins?: string[];
   hiddenWidgets: DashboardWidgetId[];
   enabledModules?: MeridianModuleId[];
   appliedCalibrationInitIds?: string[];

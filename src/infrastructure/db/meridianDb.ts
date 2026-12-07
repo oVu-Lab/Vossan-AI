@@ -436,6 +436,7 @@ export function createDefaultPreferences(): UserPreferences {
     },
     dashboardOrder: ['priorities', 'habits', 'goals', 'focus', 'coach', 'weekly', 'achievements'],
     navigationMode: 'hud',
+    hudIntensity: 'standard',
     hiddenWidgets: [],
     developerAdPreview: false,
     usingSampleData: false,

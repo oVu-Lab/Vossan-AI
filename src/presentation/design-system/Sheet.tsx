@@ -9,11 +9,12 @@ export interface SheetProps {
   onClose: () => void;
   title: string;
   side?: 'right' | 'bottom';
+  fullScreen?: boolean;
   children: React.ReactNode;
 }
 
 /** Glass side/bottom sheet: focus-trapped, Esc closes, focus restored on close. */
-export const Sheet: React.FC<SheetProps> = ({ open, onClose, title, side = 'right', children }) => {
+export const Sheet: React.FC<SheetProps> = ({ open, onClose, title, side = 'right', fullScreen = false, children }) => {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const reducedMotion = useReducedMotionSafe();
@@ -45,7 +46,9 @@ export const Sheet: React.FC<SheetProps> = ({ open, onClose, title, side = 'righ
             exit={reducedMotion ? { opacity: 0 } : offscreen}
             transition={reducedMotion ? { duration: 0.12 } : { duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
             className={`hud-glass absolute flex flex-col p-4 gap-3 ${
-              side === 'right'
+              fullScreen
+                ? 'inset-0 h-full w-full pt-safe pb-safe'
+                : side === 'right'
                 ? 'top-0 right-0 h-full w-[min(86vw,360px)] pt-safe pb-safe'
                 : 'left-0 right-0 bottom-0 max-h-[85dvh] pb-safe-bottom'
             }`}
@@ -58,7 +61,7 @@ export const Sheet: React.FC<SheetProps> = ({ open, onClose, title, side = 'righ
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close menu"
+                aria-label={`Close ${title}`}
                 className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center chamfer-xs text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]"
               >
                 <X className="w-5 h-5" />

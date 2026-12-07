@@ -188,6 +188,18 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
     hasDataRef.current = Boolean(data);
   }, [data]);
 
+  useEffect(() => {
+    if (!data || data.preferences.hudIntensity !== undefined) return;
+    setData((current) =>
+      current && current.preferences.hudIntensity === undefined
+        ? {
+            ...current,
+            preferences: { ...current.preferences, hudIntensity: 'standard' },
+          }
+        : current,
+    );
+  }, [data]);
+
   const refreshData = useCallback(async () => {
     const shouldShowLoading = !hasDataRef.current;
     if (shouldShowLoading) setLoading(true);

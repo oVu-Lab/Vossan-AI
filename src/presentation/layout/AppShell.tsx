@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Link, Outlet, useLocation } from 'react-router-dom';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Activity,
@@ -7,6 +7,7 @@ import {
   BarChart3,
   Calendar,
   CheckSquare,
+  Command,
   Compass,
   CreditCard,
   Database,
@@ -18,6 +19,7 @@ import {
   LayoutDashboard,
   Mail,
   MessageSquare,
+  MoreHorizontal,
   Moon,
   Palette,
   PanelLeft,
@@ -40,11 +42,13 @@ import {
   X,
 } from 'lucide-react';
 import { APP_CONFIG } from '../../config/appConfig';
+import { calculateHabitStats } from '../../domain/habits';
 import { useApp } from '../context/AppContext';
 import { usePremium } from '../context/PremiumContext';
 import { useOnlineStatus, usePWAInstall, usePwaUpdate } from '../hooks/usePlatformHooks';
-import { Button, Dialog } from '../design-system/primitives';
-import { AmbientCommandBackdrop } from '../design-system/hud';
+import { Button, Dialog, SegmentedTabs } from '../design-system/primitives';
+import { AmbientCommandBackdrop, TelemetryChip } from '../design-system/hud';
+import { Sheet } from '../design-system/Sheet';
 import {
   HudCommandDock,
   HudViewport,
@@ -64,6 +68,9 @@ import {
   useReducedMotionSafe,
 } from '../design-system/motion';
 import { playInterfaceSound, useSoundSettings } from '../design-system/sound';
+import { useHudIntensity, type HudIntensityLevel } from '../design-system/useHudIntensity';
+import type { ShortcutTargetLike } from './commandPaletteModel';
+import { parseNavigationChord, shouldIgnoreKeyboardShortcut } from './commandPaletteModel';
 import { ThirdPartyAIDisclosureDialog } from '../components/JustInTimeConsent';
 import { LegalAcceptanceGate } from '../components/LegalAcceptanceGate';
 import { LegalFooter } from '../components/LegalFooter';
@@ -134,11 +141,26 @@ const PREMIUM_NAV_GROUP: HudNavCluster = {
   ],
 };
 
+const LazyCommandPalette = lazy(() => import('./CommandPalette').then((module) => ({ default: module.CommandPalette })));
+
+function formatLocalTime(date: Date): string {
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
+const ShortcutRow: React.FC<{ keys: string; label: string }> = ({ keys, label }) => (
+  <div className="flex items-center justify-between gap-4 border-b border-[var(--border-subtle)] py-2 last:border-b-0">
+    <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">{keys}</dt>
+    <dd>{label}</dd>
+  </div>
+);
+
 export const AppShell: React.FC = () => {
   const {
+    services,
     data,
     levelInfo,
     xpSummary,
+    logHabitProgress,
     ascensionTriggerId,
     toasts,
     dismissToast,
@@ -148,8 +170,13 @@ export const AppShell: React.FC = () => {
     updatePreferences,
     pushToast,
   } = useApp();
-  const { experience } = usePremium();
-  const visibleNavGroups = experience.showPremiumFeatures ? [...NAV_GROUPS, PREMIUM_NAV_GROUP] : NAV_GROUPS;
+  const dockPinsWriteQueue = useRef<Promise<void>>(Promise.resolve());
+  const persistDockPins = useCallback((dockPins: string[]) => {
+    const write = dockPinsWriteQueue.current.then(() => updatePreferences({ dockPins }));
+    dockPinsWriteQueue.current = write.catch(() => undefined);
+  }, [updatePreferences]);
+  const premium = usePremium();
+  const visibleNavGroups = premium.experience.showPremiumFeatures ? [...NAV_GROUPS, PREMIUM_NAV_GROUP] : NAV_GROUPS;
   const bannerSigil = levelUpBanner ? mapLevelToSigilTier(levelUpBanner.level) : null;
   const isOnline = useOnlineStatus();
   const {
@@ -167,6 +194,22 @@ export const AppShell: React.FC = () => {
   const { updateState, applyUpdate, dismissUpdatePrompt } = usePwaUpdate();
   const { soundEnabled, toggleSound } = useSoundSettings();
   const reducedMotion = useReducedMotionSafe();
+  const hudIntensity = useHudIntensity(data?.preferences.hudIntensity);
+  const [mobileOverflowOpen, setMobileOverflowOpen] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [isCompact, setIsCompact] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches,
+  );
+  const [isMobileControls, setIsMobileControls] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches,
+  );
+  const [announcement, setAnnouncement] = useState('');
+  const [localTime, setLocalTime] = useState(() => formatLocalTime(new Date()));
+  const [aiLink, setAiLink] = useState<{ configured: boolean; provider: string }>({
+    configured: false,
+    provider: 'AI',
+  });
   const [dockHeight, setDockHeight] = useState(78);
   const handleDockHeight = useCallback((height: number) => setDockHeight(height), []);
   const [pendingAiDisclosure, setPendingAiDisclosure] = useState<{
@@ -174,8 +217,151 @@ export const AppShell: React.FC = () => {
     purpose: ThirdPartyDisclosurePurpose;
   } | null>(null);
   const location = useLocation();
+  const navigate = useNavigate();
   const navigationMode: 'hud' | 'legacy' = data?.preferences.navigationMode ?? 'hud';
   const isLegacyNav = navigationMode === 'legacy';
+  const activeRoute = visibleNavGroups.flatMap((group, groupIndex) =>
+    group.items.map((item, itemIndex) => ({ ...item, groupIndex, itemIndex, groupLabel: group.label })),
+  ).find((item) => item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to));
+  const routeLabel = activeRoute?.label ?? APP_CONFIG.name;
+  const routeCode = activeRoute
+    ? `${['DC', 'PW', 'GR', 'WS', 'PR'][activeRoute.groupIndex] ?? 'WS'}-${String(activeRoute.itemIndex + 1).padStart(2, '0')}`
+    : 'SYS-00';
+  const streak = useMemo(() => {
+    if (!data) return '0d';
+    const activeHabits = data.habits.filter((habit) => !habit.archived);
+    if (activeHabits.length === 0) return '0d';
+    const strongest = activeHabits
+      .map((habit) => ({ stats: calculateHabitStats(habit, data.habitLogs, xpSummary.activeDayId) }))
+      .sort((a, b) => b.stats.currentStreak - a.stats.currentStreak)[0]?.stats;
+    return strongest
+      ? `${strongest.currentStreak}${strongest.streakUnit === 'weeks' ? 'w' : 'd'}`
+      : '0d';
+  }, [data, xpSummary.activeDayId]);
+
+  useEffect(() => {
+    let timer = 0;
+    const updateTime = () => {
+      const now = new Date();
+      setLocalTime(formatLocalTime(now));
+      timer = window.setTimeout(
+        updateTime,
+        60_000 - now.getSeconds() * 1_000 - now.getMilliseconds(),
+      );
+    };
+    updateTime();
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void services.aiService.getConfig().then((config) => {
+      if (!active) return;
+      const provider = config.provider === 'gemini' ? 'Gemini' : 'Custom';
+      const configured = config.provider === 'gemini' ? config.gemini.configured : config.custom.configured;
+      setAiLink({ configured, provider });
+    }).catch(() => {
+      if (active) setAiLink({ configured: false, provider: 'AI' });
+    });
+    return () => {
+      active = false;
+    };
+  }, [services.aiService]);
+
+  const previousIntensity = React.useRef(hudIntensity.level);
+  useEffect(() => {
+    if (previousIntensity.current !== hudIntensity.level) {
+      previousIntensity.current = hudIntensity.level;
+      setAnnouncement(`HUD intensity changed to ${hudIntensity.level}.`);
+    }
+  }, [hudIntensity.level]);
+
+  const previousXp = React.useRef(xpSummary.displayedXp);
+  useEffect(() => {
+    if (previousXp.current !== xpSummary.displayedXp) {
+      previousXp.current = xpSummary.displayedXp;
+      setAnnouncement(`Experience updated to ${xpSummary.displayedXp} XP.`);
+    }
+  }, [xpSummary.displayedXp]);
+
+  const todayCompletedHabits = data?.habitLogs.filter(
+    (log) => log.date === xpSummary.activeDayId && log.completed,
+  ).length ?? 0;
+  const previousCompletedHabits = React.useRef(todayCompletedHabits);
+  useEffect(() => {
+    if (previousCompletedHabits.current !== todayCompletedHabits) {
+      previousCompletedHabits.current = todayCompletedHabits;
+      setAnnouncement('Habit progress updated.');
+    }
+  }, [todayCompletedHabits]);
+
+  useEffect(() => {
+    const compactQuery = window.matchMedia('(max-width: 767px)');
+    const controlsQuery = window.matchMedia('(max-width: 1023px)');
+    const updateBreakpoints = () => {
+      setIsCompact(compactQuery.matches);
+      setIsMobileControls(controlsQuery.matches);
+    };
+    updateBreakpoints();
+    compactQuery.addEventListener('change', updateBreakpoints);
+    controlsQuery.addEventListener('change', updateBreakpoints);
+    return () => {
+      compactQuery.removeEventListener('change', updateBreakpoints);
+      controlsQuery.removeEventListener('change', updateBreakpoints);
+    };
+  }, []);
+
+  const changeHudIntensity = (level: HudIntensityLevel) => {
+    void updatePreferences({ hudIntensity: level });
+  };
+  const chordStartedAt = useRef<number | null>(null);
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if (shouldIgnoreKeyboardShortcut(event.target as ShortcutTargetLike | null)) return;
+      const key = event.key.toLowerCase();
+      if ((event.metaKey || event.ctrlKey) && key === 'k') {
+        event.preventDefault();
+        setCommandPaletteOpen(true);
+        chordStartedAt.current = null;
+        return;
+      }
+      if (event.key === '/') {
+        event.preventDefault();
+        setCommandPaletteOpen(true);
+        chordStartedAt.current = null;
+        return;
+      }
+      if (event.key === '?') {
+        event.preventDefault();
+        setShortcutsOpen(true);
+        chordStartedAt.current = null;
+        return;
+      }
+
+      if (chordStartedAt.current !== null) {
+        const route = parseNavigationChord('g', key, Date.now() - chordStartedAt.current);
+        chordStartedAt.current = null;
+        if (route) {
+          event.preventDefault();
+          navigate(route);
+          setAnnouncement(`Navigated to ${route === '/' ? 'Dashboard' : route.slice(1)}.`);
+        }
+        return;
+      }
+      if (key === 'g' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        chordStartedAt.current = Date.now();
+      }
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, [navigate]);
+  const syncState = !premium.account
+    ? 'Local-only'
+    : !isOnline || premium.syncUiStatus.isOffline
+      ? 'Offline'
+      : premium.syncing
+        ? 'Syncing'
+        : 'Synced';
 
   useEffect(() => {
     const onRequired = (event: Event) => {
@@ -216,16 +402,26 @@ export const AppShell: React.FC = () => {
   const isBreathingRoute = location.pathname.startsWith('/breathing');
   const isInstallableNative = !isInstalled && offer.kind === 'native_prompt';
   const isInstallableIOS = !isInstalled && isIOS;
-
-  const routeLabel = (() => {
-    for (const group of visibleNavGroups) {
-      const found = group.items.find((i) =>
-        i.to === '/' ? location.pathname === '/' : location.pathname.startsWith(i.to),
-      );
-      if (found) return found.label;
-    }
-    return APP_CONFIG.name;
-  })();
+  const intensitySelector = (
+    <div className="space-y-2">
+      <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--ink-secondary)]">HUD Intensity</p>
+      <SegmentedTabs
+        ariaLabel="HUD Intensity"
+        active={hudIntensity.requestedLevel}
+        onChange={changeHudIntensity}
+        items={[
+          { id: 'minimal', label: 'Minimal' },
+          { id: 'standard', label: 'Standard' },
+          { id: 'max', label: 'Max' },
+        ]}
+      />
+      {hudIntensity.cappedReason && (
+        <p className="text-xs text-[var(--ink-secondary)]">
+          Capped to {hudIntensity.level[0]?.toUpperCase()}{hudIntensity.level.slice(1)}: {hudIntensity.cappedReason}
+        </p>
+      )}
+    </div>
+  );
 
   return (
     <ContextualUtilityProvider>
@@ -240,116 +436,184 @@ export const AppShell: React.FC = () => {
         <AmbientCommandBackdrop pathname={location.pathname} reducedMotion={reducedMotion} />
       )}
 
-      {/* Compact Top Operating Strip — slim, low-footprint hardware header */}
+      {/* HUD Status Strip */}
       <header
-        aria-label="System header"
-        className="relative z-20 shrink-0 pt-safe h-[30px] pl-safe pr-safe flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)]/86"
+        aria-label="HUD status strip"
+        className="relative z-20 flex h-[44px] shrink-0 items-center justify-between gap-1 border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)] pl-safe pr-safe pt-safe sm:h-[40px]"
       >
-        <div className="flex min-w-0 items-center gap-2 pl-2.5 sm:pl-4">
-          <Link to="/" className="flex items-center gap-1.5 whitespace-nowrap shrink-0 group" aria-label={`${APP_CONFIG.name} home`}>
-            <MeridianMark className="h-3.5 w-3.5 shrink-0 transition-transform duration-150 group-hover:scale-105" />
-            <span className="font-display text-[11px] font-bold tracking-[0.14em] uppercase text-[var(--ink-primary)]">
+        <div className="flex min-w-0 items-center gap-1.5 pl-2 sm:pl-3">
+          <Link to="/" className="group flex shrink-0 items-center gap-1.5" aria-label={`${APP_CONFIG.name} home`}>
+            <MeridianMark className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:scale-105" />
+            <span className="hidden font-display text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--ink-primary)] sm:inline">
               {APP_CONFIG.name}
             </span>
           </Link>
-
-          <span className="hidden md:block h-3 w-[1px] shrink-0 bg-[var(--border-strong)] opacity-40" aria-hidden="true" />
-
+          <span className="hidden h-4 w-px bg-[var(--border-strong)] opacity-40 md:block" aria-hidden="true" />
           <span
-            className="hidden md:flex min-w-0 items-center font-mono text-[9.5px] tracking-[0.14em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)]"
+            key={location.pathname}
+            className={`hidden min-w-0 truncate font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] md:block ${
+              hudIntensity.effects.glitchRoute ? 'hud-route-glitch' : ''
+            }`}
             aria-label="Active module"
+            data-glitch-text={`${routeCode} / ${routeLabel}`}
           >
-            <span className="truncate">{routeLabel}</span>
+            {routeCode} / {routeLabel}
           </span>
+          <TelemetryChip
+            className="md:hidden !min-h-[36px] !px-1.5"
+            label="Streak"
+            value={streak}
+            tone="amber"
+            ariaLabel={`Current streak ${streak}`}
+          />
+          <TelemetryChip
+            to="/achievements"
+            testId={isCompact ? 'sidebar-xp-card' : undefined}
+            className="md:hidden !min-h-[36px] !px-1.5"
+            label="XP + LV"
+            value={`LV ${String(levelInfo.level).padStart(2, '0')} · ${xpSummary.displayedXp} XP`}
+            ariaLabel={`Operator rank clearance: ${levelInfo.title}, level ${levelInfo.level}, ${xpSummary.displayedXp} XP`}
+          />
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5 pr-2.5 sm:pr-4">
-          <ContextualUtilityHeaderTrigger reducedMotion={reducedMotion} showOnDesktop={isLegacyNav} />
-          <Link
+        <div className="hidden min-w-0 flex-1 items-center justify-center gap-1.5 overflow-hidden px-1 md:flex">
+          <TelemetryChip className="!min-h-[32px]" label="Local Time" value={localTime} tone="accent" />
+          <TelemetryChip className="!min-h-[32px]" label="Streak" value={streak} tone="amber" />
+          <TelemetryChip
             to="/achievements"
-            data-testid="sidebar-xp-card"
-            aria-label={`Operator rank clearance: ${levelInfo.title}, level ${levelInfo.level}, ${xpSummary.displayedXp} XP`}
-            title={`${levelInfo.title} · LV ${levelInfo.level} · ${xpSummary.displayedXp} XP`}
-            className="hidden sm:inline-flex items-center gap-1.5 h-[22px] px-2 hud-interactive chamfer-xs border border-[var(--border-subtle)] transition-colors"
-          >
-            <span className="font-mono text-[9.5px] font-semibold tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)] whitespace-nowrap">
-              LV {String(levelInfo.level).padStart(2, '0')}
-            </span>
-            <span aria-hidden="true" className="text-[var(--border-strong)] text-[9px]">·</span>
-            <span className="font-mono text-[9.5px] tabular-nums text-[var(--ink-secondary)] whitespace-nowrap">
-              {xpSummary.displayedXp} XP
-            </span>
-          </Link>
+            testId={isCompact ? undefined : 'sidebar-xp-card'}
+            className="!min-h-[32px]"
+            label="XP + LV"
+            value={`LV ${String(levelInfo.level).padStart(2, '0')} · ${xpSummary.displayedXp} XP`}
+            ariaLabel={`Operator rank clearance: ${levelInfo.title}, level ${levelInfo.level}, ${xpSummary.displayedXp} XP`}
+          />
+          <TelemetryChip
+            label="Sync State"
+            value={syncState}
+            tone={syncState === 'Offline' ? 'amber' : 'emerald'}
+            animateChange
+          />
+          <TelemetryChip
+            label="AI Link"
+            value={aiLink.configured ? `Ready · ${aiLink.provider}` : 'No key'}
+            tone={aiLink.configured ? 'emerald' : 'neutral'}
+          />
+        </div>
 
+        <div className="flex shrink-0 items-center gap-1 pr-1.5 sm:gap-1.5 sm:pr-3">
+          <ContextualUtilityHeaderTrigger
+            reducedMotion={reducedMotion}
+            showOnDesktop={isLegacyNav}
+            effectsPanelBoot={hudIntensity.effects.panelBoot}
+          />
           {(isInstallableNative || isInstallableIOS) && (
-            <div className="hidden lg:flex shrink-0 items-center gap-1.5">
-              {isInstallableNative && (
-                <Button variant="secondary" size="sm" className="!min-h-[22px] !py-0 !px-2 !text-[10px]" onClick={() => void promptInstall()}>
-                  <Download className="h-3 w-3" />
-                  Install
-                </Button>
-              )}
-              {isInstallableIOS && (
-                <Button variant="secondary" size="sm" className="!min-h-[22px] !py-0 !px-2 !text-[10px]" onClick={openGuide}>
-                  <Download className="h-3 w-3" />
-                  iOS
-                </Button>
-              )}
+            <div className="hidden shrink-0 items-center gap-1.5 xl:flex">
+              {isInstallableNative && <Button variant="secondary" size="sm" onClick={() => void promptInstall()}><Download className="h-3 w-3" />Install</Button>}
+              {isInstallableIOS && <Button variant="secondary" size="sm" onClick={openGuide}><Download className="h-3 w-3" />iOS</Button>}
             </div>
           )}
-
           <button
             type="button"
-            onClick={toggleSound}
-            aria-pressed={soundEnabled}
-            aria-label={soundEnabled ? 'Mute interface sound effects' : 'Enable interface sound effects'}
-            className={`flex h-[22px] min-w-[24px] items-center justify-center px-1.5 transition-colors cursor-pointer chamfer-xs border ${
-              soundEnabled
-                ? 'border-[var(--accent-primary)]/60 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
-                : 'border-[var(--border-subtle)] bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:border-[var(--border-strong)]'
-            }`}
+            onClick={() => setCommandPaletteOpen(true)}
+            aria-label="Search or command… ⌘K"
+            className="hidden min-h-[32px] items-center gap-2 border border-[var(--border-subtle)] bg-[var(--surface-scrim)] px-2.5 text-xs text-[var(--ink-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--ink-primary)] sm:inline-flex"
           >
-            {soundEnabled ? <Volume2 className="h-3 w-3" /> : <VolumeX className="h-3 w-3" />}
+            <Command className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden lg:inline">Search or command…</span>
+            <kbd className="font-mono text-[11px]">⌘K</kbd>
           </button>
-
           <button
             type="button"
-            onClick={toggleTheme}
-            aria-label={currentTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="flex h-[22px] min-w-[24px] items-center justify-center chamfer-xs border border-[var(--border-subtle)] text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+            onClick={() => setCommandPaletteOpen(true)}
+            aria-label="Open command palette"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center border border-[var(--border-subtle)] bg-[var(--surface-scrim)] text-[var(--accent-strong)] sm:hidden"
           >
-            {currentTheme === 'dark' ? <Sun className="h-3 w-3" /> : <Moon className="h-3 w-3" />}
+            <Command className="h-4 w-4" aria-hidden="true" />
           </button>
-
-          <Link
-            to="/coach"
-            className="hidden sm:inline-flex h-[22px] shrink-0 items-center gap-1 whitespace-nowrap px-2 text-[10.5px] font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] transition-colors chamfer-xs border border-[var(--accent-primary)]/40 bg-[var(--accent-soft)] hover:border-[var(--accent-primary)]"
-          >
-            <MessageSquare className="h-3 w-3" />
-            Ask Coach
-          </Link>
-
+          <div className="hidden items-center gap-1 lg:flex">
+            <button type="button" onClick={toggleSound} aria-pressed={soundEnabled} aria-label={soundEnabled ? 'Mute interface sound effects' : 'Enable interface sound effects'} className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--accent-primary)]">
+              {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+            </button>
+            <button type="button" onClick={toggleTheme} aria-label={currentTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--accent-primary)]">
+              {currentTheme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+            </button>
+            <Link to="/coach" className="inline-flex min-h-[32px] items-center gap-1 border border-[var(--accent-primary)]/40 bg-[var(--accent-soft)] px-2 text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+              <MessageSquare className="h-3 w-3" />Ask Coach
+            </Link>
+            <button type="button" data-testid={isMobileControls ? undefined : 'navigation-mode-toggle'} onClick={() => { playInterfaceSound('toggle'); void updatePreferences({ navigationMode: isLegacyNav ? 'hud' : 'legacy' }); }} aria-pressed={isLegacyNav} aria-label={isLegacyNav ? 'Switch to HUD navigation' : 'Switch to legacy navigation'} className="inline-flex min-h-[32px] items-center gap-1 border border-[var(--border-subtle)] px-2 font-mono text-[11px] uppercase tracking-wide text-[var(--ink-secondary)]">
+              <PanelLeft className="h-3 w-3" aria-hidden="true" /><span>{isLegacyNav ? 'Legacy Nav' : 'HUD Nav'}</span>
+            </button>
+          </div>
           <button
             type="button"
-            data-testid="navigation-mode-toggle"
-            onClick={() => {
-              playInterfaceSound('toggle');
-              void updatePreferences({ navigationMode: isLegacyNav ? 'hud' : 'legacy' });
-            }}
-            aria-pressed={isLegacyNav}
-            aria-label={isLegacyNav ? 'Switch to HUD navigation' : 'Switch to legacy navigation'}
-            title={isLegacyNav ? 'Switch to HUD navigation' : 'Switch to legacy navigation'}
-            className={`flex h-[22px] shrink-0 items-center gap-1 whitespace-nowrap px-2 chamfer-xs border text-[10px] font-mono uppercase tracking-[0.08em] transition-colors cursor-pointer ${
-              isLegacyNav
-                ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
-                : 'border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
-            }`}
+            onClick={() => setMobileOverflowOpen(true)}
+            aria-label="Open system controls"
+            aria-haspopup="dialog"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center border border-[var(--border-subtle)] bg-[var(--surface-scrim)] text-[var(--ink-secondary)] lg:hidden"
           >
-            <PanelLeft className="h-3 w-3 shrink-0" aria-hidden="true" />
-            <span className="hidden md:inline">{isLegacyNav ? 'Legacy Nav' : 'HUD Nav'}</span>
+            <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
       </header>
+      <Sheet open={mobileOverflowOpen} onClose={() => setMobileOverflowOpen(false)} title="System Controls">
+        <div className="space-y-4 p-1">
+          <div className="flex gap-2">
+            <Button variant="secondary" onClick={toggleSound} aria-pressed={soundEnabled}>
+              {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+              {soundEnabled ? 'Sound: On' : 'Sound: Off'}
+            </Button>
+            <Button variant="secondary" onClick={toggleTheme}>
+              {currentTheme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              Theme
+            </Button>
+          </div>
+          {intensitySelector}
+          <Link to="/coach" onClick={() => setMobileOverflowOpen(false)} className="flex min-h-[44px] items-center gap-2 border border-[var(--border-subtle)] px-3 text-sm text-[var(--ink-primary)]">
+            <MessageSquare className="h-4 w-4" />Ask Coach
+          </Link>
+          <button type="button" data-testid={isMobileControls ? 'navigation-mode-toggle' : undefined} onClick={() => { playInterfaceSound('toggle'); void updatePreferences({ navigationMode: isLegacyNav ? 'hud' : 'legacy' }); setMobileOverflowOpen(false); }} aria-pressed={isLegacyNav} aria-label={isLegacyNav ? 'Switch to HUD navigation' : 'Switch to legacy navigation'} className="flex min-h-[44px] w-full items-center gap-2 border border-[var(--border-subtle)] px-3 text-sm text-[var(--ink-primary)]">
+            <PanelLeft className="h-4 w-4" />{isLegacyNav ? 'Switch to HUD navigation' : 'Switch to legacy navigation'}
+          </button>
+        </div>
+      </Sheet>
+      {commandPaletteOpen && (
+        <Suspense fallback={null}>
+          <LazyCommandPalette
+            open={commandPaletteOpen}
+            onClose={() => setCommandPaletteOpen(false)}
+            navigationGroups={visibleNavGroups}
+            pathname={location.pathname}
+            currentTheme={currentTheme}
+            onToggleTheme={toggleTheme}
+            soundEnabled={soundEnabled}
+            onToggleSound={toggleSound}
+            hudIntensity={hudIntensity.requestedLevel}
+            onChangeHudIntensity={changeHudIntensity}
+            habits={data?.habits ?? []}
+            habitLogs={data?.habitLogs ?? []}
+            dateKey={xpSummary.activeDayId}
+            onLogHabit={logHabitProgress}
+            announce={setAnnouncement}
+          />
+        </Suspense>
+      )}
+      <Dialog
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
+        title="Keyboard shortcuts"
+        description="Keyboard navigation for the Vossan cockpit."
+      >
+        <dl className="space-y-2 text-sm text-[var(--ink-primary)]">
+          <ShortcutRow keys="⌘K / Ctrl+K or /" label="Open command palette" />
+          <ShortcutRow keys="?" label="Show this shortcuts sheet" />
+          <ShortcutRow keys="G D" label="Dashboard" />
+          <ShortcutRow keys="G C" label="Coach" />
+          <ShortcutRow keys="G F" label="Focus" />
+          <ShortcutRow keys="G H" label="Habits" />
+          <ShortcutRow keys="G P" label="Planner" />
+        </dl>
+      </Dialog>
+      <div className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</div>
 
       {/* Central Operating Frame — docks contextual utility or legacy sidebar in flex flow (zero overlap) */}
       <div
@@ -388,7 +652,11 @@ export const AppShell: React.FC = () => {
           </>
         ) : (
           <div className="flex h-full w-full min-w-0 max-w-[1680px] items-stretch justify-center gap-2 lg:gap-2.5">
-            <ContextualLeftUtility dockHeight={dockHeight} reducedMotion={reducedMotion} />
+            <ContextualLeftUtility
+              dockHeight={dockHeight}
+              reducedMotion={reducedMotion}
+              effectsPanelBoot={hudIntensity.effects.panelBoot}
+            />
             <div className="flex flex-1 min-w-0 h-full max-h-full flex-col min-h-0 max-w-[1440px]">
               <HudViewport sectionLabel={routeLabel} reducedMotion={reducedMotion}>
                 <main
@@ -420,8 +688,15 @@ export const AppShell: React.FC = () => {
         <HudCommandDock
           clusters={visibleNavGroups}
           pathname={location.pathname}
-          reducedMotion={reducedMotion}
+          reducedMotion={reducedMotion || hudIntensity.level === 'minimal'}
           onHeightChange={handleDockHeight}
+          dockPins={data?.preferences.dockPins}
+          onDockPinsChange={persistDockPins}
+          habits={data?.habits ?? []}
+          habitLogs={data?.habitLogs ?? []}
+          dateKey={xpSummary.activeDayId}
+          onLogHabit={logHabitProgress}
+          announce={setAnnouncement}
         />
       )}
 
