@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { ArrowDown } from 'lucide-react';
 import { CornerBrackets } from '../design-system/CornerBrackets';
-import { MechaChip as HudChip } from '../marketing/MechaSurface';
 import { CommandCore } from '../marketing/CommandCore';
 import { LaunchCta, MarketingLayout } from '../marketing/MarketingChrome';
 import { POSITIONING } from '../marketing/marketingConfig';
@@ -21,8 +20,15 @@ import {
   SocialProofSection,
 } from '../marketing/WelcomeSections';
 
+const HERO_SPEC_ITEMS = [
+  { label: 'LOCAL VAULT', tone: 'var(--signal-emerald)' },
+  { label: 'AES-256-GCM', tone: 'var(--accent-hover)' },
+  { label: 'BYOK DIRECT', tone: 'var(--accent-primary)' },
+  { label: '$0 FOREVER', tone: 'var(--highlight-primary)' },
+] as const;
+
 /* -------------------------------------------------------------------------- */
-/* Screen 1: Welcome / Obsidian Mecha Interactive Showcase (own lazy chunk)   */
+/* Screen 1: Welcome / Volcanic Obsidian Mecha × Hue-Shifted Optical HUD      */
 /* -------------------------------------------------------------------------- */
 export const WelcomePage: React.FC = () => {
   const location = useLocation();
@@ -71,31 +77,41 @@ export const WelcomePage: React.FC = () => {
         jsonLd={[buildSoftwareApplicationJsonLd(), buildOrganizationJsonLd(), buildFaqJsonLd()]}
       />
 
-      {/* Obsidian Mecha Hero Stage */}
+      {/* Volcanic Obsidian Mecha Hero Stage */}
       <section
         ref={heroRef}
         aria-labelledby="hero-title"
         className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-10 sm:pt-16 lg:pt-20 pb-12 grid lg:grid-cols-12 gap-10 items-center"
       >
         <div className="lg:col-span-7 space-y-6 relative">
-          <div className="inline-flex items-center gap-2.5 border-l-2 border-[var(--accent-primary)] pl-3">
-            <span aria-hidden="true" className="h-1.5 w-1.5 bg-[var(--signal-emerald)]" />
-            <p className="hud-micro text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-              {POSITIONING.kicker}
-            </p>
+          {/* Sharp Armored Status Telemetry Strip */}
+          <div className="mecha-frame mecha-cut-xs inline-flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5">
+            <span className="inline-flex items-center gap-2 font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-strong)] dark:text-[#EFFBFF]">
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 bg-[var(--signal-emerald)] shadow-[0_0_8px_var(--signal-emerald)] motion-safe:animate-pulse"
+              />
+              <span>SYS.ONLINE // LOCAL-FIRST AVIONICS · ZERO TELEMETRY</span>
+            </span>
+            <span
+              className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--signal-emerald)] border-l border-[var(--border-strong)]/60 pl-2.5"
+            >
+              VAULT 0.2ms
+            </span>
           </div>
 
           <h1 id="hero-title" className="hud-display text-[var(--ink-primary)] hud-glitch-in">
             {beforeHighlight}
             <span className="relative inline-block">
-              <span className="text-[var(--accent-primary)] dark:bg-gradient-to-r dark:from-[#EFFBFF] dark:via-[#67D9FF] dark:to-[#2575FF] dark:bg-clip-text dark:text-transparent">
+              <span className="text-[var(--accent-primary)] dark:bg-gradient-to-r dark:from-[#EFFBFF] dark:via-[#2CE8FF] dark:to-[#2575FF] dark:bg-clip-text dark:text-transparent">
                 heads-up{afterHighlight}
               </span>
               <span
                 aria-hidden="true"
                 className="pointer-events-none absolute -bottom-1 left-0 right-0 h-[3px]"
                 style={{
-                  background: 'linear-gradient(90deg, var(--accent-primary) 0%, var(--accent-strong) 62%, var(--signal-emerald) 100%)',
+                  background: 'linear-gradient(90deg, #1858E8 0%, #2575FF 36%, #2CE8FF 76%, #0EE89A 100%)',
+                  boxShadow: '0 0 12px rgba(44, 232, 255, 0.42)',
                 }}
               />
             </span>
@@ -117,23 +133,39 @@ export const WelcomePage: React.FC = () => {
               href="#demo"
               className="group mecha-btn mecha-btn-secondary inline-flex items-center justify-center gap-2 min-h-[48px] px-5 text-base font-medium cursor-pointer"
             >
-              <CornerBrackets color="var(--accent-primary)" size={5} snapOnHover inset={2} />
+              <CornerBrackets color="var(--accent-hover)" size={5} snapOnHover inset={2} />
               <span className="relative z-10 inline-flex items-center gap-2">
                 Try the live demo <ArrowDown className="w-4 h-4 text-[var(--accent-primary)]" aria-hidden="true" />
               </span>
             </a>
           </div>
 
-          <ul className="flex flex-wrap gap-2" aria-label="Highlights">
-            {POSITIONING.proofChips.map((chip, i) => (
-              <li key={chip}>
-                <HudChip tone={i === 0 ? 'emerald' : i === 1 ? 'accent' : 'amber'}>{chip}</HudChip>
+          {/* Slim Beveled Armored Telemetry Spec Bar */}
+          <ul
+            className="mecha-frame mecha-cut-xs inline-flex flex-wrap items-center gap-x-2.5 gap-y-1.5 px-3.5 py-2"
+            aria-label="Highlights"
+          >
+            {HERO_SPEC_ITEMS.map((item, idx) => (
+              <li key={item.label} className="inline-flex items-center gap-2">
+                {idx > 0 && (
+                  <span aria-hidden="true" className="font-mono text-[10px] text-[var(--border-strong)] select-none">
+                    //
+                  </span>
+                )}
+                <span
+                  aria-hidden="true"
+                  className="h-[5px] w-[5px] shrink-0"
+                  style={{ backgroundColor: item.tone, boxShadow: `0 0 6px ${item.tone}` }}
+                />
+                <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-primary)] whitespace-nowrap">
+                  {item.label}
+                </span>
               </li>
             ))}
           </ul>
         </div>
 
-        <div className="lg:col-span-5 relative min-h-[340px] flex items-center justify-center">
+        <div className="lg:col-span-5 relative min-h-[360px] flex items-center justify-center">
           {booting ? <BootTerminal onSkip={skipBoot} /> : <CommandCore poweredOn />}
         </div>
       </section>
@@ -150,7 +182,7 @@ export const WelcomePage: React.FC = () => {
       {/* Sticky bottom CTA (mobile only, after the hero) */}
       <div
         inert={!showStickyCta}
-        className={`sm:hidden fixed inset-x-0 bottom-0 z-30 px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] bg-[var(--surface-elevated)] border-t border-[var(--border-subtle)] transition-transform duration-200 ${
+        className={`sm:hidden fixed inset-x-0 bottom-0 z-30 px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] bg-[var(--surface-elevated)] border-t border-[var(--border-strong)]/60 transition-transform duration-200 ${
           showStickyCta ? 'translate-y-0' : 'translate-y-full'
         }`}
         data-testid="welcome-sticky-cta"

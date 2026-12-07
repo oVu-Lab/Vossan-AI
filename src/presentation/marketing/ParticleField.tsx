@@ -1,8 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 
 /**
- * Desktop-only obsidian neural-circuit / data-node field (Canvas 2D, zero deps, low GPU/CPU).
- * Budgets: <= 120 nodes, DPR <= 1.5, 30fps on <= 4 cores, paused when document.hidden or offscreen.
+ * Desktop-only volcanic-obsidian neural-circuit / data-node field (Canvas 2D, zero deps).
+ * Budgets: <= 110 nodes, DPR <= 1.5, 24fps (18fps on <= 4 cores), paused when hidden or offscreen.
  */
 interface DataNode {
   x: number;
@@ -31,14 +31,14 @@ const ParticleField: React.FC = () => {
     let visible = true;
     const pointer = { x: -9999, y: -9999, active: false };
 
-    const count = lowEnd ? 32 : 48;
+    const count = lowEnd ? 36 : 56;
     const nodes: DataNode[] = Array.from({ length: count }, (_, idx) => ({
       x: Math.random(),
       y: Math.random(),
-      vx: (Math.random() - 0.5) * 0.24,
-      vy: (Math.random() - 0.5) * 0.24,
-      r: idx % 7 === 0 ? 1.8 : 1.15,
-      colorIndex: (idx % 9 === 0 ? 1 : idx % 11 === 0 ? 2 : 0) as 0 | 1 | 2,
+      vx: (Math.random() - 0.5) * 0.22,
+      vy: (Math.random() - 0.5) * 0.22,
+      r: idx % 7 === 0 ? 1.75 : 1.15,
+      colorIndex: (idx % 6 === 0 ? 1 : idx % 10 === 0 ? 2 : 0) as 0 | 1 | 2,
     }));
 
     const resize = () => {
@@ -57,12 +57,11 @@ const ParticleField: React.FC = () => {
     };
     resize();
 
-    const styles = getComputedStyle(document.documentElement);
-    const cobalt = styles.getPropertyValue('--accent-primary').trim() || '#2E8BFF';
-    const bioJade = styles.getPropertyValue('--signal-emerald').trim() || '#10E89A';
-    const tactical = styles.getPropertyValue('--signal-tactical').trim() || '#FF6B2C';
-    const iceBlue = '#8CC5FF';
-    const palette = [iceBlue, cobalt, bioJade] as const;
+    const cryoCyan = '#2CE8FF';
+    const cyberJade = '#0EE89A';
+    const iceNode = '#EFFBFF';
+    const vermilion = '#FF4D1F';
+    const palette = [iceNode, cryoCyan, cyberJade] as const;
 
     const onPointerMove = (event: PointerEvent) => {
       const rect = canvas.getBoundingClientRect();
@@ -87,11 +86,10 @@ const ParticleField: React.FC = () => {
       last = t;
       ctx.clearRect(0, 0, width, height);
 
-      const linkDist = 66;
+      const linkDist = 68;
       const linkDistSq = linkDist * linkDist;
-      const snapDistSq = 105 * 105;
+      const snapDistSq = 110 * 110;
 
-      // Update positions & snap slightly toward pointer
       for (let i = 0; i < nodes.length; i += 1) {
         const n = nodes[i];
         n.x += n.vx;
@@ -110,7 +108,7 @@ const ParticleField: React.FC = () => {
         }
       }
 
-      // Draw crisp orthogonal / angular data filaments between nearby nodes
+      // Faint angular 90-degree data filaments connecting nearby nodes & cursor
       ctx.lineWidth = 0.75;
       for (let i = 0; i < nodes.length; i += 1) {
         const a = nodes[i];
@@ -120,12 +118,16 @@ const ParticleField: React.FC = () => {
           const dy = b.y - a.y;
           const d2 = dx * dx + dy * dy;
           if (d2 < linkDistSq) {
-            const alpha = (1 - Math.sqrt(d2) / linkDist) * 0.24;
-            ctx.strokeStyle = a.colorIndex === 1 || b.colorIndex === 1 ? cobalt : a.colorIndex === 2 ? bioJade : iceBlue;
+            const alpha = (1 - Math.sqrt(d2) / linkDist) * 0.28;
+            ctx.strokeStyle =
+              a.colorIndex === 1 || b.colorIndex === 1
+                ? cryoCyan
+                : a.colorIndex === 2
+                  ? cyberJade
+                  : iceNode;
             ctx.globalAlpha = alpha;
             ctx.beginPath();
             ctx.moveTo(a.x, a.y);
-            // Crisp 90-degree circuit bend
             ctx.lineTo(b.x, a.y);
             ctx.lineTo(b.x, b.y);
             ctx.stroke();
@@ -136,8 +138,8 @@ const ParticleField: React.FC = () => {
           const dy = pointer.y - a.y;
           const d2 = dx * dx + dy * dy;
           if (d2 < snapDistSq) {
-            ctx.strokeStyle = cobalt;
-            ctx.globalAlpha = (1 - Math.sqrt(d2) / 105) * 0.42;
+            ctx.strokeStyle = cryoCyan;
+            ctx.globalAlpha = (1 - Math.sqrt(d2) / 110) * 0.46;
             ctx.beginPath();
             ctx.moveTo(a.x, a.y);
             ctx.lineTo(pointer.x, pointer.y);
@@ -146,11 +148,12 @@ const ParticleField: React.FC = () => {
         }
       }
 
-      // Draw crisp square micro-nodes (ice-blue, cobalt, cyber-jade & rare 5% tactical orange)
+      // Crisp square optical micro-nodes (#EFFBFF ice, #2CE8FF cryo-cyan, #0EE89A cyber-jade, rare #FF4D1F vermilion sparks)
       for (let i = 0; i < nodes.length; i += 1) {
         const n = nodes[i];
-        ctx.fillStyle = i % 19 === 0 ? tactical : palette[n.colorIndex];
-        ctx.globalAlpha = n.colorIndex === 0 ? 0.48 : 0.85;
+        const isSpark = i % 19 === 0;
+        ctx.fillStyle = isSpark ? vermilion : palette[n.colorIndex];
+        ctx.globalAlpha = isSpark ? 0.92 : n.colorIndex === 0 ? 0.56 : 0.88;
         const s = n.r * 2;
         ctx.fillRect(n.x - n.r, n.y - n.r, s, s);
       }
