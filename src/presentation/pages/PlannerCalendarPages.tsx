@@ -398,7 +398,7 @@ export const DailyPlannerPage: React.FC = () => {
   }
 
   return (
-    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
+    <div className="flex flex-col gap-2 lg:h-full lg:min-h-0">
       <PageHeader
         title="Daily Planner"
         subtitle={formatDisplayDate(selectedDate)}
@@ -442,7 +442,7 @@ export const DailyPlannerPage: React.FC = () => {
       />
 
       {/* Hero Summary & Dual-Balance XP Strip */}
-      <ChamferPanel variant="hero" chamfer="md" className="shrink-0 px-3 py-2 space-y-1.5" data-testid="planner-summary-panel">
+      <ChamferPanel variant="hero" chamfer="md" className="shrink-0 px-3 py-1.5 space-y-1" data-testid="planner-summary-panel">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-4 flex-wrap">
             <div className="flex items-center gap-2.5">
@@ -532,7 +532,7 @@ export const DailyPlannerPage: React.FC = () => {
       </ChamferPanel>
 
       {/* Morning / Afternoon / Evening Armored Tactical Bays */}
-      <div className="grid grid-cols-1 gap-3 items-stretch lg:min-h-0 lg:flex-1 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2.5 items-stretch lg:min-h-0 lg:flex-1 lg:grid-cols-3">
         {BLOCKS.map((blk) => {
           const items = dayTasks.filter((t) => t.block === blk.id);
           const blockMins = items.reduce((sum, t) => sum + t.estimatedMinutes, 0);
@@ -545,19 +545,19 @@ export const DailyPlannerPage: React.FC = () => {
               trackPointer
               onDragOver={(e) => e.preventDefault()}
               onDrop={() => handleDropOnBlock(blk.id)}
-              className="p-3.5 flex flex-col lg:min-h-0 overflow-hidden"
+              className="p-2.5 flex flex-col lg:min-h-0 overflow-hidden"
             >
               <span
                 aria-hidden="true"
-                className="mecha-vent-hatch pointer-events-none absolute top-[2px] right-[18px] h-[9px] w-20 z-10"
+                className="mecha-vent-hatch pointer-events-none absolute top-[2px] right-[18px] h-[8px] w-16 z-10"
               />
-              <div className="hud-panel-header pt-0.5">
+              <div className="hud-panel-header !mb-1 !pb-1">
                 <div className="flex min-w-0 items-center gap-2">
                   <span className="hud-panel-code" data-signal="titanium">
                     {blk.code}
                   </span>
                   <div className="flex items-baseline gap-2 min-w-0">
-                    <h2 className="font-display text-[13px] font-bold uppercase tracking-[0.06em] text-[var(--ink-primary)] truncate">
+                    <h2 className="font-display text-[12.5px] font-bold uppercase tracking-[0.06em] text-[var(--ink-primary)] truncate">
                       {blk.label}
                     </h2>
                     <span className="font-mono text-[10px] tabular-nums text-[var(--ink-secondary)] shrink-0">
@@ -569,29 +569,34 @@ export const DailyPlannerPage: React.FC = () => {
                   type="button"
                   onClick={() => openNewTask(blk.id)}
                   aria-label={`Add task to ${blk.label}`}
-                  className="mecha-keycap h-[26px] w-[26px] flex items-center justify-center cursor-pointer shrink-0"
+                  className="mecha-keycap h-[24px] w-[24px] flex items-center justify-center cursor-pointer shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" />
                 </button>
               </div>
 
-              <div className="mecha-recess-bay p-2.5 flex-1 overflow-y-auto overscroll-contain flex flex-col lg:min-h-0">
+              <div className="mecha-recess-bay p-2 flex-1 overflow-y-auto overscroll-contain flex flex-col lg:min-h-0">
                 {items.length === 0 ? (
-                  <div className="mecha-empty-bay flex-1 flex flex-col items-center justify-center gap-2 py-4 px-3 text-center">
+                  <div className="mecha-empty-bay flex-1 flex flex-col items-center justify-center gap-1.5 py-2 px-2 text-center">
                     <span
                       aria-hidden="true"
-                      className="inline-flex h-8 w-8 items-center justify-center chamfer-xs border border-[var(--border-strong)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
+                      className="inline-flex h-6 w-6 items-center justify-center chamfer-xs border border-[var(--border-strong)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
                     >
-                      <Crosshair className="w-4 h-4" />
+                      <Crosshair className="w-3.5 h-3.5" />
                     </span>
-                    <div className="space-y-0.5">
-                      <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+                    <div className="space-y-0">
+                      <p className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
                         {blk.code} // STANDBY
                       </p>
-                      <p className="text-[11.5px] text-[var(--ink-muted)]">No tasks queued</p>
+                      <p className="text-[11px] text-[var(--ink-muted)] leading-tight">No tasks queued</p>
                     </div>
-                    <Button size="sm" variant="secondary" onClick={() => openNewTask(blk.id)}>
-                      <Plus className="w-3.5 h-3.5" />
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="sm:!min-h-[26px] !py-0.5 !px-2.5 !text-[11px]"
+                      onClick={() => openNewTask(blk.id)}
+                    >
+                      <Plus className="w-3 h-3" />
                       Deploy Task
                     </Button>
                   </div>
@@ -668,9 +673,9 @@ export const DailyPlannerPage: React.FC = () => {
           (h) => !h.archived && isHabitScheduledOnDate(h, selectedDate),
         );
         return (
-          <div className="shrink-0 grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
-            <ChamferPanel chamfer="md" accentTop trackPointer className="lg:col-span-7 p-3.5 flex flex-col justify-between gap-2 min-w-0 overflow-hidden">
-              <div className="hud-panel-header !mb-1.5 !pb-1.5">
+          <div className="shrink-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch">
+            <ChamferPanel chamfer="md" accentTop trackPointer className="lg:col-span-7 p-2.5 flex flex-col justify-between gap-1.5 min-w-0 overflow-hidden">
+              <div className="hud-panel-header !mb-1 !pb-1">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="hud-panel-code" data-signal="titanium">LOG-04</span>
                   <h2 className="font-display text-[13px] font-bold uppercase tracking-[0.06em] text-[var(--ink-primary)] truncate">
