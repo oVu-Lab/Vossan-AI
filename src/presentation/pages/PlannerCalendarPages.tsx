@@ -398,7 +398,7 @@ export const DailyPlannerPage: React.FC = () => {
   }
 
   return (
-    <div className="flex flex-col gap-2 lg:h-full lg:min-h-0">
+    <div className="flex flex-col gap-3">
       <PageHeader
         title="Daily Planner"
         subtitle={formatDisplayDate(selectedDate)}
@@ -575,7 +575,7 @@ export const DailyPlannerPage: React.FC = () => {
                 </button>
               </div>
 
-              <div className="mecha-recess-bay p-2 flex-1 overflow-y-auto overscroll-contain flex flex-col lg:min-h-0">
+              <div className="mecha-recess-bay p-2.5 flex-1 flex flex-col">
                 {items.length === 0 ? (
                   <div className="mecha-empty-bay flex-1 flex flex-col items-center justify-center gap-1.5 py-2 px-2 text-center">
                     <span
@@ -734,7 +734,7 @@ export const DailyPlannerPage: React.FC = () => {
               </form>
 
               {dayReflections.length > 0 && (
-                <div className="hud-row-list pt-2 border-t border-[var(--border-subtle)] max-h-[68px] overflow-y-auto overscroll-contain">
+                <div className="hud-row-list pt-2 border-t border-[var(--border-subtle)]">
                   {dayReflections.slice(0, 4).map((reflection) => (
                     <div key={reflection.id} className="py-1.5 first:pt-0 last:pb-0 space-y-0.5">
                       <div className="flex items-center justify-between gap-2">
@@ -758,7 +758,7 @@ export const DailyPlannerPage: React.FC = () => {
                   <SectionHeader
                     title={`Overdue (${overdueTasks.length})`}
                   />
-                  <div className="hud-row-list max-h-[96px] overflow-y-auto overscroll-contain">
+                  <div className="hud-row-list">
                     {overdueTasks.slice(0, 6).map((task) => (
                       <div
                         key={task.id}
@@ -813,7 +813,7 @@ export const DailyPlannerPage: React.FC = () => {
                     <p className="text-[11.5px] text-[var(--ink-muted)]">No habits scheduled for this day.</p>
                   </div>
                 ) : (
-                  <div className="space-y-1 max-h-[96px] overflow-y-auto overscroll-contain">
+                  <div className="space-y-1">
                     {scheduledHabits.slice(0, 6).map((habit) => {
                       const done = data.habitLogs.some(
                         (l) => l.habitId === habit.id && l.date === selectedDate && l.completed,
@@ -1179,7 +1179,7 @@ export const CalendarPage: React.FC = () => {
   });
 
   return (
-    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
+    <div className="flex flex-col gap-3">
       <PageHeader
         title={
           view === 'day'
@@ -1328,7 +1328,7 @@ export const CalendarPage: React.FC = () => {
                       No items scheduled.
                     </p>
                   ) : (
-                    <div className="hud-row-list max-h-[160px] overflow-y-auto overscroll-contain">
+                    <div className="hud-row-list">
                       {snapshot.events.slice(0, 4).map((ev) => (
                         <div
                           key={ev.id}
