@@ -480,6 +480,41 @@ export const XpLevelRing: React.FC<{
 /* -------------------------------------------------------------------------- */
 /* Tactical Telemetry Metric Tile                                             */
 /* -------------------------------------------------------------------------- */
+export function resolveTelemetrySegments(
+  value: string | number,
+  progress?: number,
+): { hasActiveSignal: boolean; filledSegments: number } {
+  if (typeof progress === 'number' && Number.isFinite(progress)) {
+    const clampedProgress = Math.max(0, Math.min(100, Math.round(progress)));
+    return {
+      hasActiveSignal: clampedProgress > 0,
+      filledSegments: calculateFilledSegments(clampedProgress, 8),
+    };
+  }
+  if (typeof value === 'string') {
+    const fractionMatch = value.trim().match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/);
+    if (fractionMatch) {
+      const num = Number.parseFloat(fractionMatch[1]);
+      const den = Number.parseFloat(fractionMatch[2]);
+      if (!Number.isFinite(num) || !Number.isFinite(den) || num <= 0 || den <= 0) {
+        return { hasActiveSignal: false, filledSegments: 0 };
+      }
+      const ratio = Math.max(0, Math.min(1, num / den));
+      return {
+        hasActiveSignal: true,
+        filledSegments: Math.max(1, Math.min(8, Math.round(ratio * 8))),
+      };
+    }
+  }
+  const numericValue =
+    typeof value === 'number' ? value : Number.parseFloat(String(value).replace(/[^0-9.-]/g, ''));
+  const hasActiveSignal = Number.isFinite(numericValue) && numericValue > 0;
+  return {
+    hasActiveSignal,
+    filledSegments: hasActiveSignal ? 4 : 0,
+  };
+}
+
 export const TelemetryMetric: React.FC<{
   label: string;
   value: string | number;
@@ -488,16 +523,7 @@ export const TelemetryMetric: React.FC<{
   icon?: React.ReactNode;
   progress?: number;
 }> = ({ label, value, detail, accentColor = 'var(--accent-primary)', icon, progress }) => {
-  const clampedProgress =
-    typeof progress === 'number' ? Math.max(0, Math.min(100, Math.round(progress))) : undefined;
-  const numericValue = typeof value === 'number' ? value : Number.parseFloat(String(value).replace(/[^0-9.-]/g, ''));
-  const hasActiveSignal = clampedProgress !== undefined ? clampedProgress > 0 : Number.isFinite(numericValue) && numericValue > 0;
-  const filledSegments =
-    clampedProgress !== undefined
-      ? calculateFilledSegments(clampedProgress, 8)
-      : hasActiveSignal
-        ? 4
-        : 0;
+  const { hasActiveSignal, filledSegments } = resolveTelemetrySegments(value, progress);
 
   return (
     <div className="relative mecha-frame mecha-cut-sm px-3 py-2 min-h-[54px] flex flex-col justify-between gap-1 min-w-0 overflow-hidden">
@@ -677,9 +703,9 @@ export const HexReactorDial: React.FC<{
         <svg viewBox="-10 -10 260 260" className="h-full w-full" role="img" aria-label={label}>
           <defs>
             <linearGradient id="vossan-radar-sweep" x1="120" y1="120" x2="196" y2="52" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#8CC5FF" stopOpacity="0.48" />
-              <stop offset="48%" stopColor="#2E8BFF" stopOpacity="0.22" />
-              <stop offset="100%" stopColor="#2E8BFF" stopOpacity="0" />
+              <stop offset="0%" stopColor="#2CE8FF" stopOpacity="0.48" />
+              <stop offset="48%" stopColor="#2575FF" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="#08163A" stopOpacity="0" />
             </linearGradient>
             <radialGradient id="vossan-hex-core" cx="50%" cy="42%" r="62%">
               <stop offset="0%" stopColor="var(--surface-hover)" stopOpacity="1" />
@@ -796,11 +822,11 @@ export const HexReactorDial: React.FC<{
                 y1="120"
                 x2="120"
                 y2="25"
-                stroke="#8CC5FF"
+                stroke="#2CE8FF"
                 strokeWidth="1.75"
                 strokeOpacity="0.92"
               />
-              <circle cx="120" cy="27" r="2.4" fill="#F0F6FF" opacity="0.96" />
+              <circle cx="120" cy="27" r="2.4" fill="#EFFBFF" opacity="0.98" />
             </g>
           )}
 
@@ -1032,7 +1058,7 @@ export const AmbientCommandBackdrop: React.FC<{
         className="absolute inset-0 opacity-24 dark:opacity-100"
         style={{
           background:
-            'radial-gradient(ellipse 68% 42% at 50% 0%, rgba(29, 107, 255, 0.16) 0%, rgba(16, 232, 154, 0.032) 48%, transparent 74%), radial-gradient(ellipse 46% 24% at 50% 100%, rgba(29, 107, 255, 0.12) 0%, transparent 72%)',
+            'radial-gradient(ellipse 64% 38% at 50% 0%, rgba(26, 107, 255, 0.14) 0%, rgba(44, 232, 255, 0.04) 44%, transparent 72%), radial-gradient(ellipse 44% 22% at 50% 100%, rgba(14, 232, 154, 0.06) 0%, transparent 70%)',
         }}
       />
 
@@ -1106,10 +1132,10 @@ export const AmbientCommandBackdrop: React.FC<{
           <circle cx="1356" cy="246" r="2.2" />
         </g>
         {/* Glowing electric ice-blue, cyber-jade & rare tactical orange active junction vias */}
-        <circle cx="214" cy="152" r="3" fill="#60A5FA" className={reducedMotion ? undefined : 'mecha-via-pulse'} />
+        <circle cx="214" cy="152" r="3" fill="#2CE8FF" className={reducedMotion ? undefined : 'mecha-via-pulse'} />
         <circle cx="1216" cy="748" r="3" fill="#10E89A" className={reducedMotion ? undefined : 'mecha-via-pulse'} />
-        <circle cx="1250" cy="152" r="3" fill="#60A5FA" className={reducedMotion ? undefined : 'mecha-via-pulse'} />
-        <circle cx="1348" cy="656" r="2.8" fill="#FF6B2C" className={reducedMotion ? undefined : 'mecha-via-pulse'} />
+        <circle cx="1250" cy="152" r="3" fill="#2CE8FF" className={reducedMotion ? undefined : 'mecha-via-pulse'} />
+        <circle cx="1348" cy="656" r="2.8" fill="#FF4D1F" className={reducedMotion ? undefined : 'mecha-via-pulse'} />
       </svg>
 
       {/* Layer 3B: Pixel-exact 45°-elbow corner PCB bus clusters with offset-path luminous data packets */}
@@ -1121,16 +1147,16 @@ export const AmbientCommandBackdrop: React.FC<{
             stroke="rgba(96, 165, 250, 0.42)"
             strokeWidth="1.25"
           />
-          <circle cx="144" cy="68" r="3" fill="#60A5FA" />
-          <circle cx="380" cy="108" r="3" fill="#60A5FA" />
+          <circle cx="144" cy="68" r="3" fill="#2CE8FF" />
+          <circle cx="380" cy="108" r="3" fill="#2CE8FF" />
         </svg>
         {!reducedMotion && (
           <span
             className="mecha-pcb-rail-packet h-[2.5px] w-[38px]"
             style={{
               offsetPath: "path('M 12 68 H 144 L 184 108 H 380 L 420 68')",
-              background: 'linear-gradient(90deg, transparent 0%, #60A5FA 62%, #F0F6FF 100%)',
-              boxShadow: '0 0 10px rgba(96, 165, 250, 0.92)',
+              background: 'linear-gradient(90deg, transparent 0%, #2CE8FF 62%, #EFFBFF 100%)',
+              boxShadow: '0 0 10px rgba(44, 232, 255, 0.94)',
               animationDuration: '5.6s',
               animationDelay: '-2.1s',
             }}
@@ -1154,7 +1180,7 @@ export const AmbientCommandBackdrop: React.FC<{
             className="mecha-pcb-rail-packet h-[2.5px] w-[34px]"
             style={{
               offsetPath: "path('M 448 168 H 316 L 276 128 H 84 L 44 168')",
-              background: 'linear-gradient(90deg, transparent 0%, #10E89A 62%, #F0F6FF 100%)',
+              background: 'linear-gradient(90deg, transparent 0%, #10E89A 62%, #EFFBFF 100%)',
               boxShadow: '0 0 10px rgba(16, 232, 154, 0.86)',
               animationDuration: '6.4s',
               animationDelay: '-3.0s',
@@ -1163,13 +1189,13 @@ export const AmbientCommandBackdrop: React.FC<{
         )}
       </div>
 
-      {/* Layer 3C: Luminous Electric Ice-Blue (#60A5FA), Cyber-Jade (#10E89A) & rare Tactical Orange gliding bus packets */}
+      {/* Layer 3C: Luminous Electric Ice-Blue (#2CE8FF), Cyber-Jade (#10E89A) & rare Tactical Orange gliding bus packets */}
       {!reducedMotion && (
         <div className="absolute inset-0 overflow-hidden opacity-60 dark:opacity-95" aria-hidden="true">
           <span
             className="mecha-pcb-packet-x absolute left-0 top-[12%] h-[2px] w-[96px]"
             style={{
-              background: 'linear-gradient(90deg, transparent 0%, rgba(96, 165, 250, 0.94) 64%, #F0F6FF 96%, transparent 100%)',
+              background: 'linear-gradient(90deg, transparent 0%, rgba(44, 232, 255, 0.96) 64%, #EFFBFF 96%, transparent 100%)',
               boxShadow: '0 0 10px rgba(46, 139, 255, 0.78)',
               animationDelay: '-2.2s',
             }}
@@ -1177,7 +1203,7 @@ export const AmbientCommandBackdrop: React.FC<{
           <span
             className="mecha-pcb-packet-x-rev absolute left-0 top-[88%] h-[2px] w-[84px]"
             style={{
-              background: 'linear-gradient(270deg, transparent 0%, rgba(16, 232, 154, 0.88) 62%, #F0F6FF 95%, transparent 100%)',
+              background: 'linear-gradient(270deg, transparent 0%, rgba(16, 232, 154, 0.88) 62%, #EFFBFF 95%, transparent 100%)',
               boxShadow: '0 0 9px rgba(16, 232, 154, 0.65)',
               animationDelay: '-4.1s',
             }}
@@ -1185,8 +1211,8 @@ export const AmbientCommandBackdrop: React.FC<{
           <span
             className="mecha-pcb-packet-x absolute left-0 top-[50%] h-[1.5px] w-[68px]"
             style={{
-              background: 'linear-gradient(90deg, transparent 0%, rgba(255, 107, 44, 0.82) 68%, #F0F6FF 96%, transparent 100%)',
-              boxShadow: '0 0 8px rgba(255, 107, 44, 0.62)',
+              background: 'linear-gradient(90deg, transparent 0%, rgba(255, 77, 31, 0.88) 68%, #EFFBFF 96%, transparent 100%)',
+              boxShadow: '0 0 8px rgba(255, 182, 46, 0.65)',
               animationDuration: '10.6s',
               animationDelay: '-5.8s',
             }}
@@ -1194,7 +1220,7 @@ export const AmbientCommandBackdrop: React.FC<{
           <span
             className="mecha-pcb-packet-y absolute top-0 left-[3.61%] h-[82px] w-[2px]"
             style={{
-              background: 'linear-gradient(180deg, transparent 0%, rgba(96, 165, 250, 0.92) 65%, #F0F6FF 95%, transparent 100%)',
+              background: 'linear-gradient(180deg, transparent 0%, rgba(44, 232, 255, 0.94) 65%, #EFFBFF 95%, transparent 100%)',
               boxShadow: '0 0 10px rgba(46, 139, 255, 0.72)',
               animationDelay: '-2.9s',
             }}
@@ -1202,7 +1228,7 @@ export const AmbientCommandBackdrop: React.FC<{
           <span
             className="mecha-pcb-packet-y-rev absolute top-0 left-[96.39%] h-[78px] w-[2px]"
             style={{
-              background: 'linear-gradient(0deg, transparent 0%, rgba(16, 232, 154, 0.86) 65%, #F0F6FF 95%, transparent 100%)',
+              background: 'linear-gradient(0deg, transparent 0%, rgba(16, 232, 154, 0.86) 65%, #EFFBFF 95%, transparent 100%)',
               boxShadow: '0 0 9px rgba(16, 232, 154, 0.62)',
               animationDelay: '-5.0s',
             }}
@@ -1240,7 +1266,7 @@ export const AmbientCommandBackdrop: React.FC<{
         className="absolute inset-0 opacity-0 dark:opacity-100"
         style={{
           background:
-            'radial-gradient(ellipse 92% 90% at 50% 48%, transparent 62%, rgba(3, 4, 6, 0.62) 100%)',
+            'radial-gradient(ellipse 92% 90% at 50% 48%, transparent 58%, rgba(2, 3, 5, 0.78) 100%)',
         }}
       />
     </div>
