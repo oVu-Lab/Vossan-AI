@@ -226,7 +226,7 @@ export const NutritionJournalPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
+    <div className="flex flex-col gap-3">
       <PageHeader
         title="Nutrition Journal"
         actions={
@@ -268,8 +268,8 @@ export const NutritionJournalPage: React.FC = () => {
         />
       </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch lg:min-h-0 lg:flex-1">
-        <ChamferPanel chamfer="md" variant="hero" accentTop className="lg:col-span-8 p-3 flex flex-col gap-2 min-w-0 lg:min-h-0 lg:h-full overflow-hidden">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        <ChamferPanel chamfer="md" variant="hero" accentTop className="lg:col-span-8 p-3.5 flex flex-col gap-2.5 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <SectionHeader title="Meal History" subtitle={`${filteredMeals.length} shown · ${meals.length} total`} />
             <div className="flex flex-wrap gap-1">
@@ -291,7 +291,7 @@ export const NutritionJournalPage: React.FC = () => {
           </div>
 
           {filteredMeals.length === 0 ? (
-            <div className="mecha-recess-bay p-2 flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-2">
+            <div className="mecha-recess-bay p-2.5 space-y-2">
               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
                 {meals.length === 0 ? 'ML-00 // QUICK-LOG STARTERS' : `NO ${categoryFilter.toUpperCase()} ENTRIES // QUICK-LOG STARTERS`}
               </p>
@@ -323,7 +323,7 @@ export const NutritionJournalPage: React.FC = () => {
               <ul
                 className={`grid ${
                   filteredMeals.length === 1 ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'
-                } gap-2.5 max-h-[320px] overflow-y-auto overscroll-contain pr-0.5`}
+                } gap-2.5`}
               >
                 {filteredMeals.map((m) => {
                   const isSingle = filteredMeals.length === 1;

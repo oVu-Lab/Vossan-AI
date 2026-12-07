@@ -333,7 +333,7 @@ export const GoalsPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
+    <div className="flex flex-col gap-3">
       <PageHeader
         title="Goals & Milestones"
         actions={
@@ -396,8 +396,8 @@ export const GoalsPage: React.FC = () => {
       </section>
 
       {/* Main 12-Column Deck: Goals Grid / Starters (8 cols) + Milestone Portfolio (4 cols) */}
-      <div className="grid grid-cols-1 gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-12">
-        <div className="lg:col-span-8 min-w-0 flex flex-col lg:min-h-0 lg:h-full">
+      <div className="grid grid-cols-1 gap-3 items-start lg:grid-cols-12">
+        <div className="lg:col-span-8 min-w-0 flex flex-col gap-3">
           {visibleGoals.length === 0 ? (
             statusTab === 'completed' ? (
               <ChamferPanel chamfer="md" variant="quiet" className="p-2 h-full flex items-center justify-center">
@@ -409,10 +409,10 @@ export const GoalsPage: React.FC = () => {
                 />
               </ChamferPanel>
             ) : (
-              <ChamferPanel chamfer="md" variant="hero" accentTop className="p-3 flex flex-col gap-2 min-w-0 lg:h-full lg:min-h-0 overflow-hidden">
+              <ChamferPanel chamfer="md" variant="hero" accentTop accentColor="var(--signal-indigo)" className="p-3.5 flex flex-col gap-2.5 min-w-0">
                 <div className="hud-panel-header !mb-0 !pb-1.5 shrink-0">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="hud-panel-code" data-signal="cobalt">BP-00</span>
+                    <span className="hud-panel-code" data-signal="accent">BP-00</span>
                     <h2 className="font-display text-[13px] font-bold uppercase tracking-[0.06em] text-[var(--ink-primary)] leading-tight truncate">
                       Starter Goals
                     </h2>
@@ -421,12 +421,12 @@ export const GoalsPage: React.FC = () => {
                     4 MISSION BLUEPRINTS
                   </span>
                 </div>
-                <div className="mecha-recess-bay p-2 flex-1 min-h-0 overflow-y-auto overscroll-contain">
+                <div className="mecha-recess-bay p-2.5">
                   <div className="grid min-w-0 sm:grid-cols-2 gap-2">
                     {GOAL_STARTERS.map((starter) => (
                       <div
                         key={starter.title}
-                        className="group relative min-w-0 p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] hover:border-[var(--accent-primary)] transition-colors flex flex-col justify-between gap-2"
+                        className="group relative min-w-0 p-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] hover:border-[var(--accent-hover)] transition-colors flex flex-col justify-between gap-2.5 shadow-[inset_0_1px_0_rgba(103,217,255,0.16)]"
                       >
                         <span
                           aria-hidden="true"
@@ -470,11 +470,11 @@ export const GoalsPage: React.FC = () => {
               </ChamferPanel>
             )
           ) : (
-            <div className="flex flex-col gap-3 lg:min-h-0 lg:flex-1">
+            <div className="flex flex-col gap-3">
               <div
                 className={`grid ${
                   visibleGoals.length === 1 ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'
-                } items-start gap-3 max-h-[60vh] overflow-y-auto overscroll-contain pr-0.5 lg:max-h-none lg:min-h-0 lg:flex-1`}
+                } items-start gap-3`}
               >
                 {visibleGoals.map((goal) => {
                   const prog = calculateGoalProgress(goal, data.milestones, data.tasks, today);
@@ -618,7 +618,7 @@ export const GoalsPage: React.FC = () => {
         </div>
 
         {/* Right 4-Col Panel: Milestone Portfolio & Horizon Mix */}
-        <ChamferPanel as="aside" chamfer="md" variant="quiet" className="lg:col-span-4 p-3 flex flex-col justify-between gap-2 min-w-0 lg:h-full lg:min-h-0 overflow-hidden">
+        <ChamferPanel as="aside" chamfer="md" variant="quiet" className="lg:col-span-4 p-3.5 flex flex-col justify-between gap-2.5 min-w-0">
           <div className="flex flex-col flex-1 min-h-0 gap-2">
             <SectionHeader
               title="Milestone Portfolio"
@@ -641,7 +641,7 @@ export const GoalsPage: React.FC = () => {
                 </p>
               </div>
             ) : (
-              <div className="mecha-recess-bay p-2 flex-1 min-h-0 overflow-y-auto overscroll-contain">
+              <div className="mecha-recess-bay p-2.5">
                 <div className="hud-row-list">
                   {activeGoalProgress.slice(0, 8).map(({ goal, prog }) => (
                     <div key={goal.id} className="space-y-1 py-2 first:pt-0 last:pb-0">
@@ -1049,7 +1049,7 @@ export const GoalDetailPage: React.FC = () => {
               No milestones yet. Add one above or use AI Breakdown.
             </p>
           ) : (
-            <ul className="space-y-1.5 max-h-[340px] overflow-y-auto overscroll-contain pr-0.5">
+            <ul className="space-y-1.5">
               {milestones.map((m) => (
                 <li key={m.id} className="px-2.5 py-1.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)] flex items-center justify-between gap-2">
                   <button
@@ -1105,7 +1105,7 @@ export const GoalDetailPage: React.FC = () => {
                     No tasks linked yet. Link tasks from the Daily Planner or generate them via AI Breakdown.
                   </p>
                 ) : (
-                  <ul className="space-y-1.5 max-h-[200px] overflow-y-auto overscroll-contain">
+                  <ul className="space-y-1.5">
                     {linkedTasks.slice(0, 10).map((task) => (
                       <li
                         key={task.id}
@@ -1149,7 +1149,7 @@ export const GoalDetailPage: React.FC = () => {
               </div>
             </form>
             {goal.reflections.length > 0 && (
-              <div className="space-y-1.5 pt-2 border-t border-[var(--border-subtle)] max-h-[180px] overflow-y-auto overscroll-contain">
+              <div className="space-y-1.5 pt-2 border-t border-[var(--border-subtle)]">
                 {goal.reflections.map((reflection) => (
                   <div
                     key={reflection.id}

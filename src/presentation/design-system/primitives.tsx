@@ -55,10 +55,10 @@ export const Button: React.FC<ButtonProps> = ({
     >
       {variant === 'primary' && (
         <>
-          {/* Left tactical armed trigger notch + 5% tactical signal orange armed micro-pip */}
+          {/* Left tactical armed trigger notch + tactical vermilion armed micro-pip */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute left-[3px] top-[5px] bottom-[5px] w-[2.5px] bg-[#F5F9FF] opacity-65 transition-opacity duration-150 group-hover:opacity-95"
+            className="pointer-events-none absolute left-[3px] top-[5px] bottom-[5px] w-[2.5px] bg-[#EFFBFF] opacity-72 transition-opacity duration-150 group-hover:opacity-100"
           />
           <span
             aria-hidden="true"
@@ -70,33 +70,33 @@ export const Button: React.FC<ButtonProps> = ({
             className="pointer-events-none absolute right-[10px] top-[5px] bottom-[5px] w-[10px] opacity-38"
             style={{
               backgroundImage:
-                'repeating-linear-gradient(-45deg, #F5F9FF 0 1.5px, transparent 1.5px 4px)',
+                'repeating-linear-gradient(-45deg, #EFFBFF 0 1.5px, transparent 1.5px 4px)',
             }}
           />
-          <CornerBrackets color="#F5F9FF" size={6} snapOnHover inset={3} />
+          <CornerBrackets color="#EFFBFF" size={6} snapOnHover inset={3} />
         </>
       )}
       {variant === 'secondary' && (
         <>
-          {/* Machined left indicator blade: crisp ice-blue -> blazing aerospace cobalt on hover */}
+          {/* Machined left optical blade: electric cobalt -> luminous cryo-cyan on hover */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute left-[2px] top-[4px] bottom-[4px] w-[3.5px] bg-[var(--accent-strong)] opacity-78 transition-[background-color,box-shadow,opacity] duration-150 group-hover:bg-[var(--accent-primary)] group-hover:opacity-100 group-hover:shadow-[0_0_8px_var(--accent-primary)] group-focus-visible:bg-[var(--accent-primary)] group-focus-visible:opacity-100"
+            className="pointer-events-none absolute left-[2px] top-[4px] bottom-[4px] w-[3.5px] bg-[var(--accent-primary)] opacity-85 transition-[background-color,box-shadow,opacity] duration-150 group-hover:bg-[var(--accent-hover)] group-hover:opacity-100 group-hover:shadow-[0_0_9px_var(--accent-hover)] group-focus-visible:bg-[var(--accent-hover)] group-focus-visible:opacity-100"
           />
-          {/* Crisp top-edge ice-blue catchlight */}
+          {/* Crisp top-edge metallic specular hairline */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-[1px] left-[8px] right-[12px] h-[1px] opacity-60"
+            className="pointer-events-none absolute top-[1px] left-[8px] right-[12px] h-[1px] opacity-65"
             style={{
-              background: 'linear-gradient(90deg, rgba(140, 197, 255, 0.80) 0%, rgba(140, 197, 255, 0.14) 100%)',
+              background: 'linear-gradient(90deg, rgba(186, 230, 255, 0.72) 0%, rgba(44, 232, 255, 0.14) 100%)',
             }}
           />
           {/* Right micro-chevron hardware index */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute right-[5px] bottom-[3px] h-[4px] w-[4px] border-r border-b border-[var(--border-strong)] opacity-75 transition-colors duration-150 group-hover:border-[var(--signal-tactical)]"
+            className="pointer-events-none absolute right-[5px] bottom-[3px] h-[4px] w-[4px] border-r border-b border-[var(--border-strong)] opacity-75 transition-colors duration-150 group-hover:border-[var(--accent-hover)]"
           />
-          <CornerBrackets color="rgba(140, 197, 255, 0.82)" size={5} snapOnHover inset={2} />
+          <CornerBrackets color="var(--accent-hover)" size={5} snapOnHover inset={2} />
         </>
       )}
       {variant === 'ghost' && (

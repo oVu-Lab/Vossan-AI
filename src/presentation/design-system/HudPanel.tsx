@@ -63,7 +63,7 @@ const HudPanelComponent: React.FC<HudPanelProps> = ({
         allFour
         snapOnHover
         inset={5}
-        color={hero ? 'var(--accent-strong)' : 'rgba(140, 197, 255, 0.85)'}
+        color={hero ? 'var(--accent-hover)' : 'rgba(103, 217, 255, 0.78)'}
       />
 
       {/* Crisp metallic + anchor registration crosshairs & corner rivets */}

@@ -380,7 +380,7 @@ export const HabitsPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
+    <div className="flex flex-col gap-3">
       <PageHeader
         title="Habit Tracker"
         actions={
@@ -454,8 +454,8 @@ export const HabitsPage: React.FC = () => {
       </section>
 
       {/* Main 12-Column Deck: Habits Grid / Starter Blueprints (8 cols) + 30-Day Portfolio (4 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch lg:min-h-0 lg:flex-1">
-        <div className="lg:col-span-8 min-w-0 flex flex-col lg:min-h-0 lg:h-full">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        <div className="lg:col-span-8 min-w-0 flex flex-col gap-3">
           {filteredHabits.length === 0 ? (
             filterTab === 'archived' ? (
               <ChamferPanel chamfer="md" variant="quiet" className="p-2 h-full flex items-center justify-center">
@@ -466,10 +466,10 @@ export const HabitsPage: React.FC = () => {
                 />
               </ChamferPanel>
             ) : (
-              <ChamferPanel chamfer="md" variant="hero" accentTop className="p-3 flex flex-col gap-2 min-w-0 lg:h-full lg:min-h-0 overflow-hidden">
+              <ChamferPanel chamfer="md" variant="hero" accentTop accentColor="var(--signal-emerald)" className="p-3.5 flex flex-col gap-2.5 min-w-0">
                 <div className="hud-panel-header !mb-0 !pb-1.5 shrink-0">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="hud-panel-code" data-signal="cobalt">HB-00</span>
+                    <span className="hud-panel-code" data-signal="accent">HB-00</span>
                     <h2 className="font-display text-[13px] font-bold uppercase tracking-[0.06em] text-[var(--ink-primary)] leading-tight truncate">
                       Quick-Start Habits
                     </h2>
@@ -478,7 +478,7 @@ export const HabitsPage: React.FC = () => {
                     {HABIT_BLUEPRINTS.length} PROTOCOLS
                   </span>
                 </div>
-                <div className="mecha-recess-bay p-2 flex-1 min-h-0 overflow-y-auto overscroll-contain">
+                <div className="mecha-recess-bay p-2.5">
                   <div className="grid sm:grid-cols-2 gap-2">
                     {HABIT_BLUEPRINTS.map((bp, idx) => (
                       <div
@@ -522,11 +522,11 @@ export const HabitsPage: React.FC = () => {
               </ChamferPanel>
             )
           ) : (
-            <div className="flex flex-col gap-3 h-full">
+            <div className="flex flex-col gap-3">
               <div
                 className={`grid ${
                   filteredHabits.length === 1 ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'
-                } items-start gap-3 max-h-[385px] overflow-y-auto overscroll-contain pr-0.5 lg:max-h-none lg:min-h-0 lg:flex-1`}
+                } items-start gap-3`}
               >
                 {filteredHabits.map((habit) => {
                   const stats = calculateHabitStats(habit, data.habitLogs, today);
@@ -641,7 +641,7 @@ export const HabitsPage: React.FC = () => {
                                 key={cell.date}
                                 className={`chamfer-xs border px-1.5 py-1 text-center ${
                                   cell.completed
-                                    ? 'border-[var(--signal-emerald)]/50 bg-[var(--signal-emerald)]/12'
+                                    ? 'border-[var(--signal-emerald)]/70 bg-[var(--signal-emerald)]/14 shadow-[inset_0_1px_0_rgba(124,255,210,0.35)]'
                                     : isTodayCell
                                       ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-soft)]'
                                       : 'border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)]'
@@ -737,7 +737,7 @@ export const HabitsPage: React.FC = () => {
         </div>
 
         {/* Right 4-Col Panel: 30-Day Habit Portfolio */}
-        <ChamferPanel as="aside" chamfer="md" variant="quiet" className="lg:col-span-4 p-3 flex flex-col justify-between gap-2 min-w-0 lg:h-full lg:min-h-0 overflow-hidden">
+        <ChamferPanel as="aside" chamfer="md" variant="quiet" className="lg:col-span-4 p-3.5 flex flex-col justify-between gap-2.5 min-w-0">
           <div className="flex flex-col flex-1 min-h-0 gap-2">
             <SectionHeader
               title="30-Day Portfolio"
@@ -762,7 +762,7 @@ export const HabitsPage: React.FC = () => {
                 </p>
               </div>
             ) : (
-              <div className="space-y-2.5 max-h-[280px] overflow-y-auto overscroll-contain">
+              <div className="space-y-2.5">
                 {activeStatsList.slice(0, 8).map(({ habit, stats }) => (
                   <div key={habit.id} className="space-y-1">
                     <div className="flex items-baseline justify-between gap-2">
@@ -1249,7 +1249,7 @@ export const HabitDetailPage: React.FC = () => {
           {logs.length === 0 ? (
             <p className="text-xs text-[var(--ink-muted)]">No check-ins recorded yet.</p>
           ) : (
-            <ul className="divide-y divide-[var(--border-subtle)] max-h-[420px] overflow-y-auto overscroll-contain pr-1">
+            <ul className="divide-y divide-[var(--border-subtle)]">
               {logs.slice(0, 25).map((l) => (
                 <li key={l.id} className="py-1.5 flex items-center justify-between gap-2 text-xs">
                   <div className="min-w-0">
