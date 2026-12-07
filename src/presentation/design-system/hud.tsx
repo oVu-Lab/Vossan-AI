@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Flame } from 'lucide-react';
 import { calculateFilledSegments } from './motion';
 import { SciFiSideEnvironments } from './SciFiSideEnvironments';
+import { playInterfaceSound } from './sound';
 
 export interface TelemetryChipProps {
   icon?: React.ReactNode;
@@ -363,6 +365,41 @@ export const DualXpGauge: React.FC<{
   );
 };
 
+export const XpLevelRing: React.FC<{
+  displayedXp: number;
+  pendingXp: number;
+  pendingPercent: number;
+  levelInfo: { level: number; progressPercent: number };
+  size?: number;
+}> = ({ displayedXp, pendingXp, pendingPercent, levelInfo, size = 48 }) => {
+  const radius = 19;
+  const circumference = 2 * Math.PI * radius;
+  const committed = Math.max(0, Math.min(100, levelInfo.progressPercent));
+  const pending = Math.max(0, Math.min(100 - committed, pendingPercent));
+  return (
+    <span className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
+      <svg viewBox="0 0 48 48" className="h-full w-full -rotate-90" aria-hidden="true">
+        <circle cx="24" cy="24" r={radius} fill="none" stroke="var(--surface-subtle)" strokeWidth="3" />
+        <circle
+          cx="24" cy="24" r={radius} fill="none" stroke="var(--accent-primary)" strokeWidth="3"
+          strokeDasharray={`${circumference * committed / 100} ${circumference}`}
+        />
+        <circle
+          cx="24" cy="24" r={radius} fill="none" stroke="var(--highlight-primary)" strokeWidth="3"
+          strokeDasharray={`${circumference * pending / 100} ${circumference}`}
+          strokeDashoffset={-circumference * committed / 100}
+        />
+      </svg>
+      <span className="absolute flex flex-col items-center font-hud text-[9px] font-bold leading-none text-[var(--ink-primary)]">
+        LV {String(levelInfo.level).padStart(2, '0')}
+      </span>
+      <span className="sr-only">
+        Level {levelInfo.level}, {displayedXp} displayed XP, {pendingXp} pending XP.
+      </span>
+    </span>
+  );
+};
+
 /* -------------------------------------------------------------------------- */
 /* Tactical Telemetry Metric Tile                                             */
 /* -------------------------------------------------------------------------- */
@@ -429,156 +466,205 @@ export const HexReactorDial: React.FC<{
   taskPct: number;
   focusPct: number;
   overallPct: number;
+  goalsPct?: number;
   size?: 'sm' | 'md';
   showLegend?: boolean;
-}> = ({ habitPct, taskPct, focusPct, overallPct, size = 'md', showLegend = true }) => {
-  const clamp = (v: number) => Math.max(0, Math.min(100, v));
+  calibrationRequired?: boolean;
+  intensityLevel?: 'minimal' | 'standard' | 'max';
+  paused?: boolean;
+  ariaLabel?: string;
+}> = ({
+  habitPct,
+  taskPct,
+  focusPct,
+  overallPct,
+  goalsPct = 0,
+  size = 'md',
+  showLegend = true,
+  calibrationRequired = false,
+  intensityLevel = 'standard',
+  paused = false,
+  ariaLabel,
+}) => {
+  const clamped = (value: number) => Math.max(0, Math.min(100, value));
+  const dialRef = useRef<HTMLDivElement>(null);
+  const [inView, setInView] = useState(false);
+  const [arcsDrawn, setArcsDrawn] = useState(intensityLevel === 'minimal');
+  const [displayPct, setDisplayPct] = useState(intensityLevel === 'minimal' ? overallPct : 0);
+  const displayPctRef = useRef(intensityLevel === 'minimal' ? overallPct : 0);
+  const [shockwave, setShockwave] = useState(false);
+  const previousPct = useRef(overallPct);
+  const dialSize = size === 'sm' ? 'w-[96px] h-[96px] xl:w-[106px] xl:h-[106px]' : 'h-[140px] w-[140px]';
+  const tracks = [
+    { radius: 102, value: habitPct, color: 'var(--accent-primary)', width: 7 },
+    { radius: 86, value: taskPct, color: 'var(--highlight-primary)', width: 6 },
+    { radius: 70, value: focusPct, color: 'var(--signal-emerald)', width: 5 },
+  ];
 
-  const hexPoints = (r: number) => {
-    const pts: string[] = [];
-    for (let i = 0; i < 6; i += 1) {
-      const angle = (Math.PI / 3) * i - Math.PI / 2;
-      const x = 130 + r * Math.cos(angle);
-      const y = 130 + r * Math.sin(angle);
-      pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined' || !dialRef.current) {
+      setInView(true);
+      return;
     }
-    return pts.join(' ');
-  };
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { threshold: 0.1 });
+    observer.observe(dialRef.current);
+    return () => observer.disconnect();
+  }, []);
 
-  const hexPerimeter = (r: number) => 6 * r;
-  const outerR = 104;
-  const midR = 86;
-  const innerR = 68;
+  useEffect(() => {
+    if (intensityLevel === 'minimal') {
+      setArcsDrawn(true);
+      return;
+    }
+    if (!inView) return;
+    const timer = window.setTimeout(() => setArcsDrawn(true), 0);
+    return () => window.clearTimeout(timer);
+  }, [inView, intensityLevel]);
 
-  const outerPerim = hexPerimeter(outerR);
-  const midPerim = hexPerimeter(midR);
-  const innerPerim = hexPerimeter(innerR);
-  const dialDim =
-    size === 'sm'
-      ? 'w-[96px] h-[96px] xl:w-[106px] xl:h-[106px]'
-      : 'w-[120px] h-[120px] sm:w-[130px] sm:h-[130px]';
+  useEffect(() => {
+    if (intensityLevel === 'minimal') {
+      displayPctRef.current = overallPct;
+      setDisplayPct(overallPct);
+      previousPct.current = overallPct;
+      return;
+    }
+    if (!inView) return;
+    const from = displayPctRef.current;
+    const started = performance.now();
+    let frame = 0;
+    let shockwaveTimeout = 0;
+    const update = (now: number) => {
+      const progress = Math.min(1, (now - started) / 650);
+      const next = Math.round(from + (overallPct - from) * progress);
+      displayPctRef.current = next;
+      setDisplayPct(next);
+      if (progress < 1) frame = requestAnimationFrame(update);
+    };
+    frame = requestAnimationFrame(update);
+    if (previousPct.current < 100 && overallPct === 100) {
+      playInterfaceSound('complete');
+      setShockwave(true);
+      shockwaveTimeout = window.setTimeout(() => setShockwave(false), 700);
+    }
+    previousPct.current = overallPct;
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(shockwaveTimeout);
+    };
+  }, [inView, intensityLevel, overallPct]);
 
+  const label = ariaLabel ?? `Daily progress ${overallPct}%: habits ${habitPct}%, tasks ${taskPct}%, focus ${focusPct}%`;
   return (
-    <div className="flex flex-col items-center" data-testid="hex-momentum-reactor">
-      <div className={`relative ${dialDim} flex items-center justify-center`}>
-        <svg
-          viewBox="0 0 260 260"
-          className="w-full h-full"
-          role="img"
-          aria-label={`Daily momentum reactor at ${overallPct}%: habits ${habitPct}%, tasks ${taskPct}%, focus ${focusPct}%`}
-        >
-          {/* Outer dashed optical reticle */}
-          <polygon
-            points={hexPoints(118)}
-            fill="none"
-            stroke="var(--accent-primary)"
-            strokeWidth="1"
-            strokeDasharray="6 6"
-            strokeOpacity="0.32"
-          />
-
-          {/* Subtle cardinal registration ticks (static SVG, zero GPU overhead) */}
-          <g stroke="var(--accent-primary)" strokeOpacity="0.38" strokeWidth="1.4">
-            <line x1="130" y1="4" x2="130" y2="12" />
-            <line x1="130" y1="248" x2="130" y2="256" />
-            <line x1="8" y1="130" x2="16" y2="130" />
-            <line x1="244" y1="130" x2="252" y2="130" />
-          </g>
-
-          {/* Track Hexagons */}
-          <polygon points={hexPoints(outerR)} fill="none" stroke="var(--surface-subtle)" strokeWidth="7" />
-          <polygon points={hexPoints(midR)} fill="none" stroke="var(--surface-subtle)" strokeWidth="6" />
-          <polygon points={hexPoints(innerR)} fill="none" stroke="var(--surface-subtle)" strokeWidth="5" />
-
-          {/* Active Signal Hexes: Outer=Habits (Cyan), Mid=Tasks (Gold), Inner=Focus (Emerald) */}
-          <polygon
-            points={hexPoints(outerR)}
-            fill="none"
-            stroke="var(--accent-primary)"
-            strokeWidth="7"
-            strokeDasharray={outerPerim}
-            strokeDashoffset={outerPerim * (1 - clamp(habitPct) / 100)}
-            className="transition-all duration-500 ease-out"
-          />
-          <polygon
-            points={hexPoints(midR)}
-            fill="none"
-            stroke="var(--highlight-primary)"
-            strokeWidth="6"
-            strokeDasharray={midPerim}
-            strokeDashoffset={midPerim * (1 - clamp(taskPct) / 100)}
-            className="transition-all duration-500 ease-out"
-          />
-          <polygon
-            points={hexPoints(innerR)}
-            fill="none"
-            stroke="var(--signal-emerald)"
-            strokeWidth="5"
-            strokeDasharray={innerPerim}
-            strokeDashoffset={innerPerim * (1 - clamp(focusPct) / 100)}
-            className="transition-all duration-500 ease-out"
-          />
-
-          {/* Core Hex Plate */}
-          <polygon
-            points={hexPoints(54)}
-            fill="var(--surface-elevated)"
-            stroke="var(--border-strong)"
-            strokeWidth="1.2"
-          />
-
-          {/* Corner Vertex Nodes on Outer Hex */}
-          {[0, 1, 2, 3, 4, 5].map((i) => {
-            const angle = (Math.PI / 3) * i - Math.PI / 2;
-            const cx = 130 + outerR * Math.cos(angle);
-            const cy = 130 + outerR * Math.sin(angle);
-            const lit = (i / 6) * 100 < overallPct;
+    <div ref={dialRef} className="flex flex-col items-center" data-testid="hex-momentum-reactor">
+      <div className={`relative ${dialSize} flex items-center justify-center`}>
+        <svg viewBox="0 0 240 240" className="h-full w-full" role="img" aria-label={label}>
+          <circle cx="120" cy="120" r="112" fill="none" stroke="var(--accent-primary)" strokeDasharray="3 7" strokeOpacity="0.3" />
+          {Array.from({ length: 28 }, (_, index) => {
+            const angle = (index / 28) * Math.PI * 2 - Math.PI / 2;
+            const active = index < Math.round(clamped(goalsPct) / 100 * 28);
             return (
-              <circle
-                key={i}
-                cx={cx}
-                cy={cy}
-                r={lit ? 3.2 : 2}
-                fill={lit ? 'var(--accent-primary)' : 'var(--border-strong)'}
+              <line
+                key={index}
+                x1={120 + Math.cos(angle) * 108}
+                y1={120 + Math.sin(angle) * 108}
+                x2={120 + Math.cos(angle) * 114}
+                y2={120 + Math.sin(angle) * 114}
+                stroke={active ? 'var(--signal-cobalt)' : 'var(--border-subtle)'}
+                strokeWidth="2"
               />
             );
           })}
+          {tracks.map(({ radius, value, color, width }, index) => {
+            const circumference = 2 * Math.PI * radius;
+            return (
+              <g key={radius} transform="rotate(-90 120 120)">
+                <circle cx="120" cy="120" r={radius} fill="none" stroke="var(--surface-subtle)" strokeWidth={width} opacity={calibrationRequired ? 0.35 : 1} />
+                <circle
+                  cx="120" cy="120" r={radius} fill="none" stroke={color} strokeWidth={width}
+                  strokeDasharray={circumference}
+                  strokeDashoffset={arcsDrawn ? circumference * (1 - clamped(value) / 100) : circumference}
+                  strokeLinecap="butt"
+                  className={calibrationRequired ? '' : 'hud-daily-core-arc'}
+                  style={{ transitionDelay: intensityLevel === 'minimal' ? '0ms' : `${index * 120}ms` }}
+                />
+              </g>
+            );
+          })}
+          {intensityLevel === 'max' && !paused && !calibrationRequired && (
+            <circle r="3" fill="var(--accent-primary)" className="hud-photon-packet">
+              <animateMotion dur="3s" repeatCount="indefinite" path="M120 18 A102 102 0 1 1 119.9 18" />
+            </circle>
+          )}
+          {shockwave && intensityLevel !== 'minimal' && (
+            <circle cx="120" cy="120" r="52" fill="none" stroke="var(--signal-emerald)" strokeWidth="2" className="hud-daily-core-shockwave" />
+          )}
+          {calibrationRequired && intensityLevel !== 'minimal' && !paused && (
+            <polygon points="120,28 212,120 120,212 28,120" fill="none" stroke="var(--accent-primary)" strokeDasharray="4 5" className="hud-reticle-spin" />
+          )}
         </svg>
-
-        <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-          <span
-            className={`font-hud font-bold tabular-nums text-[var(--ink-primary)] tracking-tight leading-none ${
-              size === 'sm' ? 'text-xl xl:text-2xl' : 'text-2xl sm:text-[1.65rem]'
-            }`}
-          >
-            {overallPct}%
-          </span>
-          <span className="font-mono text-[9px] tracking-[0.12em] uppercase text-[var(--ink-muted)] mt-1">
-            Daily Core
-          </span>
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+          {calibrationRequired ? (
+            <span className="max-w-[92px] font-mono text-[9px] font-semibold tracking-wide text-[var(--ink-secondary)]">
+              CALIBRATION REQUIRED
+            </span>
+          ) : (
+            <span className="font-hud text-[40px] font-bold leading-none tracking-tight text-[var(--ink-primary)] tabular-nums">
+              {displayPct}%
+            </span>
+          )}
+          <span className="mt-1 font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">Daily Core</span>
         </div>
       </div>
-
-      {/* Calibrated Ring Legend */}
-      {showLegend && (
-        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10.5px] font-mono tabular-nums text-[var(--ink-secondary)] mt-1.5">
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2 h-1 bg-[var(--accent-primary)]" aria-hidden="true" />
-            <span>Habits</span>
-            <strong className="text-[var(--ink-primary)]">{habitPct}%</strong>
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2 h-1 bg-[var(--highlight-primary)]" aria-hidden="true" />
-            <span>Tasks</span>
-            <strong className="text-[var(--ink-primary)]">{taskPct}%</strong>
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2 h-1 bg-[var(--signal-emerald)]" aria-hidden="true" />
-            <span>Focus</span>
-            <strong className="text-[var(--ink-primary)]">{focusPct}%</strong>
-          </span>
+      {calibrationRequired && (
+        <Link to="/onboarding" className="mt-1 min-h-[44px] inline-flex items-center text-xs font-medium text-[var(--accent-primary)] underline">
+          Run calibration
+        </Link>
+      )}
+      {showLegend && !calibrationRequired && (
+        <div className="mt-1.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 font-mono text-[10.5px] tabular-nums text-[var(--ink-secondary)]">
+          <span>Habits <strong>{habitPct}%</strong></span>
+          <span>Tasks <strong>{taskPct}%</strong></span>
+          <span>Focus <strong>{focusPct}%</strong></span>
         </div>
       )}
+    </div>
+  );
+};
+
+export function getStreakEnergyTier(streakLength: number): 'cyan' | 'amber' | 'magenta' {
+  return streakLength >= 14 ? 'magenta' : streakLength >= 4 ? 'amber' : 'cyan';
+}
+
+export function isStreakAtRisk(todayMet: boolean, localHour: number): boolean {
+  return !todayMet && localHour >= 18;
+}
+
+export const StreakEnergyMeter: React.FC<{
+  streakLength: number;
+  last7Days: boolean[];
+  todayMet: boolean;
+  now?: Date;
+}> = ({ streakLength, last7Days, todayMet, now = new Date() }) => {
+  const tier = getStreakEnergyTier(streakLength);
+  const atRisk = isStreakAtRisk(todayMet, now.getHours());
+  const color = atRisk ? 'var(--highlight-primary)' : tier === 'magenta' ? 'var(--signal-magenta)' : tier === 'amber' ? 'var(--highlight-primary)' : 'var(--accent-primary)';
+  return (
+    <div className="flex items-center gap-2" aria-label={`Current streak ${streakLength} days${atRisk ? ', at risk' : ''}`}>
+      <Flame
+        aria-hidden="true"
+        className={`shrink-0 ${tier === 'magenta' ? 'h-6 w-6' : tier === 'amber' ? 'h-5 w-5' : 'h-4 w-4'} ${atRisk ? 'hud-streak-risk' : ''}`}
+        fill={tier === 'magenta' && !atRisk ? color : 'none'}
+        style={{ color }}
+      />
+      <div className="flex flex-col gap-0.5" aria-label="Seven-day streak history">
+        {Array.from({ length: 7 }, (_, index) => {
+          const met = Boolean(last7Days[index]);
+          return <span key={index} aria-hidden="true" className="h-1 w-3" style={{ backgroundColor: met ? color : 'var(--surface-subtle)', border: '1px solid var(--border-subtle)' }} />;
+        })}
+      </div>
+      <span className="font-mono text-xs tabular-nums text-[var(--ink-primary)]">{streakLength}d</span>
+      {atRisk && <span className="font-mono text-[10px] uppercase text-[var(--highlight-primary)]">At risk</span>}
+      <span className="sr-only">Streak energy tier: {tier}.</span>
     </div>
   );
 };

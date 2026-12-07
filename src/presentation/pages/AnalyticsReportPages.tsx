@@ -42,6 +42,15 @@ import {
   SkeletonBlock,
 } from '../design-system/primitives';
 import { ChamferPanel, SegmentedGauge, TelemetryMetric } from '../design-system/hud';
+import {
+  getChartAnimationProps,
+  HUD_CHART_AXIS_PROPS,
+  HUD_CHART_GRID_PROPS,
+  HUD_TOOLTIP_CURSOR,
+  summarizeHudChart,
+} from '../design-system/hudChartModel';
+import { HudChartDefs, HudChartFrame, HudTooltip } from '../design-system/HudChartFrame';
+import { useHudIntensity } from '../design-system/useHudIntensity';
 
 type RangePreset = '7d' | '30d' | '90d' | 'custom';
 
@@ -50,6 +59,7 @@ type RangePreset = '7d' | '30d' | '90d' | 'custom';
 /* -------------------------------------------------------------------------- */
 export const AnalyticsPage: React.FC = () => {
   const { data } = useApp();
+  const hudIntensity = useHudIntensity(data?.preferences.hudIntensity);
   const today = toDateKey();
 
   const [preset, setPreset] = useState<RangePreset>('30d');
@@ -284,108 +294,81 @@ export const AnalyticsPage: React.FC = () => {
 
       {/* Primary Charts Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 items-stretch">
-        <ChamferPanel chamfer="md" variant="hero" accentTop className="p-3 flex flex-col">
-          <SectionHeader
-            title="Daily Habit Consistency"
-          />
-          <div className="h-[124px] w-full">
+        <HudChartFrame
+          title="Daily Habit Consistency"
+          summary={summarizeHudChart(overview.dailySeries, `${overview.daysCount}-day`)}
+          columns={[{ key: 'label', label: 'Day' }, { key: 'habitRate', label: 'Consistency' }]}
+          rows={overview.dailySeries.map((point) => ({ label: point.label, habitRate: `${point.habitRate}%` }))}
+        >
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={overview.dailySeries} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="meridianHabitFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="var(--accent-primary)" stopOpacity={0.32} />
-                    <stop offset="95%" stopColor="var(--accent-primary)" stopOpacity={0.02} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
+                <HudChartDefs idPrefix="analytics-habits" />
+                <CartesianGrid {...HUD_CHART_GRID_PROPS} />
                 <XAxis
                   dataKey="label"
-                  tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
-                  tickLine={false}
-                  axisLine={false}
+                  {...HUD_CHART_AXIS_PROPS}
                   minTickGap={24}
                 />
                 <YAxis
                   domain={[0, 100]}
-                  tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
-                  tickLine={false}
-                  axisLine={false}
+                  {...HUD_CHART_AXIS_PROPS}
                   tickFormatter={(v) => `${v}%`}
                 />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: 'var(--surface-elevated)',
-                    borderColor: 'var(--accent-primary)',
-                    borderRadius: '0px',
-                    fontSize: '12px',
-                    fontFamily: 'var(--font-mono)',
-                    color: 'var(--ink-primary)',
-                  }}
-                  formatter={(value: unknown) => [`${String(value)}%`, 'Consistency']}
-                />
+                <Tooltip content={<HudTooltip />} cursor={HUD_TOOLTIP_CURSOR} />
                 <Area
                   type="monotone"
                   dataKey="habitRate"
                   stroke="var(--accent-primary)"
                   strokeWidth={2.2}
-                  fill="url(#meridianHabitFill)"
+                  fill="url(#analytics-habits-cyan-fill)"
                   activeDot={{ r: 5, fill: 'var(--accent-primary)' }}
-                  animationDuration={300}
+                  {...getChartAnimationProps(hudIntensity)}
                 />
               </AreaChart>
             </ResponsiveContainer>
-          </div>
-        </ChamferPanel>
+        </HudChartFrame>
 
-        <ChamferPanel chamfer="md" accentTop accentColor="var(--highlight-primary)" className="p-3 flex flex-col">
-          <SectionHeader
-            title="Focus & Movement Minutes"
-          />
-          <div className="h-[124px] w-full">
+        <HudChartFrame
+          title="Focus & Movement Minutes"
+          summary={`${overview.daysCount}-day total: ${overview.totalFocusMinutes} focus minutes and ${overview.workoutTotalMinutes} movement minutes.`}
+          columns={[{ key: 'label', label: 'Day' }, { key: 'focusMinutes', label: 'Focus (min)' }, { key: 'workoutMinutes', label: 'Movement (min)' }]}
+          rows={overview.dailySeries.map((point) => ({
+            label: point.label,
+            focusMinutes: point.focusMinutes,
+            workoutMinutes: point.workoutMinutes,
+          }))}
+        >
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={overview.dailySeries} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
+                <HudChartDefs idPrefix="analytics-activity" />
+                <CartesianGrid {...HUD_CHART_GRID_PROPS} />
                 <XAxis
                   dataKey="label"
-                  tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
-                  tickLine={false}
-                  axisLine={false}
+                  {...HUD_CHART_AXIS_PROPS}
                   minTickGap={24}
                 />
                 <YAxis
-                  tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
-                  tickLine={false}
-                  axisLine={false}
+                  {...HUD_CHART_AXIS_PROPS}
                   tickFormatter={(v) => `${v}m`}
                 />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: 'var(--surface-elevated)',
-                    borderColor: 'var(--accent-primary)',
-                    borderRadius: '0px',
-                    fontSize: '12px',
-                    fontFamily: 'var(--font-mono)',
-                    color: 'var(--ink-primary)',
-                  }}
-                />
+                <Tooltip content={<HudTooltip />} cursor={HUD_TOOLTIP_CURSOR} />
                 <Bar
                   dataKey="focusMinutes"
                   name="Focus (min)"
                   fill="var(--accent-primary)"
                   radius={[0, 0, 0, 0]}
-                  animationDuration={300}
+                  {...getChartAnimationProps(hudIntensity)}
                 />
                 <Bar
                   dataKey="workoutMinutes"
                   name="Movement (min)"
                   fill="var(--highlight-primary)"
                   radius={[0, 0, 0, 0]}
-                  animationDuration={300}
+                  {...getChartAnimationProps(hudIntensity)}
                 />
               </BarChart>
             </ResponsiveContainer>
-          </div>
-        </ChamferPanel>
+        </HudChartFrame>
       </div>
 
       {/* Category Breakdown + Goal Progress Ring */}

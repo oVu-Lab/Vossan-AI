@@ -291,17 +291,20 @@ export const HudCommandDock: React.FC<{
     const target = event.target as HTMLElement;
     if (!target.classList.contains('hud-icon-key')) return;
 
+    if (event.key === 'Escape') {
+      if (tooltipTimerRef.current !== null) window.clearTimeout(tooltipTimerRef.current);
+      tooltipTimerRef.current = null;
+      setTooltipTo(null);
+      setHoveredTo(null);
+      setFocusedTo(null);
+      target.blur();
+      return;
+    }
+
     // Support Space activation in addition to native Enter on NavLink anchors
     if (isDockSpaceActivationKey(event.key)) {
       event.preventDefault();
       target.click();
-      return;
-    }
-
-    if (event.key === 'Escape') {
-      setHoveredTo(null);
-      setFocusedTo(null);
-      target.blur();
       return;
     }
 

@@ -138,17 +138,43 @@ function probeLowFrameRate(): Promise<boolean> {
       return;
     }
 
-    const startedAt = performance.now();
+    let startedAt = document.hidden ? 0 : performance.now();
     let frames = 0;
+    let frameId: number | null = null;
+    const cleanup = () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      if (frameId !== null) window.cancelAnimationFrame(frameId);
+    };
     const measure = (now: number) => {
+      if (document.hidden) {
+        startedAt = 0;
+        frames = 0;
+        frameId = null;
+        return;
+      }
+      if (startedAt === 0) startedAt = now;
       frames += 1;
       if (now - startedAt >= 2000) {
+        cleanup();
         resolve(frames / ((now - startedAt) / 1000) < 50);
       } else {
-        window.requestAnimationFrame(measure);
+        frameId = window.requestAnimationFrame(measure);
       }
     };
-    window.requestAnimationFrame(measure);
+    const handleVisibility = () => {
+      if (document.hidden) {
+        if (frameId !== null) window.cancelAnimationFrame(frameId);
+        frameId = null;
+        startedAt = 0;
+        frames = 0;
+        return;
+      }
+      startedAt = 0;
+      frames = 0;
+      frameId = window.requestAnimationFrame(measure);
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    if (!document.hidden) frameId = window.requestAnimationFrame(measure);
   });
   return frameRateProbe;
 }

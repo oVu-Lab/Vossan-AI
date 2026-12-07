@@ -244,6 +244,9 @@ export default defineConfig(({ command, mode }) => {
                   if (/[\\/]node_modules[\\/]motion/.test(moduleId)) {
                     return 'motion-vendor';
                   }
+                  if (/[\\/]node_modules[\\/]recharts[\\/]/.test(moduleId)) {
+                    return 'recharts-vendor';
+                  }
                   if (/[\\/]node_modules[\\/](dexie|zod)[\\/]/.test(moduleId)) {
                     return 'data-vendor';
                   }

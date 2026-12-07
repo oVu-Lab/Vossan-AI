@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
@@ -20,7 +20,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { computeAnalyticsRange, getPresetRange } from '../../domain/analytics';
-import { formatDisplayDate, getGreetingForHour, toDateKey } from '../../domain/dates';
+import { addDays, getGreetingForHour, toDateKey } from '../../domain/dates';
 import { ACHIEVEMENT_CATALOG } from '../../domain/gamification';
 import { calculateGoalProgress } from '../../domain/goals';
 import { formatHabitProgressLabel } from '../../domain/habitProgress';
@@ -31,17 +31,126 @@ import { DailyAffirmationCard } from '../components/DailyAffirmationCard';
 import { HabitProgressControl } from '../components/HabitProgressControl';
 import { useApp } from '../context/AppContext';
 import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
-import { Button, Dialog, EmptyState, ProgressRing, SectionHeader } from '../design-system/primitives';
+import { Button, Dialog, EmptyState, ProgressRing } from '../design-system/primitives';
 import {
   ChamferPanel,
   DualXpGauge,
   HexBadge,
   HexReactorDial,
+  StreakEnergyMeter,
   SegmentedGauge,
+  XpLevelRing,
 } from '../design-system/hud';
+import { HudPanel } from '../design-system/HudPanel';
+import { HudChartFrame } from '../design-system/HudChartFrame';
+import { summarizeHudChart } from '../design-system/hudChartModel';
+import { ScanSweep } from '../effects/ScanSweep';
 import { OrbitalSignalSigil } from '../design-system/OrbitalSignalSigil';
 import { mapLevelToSigilTier, ORBITAL_SIGIL_SPECS } from '../design-system/orbitalSigilSpec';
 import { playInterfaceSound } from '../design-system/sound';
+import { useHudIntensity } from '../design-system/useHudIntensity';
+import { DASHBOARD_SIZE_SPANS, persistDashboardWidgetSize, reorderDashboardWidgets, type DashboardWidgetSize } from './dashboardLayoutModel';
+import type { HudPanelStatus } from '../design-system/HudPanel';
+
+const DashboardEditGrid = lazy(() => import('../components/DashboardEditGrid').then((module) => ({ default: module.DashboardEditGrid })));
+const DashboardRhythmChart = lazy(() => import('../components/DashboardRhythmChart').then((module) => ({ default: module.DashboardRhythmChart })));
+
+const MemoizedDashboardPanelContent = React.memo(
+  ({ children }: { version: readonly unknown[]; children: React.ReactNode }) => <>{children}</>,
+  (previous, next) =>
+    previous.version.length === next.version.length &&
+    previous.version.every((value, index) => Object.is(value, next.version[index])),
+);
+
+const ConditionalDashboardWidgetGrid: React.FC<{
+  editing: boolean;
+  widgets: DashboardWidgetId[];
+  hiddenWidgets: DashboardWidgetId[];
+  layout: React.ComponentProps<typeof DashboardEditGrid>['layout'];
+  panelVersions: Record<DashboardWidgetId, readonly unknown[]>;
+  onReorder: (active: DashboardWidgetId, over: DashboardWidgetId) => void;
+  onSizeChange: (widget: DashboardWidgetId, size: DashboardWidgetSize) => void;
+  onVisibilityToggle: (widget: DashboardWidgetId) => void;
+  children: React.ReactNode;
+}> = ({ editing, widgets, hiddenWidgets, layout, panelVersions, onReorder, onSizeChange, onVisibilityToggle, children }) => {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const childNodes = React.Children.toArray(children);
+  const moveTo = (index: number) => {
+    const next = Math.max(0, Math.min(childNodes.length - 1, index));
+    setActiveIndex(next);
+    const parent = scrollRef.current;
+    const card = parent?.children[next] as HTMLElement | undefined;
+    if (parent && card) parent.scrollTo({ left: card.offsetLeft - parent.offsetLeft, behavior: 'smooth' });
+  };
+  return editing ? (
+    <Suspense fallback={<div className="min-h-40 animate-pulse border border-[var(--border-subtle)] bg-[var(--surface-subtle)]" />}>
+      <DashboardEditGrid
+        widgets={widgets}
+        hiddenWidgets={hiddenWidgets}
+        layout={layout}
+        onReorder={onReorder}
+        onSizeChange={onSizeChange}
+        onVisibilityToggle={onVisibilityToggle}
+      >
+        {widgets.map((widget, index) => (
+          <MemoizedDashboardPanelContent key={widget} version={panelVersions[widget]}>
+            {childNodes[index]}
+          </MemoizedDashboardPanelContent>
+        ))}
+      </DashboardEditGrid>
+    </Suspense>
+  ) : (
+    <>
+      <div
+        ref={scrollRef}
+        className="dashboard-widget-grid"
+        onScroll={(event) => {
+          const node = event.currentTarget;
+          if (node.clientWidth > 768) return;
+          const firstCard = node.children[0] as HTMLElement | undefined;
+          const step = firstCard ? firstCard.offsetWidth + 16 : node.clientWidth;
+          setActiveIndex(Math.max(0, Math.min(childNodes.length - 1, Math.round(node.scrollLeft / step))));
+        }}
+      >
+        {widgets.map((widget, index) => (
+          <div
+            key={widget}
+            className="dashboard-layout-card"
+            style={{ '--dashboard-span': DASHBOARD_SIZE_SPANS[layout?.[widget] ?? 'M'] } as React.CSSProperties}
+          >
+            <MemoizedDashboardPanelContent version={panelVersions[widget]}>
+              {childNodes[index]}
+            </MemoizedDashboardPanelContent>
+          </div>
+        ))}
+      </div>
+      {childNodes.length > 1 && (
+        <div className="mt-2 flex items-center justify-center gap-2 md:hidden">
+          <button type="button" onClick={() => moveTo(activeIndex - 1)} disabled={activeIndex === 0} aria-label="Previous dashboard panel" className="min-h-[44px] min-w-[44px] border border-[var(--border-subtle)] disabled:opacity-40">‹</button>
+          <div className="flex items-center gap-1.5" role="group" aria-label="Dashboard panel pages">
+            {childNodes.map((_, index) => (
+              <button
+                key={index}
+                type="button"
+                onClick={() => moveTo(index)}
+                aria-label={`Show dashboard panel ${index + 1} of ${childNodes.length}`}
+                aria-current={index === activeIndex ? 'step' : undefined}
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`h-2 w-2 rounded-full ${index === activeIndex ? 'bg-[var(--accent-primary)]' : 'bg-[var(--border-strong)]'}`}
+                />
+              </button>
+            ))}
+          </div>
+          <button type="button" onClick={() => moveTo(activeIndex + 1)} disabled={activeIndex === childNodes.length - 1} aria-label="Next dashboard panel" className="min-h-[44px] min-w-[44px] border border-[var(--border-subtle)] disabled:opacity-40">›</button>
+        </div>
+      )}
+    </>
+  );
+};
 
 const WIDGET_LABELS: Record<DashboardWidgetId, string> = {
   priorities: "Today's Top Priorities",
@@ -70,7 +179,49 @@ export const DashboardPage: React.FC = () => {
     updatePreferences,
   } = useApp();
   const navigate = useNavigate();
+  const location = useLocation();
   const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [editMode, setEditMode] = useState(false);
+  const [chartReady, setChartReady] = useState(false);
+  const hudIntensity = useHudIntensity(data?.preferences.hudIntensity);
+  const [dashboardBoot] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      if (window.sessionStorage.getItem('vossan:dashboard-booted')) return false;
+      window.sessionStorage.setItem('vossan:dashboard-booted', '1');
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  const [scanSweep, setScanSweep] = useState(false);
+  const [xpFlight, setXpFlight] = useState<{ left: number; top: number; x: number; y: number } | null>(null);
+  const [taskCheckAnimating, setTaskCheckAnimating] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setChartReady(true), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!hudIntensity.effects.scanSweep || hudIntensity.paused || typeof window === 'undefined') return;
+    try {
+      if (window.sessionStorage.getItem('vossan:dashboard-sweep')) return;
+      window.sessionStorage.setItem('vossan:dashboard-sweep', '1');
+      setScanSweep(true);
+    } catch {
+      setScanSweep(false);
+    }
+  }, [hudIntensity.effects.scanSweep, hudIntensity.paused]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('customize') !== '1') return;
+    setEditMode(true);
+    params.delete('customize');
+    const search = params.toString();
+    navigate({ pathname: location.pathname, search: search ? `?${search}` : '' }, { replace: true });
+  }, [location.pathname, location.search, navigate]);
 
   const liveSigil = mapLevelToSigilTier(levelInfo.level);
   const sigilTheme = ORBITAL_SIGIL_SPECS[liveSigil.tier].theme;
@@ -215,7 +366,7 @@ export const DashboardPage: React.FC = () => {
                     kind: 'action' as const,
                     label: 'Customize Grid',
                     icon: 'sliders' as const,
-                    onSelect: () => setCustomizeOpen(true),
+                    onSelect: () => setEditMode(true),
                   },
                 ],
               },
@@ -284,20 +435,106 @@ export const DashboardPage: React.FC = () => {
       : primaryAction.urgency === 'medium'
         ? 'var(--accent-primary)'
         : 'var(--signal-emerald)';
+  const primaryStatus: HudPanelStatus =
+    primaryAction.urgency === 'high' ? 'critical' : primaryAction.urgency === 'medium' ? 'attention' : 'nominal';
+  const calibrationRequired =
+    data.habits.length === 0 && data.tasks.length === 0 && data.goals.length === 0;
+  const streakDays = Array.from({ length: 7 }, (_, index) => {
+    const date = addDays(today, index - 6);
+    return data.habitLogs.some((log) => log.date === date && log.completed);
+  });
+  const todayHasCompletedHabit = streakDays[6];
+  const panelCommonVersion = [
+    editMode,
+    data.preferences.dashboardDensity,
+    data.preferences.dashboardOrder,
+    hudIntensity.level,
+    hudIntensity.paused,
+    hudIntensity.effects.panelBoot,
+    dashboardBoot,
+    navigate,
+    logHabitProgress,
+    toggleTask,
+  ];
+  const panelVersions: Record<DashboardWidgetId, readonly unknown[]> = {
+    priorities: [
+      ...panelCommonVersion,
+      data.tasks,
+      data.calendarEvents,
+      data.habits,
+      data.habitLogs,
+      data.goals,
+      data.milestones,
+      today,
+    ],
+    habits: [...panelCommonVersion, data.habits, data.habitLogs, today],
+    goals: [...panelCommonVersion, data.goals, data.tasks, data.milestones, today],
+    focus: [...panelCommonVersion, data.calendarEvents, today],
+    coach: [
+      ...panelCommonVersion,
+      data.preferences.coachingTone,
+      data.habits,
+      data.habitLogs,
+      data.tasks,
+      data.goals,
+      data.milestones,
+      data.focusSessions,
+      data.workoutSessions,
+      data.reflections,
+      data.challenges,
+      today,
+    ],
+    weekly: [
+      ...panelCommonVersion,
+      chartReady,
+      data.habits,
+      data.habitLogs,
+      data.tasks,
+      data.goals,
+      data.milestones,
+      data.focusSessions,
+      data.workoutSessions,
+      data.reflections,
+      data.challenges,
+      today,
+    ],
+    achievements: [
+      ...panelCommonVersion,
+      data.userAchievements,
+      data.profile.streakShields,
+      levelInfo.level,
+      levelInfo.title,
+      levelInfo.progressPercent,
+      xpSummary.committedXp,
+      xpSummary.pendingXp,
+      xpSummary.pendingBarPercent,
+      xpSummary.hasProvisionalLevelPreview,
+      xpSummary.provisionalLevel?.level,
+    ],
+  };
 
   const allVisibleWidgets: DashboardWidgetId[] = data.preferences.dashboardOrder.filter(
     (id): id is DashboardWidgetId => isWidgetVisible(id),
   );
   void tertiaryWidgets;
 
+  const setWidgetSize = (id: DashboardWidgetId, size: DashboardWidgetSize) => {
+    void updatePreferences({
+        dashboardLayout: persistDashboardWidgetSize(data.preferences.dashboardLayout, id, size),
+    });
+  };
+  const reorderWidgets = (activeId: DashboardWidgetId, overId: DashboardWidgetId) => {
+    const order = reorderDashboardWidgets(data.preferences.dashboardOrder, activeId, overId);
+    if (order !== data.preferences.dashboardOrder) void updatePreferences({ dashboardOrder: order });
+  };
+
   return (
-    <div className="space-y-5">
-      {/* Editorial Command Header */}
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-[var(--border-subtle)]">
-        <div className="flex items-center gap-3.5 min-w-0">
-          <Link to="/achievements" className="shrink-0" aria-label="View Profile Level Crest and Achievements">
-            <OrbitalSignalSigil
-              size={32}
+    <div className={`space-y-5 ${data.preferences.dashboardDensity === 'compact' ? 'dashboard-density-compact' : ''}`}>
+        <header className="flex flex-col gap-3 border-b border-[var(--border-subtle)] pb-4">
+          <div className="flex items-center gap-3.5">
+            <Link to="/achievements" className="shrink-0" aria-label="View Profile Level Crest and Achievements">
+              <OrbitalSignalSigil
+                size={48}
               tier={liveSigil.tier}
               subTier={liveSigil.subTier}
               progressPercent={levelInfo.progressPercent}
@@ -305,24 +542,24 @@ export const DashboardPage: React.FC = () => {
             />
           </Link>
           <div className="min-w-0">
-            <p className="text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] truncate">
-              {formatDisplayDate(today)} · {guidance.currentBlock}
-              <span className={`hidden sm:inline sigil-tier-${liveSigil.tier} text-[var(--ink-muted)] font-normal`}>
-                {' '}· {levelInfo.title} LV {String(levelInfo.level).padStart(2, '0')} ({sigilTheme.family})
-              </span>
+            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+              {new Date().toLocaleDateString('en-US', { weekday: 'short', day: '2-digit', month: 'short' }).toUpperCase()}
+              {' · '}{guidance.currentBlock} BLOCK · {levelInfo.title.toUpperCase()} LV {String(levelInfo.level).padStart(2, '0')}
+              <span className={`hidden xl:inline sigil-tier-${liveSigil.tier} text-[var(--ink-muted)]`}> · {sigilTheme.family}</span>
             </p>
-            <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[var(--ink-primary)] truncate leading-tight mt-0.5">
+            <h1 className="mt-0.5 truncate font-display text-2xl font-bold tracking-tight leading-tight text-[var(--ink-primary)] sm:text-3xl">
               {greeting}, {data.profile.displayName}
             </h1>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <Link
             to="/achievements"
             data-testid="dashboard-xp-header"
-            className="inline-flex items-baseline gap-1.5 px-3 py-1 chamfer-xs bg-[var(--surface-subtle)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] transition-colors"
+            className="inline-flex min-h-[44px] w-fit items-center gap-2 border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-2.5 py-1 hover:border-[var(--border-strong)] transition-colors"
           >
+            <XpLevelRing displayedXp={xpSummary.displayedXp} pendingXp={xpSummary.pendingXp} pendingPercent={xpSummary.pendingBarPercent} levelInfo={levelInfo} />
             <span className="font-mono text-xs font-semibold tabular-nums text-[var(--ink-primary)]">
               {xpSummary.displayedXp} XP
             </span>
@@ -331,22 +568,38 @@ export const DashboardPage: React.FC = () => {
                 +{xpSummary.pendingXp}
               </span>
             )}
-            <span className="hidden xl:inline text-[11px] text-[var(--ink-muted)] tabular-nums">
+            <span className="hidden md:inline text-[11px] text-[var(--ink-muted)] tabular-nums">
               · {xpToNextRank} to LV {levelInfo.level + 1}
             </span>
           </Link>
-          <Button size="sm" variant="secondary" onClick={() => navigate('/planner')}>
-            <Plus className="w-3.5 h-3.5" />
-            Task
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => navigate('/focus')}>
-            <Timer className="w-3.5 h-3.5" />
-            Focus
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => setCustomizeOpen(true)}>
-            <ArrowUpDown className="w-3.5 h-3.5" />
-            Customize
-          </Button>
+          <div className="grid grid-cols-3 gap-1.5 sm:flex sm:items-center sm:gap-2">
+            <Button className="min-h-[44px] justify-center" size="sm" variant="secondary" onClick={() => navigate('/planner')}>
+              <Plus className="w-3.5 h-3.5" />Task
+            </Button>
+            <Button className="min-h-[44px] justify-center" size="sm" variant="secondary" onClick={() => navigate('/focus')}>
+              <Timer className="w-3.5 h-3.5" />Focus
+            </Button>
+            <Button className="min-h-[44px] justify-center" size="sm" variant={editMode ? 'primary' : 'ghost'} onClick={() => setEditMode((editing) => !editing)}>
+              <ArrowUpDown className="w-3.5 h-3.5" />Edit layout
+            </Button>
+          </div>
+          <div className="flex min-h-[40px] items-center gap-2 sm:ml-auto">
+            <span className="font-mono text-[11px] uppercase text-[var(--ink-muted)]">Density</span>
+            {(['comfortable', 'compact'] as const).map((density) => (
+              <button
+                key={density}
+                type="button"
+                aria-pressed={(data.preferences.dashboardDensity ?? 'comfortable') === density}
+                onClick={() => void updatePreferences({ dashboardDensity: density })}
+                className="min-h-[36px] border border-[var(--border-subtle)] px-2 font-mono text-[11px] aria-pressed:border-[var(--accent-primary)] aria-pressed:text-[var(--accent-primary)]"
+              >
+                {density === 'comfortable' ? 'Comfortable' : 'Compact'}
+              </button>
+            ))}
+            {editMode && (
+              <Button size="sm" variant="ghost" onClick={() => setCustomizeOpen(true)}>Classic customize</Button>
+            )}
+          </div>
         </div>
       </header>
 
@@ -378,12 +631,17 @@ export const DashboardPage: React.FC = () => {
       {/* ================================================================== */}
       <section aria-label="Today's focus and daily progress" className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         {/* Hero Anchor: Recommended Next Action */}
-        <ChamferPanel
-          variant="hero"
-          chamfer="md"
-          accentColor={urgencyAccent}
-          className="lg:col-span-7 min-w-0 p-5 sm:p-6 flex flex-col justify-between gap-5"
-          data-testid="dashboard-next-action"
+        <HudPanel
+          code="PRI-01"
+          title="PRIMARY OBJECTIVE"
+          subtitle={primaryAction.contextTag}
+          status={primaryStatus}
+          boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
+          bootIndex={0}
+          compact={data.preferences.dashboardDensity === 'compact'}
+          editing={editMode}
+          className="lg:col-span-7 min-w-0 flex flex-col justify-between gap-5"
+          testId="dashboard-next-action"
         >
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
@@ -404,6 +662,11 @@ export const DashboardPage: React.FC = () => {
                 </span>
               )}
             </div>
+            {primaryAction.estimatedLabel && (
+              <div aria-label={`Estimated time ${primaryAction.estimatedLabel}`} className="h-1 w-full overflow-hidden bg-[var(--surface-subtle)]">
+                <div className="h-full w-full bg-[var(--accent-primary)] opacity-75" />
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <h2 className="font-display text-lg sm:text-xl font-bold tracking-tight text-[var(--ink-primary)] leading-snug">
@@ -420,12 +683,24 @@ export const DashboardPage: React.FC = () => {
               <div className="flex flex-wrap items-center gap-2 w-full">
                 <Button
                   size="md"
-                  onClick={() => {
+                  onClick={(event) => {
                     playInterfaceSound('complete');
-                    toggleTask(primaryTask);
+                    if (!primaryTask.completed && hudIntensity.level !== 'minimal') {
+                      const source = event.currentTarget.getBoundingClientRect();
+                      const target = document.querySelector<HTMLElement>('[data-testid="sidebar-xp-card"]')?.getBoundingClientRect();
+                      if (target) {
+                        setXpFlight({ left: source.left, top: source.top, x: target.left - source.left, y: target.top - source.top });
+                        window.setTimeout(() => setXpFlight(null), 520);
+                      }
+                    }
+                    if (!primaryTask.completed) {
+                      setTaskCheckAnimating(true);
+                      window.setTimeout(() => setTaskCheckAnimating(false), 520);
+                    }
+                    void toggleTask(primaryTask);
                   }}
                 >
-                  <CheckCircle2 className="w-4 h-4" />
+                  <CheckCircle2 className={`w-4 h-4 ${taskCheckAnimating ? 'hud-complete-check' : ''}`} />
                   {primaryAction.ctaLabel}
                 </Button>
                 <Button size="md" variant="secondary" onClick={() => navigate('/focus')}>
@@ -472,14 +747,33 @@ export const DashboardPage: React.FC = () => {
               </div>
             )}
           </div>
-        </ChamferPanel>
+        </HudPanel>
+        {xpFlight && (
+          <span
+            aria-hidden="true"
+            className="hud-xp-flight"
+            style={{
+              left: xpFlight.left,
+              top: xpFlight.top,
+              '--xp-flight-x': `${xpFlight.x}px`,
+              '--xp-flight-y': `${xpFlight.y}px`,
+            } as React.CSSProperties}
+          >
+            +10 XP
+          </span>
+        )}
 
         {/* Daily Momentum Reactor + Clean Hairline-Divided Pillar Readout */}
-        <ChamferPanel
-          chamfer="md"
-          className="lg:col-span-5 min-w-0 p-5 flex flex-col justify-center overflow-hidden"
+        <HudPanel
+          code="DC-00"
+          title="DAILY CORE"
+          boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
+          bootIndex={1}
+          compact={data.preferences.dashboardDensity === 'compact'}
+          editing={editMode}
+          className="dashboard-daily-core-panel lg:col-span-5 min-w-0 flex flex-col justify-center overflow-hidden"
         >
-          <div className="flex flex-col sm:flex-row items-center gap-5 h-full min-w-0">
+          <div className="flex flex-row items-center gap-3 h-full min-w-0">
             <div className="shrink-0">
               <HexReactorDial
                 size="md"
@@ -488,9 +782,15 @@ export const DashboardPage: React.FC = () => {
                 taskPct={taskPct}
                 focusPct={focusPct}
                 overallPct={dailySummary.overallProgressPercent}
+                goalsPct={dailySummary.averageGoalProgress}
+                calibrationRequired={calibrationRequired}
+                intensityLevel={hudIntensity.level}
+                paused={hudIntensity.paused}
+                ariaLabel={`Daily progress ${dailySummary.overallProgressPercent}%: habits ${dailySummary.habitsCompleted} of ${dailySummary.habitsScheduled}, tasks ${dailySummary.tasksCompleted} of ${dailySummary.tasksTotalToday}, focus ${dailySummary.focusMinutesToday} of ${dailySummary.focusGoalMinutes} minutes`}
               />
             </div>
 
+            {!calibrationRequired && (
             <div className="flex-1 w-full min-w-0 hud-row-list">
               <Link
                 to="/habits"
@@ -578,38 +878,45 @@ export const DashboardPage: React.FC = () => {
                 />
               </Link>
             </div>
+            )}
           </div>
-        </ChamferPanel>
+        </HudPanel>
       </section>
-
-      {/* Quiet Daily Cue Strip */}
-      <DailyAffirmationCard />
 
       {/* ================================================================== */}
       {/* CALM SUPPORTING BENTO GRID (Zero competing primary CTAs)           */}
       {/* ================================================================== */}
       {allVisibleWidgets.length > 0 && (
-        <section aria-label="Workspace modules" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
+        <section aria-label="Workspace modules" className="relative overflow-hidden">
+          {scanSweep && hudIntensity.effects.scanSweep && !hudIntensity.paused && <ScanSweep />}
+          <ConditionalDashboardWidgetGrid
+            editing={editMode}
+            widgets={allVisibleWidgets}
+            hiddenWidgets={data.preferences.hiddenWidgets}
+            layout={data.preferences.dashboardLayout}
+            panelVersions={panelVersions}
+            onReorder={reorderWidgets}
+            onSizeChange={setWidgetSize}
+            onVisibilityToggle={toggleWidgetVisibility}
+          >
           {allVisibleWidgets.map((widgetId) => {
             if (widgetId === 'priorities') {
               return (
-                <ChamferPanel key={widgetId} chamfer="md" className="min-w-0 p-4 sm:p-5 flex flex-col">
-                  <SectionHeader
-                    title="Top Priorities"
-                    subtitle={
-                      dailySummary.overdueTasksCount > 0
-                        ? `${dailySummary.overdueTasksCount} overdue · ${dailySummary.tasksCompleted}/${dailySummary.tasksTotalToday} tasks`
-                        : `${dailySummary.tasksCompleted}/${dailySummary.tasksTotalToday} tasks · ${dailySummary.habitsCompleted}/${dailySummary.habitsScheduled} habits`
-                    }
-                    action={
-                      <Link
-                        to="/planner"
-                        className="text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1"
-                      >
-                        Planner <ArrowRight className="w-3 h-3" />
-                      </Link>
-                    }
-                  />
+                <HudPanel
+                  key={widgetId}
+                  code="PRI-01"
+                  title="TOP PRIORITIES"
+                  subtitle={dailySummary.overdueTasksCount > 0
+                    ? `${dailySummary.overdueTasksCount} overdue · ${dailySummary.tasksCompleted}/${dailySummary.tasksTotalToday} tasks`
+                    : `${dailySummary.tasksCompleted}/${dailySummary.tasksTotalToday} tasks · ${dailySummary.habitsCompleted}/${dailySummary.habitsScheduled} habits`}
+                  status={dailySummary.overdueTasksCount > 0 ? 'attention' : 'nominal'}
+                  actions={<Link to="/planner" className="min-h-[36px] inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">Planner <ArrowRight className="w-3 h-3" /></Link>}
+                  boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
+                  bootIndex={data.preferences.dashboardOrder.indexOf(widgetId) + 2}
+                  compact={data.preferences.dashboardDensity === 'compact'}
+                  editing={editMode}
+                  className="min-w-0 flex flex-col"
+                >
 
                   {guidance.topTodayItems.length === 0 ? (
                     <EmptyState
@@ -696,25 +1003,26 @@ export const DashboardPage: React.FC = () => {
                       })}
                     </ul>
                   )}
-                </ChamferPanel>
+                </HudPanel>
               );
             }
 
             if (widgetId === 'habits') {
+              const longestStreak = Math.max(0, ...guidance.scheduledHabits.map((item) => item.stats.currentStreak));
               return (
-                <ChamferPanel key={widgetId} chamfer="md" className="min-w-0 p-4 sm:p-5 flex flex-col">
-                  <SectionHeader
-                    title="Today's Habits"
-                    subtitle={`${dailySummary.habitsCompleted}/${dailySummary.habitsScheduled} completed`}
-                    action={
-                      <Link
-                        to="/habits"
-                        className="text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1"
-                      >
-                        All <ArrowRight className="w-3 h-3" />
-                      </Link>
-                    }
-                  />
+                <HudPanel
+                  key={widgetId}
+                  code="HAB-02"
+                  title="TODAY'S HABITS"
+                  subtitle={`${dailySummary.habitsCompleted}/${dailySummary.habitsScheduled} completed`}
+                  telemetry={<StreakEnergyMeter streakLength={longestStreak} last7Days={streakDays} todayMet={todayHasCompletedHabit} />}
+                  actions={<Link to="/habits" className="min-h-[36px] inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">All <ArrowRight className="w-3 h-3" /></Link>}
+                  boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
+                  bootIndex={data.preferences.dashboardOrder.indexOf(widgetId) + 2}
+                  compact={data.preferences.dashboardDensity === 'compact'}
+                  editing={editMode}
+                  className="min-w-0 flex flex-col"
+                >
                   {guidance.scheduledHabits.length === 0 ? (
                     <EmptyState
                       compact
@@ -756,25 +1064,24 @@ export const DashboardPage: React.FC = () => {
                       ))}
                     </ul>
                   )}
-                </ChamferPanel>
+                </HudPanel>
               );
             }
 
             if (widgetId === 'goals') {
               return (
-                <ChamferPanel key={widgetId} chamfer="md" className="min-w-0 p-4 sm:p-5 flex flex-col">
-                  <SectionHeader
-                    title="Active Goals"
-                    subtitle={`${guidance.activeGoals.length} active`}
-                    action={
-                      <Link
-                        to="/goals"
-                        className="text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1"
-                      >
-                        Manage <ArrowRight className="w-3 h-3" />
-                      </Link>
-                    }
-                  />
+                <HudPanel
+                  key={widgetId}
+                  code="GOL-03"
+                  title="ACTIVE GOALS"
+                  subtitle={`${guidance.activeGoals.length} active`}
+                  actions={<Link to="/goals" className="min-h-[36px] inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">Manage <ArrowRight className="w-3 h-3" /></Link>}
+                  boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
+                  bootIndex={data.preferences.dashboardOrder.indexOf(widgetId) + 2}
+                  compact={data.preferences.dashboardDensity === 'compact'}
+                  editing={editMode}
+                  className="min-w-0 flex flex-col"
+                >
                   {guidance.activeGoals.length === 0 ? (
                     <EmptyState
                       compact
@@ -820,27 +1127,25 @@ export const DashboardPage: React.FC = () => {
                       })}
                     </div>
                   )}
-                </ChamferPanel>
+                </HudPanel>
               );
             }
 
             if (widgetId === 'focus') {
               return (
-                <ChamferPanel key={widgetId} variant="quiet" chamfer="md" className="min-w-0 p-4 sm:p-5 flex flex-col justify-between gap-3">
+                <HudPanel
+                  key={widgetId}
+                  code="FOC-04"
+                  title="SCHEDULE"
+                  subtitle={`${upcomingEvents.length} upcoming`}
+                  actions={<Link to="/calendar" className="min-h-[36px] inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"><Calendar className="w-3.5 h-3.5" />Calendar</Link>}
+                  boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
+                  bootIndex={data.preferences.dashboardOrder.indexOf(widgetId) + 2}
+                  compact={data.preferences.dashboardDensity === 'compact'}
+                  editing={editMode}
+                  className="min-w-0 flex flex-col justify-between gap-3"
+                >
                   <div className="flex-1 flex flex-col">
-                    <SectionHeader
-                      title="Schedule"
-                      subtitle={`${upcomingEvents.length} upcoming`}
-                      action={
-                        <Link
-                          to="/calendar"
-                          className="text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1"
-                        >
-                          <Calendar className="w-3.5 h-3.5" />
-                          Calendar
-                        </Link>
-                      }
-                    />
                     {upcomingEvents.length === 0 ? (
                       <div className="flex-1 flex flex-col items-center justify-center text-center py-5">
                         <p className="text-[13px] font-medium text-[var(--ink-secondary)]">
@@ -873,59 +1178,66 @@ export const DashboardPage: React.FC = () => {
                       Analytics
                     </Link>
                   </div>
-                </ChamferPanel>
+                </HudPanel>
               );
             }
 
             if (widgetId === 'weekly') {
               return (
-                <ChamferPanel key={widgetId} variant="quiet" chamfer="md" className="min-w-0 p-4 sm:p-5 flex flex-col justify-between gap-3">
-                  <SectionHeader
+                <HudPanel
+                  key={widgetId}
+                  code="RHY-06"
+                  title="RHYTHM OVERVIEW"
+                  subtitle={`${weekAnalytics.avgHabitConsistency}% average consistency`}
+                  actions={<Link to="/analytics" className="min-h-[36px] inline-flex items-center text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">Analytics</Link>}
+                  boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
+                  bootIndex={data.preferences.dashboardOrder.indexOf(widgetId) + 2}
+                  compact={data.preferences.dashboardDensity === 'compact'}
+                  editing={editMode}
+                  className="min-w-0 flex flex-col"
+                >
+                  <HudChartFrame
                     title="7-Day Rhythm"
-                    subtitle={`${weekAnalytics.avgHabitConsistency}% average consistency`}
-                    action={
-                      <Link
-                        to="/analytics"
-                        className="text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
-                      >
-                        Analytics
-                      </Link>
-                    }
-                  />
-                  <div className="grid grid-cols-7 gap-1.5 items-end h-20 pt-2">
-                    {weekAnalytics.dailySeries.map((pt) => (
-                      <div key={pt.date} className="flex flex-col items-center gap-1.5 h-full justify-end">
-                        <div className="w-full bg-[var(--surface-subtle)] h-14 flex items-end overflow-hidden">
-                          <div
-                            className="w-full bg-[var(--accent-primary)] transition-all duration-300"
-                            style={{ height: `${Math.max(pt.habitRate > 0 ? 14 : 4, pt.habitRate)}%` }}
-                            title={`${pt.label}: ${pt.habitRate}% habits`}
-                          />
-                        </div>
-                        <span className="text-[10px] font-mono text-[var(--ink-muted)]">{pt.label.split(' ')[1]}</span>
-                      </div>
-                    ))}
-                  </div>
-                </ChamferPanel>
+                    summary={summarizeHudChart(weekAnalytics.dailySeries, '7-day')}
+                    columns={[
+                      { key: 'label', label: 'Day' },
+                      { key: 'habitRate', label: 'Habit rate' },
+                      { key: 'focusMinutes', label: 'Focus minutes' },
+                    ]}
+                    rows={weekAnalytics.dailySeries.map((point) => ({
+                      label: point.label,
+                      habitRate: `${point.habitRate}%`,
+                      focusMinutes: point.focusMinutes,
+                    }))}
+                    height="h-[156px]"
+                  >
+                    {chartReady ? (
+                      <Suspense fallback={<div className="h-full w-full animate-pulse border border-[var(--border-subtle)] bg-[var(--surface-subtle)]" aria-label="Loading rhythm chart" />}>
+                        <DashboardRhythmChart data={weekAnalytics.dailySeries} intensity={hudIntensity.level} />
+                      </Suspense>
+                    ) : (
+                      <div className="h-full w-full animate-pulse border border-[var(--border-subtle)] bg-[var(--surface-subtle)]" aria-label="Loading rhythm chart" />
+                    )}
+                  </HudChartFrame>
+                </HudPanel>
               );
             }
 
             if (widgetId === 'coach') {
               return (
-                <ChamferPanel key={widgetId} variant="quiet" chamfer="md" className="min-w-0 p-4 sm:p-5 flex flex-col justify-between gap-3">
+                <HudPanel
+                  key={widgetId}
+                  code="COM-05"
+                  title="AI COACH"
+                  subtitle={`${data.preferences.coachingTone} tone`}
+                  actions={<Link to="/coach" className="min-h-[36px] inline-flex items-center text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">Open</Link>}
+                  boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
+                  bootIndex={data.preferences.dashboardOrder.indexOf(widgetId) + 2}
+                  compact={data.preferences.dashboardDensity === 'compact'}
+                  editing={editMode}
+                  className="min-w-0 flex flex-col justify-between gap-3"
+                >
                   <div>
-                    <SectionHeader
-                      title="AI Coach"
-                      subtitle={`${data.preferences.coachingTone} tone`}
-                      action={
-                        <Link
-                          to="/coach"
-                          className="text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
-                        >
-                          Open
-                        </Link>
-                      }
-                    />
                     <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
                       Last 7 days:{' '}
                       <strong className="font-mono tabular-nums text-[var(--ink-primary)]">
@@ -962,29 +1274,26 @@ export const DashboardPage: React.FC = () => {
                       Weekly Report
                     </Button>
                   </div>
-                </ChamferPanel>
+                </HudPanel>
               );
             }
 
             if (widgetId === 'achievements') {
               return (
-                <ChamferPanel key={widgetId} variant="quiet" chamfer="md" className="min-w-0 p-4 sm:p-5 flex flex-col justify-between gap-3">
-                  <SectionHeader
-                    title="Standing & Shields"
-                    subtitle={
-                      xpSummary.hasProvisionalLevelPreview
-                        ? `LV ${levelInfo.level} → ${xpSummary.provisionalLevel.level}`
-                        : `LV ${levelInfo.level} · ${levelInfo.title}`
-                    }
-                    action={
-                      <Link
-                        to="/achievements"
-                        className="text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
-                      >
-                        Ledger
-                      </Link>
-                    }
-                  />
+                <HudPanel
+                  key={widgetId}
+                  code="ACH-07"
+                  title="STANDING & SHIELDS"
+                  subtitle={xpSummary.hasProvisionalLevelPreview
+                    ? `LV ${levelInfo.level} → ${xpSummary.provisionalLevel.level}`
+                    : `LV ${levelInfo.level} · ${levelInfo.title}`}
+                  actions={<Link to="/achievements" className="min-h-[36px] inline-flex items-center text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">Ledger</Link>}
+                  boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
+                  bootIndex={data.preferences.dashboardOrder.indexOf(widgetId) + 2}
+                  compact={data.preferences.dashboardDensity === 'compact'}
+                  editing={editMode}
+                  className="min-w-0 flex flex-col justify-between gap-3"
+                >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2 text-xs font-mono tabular-nums min-w-0">
                       <span className="truncate">
@@ -1036,14 +1345,17 @@ export const DashboardPage: React.FC = () => {
                       </Link>
                     </div>
                   )}
-                </ChamferPanel>
+                </HudPanel>
               );
             }
 
             return null;
           })}
+          </ConditionalDashboardWidgetGrid>
         </section>
       )}
+
+      <DailyAffirmationCard />
 
       {/* Premium-Only Responsive AdSense Slot (renders nothing in Free Mode) */}
       <AdSenseSlot placementId="dashboard_footer" />

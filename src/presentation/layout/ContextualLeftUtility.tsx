@@ -402,11 +402,11 @@ export const ContextualLeftUtility: React.FC<ContextualLeftUtilityProps> = ({
 
       <div className="flex shrink-0 items-start justify-between gap-1.5 pb-1.5 border-b border-[var(--border-subtle)]">
         <div className="min-w-0">
-          <p className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] truncate leading-tight">
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] truncate leading-tight">
             SYS // {config.title}
           </p>
           {config.subtitle && (
-            <p className="text-[10px] text-[var(--ink-muted)] truncate mt-0.5 leading-tight">
+            <p className="text-xs text-[var(--ink-muted)] truncate mt-0.5 leading-tight">
               {config.subtitle}
             </p>
           )}
