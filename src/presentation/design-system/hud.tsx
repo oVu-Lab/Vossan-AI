@@ -1,9 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Flame } from 'lucide-react';
+import { AlertTriangle, ChevronDown, Crosshair, Flame } from 'lucide-react';
 import { calculateFilledSegments } from './motion';
 import { SciFiSideEnvironments } from './SciFiSideEnvironments';
 import { playInterfaceSound } from './sound';
+import { Button, EmptyState } from './primitives';
+import { CornerBrackets } from './CornerBrackets';
+export { CornerBrackets } from './CornerBrackets';
 
 export interface TelemetryChipProps {
   icon?: React.ReactNode;
@@ -78,27 +81,6 @@ export const TelemetryChip: React.FC<TelemetryChipProps> = ({
   }
   return <div {...sharedProps}>{content}</div>;
 };
-
-/* -------------------------------------------------------------------------- */
-/* Corner Brackets SVG / CSS Overlay                                          */
-/* -------------------------------------------------------------------------- */
-export const CornerBrackets: React.FC<{
-  color?: string;
-  size?: number;
-}> = ({ color = 'var(--accent-primary)', size = 9 }) => (
-  <>
-    <span
-      aria-hidden="true"
-      className="pointer-events-none absolute top-0 left-0 border-t border-l"
-      style={{ width: size, height: size, borderColor: color, opacity: 0.42 }}
-    />
-    <span
-      aria-hidden="true"
-      className="pointer-events-none absolute bottom-0 right-0 border-b border-r"
-      style={{ width: size, height: size, borderColor: color, opacity: 0.42 }}
-    />
-  </>
-);
 
 /* -------------------------------------------------------------------------- */
 /* Chamfered Instrument Panel (3-Tier Surface Grammar: hero / default / quiet)*/
@@ -390,7 +372,7 @@ export const XpLevelRing: React.FC<{
           strokeDashoffset={-circumference * committed / 100}
         />
       </svg>
-      <span className="absolute flex flex-col items-center font-hud text-[9px] font-bold leading-none text-[var(--ink-primary)]">
+      <span className="absolute flex flex-col items-center font-hud text-[11px] font-bold leading-none text-[var(--ink-primary)]">
         LV {String(levelInfo.level).padStart(2, '0')}
       </span>
       <span className="sr-only">
@@ -604,7 +586,7 @@ export const HexReactorDial: React.FC<{
         </svg>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
           {calibrationRequired ? (
-            <span className="max-w-[92px] font-mono text-[9px] font-semibold tracking-wide text-[var(--ink-secondary)]">
+            <span className="max-w-[92px] font-mono text-[11px] font-semibold tracking-wide text-[var(--ink-secondary)]">
               CALIBRATION REQUIRED
             </span>
           ) : (
@@ -612,7 +594,7 @@ export const HexReactorDial: React.FC<{
               {displayPct}%
             </span>
           )}
-          <span className="mt-1 font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">Daily Core</span>
+          <span className="mt-1 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">Daily Core</span>
         </div>
       </div>
       {calibrationRequired && (
@@ -663,7 +645,7 @@ export const StreakEnergyMeter: React.FC<{
         })}
       </div>
       <span className="font-mono text-xs tabular-nums text-[var(--ink-primary)]">{streakLength}d</span>
-      {atRisk && <span className="font-mono text-[10px] uppercase text-[var(--highlight-primary)]">At risk</span>}
+      {atRisk && <span className="font-mono text-[11px] uppercase text-[var(--highlight-primary)]">At risk</span>}
       <span className="sr-only">Streak energy tier: {tier}.</span>
     </div>
   );
@@ -704,6 +686,84 @@ export const AmbientCommandBackdrop: React.FC<{
       }}
     />
   </div>
+);
+
+export const HudSkeleton: React.FC<{
+  bootText?: string;
+  className?: string;
+  intensityLevel?: 'minimal' | 'standard' | 'max';
+}> = ({
+  bootText = 'LINKING LOCAL VAULT…',
+  className = 'min-h-24',
+  intensityLevel = 'standard',
+}) => (
+  <ChamferPanel chamfer="md" variant="quiet" className={`hud-skeleton relative overflow-hidden border border-[var(--border-subtle)] ${className}`}>
+    {intensityLevel !== 'minimal' && <span aria-hidden="true" className="hud-skeleton-sweep pointer-events-none absolute inset-0" />}
+    <div className="relative z-10 flex h-full min-h-12 items-center gap-2 px-3">
+      <span aria-hidden="true" className="h-2 w-2 shrink-0 bg-[var(--accent-primary)]" />
+      <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">{bootText}</span>
+    </div>
+  </ChamferPanel>
+);
+
+export const HudEmptyState: React.FC<{
+  code: string;
+  title: string;
+  description: string;
+  action: React.ReactNode;
+}> = ({ code, title, description, action }) => (
+  <ChamferPanel chamfer="md" variant="quiet" className="p-3">
+    <p className="mb-1 flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wide text-[var(--accent-primary)]">
+      <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />{code}
+    </p>
+    <EmptyState
+      title={title}
+      description={description}
+      action={action}
+    />
+  </ChamferPanel>
+);
+
+export const HudAlert: React.FC<{
+  code: string;
+  message: string;
+  title?: string;
+  onRetry?: () => void;
+  details?: string;
+}> = ({ code, message, title = 'ALERT', onRetry, details }) => (
+  <section role="alert" className="hud-glass relative overflow-hidden border border-[var(--signal-coral)]/60 p-3">
+    <span aria-hidden="true" className="hud-scrim pointer-events-none absolute inset-0 z-0 opacity-80" />
+    <div className="relative z-10 flex flex-wrap items-start justify-between gap-3">
+      <div className="flex items-start gap-2.5">
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--signal-coral)]" aria-hidden="true" />
+        <div>
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-wide text-[var(--signal-coral)]">{title}</p>
+          <p className="mt-1 font-mono text-[11px] uppercase text-[var(--ink-muted)]">{code}</p>
+          <p className="mt-1 text-[12px] text-[var(--ink-primary)]">{message}</p>
+          {details && (
+            <details className="mt-2 text-[12px] text-[var(--ink-secondary)]">
+              <summary className="inline-flex cursor-pointer items-center gap-1 font-mono text-[11px] uppercase">
+                <ChevronDown className="h-3 w-3" aria-hidden="true" /> Details
+              </summary>
+              <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap text-[12px]">{details}</pre>
+            </details>
+          )}
+        </div>
+      </div>
+      {onRetry && (
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => {
+            playInterfaceSound('alert');
+            onRetry();
+          }}
+        >
+          Retry
+        </Button>
+      )}
+    </div>
+  </section>
 );
 
 /* -------------------------------------------------------------------------- */

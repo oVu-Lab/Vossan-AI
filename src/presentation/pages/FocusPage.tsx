@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Pause,
   Play,
@@ -15,6 +16,9 @@ import { useRegisterContextualUtility } from '../context/ContextualUtilityContex
 import { Button, Input, PageHeader, SectionHeader, SegmentedTabs } from '../design-system/primitives';
 import { ChamferPanel, SegmentedGauge } from '../design-system/hud';
 import { playInterfaceSound } from '../design-system/sound';
+import { useHudIntensity } from '../design-system/useHudIntensity';
+import { triggerHudHaptic } from '../effects/triggerHudHaptic';
+import { triggerHudBurst } from '../effects/triggerHudBurst';
 
 function useFocusAmbience() {
   const ctxRef = useRef<AudioContext | null>(null);
@@ -80,6 +84,9 @@ function useFocusAmbience() {
 
 export const FocusPage: React.FC = () => {
   const { data, services, logFocusSession, logDistraction, saveFocusSettings, pushToast } = useApp();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const hudIntensity = useHudIntensity(data?.preferences.hudIntensity);
   const { soundOn, toggle: toggleSound } = useFocusAmbience();
 
   const preferredFocusMin = Math.max(10, Math.min(90, data?.focusSettings.preferredSessionMinutes ?? 25));
@@ -91,6 +98,7 @@ export const FocusPage: React.FC = () => {
   const [secondsLeft, setSecondsLeft] = useState(preferredFocusMin * 60);
   const [running, setRunning] = useState(false);
   const [sessionDistractions, setSessionDistractions] = useState(0);
+  const [timerAnnouncement, setTimerAnnouncement] = useState('');
 
   const [newSite, setNewSite] = useState('');
   const [distractionSource, setDistractionSource] = useState('');
@@ -100,6 +108,8 @@ export const FocusPage: React.FC = () => {
 
   const activeSessionIdRef = useRef<string | null>(null);
   const completionDispatchedRef = useRef(false);
+  const announcedMinuteRef = useRef(-1);
+  const dialRef = useRef<HTMLDivElement>(null);
 
   const totalSeconds = useMemo(() => {
     if (mode === 'short') return preferredFocusMin * 60;
@@ -107,6 +117,17 @@ export const FocusPage: React.FC = () => {
     if (mode === 'break') return preferredBreakMin * 60;
     return Math.max(5, Math.min(180, customMinutes)) * 60;
   }, [mode, customMinutes, preferredFocusMin, preferredBreakMin]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const duration = Number(params.get('duration'));
+    if (duration !== 25 && duration !== 50) return;
+    setMode('custom');
+    setCustomMinutes(duration);
+    params.delete('duration');
+    const search = params.toString();
+    navigate({ pathname: location.pathname, search: search ? `?${search}` : '' }, { replace: true });
+  }, [location.pathname, location.search, navigate]);
 
   useEffect(() => {
     if (!running) {
@@ -126,10 +147,33 @@ export const FocusPage: React.FC = () => {
   }, [running]);
 
   useEffect(() => {
+    if (!running || secondsLeft <= 0 || secondsLeft % 300 !== 0) return;
+    const minute = Math.ceil(secondsLeft / 60);
+    if (announcedMinuteRef.current === minute) return;
+    announcedMinuteRef.current = minute;
+    setTimerAnnouncement(`${minute} minutes remaining.`);
+  }, [running, secondsLeft]);
+
+  useEffect(() => {
     if (!running || secondsLeft > 0 || completionDispatchedRef.current) return;
     completionDispatchedRef.current = true;
     setRunning(false);
     playInterfaceSound('focusComplete');
+    setTimerAnnouncement('Focus session complete.');
+    if (hudIntensity.level !== 'minimal') {
+      triggerHudHaptic('success');
+      const bounds = dialRef.current?.getBoundingClientRect();
+      if (bounds) {
+        triggerHudBurst({
+          x: bounds.left + bounds.width / 2,
+          y: bounds.top + bounds.height / 2,
+          color: '#67E8F9',
+          count: 140,
+          intensity: hudIntensity.level,
+        });
+        playInterfaceSound('burst');
+      }
+    }
     const completedSession: FocusSession = {
       id: activeSessionIdRef.current ?? `fs-${Date.now()}`,
       date: toDateKey(new Date(), data?.preferences.timeZone),
@@ -152,6 +196,7 @@ export const FocusPage: React.FC = () => {
     sessionDistractions,
     logFocusSession,
     data?.preferences.timeZone,
+    hudIntensity.level,
   ]);
 
   const focusUtilityConfig = useMemo(
@@ -259,15 +304,26 @@ export const FocusPage: React.FC = () => {
   })();
 
   const handleStart = () => {
+    const isResuming = Boolean(activeSessionIdRef.current);
+    const minutesRemaining = Math.ceil(secondsLeft / 60);
     playInterfaceSound('focusStart');
+    if (hudIntensity.level !== 'minimal') triggerHudHaptic('tap');
+    announcedMinuteRef.current = minutesRemaining;
+    setTimerAnnouncement(
+      isResuming
+        ? `Focus session resumed. ${minutesRemaining} minutes remaining.`
+        : `Focus session started. ${minutesRemaining} minutes.`,
+    );
     setRunning(true);
   };
 
   const handleStopAndSave = async () => {
     setRunning(false);
+    setTimerAnnouncement('Focus session ended.');
     const elapsedMin = Math.floor((totalSeconds - secondsLeft) / 60);
     if (elapsedMin >= 1) {
       playInterfaceSound('focusComplete');
+      if (hudIntensity.level !== 'minimal') triggerHudHaptic('success');
       await logFocusSession({
         id: `fs-${Date.now()}`,
         date: today,
@@ -411,7 +467,7 @@ export const FocusPage: React.FC = () => {
           )}
 
           {/* Hexagonal Bezel + Precision 60-Tick Chronometer Dial */}
-          <div className="relative flex items-center justify-center" data-testid="focus-timer-dial">
+          <div ref={dialRef} className="relative flex items-center justify-center" data-testid="focus-timer-dial">
             <svg className="w-[140px] h-[140px] sm:w-[148px] sm:h-[148px]" viewBox="0 0 280 280" aria-hidden="true">
               <polygon
                 points={hexOuterPoints}
@@ -420,7 +476,17 @@ export const FocusPage: React.FC = () => {
                 strokeWidth="1.2"
                 strokeDasharray="6 6"
                 strokeOpacity={running ? '0.65' : '0.25'}
-                className={running ? 'hud-reticle-spin' : undefined}
+                className={running && hudIntensity.level !== 'minimal' && !hudIntensity.paused ? 'hud-reticle-spin' : undefined}
+              />
+              <circle
+                cx="140"
+                cy="140"
+                r="128"
+                fill="none"
+                stroke="var(--accent-primary)"
+                strokeWidth="2"
+                strokeDasharray="1 9"
+                className={hudIntensity.level !== 'minimal' && !hudIntensity.paused ? 'hud-reticle-spin' : undefined}
               />
               {Array.from({ length: 60 }).map((_, i) => {
                 const angle = (i / 60) * 2 * Math.PI - Math.PI / 2;
@@ -440,6 +506,13 @@ export const FocusPage: React.FC = () => {
                   />
                 );
               })}
+              <circle
+                cx="140"
+                cy="140"
+                r="58"
+                fill="var(--accent-primary)"
+                opacity={0.08 + progressRatio * 0.32}
+              />
               <circle cx="140" cy="140" r={r} fill="none" stroke="var(--surface-subtle)" strokeWidth="8" />
               <circle
                 cx="140"
@@ -455,14 +528,15 @@ export const FocusPage: React.FC = () => {
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="font-hud text-2xl sm:text-3xl font-bold tabular-nums tracking-tight text-[var(--ink-primary)]">
+              <span role="timer" aria-live="off" aria-label={`${mm}:${ss} remaining`} className="font-hud text-2xl sm:text-3xl font-bold tabular-nums tracking-tight text-[var(--ink-primary)]">
                 {mm}:{ss}
               </span>
-              <span className="font-mono text-[9.5px] tracking-[0.14em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)] mt-0.5">
-                {running ? 'Active' : mode === 'break' ? 'Break' : 'Standby'}
+              <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)] mt-0.5">
+                {running ? (progressRatio >= 0.95 ? 'COOLDOWN' : 'ENGAGED') : 'STANDBY'}
               </span>
             </div>
           </div>
+          <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{timerAnnouncement}</span>
 
           <div className="w-full max-w-md">
             <Input

@@ -10,9 +10,9 @@ import {
 } from '@dnd-kit/core';
 import {
   SortableContext,
+  rectSortingStrategy,
   sortableKeyboardCoordinates,
   useSortable,
-  verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Eye, EyeOff, GripVertical } from 'lucide-react';
@@ -94,7 +94,7 @@ const SortableWidget: React.FC<{
               type="button"
               onClick={() => onSizeChange(option)}
               aria-pressed={size === option}
-              className="min-h-[36px] min-w-[36px] border border-[var(--border-subtle)] font-mono text-[11px] aria-pressed:border-[var(--accent-primary)] aria-pressed:text-[var(--accent-primary)]"
+              className="min-h-[44px] min-w-[44px] border border-[var(--border-subtle)] font-mono text-[11px] aria-pressed:border-[var(--accent-primary)] aria-pressed:text-[var(--accent-primary)] sm:min-h-[36px] sm:min-w-[36px]"
             >
               {option}
             </button>
@@ -135,7 +135,7 @@ export const DashboardEditGrid: React.FC<DashboardEditGridProps> = ({
       onDragEnd={onDragEnd}
       accessibility={{ announcements: SORT_ANNOUNCEMENTS }}
     >
-      <SortableContext items={widgets} strategy={verticalListSortingStrategy}>
+      <SortableContext items={widgets} strategy={rectSortingStrategy}>
         <div className="dashboard-edit-grid">
           {widgets.map((id) => (
             <SortableWidget

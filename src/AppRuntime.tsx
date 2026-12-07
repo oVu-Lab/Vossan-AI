@@ -5,7 +5,8 @@ import { AppProvider, useApp } from './presentation/context/AppContext';
 import { LegalConsentProvider } from './presentation/context/LegalConsentContext';
 import { PremiumProvider } from './presentation/context/PremiumContext';
 import { AppShell } from './presentation/layout/AppShell';
-import { Button, ErrorState, SkeletonBlock } from './presentation/design-system/primitives';
+import { Button } from './presentation/design-system/primitives';
+import { HudAlert, HudSkeleton } from './presentation/design-system/hud';
 import { lazyWithRecovery, preloadableLazyRoute } from './presentation/routing/lazyRoute';
 
 // Route-level code splitting: public marketing routes, onboarding and the dashboard each ship
@@ -209,9 +210,11 @@ class AppErrorBoundary extends React.Component<
       return (
         <div className="min-h-screen flex items-center justify-center bg-[var(--surface-canvas)] p-6">
           <div className="max-w-md w-full space-y-4">
-            <ErrorState
-              title="Vossan AI encountered an unexpected error"
+            <HudAlert
+              code="ERR · RENDER-500"
+              title="ALERT"
               message={this.state.message}
+              details={this.state.message}
               onRetry={() => window.location.reload()}
             />
             <div className="flex justify-center">
@@ -227,13 +230,13 @@ class AppErrorBoundary extends React.Component<
   }
 }
 
-const PageLoader: React.FC = () => (
+const PageLoader: React.FC<{ intensityLevel?: 'minimal' | 'standard' | 'max' }> = ({ intensityLevel = 'standard' }) => (
   <div className="space-y-4 py-4">
-    <SkeletonBlock className="h-14 w-2/3" />
-    <SkeletonBlock className="h-44 w-full" />
+    <HudSkeleton intensityLevel={intensityLevel} bootText="LINKING LOCAL VAULT…" className="h-14 w-2/3" />
+    <HudSkeleton intensityLevel={intensityLevel} bootText="COMPUTING DAILY CORE…" className="h-44 w-full" />
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <SkeletonBlock className="h-32" />
-      <SkeletonBlock className="h-32" />
+      <HudSkeleton intensityLevel={intensityLevel} bootText="SYNCING HABIT SIGNAL…" className="h-32" />
+      <HudSkeleton intensityLevel={intensityLevel} bootText="LOADING MISSION DATA…" className="h-32" />
     </div>
   </div>
 );
@@ -265,8 +268,8 @@ const FirstLaunchRedirectHandler: React.FC = () => {
 const VaultBootScreen: React.FC = () => (
   <div className="min-h-screen bg-[var(--surface-canvas)] flex items-center justify-center p-8">
     <div className="w-full max-w-md space-y-3">
-      <SkeletonBlock className="h-10 w-40 mx-auto" />
-      <SkeletonBlock className="h-24 w-full" />
+      <HudSkeleton bootText="LINKING LOCAL VAULT…" className="h-10 w-40 mx-auto" />
+      <HudSkeleton bootText="COMPUTING DAILY CORE…" className="h-24 w-full" />
     </div>
   </div>
 );
@@ -282,7 +285,7 @@ const AppRoutes: React.FC = () => {
     return (
       <div className="min-h-screen bg-[var(--surface-canvas)] flex items-center justify-center p-6">
         <div className="max-w-md w-full">
-          <ErrorState title="Could not open local Vossan AI storage" message={error} onRetry={refreshData} />
+          <HudAlert code="ERR · VAULT-500" title="ALERT" message={error} details={error} onRetry={refreshData} />
         </div>
       </div>
     );
@@ -298,7 +301,7 @@ const AppRoutes: React.FC = () => {
   );
 
   return (
-    <Suspense fallback={<PageLoader />}>
+    <Suspense fallback={<PageLoader intensityLevel={data?.preferences.hudIntensity} />}>
       <Routes>
         {/* Standalone Entry, Onboarding & Public Legal Flows */}
         <Route path="/welcome" element={<WelcomePage />} />

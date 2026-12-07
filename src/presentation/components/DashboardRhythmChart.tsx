@@ -51,6 +51,8 @@ export const DashboardRhythmChart: React.FC<{
           filter="url(#dashboard-rhythm-line-glow)"
           dot={false}
           activeDot={false}
+          tooltipType="none"
+          legendType="none"
           {...getChartAnimationProps({ level: intensity })}
         />
         <Line

@@ -494,6 +494,98 @@
   transform-origin: center;
 }
 
+.dashboard-layout-card {
+  transform: translate3d(var(--px, 0), var(--py, 0), 0) rotate(var(--pr, 0));
+  transition: transform 120ms linear;
+}
+
+.hud-skeleton-sweep {
+  opacity: 0.32;
+  background: linear-gradient(110deg, transparent 20%, var(--accent-primary) 48%, transparent 76%);
+  transform: translateX(-120%);
+  animation: hud-skeleton-sweep 1800ms ease-in-out infinite;
+}
+
+.hud-skeleton > div {
+  min-height: inherit;
+}
+
+.hud-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.hud-sheen::after {
+  position: absolute;
+  inset: -20% auto -20% -60%;
+  width: 42%;
+  content: '';
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.38), transparent);
+  transform: skewX(-20deg);
+  animation: hud-sheen-sweep 900ms ease-out 1;
+}
+
+.hud-today-bracket-pulse {
+  animation: hud-bracket-pulse 1800ms ease-in-out infinite;
+}
+
+.coach-waveform-bar {
+  width: 2px;
+  height: 100%;
+  background: var(--accent-primary);
+  opacity: 0.72;
+  transform: scaleY(0.18);
+  transform-origin: bottom;
+}
+
+.coach-waveform-max {
+  animation: coach-waveform-scale 760ms ease-in-out infinite alternate;
+}
+
+.coach-waveform-standard {
+  animation: coach-waveform-scale 1400ms ease-in-out infinite alternate;
+}
+
+.coach-waveform-static .coach-waveform-bar {
+  transform: scaleY(0.2);
+}
+
+.coach-waveform-paused .coach-waveform-bar {
+  animation-play-state: paused;
+}
+
+.coach-streaming-caret {
+  display: inline-block;
+  color: var(--accent-primary);
+  animation: coach-caret-blink 900ms steps(2, start) infinite;
+}
+
+@keyframes hud-sheen-sweep {
+  0% { opacity: 0; transform: translateX(0) skewX(-20deg); }
+  20% { opacity: 0.6; }
+  100% { opacity: 0; transform: translateX(360%) skewX(-20deg); }
+}
+
+@keyframes hud-skeleton-sweep {
+  to { transform: translateX(120%); }
+}
+
+@keyframes hud-bracket-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+@keyframes coach-waveform-scale {
+  0% { transform: scaleY(0.18); }
+  100% { transform: scaleY(0.82); }
+}
+
+@keyframes coach-caret-blink {
+  to { opacity: 0; }
+}
+
 /* Orbital Signal Sigil Motion Primitives (transform & opacity ONLY) */
 @keyframes sigil-spin-cw {
   from {
@@ -1892,7 +1984,7 @@
   border: 1px solid var(--border-glow);
   padding: 0.2rem 0.35rem;
   color: var(--accent-primary);
-  font: 600 10px/1 var(--font-mono);
+  font: 600 11px/1 var(--font-mono);
   letter-spacing: 0.08em;
 }
 .hud-panel-status-led {

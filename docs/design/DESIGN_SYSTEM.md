@@ -27,12 +27,20 @@ The HUD v2 visual system is implemented in `src/index.css` and `src/presentation
 
 ## Components
 
-- `hud.tsx`: `GlassPanel`, `ChamferPanel`, `HudChip`, gauges, telemetry, and the ambient command backdrop.
-- `primitives.tsx`: accessible buttons, inputs, selects, dialogs, headers, error/empty states, and skeletons.
+- `useHudIntensity` resolves `minimal`, `standard`, or `max` from preferences, honors reduced motion, and reports a paused state while the document is hidden. Effects should use the resolved level and pause state rather than maintaining independent settings.
+- `HudPanel.tsx` provides the coded, status-aware dashboard panel frame; `hud.tsx` provides `ChamferPanel`, `TelemetryChip`, `XpLevelRing`, `StreakEnergyMeter`, `HexBadge`, `SegmentedGauge`, and the other HUD primitives.
+- `HudChartFrame.tsx` and `hudCharts.tsx` frame charts with text summaries and accessible data equivalents.
+- `CommandPalette.tsx` provides keyboard navigation and route actions, including focus-session duration presets.
+- `primitives.tsx` provides accessible buttons, inputs, selects, dialogs, headers, and base empty/error/skeleton states. `HudSkeleton`, `HudEmptyState`, and `HudAlert` provide their instrument-console variants.
+- `AppShell.tsx` renders compact HUD toasts with semantic status roles, a three-item visible limit, and pauseable dismissal timers.
 - `BrandMark.tsx` and `OrbitalSignalSigil.tsx`: shared Vossan identity and orbital signal marks.
 - `Sheet.tsx`: mobile navigation sheet with modal focus behavior.
 
 Prefer one surface per content group, hairline borders, clear type hierarchy, and touch targets of at least 44px for primary mobile controls. Place `.hud-scrim` behind text when layered/animated backdrops reduce legibility.
+
+## Effects and feedback
+
+`src/presentation/effects/` contains optional, lazy-loaded visual and device effects. `ScanSweep` and `DataTicks` provide restrained panel details; `ParticleBurst` is an imperative, short-lived canvas effect loaded on demand; `useParallax` is a single-loop pointer effect for the dashboard; and `haptics` exposes the user-configurable touch feedback preference. Keep all effects gated by HUD intensity, pause them while hidden or offscreen where applicable, and ensure the Minimal setting remains fully usable without decorative motion. `design-system/sound.ts` uses the Web Audio synth for short, gesture-triggered interface cues.
 
 ## Accessibility
 

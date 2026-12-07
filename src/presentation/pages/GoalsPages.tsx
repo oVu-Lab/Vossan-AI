@@ -417,7 +417,7 @@ export const GoalsPage: React.FC = () => {
                       className="p-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] hover:border-[var(--border-strong)] transition-colors flex flex-col justify-between gap-2"
                     >
                       <div className="space-y-1 min-w-0">
-                        <p className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)] truncate">
+                        <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-muted)] truncate">
                           {starter.category} · {starter.horizon}-term · {starter.offsetDays}d
                         </p>
                         <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)] leading-snug truncate">
@@ -445,6 +445,10 @@ export const GoalsPage: React.FC = () => {
                   const prog = calculateGoalProgress(goal, data.milestones, data.tasks, today);
                   const accent = goal.status === 'completed' ? 'var(--signal-emerald)' : 'var(--accent-primary)';
                   const isSingle = visibleGoals.length === 1;
+                  const nextMilestone = data.milestones
+                    .filter((milestone) => milestone.goalId === goal.id)
+                    .sort((a, b) => a.order - b.order)
+                    .find((milestone) => !milestone.completed);
                   return (
                     <ChamferPanel
                       as="article"
@@ -474,7 +478,7 @@ export const GoalsPage: React.FC = () => {
                         </Link>
                         {goal.description && (
                           <p
-                            className={`text-[11.5px] text-[var(--ink-secondary)] ${
+                            className={`text-[12px] text-[var(--ink-secondary)] ${
                               isSingle ? 'line-clamp-3' : 'line-clamp-2'
                             } leading-snug`}
                           >
@@ -491,8 +495,31 @@ export const GoalsPage: React.FC = () => {
                         label={`${goal.title} completion`}
                       />
 
+                      {goal.status === 'active' && (
+                        <div className="space-y-1">
+                          {prog.isOverdue ? (
+                            <p className="flex items-center gap-1.5 font-mono text-[11px] uppercase text-[var(--highlight-primary)]">
+                              <span aria-hidden="true" className="h-2 w-2 bg-[var(--highlight-primary)]" />
+                              <strong>OVERDUE</strong> · T+{Math.abs(prog.daysRemaining)} DAYS OVERDUE
+                            </p>
+                          ) : (
+                            <p className="font-mono text-[11px] uppercase text-[var(--ink-secondary)]">
+                              T-{prog.daysRemaining} DAYS
+                            </p>
+                          )}
+                          {nextMilestone && (
+                            <p className="truncate text-[12px] text-[var(--ink-secondary)]">
+                              <span className="font-mono text-[11px] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                                NEXT WAYPOINT
+                              </span>
+                              {' · '}{nextMilestone.title}
+                            </p>
+                          )}
+                        </div>
+                      )}
+
                       <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-xs">
-                        <div className="font-mono text-[10.5px] tabular-nums text-[var(--ink-muted)] truncate">
+                        <div className="font-mono text-[12px] tabular-nums text-[var(--ink-muted)] truncate">
                           {prog.completedMilestones}/{prog.totalMilestones} milestones · Target {goal.targetDate}
                           {prog.isOverdue ? ' (Past)' : ''}
                         </div>
