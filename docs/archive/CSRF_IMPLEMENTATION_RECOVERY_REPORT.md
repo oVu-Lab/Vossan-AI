@@ -52,7 +52,7 @@
 - `docs/CSRF_ARCHITECTURE.md`
 - `docs/CSRF_TESTING.md`
 - `docs/RELEASE_NOTES_CSRF.md`
-- `docs/CSRF_IMPLEMENTATION_RECOVERY_REPORT.md`
+- `docs/archive/CSRF_IMPLEMENTATION_RECOVERY_REPORT.md`
 
 ## 4. Client integration fixes
 

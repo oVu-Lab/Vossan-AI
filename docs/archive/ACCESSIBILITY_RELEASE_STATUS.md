@@ -1,7 +1,7 @@
 # Vossan AI — Accessibility Release Status
 
 **Date:** 2026-12-02  
-**Scope:** Release-readiness status for accessibility based on `docs/ACCESSIBILITY_AUDIT.md`, `docs/FINAL_RELEASE_GATE_REPORT.md`, source evidence, and existing automated tests.  
+**Scope:** Release-readiness status for accessibility based on `docs/ACCESSIBILITY_AUDIT.md`, `docs/archive/FINAL_RELEASE_GATE_REPORT.md`, source evidence, and existing automated tests.  
 **Status:** NOT READY — targeted controls are implemented, but full WCAG 2.2 AA evidence is absent.
 
 ---

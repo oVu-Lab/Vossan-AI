@@ -241,7 +241,7 @@
 - `package.json` — Registered `src/application/coachStreaming.test.ts` in `npm test`.
 - `src/presentation/pages/OnboardingPages.tsx` — Fixed outdated server-memory/proxy disclosures on `/welcome`, `/onboarding`, and `/ai-setup`.
 - `src/presentation/components/AIProviderConnectPanel.tsx` — Fixed outdated server-session/saved-on-server key status labels.
-- `docs/RUNTIME_VERIFICATION_REPORT.md` — Recorded complete runtime, production PWA offline, AI Coach streaming fix, manual Gemini checklist, and Cloudflare Preview blocker evidence.
+- `docs/archive/RUNTIME_VERIFICATION_REPORT.md` — Recorded complete runtime, production PWA offline, AI Coach streaming fix, manual Gemini checklist, and Cloudflare Preview blocker evidence.
 
 ### Remaining Blockers
 1. **Manual Live Gemini Browser Test**: Requires the user to enter a non-production Google AI Studio key manually in Chrome `/ai-setup` with DevTools Network open (Checklist in Section 3.2).

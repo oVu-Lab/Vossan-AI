@@ -146,7 +146,7 @@ and complete terms — it is not a routine verification step.
 | 8.8 | Provider eligibility restrictions not bypassed | Confirm |
 
 All current AI Coach and Gemini evidence is mock-based
-(`docs/AI_COACH_LIFECYCLE_E2E_REPORT.md`, `docs/FINAL_RELEASE_GATE_REPORT.md`). Verification
+(`docs/archive/AI_COACH_LIFECYCLE_E2E_REPORT.md`, `docs/archive/FINAL_RELEASE_GATE_REPORT.md`). Verification
 must go **through** the eligibility gates, never around them.
 
 ## 9. Backup, restore, and recovery
@@ -213,4 +213,4 @@ Record for every line: result, timestamp, operator identity, and a non-secret ev
 reference. Closure requires dated evidence for P0-9, P1-2, P1-20, P1-21, P1-22, and P1-23.
 
 **No release readiness claim may be made from this checklist alone.** The full gate in
-`docs/FINAL_RELEASE_GATE_REPORT.md` must be re-run after production evidence is collected.
+`docs/archive/FINAL_RELEASE_GATE_REPORT.md` must be re-run after production evidence is collected.

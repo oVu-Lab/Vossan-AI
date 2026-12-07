@@ -3,7 +3,7 @@
 ## Phase 1: Complete Product Audit
 - Inspect all routes, navigation, workspace, goals, habits, XP, AI Coach, calibration, settings, premium, devices, sync, privacy, PWA, public pages.
 - For each feature: entry point, workflow, empty/loading/success/error states, persistence, mobile, accessibility, test coverage.
-- Create `docs/PRODUCT_QUALITY_AUDIT.md` with P0/P1/P2/P3 classifications, file references, reproduction steps.
+- Create `docs/archive/PRODUCT_QUALITY_AUDIT.md` with P0/P1/P2/P3 classifications, file references, reproduction steps.
 
 ## Phase 2: UX and Interaction Quality
 - Navigation consistency, active states, no dead-ends, back-navigation, mobile behavior.

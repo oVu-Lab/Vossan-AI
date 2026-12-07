@@ -8,8 +8,8 @@
   `src/domain/aiErrorPresentation.test.ts`, `src/domain/aiErrorPresentation.ts`,
   `src/domain/aiRouting.ts`, `src/presentation/pages/AICoachPage.tsx`,
   `src/server/ai/providerPipeline.ts`, `src/server/cloudflare/aiGateway.ts`.
-- Untracked (kept): `docs/AI_COACH_ERROR_AUDIT.md`, `docs/AI_COACH_ERROR_TEST_MATRIX.md`,
-  `docs/AI_COACH_RELIABILITY_REPORT.md`, `e2e/scenario-ai-coach-reliability.mjs`,
+- Untracked (kept): `docs/archive/AI_COACH_ERROR_AUDIT.md`, `docs/AI_COACH_ERROR_TEST_MATRIX.md`,
+  `docs/archive/AI_COACH_RELIABILITY_REPORT.md`, `e2e/scenario-ai-coach-reliability.mjs`,
   `src/application/aiCoachReliability.test.ts`.
 
 ## Interruption point
@@ -55,8 +55,8 @@ now switches threads mid-request and asserts no loading/Stop control leaks acros
 - Added deterministic delayed-provider browser scenarios for delete-during-generation and
   navigate-away-during-generation. Both pass; reliability E2E is now 13/13.
 - Repaired a correction-retry-after-abort defect and added `pagehide` cancellation for full
-  document navigation. See `docs/AI_COACH_LIFECYCLE_E2E_REPORT.md`.
-- Final release gate was re-audited; see `docs/FINAL_RELEASE_GATE_REPORT.md`.
+  document navigation. See `docs/archive/AI_COACH_LIFECYCLE_E2E_REPORT.md`.
+- Final release gate was re-audited; see `docs/archive/FINAL_RELEASE_GATE_REPORT.md`.
 
 ## Outstanding blockers
 - Live-provider, legal, production-verification, accessibility, monetization, and

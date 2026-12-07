@@ -22,4 +22,4 @@ Vossan AI follows a strict five-layer Clean / Hexagonal architecture governed by
 5. **L4 — Bootstrap (`src/bootstrap/container.ts`, `src/App.tsx`, `src/main.tsx`)**: Composition root instantiating L2 adapters once and injecting them into `AppProvider`.
 
 ## Privacy & Legal Documentation
-Legal drafts and data-flow/retention disclosures live in [`docs/legal/`](./legal/README.md). They are marked **DRAFT — LEGAL REVIEW REQUIRED** and describe verified source behavior, not deployed runtime state or legal compliance.
+Legal drafts and data-flow/retention disclosures live in [`docs/legal/`](../legal/README.md). They are marked **DRAFT — LEGAL REVIEW REQUIRED** and describe verified source behavior, not deployed runtime state or legal compliance.

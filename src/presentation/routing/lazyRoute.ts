@@ -196,3 +196,31 @@ export function installVitePreloadErrorRecovery(runtime: ChunkRecoveryRuntime = 
   window.addEventListener('vite:preloadError', handler);
   return () => window.removeEventListener('vite:preloadError', handler);
 }
+
+export type PreloadableRoute<T extends ComponentType<any>> = React.FC<React.ComponentProps<T>> & {
+  /** Loads the chunk ahead of render; once resolved the route renders without suspending. */
+  preload: () => Promise<void>;
+};
+
+/**
+ * Like lazyWithRecovery, but exposes `preload()`. Used for prerendered public routes: main.tsx
+ * preloads the matching chunk before mounting so the static HTML is replaced by identical markup
+ * in one commit (no Suspense fallback flash, no layout shift).
+ */
+export function preloadableLazyRoute<T extends ComponentType<any>>(
+  importer: () => Promise<{ default: T }>,
+  routeKey: string,
+  runtime?: ChunkRecoveryRuntime,
+): PreloadableRoute<T> {
+  let resolved: T | null = null;
+  const load = () =>
+    loadChunkWithRecovery(importer, routeKey, runtime).then((mod) => {
+      resolved = mod.default;
+      return mod;
+    });
+  const Lazy = lazy(load);
+  const Route = ((props: React.ComponentProps<T>) =>
+    resolved ? React.createElement(resolved, props) : React.createElement(Lazy, props)) as PreloadableRoute<T>;
+  Route.preload = () => load().then(() => undefined);
+  return Route;
+}

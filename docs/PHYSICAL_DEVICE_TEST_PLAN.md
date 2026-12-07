@@ -17,7 +17,7 @@ P1-3/P1-5.
 
 - **Current emulator evidence (already collected):** Chromium `159.0.8154.6` for project
   E2E and system Chrome `158.0.8127.108` for the local DOM scan, per
-  `docs/ACCESSIBILITY_22AA_FINAL_AUDIT.md`. Results cover 7 public routes:
+  `docs/archive/ACCESSIBILITY_22AA_FINAL_AUDIT.md`. Results cover 7 public routes:
   `/welcome`, `/about`, `/pricing`, `/contact`, `/legal`, `/legal/terms`, `/legal/privacy`
   — clean for landmarks, accessible names, duplicate IDs, 44px targets, and overflow.
 - **What emulator evidence cannot establish:** real screen-reader behavior, mobile Safari
@@ -74,7 +74,7 @@ tab.
 | B7 | Safe-area insets respected on notched/dynamic-island devices | ☐ | ☐ | — |
 | B8 | Landscape orientation remains usable | ☐ | ☐ | ☐ |
 
-320px reflow and text spacing are the items `docs/ACCESSIBILITY_22AA_FINAL_AUDIT.md:46`
+320px reflow and text spacing are the items `docs/archive/ACCESSIBILITY_22AA_FINAL_AUDIT.md:46`
 explicitly marks incomplete — they must be recorded here.
 
 ## C. Offline behavior

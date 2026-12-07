@@ -6,3 +6,4 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+Sitemap: https://vossan-ai.pages.dev/sitemap.xml

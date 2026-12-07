@@ -39,7 +39,7 @@ import { DualXpGauge } from '../design-system/hud';
 import { OrbitalSignalSigil } from '../design-system/OrbitalSignalSigil';
 import { mapLevelToSigilTier } from '../design-system/orbitalSigilSpec';
 import { MOTION_TRANSITIONS, useReducedMotionSafe } from '../design-system/motion';
-import { MeridianMark } from './AppShell';
+import { MeridianMark } from '../design-system/BrandMark';
 import { APP_CONFIG } from '../../config/appConfig';
 
 interface NavGroup {

@@ -1,6 +1,6 @@
 {
   "name": "Vossan AI",
-  "description": "Vossan AI is a calm, local-first Personal Operating System for personal growth, self-understanding, AI coaching, habit tracking, daily planning, and execution.",
+  "description": "Vossan is the free, private AI Personal OS for habits, goals, focus, fitness, and growth — everything stays on your device.",
   "requestFramePermissions": [
     "camera"
   ],

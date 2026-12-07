@@ -544,3 +544,63 @@ export const AmbientCommandBackdrop: React.FC<{
     />
   </div>
 );
+
+/* -------------------------------------------------------------------------- */
+/* Glass Panel (extends ChamferPanel with blur, glow border, power-on reveal) */
+/* -------------------------------------------------------------------------- */
+export interface GlassPanelProps extends ChamferPanelProps {
+  /** Animated clip-path "power-on" reveal (420ms). Disabled automatically under reduced motion via CSS. */
+  powerOn?: boolean;
+  /** Lift 2px + glow border on hover/focus-within. */
+  hoverLift?: boolean;
+  /** Solid scrim behind content for worst-case text contrast over animated backdrops. */
+  scrim?: boolean;
+}
+
+export const GlassPanel: React.FC<GlassPanelProps> = ({
+  powerOn = false,
+  hoverLift = false,
+  scrim = false,
+  brackets = true,
+  className = '',
+  children,
+  ...rest
+}) => (
+  <ChamferPanel
+    brackets={brackets}
+    className={`hud-glass ${powerOn ? 'hud-power-on' : ''} ${hoverLift ? 'hud-glass-hover' : ''} ${className}`}
+    {...rest}
+  >
+    {scrim && <span aria-hidden="true" className="pointer-events-none absolute inset-0 hud-scrim opacity-70" />}
+    <div className={scrim ? 'relative' : 'contents'}>{children}</div>
+  </ChamferPanel>
+);
+
+/* -------------------------------------------------------------------------- */
+/* HUD micro label / proof chip                                               */
+/* -------------------------------------------------------------------------- */
+export const HudChip: React.FC<{
+  children: React.ReactNode;
+  tone?: 'accent' | 'amber' | 'emerald' | 'magenta' | 'neutral';
+  className?: string;
+}> = ({ children, tone = 'accent', className = '' }) => {
+  const color =
+    tone === 'amber'
+      ? 'var(--highlight-primary)'
+      : tone === 'emerald'
+        ? 'var(--signal-emerald)'
+        : tone === 'magenta'
+          ? 'var(--signal-magenta)'
+          : tone === 'neutral'
+            ? 'var(--ink-secondary)'
+            : 'var(--accent-strong)';
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 chamfer-xs border px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.14em] whitespace-nowrap bg-[var(--surface-scrim)] ${className}`}
+      style={{ borderColor: `color-mix(in srgb, ${color} 45%, transparent)`, color }}
+    >
+      <span aria-hidden="true" className="w-1.5 h-1.5 shrink-0" style={{ backgroundColor: color }} />
+      {children}
+    </span>
+  );
+};

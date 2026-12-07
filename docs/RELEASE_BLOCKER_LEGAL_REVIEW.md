@@ -11,7 +11,7 @@
 ## 1. Review Basis
 
 ### Documents Reviewed
-- `docs/FINAL_RELEASE_GATE_REPORT.md`
+- `docs/archive/FINAL_RELEASE_GATE_REPORT.md`
 - `docs/LEGAL_RELEASE_REVIEW.md`
 - `docs/legal/TERMS_OF_SERVICE_DRAFT.md`
 - `docs/legal/PRIVACY_POLICY_DRAFT.md`

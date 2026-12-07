@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   Check,
@@ -20,90 +20,22 @@ import {
 } from 'lucide-react';
 import { APP_CONFIG } from '../../config/appConfig';
 import { OFFICIAL_CONTACT_EMAIL } from '../../domain/legalConsent';
-import { LegalFooter } from '../components/LegalFooter';
+import { MarketingLayout } from '../marketing/MarketingChrome';
+import { PUBLIC_ROUTE_META, Seo } from '../seo/Seo';
+import { FREE_PLAN_FEATURES, FREE_PREMIUM_FEATURES, PAID_PREMIUM_FEATURES } from '../marketing/pricingData';
 import { ChamferPanel } from '../design-system/hud';
 import { Button, PageHeader } from '../design-system/primitives';
-
-const BrandMark: React.FC<{ className?: string }> = ({ className = 'w-6 h-6' }) => (
-  <svg viewBox="0 0 36 36" fill="none" className={className} aria-hidden="true">
-    <polygon
-      points="18,2.5 31.5,10.2 31.5,25.8 18,33.5 4.5,25.8 4.5,10.2"
-      stroke="var(--accent-primary)"
-      strokeWidth="1.8"
-      fill="var(--accent-soft)"
-    />
-    <polygon
-      points="18,7.5 27,12.7 27,23.3 18,28.5 9,23.3 9,12.7"
-      stroke="currentColor"
-      strokeOpacity="0.3"
-      strokeWidth="1"
-    />
-    <path
-      d="M12.5 22.5 L18 11.5 L23.5 22.5"
-      stroke="var(--accent-primary)"
-      strokeWidth="2.1"
-      strokeLinejoin="miter"
-    />
-    <circle cx="18" cy="11.5" r="2" fill="var(--highlight-primary)" />
-  </svg>
-);
-
-const PUBLIC_NAV_ITEMS = [
-  { to: '/about', label: 'About' },
-  { to: '/pricing', label: 'Pricing' },
-  { to: '/contact', label: 'Contact' },
-  { to: '/legal', label: 'Policies' },
-] as const;
 
 interface PublicPageShellProps {
   children: React.ReactNode;
   maxWidthClass?: string;
 }
 
-const PublicPageShell: React.FC<PublicPageShellProps> = ({
-  children,
-  maxWidthClass = 'max-w-6xl',
-}) => (
-  <div className="min-h-screen flex flex-col bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
-    <header className="sticky top-0 z-20 border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)]">
-      <div className={`${maxWidthClass} mx-auto px-4 sm:px-6 h-11 flex items-center justify-between gap-3`}>
-        <Link to="/welcome" className="inline-flex min-h-[44px] sm:min-h-[28px] items-center gap-2 shrink-0">
-          <BrandMark className="w-6 h-6" />
-          <span className="font-display text-sm font-bold tracking-[0.12em] uppercase text-[var(--ink-primary)]">
-            {APP_CONFIG.name}
-          </span>
-        </Link>
-
-        <nav aria-label="Public navigation" className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto">
-          {PUBLIC_NAV_ITEMS.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={({ isActive }) =>
-                `inline-flex items-center min-h-[44px] sm:min-h-[28px] px-2.5 chamfer-xs text-xs font-medium whitespace-nowrap transition-colors ${
-                  isActive
-                    ? 'bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
-                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
-                }`
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
-          <Link to="/" className="hidden sm:inline-flex ml-1 shrink-0">
-            <Button variant="primary" size="sm">
-              Open Workspace
-            </Button>
-          </Link>
-        </nav>
-      </div>
-    </header>
-
-    <main className={`flex-1 w-full ${maxWidthClass} mx-auto px-4 sm:px-6 py-3.5 sm:py-4 space-y-3`}>
-      {children}
-      <LegalFooter className="mt-4" />
-    </main>
-  </div>
+/** Public page shell: shared HUD marketing header/backdrop/footer, content in a readable column. */
+export const PublicPageShell: React.FC<PublicPageShellProps> = ({ children, maxWidthClass = 'max-w-6xl' }) => (
+  <MarketingLayout>
+    <div className={`${maxWidthClass} mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-4`}>{children}</div>
+  </MarketingLayout>
 );
 
 /* -------------------------------------------------------------------------- */
@@ -113,11 +45,12 @@ const PublicPageShell: React.FC<PublicPageShellProps> = ({
 export const AboutPage: React.FC = () => {
   return (
     <PublicPageShell>
+      <Seo {...PUBLIC_ROUTE_META['/about']} path="/about" />
       <div className="space-y-3" data-testid="about-page">
         <PageHeader
           kicker="About Vossan"
           title="An independent AI-powered interface and local-first productivity workspace"
-          subtitle="Organize habits, goals, planning, and structured AI critique locally on your device while keeping your AI provider accounts under your control."
+          subtitle="Organize habits, goals, planning, and AI coaching locally on your device while keeping your AI provider accounts under your control."
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <Link to="/pricing">
@@ -145,7 +78,7 @@ export const AboutPage: React.FC = () => {
               </h2>
               <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
                 Vossan provides the interface, workflow structure, local storage, and user experience for personal
-                planning, habit execution, reflection, and AI-assisted critique.{' '}
+                planning, habit execution, reflection, and AI-assisted coaching.{' '}
                 <strong className="text-[var(--ink-primary)]">Vossan is not an AI model provider.</strong> Vossan is
                 independent and is not Google, Gemini, or an official partner of any AI provider.
               </p>
@@ -158,7 +91,7 @@ export const AboutPage: React.FC = () => {
                 Interface &amp; Workflow
               </p>
               <p className="leading-snug">
-                Vossan builds the workspace, daily planning routines, context controls, and structured critique views.
+                Vossan builds the workspace, daily planning routines, context controls, and structured review views.
               </p>
             </div>
             <div className="space-y-0.5">
@@ -338,6 +271,7 @@ export const ContactPage: React.FC = () => {
 
   return (
     <PublicPageShell maxWidthClass="max-w-5xl">
+      <Seo {...PUBLIC_ROUTE_META['/contact']} path="/contact" />
       <div className="space-y-3" data-testid="contact-page">
         <PageHeader
           kicker="Contact"
@@ -448,30 +382,6 @@ export const ContactPage: React.FC = () => {
 /* 3. Pricing Page (/pricing)                                                 */
 /* -------------------------------------------------------------------------- */
 
-const FREE_PLAN_FEATURES = [
-  'Core productivity workflows run locally on your device (habits, goals, planner, calendar, focus, reflections, analytics)',
-  'IndexedDB (MeridianLocalDB) is your primary local database — works offline for core workflows under Apache License 2.0',
-  'No account required, zero background cloud synchronization, and zero advertising',
-  'Bring your own API key (BYOK) for supported AI providers; provider charges are billed separately by your provider',
-  'Built-in local JSON export and local storage reset controls in Data Management',
-] as const;
-
-const FREE_PREMIUM_FEATURES = [
-  'Optional multi-device cloud sync while IndexedDB remains your primary local store',
-  'Client-side AES-256-GCM end-to-end encryption for opted-in reflections and AI Coach history',
-  'Access to hosted Leaderboard and Community features (ages 13+)',
-  'Supported by non-personalized ads by default (no cross-site behavioral profiling)',
-  'Free with zero ads during AdSense review preview; switch back to Local-First mode anytime',
-] as const;
-
-const PAID_PREMIUM_FEATURES = [
-  'Everything in Free Premium — Multi-Device Sync, E2EE sensitive sync, Leaderboard, and Community',
-  'Zero advertising across all screens and zero ad scripts loaded',
-  '$0.99 USD/month billed monthly in advance via Stripe Checkout (auto-renews monthly)',
-  'Cancel anytime in one click via Manage Billing (Stripe Billing Portal) or email support',
-  'Cloud account data export and permanent cloud account deletion controls included',
-] as const;
-
 function readStripePaymentLink(): string | null {
   try {
     const raw = (import.meta as unknown as { env?: Record<string, string | undefined> })?.env?.VITE_STRIPE_PAYMENT_LINK;
@@ -489,6 +399,7 @@ export const PricingPage: React.FC = () => {
 
   return (
     <PublicPageShell>
+      <Seo {...PUBLIC_ROUTE_META['/pricing']} path="/pricing" />
       <div className="space-y-3" data-testid="pricing-page">
         <PageHeader
           kicker="Plans"

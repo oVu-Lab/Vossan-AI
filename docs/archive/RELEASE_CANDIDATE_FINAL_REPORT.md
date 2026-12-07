@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-02  
 **Phase:** Release Candidate Stabilization & Experience Polish  
-**Status:** Superseded by `docs/FINAL_RELEASE_GATE_REPORT.md`
+**Status:** Superseded by `docs/archive/FINAL_RELEASE_GATE_REPORT.md`
 
 ---
 
@@ -16,7 +16,7 @@ This report documents the implementation and verification of the release candida
 4. Removal of excessive AI-generated UI text
 5. Navigation and interaction experience improvements
 
-This report is retained as historical work product only. A later source-level audit found inaccuracies, including untracked E2E sources and missing required audit documents; use `docs/FINAL_RELEASE_GATE_REPORT.md` for the current release decision.
+This report is retained as historical work product only. A later source-level audit found inaccuracies, including untracked E2E sources and missing required audit documents; use `docs/archive/FINAL_RELEASE_GATE_REPORT.md` for the current release decision.
 
 ---
 
@@ -294,7 +294,7 @@ Reviewed all legal documents in `docs/legal/`:
 3. **docs/LEGAL_RELEASE_REVIEW.md** — Legal document review, changes made, unresolved items, release blockers
 4. **docs/UX_CONTENT_AUDIT.md** — Representative before-and-after examples, main areas changed
 5. **docs/NAVIGATION_UX_AUDIT.md** — Navigation experience findings, improvements, remaining issues
-6. **docs/RELEASE_CANDIDATE_FINAL_REPORT.md** — This document
+6. **docs/archive/RELEASE_CANDIDATE_FINAL_REPORT.md** — This document
 
 ---
 

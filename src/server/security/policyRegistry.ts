@@ -369,6 +369,9 @@ export function classifyEndpointCategory(
   routedViaFallback?: boolean,
 ): EndpointCategory {
   const m = method.toUpperCase();
+  if (pathname === '/api/waitlist') {
+    return 'public_metadata';
+  }
   if (pathname === '/api/ai/health' || pathname === '/api/ai/quota') {
     return 'public_metadata';
   }

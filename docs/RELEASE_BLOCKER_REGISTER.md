@@ -23,7 +23,7 @@
 | P1-2 | Production verification | P1 | BLOCKED | Production config/secrets/Turnstile unverified | Verify by authorized operator | Operator | No | Deployment authority |
 | P1-3 | Accessibility / Evidence | P1 | PARTIAL | Contrast, target-size, and public-route DOM defects fixed and tested; screen-reader, reflow, text-spacing, and authenticated route matrix incomplete | Complete remaining criterion-by-criterion WCAG 2.2 AA evidence | Accessibility reviewer | Partial | Manual assistive-technology and route-state audit |
 | P1-4 | Accessibility / Device testing | P1 | BLOCKED | Only emulated Chromium tested | Test on physical devices across supported browsers | Operator | No | Physical devices |
-| P1-5 | Accessibility / Audit | P1 | PARTIAL | `docs/ACCESSIBILITY_22AA_FINAL_AUDIT.md`; 7/7 public routes clean for landmarks, names, duplicate IDs, 44px targets, and overflow | Complete authenticated, physical-device, and zoom/text-spacing audit | Accessibility reviewer | Partial | P1-3, P1-4 |
+| P1-5 | Accessibility / Audit | P1 | PARTIAL | `docs/archive/ACCESSIBILITY_22AA_FINAL_AUDIT.md`; 7/7 public routes clean for landmarks, names, duplicate IDs, 44px targets, and overflow | Complete authenticated, physical-device, and zoom/text-spacing audit | Accessibility reviewer | Partial | P1-3, P1-4 |
 | P1-6 | Monetization | P1 | BLOCKED | Plan structure decided 2026-12-03 (Free/Free Premium ad-supported; Premium paid ad-free). **Conflict unresolved:** `wrangler.worker.jsonc:79,142,206` grant free Premium backend access to all accounts while ads disabled (`src/config/appConfig.ts:37`); ads stay disabled and no provider may be integrated under the decision alone | Authorize advertising activation separately (owner authorization + provider approval + counsel review) and reconcile runtime with the decided plan | Owner + counsel | No | Legal review, advertising approval |
 | P1-7 | Legal / Docs alignment | P1 | BLOCKED | Privacy plan vs Terms Stripe paths conflict | Reconcile legal drafts with launch posture | Counsel | No | P1-6 |
 | P1-8 | Legal / Billing docs | P1 | BLOCKED | Terms use "future" language | Update Terms to reflect actual subscription status | Counsel | No | P1-6 |
@@ -87,7 +87,7 @@ local results are: typecheck PASS, full suite 573/573 PASS, worker suite 131/131
 architecture PASS, worker bundle PASS, production build PASS, AI Coach reliability E2E
 13/13 PASS, Gemini recovery E2E 10/10 PASS, and CSRF E2E 33/33 PASS.
 
-The two AI Coach lifecycle gaps are closed (`docs/AI_COACH_LIFECYCLE_E2E_REPORT.md`) and
+The two AI Coach lifecycle gaps are closed (`docs/archive/AI_COACH_LIFECYCLE_E2E_REPORT.md`) and
 the corresponding PARTIAL entries in `docs/AI_COACH_ERROR_TEST_MATRIX.md` are now PASS.
 This does **not** clear any owner, legal, accessibility, monetization, operational, live
 provider, or production-verification blocker. Real Gemini compatibility remains unverified.
@@ -105,7 +105,7 @@ production build PASS, AI Coach 13/13 PASS, Gemini recovery 10/10 PASS, CSRF 33/
 public accessibility DOM scan 7/7 clean, and `git diff --check` PASS.
 
 All P0 blockers and operational/provider/production P1 blockers remain. See
-`docs/RELEASE_BLOCKER_CLOSURE_REPORT.md`, `docs/RELEASE_OWNER_ACTION_PLAN.md`, and
+`docs/archive/RELEASE_BLOCKER_CLOSURE_REPORT.md`, `docs/RELEASE_OWNER_ACTION_PLAN.md`, and
 `docs/RELEASE_DECISION_REGISTER.md`.
 
 **Final verdict:** NOT READY — DO NOT DEPLOY.

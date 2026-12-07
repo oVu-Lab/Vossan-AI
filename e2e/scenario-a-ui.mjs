@@ -157,6 +157,11 @@ async function main() {
     // 2. Onboarding via real UI. Entry is gated on Terms acceptance; platform eligibility is a provider-side
     //    concern and is not required for local-first use. AI calibration needs a live provider key and is NOT exercised.
     await step(h, 'onboarding', ['initialLoad'], async () => {
+      // HUD redesign: the primary CTA is always enabled and opens the consent dialog that holds
+      // the same Terms checkbox + accept buttons (skipped entirely when Terms were already accepted).
+      const launchBtn = page.locator('[data-testid="welcome-launch"]');
+      check(await launchBtn.isEnabled(), 'Launch Vossan CTA must be enabled on first visit');
+      await launchBtn.click();
       const enterBtn = page.locator('[data-testid="welcome-skip-dashboard"]');
       check(await enterBtn.isDisabled(), 'Enter Dashboard Directly should be disabled before eligibility and Terms are provided');
       const termsBox = page.locator('[data-testid="welcome-terms-checkbox"]');

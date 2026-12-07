@@ -91,7 +91,7 @@ table itself was not modified** — no status was changed to make the summaries 
 After the D-1 correction, the register's table, P0 subtotal, P1 subtotal, and total line
 are mutually consistent.
 
-### D-3 — `docs/FINAL_RELEASE_READINESS_REPORT.md` stale figures (CORRECTED in follow-up pass)
+### D-3 — `docs/archive/FINAL_RELEASE_READINESS_REPORT.md` stale figures (CORRECTED in follow-up pass)
 
 This file stated "P1: 24 — 4 RESOLVED, 5 PARTIAL, 0 OPEN, 15 BLOCKED". Verified against the
 register the current figures are 5 RESOLVED, 4 PARTIAL, 15 BLOCKED. The BLOCKED figure was
@@ -114,7 +114,7 @@ in the same section, and it notes that the planning brief referenced a stale fig
 Both totals are consistent with the verified register counts. **No discrepancy and no
 correction required.**
 
-### D-5 — `docs/RELEASE_BLOCKER_CLOSURE_REPORT.md` and `docs/RELEASE_DECISION_REGISTER.md`
+### D-5 — `docs/archive/RELEASE_BLOCKER_CLOSURE_REPORT.md` and `docs/RELEASE_DECISION_REGISTER.md`
 
 Neither states aggregate counts, so no count discrepancy arises. Both rely on the register
 for status detail.
@@ -153,7 +153,7 @@ references 0001 through 0008.
 
 ---
 
-## 4. `docs/FINAL_RELEASE_GATE_REPORT.md` diff findings
+## 4. `docs/archive/FINAL_RELEASE_GATE_REPORT.md` diff findings
 
 The working tree contains a full-content rewrite of this file. The commit history is the
 key to attribution.
@@ -183,8 +183,8 @@ key to attribution.
 
 - **Correctly attributed to this session:** none. This session did not edit this file.
 - **Correctly attributed to the prior 2026-12-04 documentation pass:** the rewrite is
-  consistent with that pass's artifacts — it cites `docs/ACCESSIBILITY_22AA_FINAL_AUDIT.md`
-  and `docs/AI_COACH_LIFECYCLE_E2E_REPORT.md`, both untracked files created in that pass,
+  consistent with that pass's artifacts — it cites `docs/archive/ACCESSIBILITY_22AA_FINAL_AUDIT.md`
+  and `docs/archive/AI_COACH_LIFECYCLE_E2E_REPORT.md`, both untracked files created in that pass,
   and cites test counts matching that pass's recorded results.
 - **Unknown / cannot be attributed:** the file's content matches no commit, and no commit
   in history contains it. Whether it was produced entirely by the prior documentation pass
@@ -202,9 +202,9 @@ its changes were preserved exactly as found.
 |---|---|---|
 | `docs/RELEASE_BLOCKER_REGISTER.md` | Counts section contradicted its own table (D-1) | **CORRECTED** — counts section only |
 | `docs/PRODUCTION_VERIFICATION_PLAN.md` | Step 4 referenced client Dexie version instead of D1 migration set (section 3) | **CORRECTED** — one step reworded |
-| `docs/FINAL_RELEASE_READINESS_REPORT.md` | Stale P1 split 4/5 vs verified 5/4; stale P1-14 PARTIAL status; category totals misstated (D-3) | **CORRECTED** — follow-up pass |
+| `docs/archive/FINAL_RELEASE_READINESS_REPORT.md` | Stale P1 split 4/5 vs verified 5/4; stale P1-14 PARTIAL status; category totals misstated (D-3) | **CORRECTED** — follow-up pass |
 | `docs/OWNER_ACTION_EXECUTION_PLAN.md` | None — its 28-outstanding figure and ID enumeration already match the register (D-4) | NOT corrected — verified consistent |
-| `docs/FINAL_RELEASE_GATE_REPORT.md` | Full rewrite, attribution partially UNKNOWN (section 4) | NOT corrected — preserved |
+| `docs/archive/FINAL_RELEASE_GATE_REPORT.md` | Full rewrite, attribution partially UNKNOWN (section 4) | NOT corrected — preserved |
 
 ### Corrections applied in detail
 
@@ -251,15 +251,15 @@ Only two edits were made, both documentation-only:
 **Blocking documents read in full:** `docs/OWNER_ACTION_EXECUTION_PLAN.md`,
 `docs/RELEASE_BLOCKER_REGISTER.md`, `docs/LEGAL_AND_PROVIDER_REVIEW_PACKAGE.md`,
 `docs/PHYSICAL_DEVICE_TEST_PLAN.md`, `docs/PRODUCTION_VERIFICATION_CHECKLIST.md`,
-`docs/FINAL_RELEASE_GATE_REPORT.md`.
+`docs/archive/FINAL_RELEASE_GATE_REPORT.md`.
 
 **Also inspected:** `docs/PRODUCTION_VERIFICATION_PLAN.md`,
-`docs/PRODUCTION_DEPLOYMENT_READINESS.md`, `docs/FINAL_RELEASE_GATE_REPORT.md` (diff),
-`docs/FINAL_RELEASE_READINESS_REPORT.md`, `docs/RELEASE_BLOCKER_CLOSURE_REPORT.md`,
+`docs/PRODUCTION_DEPLOYMENT_READINESS.md`, `docs/archive/FINAL_RELEASE_GATE_REPORT.md` (diff),
+`docs/archive/FINAL_RELEASE_READINESS_REPORT.md`, `docs/archive/RELEASE_BLOCKER_CLOSURE_REPORT.md`,
 `docs/RELEASE_DECISION_REGISTER.md`, `docs/RELEASE_OWNER_ACTION_PLAN.md`,
-`docs/OPERATIONAL_RUNBOOK.md`, `docs/ACCESSIBILITY_22AA_FINAL_AUDIT.md`,
+`docs/OPERATIONAL_RUNBOOK.md`, `docs/archive/ACCESSIBILITY_22AA_FINAL_AUDIT.md`,
 `docs/MONETIZATION_POLICY_CONFLICT.md`, `docs/OWNER_RELEASE_DECISIONS.md`,
-`docs/DEVELOPMENT_RESUME_STATUS.md`, `docs/legal/README.md`,
+`docs/archive/DEVELOPMENT_RESUME_STATUS.md`, `docs/legal/README.md`,
 `docs/legal/TERMS_OF_SERVICE_DRAFT.md`, `docs/legal/PRIVACY_POLICY_DRAFT.md`,
 `docs/legal/ELIGIBILITY_AND_PROVIDER_POLICY.md`,
 `docs/legal/THIRD_PARTY_SERVICES.md`, `docs/legal/DATA_RETENTION_AND_DELETION.md`.
@@ -269,14 +269,14 @@ Only two edits were made, both documentation-only:
 `wrangler.worker.jsonc`, and all 8 files in `migrations/`.
 
 **Git inspected:** `git status`, per-file diffs, `git log`, and commit history for
-`docs/FINAL_RELEASE_GATE_REPORT.md`.
+`docs/archive/FINAL_RELEASE_GATE_REPORT.md`.
 
 ## Files modified
 
 - `docs/RELEASE_BLOCKER_REGISTER.md` — counts section and reconciliation note corrected.
 - `docs/PRODUCTION_VERIFICATION_PLAN.md` — one verification step reworded for D1
   migrations.
-- `docs/DOCUMENTATION_CONSISTENCY_AUDIT.md` — created (this file).
+- `docs/archive/DOCUMENTATION_CONSISTENCY_AUDIT.md` — created (this file).
 
 No other file was modified, staged, committed, reset, or discarded.
 

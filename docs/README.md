@@ -1,6 +1,6 @@
 # Vossan AI Documentation
 
-Vossan AI is a free-to-use, local-first, responsive multi-platform Progressive Web App (PWA) Personal Operating System for personal growth, self-understanding, decision-making, planning, and execution—combining daily planning, habit tracking, long-horizon goals, focus sessions, sustainable movement, mindful nutrition, communication rehearsal, guided breathing, and grounded Gemini AI coaching.
+Vossan is the free, private AI Personal OS for habits, goals, focus, fitness, and growth — everything stays on your device.
 
 ## Documentation Map
 
@@ -12,7 +12,7 @@ Vossan AI is a free-to-use, local-first, responsive multi-platform Progressive W
 - [Dependency Rules](./architecture/DEPENDENCY_RULES.md) — Automated enforcement rules and commands
 - [Data Model](./architecture/DATA_MODEL.md) — Dexie IndexedDB schema (v1–v2) and export format
 - [ADR 0001: Local-First DSM Architecture](./architecture/ADR/0001-local-first-dsm-architecture.md)
-- [Design System](./design/DESIGN_SYSTEM.md) — Editorial Warmth color tokens, typography, and spacing
+- [Design System](./design/DESIGN_SYSTEM.md) — HUD v2 tokens, typography, glass surfaces, and accessibility
 - [Component Guide](./design/COMPONENT_GUIDE.md) — Reusable design system primitives and accessibility patterns
 - [Gemini AI Integration](./AI/GEMINI_INTEGRATION.md) — Direct browser-to-provider default, optional server proxy, disclosure gate, streaming, and error handling
 - [Prompt Registry](./AI/PROMPT_REGISTRY.md) — All 8 AI capabilities, schemas, and safety rules
@@ -21,3 +21,4 @@ Vossan AI is a free-to-use, local-first, responsive multi-platform Progressive W
 - [Testing](./TESTING.md) — Unit tests, architecture checks, and verification workflow
 - [Deployment](./DEPLOYMENT.md) — Local development, production build, and PWA configuration
 - [Platform Limitations](./PLATFORM_LIMITATIONS.md) — Honest Web/PWA boundaries vs. native OS features
+- [Archived Reports](./archive/README.md) — Historical audits, release status, and recovery reports

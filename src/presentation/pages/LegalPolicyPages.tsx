@@ -19,10 +19,16 @@ import {
 import { LegalFooter } from '../components/LegalFooter';
 import { ChamferPanel } from '../design-system/hud';
 import { Button, PageHeader } from '../design-system/primitives';
+import { PUBLIC_ROUTE_META, Seo } from '../seo/Seo';
+
+function clampMeta(text: string, max = 155): string {
+  return text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
+}
 
 export const PolicyCenterPage: React.FC = () => {
   return (
     <main className="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 sm:py-4 space-y-3">
+      <Seo {...PUBLIC_ROUTE_META['/legal']} path="/legal" />
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
         <div className="flex flex-wrap items-center gap-1">
           <Link to="/">
@@ -168,6 +174,11 @@ export const LegalPolicyDetailPage: React.FC = () => {
 
   return (
     <main className="max-w-5xl mx-auto px-4 sm:px-6 py-3.5 sm:py-4 space-y-3">
+      <Seo
+        title={clampMeta(`${policy.title} — Vossan`, 60)}
+        description={clampMeta(policy.summary)}
+        path={`/legal/${slug}`}
+      />
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
         <Link to="/legal">
           <Button variant="ghost" size="sm">

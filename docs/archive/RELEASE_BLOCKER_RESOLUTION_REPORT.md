@@ -23,15 +23,15 @@ All other major categories remain unresolved:
 ## Artifacts Created or Updated
 
 - `docs/RELEASE_BLOCKER_REGISTER.md` — updated current register.
-- `docs/ACCESSIBILITY_AUDIT_RESULTS.md` — created accessibility evidence and defect register.
+- `docs/archive/ACCESSIBILITY_AUDIT_RESULTS.md` — created accessibility evidence and defect register.
 - `docs/OPERATIONAL_GAP_ANALYSIS.md` — created capability vs procedure analysis.
 - `docs/OWNER_RELEASE_DECISIONS.md` — created owner decision package.
 - `docs/PRODUCTION_VERIFICATION_PLAN.md` — improved coverage and stop conditions.
-- `docs/FINAL_RELEASE_READINESS_REPORT.md` — final gate report.
+- `docs/archive/FINAL_RELEASE_READINESS_REPORT.md` — final gate report.
 
 ## Test Evidence Used
 
-Targeted presentation-layer accessibility fixes were applied and the full suite was rerun. Final exact results are recorded in `docs/FINAL_RELEASE_READINESS_REPORT.md`:
+Targeted presentation-layer accessibility fixes were applied and the full suite was rerun. Final exact results are recorded in `docs/archive/FINAL_RELEASE_READINESS_REPORT.md`:
 
 - CSRF browser E2E: 33/33 PASS.
 - `npm test`: 540 tests, 78 suites, 0 failures.

@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { APP_CONFIG } from '../../config/appConfig';
 import { OFFICIAL_CONTACT_EMAIL } from '../../domain/legalConsent';
+import { preloadRouteForPath, PublicRoute } from '../../App';
 import { LegalFooter } from '../components/LegalFooter';
 import { AboutPage, ContactPage, PricingPage } from './PublicPages';
 
@@ -29,6 +30,27 @@ const FORBIDDEN_INTERNAL_PHRASES = [
 ];
 
 describe('Public Product Pages — About, Contact, Pricing & Zero-Backend Rendering', () => {
+  it('resolves feature and legal slug params through the public App routes', async () => {
+    await preloadRouteForPath('/features/habits');
+    const featureHtml = renderToStaticMarkup(
+      <MemoryRouter initialEntries={['/features/habits']}>
+        <PublicRoute />
+      </MemoryRouter>,
+    );
+    assert.match(featureHtml, /data-testid="feature-page"/);
+    assert.match(featureHtml, /<h1[^>]*>Habits &amp; Heatmaps<\/h1>/);
+    assert.doesNotMatch(featureHtml, /Page Not Found/);
+
+    await preloadRouteForPath('/legal/privacy');
+    const legalHtml = renderToStaticMarkup(
+      <MemoryRouter initialEntries={['/legal/privacy']}>
+        <PublicRoute />
+      </MemoryRouter>,
+    );
+    assert.match(legalHtml, /Privacy Policy/);
+    assert.doesNotMatch(legalHtml, /Policy Document Not Found/);
+  });
+
   it('renders /about standalone (zero DB/Worker providers) with honest independent AI interface identity', () => {
     const html = renderToStaticMarkup(
       <MemoryRouter initialEntries={['/about']}>
@@ -100,13 +122,24 @@ describe('Public Product Pages — About, Contact, Pricing & Zero-Backend Render
 
   it('wires /about, /contact, and /pricing as standalone public routes before AppShell and links them in LegalFooter', () => {
     const appSource = readRepoFile('src/App.tsx');
-    const appShellIndex = appSource.indexOf('element={<AppShell />}');
+    const runtimeSource = readRepoFile('src/AppRuntime.tsx');
+    const appShellIndex = runtimeSource.indexOf('element={<AppShell />}');
     assert.ok(appShellIndex !== -1);
 
-    for (const route of ['/about', '/contact', '/pricing']) {
-      const idx = appSource.indexOf(`path="${route}"`);
-      assert.ok(idx !== -1, `App.tsx must register ${route}`);
+    const publicRoutes = [
+      ['/about', 'AboutPage'],
+      ['/contact', 'ContactPage'],
+      ['/pricing', 'PricingPage'],
+    ] as const;
+    for (const [route, component] of publicRoutes) {
+      const idx = runtimeSource.indexOf(`path="${route}"`);
+      assert.ok(idx !== -1, `AppRuntime.tsx must retain ${route}`);
       assert.ok(idx < appShellIndex, `${route} must be registered outside AppShell`);
+      assert.match(
+        appSource,
+        new RegExp(`<Route\\s+path="${route}"\\s+element=\\{<${component}\\s*\\/?>\\}\\s*\\/>`),
+        `App.tsx must match ${route} before loading AppRuntime`,
+      );
     }
 
     const footerHtml = renderToStaticMarkup(
@@ -121,6 +154,7 @@ describe('Public Product Pages — About, Contact, Pricing & Zero-Backend Render
     assert.match(footerHtml, /href="\/legal"/);
     assert.match(footerHtml, /aria-label="Secondary site links"/);
     assert.ok(footerHtml.includes('min-h-[44px]'));
-    assert.ok(!footerHtml.includes('min-h-[36px]'));
+    // Mobile targets stay 44px; desktop (sm:) may relax to the 36px HUD minimum.
+    assert.doesNotMatch(footerHtml, /(^|[\s"])min-h-\[36px\]/);
   });
 });
