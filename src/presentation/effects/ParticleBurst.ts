@@ -13,6 +13,7 @@ interface Particle {
   y: number;
   vx: number;
   vy: number;
+  color: string;
   bornAt: number;
   lifetime: number;
   size: number;
@@ -57,7 +58,7 @@ function ensureCanvas(): boolean {
   return true;
 }
 
-function drawFrame(now: number, color: string) {
+function drawFrame(now: number) {
   if (!canvas || !context || document.hidden) {
     stopBurst();
     return;
@@ -75,7 +76,7 @@ function drawFrame(now: number, color: string) {
     particle.y += particle.vy;
     particle.vy += 0.035;
     context.globalAlpha = 1 - progress;
-    context.fillStyle = color;
+    context.fillStyle = particle.color;
     context.beginPath();
     context.arc(particle.x, particle.y, particle.size * (1 - progress * 0.35), 0, Math.PI * 2);
     context.fill();
@@ -85,7 +86,7 @@ function drawFrame(now: number, color: string) {
     stopBurst();
     return;
   }
-  animationFrame = requestAnimationFrame((next) => drawFrame(next, color));
+  animationFrame = requestAnimationFrame((next) => drawFrame(next));
 }
 
 export function burst({ x, y, color = '#67E8F9', count = 24, intensity }: ParticleBurstOptions): void {
@@ -104,12 +105,13 @@ export function burst({ x, y, color = '#67E8F9', count = 24, intensity }: Partic
       y,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
+      color,
       bornAt: now,
       lifetime: 650 + Math.random() * (MAX_LIFETIME - 650),
       size: 1.5 + Math.random() * 2,
     });
   }
   if (animationFrame === null && particles.length > 0) {
-    animationFrame = requestAnimationFrame((next) => drawFrame(next, color));
+    animationFrame = requestAnimationFrame(drawFrame);
   }
 }

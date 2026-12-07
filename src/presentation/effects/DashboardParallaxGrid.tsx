@@ -1,18 +1,12 @@
-import React, { type RefObject, type UIEventHandler } from 'react';
+import React, { type RefObject } from 'react';
 import type { HudIntensityLevel } from '../design-system/useHudIntensity';
 import { useParallax } from './useParallax';
 
-export const DashboardParallaxGrid: React.FC<{
+export const DashboardParallaxBinder: React.FC<{
   intensityLevel: HudIntensityLevel;
   paused: boolean;
   gridRef: RefObject<HTMLDivElement | null>;
-  onScroll: UIEventHandler<HTMLDivElement>;
-  children: React.ReactNode;
-}> = ({ intensityLevel, paused, gridRef, onScroll, children }) => {
+}> = ({ intensityLevel, paused, gridRef }) => {
   useParallax(gridRef, intensityLevel, paused);
-  return (
-    <div ref={gridRef} className="dashboard-widget-grid" onScroll={onScroll}>
-      {children}
-    </div>
-  );
+  return null;
 };

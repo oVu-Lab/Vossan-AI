@@ -510,12 +510,12 @@
   min-height: inherit;
 }
 
-.hud-sheen {
+.hud-badge-sheen {
   position: relative;
   overflow: hidden;
 }
 
-.hud-sheen::after {
+.hud-badge-sheen::after {
   position: absolute;
   inset: -20% auto -20% -60%;
   width: 42%;
@@ -2435,6 +2435,17 @@
   .hud-sheen::after {
     display: none;
   }
+  .hud-skeleton-sweep,
+  .hud-today-bracket-pulse,
+  .coach-waveform-bar,
+  .coach-streaming-caret,
+  .hud-badge-sheen::after {
+    animation: none !important;
+  }
+  .hud-skeleton-sweep,
+  .hud-badge-sheen::after {
+    display: none !important;
+  }
   .hud-panel-fade,
   .hud-panel-boot,
   .hud-panel-content,
@@ -2450,6 +2461,9 @@
     opacity: 1 !important;
     transform: none !important;
   }
+}
+[data-hud-intensity='minimal'] .coach-streaming-caret {
+  animation: none;
 }
 
 /* Command Core orbit + satellites (transform-only) */

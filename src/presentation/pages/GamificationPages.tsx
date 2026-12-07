@@ -790,7 +790,7 @@ export const AchievementsPage: React.FC = () => {
                       size={30}
                       active={Boolean(unlockedAt)}
                       color="var(--highlight-primary)"
-                      className={unlockedAt && firstAchievementsView && hudIntensity.level !== 'minimal' ? 'hud-sheen' : ''}
+                      className={unlockedAt && firstAchievementsView && hudIntensity.level !== 'minimal' ? 'hud-badge-sheen' : ''}
                     >
                       {unlockedAt ? <Trophy className="w-3.5 h-3.5" /> : <Award className="w-3.5 h-3.5" />}
                     </HexBadge>

@@ -58,7 +58,7 @@ import type { HudPanelStatus } from '../design-system/HudPanel';
 const DashboardEditGrid = lazy(() => import('../components/DashboardEditGrid').then((module) => ({ default: module.DashboardEditGrid })));
 const DashboardRhythmChart = lazy(() => import('../components/DashboardRhythmChart').then((module) => ({ default: module.DashboardRhythmChart })));
 const ScanSweep = lazy(() => import('../effects/ScanSweep').then((module) => ({ default: module.ScanSweep })));
-const DashboardParallaxGrid = lazy(() => import('../effects/DashboardParallaxGrid').then((module) => ({ default: module.DashboardParallaxGrid })));
+const DashboardParallaxBinder = lazy(() => import('../effects/DashboardParallaxGrid').then((module) => ({ default: module.DashboardParallaxBinder })));
 const DataTicks = lazy(() => import('../effects/DataTicks').then((module) => ({ default: module.DataTicks })));
 
 const HudDataTicks: React.FC<{ intensityLevel: 'minimal' | 'standard' | 'max'; paused: boolean }> = (props) =>
@@ -115,19 +115,9 @@ const ConditionalDashboardWidgetGrid: React.FC<{
     </Suspense>
   ) : (
     <>
-      <Suspense fallback={<div className="dashboard-widget-grid">{widgets.map((widget) => (
-        <div
-          key={widget}
-          className="dashboard-layout-card"
-          style={{ '--dashboard-span': DASHBOARD_SIZE_SPANS[resolveDashboardWidgetSize(layout, widget)] } as React.CSSProperties}
-        >
-          <HudSkeleton intensityLevel={intensityLevel} className="min-h-40 w-full" bootText={`LOADING ${WIDGET_LABELS[widget].toUpperCase()}…`} />
-        </div>
-      ))}</div>}>
-      <DashboardParallaxGrid
-        intensityLevel={intensityLevel}
-        paused={paused}
-        gridRef={scrollRef}
+      <div
+        ref={scrollRef}
+        className="dashboard-widget-grid"
         onScroll={(event) => {
           const node = event.currentTarget;
           if (node.clientWidth > 768) return;
@@ -147,8 +137,12 @@ const ConditionalDashboardWidgetGrid: React.FC<{
             </MemoizedDashboardPanelContent>
           </div>
         ))}
-      </DashboardParallaxGrid>
-      </Suspense>
+      </div>
+      {intensityLevel === 'max' && !paused ? (
+        <Suspense fallback={null}>
+          <DashboardParallaxBinder intensityLevel={intensityLevel} paused={paused} gridRef={scrollRef} />
+        </Suspense>
+      ) : null}
       {childNodes.length > 1 && (
         <div className="mt-2 flex items-center justify-center gap-2 md:hidden">
           <button type="button" onClick={() => moveTo(activeIndex - 1)} disabled={activeIndex === 0} aria-label="Previous dashboard panel" className="min-h-[44px] min-w-[44px] border border-[var(--border-subtle)] disabled:opacity-40">‹</button>
@@ -1351,13 +1345,13 @@ export const DashboardPage: React.FC = () => {
                     height="h-[156px]"
                   >
                     {chartReady ? (
-                      <Suspense fallback={<div className="h-full w-full animate-pulse border border-[var(--border-subtle)] bg-[var(--surface-subtle)]" aria-label="Loading rhythm chart" />}>
+                      <Suspense fallback={<HudSkeleton intensityLevel={hudIntensity.level} className="h-full w-full" bootText="RENDERING RHYTHM DATA…" />}>
                         <DashboardRhythmChart data={weekAnalytics.dailySeries} intensity={hudIntensity.level} />
                       </Suspense>
                     ) : (
                       <HudSkeleton
                         intensityLevel={hudIntensity.level}
-                        className="h-48 w-full"
+                        className="h-full w-full"
                         bootText="RENDERING RHYTHM DATA…"
                       />
                     )}
@@ -1477,7 +1471,7 @@ export const DashboardPage: React.FC = () => {
                     <ul className="hud-row-list pt-1">
                       {unlockedDefs.slice(0, 3).map(({ def }) => (
                         <li key={def.id} className="flex items-center gap-2 py-1.5 first:pt-0 last:pb-0 text-xs">
-                          <HexBadge size={20} active color="var(--highlight-primary)" className={dashboardBoot && hudIntensity.level !== 'minimal' ? 'hud-sheen' : ''}>
+                          <HexBadge size={20} active color="var(--highlight-primary)" className={dashboardBoot && hudIntensity.level !== 'minimal' ? 'hud-badge-sheen' : ''}>
                             <Trophy className="w-3 h-3" />
                           </HexBadge>
                           <span className="font-medium text-[var(--ink-primary)] truncate">{def.title}</span>
