@@ -416,7 +416,7 @@ export const FocusPage: React.FC = () => {
   const recentSessions = [...data.focusSessions].reverse().slice(0, 4);
 
   return (
-    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
+    <div className="flex flex-col gap-3">
       <PageHeader
         title="Focus Timer"
         actions={
@@ -428,7 +428,7 @@ export const FocusPage: React.FC = () => {
       />
 
       {/* Focal 12-Column Chronometer Stage + Telemetry Rail */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch lg:min-h-0 lg:flex-1">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
         {/* Main Hero Chronometer Stage (7 cols) */}
         <ChamferPanel
           variant="hero"
@@ -673,7 +673,7 @@ export const FocusPage: React.FC = () => {
                 <p className="text-[11px] text-[var(--ink-muted)]">No sessions yet.</p>
               </div>
             ) : (
-              <ul className="hud-row-list max-h-[96px] overflow-y-auto overscroll-contain pr-0.5">
+              <ul className="hud-row-list">
                 {recentSessions.map((session) => (
                   <li
                     key={session.id}
@@ -720,7 +720,7 @@ export const FocusPage: React.FC = () => {
               Add sites to stay aware of common distractions.
             </p>
           ) : (
-            <div className="flex flex-wrap gap-1.5 max-h-[56px] overflow-y-auto overscroll-contain">
+            <div className="flex flex-wrap gap-1.5">
               {data.focusSettings.distractingSites.map((site) => (
                 <div
                   key={site}
@@ -772,7 +772,7 @@ export const FocusPage: React.FC = () => {
             </Button>
           </form>
           {data.distractions.length > 0 && (
-            <div className="hud-row-list pt-1.5 border-t border-[var(--border-subtle)] max-h-[64px] overflow-y-auto overscroll-contain pr-0.5">
+            <div className="hud-row-list pt-1.5 border-t border-[var(--border-subtle)]">
               {data.distractions
                 .slice(-4)
                 .reverse()

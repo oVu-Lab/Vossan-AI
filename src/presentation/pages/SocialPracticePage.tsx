@@ -279,7 +279,7 @@ export const SocialPracticePage: React.FC = () => {
   const activeScenarioMeta = SOCIAL_SCENARIOS.find((s) => s.id === (activeSession?.scenarioId ?? selectedScenarioId)) ?? scenario;
 
   return (
-    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
+    <div className="flex flex-col gap-3">
       <PageHeader
         title="Social Practice"
       />
@@ -406,7 +406,7 @@ export const SocialPracticePage: React.FC = () => {
                   </Button>
                 </div>
 
-                <div className="space-y-2 max-h-[195px] sm:max-h-[220px] overflow-y-auto overscroll-contain pr-1">
+                <div className="space-y-2">
                   {activeSession.messages.map((m, i) => (
                     <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                       <div
@@ -466,7 +466,7 @@ export const SocialPracticePage: React.FC = () => {
                 </div>
 
                 {activeSession.feedback && (
-                  <div className="pt-2 border-t border-[var(--border-subtle)] space-y-1.5 max-h-[160px] overflow-y-auto overscroll-contain pr-0.5">
+                  <div className="pt-2 border-t border-[var(--border-subtle)] space-y-1.5">
                     <div className="flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--signal-emerald)]">
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>Communication Rubric Feedback</span>
@@ -542,7 +542,7 @@ export const SocialPracticePage: React.FC = () => {
                 </p>
               </div>
             ) : (
-              <ul className="hud-row-list max-h-[160px] overflow-y-auto overscroll-contain">
+              <ul className="hud-row-list">
                 {data.socialSessions.slice(0, 8).map((session) => (
                   <li
                     key={session.id}
