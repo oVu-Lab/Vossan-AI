@@ -10,13 +10,20 @@ export interface MechaCardProps extends React.HTMLAttributes<HTMLElement> {
   snapBrackets?: boolean;
   accentTop?: boolean;
   accentColor?: string;
+  spectralTop?: boolean;
   interactive?: boolean;
   trackPointer?: boolean;
   indexCode?: string;
   clamps?: boolean;
+  vents?: boolean;
+  headerCode?: string;
+  headerTitle?: string;
+  headerMeta?: React.ReactNode;
+  headerSignal?: 'titanium' | 'accent' | 'critical';
+  recessed?: boolean;
 }
 
-/** Lightweight double-layer beveled Obsidian Mecha panel for marketing routes (zero app-shell imports). */
+/** Double-layer beveled Obsidian Mecha armor panel for marketing routes (zero app-shell imports). */
 export const MechaCard: React.FC<MechaCardProps> = ({
   as = 'section',
   variant = 'default',
@@ -25,10 +32,17 @@ export const MechaCard: React.FC<MechaCardProps> = ({
   snapBrackets = false,
   accentTop = false,
   accentColor = 'var(--accent-primary)',
+  spectralTop = false,
   interactive = false,
   trackPointer = false,
   indexCode,
   clamps,
+  vents = false,
+  headerCode,
+  headerTitle,
+  headerMeta,
+  headerSignal,
+  recessed = false,
   className = '',
   onPointerMove,
   onPointerLeave,
@@ -52,6 +66,8 @@ export const MechaCard: React.FC<MechaCardProps> = ({
       : variant === 'quiet'
         ? 'mecha-frame-quiet'
         : '';
+  const hasHeader = Boolean(headerCode || headerTitle || headerMeta);
+  const resolvedSignal = headerSignal ?? (variant === 'hero' ? 'accent' : 'titanium');
 
   const handlePointerMove: React.PointerEventHandler<HTMLElement> = (event) => {
     onPointerMove?.(event);
@@ -102,14 +118,28 @@ export const MechaCard: React.FC<MechaCardProps> = ({
           accentColor={accentTop ? accentColor : undefined}
         />
       )}
-      {(accentTop || variant === 'hero') && (
+      {spectralTop ? (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-[1px] left-1 right-5 h-[1.5px] z-10"
+          className="ai-spectral-rail pointer-events-none absolute top-[1px] left-1.5 right-5 h-[2px] z-10"
+        />
+      ) : (accentTop || variant === 'hero') ? (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-[1px] left-1.5 right-5 h-[2px] z-10"
           style={{
-            background: `linear-gradient(90deg, ${variant === 'hero' ? 'var(--accent-strong)' : accentColor} 0%, transparent 72%)`,
-            opacity: variant === 'hero' ? 0.94 : 0.62,
+            background:
+              variant === 'hero'
+                ? 'linear-gradient(90deg, #1858E8 0%, #2575FF 36%, #2CE8FF 72%, rgba(255, 77, 31, 0.55) 88%, transparent 100%)'
+                : `linear-gradient(90deg, ${accentColor} 0%, transparent 78%)`,
+            opacity: variant === 'hero' ? 0.96 : 0.78,
           }}
+        />
+      ) : null}
+      {(vents || variant === 'hero') && (
+        <span
+          aria-hidden="true"
+          className="mecha-vent-hatch pointer-events-none absolute top-[2px] right-[20px] h-[10px] w-24 z-10"
         />
       )}
       {variant === 'hero' && (
@@ -117,13 +147,30 @@ export const MechaCard: React.FC<MechaCardProps> = ({
       )}
       {(brackets || snapBrackets || variant === 'hero') && (
         <CornerBrackets
-          color={variant === 'hero' ? 'var(--accent-strong)' : accentColor}
+          color={variant === 'hero' ? 'var(--accent-hover)' : accentColor}
           allFour={variant === 'hero' || snapBrackets}
           snapOnHover={snapBrackets}
           indexCode={indexCode}
         />
       )}
-      {children}
+      {hasHeader && (
+        <div className="relative z-10 flex items-center justify-between gap-2 pb-2.5 mb-3 border-b border-[var(--border-subtle)]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {headerCode && (
+              <span className="hud-panel-code" data-signal={resolvedSignal}>
+                {headerCode}
+              </span>
+            )}
+            {headerTitle && (
+              <span className="truncate font-display text-xs font-bold uppercase tracking-[0.08em] text-[var(--ink-primary)]">
+                {headerTitle}
+              </span>
+            )}
+          </div>
+          {headerMeta && <div className="shrink-0">{headerMeta}</div>}
+        </div>
+      )}
+      {recessed ? <div className="mecha-recess-bay relative z-10 p-3.5 sm:p-4">{children}</div> : children}
     </Tag>
   );
 };
@@ -142,17 +189,26 @@ export const MechaChip: React.FC<{
           ? 'var(--signal-magenta)'
           : tone === 'neutral'
             ? 'var(--ink-secondary)'
-            : 'var(--accent-strong)';
+            : 'var(--accent-hover)';
   return (
     <span
-      className={`inline-flex items-center gap-1.5 chamfer-xs border px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.14em] whitespace-nowrap bg-[var(--surface-elevated)] ${className}`}
-      style={{ borderColor: `color-mix(in srgb, ${color} 45%, transparent)`, color }}
+      className={`mecha-keycap inline-flex items-center gap-1.5 px-2.5 py-1 font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] whitespace-nowrap ${className}`}
+      style={{ color }}
     >
-      <span aria-hidden="true" className="w-1.5 h-1.5 shrink-0" style={{ backgroundColor: color }} />
+      <span
+        aria-hidden="true"
+        className="w-[5px] h-[5px] shrink-0"
+        style={{
+          backgroundColor: color,
+          boxShadow: tone === 'neutral' ? undefined : `0 0 6px ${color}`,
+        }}
+      />
       {children}
     </span>
   );
 };
+
+const HUE_SHIFT_STOPS = ['#1858E8', '#1F68F5', '#2575FF', '#28A6FF', '#2CE8FF', '#8EEFFF'];
 
 export const MechaGauge: React.FC<{
   percent: number;
@@ -164,6 +220,7 @@ export const MechaGauge: React.FC<{
 }> = ({ percent, segments = 16, height = 10, color = 'var(--accent-primary)', label, className = '' }) => {
   const clamped = Math.max(0, Math.min(100, percent));
   const filled = clamped <= 0 ? 0 : Math.min(segments, Math.max(1, Math.round((clamped / 100) * segments)));
+  const useOpticalRamp = color === 'var(--accent-primary)' || color === 'var(--accent-hover)';
   return (
     <div
       role="progressbar"
@@ -176,15 +233,20 @@ export const MechaGauge: React.FC<{
     >
       {Array.from({ length: segments }).map((_, idx) => {
         const isFilled = idx < filled;
+        const isTip = isFilled && idx === filled - 1;
+        const rampColor = useOpticalRamp
+          ? HUE_SHIFT_STOPS[Math.min(HUE_SHIFT_STOPS.length - 1, Math.floor((idx / Math.max(1, segments - 1)) * HUE_SHIFT_STOPS.length))]
+          : color;
         return (
           <span
             key={idx}
             className="flex-1 h-full transition-opacity duration-200"
             style={{
               transform: 'skewX(-18deg)',
-              backgroundColor: isFilled ? color : 'var(--surface-subtle)',
-              border: isFilled ? `1px solid ${color}` : '1px solid var(--border-subtle)',
-              opacity: isFilled ? 0.92 : 0.72,
+              backgroundColor: isFilled ? rampColor : 'var(--surface-subtle)',
+              border: isFilled ? `1px solid ${rampColor}` : '1px solid var(--border-subtle)',
+              opacity: isFilled ? (isTip ? 1 : 0.9) : 0.65,
+              boxShadow: isTip ? `0 0 8px ${rampColor}` : undefined,
             }}
           />
         );

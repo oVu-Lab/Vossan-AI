@@ -199,6 +199,7 @@ export const AppShell: React.FC = () => {
   const hudIntensity = useHudIntensity(data?.preferences.hudIntensity);
   const [mobileOverflowOpen, setMobileOverflowOpen] = useState(false);
   const [intensityPopoverOpen, setIntensityPopoverOpen] = useState(false);
+  const [legalDrawerOpen, setLegalDrawerOpen] = useState(false);
   const intensityPopoverRef = useRef<HTMLDivElement>(null);
   const toastTimersRef = useRef(new Map<string, {
     timeout: number | null;
@@ -755,6 +756,24 @@ export const AppShell: React.FC = () => {
                 <button type="button" data-testid="navigation-mode-toggle-menu" onClick={() => { playInterfaceSound('toggle'); void updatePreferences({ navigationMode: isLegacyNav ? 'hud' : 'legacy' }); setIntensityPopoverOpen(false); }} className="mecha-keycap mt-2 flex min-h-[36px] w-full items-center gap-2 px-2.5 font-mono text-[10px] uppercase tracking-wide cursor-pointer">
                   <PanelLeft className="h-3 w-3" aria-hidden="true" />{isLegacyNav ? 'HUD nav' : 'Legacy nav'}
                 </button>
+                <div className="mt-2 border-t border-[var(--border-subtle)] pt-2">
+                  <button
+                    type="button"
+                    data-testid="system-menu-legal-trigger"
+                    onClick={() => {
+                      playInterfaceSound('toggle');
+                      setIntensityPopoverOpen(false);
+                      setLegalDrawerOpen(true);
+                    }}
+                    className="mecha-keycap flex min-h-[36px] w-full items-center justify-between gap-2 px-2.5 font-mono text-[10px] uppercase tracking-wide cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Shield className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
+                      <span>Legal &amp; Privacy</span>
+                    </span>
+                    <span className="text-[9px] text-[var(--ink-muted)]">POLICY</span>
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -788,6 +807,45 @@ export const AppShell: React.FC = () => {
           <button type="button" data-testid={isMobileControls ? 'navigation-mode-toggle' : undefined} onClick={() => { playInterfaceSound('toggle'); void updatePreferences({ navigationMode: isLegacyNav ? 'hud' : 'legacy' }); setMobileOverflowOpen(false); }} aria-pressed={isLegacyNav} aria-label={isLegacyNav ? 'Switch to HUD navigation' : 'Switch to legacy navigation'} className="flex min-h-[44px] w-full items-center gap-2 border border-[var(--border-subtle)] px-3 text-sm text-[var(--ink-primary)]">
             <PanelLeft className="h-4 w-4" />{isLegacyNav ? 'Switch to HUD navigation' : 'Switch to legacy navigation'}
           </button>
+          <button
+            type="button"
+            data-testid="mobile-legal-trigger"
+            onClick={() => {
+              playInterfaceSound('toggle');
+              setMobileOverflowOpen(false);
+              setLegalDrawerOpen(true);
+            }}
+            className="mecha-keycap flex min-h-[44px] w-full items-center justify-between gap-2 px-3 font-mono text-xs uppercase tracking-[0.12em] text-[var(--ink-primary)] cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Shield className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
+              <span>Legal &amp; Privacy</span>
+            </span>
+            <span className="text-[10px] text-[var(--ink-muted)]">POLICY</span>
+          </button>
+        </div>
+      </Sheet>
+      <Sheet
+        open={legalDrawerOpen}
+        onClose={() => setLegalDrawerOpen(false)}
+        title="LEGAL & PRIVACY · POLICY CENTER"
+        side="right"
+        maxWidthClass="w-[min(92vw,420px)]"
+      >
+        <div className="space-y-3 p-1">
+          <div className="mecha-recess-bay p-3 space-y-1">
+            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+              LOCAL-FIRST GOVERNANCE // ZERO TELEMETRY
+            </p>
+            <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">
+              Review official policies, manage privacy and consent settings, or contact Vossan directly.
+            </p>
+          </div>
+          <LegalFooter
+            stacked
+            onNavigate={() => setLegalDrawerOpen(false)}
+            className="border-t-0 pt-0"
+          />
         </div>
       </Sheet>
       {commandPaletteOpen && (
@@ -865,10 +923,6 @@ export const AppShell: React.FC = () => {
                   >
                     <Outlet />
                   </motion.div>
-                  <LegalFooter
-                    compact={location.pathname !== '/'}
-                    className={isViewportLockedRoute ? 'mt-1.5 shrink-0 relative z-10' : 'mt-auto pt-4 shrink-0 relative z-10'}
-                  />
                 </main>
               </HudViewport>
             </div>
@@ -904,10 +958,6 @@ export const AppShell: React.FC = () => {
                   >
                     <Outlet />
                   </motion.div>
-                  <LegalFooter
-                    compact={location.pathname !== '/'}
-                    className={isViewportLockedRoute ? 'mt-1.5 shrink-0 relative z-10' : 'mt-auto pt-4 shrink-0 relative z-10'}
-                  />
                 </main>
               </HudViewport>
             </div>

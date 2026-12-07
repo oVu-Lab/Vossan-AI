@@ -1,6 +1,7 @@
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { motion, useMotionValue, useSpring, useTransform } from 'motion/react';
 import { CornerBrackets } from '../design-system/CornerBrackets';
+import { MechaArmorClamps } from '../design-system/MechaArmorClamps';
 import { useReducedMotionSafe } from '../design-system/motion';
 
 const ParticleField = React.lazy(() => import('./ParticleField'));
@@ -28,7 +29,7 @@ const SATELLITES: readonly CoreSatellite[] = [
     centerPrimary: '87%',
     centerSub: 'HABIT LOCK · 21D STREAK',
     telemetryLine: 'HABIT ENGINE · 5/5 ANCHORS · VAULT 0.2ms',
-    color: 'var(--accent-primary)',
+    color: '#2CE8FF',
     depth: 1,
     angle: -34,
     beamTarget: { x: 266, y: 88 },
@@ -60,6 +61,24 @@ const SATELLITES: readonly CoreSatellite[] = [
     beamTarget: { x: 48, y: 98 },
   },
 ];
+
+// Precomputed 60-tick azimuth degree ring for precision mecha bezel
+const AZIMUTH_TICKS = Array.from({ length: 60 }, (_, i) => {
+  const rad = ((i * 6 - 90) * Math.PI) / 180;
+  const isCardinal = i % 15 === 0;
+  const isMajor = i % 5 === 0;
+  const r1 = isCardinal ? 130 : isMajor ? 134 : 138;
+  const r2 = 144;
+  return {
+    i,
+    isCardinal,
+    isMajor,
+    x1: +(160 + Math.cos(rad) * r1).toFixed(2),
+    y1: +(160 + Math.sin(rad) * r1).toFixed(2),
+    x2: +(160 + Math.cos(rad) * r2).toFixed(2),
+    y2: +(160 + Math.sin(rad) * r2).toFixed(2),
+  };
+});
 
 function useMediaQuery(query: string): boolean {
   const [matches, setMatches] = useState(false);
@@ -118,18 +137,28 @@ const SatelliteButton: React.FC<{
           onClick={() => onLock(sat.id)}
           onMouseEnter={() => onLock(sat.id)}
           onFocus={() => onLock(sat.id)}
-          className={`group mecha-frame mecha-cut-sm px-3 py-2 min-w-[104px] text-left cursor-pointer transition-transform duration-150 ${
-            locked ? 'scale-[1.04]' : 'hover:scale-[1.03]'
+          className={`group mecha-frame mecha-cut-sm relative pl-3.5 pr-3 py-2 min-w-[108px] text-left cursor-pointer transition-transform duration-150 ${
+            locked ? 'scale-[1.06]' : 'hover:scale-[1.03]'
           }`}
           style={{
             ['--mecha-border' as string]: locked
-              ? `linear-gradient(135deg, ${sat.color} 0%, rgba(242, 245, 249, 0.35) 55%, ${sat.color} 100%)`
+              ? `linear-gradient(135deg, ${sat.color} 0%, rgba(239, 251, 255, 0.52) 55%, ${sat.color} 100%)`
               : undefined,
           }}
         >
-          <CornerBrackets color={sat.color} size={6} snapOnHover inset={2} />
+          {/* Left glowing optical indicator blade */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-[2px] top-[5px] bottom-[5px] w-[3px]"
+            style={{
+              backgroundColor: sat.color,
+              boxShadow: locked ? `0 0 10px ${sat.color}` : `0 0 4px ${sat.color}`,
+              opacity: locked ? 1 : 0.72,
+            }}
+          />
+          <CornerBrackets color={sat.color} size={6} allFour={locked} snapOnHover inset={2} />
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[9.5px] tracking-[0.16em] text-[var(--ink-secondary)]">
+            <span className="font-mono text-[9.5px] font-semibold tracking-[0.16em] text-[var(--ink-secondary)]">
               {sat.label}
             </span>
             <span
@@ -151,11 +180,11 @@ const SatelliteButton: React.FC<{
 };
 
 /**
- * Interactive 3D Mecha Command Core:
- * - True 3D perspective tilt (perspective 900px rotateX/Y) tracking desktop pointer
- * - Multi-ring polygonal rotor + radar sweep wedge + animated SVG optical data-packet traces
- * - 3 clickable/hoverable angular satellite modules that lock targeting crosshairs, fire a
- *   beam to the center core, and dynamically switch center readout + bottom telemetry strip.
+ * Interactive 3D Mecha Holographic Command Core:
+ * - Heavy machined obsidian-and-steel outer bezel frame with MechaArmorClamps
+ * - 60-tick precision azimuth degree ring + N/E/S/W notches + counter-rotating dashed reticle
+ * - Vivid rotating hue-shifted #2CE8FF -> #2575FF conic radar sweep wedge + double-hexagon reactor heart
+ * - 3 sculpted beveled satellite trigger plates with left glowing indicator blades
  */
 export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = true }) => {
   const reducedMotion = useReducedMotionSafe();
@@ -197,166 +226,225 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
   return (
     <div
       ref={rootRef}
-      className={`relative mx-auto w-full max-w-[440px] flex flex-col items-center gap-3 ${poweredOn ? 'hud-power-on' : 'opacity-0'}`}
+      className={`relative mx-auto w-full max-w-[448px] flex flex-col items-center gap-3 ${poweredOn ? 'hud-power-on' : 'opacity-0'}`}
       data-testid="welcome-command-core"
       style={{ perspective: 900 }}
     >
-      <div className="relative w-full aspect-square">
-        {interactive && <IdleParticles />}
-
-        <motion.div
-          className="absolute inset-0"
-          style={interactive ? { rotateX, rotateY, transformStyle: 'preserve-3d' } : undefined}
+      {/* Heavy Machined Obsidian-and-Steel Outer Bezel Frame */}
+      <div className="mecha-frame mecha-cut-lg mecha-frame-hero relative w-full p-2.5 sm:p-3">
+        <MechaArmorClamps chamfer="lg" hero />
+        <span
+          aria-hidden="true"
+          className="mecha-vent-hatch pointer-events-none absolute top-[3px] right-[24px] h-[9px] w-20 z-10"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-[7px] left-[22px] font-mono text-[9px] tracking-[0.18em] uppercase text-[var(--ink-muted)] z-10 select-none"
         >
-          <svg
-            viewBox="0 0 320 320"
-            className="absolute inset-[7%] w-[86%] h-[86%]"
-            role="img"
-            aria-label="Vossan tactical command core: interactive habits, focus, and XP telemetry"
+          CORE // MK-IV
+        </span>
+
+        <div className="relative w-full aspect-square">
+          <div aria-hidden="true" className="mecha-recess-bay pointer-events-none absolute inset-0" />
+          {interactive && <IdleParticles />}
+
+          <motion.div
+            className="absolute inset-0 z-10"
+            style={interactive ? { rotateX, rotateY, transformStyle: 'preserve-3d' } : undefined}
           >
-            <defs>
-              <linearGradient id="vossanCoreArc" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#8CC5FF" />
-                <stop offset="48%" stopColor="var(--accent-primary)" />
-                <stop offset="100%" stopColor="var(--signal-emerald)" />
-              </linearGradient>
-              <radialGradient id="vossanCoreGlow" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor={activeSat ? activeSat.color : 'var(--accent-primary)'} stopOpacity="0.26" />
-                <stop offset="100%" stopColor="var(--accent-primary)" stopOpacity="0" />
-              </radialGradient>
-              <linearGradient id="vossanRadarWedge" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#8CC5FF" stopOpacity="0.34" />
-                <stop offset="55%" stopColor="#2E8BFF" stopOpacity="0.14" />
-                <stop offset="100%" stopColor="#2E8BFF" stopOpacity="0" />
-              </linearGradient>
-            </defs>
+            <svg
+              viewBox="0 0 320 320"
+              className="absolute inset-[4%] w-[92%] h-[92%]"
+              role="img"
+              aria-label="Vossan tactical command core: interactive habits, focus, and XP telemetry"
+            >
+              <defs>
+                <linearGradient id="vossanCoreArc" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#EFFBFF" />
+                  <stop offset="32%" stopColor="#2CE8FF" />
+                  <stop offset="72%" stopColor="#2575FF" />
+                  <stop offset="100%" stopColor="#0EE89A" />
+                </linearGradient>
+                <radialGradient id="vossanCoreGlow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stopColor={activeSat ? activeSat.color : '#2CE8FF'} stopOpacity="0.32" />
+                  <stop offset="60%" stopColor="#2575FF" stopOpacity="0.1" />
+                  <stop offset="100%" stopColor="#1858E8" stopOpacity="0" />
+                </radialGradient>
+                <linearGradient id="vossanRadarWedge" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#2CE8FF" stopOpacity="0.46" />
+                  <stop offset="48%" stopColor="#2575FF" stopOpacity="0.2" />
+                  <stop offset="100%" stopColor="#1858E8" stopOpacity="0" />
+                </linearGradient>
+              </defs>
 
-            <circle cx="160" cy="160" r="148" fill="url(#vossanCoreGlow)" />
+              <circle cx="160" cy="160" r="150" fill="url(#vossanCoreGlow)" />
 
-            {/* Outer octagonal mecha armor perimeter + optical packet trace */}
-            <polygon
-              points="110,16 210,16 304,110 304,210 210,304 110,304 16,210 16,110"
-              fill="var(--surface-panel)"
-              fillOpacity="0.92"
-              stroke="var(--border-strong)"
-              strokeWidth="1.4"
-            />
-            <polygon
-              points="110,16 210,16 304,110 304,210 210,304 110,304 16,210 16,110"
-              fill="none"
-              stroke={activeSat ? activeSat.color : '#8CC5FF'}
-              strokeWidth="2"
-              strokeDasharray="36 204"
-              className={reducedMotion ? undefined : 'mecha-packet-flow'}
-              opacity="0.9"
-            />
-
-            {/* Rotating sapphire-ice radar sweep wedge */}
-            {!reducedMotion && (
-              <g className="hud-orbit-slow" style={{ transformOrigin: '160px 160px' }}>
-                <path d="M160 160 L160 32 A128 128 0 0 1 250 70 Z" fill="url(#vossanRadarWedge)" />
-                <line x1="160" y1="160" x2="160" y2="32" stroke="#8CC5FF" strokeWidth="1.5" strokeOpacity="0.82" />
-                <circle cx="160" cy="34" r="2.2" fill="#F0F6FF" opacity="0.92" />
-              </g>
-            )}
-
-            {/* Inner counter-rotating polygonal rotor */}
-            <g className={reducedMotion ? undefined : 'hud-orbit-reverse'} style={{ transformOrigin: '160px 160px' }}>
-              <polygon
-                points="160,42 262,101 262,219 160,278 58,219 58,101"
-                fill="none"
-                stroke="var(--border-strong)"
-                strokeWidth="1"
-                strokeDasharray="6 6"
-              />
-              <circle cx="262" cy="101" r="2.5" fill="var(--signal-emerald)" />
-              <circle cx="58" cy="219" r="2.5" fill="var(--accent-primary)" />
-            </g>
-
-            {/* Satellite optical data beams to center core */}
-            {SATELLITES.map((sat) => {
-              const isLocked = activeId === sat.id;
-              return (
-                <g key={sat.id}>
+              {/* 60-Tick Precision Azimuth Degree Ring + N/E/S/W Notches */}
+              <g>
+                {AZIMUTH_TICKS.map((t) => (
                   <line
-                    x1="160"
-                    y1="160"
-                    x2={sat.beamTarget.x}
-                    y2={sat.beamTarget.y}
-                    stroke={sat.color}
-                    strokeWidth={isLocked ? '2' : '0.8'}
-                    strokeOpacity={isLocked ? '0.9' : '0.2'}
-                    strokeDasharray={isLocked ? '10 6' : '2 6'}
-                    className={isLocked && !reducedMotion ? 'mecha-packet-flow' : undefined}
+                    key={t.i}
+                    x1={t.x1}
+                    y1={t.y1}
+                    x2={t.x2}
+                    y2={t.y2}
+                    stroke={t.isCardinal ? '#2CE8FF' : t.isMajor ? 'var(--border-strong)' : 'var(--border-subtle)'}
+                    strokeWidth={t.isCardinal ? '2' : t.isMajor ? '1.2' : '0.8'}
+                    strokeOpacity={t.isCardinal ? '0.95' : t.isMajor ? '0.78' : '0.5'}
                   />
+                ))}
+                <text x="160" y="13" textAnchor="middle" fill="#2CE8FF" fontSize="7.5" fontFamily="var(--font-mono)" fontWeight="700">N</text>
+                <text x="309" y="163" textAnchor="middle" fill="var(--ink-muted)" fontSize="7.5" fontFamily="var(--font-mono)">E</text>
+                <text x="160" y="314" textAnchor="middle" fill="var(--ink-muted)" fontSize="7.5" fontFamily="var(--font-mono)">S</text>
+                <text x="11" y="163" textAnchor="middle" fill="var(--ink-muted)" fontSize="7.5" fontFamily="var(--font-mono)">W</text>
+              </g>
+
+              {/* Outer octagonal mecha armor perimeter + optical packet trace */}
+              <polygon
+                points="112,24 208,24 296,112 296,208 208,296 112,296 24,208 24,112"
+                fill="var(--surface-panel)"
+                fillOpacity="0.92"
+                stroke="var(--border-strong)"
+                strokeWidth="1.4"
+              />
+              <polygon
+                points="112,24 208,24 296,112 296,208 208,296 112,296 24,208 24,112"
+                fill="none"
+                stroke={activeSat ? activeSat.color : '#2CE8FF'}
+                strokeWidth="2.2"
+                strokeDasharray="38 202"
+                className={reducedMotion ? undefined : 'mecha-packet-flow'}
+                opacity="0.95"
+              />
+
+              {/* Rotating vivid hue-shifted #2CE8FF -> #2575FF conic radar sweep wedge */}
+              {!reducedMotion && (
+                <g className="hud-orbit-slow" style={{ transformOrigin: '160px 160px' }}>
+                  <path d="M160 160 L160 34 A126 126 0 0 1 258 82 Z" fill="url(#vossanRadarWedge)" />
+                  <line x1="160" y1="160" x2="160" y2="34" stroke="#2CE8FF" strokeWidth="1.8" strokeOpacity="0.92" />
+                  <circle cx="160" cy="36" r="2.5" fill="#EFFBFF" />
                 </g>
-              );
-            })}
+              )}
 
-            {/* Core status arc */}
-            <circle cx="160" cy="160" r="84" fill="var(--surface-elevated)" stroke="var(--surface-subtle)" strokeWidth="9" />
-            <path d="M88 202 A84 84 0 1 1 232 202" fill="none" stroke="url(#vossanCoreArc)" strokeWidth="9" />
+              {/* Counter-rotating dashed optical reticle */}
+              <g className={reducedMotion ? undefined : 'hud-orbit-reverse'} style={{ transformOrigin: '160px 160px' }}>
+                <circle
+                  cx="160"
+                  cy="160"
+                  r="112"
+                  fill="none"
+                  stroke="#2CE8FF"
+                  strokeOpacity="0.38"
+                  strokeWidth="1"
+                  strokeDasharray="8 6"
+                />
+                <polygon
+                  points="160,46 258,103 258,217 160,274 62,217 62,103"
+                  fill="none"
+                  stroke="var(--border-strong)"
+                  strokeWidth="1.1"
+                  strokeDasharray="6 6"
+                />
+                <circle cx="258" cy="103" r="2.6" fill="var(--signal-emerald)" />
+                <circle cx="62" cy="217" r="2.6" fill="#2CE8FF" />
+              </g>
 
-            {/* Crosshair ticks */}
-            <line x1="160" y1="22" x2="160" y2="38" stroke="var(--accent-primary)" strokeWidth="2" />
-            <line x1="160" y1="282" x2="160" y2="298" stroke="var(--border-strong)" strokeWidth="1.5" />
-            <line x1="22" y1="160" x2="38" y2="160" stroke="var(--border-strong)" strokeWidth="1.5" />
-            <line x1="282" y1="160" x2="298" y2="160" stroke="var(--border-strong)" strokeWidth="1.5" />
+              {/* Satellite optical lock-on beams to center core */}
+              {SATELLITES.map((sat) => {
+                const isLocked = activeId === sat.id;
+                return (
+                  <g key={sat.id}>
+                    <line
+                      x1="160"
+                      y1="160"
+                      x2={sat.beamTarget.x}
+                      y2={sat.beamTarget.y}
+                      stroke={sat.color}
+                      strokeWidth={isLocked ? '2.4' : '0.85'}
+                      strokeOpacity={isLocked ? '0.96' : '0.22'}
+                      strokeDasharray={isLocked ? '12 6' : '2 6'}
+                      className={isLocked && !reducedMotion ? 'mecha-packet-flow' : undefined}
+                    />
+                  </g>
+                );
+              })}
 
-            {/* Top lock diamond */}
-            <polygon points="160,60 166,68 160,76 154,68" fill={activeSat ? activeSat.color : 'var(--accent-primary)'} />
+              {/* Inner double-hexagon glowing reactor heart */}
+              <polygon
+                points="160,68 239,114 239,206 160,252 81,206 81,114"
+                fill="var(--surface-elevated)"
+                stroke={activeSat ? activeSat.color : '#2575FF'}
+                strokeWidth="1.6"
+                strokeOpacity="0.82"
+              />
+              <polygon
+                points="160,78 231,119 231,201 160,242 89,201 89,119"
+                fill="none"
+                stroke="#2CE8FF"
+                strokeWidth="0.9"
+                strokeOpacity="0.42"
+              />
 
-            {/* Dynamic center readout */}
-            <text
-              x="160"
-              y="153"
-              textAnchor="middle"
-              fill={activeSat ? activeSat.color : 'var(--ink-primary)'}
-              fontSize={activeSat ? '28' : '20'}
-              fontWeight="700"
-              letterSpacing="0.06em"
-              fontFamily="var(--font-hud)"
-            >
-              {activeSat ? activeSat.centerPrimary : 'CALIBRATE'}
-            </text>
-            <text
-              x="160"
-              y="177"
-              textAnchor="middle"
-              fill="var(--ink-secondary)"
-              fontSize="6.8"
-              letterSpacing="0.06em"
-              fontFamily="var(--font-mono)"
-            >
-              {activeSat ? activeSat.centerSub : 'GOALS · HABITS · PLAN · FOCUS'}
-            </text>
-            <text
-              x="160"
-              y="222"
-              textAnchor="middle"
-              fill="var(--signal-emerald)"
-              fontSize="8.5"
-              letterSpacing="0.14em"
-              fontFamily="var(--font-mono)"
-            >
-              {activeSat ? `LOCK // ${activeSat.code}` : 'CLICK SATELLITE TO LOCK'}
-            </text>
-          </svg>
+              {/* Core status arc */}
+              <circle cx="160" cy="160" r="82" fill="none" stroke="var(--surface-subtle)" strokeWidth="7" />
+              <path d="M90 201 A82 82 0 1 1 230 201" fill="none" stroke="url(#vossanCoreArc)" strokeWidth="7.5" />
 
-          {SATELLITES.map((sat) => (
-            <SatelliteButton
-              key={sat.id}
-              sat={sat}
-              locked={activeId === sat.id}
-              onLock={(id) => setActiveId(id)}
-              px={px}
-              py={py}
-            />
-          ))}
-        </motion.div>
+              {/* Top lock diamond + tactical vermilion armed pip */}
+              <polygon points="160,56 166,64 160,72 154,64" fill={activeSat ? activeSat.color : '#2CE8FF'} />
+              <rect x="158" y="254" width="4" height="4" fill="var(--signal-tactical)" />
+
+              {/* Dynamic center Orbitron readout */}
+              <text
+                x="160"
+                y="153"
+                textAnchor="middle"
+                fill={activeSat ? activeSat.color : 'var(--ink-primary)'}
+                fontSize={activeSat ? '28' : '20'}
+                fontWeight="700"
+                letterSpacing="0.06em"
+                fontFamily="var(--font-hud)"
+              >
+                {activeSat ? activeSat.centerPrimary : 'CALIBRATE'}
+              </text>
+              <text
+                x="160"
+                y="177"
+                textAnchor="middle"
+                fill="var(--ink-secondary)"
+                fontSize="6.8"
+                letterSpacing="0.06em"
+                fontFamily="var(--font-mono)"
+              >
+                {activeSat ? activeSat.centerSub : 'GOALS · HABITS · PLAN · FOCUS'}
+              </text>
+              <text
+                x="160"
+                y="218"
+                textAnchor="middle"
+                fill="var(--signal-emerald)"
+                fontSize="8.2"
+                letterSpacing="0.14em"
+                fontFamily="var(--font-mono)"
+              >
+                {activeSat ? `LOCK // ${activeSat.code}` : 'CLICK SATELLITE TO LOCK'}
+              </text>
+            </svg>
+
+            {SATELLITES.map((sat) => (
+              <SatelliteButton
+                key={sat.id}
+                sat={sat}
+                locked={activeId === sat.id}
+                onLock={(id) => setActiveId(id)}
+                px={px}
+                py={py}
+              />
+            ))}
+          </motion.div>
+        </div>
       </div>
 
-      {/* Live Vault Telemetry Strip reacting to locked satellite */}
+      {/* Live Vault Telemetry Bus Strip reacting to locked satellite */}
       <div
         data-testid="core-telemetry-strip"
         className="w-full mecha-frame mecha-cut-xs px-3 py-2 flex items-center justify-between gap-2 font-mono text-[10.5px] tracking-[0.12em] uppercase"
@@ -364,8 +452,11 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
         <span className="inline-flex items-center gap-2 min-w-0 truncate text-[var(--ink-primary)]">
           <span
             aria-hidden="true"
-            className="h-1.5 w-1.5 shrink-0"
-            style={{ backgroundColor: activeSat ? activeSat.color : 'var(--signal-emerald)' }}
+            className="h-2 w-2 shrink-0"
+            style={{
+              backgroundColor: activeSat ? activeSat.color : 'var(--signal-emerald)',
+              boxShadow: `0 0 7px ${activeSat ? activeSat.color : 'var(--signal-emerald)'}`,
+            }}
           />
           <span className="truncate">
             {activeSat ? activeSat.telemetryLine : 'VAULT 0.2ms · LOCAL INDEXEDDB · E2EE READY'}
@@ -375,7 +466,7 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
           <button
             type="button"
             onClick={() => setActiveId(null)}
-            className="shrink-0 text-[10px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+            className="mecha-keycap shrink-0 px-2 py-0.5 text-[10px] text-[var(--ink-primary)] cursor-pointer"
           >
             [RESET]
           </button>

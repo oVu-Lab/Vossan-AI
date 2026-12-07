@@ -60,6 +60,34 @@ export const FEATURE_ICONS: Record<FeatureIconKey, React.ComponentType<{ classNa
   breathing: Wind,
 };
 
+/** Module-Specific Dominant Spectral Accents (Google AI-Era + Obsidian Mecha) */
+const MODULE_ACCENTS: Record<FeatureIconKey, { color: string; spectral?: boolean }> = {
+  habits: { color: '#0EE89A' },
+  coach: { color: '#7C6CFF', spectral: true },
+  goals: { color: '#7C6CFF' },
+  planner: { color: '#2575FF' },
+  focus: { color: '#2CE8FF' },
+  workouts: { color: '#FF4D1F' },
+  nutrition: { color: '#0EE89A' },
+  breathing: { color: '#67D9FF' },
+};
+
+// Precomputed 60-tick chronometer ring for Focus tab
+const FOCUS_TICKS = Array.from({ length: 60 }, (_, i) => {
+  const rad = ((i * 6 - 90) * Math.PI) / 180;
+  const major = i % 5 === 0;
+  const r1 = major ? 56 : 59;
+  const r2 = 63;
+  return {
+    i,
+    major,
+    x1: +(80 + Math.cos(rad) * r1).toFixed(2),
+    y1: +(80 + Math.sin(rad) * r1).toFixed(2),
+    x2: +(80 + Math.cos(rad) * r2).toFixed(2),
+    y2: +(80 + Math.sin(rad) * r2).toFixed(2),
+  };
+});
+
 const sectionWrap = 'relative max-w-7xl mx-auto px-4 sm:px-6 py-16 sm:py-24 scroll-mt-16';
 
 /* -------------------------------------------------------------------------- */
@@ -125,7 +153,6 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
   const baseId = useId();
   const touchStart = useRef<number | null>(null);
 
-  // Live focus chronometer countdown (pauses automatically when tab is hidden)
   useEffect(() => {
     if (!sandbox.focusRunning) return;
     const id = window.setInterval(() => {
@@ -295,6 +322,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
       <ChamferPanel
         variant="hero"
         chamfer="lg"
+        vents
         className="mt-8 p-4 sm:p-6 overflow-hidden"
         data-testid="live-demo-deck"
       >
@@ -307,17 +335,20 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
             className={reducedMotion ? 'block h-full w-24' : 'hud-photon-packet block h-full w-24'}
             style={{
               background:
-                'linear-gradient(90deg, transparent 0%, var(--accent-primary) 45%, var(--signal-emerald) 78%, transparent 100%)',
+                'linear-gradient(90deg, transparent 0%, #2575FF 32%, #2CE8FF 68%, var(--signal-emerald) 88%, transparent 100%)',
             }}
           />
         </span>
 
-        {/* Top cockpit deck bar */}
-        <div className="flex items-center justify-between gap-3 flex-wrap pb-3 border-b border-[var(--border-subtle)]">
-          <div className="flex items-center gap-2 flex-wrap">
+        {/* Top cockpit simulator bar */}
+        <div className="relative z-10 flex items-center justify-between gap-3 flex-wrap pb-3 border-b border-[var(--border-subtle)]">
+          <div className="flex items-center gap-2.5 flex-wrap">
             <HudChip tone="emerald">LIVE SANDBOX · INTERACTIVE</HudChip>
-            <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-muted)] hidden sm:inline">
-              CORE {metrics.dailyCorePct}% · HABITS {metrics.doneHabits}/{sandbox.habits.length}
+            <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-secondary)] hidden sm:inline">
+              CORE <strong className="text-[var(--accent-hover)]">{metrics.dailyCorePct}%</strong> // HABITS{' '}
+              <strong className="text-[var(--signal-emerald)]">
+                {metrics.doneHabits}/{sandbox.habits.length}
+              </strong>
             </span>
           </div>
 
@@ -325,18 +356,18 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
             type="button"
             data-testid="demo-reset-btn"
             onClick={() => setSandbox(createInitialSandbox())}
-            className="mecha-btn mecha-btn-secondary inline-flex items-center gap-1.5 min-h-[36px] px-3 font-mono text-[11px] uppercase tracking-[0.12em] cursor-pointer"
+            className="mecha-keycap inline-flex items-center gap-1.5 min-h-[36px] px-3 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-primary)] cursor-pointer"
           >
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+            <RotateCcw className="w-3.5 h-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
             <span>Reset</span>
           </button>
         </div>
 
-        {/* Tab selector rail */}
+        {/* Sculpted Recessed Armored Selector Trough (.mecha-trough + .mecha-trough-slider) */}
         <div
           role="tablist"
           aria-label="Demo screens"
-          className="mt-3 flex gap-1.5 overflow-x-auto max-w-full pb-1"
+          className="mecha-trough relative z-10 mt-3.5 inline-flex max-w-full overflow-x-auto gap-1 p-1"
           onKeyDown={onKeyDown}
         >
           {DEMO_TABS.map((t) => {
@@ -355,36 +386,38 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                 aria-controls={`${baseId}-panel`}
                 tabIndex={selected ? 0 : -1}
                 onClick={() => selectTab(t.id)}
-                className={`relative min-h-[44px] sm:min-h-[36px] px-3.5 chamfer-xs text-sm font-medium whitespace-nowrap cursor-pointer border transition-colors ${
+                className={`relative min-h-[44px] sm:min-h-[36px] px-3.5 text-sm font-medium whitespace-nowrap cursor-pointer transition-colors ${
                   selected
-                    ? 'text-[var(--ink-primary)] bg-[var(--surface-hover)] border-[var(--border-glow)]'
-                    : 'text-[var(--ink-secondary)] border-[var(--border-subtle)] bg-[var(--surface-elevated)] hover:text-[var(--ink-primary)] hover:border-[var(--border-strong)]'
+                    ? 'text-[var(--ink-primary)]'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                 }`}
               >
                 {selected && (
                   <motion.span
-                    layoutId={`${baseId}-tab-glow`}
-                    className="absolute inset-x-1 top-0 h-[2px] bg-[var(--accent-primary)] shadow-[0_0_8px_var(--accent-glow)]"
-                    transition={reducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                    layoutId={`${baseId}-tab-blade`}
+                    className="mecha-trough-slider absolute inset-0 z-0"
+                    transition={reducedMotion ? { duration: 0 } : { duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
                     aria-hidden="true"
                   />
                 )}
-                <span className="font-mono text-[10.5px] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] mr-1.5">
-                  {t.code}
+                <span className="relative z-10 inline-flex items-center gap-1.5">
+                  <span className="font-mono text-[10px] font-bold tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-hover)]">
+                    {t.code}
+                  </span>
+                  <span>{t.label}</span>
                 </span>
-                {t.label}
               </button>
             );
           })}
         </div>
 
-        {/* Active Sandbox Panel */}
+        {/* Recessed Armored Simulator Bay (.mecha-recess-bay) */}
         <div
           id={`${baseId}-panel`}
           role="tabpanel"
           aria-labelledby={`${baseId}-tab-${active}`}
           tabIndex={0}
-          className="mt-3 min-h-[310px] mecha-frame mecha-cut-sm mecha-frame-quiet p-4 sm:p-5"
+          className="mecha-recess-bay relative z-10 mt-3 min-h-[316px] p-4 sm:p-5"
           onTouchStart={(e) => (touchStart.current = e.touches[0]?.clientX ?? null)}
           onTouchEnd={(e) => {
             if (touchStart.current !== null) swipe((e.changedTouches[0]?.clientX ?? 0) - touchStart.current);
@@ -392,26 +425,41 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
           }}
         >
           {active === 'dashboard' && (
-            <div className="grid gap-4 sm:grid-cols-[190px_1fr]">
-              {/* Angular Daily Core Gauge */}
+            <div className="grid gap-4 sm:grid-cols-[196px_1fr]">
+              {/* Glowing Double-Hex Reactor */}
               <div className="mecha-frame mecha-cut-sm p-4 flex flex-col items-center justify-center gap-2 relative">
-                <svg viewBox="0 0 120 120" className="w-28 h-28" aria-hidden="true">
+                <svg viewBox="0 0 120 120" className="w-30 h-30" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="demoCoreArc" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#EFFBFF" />
+                      <stop offset="45%" stopColor="#2CE8FF" />
+                      <stop offset="100%" stopColor="#0EE89A" />
+                    </linearGradient>
+                  </defs>
                   <polygon
-                    points="60,8 106,34 106,86 60,112 14,86 14,34"
+                    points="60,6 108,33 108,87 60,114 12,87 12,33"
                     fill="var(--surface-panel)"
-                    stroke="var(--border-strong)"
+                    stroke="#2575FF"
+                    strokeOpacity="0.72"
                     strokeWidth="1.5"
                   />
-                  <circle cx="60" cy="60" r="40" fill="none" stroke="var(--surface-subtle)" strokeWidth="6" />
+                  <polygon
+                    points="60,14 101,37 101,83 60,106 19,83 19,37"
+                    fill="none"
+                    stroke="#2CE8FF"
+                    strokeOpacity="0.35"
+                    strokeWidth="0.9"
+                  />
+                  <circle cx="60" cy="60" r="39" fill="none" stroke="var(--surface-subtle)" strokeWidth="6" />
                   <circle
                     cx="60"
                     cy="60"
-                    r="40"
+                    r="39"
                     fill="none"
-                    stroke={metrics.dailyCorePct >= 75 ? 'var(--signal-emerald)' : 'var(--accent-primary)'}
-                    strokeWidth="6"
-                    strokeDasharray={2 * Math.PI * 40}
-                    strokeDashoffset={2 * Math.PI * 40 * (1 - metrics.dailyCorePct / 100)}
+                    stroke={metrics.dailyCorePct >= 75 ? 'var(--signal-emerald)' : 'url(#demoCoreArc)'}
+                    strokeWidth="6.5"
+                    strokeDasharray={2 * Math.PI * 39}
+                    strokeDashoffset={2 * Math.PI * 39 * (1 - metrics.dailyCorePct / 100)}
                     transform="rotate(-90 60 60)"
                     className="transition-all duration-300"
                   />
@@ -423,17 +471,34 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                   >
                     {metrics.dailyCorePct}%
                   </span>
-                  <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-[var(--ink-muted)]">
+                  <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-[var(--accent-hover)]">
                     DAILY CORE
                   </span>
                 </div>
               </div>
 
               <div className="space-y-3.5">
-                {/* Interactive Primary Objective with Execute/Complete + floating +25 XP burst */}
-                <div className="mecha-frame mecha-cut-xs p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 relative">
+                {/* Armored Objective Cartridge with Tactical Vermilion Armed Pip */}
+                <div className="mecha-frame mecha-cut-sm p-3.5 pl-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 relative">
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-[2px] top-[6px] bottom-[6px] w-[3px]"
+                    style={{
+                      backgroundColor: sandbox.objectiveDone ? 'var(--signal-emerald)' : 'var(--signal-tactical)',
+                      boxShadow: sandbox.objectiveDone
+                        ? '0 0 8px var(--signal-emerald)'
+                        : '0 0 8px var(--signal-tactical)',
+                    }}
+                  />
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
+                      <span
+                        aria-hidden="true"
+                        className="h-1.5 w-1.5"
+                        style={{
+                          backgroundColor: sandbox.objectiveDone ? 'var(--signal-emerald)' : 'var(--signal-tactical)',
+                        }}
+                      />
                       <p className="hud-micro text-[var(--highlight-primary)]">Primary objective</p>
                       {sandbox.objectiveDone && (
                         <span
@@ -473,7 +538,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                   </button>
                 </div>
 
-                {/* Live telemetry rows recalculated from sandbox state */}
+                {/* Live Hue-Shifted LED Telemetry Gauges */}
                 {[
                   {
                     label: 'Habits',
@@ -504,7 +569,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                 ))}
 
                 {/* Live Wayfinder XP Bar */}
-                <div className="pt-1 border-t border-[var(--border-subtle)] flex flex-col gap-1.5">
+                <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-col gap-1.5">
                   <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.1em]">
                     <span className="text-[var(--ink-secondary)]">
                       LVL {DEMO_DASHBOARD.xp.level} · {DEMO_DASHBOARD.xp.rank}
@@ -521,8 +586,8 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
 
           {active === 'habits' && (
             <div className="grid gap-5 sm:grid-cols-2">
-              <div className="space-y-2">
-                <p className="hud-micro text-[var(--ink-secondary)]">Click any habit to lock in today</p>
+              <div className="space-y-2.5">
+                <p className="hud-micro text-[var(--ink-secondary)]">Click any protocol to lock in today</p>
                 <ul className="space-y-2">
                   {sandbox.habits.map((h) => (
                     <li key={h.id}>
@@ -531,17 +596,27 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                         data-testid={`demo-habit-${h.id}`}
                         aria-pressed={h.done}
                         onClick={() => toggleHabit(h.id)}
-                        className={`w-full flex items-center justify-between gap-2 chamfer-xs border px-3 py-2.5 text-left transition-colors cursor-pointer min-h-[44px] ${
-                          h.done
-                            ? 'bg-[rgba(16,232,154,0.09)] border-[var(--signal-emerald)]/70'
-                            : 'bg-[var(--surface-elevated)] border-[var(--border-subtle)] hover:border-[var(--accent-primary)]'
-                        }`}
+                        className="mecha-frame mecha-cut-xs mecha-frame-interactive relative w-full flex items-center justify-between gap-2 pl-4 pr-3 py-2.5 text-left transition-transform cursor-pointer min-h-[44px]"
+                        style={{
+                          ['--mecha-border' as string]: h.done
+                            ? 'linear-gradient(135deg, rgba(14, 232, 154, 0.88) 0%, rgba(44, 232, 255, 0.4) 100%)'
+                            : undefined,
+                        }}
                       >
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute left-[2px] top-[5px] bottom-[5px] w-[3px]"
+                          style={{
+                            backgroundColor: h.done ? 'var(--signal-emerald)' : 'var(--accent-primary)',
+                            boxShadow: h.done ? '0 0 8px var(--signal-emerald)' : undefined,
+                            opacity: h.done ? 1 : 0.55,
+                          }}
+                        />
                         <span className="flex items-center gap-2.5 text-sm text-[var(--ink-primary)] min-w-0">
                           <span
-                            className={`w-5 h-5 shrink-0 inline-flex items-center justify-center chamfer-xs border transition-colors ${
+                            className={`w-5 h-5 shrink-0 inline-flex items-center justify-center border transition-colors ${
                               h.done
-                                ? 'bg-[var(--signal-emerald)] border-[var(--signal-emerald)] text-[#030A07]'
+                                ? 'bg-[var(--signal-emerald)] border-[var(--signal-emerald)] text-[#020705] shadow-[0_0_8px_rgba(14,232,154,0.65)]'
                                 : 'border-[var(--border-strong)] bg-[var(--surface-panel)]'
                             }`}
                             aria-hidden="true"
@@ -563,15 +638,15 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                 </ul>
               </div>
               <div className="flex flex-col justify-between gap-4">
-                <div>
-                  <div className="flex items-center justify-between mb-2">
+                <div className="mecha-frame mecha-cut-sm p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between">
                     <p className="hud-micro text-[var(--ink-secondary)]">5-week consistency matrix</p>
-                    <span className="font-mono text-[11px] text-[var(--signal-emerald)] tabular-nums">
+                    <span className="font-mono text-[11px] font-semibold text-[var(--signal-emerald)] tabular-nums">
                       TODAY: {metrics.doneHabits}/{sandbox.habits.length}
                     </span>
                   </div>
                   <div
-                    className="grid grid-cols-7 gap-1.5 max-w-[280px]"
+                    className="mecha-recess-bay p-3 grid grid-cols-7 gap-1.5 max-w-[290px]"
                     role="img"
                     aria-label={`Five-week habit heatmap, today intensity level ${metrics.todayHeat} of 4`}
                   >
@@ -584,7 +659,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                           data-testid={isToday ? 'demo-heatmap-today' : undefined}
                           data-heat={v}
                           className={`aspect-square transition-all duration-200 ${
-                            isToday ? 'ring-1 ring-[var(--ink-primary)]' : ''
+                            isToday ? 'ring-1 ring-[#EFFBFF]' : ''
                           }`}
                           style={{
                             backgroundColor:
@@ -592,9 +667,11 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                                 ? 'var(--surface-subtle)'
                                 : isToday
                                   ? 'var(--signal-emerald)'
-                                  : 'var(--accent-primary)',
-                            opacity: v === 0 ? 1 : 0.25 + v * 0.19,
-                            boxShadow: v >= 4 ? '0 0 8px var(--accent-glow)' : undefined,
+                                  : v >= 4
+                                    ? '#2CE8FF'
+                                    : '#2575FF',
+                            opacity: v === 0 ? 0.65 : 0.28 + v * 0.18,
+                            boxShadow: v >= 4 ? '0 0 8px rgba(44, 232, 255, 0.55)' : undefined,
                           }}
                         />
                       );
@@ -603,7 +680,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                 </div>
                 <div className="mecha-frame mecha-cut-xs px-3 py-2.5 flex items-center justify-between gap-2 font-mono text-[11px]">
                   <span className="text-[var(--ink-secondary)]">LIVE DASHBOARD SYNC</span>
-                  <span className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)] font-semibold tabular-nums">
+                  <span className="text-[var(--accent-strong)] dark:text-[var(--accent-hover)] font-semibold tabular-nums">
                     DAILY CORE → {metrics.dailyCorePct}%
                   </span>
                 </div>
@@ -612,64 +689,81 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
           )}
 
           {active === 'focus' && (
-            <div className="grid gap-6 sm:grid-cols-[200px_1fr] items-center">
-              <div className="relative w-44 h-44 mx-auto flex items-center justify-center">
-                <svg
-                  viewBox="0 0 160 160"
-                  className="w-full h-full"
-                  role="img"
-                  aria-label={`Focus chronometer ${focusMm}:${focusSs}, ${sandbox.focusRunning ? 'engaged' : 'standby'}`}
-                >
-                  <g
-                    className={sandbox.focusRunning && !reducedMotion ? 'hud-orbit-slow' : undefined}
-                    style={{ transformOrigin: '80px 80px' }}
+            <div className="grid gap-6 sm:grid-cols-[210px_1fr] items-center">
+              {/* 60-Tick Armored Chronometer */}
+              <div className="mecha-frame mecha-cut-md p-3 mx-auto flex items-center justify-center">
+                <div className="relative w-44 h-44 flex items-center justify-center">
+                  <svg
+                    viewBox="0 0 160 160"
+                    className="w-full h-full"
+                    role="img"
+                    aria-label={`Focus chronometer ${focusMm}:${focusSs}, ${sandbox.focusRunning ? 'engaged' : 'standby'}`}
                   >
-                    <polygon
-                      points="80,6 144,43 144,117 80,154 16,117 16,43"
+                    <g>
+                      {FOCUS_TICKS.map((t) => (
+                        <line
+                          key={t.i}
+                          x1={t.x1}
+                          y1={t.y1}
+                          x2={t.x2}
+                          y2={t.y2}
+                          stroke={t.major ? '#2CE8FF' : 'var(--border-strong)'}
+                          strokeWidth={t.major ? '1.3' : '0.75'}
+                          strokeOpacity={t.major ? '0.8' : '0.42'}
+                        />
+                      ))}
+                    </g>
+                    <g
+                      className={sandbox.focusRunning && !reducedMotion ? 'hud-orbit-slow' : undefined}
+                      style={{ transformOrigin: '80px 80px' }}
+                    >
+                      <polygon
+                        points="80,6 144,43 144,117 80,154 16,117 16,43"
+                        fill="none"
+                        stroke={sandbox.focusRunning ? 'var(--signal-emerald)' : 'var(--border-strong)'}
+                        strokeWidth="1.2"
+                        strokeDasharray="6 6"
+                      />
+                    </g>
+                    <circle cx="80" cy="80" r="68" fill="none" stroke="var(--surface-subtle)" strokeWidth="6.5" />
+                    <circle
+                      cx="80"
+                      cy="80"
+                      r="68"
                       fill="none"
-                      stroke={sandbox.focusRunning ? 'var(--signal-emerald)' : 'var(--border-strong)'}
-                      strokeWidth="1.2"
-                      strokeDasharray="6 6"
+                      stroke={sandbox.focusRunning ? 'var(--signal-emerald)' : '#2CE8FF'}
+                      strokeWidth="6.5"
+                      strokeDasharray={focusCirc}
+                      strokeDashoffset={focusCirc * (1 - focusProgress)}
+                      transform="rotate(-90 80 80)"
+                      className="transition-all duration-300"
                     />
-                  </g>
-                  <circle cx="80" cy="80" r="68" fill="none" stroke="var(--surface-subtle)" strokeWidth="7" />
-                  <circle
-                    cx="80"
-                    cy="80"
-                    r="68"
-                    fill="none"
-                    stroke={sandbox.focusRunning ? 'var(--signal-emerald)' : 'var(--accent-primary)'}
-                    strokeWidth="7"
-                    strokeDasharray={focusCirc}
-                    strokeDashoffset={focusCirc * (1 - focusProgress)}
-                    transform="rotate(-90 80 80)"
-                    className="transition-all duration-300"
-                  />
-                  <text
-                    x="80"
-                    y="84"
-                    textAnchor="middle"
-                    fontFamily="var(--font-mono)"
-                    fontSize="26"
-                    fontWeight="700"
-                    fill="var(--ink-primary)"
-                    data-testid="demo-focus-readout"
-                  >
-                    {focusMm}:{focusSs}
-                  </text>
-                  <text
-                    x="80"
-                    y="108"
-                    textAnchor="middle"
-                    fontFamily="var(--font-mono)"
-                    fontSize="9.5"
-                    letterSpacing="2"
-                    fill={sandbox.focusRunning ? 'var(--signal-emerald)' : 'var(--accent-primary)'}
-                    data-testid="demo-focus-status"
-                  >
-                    {sandbox.focusRunning ? 'ENGAGED' : 'STANDBY'}
-                  </text>
-                </svg>
+                    <text
+                      x="80"
+                      y="84"
+                      textAnchor="middle"
+                      fontFamily="var(--font-mono)"
+                      fontSize="26"
+                      fontWeight="700"
+                      fill="var(--ink-primary)"
+                      data-testid="demo-focus-readout"
+                    >
+                      {focusMm}:{focusSs}
+                    </text>
+                    <text
+                      x="80"
+                      y="108"
+                      textAnchor="middle"
+                      fontFamily="var(--font-mono)"
+                      fontSize="9.5"
+                      letterSpacing="2"
+                      fill={sandbox.focusRunning ? 'var(--signal-emerald)' : '#2CE8FF'}
+                      data-testid="demo-focus-status"
+                    >
+                      {sandbox.focusRunning ? 'ENGAGED' : 'STANDBY'}
+                    </text>
+                  </svg>
+                </div>
               </div>
 
               <div className="space-y-4">
@@ -682,7 +776,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                   </p>
                 </div>
 
-                {/* Preset toggles */}
+                {/* Machined mecha-keycap Preset Switches */}
                 <div className="flex flex-wrap items-center gap-2">
                   {([25, 50] as const).map((min) => (
                     <button
@@ -690,12 +784,9 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                       type="button"
                       data-testid={`demo-focus-preset-${min}`}
                       aria-pressed={sandbox.focusPresetMin === min}
+                      data-active={sandbox.focusPresetMin === min ? 'true' : 'false'}
                       onClick={() => setFocusPreset(min)}
-                      className={`min-h-[38px] px-3.5 chamfer-xs font-mono text-xs uppercase tracking-[0.12em] border cursor-pointer transition-colors ${
-                        sandbox.focusPresetMin === min
-                          ? 'bg-[var(--accent-soft)] border-[var(--accent-primary)] text-[var(--ink-primary)] font-semibold'
-                          : 'bg-[var(--surface-elevated)] border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]'
-                      }`}
+                      className="mecha-keycap min-h-[38px] px-4 font-mono text-xs uppercase tracking-[0.12em] font-semibold cursor-pointer"
                     >
                       {min}m Block
                     </button>
@@ -734,9 +825,9 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                         focusRemainingSec: prev.focusPresetMin * 60,
                       }))
                     }
-                    className="mecha-btn mecha-btn-secondary inline-flex items-center gap-1.5 min-h-[42px] px-4 font-mono text-xs uppercase tracking-[0.12em] cursor-pointer"
+                    className="mecha-keycap inline-flex items-center gap-1.5 min-h-[42px] px-4 font-mono text-xs uppercase tracking-[0.12em] text-[var(--ink-primary)] cursor-pointer"
                   >
-                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                    <RotateCcw className="w-3.5 h-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
                     <span>Reset Timer</span>
                   </button>
                 </div>
@@ -746,9 +837,9 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
 
           {active === 'coach' && (
             <div className="space-y-4">
-              {/* Clickable tactical prompt chips */}
+              {/* Beveled CMD-01..03 Prompt Cartridges */}
               <div className="flex flex-wrap items-center gap-2">
-                {DEMO_COACH_PROMPTS.map((prompt) => {
+                {DEMO_COACH_PROMPTS.map((prompt, idx) => {
                   const selected = prompt.id === selectedPrompt.id;
                   return (
                     <button
@@ -756,6 +847,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                       type="button"
                       data-testid={`demo-coach-chip-${prompt.id}`}
                       aria-pressed={selected}
+                      data-active={selected ? 'true' : 'false'}
                       onClick={() =>
                         setSandbox((prev) => ({
                           ...prev,
@@ -763,31 +855,34 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                           deployNotice: null,
                         }))
                       }
-                      className={`min-h-[38px] px-3 chamfer-xs font-mono text-xs border cursor-pointer transition-colors ${
-                        selected
-                          ? 'bg-[var(--accent-soft)] border-[var(--accent-primary)] text-[var(--ink-primary)] font-semibold'
-                          : 'bg-[var(--surface-elevated)] border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
-                      }`}
+                      className="mecha-keycap inline-flex items-center gap-2 min-h-[38px] px-3.5 font-mono text-xs cursor-pointer"
                     >
-                      &gt; {prompt.label}
+                      <span className="text-[10px] font-bold text-[var(--accent-strong)] dark:text-[var(--accent-hover)]">
+                        CMD-0{idx + 1}
+                      </span>
+                      <span className="text-[var(--ink-primary)]">&gt; {prompt.label}</span>
                     </button>
                   );
                 })}
               </div>
 
               {/* Conversation transcript */}
-              <div className="space-y-2.5">
-                <div className="chamfer-xs bg-[var(--surface-elevated)] border border-[var(--border-subtle)] p-3 sm:ml-10">
-                  <p className="font-mono text-[10px] tracking-[0.16em] text-[var(--ink-muted)] mb-1">YOU</p>
+              <div className="space-y-3">
+                <div className="mecha-frame mecha-cut-xs p-3 sm:ml-10">
+                  <p className="font-mono text-[10px] tracking-[0.16em] text-[var(--ink-muted)] mb-1">OPERATOR // YOU</p>
                   <p className="text-sm text-[var(--ink-primary)] leading-relaxed">{selectedPrompt.userMessage}</p>
                 </div>
 
-                <div className="mecha-frame mecha-cut-sm p-3.5 sm:mr-6 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="font-mono text-[10.5px] tracking-[0.16em] text-[var(--signal-magenta)]">
+                {/* Neural Response Card topped with 2px Google AI-Era .ai-spectral-rail */}
+                <div className="mecha-frame mecha-cut-sm relative p-4 sm:mr-6 space-y-3 overflow-hidden">
+                  <span
+                    aria-hidden="true"
+                    className="ai-spectral-rail pointer-events-none absolute top-[1px] left-1 right-4 h-[2px] z-10"
+                  />
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <p className="font-mono text-[10.5px] font-semibold tracking-[0.16em] text-[var(--signal-magenta)]">
                       VOSSAN://COACH · DIRECT BYOK
                     </p>
-                    {/* HUD Audio/Signal Waveform Bars */}
                     <span aria-hidden="true" className="inline-flex items-end gap-[2px] h-3.5">
                       {[45, 95, 65, 100, 50, 80].map((h, i) => (
                         <span
@@ -829,14 +924,14 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
           )}
         </div>
 
-        <div className="mt-4 flex items-center justify-between gap-3 flex-wrap">
+        <div className="relative z-10 mt-4 flex items-center justify-between gap-3 flex-wrap">
           <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
             ZERO SERVER CALLS · STATE RESETS ON RELOAD
           </p>
           <button
             type="button"
             onClick={onLaunch}
-            className="mecha-btn mecha-btn-secondary inline-flex items-center gap-2 min-h-[42px] px-4 text-sm font-semibold cursor-pointer"
+            className="mecha-keycap inline-flex items-center gap-2 min-h-[42px] px-4 text-sm font-semibold text-[var(--ink-primary)] cursor-pointer"
           >
             <span>Open the real cockpit</span>
             <ArrowRight className="w-4 h-4 text-[var(--accent-primary)]" aria-hidden="true" />
@@ -848,20 +943,20 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
 };
 
 /* -------------------------------------------------------------------------- */
-/* 2. Modules Grid ("Systems online") with Bespoke Micro-Instruments          */
+/* 2. Modules Grid ("Systems online") with Module-Specific Spectral Accents   */
 /* -------------------------------------------------------------------------- */
-const MicroInstrument: React.FC<{ icon: FeatureIconKey }> = ({ icon }) => {
+const MicroInstrument: React.FC<{ icon: FeatureIconKey; accent: string }> = ({ icon, accent }) => {
   if (icon === 'habits') {
     const cells = [1, 3, 4, 2, 4, 4, 3, 2, 4, 3, 4, 4];
     return (
-      <div aria-hidden="true" className="grid grid-cols-6 gap-1 pt-1">
+      <div aria-hidden="true" className="grid grid-cols-6 gap-1">
         {cells.map((v, i) => (
           <span
             key={i}
             className="h-2"
             style={{
-              backgroundColor: v >= 4 ? 'var(--signal-emerald)' : 'var(--accent-primary)',
-              opacity: 0.22 + v * 0.18,
+              backgroundColor: v >= 4 ? '#0EE89A' : '#2CE8FF',
+              opacity: 0.24 + v * 0.19,
             }}
           />
         ))}
@@ -870,12 +965,16 @@ const MicroInstrument: React.FC<{ icon: FeatureIconKey }> = ({ icon }) => {
   }
   if (icon === 'coach') {
     return (
-      <div aria-hidden="true" className="flex items-end gap-1 h-5 pt-1">
+      <div aria-hidden="true" className="flex items-end gap-1 h-5">
         {[35, 72, 95, 50, 88, 42, 78, 62, 100, 48, 70, 54].map((h, i) => (
           <span
             key={i}
-            className="flex-1 bg-[var(--signal-magenta)]"
-            style={{ height: `${h}%`, opacity: 0.45 + (h / 200) }}
+            className="flex-1"
+            style={{
+              height: `${h}%`,
+              backgroundColor: i % 3 === 0 ? '#2CE8FF' : i % 3 === 1 ? '#7C6CFF' : '#0EE89A',
+              opacity: 0.55 + h / 220,
+            }}
           />
         ))}
       </div>
@@ -883,13 +982,13 @@ const MicroInstrument: React.FC<{ icon: FeatureIconKey }> = ({ icon }) => {
   }
   if (icon === 'goals') {
     return (
-      <div aria-hidden="true" className="flex items-center gap-1 pt-1">
+      <div aria-hidden="true" className="flex items-center gap-1">
         {[1, 1, 1, 1, 0, 0].map((filled, i) => (
           <span
             key={i}
             className="h-2 flex-1"
             style={{
-              backgroundColor: filled ? 'var(--accent-primary)' : 'var(--surface-subtle)',
+              backgroundColor: filled ? accent : 'var(--surface-subtle)',
               border: '1px solid var(--border-subtle)',
             }}
           />
@@ -899,20 +998,20 @@ const MicroInstrument: React.FC<{ icon: FeatureIconKey }> = ({ icon }) => {
   }
   if (icon === 'planner') {
     return (
-      <div aria-hidden="true" className="grid grid-cols-12 gap-1 h-3 pt-1">
-        <span className="col-span-4 bg-[var(--accent-primary)]/80" />
+      <div aria-hidden="true" className="grid grid-cols-12 gap-1 h-2.5">
+        <span className="col-span-4 bg-[#2575FF]/90" />
         <span className="col-span-2 bg-[var(--surface-subtle)]" />
-        <span className="col-span-5 bg-[var(--signal-emerald)]/80" />
-        <span className="col-span-1 bg-[var(--highlight-primary)]" />
+        <span className="col-span-5 bg-[#2CE8FF]/85" />
+        <span className="col-span-1 bg-[#FF4D1F]" />
       </div>
     );
   }
   if (icon === 'focus') {
     return (
-      <div aria-hidden="true" className="flex items-center gap-2 pt-1 font-mono text-[10px] text-[var(--signal-emerald)]">
-        <span className="h-2 w-2 bg-[var(--signal-emerald)]" />
-        <span className="h-[2px] flex-1 bg-[var(--surface-subtle)] overflow-hidden">
-          <span className="block h-full w-3/4 bg-[var(--signal-emerald)]" />
+      <div aria-hidden="true" className="flex items-center gap-2 font-mono text-[10px] text-[#2CE8FF]">
+        <span className="h-2 w-2 bg-[#0EE89A] shadow-[0_0_6px_#0EE89A]" />
+        <span className="h-[3px] flex-1 bg-[var(--surface-subtle)] overflow-hidden">
+          <span className="block h-full w-3/4 bg-gradient-to-r from-[#2CE8FF] to-[#0EE89A]" />
         </span>
         <span>25:00</span>
       </div>
@@ -920,27 +1019,35 @@ const MicroInstrument: React.FC<{ icon: FeatureIconKey }> = ({ icon }) => {
   }
   if (icon === 'workouts') {
     return (
-      <div aria-hidden="true" className="flex items-end gap-1.5 h-5 pt-1">
+      <div aria-hidden="true" className="flex items-end gap-1.5 h-5">
         {[40, 58, 72, 65, 86, 94].map((h, i) => (
-          <span key={i} className="flex-1 bg-[var(--accent-primary)]" style={{ height: `${h}%`, opacity: 0.4 + i * 0.1 }} />
+          <span
+            key={i}
+            className="flex-1"
+            style={{
+              height: `${h}%`,
+              backgroundColor: i >= 4 ? '#FF4D1F' : 'var(--highlight-primary)',
+              opacity: 0.45 + i * 0.1,
+            }}
+          />
         ))}
       </div>
     );
   }
   if (icon === 'nutrition') {
     return (
-      <div aria-hidden="true" className="flex gap-1 h-2.5 pt-1">
-        <span className="w-[42%] bg-[var(--signal-emerald)]" />
-        <span className="w-[34%] bg-[var(--accent-primary)]" />
+      <div aria-hidden="true" className="flex gap-1 h-2.5">
+        <span className="w-[42%] bg-[#0EE89A]" />
+        <span className="w-[34%] bg-[#2CE8FF]" />
         <span className="w-[24%] bg-[var(--highlight-primary)]" />
       </div>
     );
   }
   return (
-    <div aria-hidden="true" className="flex items-center gap-1 pt-1">
-      <span className="h-2 w-1/4 bg-[var(--signal-emerald)]/70" />
+    <div aria-hidden="true" className="flex items-center gap-1">
+      <span className="h-2 w-1/4 bg-[#67D9FF]/85" />
       <span className="h-2 w-1/4 bg-[var(--border-strong)]" />
-      <span className="h-2 w-1/4 bg-[var(--accent-primary)]/80" />
+      <span className="h-2 w-1/4 bg-[#2CE8FF]/80" />
       <span className="h-2 w-1/4 bg-[var(--surface-subtle)]" />
     </div>
   );
@@ -952,11 +1059,12 @@ export const ModulesSection: React.FC = () => (
       code="SYS-02"
       id="modules-title"
       title="Systems online"
-      sub="Eight beveled instrumentation modules sharing one local vault. Every log feeds your Daily Core."
+      sub="Eight armored instrumentation modules sharing one local vault. Every log feeds your Daily Core."
     />
-    <Reveal as="ul" className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+    <Reveal as="ul" className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       {FEATURE_MODULES.map((m) => {
         const Icon = FEATURE_ICONS[m.icon];
+        const accent = MODULE_ACCENTS[m.icon];
         return (
           <RevealItem as="li" key={m.slug}>
             <Link to={`/features/${m.slug}`} className="block h-full group focus-visible:outline-none">
@@ -965,25 +1073,37 @@ export const ModulesSection: React.FC = () => (
                 interactive
                 trackPointer
                 snapBrackets
+                accentTop={!accent.spectral}
+                spectralTop={Boolean(accent.spectral)}
+                accentColor={accent.color}
                 indexCode={m.code}
                 className="h-full p-4 flex flex-col justify-between gap-3.5 group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-[var(--accent-primary)]"
               >
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="w-9 h-9 inline-flex items-center justify-center chamfer-xs bg-[var(--accent-soft)] border border-[var(--border-glow)]/50 text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                <div className="space-y-2.5 relative z-10">
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className="mecha-keycap w-9 h-9 inline-flex items-center justify-center"
+                      style={{ color: accent.color }}
+                    >
                       <Icon className="w-4 h-4" />
                     </span>
-                    <span className="font-mono text-[10.5px] tracking-[0.16em] text-[var(--ink-muted)]">
+                    <span className="hud-panel-code" data-signal="titanium">
                       {m.code}
                     </span>
                   </div>
                   <h3 className="font-display text-base font-bold text-[var(--ink-primary)]">{m.name}</h3>
                   <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">{m.tagline}</p>
                 </div>
-                <div className="space-y-2.5 pt-2 border-t border-[var(--border-subtle)]">
-                  <MicroInstrument icon={m.icon} />
-                  <span className="inline-flex items-center gap-1 font-mono text-xs uppercase tracking-[0.1em] font-semibold text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                    Inspect module <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" aria-hidden="true" />
+                <div className="space-y-2.5 relative z-10">
+                  <div className="mecha-recess-bay p-2.5">
+                    <MicroInstrument icon={m.icon} accent={accent.color} />
+                  </div>
+                  <span
+                    className="inline-flex items-center gap-1 font-mono text-xs uppercase tracking-[0.1em] font-semibold"
+                    style={{ color: accent.color }}
+                  >
+                    Inspect module{' '}
+                    <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" aria-hidden="true" />
                   </span>
                 </div>
               </ChamferPanel>
@@ -993,7 +1113,9 @@ export const ModulesSection: React.FC = () => (
       })}
     </Reveal>
     <ChamferPanel chamfer="sm" variant="quiet" className="mt-4 px-4 py-3 flex flex-wrap items-center gap-2">
-      <span className="hud-micro text-[var(--highlight-primary)]">+ Also online</span>
+      <span className="hud-panel-code" data-signal="titanium">
+        + ALSO ONLINE
+      </span>
       {EXTRA_SYSTEMS.map((s) => (
         <HudChip key={s} tone="neutral">
           {s}
@@ -1009,6 +1131,7 @@ export const ModulesSection: React.FC = () => (
 export const PrivacySection: React.FC = () => {
   const reducedMotion = useReducedMotionSafe();
   const [mode, setMode] = useState<'local' | 'e2ee'>('local');
+  const toggleId = useId();
 
   return (
     <section id="privacy" aria-labelledby="privacy-title" className={sectionWrap}>
@@ -1019,180 +1142,213 @@ export const PrivacySection: React.FC = () => {
         sub="Inspect the live data-routing schematic below. Local-only is the permanent default; encrypted sync is opt-in."
       />
       <div className="mt-8 grid gap-6 lg:grid-cols-[1.45fr_1fr] items-center">
-        <ChamferPanel variant="hero" chamfer="lg" className="p-4 sm:p-6 space-y-4">
-          {/* Interactive mode switch */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
-            <div className="inline-flex gap-1.5" role="group" aria-label="Privacy architecture mode">
+        <ChamferPanel variant="hero" chamfer="lg" vents className="p-4 sm:p-6 space-y-4">
+          {/* Recessed .mecha-trough mode switch */}
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
+            <div className="mecha-trough inline-flex gap-1 p-1" role="group" aria-label="Privacy architecture mode">
               <button
                 type="button"
                 data-testid="privacy-mode-local"
                 aria-pressed={mode === 'local'}
                 onClick={() => setMode('local')}
-                className={`min-h-[38px] px-3 chamfer-xs font-mono text-[11px] uppercase tracking-[0.1em] border cursor-pointer transition-colors ${
-                  mode === 'local'
-                    ? 'bg-[var(--accent-primary)] text-[var(--accent-ink)] border-[var(--accent-primary)] font-semibold'
-                    : 'bg-[var(--surface-elevated)] text-[var(--ink-secondary)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
+                className={`relative min-h-[36px] px-3.5 font-mono text-[11px] uppercase tracking-[0.1em] cursor-pointer transition-colors ${
+                  mode === 'local' ? 'text-[var(--ink-primary)] font-semibold' : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                 }`}
               >
-                Local-Only (Default)
+                {mode === 'local' && (
+                  <motion.span
+                    layoutId={`${toggleId}-privacy-blade`}
+                    className="mecha-trough-slider absolute inset-0 z-0"
+                    transition={reducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10">Local-Only (Default)</span>
               </button>
               <button
                 type="button"
                 data-testid="privacy-mode-e2ee"
                 aria-pressed={mode === 'e2ee'}
                 onClick={() => setMode('e2ee')}
-                className={`min-h-[38px] px-3 chamfer-xs font-mono text-[11px] uppercase tracking-[0.1em] border cursor-pointer transition-colors ${
-                  mode === 'e2ee'
-                    ? 'bg-[var(--signal-emerald)] text-[#030A07] border-[var(--signal-emerald)] font-semibold'
-                    : 'bg-[var(--surface-elevated)] text-[var(--ink-secondary)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
+                className={`relative min-h-[36px] px-3.5 font-mono text-[11px] uppercase tracking-[0.1em] cursor-pointer transition-colors ${
+                  mode === 'e2ee' ? 'text-[var(--signal-emerald)] font-semibold' : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                 }`}
               >
-                Optional E2EE Sync
+                {mode === 'e2ee' && (
+                  <motion.span
+                    layoutId={`${toggleId}-privacy-blade`}
+                    className="mecha-trough-slider absolute inset-0 z-0"
+                    transition={reducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10">Optional E2EE Sync</span>
               </button>
             </div>
             <span
               data-testid="privacy-mode-status"
-              className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[var(--signal-emerald)]"
+              className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--signal-emerald)]"
             >
               {mode === 'local' ? '0 BYTES UPLOADED' : 'AES-256-GCM TUNNEL ACTIVE'}
             </span>
           </div>
 
-          <svg viewBox="0 0 600 290" className="w-full h-auto" role="img" aria-labelledby="privacy-diagram-desc">
-            <desc id="privacy-diagram-desc">
-              Interactive data flow diagram comparing Local-Only default mode (0 bytes uploaded, direct BYOK AI link)
-              and Optional E2EE Sync (AES-256-GCM encrypted tunnel where Vossan servers never see your key).
-            </desc>
+          {/* Blueprint Cross-Grid Schematic Bay */}
+          <div className="mecha-recess-bay mecha-empty-bay relative z-10 p-3">
+            <svg viewBox="0 0 600 290" className="w-full h-auto" role="img" aria-labelledby="privacy-diagram-desc">
+              <desc id="privacy-diagram-desc">
+                Interactive data flow diagram comparing Local-Only default mode (0 bytes uploaded, direct BYOK AI link)
+                and Optional E2EE Sync (AES-256-GCM encrypted tunnel where Vossan servers never see your key).
+              </desc>
 
-            {/* Circuit traces */}
-            <path
-              d="M210 132 L110 132 L110 92"
-              fill="none"
-              stroke="var(--signal-magenta)"
-              strokeWidth="1.5"
-              strokeOpacity="0.35"
-            />
-            <path
-              d="M210 132 L110 132 L110 92"
-              fill="none"
-              stroke="var(--signal-magenta)"
-              strokeWidth="2.2"
-              strokeDasharray="18 140"
-              className={reducedMotion ? undefined : 'mecha-packet-flow'}
-            />
+              {/* Circuit traces */}
+              <path
+                d="M210 132 L110 132 L110 92"
+                fill="none"
+                stroke="#7C6CFF"
+                strokeWidth="1.6"
+                strokeOpacity="0.4"
+              />
+              <path
+                d="M210 132 L110 132 L110 92"
+                fill="none"
+                stroke="#2CE8FF"
+                strokeWidth="2.4"
+                strokeDasharray="18 140"
+                className={reducedMotion ? undefined : 'mecha-packet-flow'}
+              />
 
-            <path
-              d="M390 164 L495 164 L495 204"
-              fill="none"
-              stroke={mode === 'e2ee' ? 'var(--signal-emerald)' : 'var(--border-subtle)'}
-              strokeWidth={mode === 'e2ee' ? '1.8' : '1.2'}
-              strokeDasharray={mode === 'e2ee' ? undefined : '4 6'}
-              strokeOpacity={mode === 'e2ee' ? '0.4' : '0.6'}
-            />
-            {mode === 'e2ee' && (
               <path
                 d="M390 164 L495 164 L495 204"
                 fill="none"
-                stroke="var(--signal-emerald)"
-                strokeWidth="2.5"
-                strokeDasharray="22 140"
-                className={reducedMotion ? undefined : 'mecha-packet-flow'}
+                stroke={mode === 'e2ee' ? 'var(--signal-emerald)' : 'var(--border-subtle)'}
+                strokeWidth={mode === 'e2ee' ? '1.8' : '1.2'}
+                strokeDasharray={mode === 'e2ee' ? undefined : '4 6'}
+                strokeOpacity={mode === 'e2ee' ? '0.45' : '0.6'}
               />
-            )}
+              {mode === 'e2ee' && (
+                <path
+                  d="M390 164 L495 164 L495 204"
+                  fill="none"
+                  stroke="var(--signal-emerald)"
+                  strokeWidth="2.6"
+                  strokeDasharray="22 140"
+                  className={reducedMotion ? undefined : 'mecha-packet-flow'}
+                />
+              )}
 
-            {/* Nodes (sharp angular polygons) */}
-            <g fontFamily="var(--font-mono)" fontSize="11.5" letterSpacing="1.4">
-              {/* YOUR DEVICE */}
-              <polygon
-                points="210,104 378,104 390,116 390,186 222,186 210,174"
-                fill="var(--surface-elevated)"
-                stroke="var(--accent-primary)"
-                strokeWidth="1.6"
-              />
-              <text x="300" y="138" textAnchor="middle" fill="var(--ink-primary)" fontWeight="700">
-                YOUR DEVICE
-              </text>
-              <text x="300" y="158" textAnchor="middle" fill="var(--accent-primary)" fontSize="10.5">
-                LOCAL INDEXEDDB VAULT
-              </text>
+              {/* Armored obsidian polygon node plates */}
+              <g fontFamily="var(--font-mono)" fontSize="11.5" letterSpacing="1.4">
+                <polygon
+                  points="210,104 378,104 390,116 390,186 222,186 210,174"
+                  fill="var(--surface-panel)"
+                  stroke="#2CE8FF"
+                  strokeWidth="1.8"
+                />
+                <text x="300" y="138" textAnchor="middle" fill="var(--ink-primary)" fontWeight="700">
+                  YOUR DEVICE
+                </text>
+                <text x="300" y="158" textAnchor="middle" fill="#2CE8FF" fontSize="10.5">
+                  LOCAL INDEXEDDB VAULT
+                </text>
 
-              {/* YOUR AI PROVIDER */}
-              <polygon
-                points="20,22 182,22 192,32 192,92 30,92 20,82"
-                fill="var(--surface-elevated)"
-                stroke="var(--signal-magenta)"
-                strokeWidth="1.3"
-              />
-              <text x="106" y="52" textAnchor="middle" fill="var(--ink-primary)" fontWeight="600">
-                YOUR AI PROVIDER
-              </text>
-              <text x="106" y="72" textAnchor="middle" fill="var(--ink-secondary)" fontSize="10">
-                DIRECT · BYOK ONLY
-              </text>
+                <polygon
+                  points="20,22 182,22 192,32 192,92 30,92 20,82"
+                  fill="var(--surface-panel)"
+                  stroke="#7C6CFF"
+                  strokeWidth="1.5"
+                />
+                <text x="106" y="52" textAnchor="middle" fill="var(--ink-primary)" fontWeight="600">
+                  YOUR AI PROVIDER
+                </text>
+                <text x="106" y="72" textAnchor="middle" fill="var(--ink-secondary)" fontSize="10">
+                  DIRECT · BYOK ONLY
+                </text>
 
-              {/* CLOUDFLARE E2EE NODE */}
-              <polygon
-                points="408,204 570,204 580,214 580,274 418,274 408,264"
-                fill="var(--surface-elevated)"
-                stroke={mode === 'e2ee' ? 'var(--signal-emerald)' : 'var(--border-strong)'}
-                strokeWidth="1.4"
-                strokeDasharray={mode === 'e2ee' ? undefined : '5 4'}
-                opacity={mode === 'e2ee' ? 1 : 0.55}
-              />
-              <text x="494" y="234" textAnchor="middle" fill="var(--ink-primary)" fontWeight="600">
-                CLOUDFLARE E2EE
-              </text>
-              <text
-                x="494"
-                y="254"
-                textAnchor="middle"
-                fill={mode === 'e2ee' ? 'var(--signal-emerald)' : 'var(--ink-muted)'}
-                fontSize="10"
-              >
-                {mode === 'e2ee' ? 'CIPHERTEXT BLOBS ONLY' : 'DISCONNECTED BY DEFAULT'}
-              </text>
+                <polygon
+                  points="408,204 570,204 580,214 580,274 418,274 408,264"
+                  fill="var(--surface-panel)"
+                  stroke={mode === 'e2ee' ? 'var(--signal-emerald)' : 'var(--border-strong)'}
+                  strokeWidth="1.5"
+                  strokeDasharray={mode === 'e2ee' ? undefined : '5 4'}
+                  opacity={mode === 'e2ee' ? 1 : 0.58}
+                />
+                <text x="494" y="234" textAnchor="middle" fill="var(--ink-primary)" fontWeight="600">
+                  CLOUDFLARE E2EE
+                </text>
+                <text
+                  x="494"
+                  y="254"
+                  textAnchor="middle"
+                  fill={mode === 'e2ee' ? 'var(--signal-emerald)' : 'var(--ink-muted)'}
+                  fontSize="10"
+                >
+                  {mode === 'e2ee' ? 'CIPHERTEXT BLOBS ONLY' : 'DISCONNECTED BY DEFAULT'}
+                </text>
 
-              {/* VOSSAN SERVERS ISOLATED BOX */}
-              <rect
-                x="408"
-                y="24"
-                width="172"
-                height="58"
-                fill="none"
-                stroke="var(--border-strong)"
-                strokeDasharray="3 4"
-              />
-              <text x="494" y="48" textAnchor="middle" fontSize="10.5" fill="var(--ink-secondary)">
-                VOSSAN SERVERS
-              </text>
-              <text x="494" y="67" textAnchor="middle" fontSize="10" fill="var(--highlight-primary)">
-                ZERO KEY ACCESS
-              </text>
-            </g>
+                <polygon
+                  points="408,24 570,24 580,34 580,82 418,82 408,72"
+                  fill="none"
+                  stroke="var(--border-strong)"
+                  strokeDasharray="3 4"
+                />
+                <text x="494" y="48" textAnchor="middle" fontSize="10.5" fill="var(--ink-secondary)">
+                  VOSSAN SERVERS
+                </text>
+                <text x="494" y="67" textAnchor="middle" fontSize="10" fill="var(--highlight-primary)">
+                  ZERO KEY ACCESS
+                </text>
+              </g>
 
-            {/* Annotations */}
-            <g fontFamily="var(--font-mono)" fontSize="10" fill="var(--ink-secondary)">
-              <text x="122" y="122">⇄ YOUR KEY · DIRECT</text>
-              <text x="404" y="154" fill={mode === 'e2ee' ? 'var(--signal-emerald)' : 'var(--ink-muted)'}>
-                {mode === 'e2ee' ? 'AES-256-GCM ENCRYPTED' : 'NO SYNC TRAFFIC'}
-              </text>
-            </g>
-          </svg>
+              <g fontFamily="var(--font-mono)" fontSize="10" fill="var(--ink-secondary)">
+                <text x="122" y="122">⇄ YOUR KEY · DIRECT</text>
+                <text x="404" y="154" fill={mode === 'e2ee' ? 'var(--signal-emerald)' : 'var(--ink-muted)'}>
+                  {mode === 'e2ee' ? 'AES-256-GCM ENCRYPTED' : 'NO SYNC TRAFFIC'}
+                </text>
+              </g>
+            </svg>
+          </div>
         </ChamferPanel>
 
         <ul className="space-y-3">
           {[
-            { icon: Lock, title: 'Local vault', text: 'Everything is stored in IndexedDB on your device. No account required.' },
-            { icon: Brain, title: 'Direct AI link', text: 'Your key stays local and talks straight to your chosen provider with zero proxy.' },
-            { icon: Shield, title: 'Encrypted sync, opt-in', text: 'Premium sync encrypts sensitive categories with AES-256-GCM before upload.' },
-          ].map(({ icon: Icon, title, text }) => (
+            {
+              icon: Lock,
+              code: 'VLT-01',
+              color: '#2CE8FF',
+              title: 'Local vault',
+              text: 'Everything is stored in IndexedDB on your device. No account required.',
+            },
+            {
+              icon: Brain,
+              code: 'BYOK-02',
+              color: '#7C6CFF',
+              title: 'Direct AI link',
+              text: 'Your key stays local and talks straight to your chosen provider with zero proxy.',
+            },
+            {
+              icon: Shield,
+              code: 'E2EE-03',
+              color: '#0EE89A',
+              title: 'Encrypted sync, opt-in',
+              text: 'Premium sync encrypts sensitive categories with AES-256-GCM before upload.',
+            },
+          ].map(({ icon: Icon, code, color, title, text }) => (
             <li key={title}>
-              <ChamferPanel chamfer="sm" variant="quiet" className="p-3.5 flex gap-3 items-start">
-                <span className="w-9 h-9 shrink-0 inline-flex items-center justify-center chamfer-xs bg-[var(--accent-soft)] border border-[var(--border-glow)]/50 text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+              <ChamferPanel chamfer="sm" accentTop accentColor={color} className="p-3.5 pl-4 flex gap-3 items-start relative">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-[2px] top-[6px] bottom-[6px] w-[2.5px]"
+                  style={{ backgroundColor: color, opacity: 0.78 }}
+                />
+                <span className="mecha-keycap w-9 h-9 shrink-0 inline-flex items-center justify-center" style={{ color }}>
                   <Icon className="w-4 h-4" aria-hidden="true" />
                 </span>
-                <div>
-                  <h3 className="text-sm font-semibold text-[var(--ink-primary)]">{title}</h3>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-semibold text-[var(--ink-primary)]">{title}</h3>
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">{code}</span>
+                  </div>
                   <p className="text-xs leading-relaxed text-[var(--ink-secondary)] mt-0.5">{text}</p>
                 </div>
               </ChamferPanel>
@@ -1205,24 +1361,33 @@ export const PrivacySection: React.FC = () => {
 };
 
 /* -------------------------------------------------------------------------- */
-/* 4. How it works                                                            */
+/* 4. How it works (Armored Trapezoid Indices + Recessed Wells)               */
 /* -------------------------------------------------------------------------- */
 const STEPS = [
-  { n: '01', title: 'Calibrate in 2 minutes', text: 'A short guided conversation captures your goals, habits and routine.' },
-  { n: '02', title: 'Your HUD assembles itself', text: 'Vossan builds your habits, missions and daily plan into one command deck.' },
-  { n: '03', title: 'Level up daily', text: 'Log progress, run focus sessions and earn XP as your Daily Core fills up.' },
+  { n: '01', code: 'STEP-01', title: 'Calibrate in 2 minutes', text: 'A short guided conversation captures your goals, habits and routine.' },
+  { n: '02', code: 'STEP-02', title: 'Your HUD assembles itself', text: 'Vossan builds your habits, missions and daily plan into one command deck.' },
+  { n: '03', code: 'STEP-03', title: 'Level up daily', text: 'Log progress, run focus sessions and earn XP as your Daily Core fills up.' },
 ] as const;
 
 export const HowItWorksSection: React.FC = () => (
   <section id="how" aria-labelledby="how-title" className={sectionWrap}>
     <SectionTitle code="OPS-04" id="how-title" title="How it works" />
-    <Reveal as="ul" className="mt-8 grid gap-3.5 md:grid-cols-3">
+    <Reveal as="ul" className="mt-8 grid gap-4 md:grid-cols-3">
       {STEPS.map((s) => (
         <RevealItem as="li" key={s.n}>
-          <ChamferPanel chamfer="md" accentTop brackets className="h-full p-5 space-y-2.5">
-            <span className="font-hud text-4xl font-bold text-[var(--accent-primary)]">{s.n}</span>
-            <h3 className="font-display text-lg font-semibold text-[var(--ink-primary)]">{s.title}</h3>
-            <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">{s.text}</p>
+          <ChamferPanel
+            chamfer="md"
+            accentTop
+            brackets
+            vents
+            headerCode={s.code}
+            headerMeta={<span className="font-hud text-2xl font-bold text-[var(--accent-hover)]">{s.n}</span>}
+            className="h-full p-5"
+          >
+            <div className="mecha-recess-bay p-3.5 space-y-2">
+              <h3 className="font-display text-lg font-semibold text-[var(--ink-primary)]">{s.title}</h3>
+              <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">{s.text}</p>
+            </div>
           </ChamferPanel>
         </RevealItem>
       ))}
@@ -1231,7 +1396,7 @@ export const HowItWorksSection: React.FC = () => (
 );
 
 /* -------------------------------------------------------------------------- */
-/* 5. Social proof (no invented quotes)                                       */
+/* 5. Social proof (Armored Telemetry Readout Bays, zero invented quotes)     */
 /* -------------------------------------------------------------------------- */
 export interface Testimonial {
   quote: string;
@@ -1243,21 +1408,25 @@ export const TESTIMONIALS: readonly Testimonial[] = [];
 export const SocialProofSection: React.FC = () => (
   <section id="proof" aria-labelledby="proof-title" className={sectionWrap}>
     <SectionTitle code="SIG-05" id="proof-title" title="Built in the open, tested like flight software" />
-    <div className="mt-8 grid gap-3.5 sm:grid-cols-3">
-      <ChamferPanel chamfer="md" className="p-5">
-        <p className="font-hud text-4xl font-bold text-[var(--ink-primary)]">
-          <Counter to={70} suffix="+" />
-        </p>
-        <p className="text-sm text-[var(--ink-secondary)] mt-1">automated test suites</p>
+    <div className="mt-8 grid gap-4 sm:grid-cols-3">
+      <ChamferPanel chamfer="md" accentTop vents headerCode="QA-VERIFIED" className="p-5">
+        <div className="mecha-recess-bay p-3.5">
+          <p className="font-hud text-4xl font-bold text-[var(--ink-primary)]">
+            <Counter to={70} suffix="+" />
+          </p>
+          <p className="text-sm text-[var(--ink-secondary)] mt-1">automated test suites</p>
+        </div>
       </ChamferPanel>
-      <ChamferPanel chamfer="md" className="p-5">
-        <p className="font-hud text-4xl font-bold text-[var(--ink-primary)]">
-          <Counter to={0} prefix="$" />
-        </p>
-        <p className="text-sm text-[var(--ink-secondary)] mt-1">to run locally, forever</p>
+      <ChamferPanel chamfer="md" accentTop accentColor="#0EE89A" vents headerCode="LOCAL-COST" className="p-5">
+        <div className="mecha-recess-bay p-3.5">
+          <p className="font-hud text-4xl font-bold text-[var(--signal-emerald)]">
+            <Counter to={0} prefix="$" />
+          </p>
+          <p className="text-sm text-[var(--ink-secondary)] mt-1">to run locally, forever</p>
+        </div>
       </ChamferPanel>
-      <ChamferPanel chamfer="md" interactive className="p-5">
-        <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="block min-h-[44px] hover:underline">
+      <ChamferPanel chamfer="md" interactive trackPointer snapBrackets vents headerCode="APACHE-2.0" className="p-5">
+        <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="mecha-recess-bay block min-h-[44px] p-3.5 hover:underline">
           <p className="font-hud text-2xl font-bold text-[var(--ink-primary)]">Open source</p>
           <p className="text-sm text-[var(--ink-secondary)] mt-1">{LICENSE_NAME} · view on GitHub</p>
         </a>
@@ -1289,7 +1458,7 @@ export const SocialProofSection: React.FC = () => (
 );
 
 /* -------------------------------------------------------------------------- */
-/* 6. Pricing teaser                                                          */
+/* 6. Pricing teaser (Armored Tier Cards + Recessed Blurb Wells)              */
 /* -------------------------------------------------------------------------- */
 export const PricingTeaserSection: React.FC = () => (
   <section id="pricing" aria-labelledby="pricing-teaser-title" className={sectionWrap}>
@@ -1299,22 +1468,32 @@ export const PricingTeaserSection: React.FC = () => (
       title="Free where it matters"
       sub="Local is free forever. Hosted extras are optional."
     />
-    <div className="mt-8 grid gap-3.5 md:grid-cols-3">
+    <div className="mt-8 grid gap-4 md:grid-cols-3">
       {PLAN_SUMMARY.map((p, i) => (
-        <ChamferPanel key={p.id} variant={i === 0 ? 'hero' : 'default'} chamfer="lg" accentTop={i === 0} className="p-5 space-y-2.5">
-          <p className="hud-micro text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">{p.tag}</p>
-          <div className="flex items-baseline justify-between gap-2">
-            <h3 className="font-display text-xl font-bold text-[var(--ink-primary)]">{p.name}</h3>
-            <span className="font-hud text-2xl font-bold text-[var(--ink-primary)]">{p.price}</span>
+        <ChamferPanel
+          key={p.id}
+          variant={i === 0 ? 'hero' : 'default'}
+          chamfer="lg"
+          accentTop={i === 0}
+          vents
+          headerCode={p.tag}
+          headerSignal={i === 0 ? 'accent' : 'titanium'}
+          className="p-5"
+        >
+          <div className="mecha-recess-bay p-4 space-y-2.5">
+            <div className="flex items-baseline justify-between gap-2">
+              <h3 className="font-display text-xl font-bold text-[var(--ink-primary)]">{p.name}</h3>
+              <span className="font-hud text-2xl font-bold text-[var(--accent-hover)]">{p.price}</span>
+            </div>
+            <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">{p.blurb}</p>
           </div>
-          <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">{p.blurb}</p>
         </ChamferPanel>
       ))}
     </div>
     <div className="mt-4">
       <Link
         to="/pricing"
-        className="mecha-btn mecha-btn-secondary inline-flex items-center gap-2 min-h-[42px] px-4 text-sm font-semibold"
+        className="mecha-keycap inline-flex items-center gap-2 min-h-[42px] px-4 text-sm font-semibold text-[var(--ink-primary)]"
       >
         <span>Compare plans</span>
         <ArrowRight className="w-4 h-4 text-[var(--accent-primary)]" aria-hidden="true" />
@@ -1324,7 +1503,7 @@ export const PricingTeaserSection: React.FC = () => (
 );
 
 /* -------------------------------------------------------------------------- */
-/* 7. FAQ (WAI-ARIA disclosure accordion)                                     */
+/* 7. FAQ (Armored WAI-ARIA Disclosure Accordions with Left Optical Blades)   */
 /* -------------------------------------------------------------------------- */
 export const FaqSection: React.FC = () => {
   const [open, setOpen] = useState<string | null>(FAQ_ITEMS[0]?.id ?? null);
@@ -1332,11 +1511,25 @@ export const FaqSection: React.FC = () => {
   return (
     <section id="faq" aria-labelledby="faq-title" className={sectionWrap}>
       <SectionTitle code="FAQ-07" id="faq-title" title="Questions, answered" />
-      <div className="mt-8 max-w-3xl space-y-2.5">
-        {FAQ_ITEMS.map((item) => {
+      <div className="mt-8 max-w-3xl space-y-3">
+        {FAQ_ITEMS.map((item, idx) => {
           const expanded = open === item.id;
           return (
-            <div key={item.id} className="mecha-frame mecha-cut-sm">
+            <ChamferPanel
+              key={item.id}
+              as="div"
+              chamfer="sm"
+              accentTop={expanded}
+              className="relative overflow-hidden"
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute left-[2px] top-[6px] bottom-[6px] w-[3px]"
+                style={{
+                  backgroundColor: expanded ? '#2CE8FF' : 'var(--border-strong)',
+                  boxShadow: expanded ? '0 0 8px rgba(44, 232, 255, 0.7)' : undefined,
+                }}
+              />
               <h3>
                 <button
                   type="button"
@@ -1344,11 +1537,16 @@ export const FaqSection: React.FC = () => {
                   aria-controls={`${baseId}-${item.id}`}
                   id={`${baseId}-${item.id}-btn`}
                   onClick={() => setOpen(expanded ? null : item.id)}
-                  className="w-full min-h-[52px] px-4 py-3 flex items-center justify-between gap-3 text-left text-base font-semibold text-[var(--ink-primary)] cursor-pointer"
+                  className="relative z-10 w-full min-h-[54px] pl-5 pr-4 py-3 flex items-center justify-between gap-3 text-left text-base font-semibold text-[var(--ink-primary)] cursor-pointer"
                 >
-                  {item.question}
+                  <span className="inline-flex items-center gap-3 min-w-0">
+                    <span className="hud-panel-code shrink-0" data-signal={expanded ? 'accent' : 'titanium'}>
+                      Q-0{idx + 1}
+                    </span>
+                    <span>{item.question}</span>
+                  </span>
                   <ChevronDown
-                    className={`w-5 h-5 shrink-0 text-[var(--accent-primary)] transition-transform ${expanded ? 'rotate-180' : ''}`}
+                    className={`w-5 h-5 shrink-0 text-[var(--accent-hover)] transition-transform ${expanded ? 'rotate-180' : ''}`}
                     aria-hidden="true"
                   />
                 </button>
@@ -1358,11 +1556,13 @@ export const FaqSection: React.FC = () => {
                 role="region"
                 aria-labelledby={`${baseId}-${item.id}-btn`}
                 hidden={!expanded}
-                className="px-4 pb-4 text-sm sm:text-base leading-relaxed text-[var(--ink-secondary)]"
+                className="relative z-10 px-4 pb-4"
               >
-                {item.answer}
+                <div className="mecha-recess-bay p-3.5 text-sm sm:text-base leading-relaxed text-[var(--ink-secondary)]">
+                  {item.answer}
+                </div>
               </div>
-            </div>
+            </ChamferPanel>
           );
         })}
       </div>
@@ -1371,7 +1571,7 @@ export const FaqSection: React.FC = () => {
 };
 
 /* -------------------------------------------------------------------------- */
-/* 8. Final CTA band                                                          */
+/* 8. Final CTA band (Full Obsidian Armored Launch Bay)                       */
 /* -------------------------------------------------------------------------- */
 const WaitlistForm: React.FC = () => {
   const { getWaitlistTurnstileToken } = useMarketingServices();
@@ -1425,7 +1625,7 @@ const WaitlistForm: React.FC = () => {
       <button
         type="submit"
         disabled={state === 'sending'}
-        className="mecha-btn mecha-btn-secondary min-h-[44px] px-4 text-sm font-semibold cursor-pointer"
+        className="mecha-keycap min-h-[44px] px-4 text-sm font-semibold text-[var(--ink-primary)] cursor-pointer"
       >
         Get launch updates
       </button>
@@ -1440,23 +1640,29 @@ const WaitlistForm: React.FC = () => {
 
 export const FinalCtaSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => (
   <section aria-labelledby="final-cta-title" className={sectionWrap}>
-    <ChamferPanel variant="hero" chamfer="lg" className="p-6 sm:p-10 text-center space-y-5 relative">
-      <CornerBrackets allFour size={11} inset={4} />
-      <p className="hud-micro text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">READY FOR LAUNCH</p>
-      <h2 id="final-cta-title" className="hud-h2 text-[var(--ink-primary)]">
-        Put your life on the HUD.
-      </h2>
-      <p className="text-base text-[var(--ink-secondary)] max-w-xl mx-auto">
-        Free, private, and yours. No account needed to start.
-      </p>
-      <div className="flex justify-center">
-        <LaunchCta onLaunch={onLaunch} label="Launch Vossan — free" size="lg" />
-      </div>
-      {MARKETING_FLAGS.waitlist && (
-        <div className="flex justify-center pt-2">
-          <WaitlistForm />
+    <ChamferPanel variant="hero" chamfer="lg" vents className="p-5 sm:p-8 relative">
+      <CornerBrackets allFour size={11} inset={4} color="var(--accent-hover)" />
+      <div className="mecha-recess-bay relative z-10 p-6 sm:p-10 text-center space-y-5">
+        <div className="flex justify-center">
+          <span className="hud-panel-code" data-signal="accent">
+            LAUNCH // READY
+          </span>
         </div>
-      )}
+        <h2 id="final-cta-title" className="hud-h2 text-[var(--ink-primary)]">
+          Put your life on the HUD.
+        </h2>
+        <p className="text-base text-[var(--ink-secondary)] max-w-xl mx-auto">
+          Free, private, and yours. No account needed to start.
+        </p>
+        <div className="flex justify-center">
+          <LaunchCta onLaunch={onLaunch} label="Launch Vossan — free" size="lg" />
+        </div>
+        {MARKETING_FLAGS.waitlist && (
+          <div className="flex justify-center pt-2">
+            <WaitlistForm />
+          </div>
+        )}
+      </div>
     </ChamferPanel>
   </section>
 );
