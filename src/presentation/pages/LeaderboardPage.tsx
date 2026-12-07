@@ -36,7 +36,7 @@ export const LeaderboardPage: React.FC = () => {
   }, [loadLeaderboard]);
 
   const renderLeaderboardPreviewDeck = () => (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-stretch">
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-stretch lg:min-h-0 lg:flex-1">
       {[
         {
           icon: <ShieldCheck className="w-4 h-4 text-[var(--accent-primary)]" />,
@@ -67,7 +67,7 @@ export const LeaderboardPage: React.FC = () => {
 
   if (!experience.showPremiumFeatures) {
     return (
-      <div className="space-y-3">
+      <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
         <PageHeader title="Leaderboard" />
         <ChamferPanel chamfer="lg" accentTop className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p className="text-xs sm:text-sm text-[var(--ink-secondary)]">
@@ -83,7 +83,7 @@ export const LeaderboardPage: React.FC = () => {
   }
 
   return (
-    <div className="space-y-3" data-testid="leaderboard-page">
+    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0" data-testid="leaderboard-page">
       <PageHeader
         title="Leaderboard"
         actions={
@@ -113,7 +113,7 @@ export const LeaderboardPage: React.FC = () => {
 
       <AdBlockPremiumGate featureName="Leaderboard">
         {!account ? (
-          <div className="space-y-3">
+          <div className="flex flex-col gap-3 lg:min-h-0 lg:flex-1">
             <ChamferPanel chamfer="lg" accentTop className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <p className="text-xs sm:text-sm text-[var(--ink-secondary)]">
                 Sign in on Profile and sync your XP ledger to view rankings.
@@ -125,7 +125,7 @@ export const LeaderboardPage: React.FC = () => {
             {renderLeaderboardPreviewDeck()}
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="flex flex-col gap-3 lg:min-h-0 lg:flex-1">
             {/* Current User Standing */}
             {board?.currentUserEntry && (
               <ChamferPanel chamfer="md" accentTop className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
@@ -168,8 +168,8 @@ export const LeaderboardPage: React.FC = () => {
                 </p>
               </ChamferPanel>
             ) : (
-              <ChamferPanel chamfer="lg" className="overflow-hidden">
-                <div className="overflow-x-auto max-h-[58vh] overflow-y-auto">
+              <ChamferPanel chamfer="lg" className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                <div className="overflow-x-auto max-h-[58vh] overflow-y-auto lg:max-h-none lg:flex-1">
                   <table className="w-full text-left border-collapse">
                     <thead className="sticky top-0 bg-[var(--surface-elevated)] z-10">
                       <tr className="border-b border-[var(--border-subtle)] text-[10px] font-mono uppercase tracking-[0.14em] text-[var(--ink-muted)]">

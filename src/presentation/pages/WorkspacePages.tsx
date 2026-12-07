@@ -152,12 +152,12 @@ export const ProfilePage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-2.5">
+    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
       <PageHeader
         title="Profile"
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch lg:min-h-0 lg:flex-1">
         {/* Identity Summary Card with 52px Crest */}
         <ChamferPanel chamfer="md" variant="hero" accentTop className={`lg:col-span-4 sigil-tier-${liveSigil.tier} p-3.5 flex flex-col justify-between gap-2.5`}>
           <div className="flex items-center gap-3">
@@ -498,7 +498,7 @@ export const SettingsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
       <PageHeader
         title="Settings"
       />
@@ -517,7 +517,7 @@ export const SettingsPage: React.FC = () => {
 
       {/* Balanced 2-Column Bento Settings Layouts */}
       {settingsSection === 'appearance' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-stretch lg:min-h-0 lg:flex-1">
           {/* Left Column: Appearance, Audio & Signal Palettes */}
           <ChamferPanel id="settings-appearance" chamfer="md" accentTop className="p-3.5 sm:p-4 flex flex-col justify-between gap-3 scroll-mt-2">
             <div className="space-y-3">
@@ -715,7 +715,7 @@ export const SettingsPage: React.FC = () => {
       )}
 
       {settingsSection === 'navigation' && (
-        <div className="space-y-3">
+        <div className="flex flex-col gap-3 lg:min-h-0 lg:flex-1">
           <ChamferPanel id="settings-navigation" chamfer="md" accentTop className="p-3.5 sm:p-4 scroll-mt-2">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex items-center gap-2 min-w-0">
@@ -842,7 +842,7 @@ export const SettingsPage: React.FC = () => {
       )}
 
       {settingsSection === 'reminders' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-stretch lg:min-h-0 lg:flex-1">
           <ChamferPanel id="settings-reminders" chamfer="md" accentTop className="p-3.5 sm:p-4 flex flex-col justify-between gap-3 scroll-mt-2">
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1158,7 +1158,7 @@ export const DataManagementPage: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
       <PageHeader
         title="Data Management"
       />
@@ -1498,7 +1498,7 @@ export const PrivacyPage: React.FC = () => {
   useRegisterContextualUtility(privacyUtilityConfig);
 
   return (
-    <div className="space-y-2" data-testid="privacy-page">
+    <div className="flex flex-col gap-2 lg:h-full lg:min-h-0" data-testid="privacy-page">
       <PageHeader
         title="Privacy & Data Flows"
       />

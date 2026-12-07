@@ -317,7 +317,7 @@ export const CommunityPage: React.FC = () => {
   };
 
   const renderCommunityPreviewDeck = () => (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch lg:min-h-0 lg:flex-1">
       <ChamferPanel chamfer="md" accentTop className="lg:col-span-7 p-3.5 space-y-2.5">
         <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
           Discussion Channels
@@ -349,7 +349,7 @@ export const CommunityPage: React.FC = () => {
 
   if (!experience.showPremiumFeatures) {
     return (
-      <div className="space-y-3">
+      <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
         <PageHeader title="Community" />
         <ChamferPanel chamfer="lg" accentTop className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p className="text-xs sm:text-sm text-[var(--ink-secondary)]">
@@ -365,7 +365,7 @@ export const CommunityPage: React.FC = () => {
   }
 
   return (
-    <div className="space-y-3" data-testid="community-page">
+    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0" data-testid="community-page">
       <PageHeader
         title="Community"
         actions={
@@ -398,7 +398,7 @@ export const CommunityPage: React.FC = () => {
 
       <AdBlockPremiumGate featureName="Community">
         {!account ? (
-          <div className="space-y-3">
+          <div className="flex flex-col gap-3 lg:min-h-0 lg:flex-1">
             <ChamferPanel chamfer="lg" accentTop className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <p className="text-xs sm:text-sm text-[var(--ink-secondary)]">
                 Sign in on Profile to view the feed and join discussions.
@@ -427,11 +427,11 @@ export const CommunityPage: React.FC = () => {
                 </p>
               </ChamferPanel>
             ) : (
-              <div className="space-y-3">
+              <div className="flex min-h-0 flex-1 flex-col gap-3">
                 <div
                   className={`grid ${
                     feed.posts.length === 1 ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-2'
-                  } gap-2.5 items-stretch`}
+                  } gap-2.5 items-stretch lg:min-h-0 lg:flex-1 lg:overflow-y-auto`}
                 >
                   {feed.posts.map((post) => (
                     <ChamferPanel key={post.id} chamfer="md" className="p-3 flex flex-col justify-between gap-2">

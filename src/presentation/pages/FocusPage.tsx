@@ -416,7 +416,7 @@ export const FocusPage: React.FC = () => {
   const recentSessions = [...data.focusSessions].reverse().slice(0, 4);
 
   return (
-    <div className="space-y-2.5">
+    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
       <PageHeader
         title="Focus Timer"
         actions={
@@ -428,7 +428,7 @@ export const FocusPage: React.FC = () => {
       />
 
       {/* Focal 12-Column Chronometer Stage + Telemetry Rail */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch lg:min-h-0 lg:flex-1">
         {/* Main Hero Chronometer Stage (7 cols) */}
         <ChamferPanel
           variant="hero"

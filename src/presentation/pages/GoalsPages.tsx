@@ -323,7 +323,7 @@ export const GoalsPage: React.FC = () => {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2.5">
+    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
       <PageHeader
         title="Goals & Milestones"
         actions={
@@ -386,8 +386,8 @@ export const GoalsPage: React.FC = () => {
       </section>
 
       {/* Main 12-Column Deck: Goals Grid / Starters (8 cols) + Milestone Portfolio (4 cols) */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-12">
-        <div className="lg:col-span-8 min-w-0 flex min-h-0 flex-col lg:h-full">
+      <div className="grid grid-cols-1 gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-12">
+        <div className="lg:col-span-8 min-w-0 flex flex-col lg:min-h-0 lg:h-full">
           {visibleGoals.length === 0 ? (
             statusTab === 'completed' ? (
               <ChamferPanel chamfer="md" variant="quiet" className="p-2 h-full flex items-center justify-center">
@@ -399,7 +399,7 @@ export const GoalsPage: React.FC = () => {
                 />
               </ChamferPanel>
             ) : (
-              <ChamferPanel chamfer="md" variant="hero" accentTop className="p-3.5 space-y-2.5">
+              <ChamferPanel chamfer="md" variant="hero" accentTop className="p-3.5 space-y-2.5 min-w-0">
                 <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="w-6 h-6 chamfer-xs bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] inline-flex items-center justify-center shrink-0">
@@ -410,11 +410,11 @@ export const GoalsPage: React.FC = () => {
                     </h2>
                   </div>
                 </div>
-                <div className="grid sm:grid-cols-2 gap-2.5">
+                <div className="grid min-w-0 sm:grid-cols-2 gap-2.5">
                   {GOAL_STARTERS.map((starter) => (
                     <div
                       key={starter.title}
-                      className="p-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] hover:border-[var(--border-strong)] transition-colors flex flex-col justify-between gap-2"
+                      className="min-w-0 p-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] hover:border-[var(--border-strong)] transition-colors flex flex-col justify-between gap-2"
                     >
                       <div className="space-y-1 min-w-0">
                         <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-muted)] truncate">
@@ -435,11 +435,11 @@ export const GoalsPage: React.FC = () => {
               </ChamferPanel>
             )
           ) : (
-            <div className="flex min-h-0 flex-1 flex-col gap-3">
+            <div className="flex flex-col gap-3 lg:min-h-0 lg:flex-1">
               <div
                 className={`grid ${
                   visibleGoals.length === 1 ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'
-                } min-h-0 flex-1 items-start gap-3 overflow-y-auto overscroll-contain pr-0.5`}
+                } items-start gap-3 max-h-[60vh] overflow-y-auto overscroll-contain pr-0.5 lg:max-h-none lg:min-h-0 lg:flex-1`}
               >
                 {visibleGoals.map((goal) => {
                   const prog = calculateGoalProgress(goal, data.milestones, data.tasks, today);

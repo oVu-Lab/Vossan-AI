@@ -184,7 +184,7 @@ export const WellnessPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-2">
+    <div className="flex flex-col gap-2 lg:h-full lg:min-h-0">
       <PageHeader
         title="Posture & Wellness"
       />
@@ -218,8 +218,8 @@ export const WellnessPage: React.FC = () => {
         />
       </section>
 
-      <div className="grid lg:grid-cols-12 gap-2.5 items-stretch">
-        <ChamferPanel chamfer="md" variant="hero" accentTop className="lg:col-span-6 p-2.5 flex flex-col justify-between gap-1.5">
+      <div className="grid lg:grid-cols-12 gap-2.5 items-stretch lg:min-h-0 lg:flex-1">
+        <ChamferPanel chamfer="md" variant="hero" accentTop className="lg:col-span-6 p-2.5 flex flex-col justify-between gap-1.5 min-w-0">
           <SectionHeader title="Ergonomic Checklist" />
           <form onSubmit={handleSaveCheckin} className="space-y-1.5">
             <div className="hud-row-list">
@@ -514,12 +514,12 @@ export const OutfitFeedbackPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-2.5">
+    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
       <PageHeader
         title="Style & Outfit Feedback"
       />
 
-      <div className="grid lg:grid-cols-12 gap-3 items-stretch">
+      <div className="grid lg:grid-cols-12 gap-3 items-stretch lg:min-h-0 lg:flex-1">
         <ChamferPanel chamfer="md" variant="hero" accentTop className="lg:col-span-5 p-3.5 flex flex-col justify-between gap-2.5">
           <div className="space-y-2">
             <SectionHeader title="Upload Photo" subtitle="Photos are never saved" />
@@ -851,7 +851,7 @@ export const BreathingPage: React.FC = () => {
   const scale = running ? currentPhase.scale : 1;
 
   return (
-    <div className="space-y-2.5">
+    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
       <PageHeader
         title="Breathing"
         actions={
@@ -862,7 +862,7 @@ export const BreathingPage: React.FC = () => {
         }
       />
 
-      <div className="grid lg:grid-cols-12 gap-3 items-stretch">
+      <div className="grid lg:grid-cols-12 gap-3 items-stretch lg:min-h-0 lg:flex-1">
         <section
           className="relative overflow-hidden lg:col-span-8 chamfer-md border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3.5 flex flex-col items-center justify-between gap-2"
           style={{

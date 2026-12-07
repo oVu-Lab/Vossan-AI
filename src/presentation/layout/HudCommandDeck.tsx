@@ -501,14 +501,14 @@ export const HudCommandDock: React.FC<{
       {routePulse > 1 && !reducedMotion && (
         <span key={`dock-scan-${routePulse}`} aria-hidden="true" className="hud-transition-scan pointer-events-none absolute top-0 inset-x-0 h-[1.5px]" />
       )}
-      <span className="truncate font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+      <span className="truncate font-mono text-[9.5px] leading-none uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
         {displayState.groupLabel} <span aria-hidden="true">·</span> {isPreviewMode ? 'PREVIEW' : 'ACTIVE'}
       </span>
-      <span key={infoSwapKey} className={`flex min-w-0 items-center gap-1.5 font-display text-xs font-bold uppercase text-[var(--ink-primary)] ${reducedMotion ? '' : 'hud-info-text-swap'}`}>
+      <span key={infoSwapKey} className={`flex min-w-0 items-center gap-1.5 font-display text-xs font-bold leading-tight uppercase text-[var(--ink-primary)] ${reducedMotion ? '' : 'hud-info-text-swap'}`}>
         {DisplayIcon && <DisplayIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />}
         <span className="truncate">{displayState.label}</span>
       </span>
-      {displayState.description && <span className="max-w-full truncate text-xs text-[var(--ink-secondary)]">{displayState.description}</span>}
+      {displayState.description && <span className="max-w-full truncate text-[10.5px] leading-tight text-[var(--ink-secondary)]">{displayState.description}</span>}
     </div>
   );
 
@@ -542,7 +542,7 @@ export const HudCommandDock: React.FC<{
           <div role="group" aria-label="Primary dock modules" className="flex items-center gap-1">
             {desktopItems.map((item) => renderIconButton(item, 'h-7 w-7', true, 'desktop'))}
           </div>
-          {renderInfoDisplay('hud-nav-info-display', 'h-[44px] w-[180px] shrink-0 px-2 py-1')}
+          {renderInfoDisplay('hud-nav-info-display', 'h-[50px] w-[204px] shrink-0 px-2.5 py-1 justify-center gap-0.5')}
           {renderDockAction('Modules', 'Browse all modules and customize pinned routes', Boxes, moduleActive, () => setModulesOpen(true), 'h-7 px-2', 'desktop')}
         </div>
 

@@ -175,7 +175,7 @@ export const AnalyticsPage: React.FC = () => {
     overview.reflectionsCount > 0;
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2.5">
+    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
       <PageHeader
         title="Progress Analytics"
         subtitle={`${overview.startDate} to ${overview.endDate} (${overview.daysCount} days)`}
@@ -613,7 +613,7 @@ export const WeeklyReportPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-2.5">
+    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
       <PageHeader
         title="Weekly Report"
         subtitle={`${formatDisplayDate(weekStart)} — ${formatDisplayDate(weekEnd)}`}
@@ -694,7 +694,7 @@ export const WeeklyReportPage: React.FC = () => {
       </ChamferPanel>
 
       {/* Part 2: AI Weekly Interpretation & Saved Snapshots */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch lg:min-h-0 lg:flex-1">
         <ChamferPanel chamfer="md" accentTop accentColor="var(--highlight-primary)" className="lg:col-span-8 p-3 flex flex-col justify-between gap-2">
           <div>
             <div className="pb-1.5 border-b border-[var(--border-subtle)] flex flex-wrap items-baseline justify-between gap-2">

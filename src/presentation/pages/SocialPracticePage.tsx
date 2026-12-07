@@ -279,7 +279,7 @@ export const SocialPracticePage: React.FC = () => {
   const activeScenarioMeta = SOCIAL_SCENARIOS.find((s) => s.id === (activeSession?.scenarioId ?? selectedScenarioId)) ?? scenario;
 
   return (
-    <div className="space-y-2.5">
+    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
       <PageHeader
         title="Social Practice"
       />
@@ -321,8 +321,8 @@ export const SocialPracticePage: React.FC = () => {
       </section>
 
       {/* 2-Column Workspace: Active Roleplay Stage (8 cols) + Scenario Brief & History (4 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
-        <section className="lg:col-span-8 min-w-0 flex flex-col">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch lg:min-h-0 lg:flex-1">
+        <section className="lg:col-span-8 min-w-0 flex flex-col lg:min-h-0">
           <ChamferPanel chamfer="md" variant="hero" accentTop className="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
             {!activeSession ? (
               <div className="flex-1 flex flex-col justify-between gap-3">

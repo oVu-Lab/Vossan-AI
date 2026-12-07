@@ -824,7 +824,7 @@ export const AppShell: React.FC = () => {
                   className={
                     location.pathname === '/'
                       ? 'flex min-h-full shrink-0 flex-col px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-5 lg:px-7 lg:pt-5'
-                      : 'flex min-h-full shrink-0 flex-col px-3.5 py-2 sm:px-5 sm:py-2.5 lg:h-full lg:min-h-0 lg:flex-1 lg:shrink lg:overflow-hidden lg:px-6 lg:py-2.5'
+                      : 'flex min-h-full shrink-0 flex-col px-3.5 py-1.5 sm:px-5 sm:py-2 lg:h-full lg:min-h-0 lg:flex-1 lg:px-5 lg:py-2'
                   }
                 >
                   <motion.div
@@ -854,7 +854,7 @@ export const AppShell: React.FC = () => {
                   className={
                     location.pathname === '/'
                       ? 'flex min-h-full shrink-0 flex-col px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-5 lg:px-7 lg:pt-5'
-                      : 'flex min-h-full shrink-0 flex-col px-3.5 py-2 sm:px-5 sm:py-2.5 lg:h-full lg:min-h-0 lg:flex-1 lg:shrink lg:overflow-hidden lg:px-6 lg:py-2.5'
+                      : 'flex min-h-full shrink-0 flex-col px-3.5 py-1.5 sm:px-5 sm:py-2 lg:h-full lg:min-h-0 lg:flex-1 lg:px-5 lg:py-2'
                   }
                 >
                   <motion.div

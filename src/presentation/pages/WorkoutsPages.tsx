@@ -197,7 +197,7 @@ export const WorkoutsDashboardPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-2">
+    <div className="flex flex-col gap-2 lg:h-full lg:min-h-0">
       <PageHeader
         title="Workouts & Activity"
         actions={
@@ -247,8 +247,8 @@ export const WorkoutsDashboardPage: React.FC = () => {
       </section>
 
       {/* Row 1: Guided Routines Hero (8 cols) + 7-Day Cadence & Activity Log (4 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch">
-        <ChamferPanel chamfer="md" variant="hero" accentTop className="lg:col-span-8 p-2.5 flex flex-col gap-1.5 min-w-0">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch lg:min-h-0 lg:flex-1">
+        <ChamferPanel chamfer="md" variant="hero" accentTop className="lg:col-span-8 p-2.5 flex flex-col gap-1.5 min-w-0 lg:min-h-0">
           <SectionHeader
             title="Quick-Start Routines"
             action={

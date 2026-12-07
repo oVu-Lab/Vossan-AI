@@ -397,7 +397,7 @@ export const DailyPlannerPage: React.FC = () => {
   }
 
   return (
-    <div className="space-y-2.5">
+    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
       <PageHeader
         title="Daily Planner"
         subtitle={formatDisplayDate(selectedDate)}
@@ -441,7 +441,7 @@ export const DailyPlannerPage: React.FC = () => {
       />
 
       {/* Hero Summary & Dual-Balance XP Strip */}
-      <ChamferPanel variant="hero" chamfer="md" className="p-3 space-y-2" data-testid="planner-summary-panel">
+      <ChamferPanel variant="hero" chamfer="md" className="shrink-0 px-3 py-2 space-y-1.5" data-testid="planner-summary-panel">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-4 flex-wrap">
             <div className="flex items-center gap-2.5">
@@ -531,7 +531,7 @@ export const DailyPlannerPage: React.FC = () => {
       </ChamferPanel>
 
       {/* Morning / Afternoon / Evening Columns */}
-      <div className="grid lg:grid-cols-3 gap-3 items-stretch">
+      <div className="grid grid-cols-1 gap-3 items-stretch lg:min-h-0 lg:flex-1 lg:grid-cols-3">
         {BLOCKS.map((blk) => {
           const items = dayTasks.filter((t) => t.block === blk.id);
           const blockMins = items.reduce((sum, t) => sum + t.estimatedMinutes, 0);
@@ -543,7 +543,7 @@ export const DailyPlannerPage: React.FC = () => {
               accentColor={blk.accent}
               onDragOver={(e) => e.preventDefault()}
               onDrop={() => handleDropOnBlock(blk.id)}
-              className="p-3 flex flex-col"
+              className="p-3 flex flex-col lg:min-h-0"
             >
               <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
                 <div className="min-w-0">
@@ -566,9 +566,9 @@ export const DailyPlannerPage: React.FC = () => {
                 </button>
               </div>
 
-              <div className="pt-2 flex-1 min-h-[120px] max-h-[185px] overflow-y-auto overscroll-contain flex flex-col">
+              <div className="pt-2 flex-1 overflow-y-auto overscroll-contain flex flex-col lg:min-h-0">
                 {items.length === 0 ? (
-                  <div className="flex-1 flex flex-col items-center justify-center gap-1.5 py-3 text-center">
+                  <div className="flex-1 flex flex-col items-center justify-center gap-1.5 py-2 text-center">
                     <p className="text-xs text-[var(--ink-muted)]">No tasks</p>
                     <Button size="sm" variant="ghost" onClick={() => openNewTask(blk.id)}>
                       <Plus className="w-3.5 h-3.5" />
@@ -648,7 +648,7 @@ export const DailyPlannerPage: React.FC = () => {
           (h) => !h.archived && isHabitScheduledOnDate(h, selectedDate),
         );
         return (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+          <div className="shrink-0 grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
             <ChamferPanel variant="quiet" chamfer="md" className="lg:col-span-7 p-3 flex flex-col justify-between gap-2 min-w-0">
               <SectionHeader
                 title="Daily Reflection"
@@ -1135,7 +1135,7 @@ export const CalendarPage: React.FC = () => {
   });
 
   return (
-    <div className="space-y-2.5">
+    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
       <PageHeader
         title={
           view === 'day'
@@ -1192,7 +1192,7 @@ export const CalendarPage: React.FC = () => {
       {view === 'month' && (() => {
         const snapshot = getItemsForDate(anchorDate);
         return (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch lg:min-h-0 lg:flex-1">
             <ChamferPanel chamfer="md" className="lg:col-span-9 overflow-hidden flex flex-col">
               <div className="grid grid-cols-7 border-b border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
                 {[
@@ -1337,7 +1337,7 @@ export const CalendarPage: React.FC = () => {
       })()}
 
       {view === 'week' && (
-        <div className="grid md:grid-cols-7 gap-2 items-stretch">
+        <div className="grid md:grid-cols-7 gap-2 items-stretch lg:min-h-0 lg:flex-1">
           {weekDays.map((day) => {
             const info = getItemsForDate(day);
             const isToday = day === toDateKey();
@@ -1403,7 +1403,7 @@ export const CalendarPage: React.FC = () => {
       {view === 'day' && (() => {
         const info = getItemsForDate(anchorDate);
         return (
-          <div className="grid lg:grid-cols-2 gap-3 items-stretch">
+          <div className="grid lg:grid-cols-2 gap-3 items-stretch lg:min-h-0 lg:flex-1">
             <ChamferPanel chamfer="md" accentTop className="p-3.5 min-h-[240px] flex flex-col gap-2.5">
               <SectionHeader title="Scheduled Events" subtitle={`${info.events.length} events`} />
               {info.events.length === 0 ? (

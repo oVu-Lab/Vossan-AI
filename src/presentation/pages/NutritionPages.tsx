@@ -226,7 +226,7 @@ export const NutritionJournalPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-2.5">
+    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
       <PageHeader
         title="Nutrition Journal"
         actions={
@@ -268,8 +268,8 @@ export const NutritionJournalPage: React.FC = () => {
         />
       </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
-        <ChamferPanel chamfer="md" variant="hero" accentTop className="lg:col-span-8 p-3.5 flex flex-col gap-2.5 min-w-0">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch lg:min-h-0 lg:flex-1">
+        <ChamferPanel chamfer="md" variant="hero" accentTop className="lg:col-span-8 p-3.5 flex flex-col gap-2.5 min-w-0 lg:min-h-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <SectionHeader title="Meal History" subtitle={`${filteredMeals.length} shown · ${meals.length} total`} />
             <div className="flex flex-wrap gap-1">

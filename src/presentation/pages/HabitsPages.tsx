@@ -380,7 +380,7 @@ export const HabitsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-2.5">
+    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
       <PageHeader
         title="Habit Tracker"
         actions={
@@ -454,8 +454,8 @@ export const HabitsPage: React.FC = () => {
       </section>
 
       {/* Main 12-Column Deck: Habits Grid / Starter Blueprints (8 cols) + 30-Day Portfolio (4 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
-        <div className="lg:col-span-8 min-w-0">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch lg:min-h-0 lg:flex-1">
+        <div className="lg:col-span-8 min-w-0 flex flex-col lg:min-h-0 lg:h-full">
           {filteredHabits.length === 0 ? (
             filterTab === 'archived' ? (
               <ChamferPanel chamfer="md" variant="quiet" className="p-2 h-full flex items-center justify-center">
@@ -517,7 +517,7 @@ export const HabitsPage: React.FC = () => {
               <div
                 className={`grid ${
                   filteredHabits.length === 1 ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'
-                } items-start gap-3 max-h-[385px] overflow-y-auto overscroll-contain pr-0.5`}
+                } items-start gap-3 max-h-[385px] overflow-y-auto overscroll-contain pr-0.5 lg:max-h-none lg:min-h-0 lg:flex-1`}
               >
                 {filteredHabits.map((habit) => {
                   const stats = calculateHabitStats(habit, data.habitLogs, today);

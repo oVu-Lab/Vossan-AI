@@ -169,7 +169,7 @@ export const ChallengesPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-2.5">
+    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
       <PageHeader
         title="Challenges"
         actions={
@@ -236,7 +236,7 @@ export const ChallengesPage: React.FC = () => {
               : visible.length === 2
                 ? 'grid-cols-1 md:grid-cols-2'
                 : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'
-          } gap-2.5 items-stretch max-h-[225px] overflow-y-auto overscroll-contain pr-0.5`}
+          } gap-2.5 items-stretch max-h-[225px] overflow-y-auto overscroll-contain pr-0.5 lg:max-h-none lg:min-h-0 lg:flex-1`}
         >
           {visible.map((ch) => {
             const pct = Math.min(100, Math.round((ch.currentCount / Math.max(1, ch.targetCount)) * 100));
@@ -478,7 +478,7 @@ export const AchievementsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-2.5">
+    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
       <PageHeader
         title="Progression"
         actions={
@@ -499,10 +499,10 @@ export const AchievementsPage: React.FC = () => {
       {/* 4-Zone Experience Command Deck */}
       {view === 'overview' && (
         <div className="space-y-2.5">
-          <ExperienceCommandDeck view="overview" />
+          <div className="shrink-0"><ExperienceCommandDeck view="overview" /></div>
 
           {/* Lower Standing Deck: Next Achievable Badges (7 cols) + XP Reward Schedule (5 cols) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch lg:min-h-0 lg:flex-1">
             <ChamferPanel chamfer="md" className="lg:col-span-7 p-3 flex flex-col justify-between gap-2">
               <div className="space-y-2">
                 <SectionHeader
