@@ -378,7 +378,7 @@ export const CommunityPage: React.FC = () => {
                   setCategoryFilter(e.target.value);
                   setPage(1);
                 }}
-                className="min-h-[44px] sm:min-h-[28px] px-2.5 py-1 chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-elevated)] text-xs text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
+                className="min-h-[44px] sm:min-h-[28px] px-2.5 py-1 mecha-input text-xs text-[var(--ink-primary)] focus:outline-none"
               >
                 <option value="">All Categories</option>
                 {CATEGORY_OPTIONS.map((opt) => (
@@ -410,21 +410,28 @@ export const CommunityPage: React.FC = () => {
             {renderCommunityPreviewDeck()}
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="flex flex-col gap-3 lg:min-h-0 lg:flex-1">
             {/* Feed */}
             {loading && !feed ? (
               <SkeletonBlock className="h-48" />
             ) : error ? (
               <ErrorState title="Could not load community feed" message={error} onRetry={loadFeed} />
             ) : !feed || feed.posts.length === 0 ? (
-              <ChamferPanel chamfer="lg" className="p-5 text-center space-y-1.5">
-                <MessageSquare className="w-6 h-6 text-[var(--ink-muted)] mx-auto" />
-                <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
-                  No posts yet
-                </h2>
-                <p className="text-xs text-[var(--ink-secondary)]">
-                  Start the conversation by sharing a milestone, habit tip, or reflection prompt.
-                </p>
+              <ChamferPanel chamfer="lg" className="p-3 lg:flex-1 flex flex-col">
+                <div className="mecha-empty-bay flex-1 flex flex-col items-center justify-center p-4 text-center gap-1.5">
+                  <span className="inline-flex h-7 w-7 items-center justify-center chamfer-xs border border-[var(--border-strong)] bg-[var(--accent-soft)] text-[var(--accent-strong)]">
+                    <MessageSquare className="w-4 h-4" />
+                  </span>
+                  <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                    FEED // STANDBY
+                  </span>
+                  <h2 className="font-display text-sm font-bold text-[var(--ink-primary)]">
+                    No posts yet
+                  </h2>
+                  <p className="text-xs text-[var(--ink-secondary)]">
+                    Start the conversation by sharing a milestone, habit tip, or reflection prompt.
+                  </p>
+                </div>
               </ChamferPanel>
             ) : (
               <div className="flex min-h-0 flex-1 flex-col gap-3">
