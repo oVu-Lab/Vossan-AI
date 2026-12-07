@@ -256,7 +256,7 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
   // Full variant (used on HabitsPage cards & HabitDetailPage)
   return (
     <div
-      className="space-y-1.5 pt-2 border-t border-[var(--border-subtle)]"
+      className="mecha-recess-bay p-2.5 space-y-2.5"
       data-testid={`habit-progress-control-${habit.id}`}
     >
       {/* Progress Readout & Animated Bar */}

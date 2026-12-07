@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { getStreakEnergyTier, isStreakAtRisk, StreakEnergyMeter } from './hud';
+import { getStreakEnergyTier, isStreakAtRisk, resolveTelemetrySegments, StreakEnergyMeter, TelemetryMetric } from './hud';
 
 test('streak energy tiers match the defined streak ranges', () => {
   assert.equal(getStreakEnergyTier(1), 'cyan');
@@ -29,4 +29,23 @@ test('streak meter includes a visible at-risk label', () => {
   );
   assert.match(html, />At risk</);
   assert.match(html, /Current streak 4 days, at risk/);
+});
+
+test('TelemetryMetric fraction parsing keeps 0/N unlit and scales positive fractions accurately', () => {
+  assert.deepEqual(resolveTelemetrySegments('0/1'), { hasActiveSignal: false, filledSegments: 0 });
+  assert.deepEqual(resolveTelemetrySegments('0/5'), { hasActiveSignal: false, filledSegments: 0 });
+  assert.deepEqual(resolveTelemetrySegments('0/0'), { hasActiveSignal: false, filledSegments: 0 });
+  assert.deepEqual(resolveTelemetrySegments('1/2'), { hasActiveSignal: true, filledSegments: 4 });
+  assert.deepEqual(resolveTelemetrySegments('3/4'), { hasActiveSignal: true, filledSegments: 6 });
+  assert.deepEqual(resolveTelemetrySegments('5/5'), { hasActiveSignal: true, filledSegments: 8 });
+
+  const zeroHtml = renderToStaticMarkup(
+    React.createElement(TelemetryMetric, {
+      label: 'Milestones',
+      value: '0/1',
+      accentColor: 'var(--highlight-primary)',
+    }),
+  );
+  assert.match(zeroHtml, />0\/1</);
+  assert.doesNotMatch(zeroHtml, /box-shadow:0 0 6px var\(--highlight-primary\)/);
 });
