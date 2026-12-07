@@ -88,7 +88,7 @@ export const WelcomePage: React.FC = () => {
           <h1 id="hero-title" className="hud-display text-[var(--ink-primary)] hud-glitch-in">
             {beforeHighlight}
             <span className="relative inline-block">
-              <span className="text-[var(--accent-primary)] dark:bg-gradient-to-r dark:from-[#F0F6FF] dark:via-[#8CC5FF] dark:to-[#2E8BFF] dark:bg-clip-text dark:text-transparent">
+              <span className="text-[var(--accent-primary)] dark:bg-gradient-to-r dark:from-[#EFFBFF] dark:via-[#67D9FF] dark:to-[#2575FF] dark:bg-clip-text dark:text-transparent">
                 heads-up{afterHighlight}
               </span>
               <span

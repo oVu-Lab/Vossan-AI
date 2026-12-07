@@ -67,7 +67,7 @@ export const LeaderboardPage: React.FC = () => {
 
   if (!experience.showPremiumFeatures) {
     return (
-      <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
+      <div className="flex flex-col gap-3">
         <PageHeader title="Leaderboard" />
         <ChamferPanel chamfer="lg" accentTop className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p className="text-xs sm:text-sm text-[var(--ink-secondary)]">
@@ -83,7 +83,7 @@ export const LeaderboardPage: React.FC = () => {
   }
 
   return (
-    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0" data-testid="leaderboard-page">
+    <div className="flex flex-col gap-3" data-testid="leaderboard-page">
       <PageHeader
         title="Leaderboard"
         actions={
@@ -175,8 +175,8 @@ export const LeaderboardPage: React.FC = () => {
                 </div>
               </ChamferPanel>
             ) : (
-              <ChamferPanel chamfer="lg" className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                <div className="overflow-x-auto max-h-[58vh] overflow-y-auto lg:max-h-none lg:flex-1">
+              <ChamferPanel chamfer="lg" className="flex flex-col overflow-hidden">
+                <div className="overflow-x-auto max-h-[65vh] overflow-y-auto overscroll-contain">
                   <table className="w-full text-left border-collapse">
                     <thead className="sticky top-0 bg-[var(--surface-elevated)] z-10">
                       <tr className="border-b border-[var(--border-subtle)] text-[10px] font-mono uppercase tracking-[0.14em] text-[var(--ink-muted)]">
