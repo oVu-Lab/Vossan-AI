@@ -34,7 +34,8 @@ import {
   Select,
   TextArea,
 } from '../design-system/primitives';
-import { ChamferPanel, SegmentedGauge, TelemetryMetric } from '../design-system/hud';
+import { ChamferPanel, SegmentedGauge, TelemetryMetric, TelemetryRibbon } from '../design-system/hud';
+import { HudPanel } from '../design-system/HudPanel';
 
 const GOAL_CATEGORIES = [
   'Personal development',
@@ -104,7 +105,7 @@ const GOAL_STARTERS: Array<{
 /* -------------------------------------------------------------------------- */
 export const GoalsPage: React.FC = () => {
   const { data, saveGoal, deleteGoal, pushToast } = useApp();
-  const [statusTab, setStatusTab] = useState<'active' | 'completed' | 'all'>('active');
+  const [statusTab, setStatusTab] = useState<'active' | 'completed' | 'all' | 'blueprints'>('active');
   const [horizonFilter, setHorizonFilter] = useState<'all' | GoalHorizon>('all');
   const [modalOpen, setModalOpen] = useState(false);
 
@@ -251,7 +252,7 @@ export const GoalsPage: React.FC = () => {
 
   const today = toDateKey();
   const visibleGoals = data.goals
-    .filter((g) => (statusTab === 'all' ? true : g.status === statusTab))
+    .filter((g) => (statusTab === 'all' || statusTab === 'blueprints' ? true : g.status === statusTab))
     .filter((g) => (horizonFilter === 'all' ? true : g.horizon === horizonFilter));
 
   const handleCreateGoal = async (e: React.FormEvent) => {
@@ -344,84 +345,81 @@ export const GoalsPage: React.FC = () => {
         }
       />
 
-      {/* Inline Status & Horizon Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <SegmentedTabs<'active' | 'completed' | 'all'>
-          ariaLabel="Goal status filter"
-          active={statusTab}
-          onChange={setStatusTab}
-          items={[
-            { id: 'active', label: `Active (${activeGoalsCount})` },
-            { id: 'completed', label: `Completed (${completedGoalsCount})` },
-            { id: 'all', label: `All (${data.goals.length})` },
-          ]}
-        />
-        <SegmentedTabs<'all' | GoalHorizon>
-          ariaLabel="Goal horizon filter"
-          active={horizonFilter}
-          onChange={setHorizonFilter}
-          items={[
-            { id: 'all', label: 'All Horizons' },
-            { id: 'short', label: 'Short' },
-            { id: 'medium', label: 'Medium' },
-            { id: 'long', label: 'Long' },
-          ]}
-        />
-      </div>
+      <TelemetryRibbon
+        testId="goals-telemetry-ribbon"
+        items={[
+          {
+            label: 'Active Goals',
+            value: activeGoalsCount,
+            note: data.goals.length > activeGoalsCount ? `${data.goals.length} total` : undefined,
+            accentColor: 'var(--accent-primary)',
+            active: activeGoalsCount > 0,
+          },
+          {
+            label: 'Avg Progress',
+            value: `${avgGoalProgress}%`,
+            accentColor: 'var(--signal-emerald)',
+            active: avgGoalProgress > 0,
+          },
+          {
+            label: 'Milestones',
+            value: `${completedMilestonesTotal}/${data.milestones.length}`,
+            accentColor: 'var(--highlight-primary)',
+            active: completedMilestonesTotal > 0,
+          },
+          {
+            label: 'Completed',
+            value: completedGoalsCount,
+            accentColor: 'var(--signal-teal)',
+            active: completedGoalsCount > 0,
+          },
+        ]}
+      />
 
-      {/* Goal Telemetry Strip */}
-      <section aria-label="Goal metrics" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-        <TelemetryMetric
-          label="Active Goals"
-          value={activeGoalsCount}
-          detail={data.goals.length > activeGoalsCount ? `${data.goals.length} total` : undefined}
-          accentColor="var(--accent-primary)"
-        />
-        <TelemetryMetric
-          label="Avg Progress"
-          value={`${avgGoalProgress}%`}
-          progress={avgGoalProgress}
-          accentColor="var(--signal-emerald)"
-        />
-        <TelemetryMetric
-          label="Milestones"
-          value={`${completedMilestonesTotal}/${data.milestones.length}`}
-          accentColor="var(--highlight-primary)"
-        />
-        <TelemetryMetric
-          label="Completed"
-          value={completedGoalsCount}
-          accentColor="var(--signal-teal)"
-        />
-      </section>
-
-      {/* Main 12-Column Deck: Goals Grid / Starters (8 cols) + Milestone Portfolio (4 cols) */}
-      <div className="grid grid-cols-1 gap-3 items-start lg:grid-cols-12">
-        <div className="lg:col-span-8 min-w-0 flex flex-col gap-3">
-          {visibleGoals.length === 0 ? (
-            statusTab === 'completed' ? (
-              <ChamferPanel chamfer="md" variant="quiet" className="p-2 h-full flex items-center justify-center">
-                <EmptyState
-                  compact
-                  icon={<Target className="w-4 h-4" />}
-                  title="No completed goals yet"
-                  action={<Button size="sm" variant="secondary" onClick={() => setStatusTab('active')}>View Active</Button>}
+      {/* Clean 2-Bay Operating Deck: Goal Tracks Hero (8 cols) + Milestone Portfolio (4 cols) */}
+      <div className="grid grid-cols-1 gap-3 items-stretch lg:grid-cols-12">
+        <div className="lg:col-span-8 min-w-0 flex flex-col">
+          <HudPanel
+            code="GL-01"
+            title={statusTab === 'blueprints' ? 'Mission Blueprints' : 'Goal Tracks'}
+            hero
+            watermark="GL"
+            actions={
+              <SegmentedTabs<'active' | 'completed' | 'all' | 'blueprints'>
+                ariaLabel="Goal status filter"
+                active={statusTab}
+                onChange={setStatusTab}
+                items={[
+                  { id: 'active', label: `Active (${activeGoalsCount})` },
+                  { id: 'completed', label: `Done (${completedGoalsCount})` },
+                  { id: 'all', label: `All (${data.goals.length})` },
+                  { id: 'blueprints', label: 'Blueprints' },
+                ]}
+              />
+            }
+          >
+            {statusTab !== 'blueprints' && (
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <SegmentedTabs<'all' | GoalHorizon>
+                  ariaLabel="Goal horizon filter"
+                  active={horizonFilter}
+                  onChange={setHorizonFilter}
+                  items={[
+                    { id: 'all', label: 'All Horizons' },
+                    { id: 'short', label: 'Short' },
+                    { id: 'medium', label: 'Medium' },
+                    { id: 'long', label: 'Long' },
+                  ]}
                 />
-              </ChamferPanel>
-            ) : (
-              <ChamferPanel chamfer="md" variant="hero" accentTop accentColor="var(--signal-indigo)" className="p-3.5 flex flex-col gap-2.5 min-w-0">
-                <div className="hud-panel-header !mb-0 !pb-1.5 shrink-0">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="hud-panel-code" data-signal="accent">BP-00</span>
-                    <h2 className="font-display text-[13px] font-bold uppercase tracking-[0.06em] text-[var(--ink-primary)] leading-tight truncate">
-                      Starter Goals
-                    </h2>
-                  </div>
-                  <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)] shrink-0">
-                    4 MISSION BLUEPRINTS
-                  </span>
-                </div>
-                <div className="mecha-recess-bay p-2.5">
+              </div>
+            )}
+
+            {statusTab === 'blueprints' || (visibleGoals.length === 0 && statusTab !== 'completed') ? (
+              <div className="space-y-2.5">
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                  4 MISSION BLUEPRINTS // SELECT TO ARM TRACK
+                </p>
+                <div>
                   <div className="grid min-w-0 sm:grid-cols-2 gap-2">
                     {GOAL_STARTERS.map((starter) => (
                       <div
@@ -467,10 +465,18 @@ export const GoalsPage: React.FC = () => {
                     ))}
                   </div>
                 </div>
-              </ChamferPanel>
-            )
-          ) : (
-            <div className="flex flex-col gap-3">
+              </div>
+            ) : visibleGoals.length === 0 ? (
+              <div className="flex-1 flex items-center justify-center py-6">
+                <EmptyState
+                  compact
+                  icon={<Target className="w-4 h-4" />}
+                  title="No completed goals yet"
+                  action={<Button size="sm" variant="secondary" onClick={() => setStatusTab('active')}>View Active</Button>}
+                />
+              </div>
+            ) : (
+              <div className="flex flex-col gap-3">
               <div
                 className={`grid ${
                   visibleGoals.length === 1 ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'
@@ -572,58 +578,21 @@ export const GoalsPage: React.FC = () => {
                 })}
               </div>
 
-              {statusTab !== 'completed' && visibleGoals.length <= 2 && (() => {
-                const existingTitles = new Set(data.goals.map((g) => g.title.toLowerCase()));
-                const suggestions = GOAL_STARTERS.filter((s) => !existingTitles.has(s.title.toLowerCase())).slice(0, 2);
-                if (suggestions.length === 0) return null;
-                return (
-                  <ChamferPanel chamfer="md" variant="quiet" className="p-3 space-y-2 mt-auto">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                        Quick-Add Goal Blueprint
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setModalOpen(true)}
-                        className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer"
-                      >
-                        + Custom Goal
-                      </button>
-                    </div>
-                    <div className={`grid grid-cols-1 ${suggestions.length > 1 ? 'sm:grid-cols-2' : ''} gap-2`}>
-                      {suggestions.map((starter) => (
-                        <div
-                          key={starter.title}
-                          className="px-2.5 py-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] flex items-center justify-between gap-2"
-                        >
-                          <div className="min-w-0">
-                            <p className="font-display text-xs font-semibold text-[var(--ink-primary)] truncate">
-                              {starter.title}
-                            </p>
-                            <p className="font-mono text-[9.5px] text-[var(--ink-muted)] truncate">
-                              {starter.horizon}-term · {starter.offsetDays}d · {starter.category}
-                            </p>
-                          </div>
-                          <Button size="sm" variant="secondary" className="shrink-0" onClick={() => openStarterGoal(starter)}>
-                            Use
-                          </Button>
-                        </div>
-                      ))}
-                    </div>
-                  </ChamferPanel>
-                );
-              })()}
-            </div>
-          )}
+              </div>
+            )}
+          </HudPanel>
         </div>
 
         {/* Right 4-Col Panel: Milestone Portfolio & Horizon Mix */}
-        <ChamferPanel as="aside" chamfer="md" variant="quiet" className="lg:col-span-4 p-3.5 flex flex-col justify-between gap-2.5 min-w-0">
-          <div className="flex flex-col flex-1 min-h-0 gap-2">
-            <SectionHeader
-              title="Milestone Portfolio"
-              subtitle={activeGoals.length > 0 ? `${activeGoals.length} active` : 'Horizon schematic'}
-            />
+        <aside className="lg:col-span-4 min-w-0 flex flex-col">
+          <HudPanel
+            code="GL-02"
+            title="Milestone Portfolio"
+            subtitle={activeGoals.length > 0 ? `${activeGoals.length} active` : 'Horizon schematic'}
+            compact
+          >
+            <div className="flex flex-col flex-1 justify-between min-h-0 gap-2.5">
+              <div className="flex flex-col flex-1 min-h-0 gap-2">
             {activeGoalProgress.length === 0 ? (
               <div className="mecha-empty-bay flex-1 flex flex-col items-center justify-center gap-2 p-3 text-center">
                 <svg viewBox="0 0 220 74" className="w-full max-w-[220px] h-[74px]" aria-hidden="true">
@@ -700,7 +669,9 @@ export const GoalsPage: React.FC = () => {
               );
             })}
           </div>
-        </ChamferPanel>
+                    </div>
+          </HudPanel>
+        </aside>
       </div>
 
       <Dialog open={modalOpen} onClose={() => setModalOpen(false)} title="Create Personal Goal" maxWidthClass="max-w-lg">
