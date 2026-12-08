@@ -65,20 +65,20 @@ const HudPanelComponent: React.FC<HudPanelProps> = ({
         size={10}
         allFour
         snapOnHover
-        inset={5}
-        color={hero ? 'var(--accent-hover)' : 'rgba(205, 220, 240, 0.58)'}
+        inset={6}
+        color={hero ? 'var(--accent-hover)' : 'rgba(220, 236, 255, 0.65)'}
       />
 
-      {/* Crisp metallic + anchor registration crosshairs & corner rivets */}
+      {/* Crisp metallic + anchor registration crosshairs */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-[6px] left-[6px] font-mono text-[9px] leading-none text-[var(--ink-secondary)] opacity-55 z-10 select-none"
+        className="pointer-events-none absolute top-[6px] left-[8px] font-mono text-[9px] leading-none text-[var(--ink-secondary)] opacity-65 z-10 select-none"
       >
         +
       </span>
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-[5px] right-[6px] font-mono text-[9px] leading-none text-[var(--ink-secondary)] opacity-55 z-10 select-none"
+        className="pointer-events-none absolute bottom-[6px] right-[8px] font-mono text-[9px] leading-none text-[var(--ink-secondary)] opacity-65 z-10 select-none"
       >
         +
       </span>
@@ -86,14 +86,14 @@ const HudPanelComponent: React.FC<HudPanelProps> = ({
       {/* Top horizontal specular rail (cold titanium on standard, hue-shifted laser on hero) */}
       <span aria-hidden="true" className="hud-panel-highlight" />
 
-      {/* Industrial diagonal vent louvers tucked into top-right bevel */}
+      {/* Clearly visible diagonal armor intake vent louvers tucked beside the 28px top-right bevel */}
       <span
         aria-hidden="true"
-        className="mecha-vent-hatch pointer-events-none absolute top-[2px] right-[21px] h-[11px] w-28 z-10"
+        className="mecha-vent-hatch pointer-events-none absolute top-[3px] right-[32px] h-[11px] w-28 z-10"
       />
 
-      {/* Protruding armored bezel header flange */}
-      <div className="hud-panel-header pt-0.5">
+      {/* Machined metallic bulkhead panel header */}
+      <div className="hud-panel-header">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="hud-panel-code" data-signal={codeSignal}>
             {code}
@@ -121,7 +121,7 @@ const HudPanelComponent: React.FC<HudPanelProps> = ({
           </div>
         </div>
         {(telemetry || actions) && (
-          <div className="flex shrink-0 items-center gap-2.5 pr-1">
+          <div className="flex shrink-0 items-center gap-2.5 pr-3">
             {telemetry}
             {actions}
           </div>

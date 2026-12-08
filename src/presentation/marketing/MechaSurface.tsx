@@ -161,7 +161,7 @@ export const MechaCard: React.FC<MechaCardProps> = ({
       {(vents || variant === 'hero') && (
         <span
           aria-hidden="true"
-          className="mecha-vent-hatch pointer-events-none absolute top-[2px] right-[20px] h-[10px] w-24 z-10"
+          className={`mecha-vent-hatch pointer-events-none absolute top-[3px] ${chamfer === 'lg' ? 'right-[32px]' : 'right-[22px]'} h-[10px] w-24 z-10`}
         />
       )}
       {variant === 'hero' && (

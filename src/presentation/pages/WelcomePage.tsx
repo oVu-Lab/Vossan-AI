@@ -166,6 +166,28 @@ export const WelcomePage: React.FC = () => {
         </div>
 
         <div className="lg:col-span-5 relative min-h-[360px] flex items-center justify-center">
+          {/* Localized Hue-Shifted Optical Energy Beam / Atmospheric Prism behind CommandCore */}
+          <div
+            aria-hidden="true"
+            data-testid="welcome-hero-optical-prism"
+            className="pointer-events-none absolute -inset-8 sm:-inset-12 -z-10 opacity-35 dark:opacity-100 overflow-hidden"
+          >
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'radial-gradient(ellipse 68% 62% at 52% 48%, rgba(44, 232, 255, 0.28) 0%, rgba(37, 117, 255, 0.22) 34%, rgba(24, 88, 232, 0.14) 58%, transparent 78%), radial-gradient(circle 120px at 78% 22%, rgba(255, 77, 31, 0.22) 0%, transparent 70%)',
+              }}
+            />
+            <div
+              className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[140%] h-[3px] -rotate-[24deg]"
+              style={{
+                background:
+                  'linear-gradient(90deg, transparent 0%, rgba(24, 88, 232, 0.55) 22%, rgba(37, 117, 255, 0.85) 45%, rgba(44, 232, 255, 0.95) 64%, rgba(255, 77, 31, 0.65) 78%, transparent 100%)',
+                boxShadow: '0 0 28px rgba(44, 232, 255, 0.55)',
+              }}
+            />
+          </div>
           {booting ? <BootTerminal onSkip={skipBoot} /> : <CommandCore poweredOn />}
         </div>
       </section>

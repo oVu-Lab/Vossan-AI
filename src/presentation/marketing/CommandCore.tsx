@@ -137,7 +137,7 @@ const SatelliteButton: React.FC<{
           onClick={() => onLock(sat.id)}
           onMouseEnter={() => onLock(sat.id)}
           onFocus={() => onLock(sat.id)}
-          className={`group mecha-frame mecha-cut-sm relative pl-3.5 pr-3 py-2 min-w-[108px] text-left cursor-pointer transition-transform duration-150 ${
+          className={`group mecha-frame mecha-cut-sm relative pl-4 pr-3.5 py-2.5 min-w-[118px] text-left cursor-pointer transition-transform duration-150 ${
             locked ? 'scale-[1.06]' : 'hover:scale-[1.03]'
           }`}
           style={{
@@ -235,7 +235,7 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
         <MechaArmorClamps chamfer="lg" hero />
         <span
           aria-hidden="true"
-          className="mecha-vent-hatch pointer-events-none absolute top-[3px] right-[24px] h-[9px] w-20 z-10"
+          className="mecha-vent-hatch pointer-events-none absolute top-[3px] right-[32px] h-[10px] w-24 z-10"
         />
         <span
           aria-hidden="true"
@@ -271,8 +271,8 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
                   <stop offset="100%" stopColor="#1858E8" stopOpacity="0" />
                 </radialGradient>
                 <linearGradient id="vossanRadarWedge" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#2CE8FF" stopOpacity="0.46" />
-                  <stop offset="48%" stopColor="#2575FF" stopOpacity="0.2" />
+                  <stop offset="0%" stopColor="#2CE8FF" stopOpacity="0.64" />
+                  <stop offset="48%" stopColor="#2575FF" stopOpacity="0.34" />
                   <stop offset="100%" stopColor="#1858E8" stopOpacity="0" />
                 </linearGradient>
               </defs>
@@ -288,9 +288,9 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
                     y1={t.y1}
                     x2={t.x2}
                     y2={t.y2}
-                    stroke={t.isCardinal ? '#2CE8FF' : t.isMajor ? 'var(--border-strong)' : 'var(--border-subtle)'}
-                    strokeWidth={t.isCardinal ? '2' : t.isMajor ? '1.2' : '0.8'}
-                    strokeOpacity={t.isCardinal ? '0.95' : t.isMajor ? '0.78' : '0.5'}
+                    stroke={t.isCardinal ? '#2CE8FF' : t.isMajor ? 'var(--mecha-tick-cardinal)' : 'var(--mecha-tick-major)'}
+                    strokeWidth={t.isCardinal ? '2.4' : t.isMajor ? '1.45' : '0.95'}
+                    strokeOpacity={t.isCardinal ? '0.98' : t.isMajor ? '0.92' : '0.68'}
                   />
                 ))}
                 <text x="160" y="13" textAnchor="middle" fill="#2CE8FF" fontSize="7.5" fontFamily="var(--font-mono)" fontWeight="700">N</text>
