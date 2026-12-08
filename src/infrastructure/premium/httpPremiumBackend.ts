@@ -11,12 +11,14 @@ import type {
   AuthenticatedAccount,
   AuthenticatedSessionInfo,
   CloudAccountExportPayload,
+  CommunityBlock,
   CommunityCommentRecord,
   CommunityFeedResponse,
   CommunityPostCategory,
   CommunityPostDetailResponse,
   CommunityPostRecord,
   CommunityReportReason,
+  CommunityStanding,
   DevicePlatform,
   DeviceRevokeResponse,
   LeaderboardPageResponse,
@@ -174,6 +176,9 @@ export class HttpPremiumBackendAdapter implements PremiumBackendPort {
     deviceLabel: string;
     platform: DevicePlatform;
     termsAcceptance: TermsAcceptanceProof;
+    birthYear?: number;
+    birthMonth?: number;
+    guardianConsentAttested?: boolean;
   }) {
     const payload = {
       email: params.email,
@@ -186,6 +191,9 @@ export class HttpPremiumBackendAdapter implements PremiumBackendPort {
       // Always transmitted: registration requires Terms acceptance and the server rejects
       // any request that omits it.
       termsAcceptance: params.termsAcceptance,
+      birthYear: params.birthYear,
+      birthMonth: params.birthMonth,
+      guardianConsentAttested: params.guardianConsentAttested,
     };
     return this.requestJson<{
       user: AuthenticatedAccount;
@@ -223,6 +231,8 @@ export class HttpPremiumBackendAdapter implements PremiumBackendPort {
     displayName?: string;
     publicBio?: string;
     equippedBadgeId?: string | null;
+    healthDataSyncConsented?: boolean;
+    leaderboardOptedIn?: boolean;
   }): Promise<AuthenticatedAccount> {
     const res = await this.requestJson<{ user: AuthenticatedAccount }>('/api/auth/profile', {
       method: 'PATCH',
@@ -640,13 +650,91 @@ export class HttpPremiumBackendAdapter implements PremiumBackendPort {
     reason: CommunityReportReason;
     details?: string;
   }) {
-    return this.requestJson<{ reportId: string; targetAutoHidden: boolean; alreadyReported: boolean }>(
-      '/api/community/reports',
+    return this.requestJson<{
+      reportId: string;
+      targetAutoHidden: boolean;
+      alreadyReported: boolean;
+      brigadingDetected: boolean;
+    }>('/api/community/reports', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    });
+  }
+
+  async acceptCommunityGuidelines(aiModerationConsented?: boolean): Promise<{
+    guidelinesAcceptedAtIso: string;
+    aiModerationConsentedAtIso: string | null;
+  }> {
+    return this.requestJson<{
+      guidelinesAcceptedAtIso: string;
+      aiModerationConsentedAtIso: string | null;
+    }>('/api/community/guidelines/accept', {
+      method: 'POST',
+      body: JSON.stringify(
+        aiModerationConsented === undefined ? {} : { aiModerationConsented },
+      ),
+    });
+  }
+
+  async getCommunityStanding(): Promise<CommunityStanding> {
+    const res = await this.requestJson<{ standing: CommunityStanding }>('/api/community/standing', {
+      method: 'GET',
+    });
+    return res.standing;
+  }
+
+  async setCommunityModerationConsent(
+    consented: boolean,
+  ): Promise<{ aiModerationConsentedAtIso: string | null }> {
+    return this.requestJson<{ aiModerationConsentedAtIso: string | null }>(
+      '/api/community/moderation-consent',
       {
         method: 'POST',
-        body: JSON.stringify(params),
+        body: JSON.stringify({ consented }),
       },
     );
+  }
+
+  async listCommunityBlocks(): Promise<CommunityBlock[]> {
+    const res = await this.requestJson<{ blocks: CommunityBlock[] }>('/api/community/blocks', {
+      method: 'GET',
+    });
+    return res.blocks;
+  }
+
+  async blockCommunityUser(blockedUserId: string): Promise<{ blockId: string }> {
+    return this.requestJson<{ blockId: string }>('/api/community/blocks', {
+      method: 'POST',
+      body: JSON.stringify({ blockedUserId }),
+    });
+  }
+
+  async unblockCommunityUser(blockedUserId: string): Promise<{ removed: boolean }> {
+    return this.requestJson<{ removed: boolean }>(
+      `/api/community/blocks/${encodeURIComponent(blockedUserId)}`,
+      { method: 'DELETE' },
+    );
+  }
+
+  async submitCommunityAppeal(
+    strikeId: string,
+    reason?: string,
+  ): Promise<{ appealId: string; strikeId: string }> {
+    return this.requestJson<{ appealId: string; strikeId: string }>('/api/community/appeals', {
+      method: 'POST',
+      body: JSON.stringify(reason === undefined ? { strikeId } : { strikeId, reason }),
+    });
+  }
+
+  async reportLeaderboardNickname(params: {
+    targetUserId: string;
+    reason: CommunityReportReason;
+    details?: string;
+  }): Promise<{ reportId: string }> {
+    return this.requestJson<{ reportId: string }>('/api/leaderboard/report-nickname', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    });
   }
 
   async getPublicCommunityProfile(handle: string): Promise<PublicCommunityProfile> {

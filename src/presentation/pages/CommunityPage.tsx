@@ -10,16 +10,20 @@ import {
   Send,
   Trash2,
   User,
+  UserX,
 } from 'lucide-react';
 import type {
+  CommunityBlock,
   CommunityCommentRecord,
   CommunityFeedResponse,
   CommunityPostCategory,
   CommunityPostDetailResponse,
   CommunityPostRecord,
   CommunityReportReason,
+  CommunityStanding,
   PublicCommunityProfile,
 } from '../../domain/premiumContracts';
+import { COMMUNITY_REPORT_REASONS } from '../../domain/premiumContracts';
 import { AdBlockPremiumGate, AdSenseSlot } from '../components/AdSenseSlot';
 import { useApp } from '../context/AppContext';
 import { usePremium } from '../context/PremiumContext';
@@ -41,14 +45,6 @@ const CATEGORY_OPTIONS: Array<{ value: CommunityPostCategory; label: string }> =
   { value: 'reflection_prompt', label: 'Reflection Prompt' },
   { value: 'accountability', label: 'Accountability' },
   { value: 'question', label: 'Question' },
-];
-
-const REPORT_REASONS: Array<{ value: CommunityReportReason; label: string }> = [
-  { value: 'spam', label: 'Spam or self-promotion' },
-  { value: 'harassment', label: 'Harassment or abusive language' },
-  { value: 'inappropriate', label: 'Inappropriate content' },
-  { value: 'misinformation', label: 'Harmful misinformation' },
-  { value: 'other', label: 'Other' },
 ];
 
 export const CommunityPage: React.FC = () => {
@@ -93,6 +89,50 @@ export const CommunityPage: React.FC = () => {
 
   // Public Profile modal
   const [viewedProfile, setViewedProfile] = useState<PublicCommunityProfile | null>(null);
+
+  // Community standing (guidelines / AI moderation / bans / pauses) and blocks (PR 3)
+  const [standing, setStanding] = useState<CommunityStanding | null>(null);
+  const [guidelinesChecked, setGuidelinesChecked] = useState(false);
+  const [aiModerationChecked, setAiModerationChecked] = useState(false);
+  const [blocks, setBlocks] = useState<CommunityBlock[]>([]);
+  const [blockingUserId, setBlockingUserId] = useState<string | null>(null);
+  const [unblockingUserId, setUnblockingUserId] = useState<string | null>(null);
+
+  const loadStanding = useCallback(async () => {
+    if (!account) return;
+    try {
+      const res = await services.premiumService.getCommunityStanding();
+      setStanding(res);
+      setGuidelinesChecked(Boolean(res.guidelinesAcceptedAtIso));
+      setAiModerationChecked(Boolean(res.aiModerationConsentedAtIso));
+    } catch {
+      // Standing is best-effort: the feed still works without it.
+    }
+  }, [account, services.premiumService]);
+
+  const loadBlocks = useCallback(async () => {
+    if (!account) return;
+    try {
+      const res = await services.premiumService.listCommunityBlocks();
+      setBlocks(res);
+    } catch {
+      // Blocks list is best-effort.
+    }
+  }, [account, services.premiumService]);
+
+  useEffect(() => {
+    void loadStanding();
+    void loadBlocks();
+  }, [loadStanding, loadBlocks]);
+
+  const aiModerationChoiceMade = Boolean(
+    standing?.aiModerationConsentedAtIso || standing?.aiModerationDeclinedAtIso,
+  );
+  const pausedUntilMs = standing?.pausedUntilIso
+    ? new Date(standing.pausedUntilIso).getTime()
+    : null;
+  const isPaused = pausedUntilMs !== null && pausedUntilMs > Date.now();
+  const isBanned = Boolean(standing?.banned);
 
   const loadFeed = useCallback(async () => {
     if (!experience.showPremiumFeatures || !account) return;
@@ -140,6 +180,22 @@ export const CommunityPage: React.FC = () => {
     e.preventDefault();
     setSubmittingPost(true);
     try {
+      const guidelinesAlreadyAccepted = Boolean(standing?.guidelinesAcceptedAtIso);
+      if (!guidelinesAlreadyAccepted) {
+        if (!guidelinesChecked) {
+          pushToast({
+            title: 'Please agree to the Community Guidelines',
+            description: 'Read and agree to the Community Guidelines before publishing.',
+            tone: 'error',
+          });
+          return;
+        }
+        const hasAiChoice = aiModerationChoiceMade;
+        await services.premiumService.acceptCommunityGuidelines(
+          hasAiChoice ? undefined : aiModerationChecked,
+        );
+        await loadStanding();
+      }
       await services.premiumService.createCommunityPost({
         category: newCategory,
         title: newTitle.trim(),
@@ -159,6 +215,45 @@ export const CommunityPage: React.FC = () => {
       });
     } finally {
       setSubmittingPost(false);
+    }
+  };
+
+  const handleBlockAuthor = async (authorUserId: string, authorDisplayName: string) => {
+    if (blockingUserId) return;
+    setBlockingUserId(authorUserId);
+    try {
+      await services.premiumService.blockCommunityUser(authorUserId);
+      setViewedProfile(null);
+      await loadBlocks();
+      await loadFeed();
+      pushToast({ title: `Blocked ${authorDisplayName}`, tone: 'info' });
+    } catch (err) {
+      pushToast({
+        title: 'Could not block user',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    } finally {
+      setBlockingUserId(null);
+    }
+  };
+
+  const handleUnblockUser = async (blockedUserId: string) => {
+    if (unblockingUserId) return;
+    setUnblockingUserId(blockedUserId);
+    try {
+      await services.premiumService.unblockCommunityUser(blockedUserId);
+      await loadBlocks();
+      await loadFeed();
+      pushToast({ title: 'User unblocked', tone: 'info' });
+    } catch (err) {
+      pushToast({
+        title: 'Could not unblock user',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    } finally {
+      setUnblockingUserId(null);
     }
   };
 
@@ -411,6 +506,21 @@ export const CommunityPage: React.FC = () => {
           </div>
         ) : (
           <div className="flex flex-col gap-3 lg:min-h-0 lg:flex-1">
+            {/* Standing banner (PR 3): banned / paused state */}
+            {(isBanned || isPaused) && (
+              <ChamferPanel
+                chamfer="md"
+                className="p-3.5 border-l-2 border-l-[var(--state-danger)]"
+                data-testid="community-standing-banner"
+              >
+                <p className="text-xs text-[var(--ink-primary)]">
+                  {isBanned
+                    ? `Your community access is suspended${standing?.bannedReason ? `: ${standing.bannedReason}` : '.'}`
+                    : `Your community access is paused until ${standing?.pausedUntilIso ? new Date(standing.pausedUntilIso).toLocaleString() : 'further notice'}.`}
+                </p>
+              </ChamferPanel>
+            )}
+
             {/* Feed */}
             {loading && !feed ? (
               <SkeletonBlock className="h-48" />
@@ -497,14 +607,26 @@ export const CommunityPage: React.FC = () => {
                                 </Button>
                               </>
                             ) : (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => setReportTarget({ type: 'post', id: post.id })}
-                                aria-label="Report post"
-                              >
-                                <Flag className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
-                              </Button>
+                              <>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => setReportTarget({ type: 'post', id: post.id })}
+                                  aria-label="Report post"
+                                >
+                                  <Flag className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  data-testid={`block-author-${post.author.userId}`}
+                                  disabled={blockingUserId === post.author.userId}
+                                  onClick={() => void handleBlockAuthor(post.author.userId, post.author.displayName)}
+                                  aria-label={`Block ${post.author.displayName}`}
+                                >
+                                  <UserX className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+                                </Button>
+                              </>
                             )}
                           </div>
                         </div>
@@ -548,6 +670,46 @@ export const CommunityPage: React.FC = () => {
                 </div>
               </div>
             )}
+
+            {/* Blocked Users (PR 3) */}
+            <ChamferPanel chamfer="md" className="p-3.5 space-y-2" data-testid="community-blocked-users">
+              <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
+                Blocked Users
+              </h2>
+              {blocks.length === 0 ? (
+                <p className="text-xs text-[var(--ink-muted)]">
+                  No blocked users. Blocked authors are hidden from your feed.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {blocks.map((b) => (
+                    <div
+                      key={b.blockedUserId}
+                      className="p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="space-y-0.5">
+                        <p className="font-medium text-[var(--ink-primary)]">
+                          {b.blockedDisplayName}{' '}
+                          <span className="font-mono text-[var(--ink-muted)]">@{b.blockedHandle}</span>
+                        </p>
+                        <p className="text-[var(--ink-muted)] text-[11px]">
+                          Blocked {new Date(b.createdAtIso).toLocaleDateString()}
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        data-testid={`unblock-user-${b.blockedUserId}`}
+                        disabled={unblockingUserId === b.blockedUserId}
+                        onClick={() => void handleUnblockUser(b.blockedUserId)}
+                      >
+                        {unblockingUserId === b.blockedUserId ? 'Unblocking...' : 'Unblock'}
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </ChamferPanel>
           </div>
         )}
       </AdBlockPremiumGate>
@@ -580,6 +742,37 @@ export const CommunityPage: React.FC = () => {
             onChange={(e) => setNewBody(e.target.value)}
             placeholder="Write something constructive for fellow Vossan AI members..."
           />
+          <label className="flex items-start gap-2 text-xs text-[var(--ink-secondary)] cursor-pointer">
+            <input
+              type="checkbox"
+              data-testid="community-guidelines-checkbox"
+              checked={guidelinesChecked}
+              onChange={(e) => setGuidelinesChecked(e.target.checked)}
+              className="mt-0.5 w-4 h-4 shrink-0 accent-[var(--accent-primary)] cursor-pointer"
+            />
+            <span>
+              I have read and agree to the{' '}
+              <Link to="/legal/community-guidelines" className="underline text-[var(--accent-primary)]">
+                Community Guidelines
+              </Link>
+              .
+            </span>
+          </label>
+          {!aiModerationChoiceMade && (
+            <label className="flex items-start gap-2 text-xs text-[var(--ink-secondary)] cursor-pointer">
+              <input
+                type="checkbox"
+                data-testid="community-ai-moderation-checkbox"
+                checked={aiModerationChecked}
+                onChange={(e) => setAiModerationChecked(e.target.checked)}
+                className="mt-0.5 w-4 h-4 shrink-0 accent-[var(--accent-primary)] cursor-pointer"
+              />
+              <span>
+                Allow optional AI safety screening of my posts and comments (raw text only,
+                OpenAI-compatible moderation API).
+              </span>
+            </label>
+          )}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setComposerOpen(false)}>
               Cancel
@@ -751,8 +944,17 @@ export const CommunityPage: React.FC = () => {
             label="Reason"
             value={reportReason}
             onChange={(e) => setReportReason(e.target.value as CommunityReportReason)}
-            options={REPORT_REASONS}
+            options={[...COMMUNITY_REPORT_REASONS]}
           />
+          {reportReason === 'eating_disorder_self_harm' && (
+            <div
+              data-testid="community-crisis-resources"
+              className="p-3 chamfer-xs border border-[var(--state-warning)]/60 bg-[var(--surface-canvas)] text-xs text-[var(--ink-secondary)] leading-relaxed"
+            >
+              If you are struggling, call or text 988 (Suicide &amp; Crisis Lifeline) or text HOME
+              to 741741. If you are in immediate danger, call 911.
+            </div>
+          )}
           <TextArea
             label="Additional Details (optional)"
             rows={3}
@@ -791,6 +993,20 @@ export const CommunityPage: React.FC = () => {
             <p className="text-xs text-[var(--ink-muted)] font-mono">
               Joined {new Date(viewedProfile.joinedAtIso).toLocaleDateString()} · {viewedProfile.postCount ?? 0} posts
             </p>
+            {viewedProfile.userId !== account?.userId && (
+              <div className="pt-2 border-t border-[var(--border-subtle)]">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  data-testid={`block-author-${viewedProfile.userId}`}
+                  disabled={blockingUserId === viewedProfile.userId}
+                  onClick={() => void handleBlockAuthor(viewedProfile.userId, viewedProfile.displayName)}
+                >
+                  <UserX className="w-3.5 h-3.5" />
+                  Block Author
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </Dialog>

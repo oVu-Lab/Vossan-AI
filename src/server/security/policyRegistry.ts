@@ -441,6 +441,9 @@ export function classifyEndpointCategory(
   if (pathname === '/api/leaderboard') {
     return 'leaderboard_read';
   }
+  if (pathname.startsWith('/api/admin/')) {
+    return 'sensitive_state_change';
+  }
   if (pathname === '/api/community/reports') {
     return 'community_report';
   }

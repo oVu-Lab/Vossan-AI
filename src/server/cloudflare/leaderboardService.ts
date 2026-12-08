@@ -93,7 +93,7 @@ export async function queryLeaderboard(params: {
         MIN(CASE WHEN x.status = 'committed' THEN COALESCE(x.committed_at_iso, x.created_at_iso) ELSE NULL END) AS first_committed_at_iso
       FROM users u
       LEFT JOIN xp_ledger_entries x ON x.user_id = u.user_id
-      WHERE u.status = 'active'
+      WHERE u.status = 'active' AND COALESCE(u.leaderboard_opted_in, 1) = 1
       GROUP BY u.user_id
       HAVING verified_xp > 0 OR period_xp > 0
       ORDER BY

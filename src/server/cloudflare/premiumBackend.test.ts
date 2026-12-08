@@ -134,6 +134,8 @@ describe('Meridian Premium Backend — D1 Migrations, Auth, Sync, DO, Leaderboar
         deviceLabel: 'MacBook Pro',
         platform: 'web',
         termsAcceptance: PREMIUM_TEST_TERMS_ACCEPTANCE,
+        birthYear: 1995,
+        birthMonth: 6,
         },
     });
     assert.equal(reg.res.status, 201);
@@ -236,6 +238,8 @@ describe('Meridian Premium Backend — D1 Migrations, Auth, Sync, DO, Leaderboar
         deviceId: 'dev-laptop',
         platform: 'web',
         termsAcceptance: PREMIUM_TEST_TERMS_ACCEPTANCE,
+        birthYear: 1995,
+        birthMonth: 6,
         },
     });
     const cookie = reg.cookie;
@@ -493,10 +497,10 @@ describe('Meridian Premium Backend — D1 Migrations, Auth, Sync, DO, Leaderboar
     const { db, env, handler } = createTestWorkerEnv({ now: () => nowMs });
 
     const u1 = await apiReq(handler, env, 'POST', '/api/auth/register', {
-      body: { email: 'u1@example.com', password: 'Password123!', displayName: 'Nova', handle: 'nova', deviceId: 'dev-u1', termsAcceptance: PREMIUM_TEST_TERMS_ACCEPTANCE },
+      body: { email: 'u1@example.com', password: 'Password123!', displayName: 'Nova', handle: 'nova', deviceId: 'dev-u1', termsAcceptance: PREMIUM_TEST_TERMS_ACCEPTANCE, birthYear: 1995, birthMonth: 6 },
     });
     const u2 = await apiReq(handler, env, 'POST', '/api/auth/register', {
-      body: { email: 'u2@example.com', password: 'Password123!', displayName: 'Orion', handle: 'orion', deviceId: 'dev-u2', termsAcceptance: PREMIUM_TEST_TERMS_ACCEPTANCE },
+      body: { email: 'u2@example.com', password: 'Password123!', displayName: 'Orion', handle: 'orion', deviceId: 'dev-u2', termsAcceptance: PREMIUM_TEST_TERMS_ACCEPTANCE, birthYear: 1995, birthMonth: 6 },
     });
 
     // Push valid committed XP ledger entries for u1 (120 XP) + attempt duplicate & tampered 99999 XP
@@ -618,17 +622,35 @@ describe('Meridian Premium Backend — D1 Migrations, Auth, Sync, DO, Leaderboar
     const { db, env, handler } = createTestWorkerEnv();
 
     const u1 = await apiReq(handler, env, 'POST', '/api/auth/register', {
-      body: { email: 'author@example.com', password: 'Password123!', displayName: 'Author', handle: 'author', deviceId: 'dev-a', termsAcceptance: PREMIUM_TEST_TERMS_ACCEPTANCE },
+      body: { email: 'author@example.com', password: 'Password123!', displayName: 'Author', handle: 'author', deviceId: 'dev-a', termsAcceptance: PREMIUM_TEST_TERMS_ACCEPTANCE, birthYear: 1995, birthMonth: 6 },
     });
     const u2 = await apiReq(handler, env, 'POST', '/api/auth/register', {
-      body: { email: 'peer1@example.com', password: 'Password123!', displayName: 'Peer1', handle: 'peer1', deviceId: 'dev-p1', termsAcceptance: PREMIUM_TEST_TERMS_ACCEPTANCE },
+      body: { email: 'peer1@example.com', password: 'Password123!', displayName: 'Peer1', handle: 'peer1', deviceId: 'dev-p1', termsAcceptance: PREMIUM_TEST_TERMS_ACCEPTANCE, birthYear: 1995, birthMonth: 6 },
     });
     const u3 = await apiReq(handler, env, 'POST', '/api/auth/register', {
-      body: { email: 'peer2@example.com', password: 'Password123!', displayName: 'Peer2', handle: 'peer2', deviceId: 'dev-p2', termsAcceptance: PREMIUM_TEST_TERMS_ACCEPTANCE },
+      body: { email: 'peer2@example.com', password: 'Password123!', displayName: 'Peer2', handle: 'peer2', deviceId: 'dev-p2', termsAcceptance: PREMIUM_TEST_TERMS_ACCEPTANCE, birthYear: 1995, birthMonth: 6 },
     });
     const u4 = await apiReq(handler, env, 'POST', '/api/auth/register', {
-      body: { email: 'peer3@example.com', password: 'Password123!', displayName: 'Peer3', handle: 'peer3', deviceId: 'dev-p3', termsAcceptance: PREMIUM_TEST_TERMS_ACCEPTANCE },
+      body: { email: 'peer3@example.com', password: 'Password123!', displayName: 'Peer3', handle: 'peer3', deviceId: 'dev-p3', termsAcceptance: PREMIUM_TEST_TERMS_ACCEPTANCE, birthYear: 1995, birthMonth: 6 },
     });
+
+    // PR 3: Community posting requires accepting the Community Guidelines first.
+    for (const u of [u1, u2, u3, u4]) {
+      const accepted = await apiReq(handler, env, 'POST', '/api/community/guidelines/accept', {
+        cookie: u.cookie,
+        body: {},
+      });
+      assert.equal(accepted.res.status, 200);
+    }
+
+    // Reporters must be established accounts (> 7 days old): three fresh
+    // accounts reporting the same target within 15 minutes is the
+    // server-side brigading signal, which correctly suppresses auto-hide.
+    const eightDaysMs = 8 * 24 * 60 * 60 * 1000;
+    for (const u of [u2, u3, u4]) {
+      const reporterId = (u.json.user as { userId: string }).userId;
+      await db.prepare('UPDATE users SET created_at_ms = ? WHERE user_id = ?').bind(Date.now() - eightDaysMs, reporterId).run();
+    }
 
     // Link-spam rejected by automated moderation
     const spamRes = await apiReq(handler, env, 'POST', '/api/community/posts', {

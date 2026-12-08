@@ -10,8 +10,14 @@ import type {
   SubscriptionLifecycleEvent,
   SubscriptionStatus,
 } from '../../domain/premiumContracts';
+import { validateDisplayNameSafety, validateHandleSafety } from '../../domain/premiumContracts';
 import { SYNC_PROTOCOL_LIMITS } from '../../domain/syncContracts';
 import { validateTermsAcceptanceProof } from '../../domain/legalConsent';
+import {
+  getEffectiveAgeBand,
+  resolveAgeBand,
+  type AgeBand,
+} from '../../domain/ageBand';
 import { constantTimeEqual, generateSessionId, sha256Hex } from '../security/cryptoUtils';
 import { markE2eeDeviceRevoked } from './e2eeService';
 import type { D1DatabaseLike, DurableObjectNamespaceLike, MeridianWorkerEnv } from './types';
@@ -405,6 +411,11 @@ interface UserRow {
   created_at_ms: number;
   updated_at_ms: number;
   deleted_at_ms: number | null;
+  age_band?: AgeBand | null;
+  turns_18_month?: string | null;
+  health_data_sync_consented_at_ms?: number | null;
+  leaderboard_opted_in?: number | null;
+  guardian_consent_attested_at_ms?: number | null;
 }
 
 interface DeviceRow {
@@ -425,7 +436,11 @@ export interface ValidatedAuthContext {
   readonly previewModeFreeForAll: boolean;
 }
 
-function rowToAuthenticatedAccount(row: UserRow): AuthenticatedAccount {
+function rowToAuthenticatedAccount(row: UserRow, nowMs?: number): AuthenticatedAccount {
+  const effective = getEffectiveAgeBand(
+    { ageBand: row.age_band ?? null, turns18Month: row.turns_18_month ?? null },
+    new Date(nowMs ?? Date.now()),
+  );
   return {
     userId: row.user_id,
     accountIdHash: row.account_id_hash,
@@ -443,6 +458,13 @@ function rowToAuthenticatedAccount(row: UserRow): AuthenticatedAccount {
     hasPremiumEntitlement: row.has_premium_entitlement === 1,
     subscriptionStatus: row.subscription_status,
     createdAtIso: new Date(row.created_at_ms).toISOString(),
+    ageBand: effective.ageBand,
+    healthDataSyncConsented:
+      row.health_data_sync_consented_at_ms !== null && row.health_data_sync_consented_at_ms !== undefined
+        ? true
+        : undefined,
+    leaderboardOptedIn:
+      row.leaderboard_opted_in === 1 ? true : row.leaderboard_opted_in === 0 ? false : undefined,
   };
 }
 
@@ -502,8 +524,26 @@ export async function validateAuthSession(
   if (row.session_expires_at_ms <= nowMs) return null;
   if (row.status !== 'active') return null;
 
+  // Persist age-band graduation in D1: when the stored band has graduated
+  // (13_15 -> 16_17 -> 18_plus, or a stale turns_18_month on an 18_plus row),
+  // write the effective band back and clear turns_18_month to NULL once the
+  // account reaches 18_plus. The effective values are bound so the 13_15 ->
+  // 16_17 step persists its advance (turns_18_month kept) while the 18_plus
+  // step clears it; after the write `graduated` is false, so this is a
+  // one-time update per graduation step.
+  const effective = getEffectiveAgeBand(
+    { ageBand: row.age_band ?? null, turns18Month: row.turns_18_month ?? null },
+    new Date(nowMs),
+  );
+  if (effective.graduated) {
+    await db
+      .prepare('UPDATE users SET age_band = ?, turns_18_month = ?, updated_at_ms = ? WHERE user_id = ?')
+      .bind(effective.ageBand, effective.turns18Month, nowMs, row.user_id)
+      .run();
+  }
+
   return {
-    user: rowToAuthenticatedAccount(row),
+    user: rowToAuthenticatedAccount(row, nowMs),
     sessionHash,
     sessionDeviceId: row.session_device_id ?? null,
     previewModeFreeForAll: isPreviewPremiumFreeForAll(env),
@@ -528,6 +568,9 @@ export async function registerAccount(params: {
   deviceLabel?: string;
   platform?: DevicePlatform;
   termsAcceptance?: TermsAcceptanceInput | unknown;
+  birthYear?: number;
+  birthMonth?: number;
+  guardianConsentAttested?: boolean;
   nowMs?: number;
 }): Promise<{ ok: true; user: AuthenticatedAccount; sessionToken: string; deviceId: string } | { ok: false; status: number; code: string; message: string }> {
   const nowMs = params.nowMs ?? Date.now();
@@ -555,7 +598,83 @@ export async function registerAccount(params: {
     }
     validatedTermsAcceptance = acceptanceResult.record;
   }
+
+  // Neutral birth month/year age-band resolution (PR 2). The full date of birth is
+  // never persisted: only `age_band` ('13_15' | '16_17' | '18_plus') and, for minors,
+  // `turns_18_month` are stored. Birth month/year are REQUIRED: missing or invalid
+  // fields are rejected with 400 INVALID_BIRTH_DATE before any `users` row is
+  // created, so a blocked signup leaves zero rows behind. There is no legacy
+  // NULL-age-band default.
+  if (params.birthYear === undefined || params.birthMonth === undefined) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'INVALID_BIRTH_DATE',
+      message: 'Enter a valid birth month and year.',
+    };
+  }
+  const resolution = resolveAgeBand(params.birthYear, params.birthMonth, new Date(nowMs));
+  if (resolution === 'under_13') {
+    return {
+      ok: false,
+      status: 403,
+      code: 'under_minimum_age',
+      message: 'Cloud accounts are available from age 13. You can keep using the free offline workspace on this device without an account.',
+    };
+  }
+  if (resolution === 'invalid') {
+    return {
+      ok: false,
+      status: 400,
+      code: 'INVALID_BIRTH_DATE',
+      message: 'Enter a valid birth month and year.',
+    };
+  }
+  const resolvedAgeBand = resolution.ageBand;
+  const resolvedTurns18Month = resolution.turns18Month;
+  if (
+    (resolvedAgeBand === '13_15' || resolvedAgeBand === '16_17') &&
+    params.guardianConsentAttested !== true
+  ) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'GUARDIAN_CONSENT_REQUIRED',
+      message: 'A parent or legal guardian must review and agree to the Vossan AI Terms of Service and Privacy Policy on your behalf before a 13–17 account can be created.',
+    };
+  }
+  const guardianConsentAttestedAtMs =
+    (resolvedAgeBand === '13_15' || resolvedAgeBand === '16_17') &&
+    params.guardianConsentAttested === true
+      ? nowMs
+      : null;
+  // Leaderboard defaults: hidden for 13_15, nickname-only visible otherwise.
+  const leaderboardOptedIn = resolvedAgeBand === '13_15' ? 0 : 1;
+
   const displayName = params.displayName.trim().slice(0, 60) || 'Explorer';
+
+  // Reserved-nickname + contact-info safety filter (admin / moderator /
+  // vossan / official, URLs, emails, phones, @handles).
+  const displayNameSafety = validateDisplayNameSafety(displayName);
+  if (!displayNameSafety.allowed) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'INVALID_DISPLAY_NAME',
+      message: displayNameSafety.reason ?? 'Display name is not allowed.',
+    };
+  }
+  if (params.handle !== undefined) {
+    const rawHandleSafety = validateHandleSafety(params.handle);
+    if (!rawHandleSafety.allowed) {
+      return {
+        ok: false,
+        status: 400,
+        code: 'INVALID_HANDLE',
+        message: rawHandleSafety.reason ?? 'Handle is not allowed.',
+      };
+    }
+  }
 
   const existingEmail = await params.db
     .prepare('SELECT user_id FROM users WHERE email = ? LIMIT 1')
@@ -575,6 +694,17 @@ export async function registerAccount(params: {
   const userId = `usr_${generateSessionId().slice(0, 24)}`;
   const accountIdHash = (await sha256Hex(`meridian-acct:${userId}`)).slice(0, 32);
   let handle = sanitizeHandle(params.handle || displayName, userId);
+  // Belt-and-braces: the sanitized handle itself must also pass the safety
+  // filter (e.g. a raw handle that only becomes reserved after sanitizing).
+  const handleSafety = validateHandleSafety(handle);
+  if (!handleSafety.allowed) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'INVALID_HANDLE',
+      message: handleSafety.reason ?? 'Handle is not allowed.',
+    };
+  }
 
   const existingHandle = await params.db
     .prepare('SELECT user_id FROM users WHERE handle = ? LIMIT 1')
@@ -600,10 +730,9 @@ export async function registerAccount(params: {
       .prepare(
         `INSERT INTO users (
           user_id, account_id_hash, email, password_hash, password_salt,
-          display_name, handle, public_bio, status, current_sync_epoch,
-          has_premium_entitlement, subscription_status,
-          created_at_ms, updated_at_ms
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, '', 'active', 1, 0, 'preview_free', ?, ?)`,
+          display_name, handle, age_band, turns_18_month, leaderboard_opted_in,
+          guardian_consent_attested_at_ms, created_at_ms, updated_at_ms
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         userId,
@@ -613,6 +742,10 @@ export async function registerAccount(params: {
         saltHex,
         displayName,
         handle,
+        resolvedAgeBand,
+        resolvedTurns18Month,
+        leaderboardOptedIn,
+        guardianConsentAttestedAtMs,
         nowMs,
         nowMs,
       ),
@@ -690,6 +823,9 @@ export async function registerAccount(params: {
       hasPremiumEntitlement: false,
       subscriptionStatus: 'preview_free',
       createdAtIso: new Date(nowMs).toISOString(),
+      ageBand: resolvedAgeBand,
+      healthDataSyncConsented: undefined,
+      leaderboardOptedIn: leaderboardOptedIn === 1,
     },
     sessionToken,
     deviceId,
@@ -765,7 +901,7 @@ export async function loginAccount(params: {
 
   return {
     ok: true,
-    user: rowToAuthenticatedAccount(row),
+    user: rowToAuthenticatedAccount(row, nowMs),
     sessionToken,
     deviceId: effectiveDeviceId,
   };
@@ -986,6 +1122,8 @@ export async function updatePublicProfileMetadata(params: {
   displayName?: string;
   publicBio?: string;
   equippedBadgeId?: string | null;
+  healthDataSyncConsented?: boolean;
+  leaderboardOptedIn?: boolean;
   nowMs?: number;
 }): Promise<AuthenticatedAccount | null> {
   const nowMs = params.nowMs ?? Date.now();
@@ -999,19 +1137,34 @@ export async function updatePublicProfileMetadata(params: {
     params.displayName !== undefined ? params.displayName.trim().slice(0, 60) || row.display_name : row.display_name;
   const nextBio = params.publicBio !== undefined ? params.publicBio.trim().slice(0, 240) : row.public_bio;
   const nextBadge = params.equippedBadgeId !== undefined ? params.equippedBadgeId : row.equipped_badge_id;
+  const nextHealthConsentedAtMs =
+    params.healthDataSyncConsented === true
+      ? nowMs
+      : params.healthDataSyncConsented === false
+        ? null
+        : (row.health_data_sync_consented_at_ms ?? null);
+  const nextLeaderboardOptedIn =
+    params.leaderboardOptedIn !== undefined ? (params.leaderboardOptedIn ? 1 : 0) : (row.leaderboard_opted_in ?? 1);
 
   await params.db
-    .prepare('UPDATE users SET display_name = ?, public_bio = ?, equipped_badge_id = ?, updated_at_ms = ? WHERE user_id = ?')
-    .bind(nextDisplayName, nextBio, nextBadge, nowMs, params.userId)
+    .prepare(
+      'UPDATE users SET display_name = ?, public_bio = ?, equipped_badge_id = ?, health_data_sync_consented_at_ms = ?, leaderboard_opted_in = ?, updated_at_ms = ? WHERE user_id = ?',
+    )
+    .bind(nextDisplayName, nextBio, nextBadge, nextHealthConsentedAtMs, nextLeaderboardOptedIn, nowMs, params.userId)
     .run();
 
-  return rowToAuthenticatedAccount({
-    ...row,
-    display_name: nextDisplayName,
-    public_bio: nextBio,
-    equipped_badge_id: nextBadge,
-    updated_at_ms: nowMs,
-  });
+  return rowToAuthenticatedAccount(
+    {
+      ...row,
+      display_name: nextDisplayName,
+      public_bio: nextBio,
+      equipped_badge_id: nextBadge,
+      health_data_sync_consented_at_ms: nextHealthConsentedAtMs,
+      leaderboard_opted_in: nextLeaderboardOptedIn,
+      updated_at_ms: nowMs,
+    },
+    nowMs,
+  );
 }
 
 export async function getServerEntitlementSnapshot(

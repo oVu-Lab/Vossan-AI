@@ -4,12 +4,14 @@ import type {
   AuthenticatedAccount,
   AuthenticatedSessionInfo,
   CloudAccountExportPayload,
+  CommunityBlock,
   CommunityCommentRecord,
   CommunityFeedResponse,
   CommunityPostCategory,
   CommunityPostDetailResponse,
   CommunityPostRecord,
   CommunityReportReason,
+  CommunityStanding,
   DevicePlatform,
   DeviceRevokeResponse,
   LeaderboardPageResponse,
@@ -315,7 +317,10 @@ export class PremiumService implements PremiumServicePort {
     displayName: string;
     handle?: string;
     platform?: DevicePlatform;
-  termsAcceptance: TermsAcceptanceProof;
+    termsAcceptance: TermsAcceptanceProof;
+    birthYear?: number;
+    birthMonth?: number;
+    guardianConsentAttested?: boolean;
   }): Promise<{ user: AuthenticatedAccount; deviceId: string; previewModeFreeForAll: boolean }> {
     const state = this.store.loadState();
     const res = await this.backend.register({
@@ -326,9 +331,12 @@ export class PremiumService implements PremiumServicePort {
       deviceId: state.deviceId,
       deviceLabel: state.deviceLabel,
       platform: params.platform ?? state.devicePlatform ?? 'web',
-    // Terms acceptance is mandatory for registration. It is always transmitted so the
-    // server-side mandatory check cannot be bypassed by omitting the field.
-    termsAcceptance: params.termsAcceptance,
+      // Terms acceptance is mandatory for registration. It is always transmitted so the
+      // server-side mandatory check cannot be bypassed by omitting the field.
+      termsAcceptance: params.termsAcceptance,
+      birthYear: params.birthYear,
+      birthMonth: params.birthMonth,
+      guardianConsentAttested: params.guardianConsentAttested,
     });
     this.store.saveState({
       deviceId: res.deviceId,
@@ -368,6 +376,8 @@ export class PremiumService implements PremiumServicePort {
     displayName?: string;
     publicBio?: string;
     equippedBadgeId?: string | null;
+    healthDataSyncConsented?: boolean;
+    leaderboardOptedIn?: boolean;
   }): Promise<AuthenticatedAccount> {
     return this.backend.updateAccountProfile(patch);
   }
@@ -585,8 +595,52 @@ export class PremiumService implements PremiumServicePort {
     targetId: string;
     reason: CommunityReportReason;
     details?: string;
-  }): Promise<{ reportId: string; targetAutoHidden: boolean; alreadyReported: boolean }> {
+  }): Promise<{ reportId: string; targetAutoHidden: boolean; alreadyReported: boolean; brigadingDetected: boolean }> {
     return this.backend.reportCommunityContent(params);
+  }
+
+  async acceptCommunityGuidelines(aiModerationConsented?: boolean): Promise<{
+    guidelinesAcceptedAtIso: string;
+    aiModerationConsentedAtIso: string | null;
+  }> {
+    return this.backend.acceptCommunityGuidelines(aiModerationConsented);
+  }
+
+  async getCommunityStanding(): Promise<CommunityStanding> {
+    return this.backend.getCommunityStanding();
+  }
+
+  async setCommunityModerationConsent(
+    consented: boolean,
+  ): Promise<{ aiModerationConsentedAtIso: string | null }> {
+    return this.backend.setCommunityModerationConsent(consented);
+  }
+
+  async listCommunityBlocks(): Promise<CommunityBlock[]> {
+    return this.backend.listCommunityBlocks();
+  }
+
+  async blockCommunityUser(blockedUserId: string): Promise<{ blockId: string }> {
+    return this.backend.blockCommunityUser(blockedUserId);
+  }
+
+  async unblockCommunityUser(blockedUserId: string): Promise<{ removed: boolean }> {
+    return this.backend.unblockCommunityUser(blockedUserId);
+  }
+
+  async submitCommunityAppeal(
+    strikeId: string,
+    reason?: string,
+  ): Promise<{ appealId: string; strikeId: string }> {
+    return this.backend.submitCommunityAppeal(strikeId, reason);
+  }
+
+  async reportLeaderboardNickname(params: {
+    targetUserId: string;
+    reason: CommunityReportReason;
+    details?: string;
+  }): Promise<{ reportId: string }> {
+    return this.backend.reportLeaderboardNickname(params);
   }
 
   async getPublicCommunityProfile(handle: string): Promise<PublicCommunityProfile> {

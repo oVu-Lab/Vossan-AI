@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -13,6 +13,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { getLegalPolicyById } from '../../domain/legalConsent';
+import { resolveAgeBand, SIGNUP_AGE_BLOCKED_STORAGE_KEY } from '../../domain/ageBand';
 import type { CloudBackupMetadata } from '../../domain/premiumContracts';
 import { useApp } from '../context/AppContext';
 import { useLegalConsent } from '../context/LegalConsentContext';
@@ -25,6 +26,7 @@ import {
   PREMIUM_PURCHASE_NOTICE,
 } from '../../domain/eligibility';
 import { AccountSecurityPanel } from './AccountSecurityPanel';
+import { AgeTierComparisonCard, GUARDIAN_CONSENT_TEXT } from './AgeTierComparison';
 import { E2eeSyncPanel } from './E2eeSyncPanel';
 
 export const ProfilePremiumSection: React.FC = () => {
@@ -81,9 +83,55 @@ export const ProfilePremiumSection: React.FC = () => {
   const [password, setPassword] = useState('');
   const [handle, setHandle] = useState('');
   const [registerTermsAccepted, setRegisterTermsAccepted] = useState(false);
+  // Neutral birth month/year selectors (PR 2, Item 1): blank by default, no
+  // pre-filled adult year, no minimum-age hint before selection.
+  const [birthMonth, setBirthMonth] = useState('');
+  const [birthYear, setBirthYear] = useState('');
+  // Parent/guardian attestation for ages 13–17 (PR 2, Item 8): revealed only
+  // after a 13_15 / 16_17 band resolves; required before registration.
+  const [guardianConsentAttested, setGuardianConsentAttested] = useState(false);
+  const [signupAgeBlocked, setSignupAgeBlocked] = useState<boolean>(() => {
+    try {
+      return (
+        typeof window !== 'undefined' &&
+        window.localStorage.getItem(SIGNUP_AGE_BLOCKED_STORAGE_KEY) === '1'
+      );
+    } catch {
+      return false;
+    }
+  });
   const [formError, setFormError] = useState<string | null>(null);
   const [switchToFreeOpen, setSwitchToFreeOpen] = useState(false);
   const [premiumAgeConfirmed, setPremiumAgeConfirmed] = useState(false);
+
+  // Neutral age-band resolution from the birth month/year selectors. Nothing
+  // is hinted before the user selects both values: the guardian checkbox and
+  // the age-tier comparison card only render after a valid band resolves.
+  const birthMonthNumber = birthMonth === '' ? null : Number(birthMonth);
+  const birthYearNumber = birthYear === '' ? null : Number(birthYear);
+  const ageResolution = useMemo(
+    () =>
+      birthMonthNumber !== null && birthYearNumber !== null
+        ? resolveAgeBand(birthYearNumber, birthMonthNumber)
+        : 'invalid',
+    [birthMonthNumber, birthYearNumber],
+  );
+  const resolvedAgeBand = typeof ageResolution === 'object' ? ageResolution.ageBand : null;
+  const needsGuardianConsent = resolvedAgeBand === '13_15' || resolvedAgeBand === '16_17';
+
+  useEffect(() => {
+    if (ageResolution === 'under_13') {
+      setSignupAgeBlocked(true);
+      try {
+        window.localStorage.setItem(SIGNUP_AGE_BLOCKED_STORAGE_KEY, '1');
+      } catch {
+        // Offline-workspace message still shows; persistence is best-effort.
+      }
+    }
+    // Once blocked, the flag is NEVER cleared by changing the dropdowns: an
+    // under-13 entry locks registration on this device permanently. The selects
+    // and submit button are disabled while blocked (see below).
+  }, [ageResolution]);
 
   // Password recovery entry point (on Sign In tab)
   const [recoveryMode, setRecoveryMode] = useState(false);
@@ -101,6 +149,27 @@ export const ProfilePremiumSection: React.FC = () => {
           setFormError('Please accept the Terms of Service and acknowledge the Privacy Policy to create an account.');
           return;
         }
+        if (birthMonthNumber === null || birthYearNumber === null) {
+          setFormError('Select your birth month and year to create an account.');
+          return;
+        }
+        if (ageResolution === 'under_13' || signupAgeBlocked) {
+          setSignupAgeBlocked(true);
+          setFormError(
+            'Cloud accounts are available from age 13. You can keep using the free offline workspace on this device — no account needed.',
+          );
+          return;
+        }
+        if (ageResolution === 'invalid') {
+          setFormError('Select a valid birth month and year to create an account.');
+          return;
+        }
+        if (needsGuardianConsent && !guardianConsentAttested) {
+          setFormError(
+            'A parent or legal guardian must review and agree to the Vossan AI Terms of Service and Privacy Policy on your behalf before a 13–17 account can be created.',
+          );
+          return;
+        }
         const termsPolicy = getLegalPolicyById('terms');
         if (!termsPolicy) {
           setFormError('Terms of Service policy metadata is unavailable.');
@@ -111,6 +180,9 @@ export const ProfilePremiumSection: React.FC = () => {
           password,
           displayName: data?.profile.displayName || 'Explorer',
           handle: handle.trim() || undefined,
+          birthYear: birthYearNumber,
+          birthMonth: birthMonthNumber,
+          guardianConsentAttested: needsGuardianConsent ? guardianConsentAttested : undefined,
           termsAcceptance: {
             policyId: 'terms',
             policyVersion: termsPolicy.version,
@@ -588,6 +660,96 @@ export const ProfilePremiumSection: React.FC = () => {
                     />
                   )}
                   {authTab === 'register' && (
+                    <div className="sm:col-span-2 grid grid-cols-2 gap-3">
+                      <label className="block text-xs font-medium text-[var(--ink-primary)]">
+                        Birth Month
+                        <select
+                          data-testid="register-birth-month"
+                          value={birthMonth}
+                          disabled={signupAgeBlocked}
+                          onChange={(e) => {
+                            setBirthMonth(e.target.value);
+                            if (formError) setFormError(null);
+                          }}
+                          className="mt-1 w-full min-h-[36px] px-2.5 py-1.5 mecha-input text-xs text-[var(--ink-primary)] focus:outline-none"
+                        >
+                          <option value="">Month</option>
+                          {[
+                            'January',
+                            'February',
+                            'March',
+                            'April',
+                            'May',
+                            'June',
+                            'July',
+                            'August',
+                            'September',
+                            'October',
+                            'November',
+                            'December',
+                          ].map((name, idx) => (
+                            <option key={name} value={idx + 1}>
+                              {name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="block text-xs font-medium text-[var(--ink-primary)]">
+                        Birth Year
+                        <select
+                          data-testid="register-birth-year"
+                          value={birthYear}
+                          disabled={signupAgeBlocked}
+                          onChange={(e) => {
+                            setBirthYear(e.target.value);
+                            if (formError) setFormError(null);
+                          }}
+                          className="mt-1 w-full min-h-[36px] px-2.5 py-1.5 mecha-input text-xs text-[var(--ink-primary)] focus:outline-none"
+                        >
+                          <option value="">Year</option>
+                          {Array.from({ length: 101 }, (_, i) => new Date().getFullYear() - i).map((y) => (
+                            <option key={y} value={y}>
+                              {y}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                  )}
+                  {authTab === 'register' && needsGuardianConsent && (
+                    <label className="sm:col-span-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-3 flex items-start gap-2.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        data-testid="register-guardian-consent-checkbox"
+                        checked={guardianConsentAttested}
+                        onChange={(e) => {
+                          setGuardianConsentAttested(e.target.checked);
+                          if (formError) setFormError(null);
+                        }}
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent-primary)] cursor-pointer"
+                      />
+                      <span className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                        {GUARDIAN_CONSENT_TEXT}
+                      </span>
+                    </label>
+                  )}
+                  {authTab === 'register' && resolvedAgeBand && (
+                    <div className="sm:col-span-2">
+                      <AgeTierComparisonCard ageBand={resolvedAgeBand} />
+                    </div>
+                  )}
+                  {authTab === 'register' && signupAgeBlocked && (
+                    <p
+                      data-testid="signup-age-blocked-message"
+                      role="status"
+                      className="sm:col-span-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3.5 py-2.5 text-xs text-[var(--ink-secondary)] leading-relaxed"
+                    >
+                      Cloud accounts are available from age 13. You can keep using the free offline
+                      workspace on this device — no account needed, and nothing you entered has been
+                      sent anywhere.
+                    </p>
+                  )}
+                  {authTab === 'register' && (
                     <label className="sm:col-span-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-3 flex items-start gap-2.5 cursor-pointer">
                       <input
                         type="checkbox"
@@ -647,7 +809,8 @@ export const ProfilePremiumSection: React.FC = () => {
                       type="submit"
                       disabled={
                         authLoading ||
-                        (authTab === 'register' && !registerTermsAccepted)
+                        (authTab === 'register' && !registerTermsAccepted) ||
+                        (authTab === 'register' && signupAgeBlocked)
                       }
                     >
                       <UserPlus className="w-4 h-4" />

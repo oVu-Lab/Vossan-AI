@@ -193,53 +193,78 @@ export async function createCloudBackup(params: {
   }
   const encrypted = params.encrypted === true ? 1 : 0;
 
-  const latestRow = await params.db
-    .prepare('SELECT MAX(backup_version) AS max_ver FROM cloud_backups WHERE user_id = ?')
-    .bind(params.user.userId)
-    .first<{ max_ver: number | null }>();
-  const nextVersion = Number(latestRow?.max_ver ?? 0) + 1;
-  const backupId = `bkp_${generateSessionId().slice(0, 24)}`;
+  // Version assignment is read-then-insert (MAX + 1). The UNIQUE index on
+  // (user_id, backup_version) makes a concurrent duplicate fail instead of
+  // silently duplicating, so retry a small number of times on exactly that
+  // conflict and recompute the next version. Any other error propagates.
+  const maxAttempts = 3;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const latestRow = await params.db
+      .prepare('SELECT MAX(backup_version) AS max_ver FROM cloud_backups WHERE user_id = ?')
+      .bind(params.user.userId)
+      .first<{ max_ver: number | null }>();
+    const nextVersion = Number(latestRow?.max_ver ?? 0) + 1;
+    const backupId = `bkp_${generateSessionId().slice(0, 24)}`;
 
-  await params.db
-    .prepare(
-      `INSERT INTO cloud_backups
+    try {
+      await params.db
+        .prepare(
+          `INSERT INTO cloud_backups
        (backup_id, user_id, device_id, backup_type, parent_backup_id, backup_version, schema_version, sync_epoch, checksum_sha256, encrypted, payload_json, entity_counts_json, byte_size, created_at_ms)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .bind(
-      backupId,
-      params.user.userId,
-      deviceId,
-      backupType,
-      parentBackupId,
-      nextVersion,
-      schemaVersion,
-      params.user.syncEpoch,
-      checksumSha256,
-      encrypted,
-      payloadJson,
-      entityCountsJson,
-      byteSize,
-      nowMs,
-    )
-    .run();
+        )
+        .bind(
+          backupId,
+          params.user.userId,
+          deviceId,
+          backupType,
+          parentBackupId,
+          nextVersion,
+          schemaVersion,
+          params.user.syncEpoch,
+          checksumSha256,
+          encrypted,
+          payloadJson,
+          entityCountsJson,
+          byteSize,
+          nowMs,
+        )
+        .run();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      const isVersionConflict =
+        message.includes('UNIQUE constraint failed') && message.includes('cloud_backups');
+      if (isVersionConflict && attempt < maxAttempts) {
+        continue;
+      }
+      throw err;
+    }
 
+    return {
+      ok: true,
+      backup: {
+        backupId,
+        deviceId,
+        backupType,
+        parentBackupId,
+        backupVersion: nextVersion,
+        schemaVersion,
+        syncEpoch: params.user.syncEpoch,
+        checksumSha256,
+        encrypted: encrypted === 1,
+        entityCounts,
+        byteSize,
+        createdAtIso: new Date(nowMs).toISOString(),
+      },
+    };
+  }
+
+  // Unreachable: the loop either returns or throws. Kept for exhaustiveness.
   return {
-    ok: true,
-    backup: {
-      backupId,
-      deviceId,
-      backupType,
-      parentBackupId,
-      backupVersion: nextVersion,
-      schemaVersion,
-      syncEpoch: params.user.syncEpoch,
-      checksumSha256,
-      encrypted: encrypted === 1,
-      entityCounts,
-      byteSize,
-      createdAtIso: new Date(nowMs).toISOString(),
-    },
+    ok: false,
+    status: 409,
+    code: 'BACKUP_VERSION_CONFLICT',
+    message: 'Could not allocate a backup version after repeated conflicts. Try again.',
   };
 }
 
@@ -287,6 +312,18 @@ export async function getCloudBackupForRestore(params: {
 
   if (!row) {
     return { ok: false, status: 404, code: 'BACKUP_NOT_FOUND', message: 'Cloud backup not found.' };
+  }
+
+  // Fail closed on backups written by a newer server: the client import
+  // validator also rejects newer schemas, but the server must not hand out
+  // a payload it cannot vouch for.
+  if (Number(row.schema_version) > MAX_SUPPORTED_BACKUP_SCHEMA_VERSION) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'UNSUPPORTED_SCHEMA_VERSION',
+      message: `Backup schema version ${row.schema_version} is newer than this server supports (${MAX_SUPPORTED_BACKUP_SCHEMA_VERSION}).`,
+    };
   }
 
   const rawPayload = row.payload_json ?? '';
@@ -341,7 +378,16 @@ export async function deleteCloudBackup(params: {
   db: D1DatabaseLike;
   userId: string;
   backupId: string;
-}): Promise<{ deleted: boolean }> {
+}): Promise<{ deleted: boolean; hasChildren?: boolean }> {
+  // Refuse to orphan incremental backups: a parent with children stays until
+  // the children are deleted first (newest first).
+  const childRow = await params.db
+    .prepare('SELECT backup_id FROM cloud_backups WHERE parent_backup_id = ? AND user_id = ? LIMIT 1')
+    .bind(params.backupId.trim(), params.userId)
+    .first<{ backup_id: string }>();
+  if (childRow) {
+    return { deleted: false, hasChildren: true };
+  }
   const res = await params.db
     .prepare('DELETE FROM cloud_backups WHERE backup_id = ? AND user_id = ?')
     .bind(params.backupId.trim(), params.userId)

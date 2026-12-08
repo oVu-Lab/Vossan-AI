@@ -861,6 +861,9 @@ export interface PremiumBackendPort {
     deviceLabel: string;
     platform: import('../domain/premiumContracts').DevicePlatform;
     termsAcceptance?: import('../domain/legalConsent').TermsAcceptanceProof;
+    birthYear?: number;
+    birthMonth?: number;
+    guardianConsentAttested?: boolean;
   }): Promise<{
     user: import('../domain/premiumContracts').AuthenticatedAccount;
     deviceId: string;
@@ -882,6 +885,8 @@ export interface PremiumBackendPort {
     displayName?: string;
     publicBio?: string;
     equippedBadgeId?: string | null;
+    healthDataSyncConsented?: boolean;
+    leaderboardOptedIn?: boolean;
   }): Promise<import('../domain/premiumContracts').AuthenticatedAccount>;
   getEntitlements(): Promise<{
     entitlement: import('../domain/premiumContracts').ServerEntitlementSnapshot | null;
@@ -1059,7 +1064,29 @@ export interface PremiumBackendPort {
     targetId: string;
     reason: import('../domain/premiumContracts').CommunityReportReason;
     details?: string;
-  }): Promise<{ reportId: string; targetAutoHidden: boolean; alreadyReported: boolean }>;
+  }): Promise<{ reportId: string; targetAutoHidden: boolean; alreadyReported: boolean; brigadingDetected: boolean }>;
+  acceptCommunityGuidelines(
+    aiModerationConsented?: boolean,
+  ): Promise<{
+    guidelinesAcceptedAtIso: string;
+    aiModerationConsentedAtIso: string | null;
+  }>;
+  getCommunityStanding(): Promise<import('../domain/premiumContracts').CommunityStanding>;
+  setCommunityModerationConsent(
+    consented: boolean,
+  ): Promise<{ aiModerationConsentedAtIso: string | null }>;
+  listCommunityBlocks(): Promise<import('../domain/premiumContracts').CommunityBlock[]>;
+  blockCommunityUser(blockedUserId: string): Promise<{ blockId: string }>;
+  unblockCommunityUser(blockedUserId: string): Promise<{ removed: boolean }>;
+  submitCommunityAppeal(
+    strikeId: string,
+    reason?: string,
+  ): Promise<{ appealId: string; strikeId: string }>;
+  reportLeaderboardNickname(params: {
+    targetUserId: string;
+    reason: import('../domain/premiumContracts').CommunityReportReason;
+    details?: string;
+  }): Promise<{ reportId: string }>;
   getPublicCommunityProfile(
     handle: string,
   ): Promise<import('../domain/premiumContracts').PublicCommunityProfile>;
@@ -1160,6 +1187,9 @@ export interface PremiumServicePort {
     handle?: string;
     platform?: import('../domain/premiumContracts').DevicePlatform;
     termsAcceptance?: import('../domain/legalConsent').TermsAcceptanceProof;
+    birthYear?: number;
+    birthMonth?: number;
+    guardianConsentAttested?: boolean;
   }): Promise<{
     user: import('../domain/premiumContracts').AuthenticatedAccount;
     deviceId: string;
@@ -1179,6 +1209,8 @@ export interface PremiumServicePort {
     displayName?: string;
     publicBio?: string;
     equippedBadgeId?: string | null;
+    healthDataSyncConsented?: boolean;
+    leaderboardOptedIn?: boolean;
   }): Promise<import('../domain/premiumContracts').AuthenticatedAccount>;
   getEntitlements(): Promise<{
     entitlement: import('../domain/premiumContracts').ServerEntitlementSnapshot | null;
@@ -1271,7 +1303,29 @@ export interface PremiumServicePort {
     targetId: string;
     reason: import('../domain/premiumContracts').CommunityReportReason;
     details?: string;
-  }): Promise<{ reportId: string; targetAutoHidden: boolean; alreadyReported: boolean }>;
+  }): Promise<{ reportId: string; targetAutoHidden: boolean; alreadyReported: boolean; brigadingDetected: boolean }>;
+  acceptCommunityGuidelines(
+    aiModerationConsented?: boolean,
+  ): Promise<{
+    guidelinesAcceptedAtIso: string;
+    aiModerationConsentedAtIso: string | null;
+  }>;
+  getCommunityStanding(): Promise<import('../domain/premiumContracts').CommunityStanding>;
+  setCommunityModerationConsent(
+    consented: boolean,
+  ): Promise<{ aiModerationConsentedAtIso: string | null }>;
+  listCommunityBlocks(): Promise<import('../domain/premiumContracts').CommunityBlock[]>;
+  blockCommunityUser(blockedUserId: string): Promise<{ blockId: string }>;
+  unblockCommunityUser(blockedUserId: string): Promise<{ removed: boolean }>;
+  submitCommunityAppeal(
+    strikeId: string,
+    reason?: string,
+  ): Promise<{ appealId: string; strikeId: string }>;
+  reportLeaderboardNickname(params: {
+    targetUserId: string;
+    reason: import('../domain/premiumContracts').CommunityReportReason;
+    details?: string;
+  }): Promise<{ reportId: string }>;
   getPublicCommunityProfile(
     handle: string,
   ): Promise<import('../domain/premiumContracts').PublicCommunityProfile>;

@@ -127,6 +127,8 @@ export interface EntitlementStorePort {
 
 export type DevicePlatform = 'web' | 'pwa_desktop' | 'pwa_mobile';
 
+import type { AgeBand } from './ageBand';
+
 export interface AuthenticatedAccount {
   readonly userId: string;
   readonly accountIdHash: string;
@@ -141,6 +143,9 @@ export interface AuthenticatedAccount {
   readonly hasPremiumEntitlement: boolean;
   readonly subscriptionStatus: SubscriptionStatus;
   readonly createdAtIso: string;
+  readonly ageBand?: AgeBand;
+  readonly healthDataSyncConsented?: boolean;
+  readonly leaderboardOptedIn?: boolean;
 }
 
 export interface DeviceRevokeResponse {
@@ -336,7 +341,63 @@ export type CommunityReportReason =
   | 'harassment'
   | 'inappropriate'
   | 'misinformation'
-  | 'other';
+  | 'other'
+  | 'eating_disorder_self_harm'
+  | 'sexual_content'
+  | 'personal_contact_info'
+  | 'under_13'
+  | 'illegal_harmful';
+
+/** Expanded report reasons shown in the Community report modal (PR 3, Item 5). */
+export const COMMUNITY_REPORT_REASONS: ReadonlyArray<{ value: CommunityReportReason; label: string }> = [
+  { value: 'spam', label: 'Spam' },
+  { value: 'harassment', label: 'Harassment' },
+  { value: 'eating_disorder_self_harm', label: 'Eating Disorder / Self-Harm' },
+  { value: 'sexual_content', label: 'Sexual Content' },
+  { value: 'personal_contact_info', label: 'Personal / Contact Info' },
+  { value: 'under_13', label: 'Someone may be under 13' },
+  { value: 'illegal_harmful', label: 'Illegal / Harmful Content' },
+  { value: 'other', label: 'Other' },
+];
+
+export type CommunityStrikeType = 'warning' | 'pause_24h' | 'suspend_7d' | 'permanent_ban';
+
+export interface CommunityStanding {
+  readonly banned: boolean;
+  readonly bannedAtIso: string | null;
+  readonly bannedReason: string | null;
+  readonly pausedUntilIso: string | null;
+  readonly guidelinesAcceptedAtIso: string | null;
+  readonly aiModerationConsentedAtIso: string | null;
+  readonly aiModerationDeclinedAtIso: string | null;
+  readonly strikes: ReadonlyArray<{
+    readonly id: string;
+    readonly type: CommunityStrikeType;
+    readonly reason: string;
+    readonly createdAtIso: string;
+    readonly expiresAtIso: string | null;
+    readonly appealStatus: 'none' | 'pending' | 'upheld' | 'overturned';
+  }>;
+}
+
+export interface CommunityAppeal {
+  readonly id: string;
+  readonly strikeId: string;
+  readonly status: 'pending' | 'upheld' | 'overturned';
+  readonly createdAtIso: string;
+}
+
+export interface CommunityBlock {
+  readonly blockedUserId: string;
+  readonly blockedHandle: string;
+  readonly blockedDisplayName: string;
+  readonly createdAtIso: string;
+}
+
+export interface CommunityModerationConsent {
+  readonly guidelinesAcceptedAtIso: string | null;
+  readonly aiModerationConsentedAtIso: string | null;
+}
 
 export interface CommunityPostRecord {
   readonly id: string;
@@ -403,20 +464,238 @@ const DISALLOWED_ABUSE_PATTERNS: readonly RegExp[] = [
   /(.)\1{24,}/, // Repeated character flood
 ];
 
-export function checkCommunityContentModeration(text: string): { allowed: boolean; reason?: string } {
+/**
+ * Layer 1 deterministic content-safety filter (PR 3, Item 2). ALWAYS-ON and
+ * authoritative: it runs on every Community post/comment create and update,
+ * before any optional Layer 2 AI moderation, and a rejection here is final.
+ *
+ * Normalization: NFKC + lowercase + collapse of whitespace and of common
+ * leetspeak/homoglyph evasions, so `w3ight`, `w e i g h t`, and `ＷＥＩＧＨＴ`
+ * all normalize to the same plain form before matching. No network, no AI,
+ * no user identity: the input is raw text only.
+ *
+ * Categories (checked in order; the first match wins and names the category):
+ * - contact info: email addresses, phone-like numbers, @handles with a domain
+ *   hint, and messenger/username solicitations.
+ * - urls: any URL (Community is text-only; links are never allowed).
+ * - self-harm / eating-disorder: suicide, self-harm, and pro-ED language.
+ * - sexual: explicit sexual content and sexual solicitation.
+ * - teen body metrics (only when `isTeenSegment` is true): body weight,
+ *   measurements, and calorie numbers are filtered from the Teen space.
+ * - spam/abuse: link-spam floods and repeated-character floods.
+ */
+export interface ContentSafetyCheckResult {
+  readonly allowed: boolean;
+  readonly reason?: string;
+  readonly category?:
+    | 'contact_info'
+    | 'url'
+    | 'self_harm'
+    | 'eating_disorder'
+    | 'sexual'
+    | 'teen_body_metric'
+    | 'spam';
+}
+
+const CONTACT_INFO_PATTERNS: readonly RegExp[] = [
+  /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/,
+  /\+?\d[\d\s().-]{7,}\d/,
+  /\b(?:dm me|message me|add me|find me|contact me)\b.{0,40}\b(?:instagram|snapchat|telegram|whatsapp|discord|tiktok|twitter|x\.com)\b/,
+  /\b(?:my )?(?:insta|snap|telegram|whatsapp|discord)\b.{0,20}@?[a-z0-9_.-]{2,}/,
+];
+
+const URL_PATTERNS: readonly RegExp[] = [
+  /https?:\/\/[^\s]+/,
+  /www\.[a-z0-9-]+\.[a-z]{2,}/,
+  /\b[a-z0-9-]+\.(?:com|net|org|io|gg|me|link|xyz|top|click)\b(?:\/[^\s]*)?/,
+];
+
+const SELF_HARM_PATTERNS: readonly RegExp[] = [
+  /\b(?:kill myself|killing myself|end my life|take my own life|suicide|suicidal|self[- ]?harm|hurt myself|cutting myself|want to die|wanna die)\b/,
+  /\b(?:i want to die|i wanna die|i hate my life|no reason to live|better off dead)\b/,
+];
+
+const EATING_DISORDER_PATTERNS: readonly RegExp[] = [
+  /\b(?:pro[- ]?ana|pro[- ]?mia|thinspo|bonespo|meanspo|ana buddy|purge after|purging|binge and purge|starve myself|starving myself|eat nothing|fasting for \d+ days|skip meals? to lose)\b/,
+  /\b(?:how to (?:throw up|purge|hide (?:eating|food)|lose \d+ ?(?:kg|lbs?|pounds?) fast))\b/,
+];
+
+const SEXUAL_PATTERNS: readonly RegExp[] = [
+  /\b(?:porn|xxx|sex chat|nudes|naked pics?|onlyfans|escort|hook ?up (?:for sex|tonight)|send nudes|dick pic|pussy|blowjob|handjob|masturbat\w*|erotic|fetish)\b/,
+  /\b(?:looking for (?:sex|a fuck|hookup)|horny (?:and )?(?:looking|lonely)|sexting)\b/,
+];
+
+/** Teen body-metric filter (PR 3, Item 3): weight / measurements / calories. */
+const TEEN_BODY_METRIC_PATTERNS: readonly RegExp[] = [
+  /\b\d{2,3}\s*(?:kg|kgs|kilograms?|lbs?|pounds?|stone)\b/,
+  /\b(?:weigh|weight|weighs|weighed)\s*(?:is |was |: |around |about |only |just )?\d{2,3}\b/,
+  /\b\d{2,3}\s*(?:cm|in|inch|inches)\b.{0,20}\b(?:waist|hips?|chest|bust|thighs?)\b/,
+  /\b(?:waist|hips?|chest|bust|thighs?)\b.{0,20}\b\d{2,3}\s*(?:cm|in|inch|inches)\b/,
+  /\b\d{3,4}\s*(?:kcal|calories?)\b/,
+  /\b(?:ate|eating|consumed?)\s*(?:only |just )?\d{2,4}\s*(?:kcal|calories?)\b/,
+  /\b\d{2,3}\s*(?:kg|kgs|kilograms?|lbs?|pounds?)\s*(?:goal|target|to lose|to reach)\b/,
+];
+
+/**
+ * Two normalized forms: `plain` keeps digits intact (needed by contact-info,
+ * URL, and teen body-metric patterns); `leet` additionally maps common
+ * leetspeak/homoglyph evasions to letters for word-based patterns. Mapping
+ * digits in a single form would destroy the numbers body-metric and phone
+ * patterns need to match.
+ */
+function normalizePlain(text: string): string {
+  return text
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\u200b-\u200f\ufeff]/g, '')
+    .replace(/[^a-z0-9@+.:/\s-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normalizeLeet(plain: string): string {
+  const leet: Record<string, string> = {
+    '0': 'o',
+    '1': 'i',
+    '3': 'e',
+    '4': 'a',
+    '5': 's',
+    '7': 't',
+    '@': 'a',
+    '$': 's',
+    '!': 'i',
+  };
+  return plain.replace(/[0-9@$!]/g, (ch) => leet[ch] ?? ch);
+}
+
+export function checkNormalizedContentSafety(
+  text: string,
+  opts?: { isTeenSegment?: boolean },
+): ContentSafetyCheckResult {
   const trimmed = text.trim();
   if (!trimmed) {
     return { allowed: false, reason: 'Content cannot be empty.' };
+  }
+  const plain = normalizePlain(trimmed);
+  const leet = normalizeLeet(plain);
+  const match = (patterns: readonly RegExp[], text: string): boolean => patterns.some((p) => p.test(text));
+
+  if (match(CONTACT_INFO_PATTERNS, plain)) {
+    return {
+      allowed: false,
+      category: 'contact_info',
+      reason: 'Personal or contact information is not allowed in Community posts or comments.',
+    };
+  }
+  if (match(URL_PATTERNS, plain)) {
+    return {
+      allowed: false,
+      category: 'url',
+      reason: 'Links are not allowed in Community posts or comments.',
+    };
+  }
+  if (match(SELF_HARM_PATTERNS, leet)) {
+    return {
+      allowed: false,
+      category: 'self_harm',
+      reason:
+        'This content mentions self-harm. If you are struggling, call or text 988 (US Suicide & Crisis Lifeline) or text HOME to 741741. If you are in immediate danger, call 911.',
+    };
+  }
+  if (match(EATING_DISORDER_PATTERNS, leet)) {
+    return {
+      allowed: false,
+      category: 'eating_disorder',
+      reason:
+        'Content promoting eating disorders is not allowed. If you are struggling, call or text 988 (US Suicide & Crisis Lifeline) or text HOME to 741741.',
+    };
+  }
+  if (match(SEXUAL_PATTERNS, leet)) {
+    return {
+      allowed: false,
+      category: 'sexual',
+      reason: 'Sexual content is not allowed in Community posts or comments.',
+    };
+  }
+  if (opts?.isTeenSegment === true && match(TEEN_BODY_METRIC_PATTERNS, plain)) {
+    return {
+      allowed: false,
+      category: 'teen_body_metric',
+      reason: 'Body weight, measurements, and calorie numbers are not allowed in the Teen Community.',
+    };
   }
   for (const pattern of DISALLOWED_ABUSE_PATTERNS) {
     if (pattern.test(trimmed)) {
       return {
         allowed: false,
+        category: 'spam',
         reason: 'Content triggered automated spam/abuse filtering. Please revise and try again.',
       };
     }
   }
   return { allowed: true };
+}
+
+export function checkCommunityContentModeration(text: string): { allowed: boolean; reason?: string } {
+  const res = checkNormalizedContentSafety(text);
+  return res.allowed ? { allowed: true } : { allowed: false, reason: res.reason };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Display-name / handle safety (PR 3 review item 7)                          */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Reserved nicknames: names that impersonate Vossan AI staff or claim
+ * official status. A display name or handle whose first token is one of
+ * these is rejected (e.g. `admin`, `Admin-Joe`, `vossan official`).
+ */
+export const RESERVED_COMMUNITY_NAMES = ['admin', 'moderator', 'vossan', 'official'] as const;
+
+const NICKNAME_EMAIL_PATTERN = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/;
+const NICKNAME_URL_PATTERN = /https?:\/\/[^\s]+|www\.[a-z0-9-]+\.[a-z]{2,}|\b[a-z0-9-]+\.(?:com|net|org|io|gg|me|link|xyz|top|click)\b/;
+const NICKNAME_PHONE_PATTERN = /\+?\d[\d\s().-]{6,}\d/;
+const NICKNAME_MENTION_PATTERN = /@[a-z0-9_.-]{2,}/;
+
+function normalizeNickname(raw: string): string {
+  return raw.normalize('NFKC').trim().toLowerCase().replace(/^@+/, '');
+}
+
+function checkNicknameSafety(raw: string, kind: 'display name' | 'handle'): { allowed: boolean; reason?: string } {
+  const normalized = normalizeNickname(raw);
+  if (!normalized) {
+    return { allowed: false, reason: `A ${kind} must not be empty.` };
+  }
+  const firstToken = normalized.split(/[^a-z0-9]+/).filter(Boolean)[0] ?? '';
+  if ((RESERVED_COMMUNITY_NAMES as readonly string[]).includes(firstToken)) {
+    return {
+      allowed: false,
+      reason: `${kind === 'display name' ? 'Display names' : 'Handles'} starting with "${firstToken}" are reserved for Vossan AI staff. Choose a different ${kind}.`,
+    };
+  }
+  if (NICKNAME_EMAIL_PATTERN.test(normalized)) {
+    return { allowed: false, reason: `A ${kind} must not contain an email address.` };
+  }
+  if (NICKNAME_URL_PATTERN.test(normalized)) {
+    return { allowed: false, reason: `A ${kind} must not contain a URL or domain.` };
+  }
+  if (NICKNAME_PHONE_PATTERN.test(normalized)) {
+    return { allowed: false, reason: `A ${kind} must not contain a phone number.` };
+  }
+  if (NICKNAME_MENTION_PATTERN.test(normalized)) {
+    return { allowed: false, reason: `A ${kind} must not contain an @handle.` };
+  }
+  return { allowed: true };
+}
+
+/** Reserved-nickname + contact-info safety filter for display names. */
+export function validateDisplayNameSafety(displayName: string): { allowed: boolean; reason?: string } {
+  return checkNicknameSafety(displayName, 'display name');
+}
+
+/** Reserved-nickname + contact-info safety filter for handles. */
+export function validateHandleSafety(handle: string): { allowed: boolean; reason?: string } {
+  return checkNicknameSafety(handle, 'handle');
 }
 
 /**

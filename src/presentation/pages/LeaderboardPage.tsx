@@ -1,21 +1,97 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Award, ChevronLeft, ChevronRight, Medal, RefreshCw, ShieldCheck, Trophy } from 'lucide-react';
-import type { LeaderboardPageResponse, LeaderboardPeriod } from '../../domain/premiumContracts';
+import { Award, ChevronLeft, ChevronRight, Flag, Medal, RefreshCw, ShieldCheck, Trophy } from 'lucide-react';
+import type {
+  CommunityReportReason,
+  LeaderboardPageResponse,
+  LeaderboardPeriod,
+} from '../../domain/premiumContracts';
+import { COMMUNITY_REPORT_REASONS } from '../../domain/premiumContracts';
 import { AdBlockPremiumGate, AdSenseSlot } from '../components/AdSenseSlot';
 import { useApp } from '../context/AppContext';
 import { usePremium } from '../context/PremiumContext';
 import { ChamferPanel } from '../design-system/hud';
-import { Button, ErrorState, PageHeader, SegmentedTabs, SkeletonBlock } from '../design-system/primitives';
+import {
+  Button,
+  Dialog,
+  ErrorState,
+  PageHeader,
+  SegmentedTabs,
+  Select,
+  SkeletonBlock,
+  TextArea,
+} from '../design-system/primitives';
 
 export const LeaderboardPage: React.FC = () => {
-  const { services } = useApp();
-  const { experience, account } = usePremium();
+  const { services, pushToast } = useApp();
+  const { experience, account, updateAccountProfile } = usePremium();
   const [period, setPeriod] = useState<LeaderboardPeriod>('weekly');
   const [page, setPage] = useState(1);
   const [board, setBoard] = useState<LeaderboardPageResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [visibilityBusy, setVisibilityBusy] = useState(false);
+
+  // Report Nickname (PR 3): report an inappropriate leaderboard display name.
+  const [nicknameReportTarget, setNicknameReportTarget] = useState<{
+    userId: string;
+    displayName: string;
+    handle: string;
+  } | null>(null);
+  const [nicknameReportReason, setNicknameReportReason] = useState<CommunityReportReason>('spam');
+  const [nicknameReportDetails, setNicknameReportDetails] = useState('');
+  const [submittingNicknameReport, setSubmittingNicknameReport] = useState(false);
+
+  const handleNicknameReportSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!nicknameReportTarget || submittingNicknameReport) return;
+    setSubmittingNicknameReport(true);
+    try {
+      await services.premiumService.reportLeaderboardNickname({
+        targetUserId: nicknameReportTarget.userId,
+        reason: nicknameReportReason,
+        details: nicknameReportDetails.trim() || undefined,
+      });
+      setNicknameReportTarget(null);
+      setNicknameReportDetails('');
+      pushToast({ title: 'Nickname report submitted', tone: 'info' });
+    } catch (err) {
+      pushToast({
+        title: 'Report failed',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    } finally {
+      setSubmittingNicknameReport(false);
+    }
+  };
+
+  // Leaderboard visibility (PR 2, Item 4): routed through the CSRF-protected
+  // PremiumContext profile-update pipeline (PATCH /api/auth/profile), never a
+  // raw fetch. Nickname-only; hidden by default for ages 13–15.
+  const handleVisibilityToggle = async (next: boolean) => {
+    if (!account || visibilityBusy) return;
+    setVisibilityBusy(true);
+    try {
+      await updateAccountProfile({ leaderboardOptedIn: next });
+      pushToast({
+        title: next ? 'You are now visible on the Leaderboard' : 'You are now hidden from the Leaderboard',
+        description: next
+          ? 'Your nickname, level, and verified XP appear in rankings.'
+          : 'Your nickname no longer appears in rankings. You can re-enable it anytime.',
+        tone: 'info',
+      });
+      await loadLeaderboard();
+    } catch (err) {
+      pushToast({
+        title: 'Could not update leaderboard visibility',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    } finally {
+      setVisibilityBusy(false);
+    }
+  };
 
   const loadLeaderboard = useCallback(async () => {
     if (!experience.showPremiumFeatures || !account) return;
@@ -126,6 +202,29 @@ export const LeaderboardPage: React.FC = () => {
           </div>
         ) : (
           <div className="flex flex-col gap-3 lg:min-h-0 lg:flex-1">
+            {/* Leaderboard visibility toggle (nickname-only; one-tap hide anytime) */}
+            <ChamferPanel chamfer="md" className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+              <div>
+                <p className="text-xs font-semibold text-[var(--ink-primary)]">Leaderboard Visibility</p>
+                <p className="text-[11px] text-[var(--ink-secondary)]">
+                  {account.ageBand === '13_15'
+                    ? 'Hidden by default for ages 13–15. You can opt in with your nickname only.'
+                    : 'Nickname-only. Hide your ranking anytime with one tap.'}
+                </p>
+              </div>
+              <label className="flex items-center gap-2 text-xs text-[var(--ink-secondary)] cursor-pointer">
+                <span>Show me on the Leaderboard</span>
+                <input
+                  type="checkbox"
+                  data-testid="toggle-leaderboard-visibility"
+                  disabled={visibilityBusy}
+                  checked={Boolean(account.leaderboardOptedIn)}
+                  onChange={(e) => void handleVisibilityToggle(e.target.checked)}
+                  className="w-4 h-4 accent-[var(--accent-primary)] cursor-pointer"
+                />
+              </label>
+            </ChamferPanel>
+
             {/* Current User Standing */}
             {board?.currentUserEntry && (
               <ChamferPanel chamfer="md" accentTop className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
@@ -186,6 +285,7 @@ export const LeaderboardPage: React.FC = () => {
                         <th className="py-2 px-3 text-right">Period XP</th>
                         <th className="py-2 px-3 text-right">Verified Total</th>
                         <th className="py-2 px-3 text-right">Rewards</th>
+                        <th className="py-2 px-3 text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--border-subtle)] text-xs">
@@ -219,6 +319,25 @@ export const LeaderboardPage: React.FC = () => {
                             </td>
                             <td className="py-1.5 px-3 text-right font-mono text-[11px] text-[var(--ink-muted)]">
                               {entry.committedRewardCount}
+                            </td>
+                            <td className="py-1.5 px-3 text-right">
+                              {!isSelf && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  data-testid={`report-nickname-${entry.userId}`}
+                                  onClick={() =>
+                                    setNicknameReportTarget({
+                                      userId: entry.userId,
+                                      displayName: entry.displayName,
+                                      handle: entry.handle,
+                                    })
+                                  }
+                                  aria-label={`Report nickname of ${entry.displayName}`}
+                                >
+                                  <Flag className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+                                </Button>
+                              )}
                             </td>
                           </tr>
                         );
@@ -260,6 +379,48 @@ export const LeaderboardPage: React.FC = () => {
           </div>
         )}
       </AdBlockPremiumGate>
+
+      {/* Report Nickname Dialog (PR 3) */}
+      <Dialog
+        open={Boolean(nicknameReportTarget)}
+        onClose={() => setNicknameReportTarget(null)}
+        title={
+          nicknameReportTarget
+            ? `Report Nickname: ${nicknameReportTarget.displayName} (@${nicknameReportTarget.handle})`
+            : 'Report Nickname'
+        }
+        maxWidthClass="max-w-md"
+      >
+        <form onSubmit={handleNicknameReportSubmit} className="space-y-4">
+          <Select
+            label="Reason"
+            value={nicknameReportReason}
+            onChange={(e) => setNicknameReportReason(e.target.value as CommunityReportReason)}
+            options={[...COMMUNITY_REPORT_REASONS]}
+          />
+          <TextArea
+            label="Additional Details (optional)"
+            rows={3}
+            maxLength={500}
+            value={nicknameReportDetails}
+            onChange={(e) => setNicknameReportDetails(e.target.value)}
+            placeholder="Briefly explain the issue with this nickname..."
+          />
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setNicknameReportTarget(null)}
+              disabled={submittingNicknameReport}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="danger" disabled={submittingNicknameReport}>
+              {submittingNicknameReport ? 'Submitting...' : 'Submit Report'}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
 
       <AdSenseSlot placementId="leaderboard_banner" />
     </div>

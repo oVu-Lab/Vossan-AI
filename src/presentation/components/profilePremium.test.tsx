@@ -21,6 +21,7 @@ import type { SyncMutationEnvelope } from '../../domain/syncContracts';
 import { AppProvider } from '../context/AppContext';
 import { PremiumProvider } from '../context/PremiumContext';
 import { AdSenseSlot } from './AdSenseSlot';
+import { AgeTierComparisonCard, AGE_TIER_FOOTER_TEXT, GUARDIAN_CONSENT_TEXT } from './AgeTierComparison';
 import { ProfilePremiumSection } from './ProfilePremiumSection';
 
 function createStubStore(premiumModeEnabled: boolean): PremiumPreferencesStorePort {
@@ -254,5 +255,71 @@ describe('Meridian UI Rendering — Profile Plan Section, E2EE Panel & AdSense F
     assert.match(html, /Allow sponsored ads \(optional\)/);
     assert.doesNotMatch(html, /VITE_ADSENSE_PUBLISHER_ID/);
     assert.doesNotMatch(html, /Durable Object|MERIDIAN_DB|D1/);
+  });
+});
+
+describe('Meridian UI Rendering — Neutral Birth Month/Year Gate & Age Tier Comparison (PR 2, Items 1 & 12)', () => {
+  it('3. Register tab renders blank birth month/year selectors with no age hint, no guardian checkbox, and no tier card before selection', () => {
+    // Cloud Preview (premium mode on) with no account: the register tab is shown.
+    const services = createTestServices(true);
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <AppProvider services={services}>
+          <PremiumProvider>
+            <ProfilePremiumSection />
+          </PremiumProvider>
+        </AppProvider>
+      </MemoryRouter>,
+    );
+
+    assert.match(html, /data-testid="register-birth-month"/);
+    assert.match(html, /data-testid="register-birth-year"/);
+    // Blank placeholder options are the selected defaults (no pre-filled adult year).
+    assert.match(html, /<option value="" selected="">Month<\/option>/);
+    assert.match(html, /<option value="" selected="">Year<\/option>/);
+    // Nothing age-gated renders before a valid selection.
+    assert.doesNotMatch(html, /register-age-tier-comparison/);
+    assert.doesNotMatch(html, /register-guardian-consent-checkbox/);
+    assert.doesNotMatch(html, /signup-age-blocked-message/);
+    // No minimum-age hint before selection.
+    assert.doesNotMatch(html, /you must be at least 13/i);
+    assert.doesNotMatch(html, /minimum age is 13/i);
+    assert.doesNotMatch(html, /must be 13 or older to register/i);
+  });
+
+  it('4. AgeTierComparisonCard for 13_15 marks the teen tier active with teen protections and the exact footer', () => {
+    const html = renderToStaticMarkup(<AgeTierComparisonCard ageBand="13_15" />);
+    assert.match(html, /data-testid="register-age-tier-comparison"/);
+    assert.match(html, /data-testid="register-age-tier-teen" data-active="true"/);
+    assert.match(html, /data-testid="register-age-tier-adult" data-active="false"/);
+    assert.match(html, /Your Tier/);
+    assert.match(html, /Isolated text-only Teen Community \(13–17\)/);
+    assert.match(html, /Local on-device only \(cloud sync disabled by design\)/);
+    assert.match(html, /hidden by default for ages 13–15/);
+    assert.match(html, /Google Gemini \(Advanced 18\+\) is hidden and unavailable/);
+    assert.match(html, /Built-in quiet hours \(22:00–07:00 local time\)/);
+    assert.match(html, /unavailable in AU and restricted regions/);
+    assert.match(html, /Your exact birth date is never stored/);
+    assert.ok(html.includes(AGE_TIER_FOOTER_TEXT));
+    assert.ok(html.includes(GUARDIAN_CONSENT_TEXT) === false);
+  });
+
+  it('5. AgeTierComparisonCard for 16_17 marks the teen tier active with the 16–17 health opt-in split', () => {
+    const html = renderToStaticMarkup(<AgeTierComparisonCard ageBand="16_17" />);
+    assert.match(html, /data-testid="register-age-tier-teen" data-active="true"/);
+    assert.match(html, /data-testid="register-age-tier-adult" data-active="false"/);
+    assert.match(html, /Ages 16–17: Off by default; optional separate opt-in consent/);
+    assert.match(html, /parent\/guardian Terms consent required/);
+    assert.ok(html.includes(AGE_TIER_FOOTER_TEXT));
+  });
+
+  it('6. AgeTierComparisonCard for 18_plus marks the adult tier active with adult terms and the same footer', () => {
+    const html = renderToStaticMarkup(<AgeTierComparisonCard ageBand="18_plus" />);
+    assert.match(html, /data-testid="register-age-tier-teen" data-active="false"/);
+    assert.match(html, /data-testid="register-age-tier-adult" data-active="true"/);
+    assert.match(html, /Isolated text-only Adult Community \(18\+\)/);
+    assert.match(html, /opt-in Google Gemini \(Advanced 18\+, client-direct BYOK in eligible regions\)/);
+    assert.match(html, /direct Terms acceptance/);
+    assert.ok(html.includes(AGE_TIER_FOOTER_TEXT));
   });
 });

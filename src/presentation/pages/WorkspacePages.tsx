@@ -36,6 +36,15 @@ import {
   type ImportPreviewSummary,
 } from '../../application/dataPortability';
 import { COMMON_TIMEZONES, getDefaultTimezone, toDateKey } from '../../domain/dates';
+import {
+  BACKUP_REMINDER_INTERVAL_DAYS,
+  evaluateBackupReminderState,
+  formatLastBackupLabel,
+  getBackupSafetyWarning,
+  readBackupSafetyEnvironment,
+  readLastBackupAt,
+  recordBackupTimestamp,
+} from '../../domain/backupSafety';
 import { useApp } from '../context/AppContext';
 import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
 import { usePremium } from '../context/PremiumContext';
@@ -326,6 +335,7 @@ export const ProfilePage: React.FC = () => {
 /* -------------------------------------------------------------------------- */
 export const SettingsPage: React.FC = () => {
   const { data, levelInfo, xpSummary, setTheme, setAccent, updatePreferences, pushToast } = useApp();
+  const { account } = usePremium();
   const { soundEnabled, toggleSound } = useSoundSettings();
   const { hapticsEnabled, toggleHaptics } = useHapticsSettings();
   const hudIntensity = useHudIntensity(data?.preferences.hudIntensity);
@@ -435,7 +445,10 @@ export const SettingsPage: React.FC = () => {
     setNotifStatus(result);
     if (result === 'granted') {
       await updatePreferences({ notifications: { ...notif, enabled: true } });
-      pushToast({ title: 'Local browser reminders enabled', tone: 'success' });
+      pushToast(
+        { title: 'Local browser reminders enabled', tone: 'success', quietHoursSensitive: true },
+        { ageBand: account?.ageBand },
+      );
     } else {
       pushToast({
         title: 'Notification permission was not granted',
@@ -454,7 +467,10 @@ export const SettingsPage: React.FC = () => {
     }
     if (state === 'granted') {
       await updatePreferences({ notifications: { ...notif, enabled: true } });
-      pushToast({ title: 'Local browser reminders enabled', tone: 'success' });
+      pushToast(
+        { title: 'Local browser reminders enabled', tone: 'success', quietHoursSensitive: true },
+        { ageBand: account?.ageBand },
+      );
       return;
     }
     if (state === 'denied') {
@@ -926,6 +942,12 @@ export const SettingsPage: React.FC = () => {
                   className="chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2 py-1 text-xs font-mono text-[var(--ink-primary)]"
                 />
               </div>
+              {(account?.ageBand === '13_15' || account?.ageBand === '16_17') && (
+                <p data-testid="teen-quiet-hours-note" className="w-full text-[11px] text-[var(--ink-secondary)] leading-snug">
+                  Teen accounts never receive local reminders during quiet hours ({notif.quietHoursStart} –{' '}
+                  {notif.quietHoursEnd}).
+                </p>
+              )}
             </div>
           </ChamferPanel>
 
@@ -1047,6 +1069,7 @@ export const DataManagementPage: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [importPreview, setImportPreview] = useState<ImportPreviewSummary | null>(null);
+  const [lastBackupAt, setLastBackupAt] = useState<Date | null>(() => readLastBackupAt());
   const [conflictStrategy, setConflictStrategy] = useState<
     'merge_keep_existing' | 'merge_prefer_imported' | 'replace_all'
   >('merge_keep_existing');
@@ -1068,6 +1091,9 @@ export const DataManagementPage: React.FC = () => {
     link.remove();
     URL.revokeObjectURL(url);
     pushToast({ title: 'JSON backup exported', description: 'Zero secrets included.', tone: 'success' });
+    // Persist the last-backup timestamp for the Local Backup Safety Net panel.
+    recordBackupTimestamp();
+    setLastBackupAt(readLastBackupAt());
   }, [data, pushToast]);
 
   const dataUtilityConfig = useMemo(
@@ -1106,6 +1132,12 @@ export const DataManagementPage: React.FC = () => {
     [data, handleExport],
   );
   useRegisterContextualUtility(dataUtilityConfig);
+
+  const backupReminder = useMemo(() => evaluateBackupReminderState(lastBackupAt), [lastBackupAt]);
+  const backupSafetyWarning = useMemo(
+    () => getBackupSafetyWarning(readBackupSafetyEnvironment()),
+    [],
+  );
 
   if (!data) return <SkeletonBlock className="h-64" />;
 
@@ -1228,6 +1260,52 @@ export const DataManagementPage: React.FC = () => {
             )}
           </div>
         )}
+      </ChamferPanel>
+
+      {/* Local Backup Safety Net */}
+      <ChamferPanel chamfer="md" accentTop className="p-3.5 space-y-2.5">
+        <SectionHeader title="Local Backup Safety Net" />
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="space-y-0.5 min-w-0">
+            <p className="text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--ink-muted)]">
+              Storage:{' '}
+              <span className="text-[var(--ink-primary)]">
+                {storageInfo
+                  ? storageInfo.persisted === true
+                    ? 'Persistent'
+                    : storageInfo.persisted === false
+                      ? 'Best-effort'
+                      : 'Unknown'
+                  : 'Unknown'}
+              </span>
+              {' · '}
+              Last backup:{' '}
+              <span className="text-[var(--ink-primary)]">{formatLastBackupLabel(lastBackupAt)}</span>
+            </p>
+            <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
+              {backupReminder.reminderDue
+                ? lastBackupAt === null
+                  ? `No JSON backup recorded yet. Export one now — a backup is recommended at least every ${BACKUP_REMINDER_INTERVAL_DAYS} days.`
+                  : `Last backup was ${backupReminder.daysSinceBackup} days ago. A backup is recommended at least every ${BACKUP_REMINDER_INTERVAL_DAYS} days.`
+                : `Next backup reminder in ${backupReminder.daysUntilReminder} day${backupReminder.daysUntilReminder === 1 ? '' : 's'}.`}
+            </p>
+            {backupSafetyWarning && (
+              <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">{backupSafetyWarning}</p>
+            )}
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {backupReminder.reminderDue && (
+              <span className="inline-flex items-center gap-1 px-2 py-1 chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--ink-primary)]">
+                <Bell className="w-3 h-3" />
+                Backup due
+              </span>
+            )}
+            <Button size="sm" onClick={handleExport}>
+              <Download className="w-3.5 h-3.5" />
+              Export Backup Now
+            </Button>
+          </div>
+        </div>
       </ChamferPanel>
 
       {/* Single-Row 3-Column Operations: Export, Import, Deletion */}
@@ -1739,6 +1817,24 @@ export const PrivacyPage: React.FC = () => {
               className="inline-flex items-center min-h-[24px] px-2 text-[10.5px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
             >
               Data Retention
+            </Link>
+            <Link
+              to="/legal/health-data"
+              className="inline-flex items-center min-h-[24px] px-2 text-[10.5px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
+            >
+              Health Data
+            </Link>
+            <Link
+              to="/legal/copyright"
+              className="inline-flex items-center min-h-[24px] px-2 text-[10.5px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
+            >
+              Copyright / DMCA
+            </Link>
+            <Link
+              to="/legal/community-guidelines"
+              className="inline-flex items-center min-h-[24px] px-2 text-[10.5px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
+            >
+              Community Guidelines
             </Link>
           </div>
         </ChamferPanel>

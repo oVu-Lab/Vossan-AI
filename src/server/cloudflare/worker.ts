@@ -73,6 +73,7 @@ import {
 } from './authService';
 import { GlobalQuotaCoordinatorDO } from './globalQuotaCoordinatorDO';
 import { handlePremiumApiRoute, isPremiumApiRoute } from './premiumRoutes';
+import { normalizeCountryCode, TRUSTED_COUNTRY_HEADER } from '../../domain/regionPolicy';
 import {
   buildDefaultAnonymousSnapshot,
   SessionCoordinatorDO,
@@ -88,6 +89,28 @@ import type {
 } from './types';
 
 export { SessionCoordinatorDO, GlobalQuotaCoordinatorDO, UserSyncCoordinatorDO };
+
+export type CloudflareRequestWithProperties = Request & {
+  cf?: { country?: string };
+};
+
+/**
+ * Direct Worker country resolution (PR 2 hardening).
+ *
+ * Prefer `request.cf?.country` BEFORE the `X-Vossan-Country` header whenever
+ * `request.cf?.country` is present, so a direct hit to the Worker from a
+ * blocked country can never spoof `X-Vossan-Country: US`. Fall back to the
+ * header only when `request.cf?.country` is absent (Service Binding hop from
+ * `functions/api/[[path]].ts`, which strips client headers and forwards the
+ * edge-derived country, or local tests).
+ */
+export function resolveRequestCountry(request: Request): string {
+  const cfCountry = (request as CloudflareRequestWithProperties).cf?.country;
+  if (typeof cfCountry === 'string' && cfCountry.trim().length > 0) {
+    return normalizeCountryCode(cfCountry);
+  }
+  return normalizeCountryCode(request.headers.get(TRUSTED_COUNTRY_HEADER));
+}
 
 const WAITLIST_COOKIE_NAME = 'vossan_waitlist_sid';
 
@@ -359,6 +382,7 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
           requestId,
           nowMs: nowProvider(),
           clientIp,
+          country: resolveRequestCountry(request),
           emailProvider: options.emailProvider,
           fetchImpl: options.fetchImpl,
           respondJson: (status, payload, extraHeaders) =>

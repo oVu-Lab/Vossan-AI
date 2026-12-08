@@ -37,6 +37,7 @@ export const E2eeSyncPanel: React.FC = () => {
     e2eeStatus,
     e2eeError,
     updateSyncConsents,
+    updateAccountProfile,
     refreshE2eeState,
     prepareE2eeEnrollment,
     completeE2eeEnrollment,
@@ -97,6 +98,34 @@ export const E2eeSyncPanel: React.FC = () => {
   const isInitialized = Boolean(serverState?.initialized);
   const deviceStatus = serverState?.deviceStatus ?? 'unregistered';
   const rotationRequired = Boolean(serverState?.rotationRequired);
+
+  // Health-data sync consent (PR 2, Item 4): routed through the CSRF-protected
+  // PremiumContext profile-update pipeline (PATCH /api/auth/profile), never a
+  // raw fetch. Ages 13–15 are hard-blocked by design (local on-device only).
+  const [healthSyncBusy, setHealthSyncBusy] = useState(false);
+  const isHealthSyncBlocked = account?.ageBand === '13_15';
+  const handleHealthSyncToggle = async (next: boolean) => {
+    if (!account || healthSyncBusy) return;
+    setHealthSyncBusy(true);
+    try {
+      await updateAccountProfile({ healthDataSyncConsented: next });
+      pushToast({
+        title: next ? 'Health data sync enabled' : 'Health data sync disabled',
+        description: next
+          ? 'Workouts, nutrition, and wellbeing logs will sync across devices.'
+          : 'Workouts, nutrition, and wellbeing logs stay on this device only.',
+        tone: 'info',
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Could not update health data sync',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    } finally {
+      setHealthSyncBusy(false);
+    }
+  };
 
   const statusBadge = (() => {
     if (!account) return { label: 'Sign in required', tone: 'muted' as const };
@@ -589,6 +618,37 @@ export const E2eeSyncPanel: React.FC = () => {
             />
           </label>
         </div>
+
+        {/* Health Data Sync consent (Workouts, Nutrition, Wellbeing) — server-side opt-in via the CSRF-protected profile pipeline. */}
+        <label
+          className={`flex items-start justify-between gap-3 p-3.5 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)] ${
+            account && !isHealthSyncBlocked ? 'cursor-pointer' : 'opacity-75 cursor-not-allowed'
+          }`}
+        >
+          <div>
+            <p className="text-sm font-medium text-[var(--ink-primary)] flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+              Sync Health Data (Workouts, Nutrition, Wellbeing)
+            </p>
+            <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
+              {!account
+                ? 'Sign in to choose whether workouts, nutrition, and wellbeing logs sync across devices.'
+                : isHealthSyncBlocked
+                  ? 'Ages 13–15: health data stays local on-device only (cloud sync disabled by design).'
+                  : 'Off by default. Optional separate opt-in consent; turn it off anytime to keep health data on this device only.'}
+            </p>
+          </div>
+          <input
+            type="checkbox"
+            data-testid="toggle-health-data-sync"
+            disabled={!account || isHealthSyncBlocked || healthSyncBusy}
+            checked={Boolean(account?.healthDataSyncConsented)}
+            onChange={(e) => void handleHealthSyncToggle(e.target.checked)}
+            className={`w-4 h-4 mt-1 accent-[var(--accent-primary)] ${
+              account && !isHealthSyncBlocked ? 'cursor-pointer' : 'cursor-not-allowed'
+            }`}
+          />
+        </label>
       </div>
 
       {/* Dialog 1: Initial E2EE Enrollment & Recovery Key Save Confirmation */}
