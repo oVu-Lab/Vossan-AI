@@ -17,3 +17,26 @@ Last updated: December 2026
 - Accepted only via `vossan.contact@gmail.com` with subject `[LEGAL REQUEST]`.
 - Require valid legal process (subpoena, court order, warrant) except for verified emergency disclosure requests.
 - Log every incoming legal request, legal basis, reviewer, and disclosure in the moderation audit trail.
+
+## 5. Under-13 Fast Purge (COPPA)
+When Vossan AI obtains actual knowledge that a cloud account holder is under 13 (from a report with reason "Someone may be under 13", from support correspondence, or from the user's own writing), an admin runs the fast purge immediately — do not wait for a weekly review cycle.
+- Endpoint: `POST /api/admin/compliance/users/:userId/under-13-purge` with the `X-Vossan-Admin-Secret` header and an allowed `Origin` header (see §1). No user session is required.
+- What it does, in order: (1) revokes all sessions and devices immediately; (2) deletes synced records, XP entries, day sessions, auth tokens, and the user's own reports/blocks; (3) deletes all of the user's posts and comments EXCEPT those with `legal_hold = 1`; (4) scrubs profile PII (email, display name, handle, bio) and marks the account `deleted`; (5) writes a non-identifying audit row (`action = 'coppa_under_13_purge'`, accountIdHash/userId only — never an email in `details_json`).
+- `legal_hold = 1` posts/comments are preserved for mandatory reporting retention: they stay soft-hidden (`hidden_by_moderation`) with title/body replaced by `[removed]` and `report_count` reset to 0. Set `legal_hold = 1` on content BEFORE running the purge when it is evidence for a CSAM/NCMEC report or a law-enforcement request.
+- After the purge, verify: `moderation_audit_log` contains the `coppa_under_13_purge` row; the user cannot sign in (sessions revoked); no post/comment by that user is visible in either Community segment except legal-hold rows, which are hidden.
+
+## 6. Strike Ladder, Appeals, and the Permanent-Ban Fix
+- Ladder: 1st strike = warning, 2nd = 24-hour posting pause, 3rd = 7-day suspension, 4th = permanent Community ban. Issue via `POST /api/admin/moderation/strikes` (`strikeType`: `warning` | `pause_24h` | `suspend_7d` | `permanent_ban`).
+- Appeals: users submit from Profile > Account Standing (`POST /api/community/appeals`). Resolve via `POST /api/admin/moderation/appeals/:appealId/resolve` with `outcome` `upheld` | `overturned`. The appeal id IS the strike id.
+- Permanent-ban fix: overturning an appeal clears the ban ONLY when no other permanent-ban strike remains, and clears a pause ONLY when no other active pause/suspension strike still applies. Never clear `community_banned_at_ms` by hand — resolve the appeals and let the service recompute.
+- A Community ban never deletes the local workspace; the user can always export local data.
+
+## 7. Brigading (Coordinated Report Floods)
+- When a report is flagged `brigading_detected` (coordinated flood), the content is NOT auto-hidden even at the 3-report threshold. The report carries `admin_note` explaining the hold.
+- Admin review: read the flagged reports, check whether the reporters are real distinct users, then either dismiss the reports (content stays) or action them (hide + strike the author if the content violates the guidelines). Never auto-hide on report count alone while a brigading flag is open.
+
+## 8. Layer 2 AI Screening (Optional)
+- Community posts/comments pass Layer 1 deterministic filtering always. Layer 2 AI screening runs ONLY when the operator configured an OpenAI-compatible Moderation API (`MODERATION_AI_ENDPOINT`, `MODERATION_AI_API_KEY`, `MODERATION_AI_MODEL`) AND the user consented. It transmits ONLY the raw post/comment text — no userId, email, handle, age band, or IP.
+- Flagged content is rejected with `400 AI_SAFETY_REJECTED`. Severe categories (sexual/minors, self-harm, violence) write an urgent `moderation_audit_log` entry (`ai_moderation_urgent_flag`); content is never hard-deleted by the adapter.
+- Provider error/timeout: fail-closed (`MODERATION_AI_FAIL_CLOSED=true`) rejects with `503 MODERATION_SERVICE_UNAVAILABLE`; fail-open falls back to Layer 1 and writes an `ai_moderation_provider_error` audit warning.
+- Users withdraw consent from Profile > Account Standing (AI moderation toggle). Withdrawal stops Layer 2 screening for later posts; it never deletes the audit log.

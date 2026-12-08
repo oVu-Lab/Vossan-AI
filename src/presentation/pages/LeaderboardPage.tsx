@@ -1,12 +1,26 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Award, ChevronLeft, ChevronRight, Medal, RefreshCw, ShieldCheck, Trophy } from 'lucide-react';
-import type { LeaderboardPageResponse, LeaderboardPeriod } from '../../domain/premiumContracts';
+import { Award, ChevronLeft, ChevronRight, Flag, Medal, RefreshCw, ShieldCheck, Trophy } from 'lucide-react';
+import type {
+  CommunityReportReason,
+  LeaderboardPageResponse,
+  LeaderboardPeriod,
+} from '../../domain/premiumContracts';
+import { COMMUNITY_REPORT_REASONS } from '../../domain/premiumContracts';
 import { AdBlockPremiumGate, AdSenseSlot } from '../components/AdSenseSlot';
 import { useApp } from '../context/AppContext';
 import { usePremium } from '../context/PremiumContext';
 import { ChamferPanel } from '../design-system/hud';
-import { Button, ErrorState, PageHeader, SegmentedTabs, SkeletonBlock } from '../design-system/primitives';
+import {
+  Button,
+  Dialog,
+  ErrorState,
+  PageHeader,
+  SegmentedTabs,
+  Select,
+  SkeletonBlock,
+  TextArea,
+} from '../design-system/primitives';
 
 export const LeaderboardPage: React.FC = () => {
   const { services, pushToast } = useApp();
@@ -17,6 +31,40 @@ export const LeaderboardPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [visibilityBusy, setVisibilityBusy] = useState(false);
+
+  // Report Nickname (PR 3): report an inappropriate leaderboard display name.
+  const [nicknameReportTarget, setNicknameReportTarget] = useState<{
+    userId: string;
+    displayName: string;
+    handle: string;
+  } | null>(null);
+  const [nicknameReportReason, setNicknameReportReason] = useState<CommunityReportReason>('spam');
+  const [nicknameReportDetails, setNicknameReportDetails] = useState('');
+  const [submittingNicknameReport, setSubmittingNicknameReport] = useState(false);
+
+  const handleNicknameReportSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!nicknameReportTarget || submittingNicknameReport) return;
+    setSubmittingNicknameReport(true);
+    try {
+      await services.premiumService.reportLeaderboardNickname({
+        targetUserId: nicknameReportTarget.userId,
+        reason: nicknameReportReason,
+        details: nicknameReportDetails.trim() || undefined,
+      });
+      setNicknameReportTarget(null);
+      setNicknameReportDetails('');
+      pushToast({ title: 'Nickname report submitted', tone: 'info' });
+    } catch (err) {
+      pushToast({
+        title: 'Report failed',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    } finally {
+      setSubmittingNicknameReport(false);
+    }
+  };
 
   // Leaderboard visibility (PR 2, Item 4): routed through the CSRF-protected
   // PremiumContext profile-update pipeline (PATCH /api/auth/profile), never a
@@ -237,6 +285,7 @@ export const LeaderboardPage: React.FC = () => {
                         <th className="py-2 px-3 text-right">Period XP</th>
                         <th className="py-2 px-3 text-right">Verified Total</th>
                         <th className="py-2 px-3 text-right">Rewards</th>
+                        <th className="py-2 px-3 text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--border-subtle)] text-xs">
@@ -270,6 +319,25 @@ export const LeaderboardPage: React.FC = () => {
                             </td>
                             <td className="py-1.5 px-3 text-right font-mono text-[11px] text-[var(--ink-muted)]">
                               {entry.committedRewardCount}
+                            </td>
+                            <td className="py-1.5 px-3 text-right">
+                              {!isSelf && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  data-testid={`report-nickname-${entry.userId}`}
+                                  onClick={() =>
+                                    setNicknameReportTarget({
+                                      userId: entry.userId,
+                                      displayName: entry.displayName,
+                                      handle: entry.handle,
+                                    })
+                                  }
+                                  aria-label={`Report nickname of ${entry.displayName}`}
+                                >
+                                  <Flag className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+                                </Button>
+                              )}
                             </td>
                           </tr>
                         );
@@ -311,6 +379,48 @@ export const LeaderboardPage: React.FC = () => {
           </div>
         )}
       </AdBlockPremiumGate>
+
+      {/* Report Nickname Dialog (PR 3) */}
+      <Dialog
+        open={Boolean(nicknameReportTarget)}
+        onClose={() => setNicknameReportTarget(null)}
+        title={
+          nicknameReportTarget
+            ? `Report Nickname: ${nicknameReportTarget.displayName} (@${nicknameReportTarget.handle})`
+            : 'Report Nickname'
+        }
+        maxWidthClass="max-w-md"
+      >
+        <form onSubmit={handleNicknameReportSubmit} className="space-y-4">
+          <Select
+            label="Reason"
+            value={nicknameReportReason}
+            onChange={(e) => setNicknameReportReason(e.target.value as CommunityReportReason)}
+            options={[...COMMUNITY_REPORT_REASONS]}
+          />
+          <TextArea
+            label="Additional Details (optional)"
+            rows={3}
+            maxLength={500}
+            value={nicknameReportDetails}
+            onChange={(e) => setNicknameReportDetails(e.target.value)}
+            placeholder="Briefly explain the issue with this nickname..."
+          />
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setNicknameReportTarget(null)}
+              disabled={submittingNicknameReport}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="danger" disabled={submittingNicknameReport}>
+              {submittingNicknameReport ? 'Submitting...' : 'Submit Report'}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
 
       <AdSenseSlot placementId="leaderboard_banner" />
     </div>

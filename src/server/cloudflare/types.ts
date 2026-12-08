@@ -95,6 +95,18 @@ export interface MeridianWorkerEnv {
   CERTIFIED_CMP_ACTIVE?: string;
   ENABLE_PAID_PREMIUM?: string;
 
+  /** Optional Layer 2 AI moderation (OpenAI-compatible Moderation API only; never Gemini). Unset = Layer 1 only. */
+  MODERATION_AI_ENDPOINT?: string;
+  MODERATION_AI_API_KEY?: string;
+  MODERATION_AI_MODEL?: string;
+  /** 'true' = reject on provider error/timeout (503); otherwise fall back to Layer 1 + audit warning. */
+  MODERATION_AI_FAIL_CLOSED?: string;
+
+  /** Admin moderation endpoints (see docs/SECURITY.md). Unset = admin routes fail closed with 503. */
+  ADMIN_MODERATION_SECRET?: string;
+  CF_ACCESS_TEAM_DOMAIN?: string;
+  CF_ACCESS_AUD?: string;
+
   // Gemini Model Pool & Timeout Overrides
   MERIDIAN_GEMINI_ENABLE_MODELS?: string;
   MERIDIAN_GEMINI_DISABLE_MODELS?: string;

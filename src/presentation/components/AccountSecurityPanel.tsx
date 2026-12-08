@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Download,
@@ -9,7 +9,7 @@ import {
   Shield,
   Trash2,
 } from 'lucide-react';
-import type { RegisteredDeviceInfo } from '../../domain/premiumContracts';
+import type { CommunityStanding, RegisteredDeviceInfo } from '../../domain/premiumContracts';
 import { useApp } from '../context/AppContext';
 import { usePremium } from '../context/PremiumContext';
 import { ChamferPanel } from '../design-system/hud';
@@ -32,7 +32,7 @@ function formatPlatformLabel(platform: RegisteredDeviceInfo['platform']): string
  * - Honestly surfaces Email Delivery status (including unavailable when provider is unconfigured).
  */
 export const AccountSecurityPanel: React.FC = () => {
-  const { pushToast } = useApp();
+  const { services, pushToast } = useApp();
   const {
     account,
     devices,
@@ -66,6 +66,74 @@ export const AccountSecurityPanel: React.FC = () => {
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deletingAccount, setDeletingAccount] = useState(false);
+
+  // Community Standing & Appeals (PR 3)
+  const [standing, setStanding] = useState<CommunityStanding | null>(null);
+  const [standingLoading, setStandingLoading] = useState(false);
+  const [togglingConsent, setTogglingConsent] = useState(false);
+  const [appealReasons, setAppealReasons] = useState<Record<string, string>>({});
+  const [submittingAppealId, setSubmittingAppealId] = useState<string | null>(null);
+
+  const loadStanding = useCallback(async () => {
+    if (!account) return;
+    setStandingLoading(true);
+    try {
+      const res = await services.premiumService.getCommunityStanding();
+      setStanding(res);
+    } catch {
+      // Standing is best-effort: the rest of the panel still works without it.
+    } finally {
+      setStandingLoading(false);
+    }
+  }, [account, services.premiumService]);
+
+  useEffect(() => {
+    void loadStanding();
+  }, [loadStanding]);
+
+  const handleToggleModerationConsent = async () => {
+    if (!standing || togglingConsent) return;
+    const consented = Boolean(standing.aiModerationConsentedAtIso);
+    setTogglingConsent(true);
+    try {
+      await services.premiumService.setCommunityModerationConsent(!consented);
+      await loadStanding();
+      pushToast({
+        title: !consented ? 'AI moderation screening enabled' : 'AI moderation screening withdrawn',
+        tone: 'info',
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Could not update AI moderation consent',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    } finally {
+      setTogglingConsent(false);
+    }
+  };
+
+  const handleSubmitAppeal = async (strikeId: string) => {
+    if (submittingAppealId) return;
+    setSubmittingAppealId(strikeId);
+    try {
+      await services.premiumService.submitCommunityAppeal(
+        strikeId,
+        appealReasons[strikeId]?.trim() || undefined,
+      );
+      setAppealReasons((prev) => ({ ...prev, [strikeId]: '' }));
+      await loadStanding();
+      pushToast({ title: 'Appeal submitted', tone: 'info' });
+    } catch (err) {
+      pushToast({
+        title: 'Appeal failed',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    } finally {
+      setSubmittingAppealId(null);
+    }
+  };
 
   const deviceNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -252,6 +320,125 @@ export const AccountSecurityPanel: React.FC = () => {
               </Button>
             </div>
           </form>
+        )}
+      </ChamferPanel>
+
+      {/* 1b. Community Standing & Appeals (PR 3) */}
+      <ChamferPanel chamfer="md" className="p-6 space-y-3" data-testid="community-standing-panel">
+        <div className="flex items-center gap-2">
+          <Shield className="w-4 h-4 text-[var(--accent-primary)]" />
+          <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
+            Community Standing &amp; Appeals
+          </h3>
+        </div>
+        {standingLoading && !standing ? (
+          <p className="text-xs text-[var(--ink-muted)]">Loading community standing...</p>
+        ) : !standing ? (
+          <p className="text-xs text-[var(--ink-muted)]">Community standing is unavailable right now.</p>
+        ) : (
+          <div className="space-y-3 text-xs">
+            <div className="space-y-1 text-[var(--ink-secondary)]">
+              <p>
+                Status:{' '}
+                {standing.banned ? (
+                  <span className="font-medium text-[var(--state-danger)]">
+                    Suspended{standing.bannedReason ? ` — ${standing.bannedReason}` : ''}
+                  </span>
+                ) : standing.pausedUntilIso &&
+                  new Date(standing.pausedUntilIso).getTime() > Date.now() ? (
+                  <span className="font-medium text-[var(--state-warning)]">
+                    Paused until {new Date(standing.pausedUntilIso).toLocaleString()}
+                  </span>
+                ) : (
+                  <span className="font-medium text-[var(--state-success)]">In good standing</span>
+                )}
+              </p>
+              <p>
+                Community Guidelines:{' '}
+                {standing.guidelinesAcceptedAtIso
+                  ? `Accepted ${new Date(standing.guidelinesAcceptedAtIso).toLocaleDateString()}`
+                  : 'Not yet accepted'}
+              </p>
+              <p>
+                AI moderation screening:{' '}
+                {standing.aiModerationConsentedAtIso
+                  ? `Enabled ${new Date(standing.aiModerationConsentedAtIso).toLocaleDateString()}`
+                  : standing.aiModerationDeclinedAtIso
+                    ? `Declined ${new Date(standing.aiModerationDeclinedAtIso).toLocaleDateString()}`
+                    : 'No choice made yet'}
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant="secondary"
+              data-testid="community-moderation-consent-toggle"
+              disabled={togglingConsent}
+              onClick={() => void handleToggleModerationConsent()}
+            >
+              {togglingConsent
+                ? 'Updating...'
+                : standing.aiModerationConsentedAtIso
+                  ? 'Withdraw AI Moderation Consent'
+                  : 'Enable AI Moderation Screening'}
+            </Button>
+            {standing.strikes.length === 0 ? (
+              <p className="text-[var(--ink-muted)]">No strikes on your account.</p>
+            ) : (
+              <div className="space-y-2">
+                {standing.strikes.map((strike) => (
+                  <div
+                    key={strike.id}
+                    className="p-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] space-y-2"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-medium text-[var(--ink-primary)]">
+                        {strike.type.replace('_', ' ')} — {strike.reason}
+                      </p>
+                      <span className="font-mono text-[10px] uppercase text-[var(--ink-muted)]">
+                        Appeal: {strike.appealStatus}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[var(--ink-muted)]">
+                      {new Date(strike.createdAtIso).toLocaleString()}
+                      {strike.expiresAtIso
+                        ? ` · Expires ${new Date(strike.expiresAtIso).toLocaleString()}`
+                        : ''}
+                    </p>
+                    {strike.appealStatus === 'none' && (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void handleSubmitAppeal(strike.id);
+                        }}
+                        className="flex flex-col sm:flex-row gap-2"
+                      >
+                        <div className="flex-1">
+                          <Input
+                            label="Appeal reason (optional)"
+                            value={appealReasons[strike.id] ?? ''}
+                            onChange={(e) =>
+                              setAppealReasons((prev) => ({ ...prev, [strike.id]: e.target.value }))
+                            }
+                            placeholder="Explain why this strike should be reviewed..."
+                          />
+                        </div>
+                        <div className="self-end">
+                          <Button
+                            type="submit"
+                            size="sm"
+                            disabled={submittingAppealId === strike.id}
+                            data-testid={`submit-appeal-${strike.id}`}
+                          >
+                            {submittingAppealId === strike.id ? 'Submitting...' : 'Submit Appeal'}
+                          </Button>
+                        </div>
+                      </form>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         )}
       </ChamferPanel>
 

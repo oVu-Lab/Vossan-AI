@@ -34,6 +34,11 @@ accountable. These rules keep it safe and supportive for everyone aged 13 and up
 10. Anything illegal.
 In teen spaces, posts can't include body weight, measurements, or calorie numbers.
 
+## How posts are screened
+- Every post and comment passes an automatic safety check first (Layer 1). It blocks links, personal/contact information, sexual content, self-harm and eating-disorder promotion, and — in teen spaces — body weight, measurements, and calorie numbers.
+- Optional AI screening (Layer 2) may also review your post or comment, but ONLY if you agreed to it. It sends ONLY the text you wrote to an OpenAI-compatible moderation service — never your name, handle, email, age, or IP address — and it is never Google Gemini. You can turn it off anytime in Profile > Account Standing; turning it off only stops the AI review, and the automatic safety check still applies.
+- If the screening service is temporarily unavailable and fail-closed mode is on, posting waits until it is back. Otherwise the automatic safety check alone decides.
+
 ## If you're struggling
 If you're thinking about hurting yourself, you're not alone. In the US, call or text 988
 (Suicide & Crisis Lifeline) or text HOME to 741741 (Crisis Text Line). If you're in
@@ -58,6 +63,12 @@ immediate danger, call 911.
 ## Appeals
 You'll always see why we acted. Open Profile > Account Standing and tap Appeal, or email
 vossan.contact@gmail.com with the subject [APPEAL]. A person reviews every appeal.
+
+## If someone is under 13
+If we learn that an account holder is under 13, we immediately sign out all their devices,
+delete their synced records and profile information, and delete their posts and comments —
+except content kept under a legal hold for a mandatory report, which stays hidden with its
+text removed. You can report a suspected under-13 user by choosing "Someone may be under 13".
 
 ## Changes
 We may update these guidelines. We'll show a notice in the app when we do.

@@ -630,6 +630,15 @@ describe('Meridian Premium Backend — D1 Migrations, Auth, Sync, DO, Leaderboar
       body: { email: 'peer3@example.com', password: 'Password123!', displayName: 'Peer3', handle: 'peer3', deviceId: 'dev-p3', termsAcceptance: PREMIUM_TEST_TERMS_ACCEPTANCE },
     });
 
+    // PR 3: Community posting requires accepting the Community Guidelines first.
+    for (const u of [u1, u2, u3, u4]) {
+      const accepted = await apiReq(handler, env, 'POST', '/api/community/guidelines/accept', {
+        cookie: u.cookie,
+        body: {},
+      });
+      assert.equal(accepted.res.status, 200);
+    }
+
     // Link-spam rejected by automated moderation
     const spamRes = await apiReq(handler, env, 'POST', '/api/community/posts', {
       cookie: u1.cookie,
