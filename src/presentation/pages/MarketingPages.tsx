@@ -22,7 +22,7 @@ export const FeaturePage: React.FC = () => {
   return (
     <MarketingLayout>
       <Seo
-        title={`${feature.name} — Vossan Personal OS`}
+        title={`${feature.name} — Vossan AI`}
         description={feature.metaDescription}
         path={path}
         jsonLd={[
@@ -125,8 +125,8 @@ export const FeaturePage: React.FC = () => {
 export const NotFoundPage: React.FC = () => (
   <MarketingLayout>
     <Seo
-      title="Signal lost · 404 — Vossan"
-      description="This page could not be found. Return to the Vossan home screen."
+      title="Signal lost · 404 — Vossan AI"
+      description="This page could not be found. Return to the Vossan AI home screen."
       path="/404"
       noindex
     />

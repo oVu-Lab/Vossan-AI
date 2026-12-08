@@ -3,13 +3,13 @@
  * Everything here is static: no network calls, no cookies, no third-party scripts.
  */
 export const SITE_ORIGIN = 'https://vossan-ai.pages.dev';
-export const SITE_NAME = 'Vossan';
+export const SITE_NAME = 'Vossan AI';
 export const GITHUB_URL = 'https://github.com/oVu-Lab/Vossan-AI';
 export const LICENSE_NAME = 'Apache-2.0';
 
 export const POSITIONING = {
   oneLiner: 'Your life, on a heads-up display.',
-  sub: 'Vossan is the free, private AI Personal OS for habits, goals, focus, fitness, and growth — everything stays on your device.',
+  sub: 'Vossan AI is a free, local-first AI Personal OS for habits, goals, focus, fitness, and growth — stays on your device unless you opt into Cloud Sync or BYOK AI.',
   kicker: '// AI PERSONAL OS · v1.0',
   proofChips: ['LOCAL-FIRST · NO ACCOUNT', 'FREE FOREVER · APACHE-2.0', 'BRING YOUR OWN AI KEY'],
 } as const;
@@ -19,7 +19,7 @@ export const POSITIONING = {
  * they now live in a footnote under the fold and in the FAQ.
  */
 export const LEGAL_DISCLAIMERS = {
-  notProvider: 'Vossan is not an AI model provider and is not affiliated with Google or Gemini.',
+  notProvider: 'Vossan AI is not an AI model provider and is not affiliated with Google or Gemini.',
   noAgeDeclaration:
     'No country or age declaration is required to use Vossan locally. Individual AI providers apply their own eligibility rules only when you choose to connect or use them.',
 } as const;

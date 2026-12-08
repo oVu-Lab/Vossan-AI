@@ -418,11 +418,11 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
   const handleSelectProvider = async (next: AIProviderType) => {
     if (next === 'gemini') {
       if (isMinorCloudAccount) {
-        setFormError('Google Gemini is hidden for teen accounts (13–17) under Google’s 18+ terms. Use a custom provider instead.');
+        setFormError('Google Gemini is hidden for teen accounts (13–17) under Google’s 18+ terms. Custom endpoints remain fail-closed until verified by Vossan AI; all non-AI features work locally.');
         return;
       }
       if (!regionGeminiAllowed) {
-        setFormError('Google Gemini is not available in your region. Use a custom provider instead.');
+        setFormError('Google Gemini is not available in your region. Custom endpoints remain fail-closed until verified by Vossan AI; all non-AI features work locally.');
         return;
       }
     }
@@ -996,7 +996,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
               {selectedProvider === 'gemini' && <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />}
             </div>
             <p className="text-[11px] text-[var(--ink-secondary)] mt-0.5 leading-snug">
-              Recommended · 18+ required under Google’s terms.
+              Advanced (18+) · required under Google’s terms.
               {!regionGeminiAllowed && ' Not available in your region.'}
             </p>
           </button>
@@ -1020,7 +1020,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
               {selectedProvider === 'custom' && <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />}
             </div>
             <p className="text-[11px] text-[var(--ink-secondary)] mt-0.5 leading-snug">
-              Any OpenAI-compatible HTTPS endpoint.
+              OpenAI-compatible HTTPS endpoint (fails closed until Vossan AI reviews its terms).
             </p>
           </button>
         </div>
@@ -1133,6 +1133,11 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                   itself or to other providers.
                 </p>
                 <p>{geminiEligibility.message}</p>
+                <p data-testid="gemini-free-tier-warning">
+                  <strong>Google Gemini Free-Tier Warning:</strong> Outside the EEA, UK, and Switzerland, Google may use
+                  unpaid/free-tier prompts and responses to improve its products, and human reviewers may read them. Do
+                  not submit sensitive, confidential, or personal information to unpaid Gemini services.
+                </p>
               </div>
             )}
 
@@ -1869,9 +1874,9 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
       ) : (
         <p data-testid="ai-provider-choose-prompt" className="text-xs text-[var(--ink-secondary)] py-2">
           {isMinorCloudAccount
-            ? 'Google Gemini is hidden for teen accounts (13–17). Choose Custom Provider above to connect your own OpenAI-compatible endpoint.'
+            ? 'Google Gemini is hidden for teen accounts (13–17). Unverified custom OpenAI-compatible endpoints remain fail-closed until Vossan AI reviews their terms; all non-AI features work locally without an AI provider.'
             : !regionGeminiAllowed
-              ? 'Google Gemini is not available in your region. Choose Custom Provider above to connect your own OpenAI-compatible endpoint.'
+              ? 'Google Gemini is not available in your region. Unverified custom OpenAI-compatible endpoints remain fail-closed until Vossan AI reviews their terms; all non-AI features work locally without an AI provider.'
               : 'Choose a provider above to set up AI. No provider is selected until you pick one.'}
         </p>
       )}
@@ -1881,7 +1886,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
         <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-3">
           {isMinorCloudAccount ? (
             <p className="text-xs text-[var(--ink-muted)]">
-              Teen accounts use a custom provider only — Google Gemini requires 18+.
+              Google Gemini requires 18+ and is hidden for teen accounts; custom endpoints stay fail-closed until verified by Vossan AI.
             </p>
           ) : (
             <>

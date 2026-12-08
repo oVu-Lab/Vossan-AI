@@ -169,7 +169,7 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
         {/* Top Chassis Header Bar */}
         <div className="relative z-10 flex items-center justify-between gap-2 pb-2 mb-2 border-b border-[var(--border-subtle)]/70">
           <span className="font-mono text-[9.5px] font-semibold tracking-[0.18em] uppercase text-[var(--ink-secondary)]">
-            CORE // MK-IV AVIONICS
+            CORE // LOCAL-FIRST HUD
           </span>
           <span className="inline-flex items-center gap-1.5 font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--signal-emerald)]">
             <span className="h-1.5 w-1.5 rounded-full bg-[var(--signal-emerald)] shadow-[0_0_6px_var(--signal-emerald)]" />

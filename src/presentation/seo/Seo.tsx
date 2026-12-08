@@ -53,21 +53,21 @@ export const Seo: React.FC<SeoProps> = ({ title, description, path, image = OG_I
 
 export const PUBLIC_ROUTE_META = {
   '/about': {
-    title: 'About Vossan — the private AI Personal OS',
+    title: 'About Vossan AI — the private AI Personal OS',
     description:
       'Vossan is an independent, local-first AI Personal OS. Learn what it is, what it is not, and how your data and AI keys stay under your control.',
   },
   '/pricing': {
-    title: 'Vossan Pricing — free local, $0.99/mo ad-free',
+    title: 'Vossan AI Pricing — free local, $0.99/mo Coming Soon',
     description:
-      'Free forever on your device. Optional hosted sync free with non-personalized ads, or ad-free Paid Premium for $0.99/month. AI usage billed by your provider.',
+      'Free forever on your device. Optional hosted sync free with non-personalized ads; ad-free Paid Premium ($0.99/month) Coming Soon. AI usage billed by your provider.',
   },
   '/contact': {
-    title: 'Contact Vossan — support, feedback & privacy',
+    title: 'Contact Vossan AI — support, feedback & privacy',
     description: 'Email Vossan for general inquiries, technical support, product feedback, or privacy and data requests.',
   },
   '/legal': {
-    title: 'Vossan Policy Center — terms, privacy & more',
+    title: 'Vossan AI Policy Center — terms, privacy & more',
     description: 'Read the Vossan Terms of Service, Privacy Policy and related policies in one public policy center.',
   },
 } as const;

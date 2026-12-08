@@ -1025,4 +1025,132 @@ describe('PR 3 — Community Safety & Moderation (gates, Layer 1/2, segments, bl
     assert.equal((patchedOk.json.user as { displayName: string }).displayName, 'New Name');
     db.close();
   });
+
+  it('16. Self-serve DELETE /api/account preserves legal_hold and open-report posts/comments intact while scrubbing PII and revoking sessions', async () => {
+    const { db, env, worker } = setupEnv();
+    const { pruneExpiredAccountLifecycleEvents, pruneDeletedAccountTombstones } = await import('./authService');
+    const author = await registerUser(worker, env, {
+      email: 'selfdel-author@example.com',
+      handle: 'selfdelauthor',
+      birthYear: 1995,
+      birthMonth: 6,
+    });
+    const reporter = await registerUser(worker, env, {
+      email: 'selfdel-reporter@example.com',
+      handle: 'selfdelreporter',
+      birthYear: 1994,
+      birthMonth: 3,
+    });
+    await req(worker, env, 'POST', '/api/community/guidelines/accept', { cookie: author.cookie, body: {} });
+    await req(worker, env, 'POST', '/api/community/guidelines/accept', { cookie: reporter.cookie, body: {} });
+
+    // Create 3 posts: one under legal_hold = 1, one with an open report, one clean/unreported.
+    const heldPost = await req(worker, env, 'POST', '/api/community/posts', {
+      cookie: author.cookie,
+      body: { category: 'accountability', title: 'Held Evidence Title', body: 'Original held evidence body must survive deletion.' },
+    });
+    assert.equal(heldPost.res.status, 201);
+    const heldPostId = (heldPost.json.post as { id: string }).id;
+    await db.prepare('UPDATE community_posts SET legal_hold = 1 WHERE id = ?').bind(heldPostId).run();
+
+    const reportedPost = await req(worker, env, 'POST', '/api/community/posts', {
+      cookie: author.cookie,
+      body: { category: 'question', title: 'Open Report Title', body: 'Original reported body must survive deletion.' },
+    });
+    assert.equal(reportedPost.res.status, 201);
+    const reportedPostId = (reportedPost.json.post as { id: string }).id;
+    const repRes = await req(worker, env, 'POST', '/api/community/reports', {
+      cookie: reporter.cookie,
+      body: { targetType: 'post', targetId: reportedPostId, reason: 'harassment', details: 'Needs review' },
+    });
+    assert.equal(repRes.res.status, 201);
+
+    const cleanPost = await req(worker, env, 'POST', '/api/community/posts', {
+      cookie: author.cookie,
+      body: { category: 'milestone', title: 'Clean Post', body: 'Unreported post should be deleted.' },
+    });
+    assert.equal(cleanPost.res.status, 201);
+    const cleanPostId = (cleanPost.json.post as { id: string }).id;
+
+    // Seed an old moderation_audit_log row (> 90 days old) and verify 90-day lifecycle prune never deletes it.
+    const oldAuditMs = Date.now() - 120 * 24 * 60 * 60 * 1000;
+    await db
+      .prepare(
+        `INSERT INTO moderation_audit_log (id, actor_user_id, action, target_type, target_id, account_id_hash, details_json, created_at_ms)
+         VALUES ('mod_old_120d', NULL, 'admin_post_removed', 'post', ?, ?, '{}', ?)`,
+      )
+      .bind(heldPostId, 'hash_selfdel_author', oldAuditMs)
+      .run();
+
+    // User deletes their own account.
+    const delRes = await req(worker, env, 'DELETE', '/api/account', {
+      cookie: author.cookie,
+      body: { confirm: true },
+    });
+    assert.equal(delRes.res.status, 200);
+    assert.equal(delRes.json.status, 'deleted');
+
+    // Session is revoked and PII is scrubbed on tombstoned users row.
+    const meAfter = await req(worker, env, 'GET', '/api/auth/me', { cookie: author.cookie });
+    assert.equal(meAfter.json.authenticated, false);
+    const userRow = await db
+      .prepare('SELECT status, email, display_name, public_bio FROM users WHERE user_id = ? LIMIT 1')
+      .bind(author.user.userId)
+      .first<{ status: string; email: string; display_name: string; public_bio: string }>();
+    assert.equal(userRow?.status, 'deleted');
+    assert.equal(userRow?.display_name, 'Deleted Account');
+    assert.equal(userRow?.public_bio, '');
+    assert.notEqual(userRow?.email, 'selfdel-author@example.com');
+
+    // Public feed & detail return empty / 404 for held & reported posts.
+    const feed = await req(worker, env, 'GET', '/api/community/posts', { cookie: reporter.cookie });
+    assert.equal(feed.res.status, 200);
+    assert.equal((feed.json.posts as unknown[]).length, 0);
+    const heldDetail = await req(worker, env, 'GET', `/api/community/posts/${heldPostId}`, { cookie: reporter.cookie });
+    assert.equal(heldDetail.res.status, 404);
+    const reportedDetail = await req(worker, env, 'GET', `/api/community/posts/${reportedPostId}`, { cookie: reporter.cookie });
+    assert.equal(reportedDetail.res.status, 404);
+
+    // D1 still holds original title & body intact with status = 'hidden_by_moderation'; clean post was deleted.
+    const heldDb = await db
+      .prepare('SELECT status, title, body, legal_hold FROM community_posts WHERE id = ? LIMIT 1')
+      .bind(heldPostId)
+      .first<{ status: string; title: string; body: string; legal_hold: number }>();
+    assert.equal(heldDb?.status, 'hidden_by_moderation');
+    assert.equal(heldDb?.title, 'Held Evidence Title');
+    assert.equal(heldDb?.body, 'Original held evidence body must survive deletion.');
+    assert.equal(heldDb?.legal_hold, 1);
+
+    const reportedDb = await db
+      .prepare('SELECT status, title, body FROM community_posts WHERE id = ? LIMIT 1')
+      .bind(reportedPostId)
+      .first<{ status: string; title: string; body: string }>();
+    assert.equal(reportedDb?.status, 'hidden_by_moderation');
+    assert.equal(reportedDb?.title, 'Open Report Title');
+    assert.equal(reportedDb?.body, 'Original reported body must survive deletion.');
+
+    const cleanDb = await db
+      .prepare('SELECT id FROM community_posts WHERE id = ? LIMIT 1')
+      .bind(cleanPostId)
+      .first<{ id: string }>();
+    assert.equal(cleanDb, null);
+
+    // Tombstone GC even 400 days later must NOT cascade-delete a user row that still has held/open-report posts.
+    const futureMs = Date.now() + 400 * 24 * 60 * 60 * 1000;
+    await pruneDeletedAccountTombstones({ db, nowMs: futureMs, force: true });
+    const stillHeld = await db
+      .prepare('SELECT title, body FROM community_posts WHERE id = ? LIMIT 1')
+      .bind(heldPostId)
+      .first<{ title: string; body: string }>();
+    assert.equal(stillHeld?.title, 'Held Evidence Title');
+
+    // 90-day lifecycle audit pruning must never prune moderation_audit_log (2-year retention).
+    await pruneExpiredAccountLifecycleEvents({ db, nowMs: Date.now(), force: true });
+    const auditSurvives = await db
+      .prepare("SELECT id FROM moderation_audit_log WHERE id = 'mod_old_120d' LIMIT 1")
+      .first<{ id: string }>();
+    assert.equal(auditSurvives?.id, 'mod_old_120d');
+
+    db.close();
+  });
 });

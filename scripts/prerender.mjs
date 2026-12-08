@@ -70,8 +70,8 @@ for (const route of PUBLIC_MARKETING_ROUTES) {
   const { body, head } = extractPrerenderHead(rendered);
   if (!head.includes('data-prerender')) throw new Error(`No prerendered SEO head generated for ${route}`);
   const routeHtml = htmlTemplate
-    .replace(/<title data-default-seo>[\s\S]*?<\/title>/, '')
-    .replace(/<meta data-default-seo name="description"[^>]*\/>/, '')
+    .replace(/<title data-default-seo>[\s\S]*?<\/title>\s*/, '')
+    .replace(/<meta data-default-seo[^>]*\/>\s*/g, '')
     .replace('</head>', `${head}\n  </head>`)
     .replace('<div id="root"></div>', `<div id="root">${body}</div>`);
   const destination = path.join(dist, route.slice(1), 'index.html');
@@ -88,8 +88,8 @@ const notFoundMarkup = renderToString(
 );
 const { body: notFoundBody, head: notFoundHead } = extractPrerenderHead(notFoundMarkup);
 const notFoundHtml = htmlTemplate
-  .replace(/<title data-default-seo>[\s\S]*?<\/title>/, '')
-  .replace(/<meta data-default-seo name="description"[^>]*\/>/, '')
+  .replace(/<title data-default-seo>[\s\S]*?<\/title>\s*/, '')
+  .replace(/<meta data-default-seo[^>]*\/>\s*/g, '')
   .replace('</head>', `${notFoundHead}\n  </head>`)
   .replace('<div id="root"></div>', `<div id="root">${notFoundBody}</div>`);
 fs.writeFileSync(path.join(dist, '404.html'), notFoundHtml);

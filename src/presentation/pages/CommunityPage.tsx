@@ -1011,7 +1011,9 @@ export const CommunityPage: React.FC = () => {
         )}
       </Dialog>
 
-      <AdSenseSlot placementId="community_feed_banner" />
+      {account?.ageBand !== '13_15' && account?.ageBand !== '16_17' && (
+        <AdSenseSlot placementId="community_feed_banner" />
+      )}
     </div>
   );
 };

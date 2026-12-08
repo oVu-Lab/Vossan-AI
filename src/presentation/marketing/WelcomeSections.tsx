@@ -1327,7 +1327,7 @@ export const PrivacySection: React.FC = () => {
               code: 'BYOK-02',
               color: '#7C6CFF',
               title: 'Direct AI link',
-              text: 'Your key stays local and talks straight to your chosen provider with zero proxy.',
+              text: 'Browser-direct by default — your API key stays in your browser in default mode.',
             },
             {
               icon: Shield,
@@ -1422,7 +1422,7 @@ export const TESTIMONIALS: readonly Testimonial[] = [];
 
 export const SocialProofSection: React.FC = () => (
   <section id="proof" aria-labelledby="proof-title" className={sectionWrap}>
-    <SectionTitle code="05" kicker="VERIFIED OPEN SOURCE" id="proof-title" title="Built in the open, tested like flight software" />
+    <SectionTitle code="05" kicker="VERIFIED OPEN SOURCE" id="proof-title" title="Built in the open, verified by automated tests" />
     <div className="mt-8 chamfer-md border border-[var(--border-subtle)] dark:border-[rgba(205,224,248,0.14)] bg-[var(--surface-panel)] dark:bg-[#06090F] grid sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
       <div className="p-6 space-y-1.5">
         <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">Automated Verification</p>
@@ -1487,7 +1487,7 @@ export const SocialProofSection: React.FC = () => (
 const PLAN_BULLETS: Record<string, readonly string[]> = {
   free: [
     'All 8 workspace modules in local IndexedDB',
-    'Bring your own AI key (zero proxy)',
+    'Bring your own AI key (browser-direct by default)',
     'Zero ads, zero account, Apache-2.0',
   ],
   'free-premium': [

@@ -765,6 +765,7 @@ export const AICoachPage: React.FC = () => {
     <div className="flex flex-col gap-2 lg:h-full lg:min-h-0">
       <PageHeader
         title="AI Personal Coach"
+        subtitle="General productivity guidance only — not medical, mental health, or dietary advice."
         actions={
           <Button size="sm" onClick={startNewConversation}>
             <MessageSquarePlus className="w-3.5 h-3.5" />
