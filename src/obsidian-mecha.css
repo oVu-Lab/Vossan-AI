@@ -861,3 +861,11 @@
   border-left: 3px solid var(--signal-tactical);
   color: #EFFBFF;
 }
+
+/* Prevent Dashboard hero pilot greeting & rank subtitle truncation on desktop/mobile */
+main header .mecha-frame h1.truncate,
+main header .mecha-frame p.truncate {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}

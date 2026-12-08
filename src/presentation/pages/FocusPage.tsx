@@ -434,7 +434,7 @@ export const FocusPage: React.FC = () => {
         <div className="lg:col-span-7 min-w-0 flex flex-col">
           <HudPanel
             code="FC-01"
-            title="Operating Chronometer"
+            title="Chronometer"
             hero
             watermark="FC"
             status={running ? 'attention' : 'nominal'}
