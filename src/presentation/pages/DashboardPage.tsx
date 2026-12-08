@@ -1012,7 +1012,7 @@ export const DashboardPage: React.FC = () => {
                       className={`mt-2 inline-flex items-center gap-1.5 px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.16em] border ${
                         isArmed
                           ? 'border-[var(--signal-tactical)]/55 bg-[rgba(255,77,31,0.14)] text-[var(--highlight-primary)]'
-                          : 'border-[#2CE8FF]/55 bg-[rgba(44,232,255,0.12)] text-[#2CE8FF]'
+                          : 'border-[#2CE8FF]/55 bg-[rgba(44,232,255,0.12)] text-[var(--accent-strong)] dark:text-[#2CE8FF]'
                       }`}
                     >
                       <span
@@ -1165,7 +1165,7 @@ export const DashboardPage: React.FC = () => {
                   badgeState === 'LOCKED'
                     ? 'border-[var(--signal-emerald)]/50 bg-[rgba(14,232,154,0.12)] text-[var(--signal-emerald)]'
                     : badgeState === 'LIVE'
-                      ? 'border-[#2CE8FF]/50 bg-[rgba(44,232,255,0.12)] text-[#2CE8FF]'
+                      ? 'border-[#2CE8FF]/50 bg-[rgba(44,232,255,0.12)] text-[var(--accent-strong)] dark:text-[#2CE8FF]'
                       : 'border-[var(--border-strong)]/60 bg-[var(--surface-subtle)]/80 dark:bg-[rgba(22,30,46,0.75)] text-[var(--ink-secondary)]';
                 return (
                   <Link

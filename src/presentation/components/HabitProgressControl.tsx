@@ -126,10 +126,9 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
           aria-label={`${completed ? 'Undo completion for' : 'Mark complete'} ${habit.name}`}
           className={`inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1 text-xs font-semibold transition-all cursor-pointer active:scale-95 disabled:opacity-50 ${
             completed
-              ? 'mecha-btn mecha-btn-secondary !text-[#020810]'
+              ? 'mecha-btn mecha-btn-secondary !text-[var(--signal-emerald)]'
               : 'mecha-btn mecha-btn-primary hud-sheen'
           }`}
-          style={completed ? { backgroundColor: habit.color } : undefined}
         >
           <Check className="w-3 h-3" />
           <span>{completed ? 'Completed' : 'Mark Done'}</span>
