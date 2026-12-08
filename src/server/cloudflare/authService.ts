@@ -222,8 +222,54 @@ export async function pruneDeletedAccountTombstones(params: {
   }
   try {
     const cutoffMs = nowMs - retentionMs;
+    let hasLegalHoldColumn = false;
+    try {
+      const cols = await params.db.prepare('PRAGMA table_info(community_posts)').all<{ name: string }>();
+      hasLegalHoldColumn = (cols.results ?? []).some((c) => c.name === 'legal_hold');
+    } catch {
+      hasLegalHoldColumn = false;
+    }
+    const preservedEvidenceGuard = hasLegalHoldColumn
+      ? ` AND NOT EXISTS (
+          SELECT 1 FROM community_posts p
+          WHERE p.user_id = users.user_id
+            AND (
+              p.legal_hold = 1
+              OR EXISTS (
+                SELECT 1 FROM community_reports r
+                WHERE r.target_type = 'post' AND r.target_id = p.id AND r.status = 'open'
+              )
+            )
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM community_comments c
+          WHERE c.user_id = users.user_id
+            AND (
+              c.legal_hold = 1
+              OR EXISTS (
+                SELECT 1 FROM community_reports r
+                WHERE r.target_type = 'comment' AND r.target_id = c.id AND r.status = 'open'
+              )
+            )
+        )`
+      : ` AND NOT EXISTS (
+          SELECT 1 FROM community_posts p
+          WHERE p.user_id = users.user_id
+            AND EXISTS (
+              SELECT 1 FROM community_reports r
+              WHERE r.target_type = 'post' AND r.target_id = p.id AND r.status = 'open'
+            )
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM community_comments c
+          WHERE c.user_id = users.user_id
+            AND EXISTS (
+              SELECT 1 FROM community_reports r
+              WHERE r.target_type = 'comment' AND r.target_id = c.id AND r.status = 'open'
+            )
+        )`;
     const selectDeletedUsers = `SELECT user_id FROM users
-      WHERE status = 'deleted' AND deleted_at_ms IS NOT NULL AND deleted_at_ms <= ?
+      WHERE status = 'deleted' AND deleted_at_ms IS NOT NULL AND deleted_at_ms <= ?${preservedEvidenceGuard}
       ORDER BY deleted_at_ms ASC LIMIT ?`;
     const results = await params.db.batch([
       params.db
@@ -1146,12 +1192,24 @@ export async function updatePublicProfileMetadata(params: {
   const nextLeaderboardOptedIn =
     params.leaderboardOptedIn !== undefined ? (params.leaderboardOptedIn ? 1 : 0) : (row.leaderboard_opted_in ?? 1);
 
-  await params.db
+  const updateStmt = params.db
     .prepare(
       'UPDATE users SET display_name = ?, public_bio = ?, equipped_badge_id = ?, health_data_sync_consented_at_ms = ?, leaderboard_opted_in = ?, updated_at_ms = ? WHERE user_id = ?',
     )
-    .bind(nextDisplayName, nextBio, nextBadge, nextHealthConsentedAtMs, nextLeaderboardOptedIn, nowMs, params.userId)
-    .run();
+    .bind(nextDisplayName, nextBio, nextBadge, nextHealthConsentedAtMs, nextLeaderboardOptedIn, nowMs, params.userId);
+
+  if (params.healthDataSyncConsented === false) {
+    await params.db.batch([
+      updateStmt,
+      params.db
+        .prepare(
+          "DELETE FROM sync_records WHERE user_id = ? AND entity_type IN ('workout', 'nutrition_log', 'wellbeing_log')",
+        )
+        .bind(params.userId),
+    ]);
+  } else {
+    await updateStmt.run();
+  }
 
   return rowToAuthenticatedAccount(
     {
@@ -1625,6 +1683,7 @@ export async function deleteCloudAccount(params: {
     hasSubscriptions,
     hasBillingCustomers,
     hasPaymentWebhookEvents,
+    hasCommunityBlocks,
   ] =
     await Promise.all([
       tableExists('e2ee_wrapped_keys'),
@@ -1636,7 +1695,28 @@ export async function deleteCloudAccount(params: {
       tableExists('subscriptions'),
       tableExists('billing_customers'),
       tableExists('payment_webhook_events'),
+      tableExists('community_user_blocks'),
     ]);
+
+  let hasLegalHoldColumn = false;
+  try {
+    const postCols = await db.prepare('PRAGMA table_info(community_posts)').all<{ name: string }>();
+    hasLegalHoldColumn = (postCols.results ?? []).some((c) => c.name === 'legal_hold');
+  } catch {
+    hasLegalHoldColumn = false;
+  }
+
+  const commentHoldCond = hasLegalHoldColumn
+    ? `(legal_hold = 1 OR EXISTS (SELECT 1 FROM community_reports r WHERE r.target_type = 'comment' AND r.target_id = community_comments.id AND r.status = 'open'))`
+    : `EXISTS (SELECT 1 FROM community_reports r WHERE r.target_type = 'comment' AND r.target_id = community_comments.id AND r.status = 'open')`;
+
+  const childCommentHoldCond = hasLegalHoldColumn
+    ? `EXISTS (SELECT 1 FROM community_comments c WHERE c.post_id = community_posts.id AND (c.legal_hold = 1 OR EXISTS (SELECT 1 FROM community_reports r WHERE r.target_type = 'comment' AND r.target_id = c.id AND r.status = 'open')))`
+    : `EXISTS (SELECT 1 FROM community_comments c WHERE c.post_id = community_posts.id AND EXISTS (SELECT 1 FROM community_reports r WHERE r.target_type = 'comment' AND r.target_id = c.id AND r.status = 'open'))`;
+
+  const postHoldCond = hasLegalHoldColumn
+    ? `(legal_hold = 1 OR EXISTS (SELECT 1 FROM community_reports r WHERE r.target_type = 'post' AND r.target_id = community_posts.id AND r.status = 'open') OR ${childCommentHoldCond})`
+    : `(EXISTS (SELECT 1 FROM community_reports r WHERE r.target_type = 'post' AND r.target_id = community_posts.id AND r.status = 'open') OR ${childCommentHoldCond})`;
 
   // Step 3: Hard-delete all user-owned D1 records (sync, XP, idempotency, E2EE, tokens, community, sessions)
   const deleteStatements = [
@@ -1651,8 +1731,18 @@ export async function deleteCloudAccount(params: {
     db.prepare('DELETE FROM entitlement_events WHERE user_id = ?').bind(user.userId),
     db.prepare('DELETE FROM auth_action_tokens WHERE user_id = ?').bind(user.userId),
     db.prepare('DELETE FROM community_reports WHERE reporter_user_id = ?').bind(user.userId),
-    db.prepare('DELETE FROM community_comments WHERE user_id = ?').bind(user.userId),
-    db.prepare('DELETE FROM community_posts WHERE user_id = ?').bind(user.userId),
+    db.prepare(`DELETE FROM community_comments WHERE user_id = ? AND NOT ${commentHoldCond}`).bind(user.userId),
+    db
+      .prepare(
+        `UPDATE community_comments SET status = 'hidden_by_moderation', updated_at_ms = ? WHERE user_id = ? AND ${commentHoldCond}`,
+      )
+      .bind(nowMs, user.userId),
+    db.prepare(`DELETE FROM community_posts WHERE user_id = ? AND NOT ${postHoldCond}`).bind(user.userId),
+    db
+      .prepare(
+        `UPDATE community_posts SET status = 'hidden_by_moderation', updated_at_ms = ? WHERE user_id = ? AND ${postHoldCond}`,
+      )
+      .bind(nowMs, user.userId),
     db.prepare('DELETE FROM user_sessions WHERE user_id = ?').bind(user.userId),
     db
       .prepare(
@@ -1708,6 +1798,13 @@ export async function deleteCloudAccount(params: {
   if (hasPaymentWebhookEvents) {
     deleteStatements.push(
       db.prepare('UPDATE payment_webhook_events SET user_id = NULL WHERE user_id = ?').bind(user.userId),
+    );
+  }
+  if (hasCommunityBlocks) {
+    deleteStatements.push(
+      db
+        .prepare('DELETE FROM community_user_blocks WHERE blocker_user_id = ? OR blocked_user_id = ?')
+        .bind(user.userId, user.userId),
     );
   }
   if (hasDeletionReceipts) {
