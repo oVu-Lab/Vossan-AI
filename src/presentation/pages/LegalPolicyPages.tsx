@@ -64,12 +64,12 @@ export const PolicyCenterPage: React.FC = () => {
       <PageHeader
         kicker="Legal & Transparency"
         title="Public Policy Center"
-        subtitle="Plain-language technical disclosures describing how Vossan stores local data, handles optional AI and cloud features, and manages consent."
+        subtitle="Plain-language technical disclosures describing how Vossan AI stores local data, handles optional AI and cloud features, and manages consent."
       />
 
       <ChamferPanel chamfer="sm" className="px-3.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <p className="text-xs text-[var(--ink-secondary)] leading-snug">
-          Questions about privacy, data handling, or these disclosures? Contact Vossan at{' '}
+          Questions about privacy, data handling, or these disclosures? Contact Vossan AI at{' '}
           <a
             href={`mailto:${OFFICIAL_CONTACT_EMAIL}`}
             className="inline-flex min-h-[44px] sm:min-h-0 items-center font-semibold text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
@@ -175,7 +175,7 @@ export const LegalPolicyDetailPage: React.FC = () => {
   return (
     <main className="max-w-5xl mx-auto px-4 sm:px-6 py-3.5 sm:py-4 space-y-3">
       <Seo
-        title={clampMeta(`${policy.title} — Vossan`, 60)}
+        title={clampMeta(`${policy.title} — Vossan AI`, 60)}
         description={clampMeta(policy.summary)}
         path={`/legal/${slug}`}
       />
@@ -199,7 +199,7 @@ export const LegalPolicyDetailPage: React.FC = () => {
           {policy.effectiveDate && (
             <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)]">
               <Clock className="w-3 h-3 shrink-0" />
-              <span>Effective date: {policy.effectiveDate}</span>
+              <span>Last updated: {policy.effectiveDate}</span>
             </span>
           )}
           <Link to="/settings#privacy-consent">

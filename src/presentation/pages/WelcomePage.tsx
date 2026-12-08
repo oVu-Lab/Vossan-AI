@@ -71,7 +71,7 @@ export const WelcomePage: React.FC = () => {
   return (
     <MarketingLayout onLaunch={handleLaunch}>
       <Seo
-        title="Vossan — Your life, on a heads-up display"
+        title="Vossan AI — Your life, on a heads-up display"
         description="Free, private AI Personal OS for habits, goals, focus, fitness and growth. Local-first, no account, bring your own AI key."
         path="/welcome"
         jsonLd={[buildSoftwareApplicationJsonLd(), buildOrganizationJsonLd(), buildFaqJsonLd()]}
@@ -93,7 +93,7 @@ export const WelcomePage: React.FC = () => {
               />
               <span className="text-[var(--ink-primary)]">LOCAL-FIRST PERSONAL OS</span>
               <span aria-hidden="true" className="opacity-45">·</span>
-              <span>ZERO TELEMETRY</span>
+              <span>NO BEHAVIORAL TRACKING</span>
               <span aria-hidden="true" className="opacity-45">·</span>
               <span className="text-[var(--signal-emerald)]">VAULT 0.2ms</span>
             </span>
