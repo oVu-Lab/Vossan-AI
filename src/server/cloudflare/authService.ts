@@ -1409,7 +1409,7 @@ export async function exportCloudAccountData(
       .bind(user.userId)
       .all<Record<string, unknown>>(),
     db
-      .prepare('SELECT * FROM xp_ledger_entries WHERE user_id = ? ORDER BY created_at_iso ASC')
+      .prepare('SELECT * FROM xp_ledger_entries WHERE user_id = ? ORDER BY server_seq ASC')
       .bind(user.userId)
       .all<Record<string, unknown>>(),
     db
