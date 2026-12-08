@@ -227,7 +227,7 @@ export const ChamferPanel: React.FC<ChamferPanelProps> = ({
           <span aria-hidden="true" className="mecha-panel-trace-packet" />
         </>
       )}
-      {(brackets || snapBrackets || variant === 'hero' || interactive) && (
+      {!showClamps && (brackets || snapBrackets || variant === 'hero' || interactive) && (
         <CornerBrackets
           color={variant === 'hero' ? 'var(--accent-strong)' : accentColor}
           allFour={variant === 'hero' || snapBrackets || interactive}
@@ -662,6 +662,7 @@ export interface TelemetryRibbonItem {
 export interface TelemetryRibbonProps {
   items: TelemetryRibbonItem[];
   statusLabel?: string;
+  action?: React.ReactNode;
   className?: string;
   testId?: string;
 }
@@ -669,6 +670,7 @@ export interface TelemetryRibbonProps {
 export const TelemetryRibbon: React.FC<TelemetryRibbonProps> = ({
   items,
   statusLabel = 'SYS.OP',
+  action,
   className = '',
   testId,
 }) => (
@@ -678,9 +680,9 @@ export const TelemetryRibbon: React.FC<TelemetryRibbonProps> = ({
     variant="quiet"
     clamps={false}
     data-testid={testId}
-    className={`min-h-[38px] px-3 py-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 ${className}`}
+    className={`min-h-[38px] px-3 py-1.5 flex flex-wrap items-center justify-start gap-x-3 gap-y-1.5 ${className}`}
   >
-    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
       {items.map((item, idx) => {
         const accent = item.accentColor ?? 'var(--accent-primary)';
         const isLit = item.active ?? true;
@@ -689,10 +691,8 @@ export const TelemetryRibbon: React.FC<TelemetryRibbonProps> = ({
             {idx > 0 && (
               <span
                 aria-hidden="true"
-                className="hidden sm:inline font-mono text-[10px] text-[var(--border-strong)] opacity-60 select-none"
-              >
-                //
-              </span>
+                className="hidden sm:inline-block h-3.5 w-[1px] bg-[var(--border-strong)]/50 select-none"
+              />
             )}
             <div className="inline-flex items-baseline gap-1.5 min-w-0">
               <span
@@ -706,7 +706,7 @@ export const TelemetryRibbon: React.FC<TelemetryRibbonProps> = ({
               <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.11em] text-[var(--ink-secondary)] whitespace-nowrap">
                 {item.label}
               </span>
-              <span className="font-hud text-[13px] font-bold tabular-nums text-[var(--ink-primary)] whitespace-nowrap">
+              <span className="font-display text-[13px] font-bold tabular-nums text-[var(--ink-primary)] whitespace-nowrap">
                 {item.value}
               </span>
               {item.note && (
@@ -719,13 +719,17 @@ export const TelemetryRibbon: React.FC<TelemetryRibbonProps> = ({
         );
       })}
     </div>
-    <span
-      aria-hidden="true"
-      className="hidden md:inline-flex items-center gap-1.5 shrink-0 font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-secondary)] select-none"
-    >
-      <span className="h-[5px] w-[5px] rounded-full bg-[#2CE8FF] shadow-[0_0_7px_#2CE8FF] mecha-tip-pulse" />
-      <span>{statusLabel}</span>
-    </span>
+    {action ? (
+      <div className="ml-auto flex items-center gap-2 shrink-0">{action}</div>
+    ) : (
+      <span
+        aria-hidden="true"
+        className="hidden md:inline-flex ml-auto items-center gap-1.5 shrink-0 font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-secondary)] select-none"
+      >
+        <span className="h-[5px] w-[5px] rounded-full bg-[#2CE8FF] shadow-[0_0_7px_#2CE8FF] mecha-tip-pulse" />
+        <span>{statusLabel}</span>
+      </span>
+    )}
   </ChamferPanel>
 );
 

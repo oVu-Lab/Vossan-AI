@@ -118,6 +118,7 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
   const [editingMsgId, setEditingMsgId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState('');
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [composerTxKey, setComposerTxKey] = useState(0);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const reduced = useReducedMotionSafe();
@@ -217,6 +218,7 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
     const trimmed = input.trim();
     if (!trimmed || isBusy) return;
     playInterfaceSound('toggle');
+    setComposerTxKey((k) => k + 1);
     setInput('');
     await onSendReply(trimmed);
   };
@@ -383,12 +385,15 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
               className={`flex ${isAssistant ? 'justify-start' : 'justify-end'}`}
             >
               <div
-                className={`max-w-[90%] sm:max-w-[82%] p-4 chamfer-sm border space-y-2 ${
+                className={`relative overflow-hidden max-w-[90%] sm:max-w-[82%] p-4 chamfer-sm border space-y-2 ${
                   isAssistant
-                    ? 'bg-[var(--surface-canvas)] border-[var(--border-strong)] text-[var(--ink-primary)]'
-                    : 'bg-[var(--accent-soft)] border-[var(--accent-primary)]/45 text-[var(--ink-primary)]'
+                    ? 'chat-rx-enter bg-[var(--surface-canvas)] border-[var(--border-strong)] text-[var(--ink-primary)]'
+                    : 'chat-tx-enter bg-[var(--accent-soft)] border-[var(--accent-primary)]/45 text-[var(--ink-primary)]'
                 }`}
               >
+                {isAssistant && (
+                  <span aria-hidden="true" className="ai-spectral-rail pointer-events-none absolute top-0 inset-x-0 h-[2px]" />
+                )}
                 <div className="flex items-center justify-between gap-3">
                   <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
                     {isAssistant ? 'Vossan AI Coach' : session.displayName || 'You'}
@@ -470,7 +475,8 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
         {/* Live Streaming Coach Bubble (replaces processing core immediately once text arrives) */}
         {hasVisibleStreamingText && (
           <div className="flex justify-start" data-testid="calibration-streaming-bubble">
-            <div className="max-w-[90%] sm:max-w-[82%] p-4 chamfer-sm border border-[var(--accent-primary)]/50 bg-[var(--surface-canvas)] space-y-2">
+            <div className="chat-rx-enter relative overflow-hidden max-w-[90%] sm:max-w-[82%] p-4 chamfer-sm border border-[var(--accent-primary)]/50 bg-[var(--surface-canvas)] space-y-2">
+              <span aria-hidden="true" className="ai-spectral-rail pointer-events-none absolute top-0 inset-x-0 h-[2px]" />
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
@@ -568,8 +574,15 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
         </div>
       )}
 
-      {/* Reply Input Bar */}
-      <form onSubmit={handleSubmit} className="space-y-3 pt-2 border-t border-[var(--border-subtle)]">
+      {/* Reply Input Bar with Composer TX Beam */}
+      <form onSubmit={handleSubmit} className="relative space-y-3 pt-2 border-t border-[var(--border-subtle)]">
+        {composerTxKey > 0 && (
+          <span
+            key={composerTxKey}
+            aria-hidden="true"
+            className="chat-composer-tx pointer-events-none absolute inset-x-0 top-0 h-[3px]"
+          />
+        )}
         <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-end">
           <div className="flex-1">
             <label htmlFor="calibration-reply-input" className="sr-only">
@@ -633,4 +646,3 @@ export const CalibrationConversationView: React.FC<CalibrationConversationViewPr
     </div>
   );
 };
-

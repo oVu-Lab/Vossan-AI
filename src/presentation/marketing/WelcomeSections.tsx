@@ -21,7 +21,6 @@ import {
   Zap,
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import { CornerBrackets } from '../design-system/CornerBrackets';
 import {
   MechaCard as ChamferPanel,
   MechaCard as GlassPanel,
@@ -313,7 +312,8 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
   return (
     <section id="demo" aria-labelledby="demo-title" className={sectionWrap}>
       <SectionTitle
-        code="DC-01"
+        code="01"
+        kicker="LIVE SANDBOX"
         id="demo-title"
         title="Live Command Deck"
         sub="Click habits, execute objectives, arm the chronometer, or deploy AI Coach actions right here. 100% in-memory — zero device storage writes."
@@ -1056,72 +1056,74 @@ const MicroInstrument: React.FC<{ icon: FeatureIconKey; accent: string }> = ({ i
 export const ModulesSection: React.FC = () => (
   <section id="modules" aria-labelledby="modules-title" className={sectionWrap}>
     <SectionTitle
-      code="SYS-02"
+      code="02"
+      kicker="SYSTEMS ONLINE"
       id="modules-title"
-      title="Systems online"
-      sub="Eight armored instrumentation modules sharing one local vault. Every log feeds your Daily Core."
+      title="Eight modules, one local vault"
+      sub="Every check-in, workout, meal, and focus block feeds your Daily Core without leaving your device."
     />
-    <Reveal as="ul" className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <Reveal as="ul" className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
       {FEATURE_MODULES.map((m) => {
         const Icon = FEATURE_ICONS[m.icon];
         const accent = MODULE_ACCENTS[m.icon];
         return (
           <RevealItem as="li" key={m.slug}>
-            <Link to={`/features/${m.slug}`} className="block h-full group focus-visible:outline-none">
-              <ChamferPanel
-                chamfer="md"
-                interactive
-                trackPointer
-                snapBrackets
-                accentTop={!accent.spectral}
-                spectralTop={Boolean(accent.spectral)}
-                accentColor={accent.color}
-                indexCode={m.code}
-                className="h-full p-4 flex flex-col justify-between gap-3.5 group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-[var(--accent-primary)]"
-              >
-                <div className="space-y-2.5 relative z-10">
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className="mecha-keycap w-9 h-9 inline-flex items-center justify-center"
-                      style={{ color: accent.color }}
-                    >
-                      <Icon className="w-4 h-4" />
-                    </span>
-                    <span className="hud-panel-code" data-signal="titanium">
-                      {m.code}
-                    </span>
-                  </div>
-                  <h3 className="font-display text-base font-bold text-[var(--ink-primary)]">{m.name}</h3>
-                  <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">{m.tagline}</p>
-                </div>
-                <div className="space-y-2.5 relative z-10">
-                  <div className="mecha-recess-bay p-2.5">
-                    <MicroInstrument icon={m.icon} accent={accent.color} />
-                  </div>
+            <Link
+              to={`/features/${m.slug}`}
+              className="group relative h-full chamfer-sm border border-[var(--border-subtle)] dark:border-[rgba(205,224,248,0.12)] bg-[var(--surface-panel)] dark:bg-[#070A10] hover:border-[var(--border-strong)] dark:hover:border-[rgba(205,224,248,0.28)] p-4 flex flex-col justify-between gap-4 overflow-hidden transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
+            >
+              {/* 2px Module-Colored Top Optical Accent Bar */}
+              {accent.spectral ? (
+                <span aria-hidden="true" className="ai-spectral-rail pointer-events-none absolute top-0 inset-x-0 h-[2px]" />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-0 inset-x-0 h-[2px] opacity-80 group-hover:opacity-100 transition-opacity"
+                  style={{ background: `linear-gradient(90deg, ${accent.color} 0%, transparent 88%)` }}
+                />
+              )}
+              <div className="space-y-2.5 relative z-10">
+                <div className="flex items-center justify-between gap-2">
                   <span
-                    className="inline-flex items-center gap-1 font-mono text-xs uppercase tracking-[0.1em] font-semibold"
+                    className="w-8 h-8 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/70 dark:bg-[#0C111B] inline-flex items-center justify-center"
                     style={{ color: accent.color }}
                   >
-                    Inspect module{' '}
-                    <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" aria-hidden="true" />
+                    <Icon className="w-4 h-4" />
+                  </span>
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                    {m.code}
                   </span>
                 </div>
-              </ChamferPanel>
+                <h3 className="font-display text-base font-bold text-[var(--ink-primary)]">{m.name}</h3>
+                <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">{m.tagline}</p>
+              </div>
+              <div className="space-y-3 relative z-10">
+                <div className="chamfer-xs border border-[var(--border-subtle)]/80 bg-[var(--surface-subtle)]/50 dark:bg-[#04060A] p-2.5">
+                  <MicroInstrument icon={m.icon} accent={accent.color} />
+                </div>
+                <span
+                  className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.1em] font-semibold"
+                  style={{ color: accent.color }}
+                >
+                  Inspect module{' '}
+                  <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" aria-hidden="true" />
+                </span>
+              </div>
             </Link>
           </RevealItem>
         );
       })}
     </Reveal>
-    <ChamferPanel chamfer="sm" variant="quiet" className="mt-4 px-4 py-3 flex flex-wrap items-center gap-2">
-      <span className="hud-panel-code" data-signal="titanium">
-        + ALSO ONLINE
+    <div className="mt-4 pt-3 border-t border-[var(--border-subtle)]/70 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+        Also built in:
       </span>
       {EXTRA_SYSTEMS.map((s) => (
-        <HudChip key={s} tone="neutral">
+        <span key={s} className="font-mono text-[11px] text-[var(--ink-secondary)]">
           {s}
-        </HudChip>
+        </span>
       ))}
-    </ChamferPanel>
+    </div>
   </section>
 );
 
@@ -1136,13 +1138,14 @@ export const PrivacySection: React.FC = () => {
   return (
     <section id="privacy" aria-labelledby="privacy-title" className={sectionWrap}>
       <SectionTitle
-        code="SEC-03"
+        code="03"
+        kicker="PRIVACY ARCHITECTURE"
         id="privacy-title"
         title="Privacy is the architecture"
         sub="Inspect the live data-routing schematic below. Local-only is the permanent default; encrypted sync is opt-in."
       />
-      <div className="mt-8 grid gap-6 lg:grid-cols-[1.45fr_1fr] items-center">
-        <ChamferPanel variant="hero" chamfer="lg" vents className="p-4 sm:p-6 space-y-4">
+      <div className="mt-8 grid gap-8 lg:grid-cols-[1.45fr_1fr] items-center">
+        <div className="chamfer-md border border-[var(--border-subtle)] dark:border-[rgba(205,224,248,0.16)] bg-[var(--surface-panel)] dark:bg-[#06090F] p-4 sm:p-6 space-y-4">
           {/* Recessed .mecha-trough mode switch */}
           <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
             <div className="mecha-trough inline-flex gap-1 p-1" role="group" aria-label="Privacy architecture mode">
@@ -1300,17 +1303,17 @@ export const PrivacySection: React.FC = () => {
                 </text>
               </g>
 
-              <g fontFamily="var(--font-mono)" fontSize="10" fill="var(--ink-secondary)">
-                <text x="122" y="122">⇄ YOUR KEY · DIRECT</text>
-                <text x="404" y="154" fill={mode === 'e2ee' ? 'var(--signal-emerald)' : 'var(--ink-muted)'}>
+              <g fontFamily="var(--font-mono)" fontSize="9.5" fill="var(--ink-secondary)">
+                <text x="106" y="152" textAnchor="middle">⇄ YOUR KEY · DIRECT</text>
+                <text x="494" y="152" textAnchor="middle" fill={mode === 'e2ee' ? 'var(--signal-emerald)' : 'var(--ink-muted)'}>
                   {mode === 'e2ee' ? 'AES-256-GCM ENCRYPTED' : 'NO SYNC TRAFFIC'}
                 </text>
               </g>
             </svg>
           </div>
-        </ChamferPanel>
+        </div>
 
-        <ul className="space-y-3">
+        <ul className="divide-y divide-[var(--border-subtle)]/80">
           {[
             {
               icon: Lock,
@@ -1334,24 +1337,25 @@ export const PrivacySection: React.FC = () => {
               text: 'Premium sync encrypts sensitive categories with AES-256-GCM before upload.',
             },
           ].map(({ icon: Icon, code, color, title, text }) => (
-            <li key={title}>
-              <ChamferPanel chamfer="sm" accentTop accentColor={color} className="p-3.5 pl-4 flex gap-3 items-start relative">
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-[2px] top-[6px] bottom-[6px] w-[2.5px]"
-                  style={{ backgroundColor: color, opacity: 0.78 }}
-                />
-                <span className="mecha-keycap w-9 h-9 shrink-0 inline-flex items-center justify-center" style={{ color }}>
-                  <Icon className="w-4 h-4" aria-hidden="true" />
-                </span>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-semibold text-[var(--ink-primary)]">{title}</h3>
-                    <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">{code}</span>
-                  </div>
-                  <p className="text-xs leading-relaxed text-[var(--ink-secondary)] mt-0.5">{text}</p>
+            <li key={title} className="relative py-4 first:pt-1 last:pb-1 pl-4 flex gap-3.5 items-start">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute left-0 top-4 bottom-4 w-[2px]"
+                style={{ backgroundColor: color, opacity: 0.85 }}
+              />
+              <span
+                className="w-8 h-8 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] dark:bg-[#090D16] shrink-0 inline-flex items-center justify-center mt-0.5"
+                style={{ color }}
+              >
+                <Icon className="w-4 h-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h3 className="font-display text-sm font-bold text-[var(--ink-primary)]">{title}</h3>
+                  <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">{code}</span>
                 </div>
-              </ChamferPanel>
+                <p className="text-sm leading-relaxed text-[var(--ink-secondary)] mt-1">{text}</p>
+              </div>
             </li>
           ))}
         </ul>
@@ -1371,27 +1375,38 @@ const STEPS = [
 
 export const HowItWorksSection: React.FC = () => (
   <section id="how" aria-labelledby="how-title" className={sectionWrap}>
-    <SectionTitle code="OPS-04" id="how-title" title="How it works" />
-    <Reveal as="ul" className="mt-8 grid gap-4 md:grid-cols-3">
-      {STEPS.map((s) => (
-        <RevealItem as="li" key={s.n}>
-          <ChamferPanel
-            chamfer="md"
-            accentTop
-            brackets
-            vents
-            headerCode={s.code}
-            headerMeta={<span className="font-hud text-2xl font-bold text-[var(--accent-hover)]">{s.n}</span>}
-            className="h-full p-5"
-          >
-            <div className="mecha-recess-bay p-3.5 space-y-2">
-              <h3 className="font-display text-lg font-semibold text-[var(--ink-primary)]">{s.title}</h3>
+    <SectionTitle code="04" kicker="HOW IT WORKS" id="how-title" title="From zero to calibrated in two minutes" />
+    <div className="relative mt-10">
+      {/* Connected horizontal optical signal conduit (desktop) */}
+      <span
+        aria-hidden="true"
+        className="hidden md:block pointer-events-none absolute top-[18px] left-[16%] right-[16%] h-[2px] bg-[var(--border-subtle)] overflow-hidden"
+      >
+        <span
+          className="block h-full w-full"
+          style={{
+            background: 'linear-gradient(90deg, #1858E8 0%, #2CE8FF 50%, #0EE89A 100%)',
+            opacity: 0.72,
+          }}
+        />
+      </span>
+      <Reveal as="ul" className="grid gap-6 md:grid-cols-3">
+        {STEPS.map((s) => (
+          <RevealItem as="li" key={s.n} className="flex flex-col gap-4">
+            <div className="relative z-10 flex items-center gap-3">
+              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center chamfer-xs border border-[#2CE8FF]/60 bg-[var(--surface-panel)] dark:bg-[#08101E] font-display text-sm font-bold tabular-nums text-[var(--accent-strong)] dark:text-[#2CE8FF] shadow-[0_0_14px_rgba(44,232,255,0.22)]">
+                {s.n}
+              </span>
+              <span className="h-[1px] flex-1 bg-[var(--border-subtle)] md:hidden" aria-hidden="true" />
+            </div>
+            <div className="flex-1 chamfer-sm border border-[var(--border-subtle)] dark:border-[rgba(205,224,248,0.12)] bg-[var(--surface-panel)] dark:bg-[#070A10] p-5 space-y-2">
+              <h3 className="font-display text-lg font-bold text-[var(--ink-primary)]">{s.title}</h3>
               <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">{s.text}</p>
             </div>
-          </ChamferPanel>
-        </RevealItem>
-      ))}
-    </Reveal>
+          </RevealItem>
+        ))}
+      </Reveal>
+    </div>
   </section>
 );
 
@@ -1407,35 +1422,44 @@ export const TESTIMONIALS: readonly Testimonial[] = [];
 
 export const SocialProofSection: React.FC = () => (
   <section id="proof" aria-labelledby="proof-title" className={sectionWrap}>
-    <SectionTitle code="SIG-05" id="proof-title" title="Built in the open, tested like flight software" />
-    <div className="mt-8 grid gap-4 sm:grid-cols-3">
-      <ChamferPanel chamfer="md" accentTop vents headerCode="QA-VERIFIED" className="p-5">
-        <div className="mecha-recess-bay p-3.5">
-          <p className="font-hud text-4xl font-bold text-[var(--ink-primary)]">
-            <Counter to={70} suffix="+" />
-          </p>
-          <p className="text-sm text-[var(--ink-secondary)] mt-1">automated test suites</p>
-        </div>
-      </ChamferPanel>
-      <ChamferPanel chamfer="md" accentTop accentColor="#0EE89A" vents headerCode="LOCAL-COST" className="p-5">
-        <div className="mecha-recess-bay p-3.5">
-          <p className="font-hud text-4xl font-bold text-[var(--signal-emerald)]">
-            <Counter to={0} prefix="$" />
-          </p>
-          <p className="text-sm text-[var(--ink-secondary)] mt-1">to run locally, forever</p>
-        </div>
-      </ChamferPanel>
-      <ChamferPanel chamfer="md" interactive trackPointer snapBrackets vents headerCode="APACHE-2.0" className="p-5">
-        <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="mecha-recess-bay block min-h-[44px] p-3.5 hover:underline">
-          <p className="font-hud text-2xl font-bold text-[var(--ink-primary)]">Open source</p>
-          <p className="text-sm text-[var(--ink-secondary)] mt-1">{LICENSE_NAME} · view on GitHub</p>
-        </a>
-      </ChamferPanel>
+    <SectionTitle code="05" kicker="VERIFIED OPEN SOURCE" id="proof-title" title="Built in the open, tested like flight software" />
+    <div className="mt-8 chamfer-md border border-[var(--border-subtle)] dark:border-[rgba(205,224,248,0.14)] bg-[var(--surface-panel)] dark:bg-[#06090F] grid sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
+      <div className="p-6 space-y-1.5">
+        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">Automated Verification</p>
+        <p className="font-display text-4xl font-bold tabular-nums text-[var(--ink-primary)]">
+          <Counter to={70} suffix="+" />
+        </p>
+        <p className="text-sm text-[var(--ink-secondary)]">automated test suites</p>
+      </div>
+      <div className="p-6 space-y-1.5">
+        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">Local-First Core</p>
+        <p className="font-display text-4xl font-bold tabular-nums text-[var(--signal-emerald)]">
+          <Counter to={0} prefix="$" />
+        </p>
+        <p className="text-sm text-[var(--ink-secondary)]">to run locally, forever</p>
+      </div>
+      <a
+        href={GITHUB_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="group p-6 space-y-1.5 block hover:bg-[var(--surface-subtle)]/40 transition-colors"
+      >
+        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">License &amp; Auditability</p>
+        <p className="font-display text-3xl font-bold text-[var(--ink-primary)] inline-flex items-center gap-2">
+          <span>Open source</span>
+          <ArrowRight className="w-5 h-5 text-[var(--accent-primary)] transition-transform group-hover:translate-x-1" aria-hidden="true" />
+        </p>
+        <p className="text-sm text-[var(--ink-secondary)]">{LICENSE_NAME} · inspect on GitHub</p>
+      </a>
     </div>
     <ul className="mt-4 flex flex-wrap gap-2" aria-label="Security controls">
       {['CSP: STRICT', 'E2EE: AES-256-GCM', 'CSRF: ENFORCED', 'TURNSTILE: BOT SHIELD'].map((c) => (
-        <li key={c}>
-          <HudChip tone="emerald">{c}</HudChip>
+        <li
+          key={c}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)]/80 dark:bg-[#080C14] font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--signal-emerald)]"
+        >
+          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--signal-emerald)]" />
+          <span>{c}</span>
         </li>
       ))}
     </ul>
@@ -1460,43 +1484,100 @@ export const SocialProofSection: React.FC = () => (
 /* -------------------------------------------------------------------------- */
 /* 6. Pricing teaser (Armored Tier Cards + Recessed Blurb Wells)              */
 /* -------------------------------------------------------------------------- */
+const PLAN_BULLETS: Record<string, readonly string[]> = {
+  free: [
+    'All 8 workspace modules in local IndexedDB',
+    'Bring your own AI key (zero proxy)',
+    'Zero ads, zero account, Apache-2.0',
+  ],
+  'free-premium': [
+    'Optional multi-device cloud sync',
+    'AES-256-GCM encrypted reflections & coach',
+    'Leaderboard & Community (non-personalized ads)',
+  ],
+  'paid-premium': [
+    'Everything in Free Premium sync & E2EE',
+    'Zero advertising & zero ad scripts loaded',
+    'One-click cancel anytime via Stripe',
+  ],
+};
+
 export const PricingTeaserSection: React.FC = () => (
   <section id="pricing" aria-labelledby="pricing-teaser-title" className={sectionWrap}>
     <SectionTitle
-      code="PLN-06"
+      code="06"
+      kicker="TRANSPARENT PRICING"
       id="pricing-teaser-title"
       title="Free where it matters"
       sub="Local is free forever. Hosted extras are optional."
     />
-    <div className="mt-8 grid gap-4 md:grid-cols-3">
-      {PLAN_SUMMARY.map((p, i) => (
-        <ChamferPanel
-          key={p.id}
-          variant={i === 0 ? 'hero' : 'default'}
-          chamfer="lg"
-          accentTop={i === 0}
-          vents
-          headerCode={p.tag}
-          headerSignal={i === 0 ? 'accent' : 'titanium'}
-          className="p-5"
-        >
-          <div className="mecha-recess-bay p-4 space-y-2.5">
-            <div className="flex items-baseline justify-between gap-2">
-              <h3 className="font-display text-xl font-bold text-[var(--ink-primary)]">{p.name}</h3>
-              <span className="font-hud text-2xl font-bold text-[var(--accent-hover)]">{p.price}</span>
+    <div className="mt-8 grid gap-4 md:grid-cols-3 items-stretch">
+      {PLAN_SUMMARY.map((p, i) => {
+        const isFlagship = i === 0;
+        const bullets = PLAN_BULLETS[p.id] ?? [];
+        return (
+          <div
+            key={p.id}
+            className={`relative chamfer-md p-5 sm:p-6 flex flex-col justify-between gap-5 overflow-hidden border ${
+              isFlagship
+                ? 'border-[#2CE8FF]/55 bg-[var(--surface-elevated)] dark:bg-[#0A101B] shadow-[0_20px_48px_-16px_rgba(37,117,255,0.28)]'
+                : 'border-[var(--border-subtle)] dark:border-[rgba(205,224,248,0.12)] bg-[var(--surface-panel)] dark:bg-[#070A10]'
+            }`}
+          >
+            {isFlagship && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 inset-x-0 h-[2px]"
+                style={{
+                  background: 'linear-gradient(90deg, #1858E8 0%, #2575FF 42%, #2CE8FF 84%, transparent 100%)',
+                }}
+              />
+            )}
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className={`font-mono text-[10px] font-semibold uppercase tracking-[0.14em] ${
+                    isFlagship ? 'text-[var(--accent-strong)] dark:text-[#2CE8FF]' : 'text-[var(--ink-muted)]'
+                  }`}
+                >
+                  {p.tag}
+                </span>
+                {isFlagship && (
+                  <span className="px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.12em] bg-[#2CE8FF]/15 text-[var(--accent-strong)] dark:text-[#2CE8FF] border border-[#2CE8FF]/35">
+                    DEFAULT
+                  </span>
+                )}
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <h3 className="font-display text-xl font-bold text-[var(--ink-primary)]">{p.name}</h3>
+                <span className="font-display text-2xl font-bold tabular-nums text-[var(--ink-primary)]">{p.price}</span>
+              </div>
+              <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">{p.blurb}</p>
+              <ul className="space-y-2 pt-3 border-t border-[var(--border-subtle)]/80">
+                {bullets.map((b) => (
+                  <li key={b} className="flex items-start gap-2 text-xs text-[var(--ink-secondary)]">
+                    <Check
+                      className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
+                        isFlagship ? 'text-[#2CE8FF]' : 'text-[var(--signal-emerald)]'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span>{b}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
-            <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">{p.blurb}</p>
           </div>
-        </ChamferPanel>
-      ))}
+        );
+      })}
     </div>
-    <div className="mt-4">
+    <div className="mt-5">
       <Link
         to="/pricing"
-        className="mecha-keycap inline-flex items-center gap-2 min-h-[42px] px-4 text-sm font-semibold text-[var(--ink-primary)]"
+        className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.12em] font-semibold text-[var(--accent-strong)] dark:text-[#2CE8FF] hover:underline"
       >
-        <span>Compare plans</span>
-        <ArrowRight className="w-4 h-4 text-[var(--accent-primary)]" aria-hidden="true" />
+        <span>Compare all plans in detail</span>
+        <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
       </Link>
     </div>
   </section>
@@ -1510,26 +1591,12 @@ export const FaqSection: React.FC = () => {
   const baseId = useId();
   return (
     <section id="faq" aria-labelledby="faq-title" className={sectionWrap}>
-      <SectionTitle code="FAQ-07" id="faq-title" title="Questions, answered" />
-      <div className="mt-8 max-w-3xl space-y-3">
+      <SectionTitle code="07" kicker="FAQ" id="faq-title" title="Questions, answered" />
+      <div className="mt-8 max-w-3xl divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">
         {FAQ_ITEMS.map((item, idx) => {
           const expanded = open === item.id;
           return (
-            <ChamferPanel
-              key={item.id}
-              as="div"
-              chamfer="sm"
-              accentTop={expanded}
-              className="relative overflow-hidden"
-            >
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute left-[2px] top-[6px] bottom-[6px] w-[3px]"
-                style={{
-                  backgroundColor: expanded ? '#2CE8FF' : 'var(--border-strong)',
-                  boxShadow: expanded ? '0 0 8px rgba(44, 232, 255, 0.7)' : undefined,
-                }}
-              />
+            <div key={item.id} className="relative">
               <h3>
                 <button
                   type="button"
@@ -1537,16 +1604,16 @@ export const FaqSection: React.FC = () => {
                   aria-controls={`${baseId}-${item.id}`}
                   id={`${baseId}-${item.id}-btn`}
                   onClick={() => setOpen(expanded ? null : item.id)}
-                  className="relative z-10 w-full min-h-[54px] pl-5 pr-4 py-3 flex items-center justify-between gap-3 text-left text-base font-semibold text-[var(--ink-primary)] cursor-pointer"
+                  className="w-full min-h-[56px] py-4 flex items-center justify-between gap-4 text-left text-base font-semibold text-[var(--ink-primary)] hover:text-[var(--accent-strong)] dark:hover:text-[#EFFBFF] cursor-pointer transition-colors"
                 >
-                  <span className="inline-flex items-center gap-3 min-w-0">
-                    <span className="hud-panel-code shrink-0" data-signal={expanded ? 'accent' : 'titanium'}>
-                      Q-0{idx + 1}
+                  <span className="inline-flex items-baseline gap-3 min-w-0">
+                    <span className="font-mono text-[11px] font-semibold text-[var(--ink-muted)] shrink-0">
+                      0{idx + 1}
                     </span>
                     <span>{item.question}</span>
                   </span>
                   <ChevronDown
-                    className={`w-5 h-5 shrink-0 text-[var(--accent-hover)] transition-transform ${expanded ? 'rotate-180' : ''}`}
+                    className={`w-4 h-4 shrink-0 text-[var(--accent-hover)] transition-transform ${expanded ? 'rotate-180' : ''}`}
                     aria-hidden="true"
                   />
                 </button>
@@ -1556,13 +1623,11 @@ export const FaqSection: React.FC = () => {
                 role="region"
                 aria-labelledby={`${baseId}-${item.id}-btn`}
                 hidden={!expanded}
-                className="relative z-10 px-4 pb-4"
+                className="pb-4 pl-7 pr-4 text-sm sm:text-base leading-relaxed text-[var(--ink-secondary)]"
               >
-                <div className="mecha-recess-bay p-3.5 text-sm sm:text-base leading-relaxed text-[var(--ink-secondary)]">
-                  {item.answer}
-                </div>
+                {item.answer}
               </div>
-            </ChamferPanel>
+            </div>
           );
         })}
       </div>
@@ -1641,7 +1706,6 @@ const WaitlistForm: React.FC = () => {
 export const FinalCtaSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => (
   <section aria-labelledby="final-cta-title" className={sectionWrap}>
     <ChamferPanel variant="hero" chamfer="lg" vents className="p-5 sm:p-8 relative">
-      <CornerBrackets allFour size={11} inset={4} color="var(--accent-hover)" />
       <div className="mecha-recess-bay relative z-10 p-6 sm:p-10 text-center space-y-5">
         <div className="flex justify-center">
           <span className="hud-panel-code" data-signal="accent">

@@ -11,11 +11,11 @@
   --mecha-led-idle: rgba(20, 56, 118, 0.08);
 }
 
-/* Aggressive Stealth-Armor Chamfer Silhouette Thresholds */
-.mecha-frame.mecha-cut-xs { --mc: 8px; --mc-s: 3px; }
-.mecha-frame.mecha-cut-sm { --mc: 12px; --mc-s: 4px; }
-.mecha-frame.mecha-cut-md { --mc: 18px; --mc-s: 6px; }
-.mecha-frame.mecha-cut-lg { --mc: 28px; --mc-s: 10px; }
+/* Precision CNC Chamfer Silhouette Thresholds (aligned 1:1 with MechaArmorClamps CUT_MAP) */
+.mecha-frame.mecha-cut-xs { --mc: 6px; --mc-s: 3px; }
+.mecha-frame.mecha-cut-sm { --mc: 10px; --mc-s: 4px; }
+.mecha-frame.mecha-cut-md { --mc: 14px; --mc-s: 5px; }
+.mecha-frame.mecha-cut-lg { --mc: 20px; --mc-s: 8px; }
 
 .dark {
   --mecha-tick-cardinal: rgba(220, 238, 255, 0.72);
@@ -205,30 +205,24 @@
     inset 0 -1px 0 rgba(195, 220, 248, 0.18);
 }
 
-/* Clearly Visible Physical Diagonal Armor Vent Louvers */
+/* Subtle Hero-Only Diagonal Armor Vent Louvers */
 .dark .mecha-vent-hatch {
+  opacity: 0.16;
   background-image: repeating-linear-gradient(
     -45deg,
-    rgba(210, 232, 255, 0.24) 0 2.5px,
-    transparent 2.5px 6px
+    rgba(210, 232, 255, 0.55) 0 2px,
+    transparent 2px 6px
   );
 }
 
-/* Stepped Protruding Machined Metallic Bulkhead Panel Header */
+/* Crisp Architectural Single-Line Bulkhead Panel Header */
 .dark .hud-panel-header {
-  background:
-    repeating-linear-gradient(
-      90deg,
-      rgba(195, 222, 255, 0.34) 0 1px,
-      transparent 1px 12px
-    ) bottom left / 100% 3px no-repeat,
-    linear-gradient(180deg, rgba(22, 29, 44, 0.90) 0%, rgba(10, 14, 22, 0.96) 100%);
-  border-top: 1px solid rgba(235, 248, 255, 0.18);
-  border-bottom: 1px solid rgba(195, 222, 255, 0.28);
-  padding: 0.42rem 0.65rem 0.52rem 0.45rem;
+  background: linear-gradient(180deg, rgba(18, 23, 34, 0.86) 0%, rgba(9, 12, 19, 0.94) 100%);
+  border-top: 1px solid rgba(215, 232, 252, 0.14);
+  border-bottom: 1px solid rgba(205, 224, 248, 0.20);
+  padding: 0.44rem 0.6rem 0.48rem 0.48rem;
   margin-bottom: 0.72rem;
-  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%);
-  box-shadow: inset 0 1px 0 rgba(235, 248, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(235, 248, 255, 0.10);
 }
 
 /* Route-Engage Optical Laser Scanline (380ms top-to-bottom sweep across HudViewport) */
@@ -369,26 +363,32 @@
     inset 0 -2.5px 0 rgba(0, 0, 0, 0.94);
 }
 
-/* Armed 14px Asymmetric Chamfer Primary Trigger & Cold-Steel Secondary Switch */
+/* High-Contrast Deep Aerospace Cobalt Primary Trigger (>6:1 white text contrast across entire button) */
 .dark .mecha-btn-primary {
-  --mc: 14px;
+  --mc: 12px;
   --mc-s: 4px;
-  background: linear-gradient(132deg, #1042BE 0%, #1F68F5 46%, #2575FF 72%, #2CE8FF 100%);
+  background: linear-gradient(135deg, #0E3BB5 0%, #1B5CE6 58%, #1549C2 100%);
+  color: #FFFFFF;
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.92),
-    inset 0 -3px 0 rgba(2, 6, 18, 0.84);
-  filter: drop-shadow(0 0 16px rgba(44, 232, 255, 0.40));
+    inset 0 1.5px 0 rgba(120, 240, 255, 0.85),
+    inset 0 -2.5px 0 rgba(2, 6, 18, 0.82);
+  filter: drop-shadow(0 2px 10px rgba(21, 73, 194, 0.34));
+}
+@media (hover: hover) {
+  .dark .mecha-btn-primary:hover:not(:disabled) {
+    filter: brightness(1.08) drop-shadow(0 0 14px rgba(37, 117, 255, 0.45));
+  }
 }
 .dark .mecha-btn-primary::before {
   border: 1px solid rgba(235, 248, 255, 0.50);
   clip-path: polygon(
     2px 0,
-    calc(100% - 12.5px) 0,
-    100% 12.5px,
+    calc(100% - 10.5px) 0,
+    100% 10.5px,
     100% calc(100% - 2px),
     calc(100% - 2px) 100%,
-    12.5px 100%,
-    0 calc(100% - 12.5px),
+    10.5px 100%,
+    0 calc(100% - 10.5px),
     0 2px
   );
 }
@@ -577,4 +577,287 @@
   .grid.lg\:grid-cols-12.items-start:has(> .lg\:col-span-4 > .flex-1) {
     align-items: stretch;
   }
+}
+
+/* ==========================================================================
+   Pillar 4: Cinematic Chat Animations & Calibration Cockpit Assembly Motion
+   GPU-composited (transform & opacity only) with full reduced-motion support
+   ========================================================================== */
+
+/* 1. Kinetic User Message Materialization (spring slide bottom-right + TX edge pulse) */
+@keyframes chat-tx-slide {
+  0% {
+    opacity: 0;
+    transform: translate3d(10px, 8px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes chat-tx-edge-pulse {
+  0% { opacity: 0.95; transform: scaleY(0.25); }
+  55% { opacity: 1; transform: scaleY(1); }
+  100% { opacity: 0; transform: scaleY(1); }
+}
+.chat-tx-enter {
+  position: relative;
+  animation: chat-tx-slide 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+.chat-tx-enter::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  right: 0;
+  width: 2.5px;
+  pointer-events: none;
+  background: #2CE8FF;
+  box-shadow: 0 0 10px rgba(44, 232, 255, 0.78);
+  transform-origin: center;
+  animation: chat-tx-edge-pulse 260ms ease-out forwards;
+}
+
+/* 2. Assistant Message Materialization (slide-up + expanding 2px spectral rail sweep) */
+@keyframes chat-rx-slide {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes chat-rx-rail-sweep {
+  0% { transform: scaleX(0); opacity: 0.4; }
+  100% { transform: scaleX(1); opacity: 1; }
+}
+.chat-rx-enter {
+  animation: chat-rx-slide 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+.chat-rx-enter > .ai-spectral-rail {
+  transform-origin: left center;
+  animation: chat-rx-rail-sweep 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 3. Flowing Hue-Shifted Spectral Shimmer Fiber (Pre-First-Token Neural Thinking) */
+@keyframes ai-spectral-flow {
+  0% { transform: translate3d(-60%, 0, 0); }
+  100% { transform: translate3d(160%, 0, 0); }
+}
+.ai-spectral-shimmer {
+  overflow: hidden;
+  background: linear-gradient(90deg, rgba(24, 88, 232, 0.45) 0%, rgba(44, 232, 255, 0.55) 50%, rgba(139, 92, 246, 0.45) 100%);
+}
+.ai-spectral-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 55%;
+  background: linear-gradient(90deg, transparent 0%, #2575FF 24%, #2CE8FF 52%, #EFFBFF 66%, #8B5CF6 84%, transparent 100%);
+  animation: ai-spectral-flow 1.65s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+/* 5-Bar Harmonic Optical Waveform for NeuralThinkingCard */
+@keyframes neural-wave-osc {
+  0%, 100% { transform: scaleY(0.28); opacity: 0.55; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+.neural-wave-bar {
+  width: 2.5px;
+  height: 100%;
+  background: linear-gradient(180deg, #EFFBFF 0%, #2CE8FF 55%, #2575FF 100%);
+  transform-origin: bottom center;
+  animation: neural-wave-osc 1.05s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.neural-wave-bar:nth-child(2) { animation-delay: 0.14s; animation-duration: 0.9s; }
+.neural-wave-bar:nth-child(3) { animation-delay: 0.28s; animation-duration: 1.15s; }
+.neural-wave-bar:nth-child(4) { animation-delay: 0.10s; animation-duration: 0.96s; }
+.neural-wave-bar:nth-child(5) { animation-delay: 0.22s; animation-duration: 1.08s; }
+
+@keyframes neural-skeleton-breathe {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.78; }
+}
+.neural-skeleton-line {
+  animation: neural-skeleton-breathe 1.6s ease-in-out infinite;
+  will-change: opacity;
+}
+
+/* 4. Glowing Cryo-Cyan Plasma Streaming Caret (zero line-height jitter) */
+@keyframes plasma-caret-breathe {
+  0%, 100% { opacity: 0.32; }
+  50% { opacity: 1; }
+}
+.coach-streaming-caret {
+  display: inline-block;
+  width: 7px;
+  height: 14px;
+  margin-left: 4px;
+  vertical-align: -2px;
+  background: #2CE8FF;
+  box-shadow: 0 0 9px rgba(44, 232, 255, 0.72);
+  animation: plasma-caret-breathe 750ms ease-in-out infinite;
+  will-change: opacity;
+}
+:root:not(.dark) .coach-streaming-caret {
+  background: var(--accent-primary);
+  box-shadow: none;
+}
+
+/* 5. Staggered Follow-Up & Action Lock-In Reveal */
+@keyframes chat-stagger-pop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+.chat-stagger-in {
+  animation: chat-stagger-pop 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--stagger-delay, 0ms);
+  will-change: transform, opacity;
+}
+
+/* 6. Composer Transmit Beam Feedback (240ms cryo-cyan horizontal sweep on submit) */
+@keyframes chat-composer-beam {
+  0% { transform: translate3d(-100%, 0, 0); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate3d(100%, 0, 0); opacity: 0; }
+}
+.chat-composer-tx {
+  position: relative;
+  overflow: hidden;
+}
+.chat-composer-tx::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 60%;
+  height: 2px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, #2575FF 25%, #2CE8FF 70%, #EFFBFF 100%);
+  box-shadow: 0 0 12px rgba(44, 232, 255, 0.85);
+  animation: chat-composer-beam 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  z-index: 20;
+}
+
+/* 7. Calibration Cockpit Assembly Scanline & Circuit Beam Pulse */
+@keyframes cal-assemble-scan-sweep {
+  0% { transform: translate3d(0, -10%, 0); opacity: 0; }
+  18% { opacity: 0.95; }
+  85% { opacity: 0.75; }
+  100% { transform: translate3d(0, 110%, 0); opacity: 0; }
+}
+.cal-assemble-scan {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 25;
+  animation: cal-assemble-scan-sweep 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.cal-assemble-scan::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 0%, #2CE8FF 22%, #0EE89A 78%, transparent 100%);
+  box-shadow: 0 0 14px rgba(44, 232, 255, 0.85);
+}
+@keyframes cal-beam-ignite {
+  0% { opacity: 0; transform: scaleX(0); }
+  50% { opacity: 1; transform: scaleX(1); }
+  100% { opacity: 0.45; transform: scaleX(1); }
+}
+.cal-beam-pulse {
+  transform-origin: center;
+  animation: cal-beam-ignite 280ms ease-out forwards;
+}
+
+/* Honor Minimal HUD intensity and prefers-reduced-motion for all Pillar 4 motion */
+[data-hud-intensity='minimal'] .chat-tx-enter,
+[data-hud-intensity='minimal'] .chat-tx-enter::after,
+[data-hud-intensity='minimal'] .chat-rx-enter,
+[data-hud-intensity='minimal'] .chat-rx-enter > .ai-spectral-rail,
+[data-hud-intensity='minimal'] .chat-stagger-in,
+[data-hud-intensity='minimal'] .chat-composer-tx::before,
+[data-hud-intensity='minimal'] .ai-spectral-shimmer::after,
+[data-hud-intensity='minimal'] .neural-wave-bar,
+[data-hud-intensity='minimal'] .neural-skeleton-line,
+[data-hud-intensity='minimal'] .cal-assemble-scan,
+[data-hud-intensity='minimal'] .cal-beam-pulse {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-tx-enter,
+  .chat-tx-enter::after,
+  .chat-rx-enter,
+  .chat-rx-enter > .ai-spectral-rail,
+  .chat-stagger-in,
+  .chat-composer-tx::before,
+  .ai-spectral-shimmer::after,
+  .neural-wave-bar,
+  .neural-skeleton-line,
+  .coach-streaming-caret,
+  .cal-assemble-scan,
+  .cal-beam-pulse {
+    animation: none !important;
+    transition: none !important;
+  }
+  .chat-tx-enter::after,
+  .chat-composer-tx::before,
+  .cal-assemble-scan {
+    display: none !important;
+  }
+}
+
+/* Override base .mecha-btn-primary & .hud-panel-code from index.css */
+.mecha-btn-primary {
+  --mc: 12px;
+  background: linear-gradient(135deg, #0E3BB5 0%, #1B5CE6 58%, #1549C2 100%);
+  color: #FFFFFF;
+  box-shadow:
+    inset 0 1.5px 0 rgba(120, 240, 255, 0.85),
+    inset 0 -2px 0 rgba(2, 6, 18, 0.72);
+  filter: drop-shadow(0 2px 10px rgba(21, 73, 194, 0.34));
+}
+.hud-panel-code {
+  background: #121722;
+  border: 1px solid rgba(205, 224, 248, 0.22);
+  border-left: 2px solid #2CE8FF;
+  padding: 0.30rem 0.56rem;
+  color: #EFFBFF;
+  letter-spacing: 0.13em;
+  clip-path: none;
+}
+:root:not(.dark) .hud-panel-code {
+  background: linear-gradient(180deg, #E4ECF8 0%, #D4E1F4 100%);
+  border: 1px solid rgba(20, 56, 118, 0.22);
+  border-left: 2px solid var(--accent-primary);
+  color: #0A101D;
+}
+.hud-panel-code[data-signal='accent'],
+.hud-panel-code[data-signal='cobalt'] {
+  background: linear-gradient(180deg, #EFFBFF 0%, #D2F0FF 100%);
+  border: 1px solid rgba(239, 251, 255, 0.72);
+  border-left: 3px solid var(--signal-tactical);
+  color: #020305;
+}
+:root:not(.dark) .hud-panel-code[data-signal='accent'],
+:root:not(.dark) .hud-panel-code[data-signal='cobalt'] {
+  background: linear-gradient(180deg, #0D1422 0%, #06070B 100%);
+  border: 1px solid rgba(10, 16, 29, 0.45);
+  border-left: 3px solid var(--signal-tactical);
+  color: #EFFBFF;
 }

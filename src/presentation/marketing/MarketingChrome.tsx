@@ -4,7 +4,6 @@ import { Github, Menu, Rocket } from 'lucide-react';
 import { motion, type Variants } from 'motion/react';
 import { LegalFooter } from '../components/LegalFooter';
 import { MeridianMark } from '../design-system/BrandMark';
-import { CornerBrackets } from '../design-system/CornerBrackets';
 import { useReducedMotionSafe } from '../design-system/motion';
 import { Sheet } from '../design-system/Sheet';
 import { FEATURE_MODULES } from './featuresData';
@@ -55,17 +54,8 @@ export const LaunchCta: React.FC<{
     <>
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute left-[3px] top-[6px] bottom-[6px] w-[2.5px] bg-[#EFFBFF] opacity-80"
+        className="pointer-events-none absolute left-[3px] top-[6px] bottom-[6px] w-[2.5px] bg-[#2CE8FF] opacity-90 shadow-[0_0_8px_rgba(44,232,255,0.65)]"
       />
-      <span
-        aria-hidden="true"
-        className="mecha-vent-hatch pointer-events-none absolute right-[13px] top-[3px] h-[7px] w-7 opacity-70"
-      />
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute right-[4px] top-[4px] h-[5px] w-[5px] bg-[var(--signal-tactical)] shadow-[0_0_7px_var(--signal-tactical)]"
-      />
-      <CornerBrackets color="#EFFBFF" size={6} snapOnHover inset={3} />
       <Rocket className="w-4 h-4 shrink-0 relative z-10" aria-hidden="true" />
       <span className="relative z-10">{label}</span>
     </>
@@ -117,8 +107,10 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
   }, [reducedMotion]);
 
   const linkCls = ({ isActive }: { isActive: boolean }) =>
-    `mecha-keycap inline-flex items-center gap-1.5 min-h-[34px] px-3 font-mono text-[11px] uppercase tracking-[0.12em] whitespace-nowrap transition-colors ${
-      isActive ? 'text-[var(--accent-strong)] dark:text-[#EFFBFF]' : 'text-[var(--ink-secondary)]'
+    `relative inline-flex items-center gap-1.5 min-h-[36px] px-2.5 font-mono text-xs uppercase tracking-[0.14em] whitespace-nowrap transition-colors after:content-[''] after:absolute after:left-2.5 after:right-2.5 after:bottom-0 after:h-[2px] after:bg-[#2CE8FF] after:transition-transform after:duration-150 ${
+      isActive
+        ? 'text-[var(--ink-primary)] dark:text-[#EFFBFF] after:scale-x-100'
+        : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] dark:hover:text-[#EFFBFF] after:scale-x-0 hover:after:scale-x-100'
     }`;
 
   return (
@@ -140,18 +132,16 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
           aria-label="Vossan home"
           className="group inline-flex items-center gap-2.5 min-h-[44px] shrink-0"
         >
-          <span className="mecha-keycap inline-flex items-center gap-2 px-2.5 py-1.5">
-            <MeridianMark className="w-6 h-6 transition-transform duration-150 group-hover:scale-105" />
-            <span className="hidden min-[400px]:inline font-hud text-[14px] font-bold tracking-[0.22em] text-[var(--ink-primary)]">
-              VOSSAN
-            </span>
+          <MeridianMark className="w-6 h-6 transition-transform duration-150 group-hover:scale-105" />
+          <span className="hidden min-[400px]:inline font-hud text-[14px] font-bold tracking-[0.22em] text-[var(--ink-primary)]">
+            VOSSAN
           </span>
-          <span className="hidden md:inline-flex hud-panel-code" data-signal="titanium">
-            OS // LOCAL
+          <span className="hidden md:inline-flex items-center px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-secondary)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/60">
+            LOCAL OS
           </span>
         </Link>
 
-        <nav aria-label="Primary" className="hidden sm:flex items-center gap-1.5">
+        <nav aria-label="Primary" className="hidden sm:flex items-center gap-3">
           {MARKETING_NAV.map((item) =>
             item.to.includes('#') ? (
               <Link key={item.to} to={item.to} className={linkCls({ isActive: false })}>
@@ -439,27 +429,25 @@ export const RevealItem: React.FC<{ className?: string; children: React.ReactNod
 /* -------------------------------------------------------------------------- */
 /* Avionics Section Header — Angled Trapezoid Flange + 2px Hue-Shifted Bar    */
 /* -------------------------------------------------------------------------- */
-export const SectionTitle: React.FC<{ code: string; title: string; id?: string; sub?: string }> = ({
+export const SectionTitle: React.FC<{ code: string; title: string; id?: string; sub?: string; kicker?: string }> = ({
   code,
   title,
   id,
   sub,
+  kicker,
 }) => (
   <div className="space-y-2.5 max-w-3xl">
     <div className="flex items-center gap-3">
-      <span className="hud-panel-code" data-signal="accent">
-        {code}
+      <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-strong)] dark:text-[#2CE8FF]">
+        {kicker ? `${code} // ${kicker}` : code}
       </span>
       <span
         aria-hidden="true"
-        className="h-[2px] w-20 sm:w-28"
+        className="h-[1px] w-20 sm:w-28"
         style={{
-          background: 'linear-gradient(90deg, #1858E8 0%, #2575FF 45%, #2CE8FF 82%, transparent 100%)',
+          background: 'linear-gradient(90deg, rgba(44, 232, 255, 0.7) 0%, rgba(37, 117, 255, 0.35) 60%, transparent 100%)',
         }}
       />
-      <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--ink-muted)] hidden sm:inline">
-        SYS.BUS // ACTIVE
-      </span>
     </div>
     <h2 id={id} className="hud-h2 text-[var(--ink-primary)]">
       {title}

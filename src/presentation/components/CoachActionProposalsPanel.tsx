@@ -260,9 +260,9 @@ export const CoachActionProposalsPanel: React.FC<CoachActionProposalsPanelProps>
           )}
         </div>
 
-        {/* Individual Action Cards */}
+        {/* Individual Action Cards (60ms stagger reveal) */}
         <div className="space-y-2.5">
-          {proposals.map((proposal) => {
+          {proposals.map((proposal, idx) => {
             const domainMeta = DOMAIN_META[proposal.domain];
             const DomainIcon = domainMeta.Icon;
             const statusMeta = getStatusPresentation(proposal.status);
@@ -276,7 +276,8 @@ export const CoachActionProposalsPanel: React.FC<CoachActionProposalsPanelProps>
             return (
               <div
                 key={proposal.id}
-                className={`chamfer-xs p-3 border transition-colors ${
+                style={reducedMotion ? undefined : ({ '--stagger-delay': `${idx * 60}ms` } as React.CSSProperties)}
+                className={`chat-stagger-in chamfer-xs p-3 border transition-colors ${
                   proposal.status === 'executed'
                     ? 'bg-[var(--surface-canvas)] border-[var(--state-success)]/45 border-l-2 border-l-[var(--state-success)]'
                     : isDestructive && isPending

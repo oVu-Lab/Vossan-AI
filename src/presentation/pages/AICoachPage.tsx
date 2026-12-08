@@ -36,6 +36,7 @@ import type {
 import { useApp } from '../context/AppContext';
 import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
 import { CoachActionProposalsPanel } from '../components/CoachActionProposalsPanel';
+import { NeuralThinkingCard } from '../components/NeuralThinkingCard';
 import { ThirdPartyAIDisclosureDialog } from '../components/JustInTimeConsent';
 import { Button, ConfirmDialog, EmptyState, ErrorState, MarkdownView, PageHeader } from '../design-system/primitives';
 import { ChamferPanel, SegmentedGauge } from '../design-system/hud';
@@ -180,6 +181,7 @@ export const AICoachPage: React.FC = () => {
   const [lastRoutedModel, setLastRoutedModel] = useState<string | null>(null);
   const [lastRouting, setLastRouting] = useState<AICoachRoutingSummary | null>(null);
   const [contextLensOpen, setContextLensOpen] = useState(false);
+  const [composerTxKey, setComposerTxKey] = useState(0);
   const [executingProposalIds, setExecutingProposalIds] = useState<Record<string, boolean>>({});
   const [batchExecutingMsgId, setBatchExecutingMsgId] = useState<string | null>(null);
   const [disclosureOpen, setDisclosureOpen] = useState(false);
@@ -502,6 +504,7 @@ export const AICoachPage: React.FC = () => {
   const runCoachTurn = async (promptText: string, existingConvId?: string, skipUserPersist = false) => {
     const cleanPrompt = promptText.trim();
     if (!cleanPrompt || isResponding || turnInFlightRef.current) return;
+    setComposerTxKey((k) => k + 1);
 
     let identity: ProviderIdentityInput = { provider: 'gemini' };
     try {
@@ -1012,8 +1015,8 @@ export const AICoachPage: React.FC = () => {
                     <div
                       className={`relative max-w-[90%] chamfer-sm overflow-hidden ${
                         msg.role === 'user'
-                          ? 'bg-[var(--surface-panel)] border border-[var(--border-strong)] border-r-[3px] border-r-[var(--accent-hover)] px-3.5 py-2.5 text-[var(--ink-primary)] shadow-[0_8px_22px_rgba(0,0,0,0.65)]'
-                          : 'bg-[var(--surface-elevated)] border border-[var(--border-subtle)] px-4 py-3 text-[var(--ink-primary)] shadow-[0_12px_28px_rgba(0,0,0,0.72)]'
+                          ? 'chat-tx-enter bg-[var(--surface-panel)] border border-[var(--border-strong)] border-r-[3px] border-r-[var(--accent-hover)] px-3.5 py-2.5 text-[var(--ink-primary)] shadow-[0_8px_22px_rgba(0,0,0,0.65)]'
+                          : 'chat-rx-enter bg-[var(--surface-elevated)] border border-[var(--border-subtle)] px-4 py-3 text-[var(--ink-primary)] shadow-[0_12px_28px_rgba(0,0,0,0.72)]'
                       }`}
                     >
                       {msg.role === 'assistant' && (
@@ -1075,13 +1078,14 @@ export const AICoachPage: React.FC = () => {
 
                     {msg.role === 'assistant' && msg.followUpPrompts && msg.followUpPrompts.length > 0 && (
                       <div className="flex flex-wrap gap-1.5 mt-1.5">
-                        {msg.followUpPrompts.map((fp) => (
+                        {msg.followUpPrompts.map((fp, fpIdx) => (
                           <button
                             key={fp}
                             type="button"
                             disabled={isResponding}
                             onClick={() => runCoachTurn(fp)}
-                            className="group relative inline-flex items-center gap-1.5 text-[11px] pl-3 pr-2.5 py-1.5 mecha-keycap text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
+                            style={reducedMotion ? undefined : ({ '--stagger-delay': `${fpIdx * 45}ms` } as React.CSSProperties)}
+                            className="chat-stagger-in group relative inline-flex items-center gap-1.5 text-[11px] pl-3 pr-2.5 py-1.5 mecha-keycap text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
                           >
                             <span
                               aria-hidden="true"
@@ -1109,9 +1113,9 @@ export const AICoachPage: React.FC = () => {
                       VOSSAN://COACH · STREAMING
                       <CoachWaveform level={hudIntensity.level} paused={hudIntensity.paused} />
                     </span>
-                    <div className="relative max-w-[90%] chamfer-sm overflow-hidden px-4 py-3 bg-[var(--surface-elevated)] border border-[var(--border-strong)] text-[var(--ink-primary)]"><span aria-hidden="true" className="ai-spectral-rail pointer-events-none absolute top-0 inset-x-0 h-[2px]" />
+                    <div className="chat-rx-enter relative max-w-[90%] chamfer-sm overflow-hidden px-4 py-3 bg-[var(--surface-elevated)] border border-[var(--border-strong)] text-[var(--ink-primary)]">
+                      <span aria-hidden="true" className="ai-spectral-rail pointer-events-none absolute top-0 inset-x-0 h-[2px]" />
                       <MarkdownView content={streamingText} streaming={!reducedMotion} />
-                      <span aria-hidden="true" className="coach-streaming-caret">▍</span>
                     </div>
                   </motion.article>
                 )}
@@ -1127,55 +1131,27 @@ export const AICoachPage: React.FC = () => {
                           visibleStages.findIndex((s) => s.id === (turnPhase ?? 'selecting_context')),
                         );
                   return (
-                    <motion.article
-                      initial={reducedMotion ? false : { opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={MOTION_TRANSITIONS.standard}
-                      className="flex flex-col items-start"
-                      data-testid="coach-phase-indicator"
-                    >
-                      <span className="font-mono text-[11px] tracking-[0.12em] uppercase text-[var(--accent-primary)] mb-0.5 flex items-center gap-2">
-                        <Sparkles className="w-3 h-3" />
-                        Vossan AI Coach · {activePhase.headline}
-                        <CoachWaveform level={hudIntensity.level} paused={hudIntensity.paused} />
-                      </span>
-                      <div className="w-full max-w-[88%] chamfer-sm px-3 py-2.5 bg-[var(--surface-canvas)] border border-[var(--accent-primary)]/50 border-l-2 border-l-[var(--accent-primary)] space-y-2">
-                        <div className="grid grid-cols-4 gap-1.5">
-                          {visibleStages.map((stage, idx) => {
-                            const isDone = idx < activeIndex;
-                            const isCurrent = idx === activeIndex;
-                            const isCorrecting = isCurrent && turnPhase === 'correcting';
-                            return (
-                              <div
-                                key={stage.id}
-                                className={`chamfer-xs px-1.5 py-0.5 border font-mono text-[9.5px] uppercase tracking-[0.06em] text-center transition-colors ${
-                                  isCorrecting
-                                    ? 'border-[var(--highlight-primary)] bg-[var(--highlight-primary)]/15 text-[var(--highlight-primary)]'
-                                    : isCurrent
-                                      ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
-                                      : isDone
-                                        ? 'border-[var(--state-success)]/45 bg-[var(--state-success)]/10 text-[var(--state-success)]'
-                                        : 'border-[var(--border-subtle)] text-[var(--ink-muted)]'
-                                }`}
-                              >
-                                {isCorrecting ? 'Correct' : stage.shortLabel}
-                              </div>
-                            );
-                          })}
-                        </div>
-                        <p className="font-mono text-[11px] text-[var(--ink-secondary)]">
-                          {activePhase.detail}
-                        </p>
-                        <div className="w-48">
-                          <SegmentedGauge
-                            percent={activePhase.progress}
-                            segments={12}
-                            height={5}
-                            label={activePhase.headline}
-                          />
-                        </div>
-                      </div>
-                    </motion.article>
+                    <div className="flex flex-col items-start">
+                      <NeuralThinkingCard
+                        testId="coach-phase-indicator"
+                        channelLabel="VOSSAN://COACH"
+                        headline={activePhase.headline}
+                        detail={activePhase.detail}
+                        className="w-full max-w-[88%]"
+                        stages={visibleStages.map((stage, idx) => ({
+                          id: stage.id,
+                          label: idx === activeIndex && turnPhase === 'correcting' ? 'Correct' : stage.shortLabel,
+                          state:
+                            idx === activeIndex && turnPhase === 'correcting'
+                              ? 'correcting'
+                              : idx === activeIndex
+                                ? 'current'
+                                : idx < activeIndex
+                                  ? 'done'
+                                  : 'pending',
+                        }))}
+                      />
+                    </div>
                   );
                 })()}
               </>
@@ -1198,7 +1174,7 @@ export const AICoachPage: React.FC = () => {
             <div ref={endRef} />
           </div>
 
-          {/* Compact Composer */}
+          {/* Compact Composer with 240ms Cryo-Cyan Transmit Beam */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -1206,6 +1182,13 @@ export const AICoachPage: React.FC = () => {
             }}
             className="relative z-10 p-2.5 border-t border-[var(--border-subtle)] flex items-end gap-2 bg-[var(--surface-subtle)]/40"
           >
+            {composerTxKey > 0 && (
+              <span
+                key={composerTxKey}
+                aria-hidden="true"
+                className="chat-composer-tx pointer-events-none absolute inset-x-0 top-0 h-[3px]"
+              />
+            )}
             <textarea
               rows={2}
               value={input}

@@ -569,7 +569,7 @@ export const HudCommandDock: React.FC<{
             {desktopItems.map((item) => renderIconButton(item, 'h-7 w-7', true, 'desktop'))}
           </div>
           {renderInfoDisplay('hud-nav-info-display', 'h-[48px] w-[212px] shrink-0 px-3 py-1 justify-center gap-0.5')}
-          {renderDockAction('Modules', 'Browse all modules and customize pinned routes', Boxes, moduleActive, () => setModulesOpen(true), 'h-7 px-2.5', 'desktop')}
+          {renderDockAction('Modules', 'Browse all modules and customize pinned routes', Boxes, moduleActive, () => setModulesOpen(true), 'h-7 px-2.5 !bg-none !bg-[var(--surface-panel)]/85 !border-[var(--border-strong)]/45 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]', 'desktop')}
         </div>
 
         <div className="relative z-[1] hidden flex-col items-center gap-1 px-3 py-1.5 min-[769px]:flex lg:hidden">
@@ -660,10 +660,10 @@ export const HudViewport: React.FC<{
         <span aria-hidden="true" className="hud-plate-notch n-tl opacity-90" />
         <span aria-hidden="true" className="hud-plate-notch n-br opacity-90" />
 
-        {/* Readable industrial outer bezel coordinate stamps with crisp 1px metallic tick separators */}
+        {/* Subtle outer bezel coordinate stamps aligned inside the top frame rail */}
         <span
           aria-hidden="true"
-          className="pointer-events-none hidden lg:inline-flex items-center gap-1.5 absolute top-[3px] left-7 z-[2] font-mono text-[8.5px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)] opacity-80 select-none"
+          className="pointer-events-none hidden lg:inline-flex items-center gap-1.5 absolute top-[2px] left-7 z-[2] font-mono text-[8.5px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)] opacity-45 select-none"
         >
           <span className="h-2 w-[1px] bg-[var(--border-strong)]" />
           <span>SEC // VOSSAN-OS</span>
@@ -671,7 +671,7 @@ export const HudViewport: React.FC<{
         </span>
         <span
           aria-hidden="true"
-          className="pointer-events-none hidden lg:inline-flex items-center gap-1.5 absolute top-[3px] right-7 z-[2] font-mono text-[8.5px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)] opacity-80 select-none"
+          className="pointer-events-none hidden lg:inline-flex items-center gap-1.5 absolute top-[2px] right-7 z-[2] font-mono text-[8.5px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)] opacity-45 select-none"
         >
           <span className="h-2 w-[1px] bg-[var(--border-strong)]" />
           <span>MEM: LOCAL</span>

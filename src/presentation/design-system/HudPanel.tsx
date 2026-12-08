@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChamferPanel, CornerBrackets, LiveOperatingEq } from './hud';
+import { ChamferPanel, LiveOperatingEq } from './hud';
 
 export type HudPanelStatus = 'nominal' | 'attention' | 'critical' | 'offline';
 
@@ -60,39 +60,18 @@ const HudPanelComponent: React.FC<HudPanelProps> = ({
       data-testid={testId}
       style={boot ? { animationDelay: `${bootIndex * 60}ms` } : undefined}
     >
-      {/* Interactive hover lock-on targeting brackets (150ms inward snap) */}
-      <CornerBrackets
-        size={10}
-        allFour
-        snapOnHover
-        inset={6}
-        color={hero ? 'var(--accent-hover)' : 'rgba(220, 236, 255, 0.65)'}
-      />
-
-      {/* Crisp metallic + anchor registration crosshairs */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute top-[6px] left-[8px] font-mono text-[9px] leading-none text-[var(--ink-secondary)] opacity-65 z-10 select-none"
-      >
-        +
-      </span>
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute bottom-[6px] right-[8px] font-mono text-[9px] leading-none text-[var(--ink-secondary)] opacity-65 z-10 select-none"
-      >
-        +
-      </span>
-
       {/* Top horizontal specular rail (cold titanium on standard, hue-shifted laser on hero) */}
       <span aria-hidden="true" className="hud-panel-highlight" />
 
-      {/* Clearly visible diagonal armor intake vent louvers tucked beside the 28px top-right bevel */}
-      <span
-        aria-hidden="true"
-        className="mecha-vent-hatch pointer-events-none absolute top-[3px] right-[32px] h-[11px] w-28 z-10"
-      />
+      {/* Subtle diagonal intake vent hatch strictly on Hero panels, clear of bevel corners */}
+      {hero && (
+        <span
+          aria-hidden="true"
+          className="mecha-vent-hatch pointer-events-none absolute top-[4px] right-[28px] h-[9px] w-24 z-10"
+        />
+      )}
 
-      {/* Machined metallic bulkhead panel header */}
+      {/* Architectural single-line panel header */}
       <div className="hud-panel-header">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="hud-panel-code" data-signal={codeSignal}>
@@ -122,14 +101,14 @@ const HudPanelComponent: React.FC<HudPanelProps> = ({
           </div>
         </div>
         {(telemetry || actions) && (
-          <div className="flex shrink-0 flex-wrap items-center gap-2 pr-2 sm:pr-3">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 pr-1 sm:pr-2">
             {telemetry}
             {actions}
           </div>
         )}
       </div>
 
-      {/* Deeply stepped inner recessed CNC-milled obsidian viewport bay */}
+      {/* Recessed CNC-milled obsidian viewport bay */}
       <div className={`hud-panel-content mecha-recess-bay overflow-hidden ${compact ? 'p-3' : 'p-3.5 sm:p-4'}`}>
         {resolvedWatermark && (
           <span
