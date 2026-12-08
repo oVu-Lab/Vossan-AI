@@ -37,14 +37,13 @@ import {
   Input,
   MarkdownView,
   PageHeader,
-  ProgressRing,
   SectionHeader,
   SegmentedTabs,
   Select,
   TextArea,
 } from '../design-system/primitives';
 import { HudPanel } from '../design-system/HudPanel';
-import { ChamferPanel, DualXpGauge, SegmentedGauge } from '../design-system/hud';
+import { ChamferPanel, TelemetryRibbon } from '../design-system/hud';
 
 const BLOCKS: Array<{ id: DayBlock; code: string; label: string; accent: string }> = [
   { id: 'morning', code: 'SLOT-01', label: 'Morning', accent: 'var(--accent-primary)' },
@@ -443,95 +442,66 @@ export const DailyPlannerPage: React.FC = () => {
         }
       />
 
-      {/* Hero Summary & Dual-Balance XP Strip */}
-      <ChamferPanel variant="hero" chamfer="md" className="shrink-0 px-3 py-1.5 space-y-1" data-testid="planner-summary-panel">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-4 flex-wrap">
-            <div className="flex items-center gap-2.5">
-              <ProgressRing percent={pct} size={36} strokeWidth={3.5} />
-              <div>
-                <p className="text-[10.5px] font-medium text-[var(--ink-muted)]">Tasks Done</p>
-                <p className="font-display text-base font-bold tabular-nums leading-tight">
-                  {completedCount}/{dayTasks.length}
-                </p>
-              </div>
-            </div>
-            <div className="border-l border-[var(--border-subtle)] pl-4">
-              <p className="text-[10.5px] font-medium text-[var(--ink-muted)]">Workload</p>
-              <p className="font-display text-base font-bold tabular-nums leading-tight">
-                {Math.floor(totalMinutes / 60)}h {totalMinutes % 60}m
-              </p>
-            </div>
-            <div className="border-l border-[var(--border-subtle)] pl-4">
-              <p className="text-[10.5px] font-medium text-[var(--ink-muted)]">Habits Due</p>
-              <p className="font-display text-base font-bold tabular-nums leading-tight">
-                {data.habits.filter((h) => !h.archived && isHabitScheduledOnDate(h, selectedDate)).length}
-              </p>
-            </div>
-          </div>
-
-          <div
-            className="flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-xs tabular-nums"
-            data-testid="planner-xp-strip"
-          >
-            <span>
-              <span className="text-[11px] text-[var(--ink-muted)] mr-1">XP</span>
-              <strong className="text-[var(--ink-primary)]" data-testid="planner-displayed-xp">
-                {xpSummary.displayedXp} XP
-              </strong>
+      {/* Unified Planner Telemetry Ribbon + Close Day Trigger */}
+      <TelemetryRibbon
+        testId="planner-summary-panel"
+        items={[
+          {
+            label: 'Tasks Done',
+            value: `${completedCount}/${dayTasks.length}`,
+            note: `${pct}%`,
+            accentColor: 'var(--accent-primary)',
+            active: completedCount > 0,
+          },
+          {
+            label: 'Workload',
+            value: `${Math.floor(totalMinutes / 60)}h ${totalMinutes % 60}m`,
+            accentColor: 'var(--signal-teal)',
+            active: totalMinutes > 0,
+          },
+          {
+            label: 'Habits Due',
+            value: data.habits.filter((h) => !h.archived && isHabitScheduledOnDate(h, selectedDate)).length,
+            accentColor: 'var(--signal-emerald)',
+            active: data.habits.some((h) => !h.archived && isHabitScheduledOnDate(h, selectedDate)),
+          },
+          {
+            label: 'Committed',
+            value: <span data-testid="planner-permanent-xp">{xpSummary.committedXp} XP</span>,
+            accentColor: 'var(--accent-hover)',
+            active: xpSummary.committedXp > 0,
+          },
+          {
+            label: 'Pending',
+            value: <span data-testid="planner-pending-xp">+{xpSummary.pendingXp}</span>,
+            accentColor: 'var(--highlight-primary)',
+            active: xpSummary.pendingXp > 0,
+          },
+        ]}
+        action={
+          xpSummary.activeDayClosed ? (
+            <span
+              data-testid="planner-day-settled-status"
+              className="inline-flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--signal-emerald)]"
+            >
+              <Lock className="w-3 h-3" />
+              Settled ({todayKey})
             </span>
-            <span>
-              <span className="text-[11px] text-[var(--ink-muted)] mr-1">Perm</span>
-              <strong className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)]" data-testid="planner-permanent-xp">
-                {xpSummary.committedXp} XP
-              </strong>
-            </span>
-            <span>
-              <span className="text-[11px] text-[var(--ink-muted)] mr-1">Pend</span>
-              <strong className="text-[var(--highlight-primary)]" data-testid="planner-pending-xp">
-                +{xpSummary.pendingXp} XP
-              </strong>
-            </span>
-            <div className="hidden xl:flex items-center gap-2 w-[140px]">
-              <span className="text-[11px] text-[var(--ink-muted)] shrink-0">
-                LV {xpSummary.permanentLevel.level}
-                {xpSummary.hasProvisionalLevelPreview ? `→${xpSummary.provisionalLevel.level}` : ''}
-              </span>
-              <div className="flex-1">
-                <DualXpGauge
-                  committedPercent={xpSummary.permanentLevel.progressPercent}
-                  pendingPercent={xpSummary.pendingBarPercent}
-                  segments={10}
-                  height={4}
-                  label="Experience balance"
-                />
-              </div>
-            </div>
-
-            {xpSummary.activeDayClosed ? (
-              <span
-                data-testid="planner-day-settled-status"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--signal-emerald)]"
-              >
-                <Lock className="w-3.5 h-3.5" />
-                Settled ({todayKey})
-              </span>
-            ) : (
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={closingDay}
-                onClick={handleCloseDay}
-                data-testid="planner-close-day-btn"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                {closingDay ? 'Settling...' : 'Close Day & Commit XP'}
-              </Button>
-            )}
-          </div>
-        </div>
-        <SegmentedGauge percent={pct} segments={24} height={4} label={`Daily planner completion ${pct}%`} />
-      </ChamferPanel>
+          ) : (
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={closingDay}
+              onClick={handleCloseDay}
+              data-testid="planner-close-day-btn"
+              className="sm:!min-h-[26px] !py-0.5 !px-2.5 !text-[11px]"
+            >
+              <CheckCircle2 className="w-3 h-3" />
+              {closingDay ? 'Settling...' : 'Close Day'}
+            </Button>
+          )
+        }
+      />
 
       {/* Morning / Afternoon / Evening Armored Tactical Bays */}
       <div className="grid grid-cols-1 gap-2.5 items-stretch lg:min-h-0 lg:flex-1 lg:grid-cols-3">
@@ -549,11 +519,7 @@ export const DailyPlannerPage: React.FC = () => {
               onDrop={() => handleDropOnBlock(blk.id)}
               className="p-2.5 flex flex-col lg:min-h-0 overflow-hidden"
             >
-              <span
-                aria-hidden="true"
-                className="mecha-vent-hatch pointer-events-none absolute top-[2px] right-[18px] h-[8px] w-16 z-10"
-              />
-              <div className="hud-panel-header !mb-1 !pb-1">
+              <div className="hud-panel-header !mb-1.5 !pb-1.5">
                 <div className="flex min-w-0 items-center gap-2">
                   <span className="hud-panel-code" data-signal="titanium">
                     {blk.code}
@@ -567,14 +533,16 @@ export const DailyPlannerPage: React.FC = () => {
                     </span>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => openNewTask(blk.id)}
-                  aria-label={`Add task to ${blk.label}`}
-                  className="mecha-keycap h-[24px] w-[24px] flex items-center justify-center cursor-pointer shrink-0"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                </button>
+                {items.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => openNewTask(blk.id)}
+                    aria-label={`Add task to ${blk.label}`}
+                    className="mecha-keycap h-[24px] w-[24px] flex items-center justify-center cursor-pointer shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
 
               <div className="mecha-recess-bay p-2.5 flex-1 flex flex-col">
@@ -614,7 +582,7 @@ export const DailyPlannerPage: React.FC = () => {
                           e.stopPropagation();
                           handleDropOnBlock(blk.id, task.id);
                         }}
-                        className="group py-2.5 first:pt-0 last:pb-0 transition-colors"
+                        className="group py-2.5 px-1.5 -mx-1.5 first:pt-1 last:pb-1 chamfer-xs transition-colors hover:bg-[var(--surface-panel)]/75"
                       >
                         <div className="flex items-start gap-2">
                           <GripVertical className="w-3.5 h-3.5 text-[var(--ink-muted)] mt-0.5 shrink-0 cursor-grab opacity-50 group-hover:opacity-100" aria-hidden="true" />
@@ -685,7 +653,7 @@ export const DailyPlannerPage: React.FC = () => {
                     ? 'Habits Scheduled'
                     : 'Overdue Triage'
               }
-              hero
+              hero={false}
               compact
               status={overdueTasks.length > 0 && bottomTab === 'overdue' ? 'critical' : 'nominal'}
               actions={
