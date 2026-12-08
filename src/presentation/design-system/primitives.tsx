@@ -78,17 +78,17 @@ export const Button: React.FC<ButtonProps> = ({
       )}
       {variant === 'secondary' && (
         <>
-          {/* Machined left optical blade: electric cobalt -> luminous cryo-cyan on hover */}
+          {/* Machined left blade: cold brushed titanium at rest -> ignites to cryo-cyan on hover */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute left-[2px] top-[4px] bottom-[4px] w-[3.5px] bg-[var(--accent-primary)] opacity-85 transition-[background-color,box-shadow,opacity] duration-150 group-hover:bg-[var(--accent-hover)] group-hover:opacity-100 group-hover:shadow-[0_0_9px_var(--accent-hover)] group-focus-visible:bg-[var(--accent-hover)] group-focus-visible:opacity-100"
+            className="pointer-events-none absolute left-[2px] top-[4px] bottom-[4px] w-[3px] bg-[rgba(185,204,228,0.52)] dark:bg-[rgba(185,204,228,0.46)] transition-[background-color,box-shadow,opacity] duration-150 group-hover:bg-[#2CE8FF] group-hover:shadow-[0_0_9px_#2CE8FF] group-focus-visible:bg-[#2CE8FF]"
           />
-          {/* Crisp top-edge metallic specular hairline */}
+          {/* Crisp top-edge metallic silver specular hairline */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-[1px] left-[8px] right-[12px] h-[1px] opacity-65"
+            className="pointer-events-none absolute top-[1px] left-[8px] right-[12px] h-[1px] opacity-70"
             style={{
-              background: 'linear-gradient(90deg, rgba(186, 230, 255, 0.72) 0%, rgba(44, 232, 255, 0.14) 100%)',
+              background: 'linear-gradient(90deg, rgba(235, 246, 255, 0.62) 0%, rgba(160, 178, 206, 0.14) 100%)',
             }}
           />
           {/* Right micro-chevron hardware index */}
@@ -528,19 +528,33 @@ export const PageHeader: React.FC<{
   const words = title.split(/\s+/).filter(Boolean);
 
   return (
-    <div className="relative flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between pb-2 border-b border-[var(--border-subtle)] shrink-0">
+    <div className="relative flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between pb-2.5 border-b border-[var(--border-subtle)] shrink-0">
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-[-1px] left-0 w-32 h-[1.5px]"
-        style={{
-          background: 'linear-gradient(90deg, var(--accent-primary) 0%, rgba(140, 197, 255, 0.55) 55%, transparent 100%)',
-        }}
-      />
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+        className="pointer-events-none absolute bottom-[-1px] left-0 flex items-center"
+      >
+        <span
+          className="h-[2px] w-36 sm:w-44 block"
+          style={{
+            background: 'linear-gradient(90deg, #1858E8 0%, #2575FF 42%, #2CE8FF 84%, rgba(239, 251, 255, 0.92) 100%)',
+          }}
+        />
+        <span
+          className="mecha-tip-pulse ml-1 h-[4px] w-[4px] bg-[#2CE8FF] shadow-[0_0_8px_#2CE8FF] shrink-0"
+        />
+      </span>
+      <div className="min-w-0 flex items-stretch gap-2.5">
+        <span
+          aria-hidden="true"
+          className="hidden sm:flex flex-col justify-between py-0.5 shrink-0"
+        >
+          <span className="block w-[3px] flex-1 bg-[var(--accent-primary)] mecha-section-blade" />
+        </span>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
           <h1
             aria-label={reducedMotion ? undefined : title}
-            className="font-display text-lg sm:text-[21px] font-bold tracking-tight text-[var(--ink-primary)] leading-tight"
+            className="font-display text-lg sm:text-[22px] font-bold tracking-tight text-[var(--ink-primary)] leading-tight"
           >
             {reducedMotion ? (
               title
@@ -571,11 +585,12 @@ export const PageHeader: React.FC<{
             </span>
           )}
         </div>
-        {subtitle && (
-          <p className="mt-0.5 text-xs text-[var(--ink-secondary)] max-w-2xl leading-snug">
-            {subtitle}
-          </p>
-        )}
+          {subtitle && (
+            <p className="mt-0.5 text-xs text-[var(--ink-secondary)] max-w-2xl leading-snug">
+              {subtitle}
+            </p>
+          )}
+        </div>
       </div>
       {actions && <div className="flex items-center gap-1.5 flex-wrap shrink-0">{actions}</div>}
     </div>
@@ -587,14 +602,22 @@ export const SectionHeader: React.FC<{
   subtitle?: string;
   action?: React.ReactNode;
 }> = ({ title, subtitle, action }) => (
-  <div className="flex items-center justify-between gap-2.5 mb-2 pb-1.5 border-b border-[var(--border-subtle)] shrink-0">
+  <div
+    className="flex items-center justify-between gap-2.5 mb-2 pb-1.5 border-b border-[var(--border-subtle)] shrink-0"
+    style={{
+      backgroundImage: 'repeating-linear-gradient(90deg, rgba(205, 220, 240, 0.22) 0 1px, transparent 1px 14px)',
+      backgroundRepeat: 'no-repeat',
+      backgroundSize: '100% 3px',
+      backgroundPosition: 'bottom left',
+    }}
+  >
     <div className="flex items-stretch gap-2 min-w-0">
       <span
         aria-hidden="true"
-        className="w-[2px] shrink-0 bg-[var(--accent-strong)] shadow-[0_0_6px_var(--accent-glow)]"
+        className="w-[3px] shrink-0 mecha-section-blade bg-[var(--accent-hover)] shadow-[0_0_6px_var(--accent-glow)]"
       />
       <div className="min-w-0">
-        <h2 className="font-display text-[13px] sm:text-[13.5px] font-bold uppercase tracking-[0.04em] text-[var(--ink-primary)] leading-snug">
+        <h2 className="font-display text-[13px] sm:text-[13.5px] font-bold uppercase tracking-[0.05em] text-[var(--ink-primary)] leading-snug">
           {title}
         </h2>
         {subtitle && <p className="text-[11px] text-[var(--ink-muted)] leading-snug mt-0.5">{subtitle}</p>}
