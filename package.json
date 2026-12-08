@@ -2,7 +2,7 @@
   "name": "vossan-ai",
   "description": "Your life, on a heads-up display.",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0-rc.1",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -13,7 +13,7 @@
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test \"src/**/*.test.ts\" \"src/**/*.test.tsx\" \"scripts/**/*.test.ts\"",
-    "test:worker": "node --import tsx --test src/domain/syncContracts.test.ts src/domain/eligibility.test.ts src/infrastructure/crypto/e2eeCrypto.test.ts src/infrastructure/security/turnstileClient.test.ts src/infrastructure/security/csrfTokenStore.test.ts src/infrastructure/ai/httpGeminiCsrf.test.ts src/infrastructure/ai/geminiIntegrationRecovery.test.ts src/infrastructure/premium/httpPremiumCsrf.test.ts src/server/security/securityPolicy.test.ts src/server/security/csrfStrict.test.ts src/server/cloudflare/csrfWorkerIntegration.test.ts src/server/cloudflare/workerBackend.test.ts src/server/cloudflare/premiumBackend.test.ts src/server/cloudflare/window1Integrity.test.ts src/server/cloudflare/window3AccountAndE2ee.test.ts src/server/cloudflare/legalConsentServer.test.ts src/server/cloudflare/billingAndBackups.test.ts scripts/verify-wrangler-config.test.ts scripts/pages-proxy-and-routing.test.ts",
+    "test:worker": "node --import tsx --test \"src/domain/syncContracts.test.ts\" \"src/domain/eligibility.test.ts\" \"src/infrastructure/crypto/e2eeCrypto.test.ts\" \"src/infrastructure/security/*.test.ts\" \"src/infrastructure/ai/*.test.ts\" \"src/infrastructure/premium/*.test.ts\" \"src/server/**/*.test.ts\" \"scripts/verify-wrangler-config.test.ts\" \"scripts/pages-proxy-and-routing.test.ts\"",
     "worker:bundle:check": "esbuild src/server/cloudflare/worker.ts --bundle --format=esm --platform=neutral --conditions=workerd,worker,browser --outfile=/tmp/vossan-worker-bundle.mjs",
     "worker:config:check": "node --import tsx scripts/verify-wrangler-config.ts",
     "ads:config:check": "node --import tsx scripts/verify-ads-config.ts",
@@ -59,5 +59,8 @@
     "typescript": "^7.0.2",
     "vite": "^8.3.0",
     "vite-plugin-pwa": "^2.0.0"
+  },
+  "engines": {
+    "node": ">=22.0.0"
   }
 }
