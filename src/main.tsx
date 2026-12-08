@@ -3,6 +3,7 @@ import App, { isPublicMarketingPath, preloadRouteForPath } from './App.tsx';
 import {installVitePreloadErrorRecovery} from './presentation/routing/lazyRoute.ts';
 import { trackMarketingEvent } from './presentation/marketing/analytics.ts';
 import './index.css';
+import './obsidian-mecha.css';
 
 installVitePreloadErrorRecovery();
 window.addEventListener('appinstalled', () => trackMarketingEvent('pwa_installed'));

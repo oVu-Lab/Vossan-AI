@@ -208,6 +208,9 @@ export const ChamferPanel: React.FC<ChamferPanelProps> = ({
           accentColor={accentTop ? accentColor : undefined}
         />
       )}
+      {(interactive || trackPointer) && (
+        <span aria-hidden="true" className="mecha-facet-glint" />
+      )}
       {(accentTop || variant === 'hero') && (
         <span
           aria-hidden="true"
@@ -288,8 +291,24 @@ export const HexBadge: React.FC<{
 );
 
 /* -------------------------------------------------------------------------- */
-/* Precision Segmented Energy Gauge                                           */
+/* Precision Encased Optical Energy Conduit Gauge                             */
 /* -------------------------------------------------------------------------- */
+const OPTICAL_CONDUIT_STOPS = ['#1858E8', '#1F68F5', '#2575FF', '#28A6FF', '#2CE8FF', '#7AF0FF'];
+
+function resolveConduitStop(idx: number, segments: number, isLeading: boolean, color: string): string {
+  const useOpticalRamp =
+    color === 'var(--accent-primary)' ||
+    color === 'var(--accent-hover)' ||
+    color === 'var(--sigil-primary)';
+  if (!useOpticalRamp) return color;
+  if (isLeading) return '#EFFBFF';
+  const stopIdx = Math.min(
+    OPTICAL_CONDUIT_STOPS.length - 1,
+    Math.floor((idx / Math.max(1, segments - 1)) * OPTICAL_CONDUIT_STOPS.length),
+  );
+  return OPTICAL_CONDUIT_STOPS[stopIdx];
+}
+
 export const SegmentedGauge: React.FC<{
   percent: number;
   segments?: number;
@@ -306,6 +325,7 @@ export const SegmentedGauge: React.FC<{
   className = '',
 }) => {
   const filledCount = calculateFilledSegments(percent, segments);
+  const trackHeight = Math.max(8, height + 4);
 
   return (
     <div
@@ -314,32 +334,39 @@ export const SegmentedGauge: React.FC<{
       aria-valuemin={0}
       aria-valuemax={100}
       aria-label={label ?? 'Progress gauge'}
-      className={`flex items-center gap-[3px] w-full ${className}`}
-      style={{ height }}
+      className={`mecha-conduit-track flex items-center gap-[2.5px] w-full ${className}`}
+      style={{ height: trackHeight }}
     >
       {Array.from({ length: segments }).map((_, idx) => {
         const isFilled = idx < filledCount;
         const isLeading = idx === filledCount - 1 && filledCount > 0;
+        const cellColor = isFilled ? resolveConduitStop(idx, segments, isLeading, color) : undefined;
         return (
           <span
             key={idx}
             className="flex-1 h-full transition-opacity duration-200"
             style={{
-              transform: 'skewX(-18deg)',
-              backgroundColor: isFilled ? color : 'var(--surface-subtle)',
-              border: isFilled ? `1px solid ${color}` : '1px solid var(--border-subtle)',
-              opacity: isFilled ? (isLeading ? 1 : 0.86) : 0.72,
-              boxShadow: isLeading ? `0 0 8px ${color}` : undefined,
+              transform: 'skewX(-22deg)',
+              backgroundColor: isFilled ? cellColor : 'var(--surface-subtle)',
+              backgroundImage: isFilled
+                ? undefined
+                : 'repeating-linear-gradient(135deg, rgba(255,255,255,0.035) 0 1px, transparent 1px 4px)',
+              border: isFilled
+                ? `1px solid ${isLeading ? '#EFFBFF' : cellColor}`
+                : '1px solid rgba(200, 220, 245, 0.08)',
+              opacity: isFilled ? (isLeading ? 1 : 0.92) : 0.72,
+              boxShadow: isLeading ? `0 0 10px ${color}, 0 0 4px #EFFBFF` : undefined,
             }}
           />
         );
       })}
+      {filledCount > 0 && <span aria-hidden="true" className="mecha-conduit-pulse" />}
     </div>
   );
 };
 
 /* -------------------------------------------------------------------------- */
-/* Dual-Balance Experience Gauge (Permanent Committed + Provisional Pending)  */
+/* Dual-Balance Experience Conduit (Permanent Committed + Provisional Pending)*/
 /* -------------------------------------------------------------------------- */
 export const DualXpGauge: React.FC<{
   committedPercent: number;
@@ -355,7 +382,7 @@ export const DualXpGauge: React.FC<{
   committedPercent,
   pendingPercent,
   segments = 24,
-  height = 11,
+  height = 12,
   committedColor = 'var(--accent-primary)',
   pendingColor = 'var(--highlight-primary)',
   label,
@@ -371,6 +398,7 @@ export const DualXpGauge: React.FC<{
       ? Math.max(committedCount + 1, calculateFilledSegments(safeCommitted + safePending, segments))
       : committedCount,
   );
+  const trackHeight = Math.max(10, height + 4);
 
   return (
     <div className={`w-full space-y-1.5 ${className}`}>
@@ -383,14 +411,17 @@ export const DualXpGauge: React.FC<{
           label ??
           `Experience progress: ${Math.round(safeCommitted)}% permanent, ${Math.round(safePending)}% provisional pending`
         }
-        className="flex items-center gap-[3px] w-full"
-        style={{ height }}
+        className="mecha-conduit-track flex items-center gap-[2.5px] w-full"
+        style={{ height: trackHeight }}
       >
         {Array.from({ length: segments }).map((_, idx) => {
           const isCommitted = idx < committedCount;
           const isPending = !isCommitted && idx < totalCount;
           const isLeadingCommitted = isCommitted && idx === committedCount - 1 && totalCount === committedCount;
           const isLeadingPending = isPending && idx === totalCount - 1;
+          const cellColor = isCommitted
+            ? resolveConduitStop(idx, segments, isLeadingCommitted, committedColor)
+            : undefined;
 
           return (
             <span
@@ -398,30 +429,33 @@ export const DualXpGauge: React.FC<{
               data-segment-state={isCommitted ? 'permanent' : isPending ? 'pending' : 'empty'}
               className="flex-1 h-full transition-opacity duration-200"
               style={{
-                transform: 'skewX(-14deg)',
+                transform: 'skewX(-22deg)',
                 backgroundColor: isCommitted
-                  ? committedColor
+                  ? cellColor
                   : isPending
                     ? 'transparent'
                     : 'var(--surface-subtle)',
                 backgroundImage: isPending
                   ? `repeating-linear-gradient(135deg, ${pendingColor} 0px, ${pendingColor} 2px, transparent 2px, transparent 5px)`
-                  : undefined,
+                  : isCommitted
+                    ? undefined
+                    : 'repeating-linear-gradient(135deg, rgba(255,255,255,0.035) 0 1px, transparent 1px 4px)',
                 border: isCommitted
-                  ? `1px solid ${committedColor}`
+                  ? `1px solid ${isLeadingCommitted ? '#EFFBFF' : cellColor}`
                   : isPending
                     ? `1.5px dashed ${pendingColor}`
-                    : '1px solid var(--border-subtle)',
-                opacity: isCommitted ? (isLeadingCommitted ? 1 : 0.9) : isPending ? 0.95 : 0.65,
+                    : '1px solid rgba(200, 220, 245, 0.08)',
+                opacity: isCommitted ? (isLeadingCommitted ? 1 : 0.92) : isPending ? 0.96 : 0.72,
                 boxShadow: isLeadingCommitted
-                  ? `0 0 6px ${committedColor}`
+                  ? `0 0 10px ${committedColor}, 0 0 4px #EFFBFF`
                   : isLeadingPending
-                    ? `0 0 6px ${pendingColor}`
+                    ? `0 0 8px ${pendingColor}`
                     : undefined,
               }}
             />
           );
         })}
+        {totalCount > 0 && <span aria-hidden="true" className="mecha-conduit-pulse" />}
       </div>
       {showEndMarkers && (
         <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] tabular-nums text-[var(--ink-muted)]">
@@ -1133,7 +1167,7 @@ export const AmbientCommandBackdrop: React.FC<{
         </g>
         {/* Glowing electric ice-blue, cyber-jade & rare tactical orange active junction vias */}
         <circle cx="214" cy="152" r="3" fill="#2CE8FF" className={reducedMotion ? undefined : 'mecha-via-pulse'} />
-        <circle cx="1216" cy="748" r="3" fill="#10E89A" className={reducedMotion ? undefined : 'mecha-via-pulse'} />
+        <circle cx="1216" cy="748" r="3" fill="#0EE89A" className={reducedMotion ? undefined : 'mecha-via-pulse'} />
         <circle cx="1250" cy="152" r="3" fill="#2CE8FF" className={reducedMotion ? undefined : 'mecha-via-pulse'} />
         <circle cx="1348" cy="656" r="2.8" fill="#FF4D1F" className={reducedMotion ? undefined : 'mecha-via-pulse'} />
       </svg>
@@ -1172,16 +1206,16 @@ export const AmbientCommandBackdrop: React.FC<{
             stroke="rgba(16, 232, 154, 0.36)"
             strokeWidth="1.25"
           />
-          <circle cx="316" cy="168" r="3" fill="#10E89A" />
-          <circle cx="84" cy="128" r="3" fill="#10E89A" />
+          <circle cx="316" cy="168" r="3" fill="#0EE89A" />
+          <circle cx="84" cy="128" r="3" fill="#0EE89A" />
         </svg>
         {!reducedMotion && (
           <span
             className="mecha-pcb-rail-packet h-[2.5px] w-[34px]"
             style={{
               offsetPath: "path('M 448 168 H 316 L 276 128 H 84 L 44 168')",
-              background: 'linear-gradient(90deg, transparent 0%, #10E89A 62%, #EFFBFF 100%)',
-              boxShadow: '0 0 10px rgba(16, 232, 154, 0.86)',
+              background: 'linear-gradient(90deg, transparent 0%, #0EE89A 62%, #EFFBFF 100%)',
+              boxShadow: '0 0 10px rgba(14, 232, 154, 0.86)',
               animationDuration: '6.4s',
               animationDelay: '-3.0s',
             }}
@@ -1189,14 +1223,14 @@ export const AmbientCommandBackdrop: React.FC<{
         )}
       </div>
 
-      {/* Layer 3C: Luminous Electric Ice-Blue (#2CE8FF), Cyber-Jade (#10E89A) & rare Tactical Orange gliding bus packets */}
+      {/* Layer 3C: Compositor-only GPU transform optical data packets gliding along trunk rails */}
       {!reducedMotion && (
-        <div className="absolute inset-0 overflow-hidden opacity-60 dark:opacity-95" aria-hidden="true">
+        <div className="absolute inset-0 opacity-65 dark:opacity-100">
           <span
             className="mecha-pcb-packet-x absolute left-0 top-[12%] h-[2px] w-[96px]"
             style={{
-              background: 'linear-gradient(90deg, transparent 0%, rgba(44, 232, 255, 0.96) 64%, #EFFBFF 96%, transparent 100%)',
-              boxShadow: '0 0 10px rgba(46, 139, 255, 0.78)',
+              background: 'linear-gradient(90deg, transparent 0%, rgba(44, 232, 255, 0.92) 64%, #EFFBFF 95%, transparent 100%)',
+              boxShadow: '0 0 10px rgba(46, 139, 255, 0.72)',
               animationDelay: '-2.2s',
             }}
           />

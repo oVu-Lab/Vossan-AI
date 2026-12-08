@@ -651,13 +651,28 @@ export const HudViewport: React.FC<{
       <div className="relative min-h-0 flex-1">
         <span aria-hidden="true" className="hud-plate-frame hud-octagon absolute" />
         <span aria-hidden="true" className="hud-plate-fill hud-octagon absolute" />
+        <span aria-hidden="true" className="hud-plate-inset-line hud-octagon absolute" />
 
         {/* Crisp titanium corner accents on top-left and bottom-right diagonals */}
         <span aria-hidden="true" className="hud-plate-notch n-tl opacity-90" />
         <span aria-hidden="true" className="hud-plate-notch n-br opacity-90" />
 
+        {/* Subtle industrial outer bezel coordinate stamps */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none hidden lg:block absolute top-[3px] left-7 z-[2] font-mono text-[8.5px] uppercase tracking-[0.16em] text-[var(--ink-muted)] opacity-55 select-none"
+        >
+          SEC // VOSSAN-OS
+        </span>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none hidden lg:block absolute top-[3px] right-7 z-[2] font-mono text-[8.5px] uppercase tracking-[0.16em] text-[var(--ink-muted)] opacity-55 select-none"
+        >
+          MEM: LOCAL
+        </span>
+
         {/* Scrollable content layer inside the display plate */}
-        <div className="absolute inset-0 z-[1] px-1.5 py-1 sm:px-2 sm:py-1">
+        <div className="absolute inset-0 z-[1] px-1.5 py-1 sm:px-2 sm:py-1 lg:pt-3">
           <div
             className={`hud-plate-content hud-workspace ${
               reducedMotion ? '' : 'hud-plate-content-engage'
