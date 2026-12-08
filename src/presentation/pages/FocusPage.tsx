@@ -594,7 +594,7 @@ export const FocusPage: React.FC = () => {
         <aside className="lg:col-span-5 min-w-0 flex flex-col">
           <HudPanel
             code="FC-02"
-            title="Command Console"
+            title="Console"
             compact
             actions={
               <SegmentedTabs<'stats' | 'boundaries' | 'history'>
@@ -602,7 +602,7 @@ export const FocusPage: React.FC = () => {
                 active={consoleTab}
                 onChange={setConsoleTab}
                 items={[
-                  { id: 'stats', label: 'Audio & Stats' },
+                  { id: 'stats', label: 'Stats' },
                   { id: 'boundaries', label: 'Boundaries' },
                   { id: 'history', label: 'History' },
                 ]}

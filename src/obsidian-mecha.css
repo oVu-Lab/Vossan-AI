@@ -234,7 +234,7 @@
 /* Route-Engage Optical Laser Scanline (380ms top-to-bottom sweep across HudViewport) */
 @keyframes mecha-route-scan-sweep {
   0% {
-    transform: translate3d(0, -28px, 0);
+    transform: translate3d(0, -26px, 0);
     opacity: 0;
   }
   12% {
@@ -244,18 +244,24 @@
     opacity: 0.82;
   }
   100% {
-    transform: translate3d(0, calc(100vh + 28px), 0);
+    transform: translate3d(0, 100%, 0);
     opacity: 0;
   }
 }
 .mecha-route-scanline {
   position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: mecha-route-scan-sweep 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+.mecha-route-scanline::after {
+  content: "";
+  position: absolute;
   top: 0;
   left: 0;
   right: 0;
   height: 26px;
-  z-index: 30;
-  pointer-events: none;
   background: linear-gradient(
     180deg,
     transparent 0%,
@@ -265,8 +271,6 @@
     #2CE8FF 100%
   );
   box-shadow: 0 2px 14px rgba(44, 232, 255, 0.65);
-  animation: mecha-route-scan-sweep 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  will-change: transform, opacity;
 }
 
 /* Active Perimeter Energy Conduit Pulse (48px x 2px optical bead gliding every 4.5s) */
@@ -514,6 +518,14 @@
 [data-hud-intensity='minimal'] .mecha-energy-seam {
   display: none !important;
 }
+[data-hud-intensity='minimal'] .mecha-lock-brackets .mecha-lock-tl,
+[data-hud-intensity='minimal'] .mecha-lock-brackets .mecha-lock-tr,
+[data-hud-intensity='minimal'] .mecha-lock-brackets .mecha-lock-bl,
+[data-hud-intensity='minimal'] .mecha-lock-brackets .mecha-lock-br {
+  transform: none !important;
+  transition: none !important;
+  opacity: 0.72;
+}
 [data-hud-intensity='minimal'] .mecha-conduit-pulse,
 [data-hud-intensity='minimal'] .mecha-tip-pulse,
 [data-hud-intensity='minimal'] .mecha-live-eq-bar,
@@ -541,6 +553,14 @@
   .mecha-route-scanline,
   .mecha-facet-glint::after {
     display: none !important;
+  }
+  .mecha-lock-brackets .mecha-lock-tl,
+  .mecha-lock-brackets .mecha-lock-tr,
+  .mecha-lock-brackets .mecha-lock-bl,
+  .mecha-lock-brackets .mecha-lock-br {
+    transform: none !important;
+    transition: none !important;
+    opacity: 0.72;
   }
 }
 

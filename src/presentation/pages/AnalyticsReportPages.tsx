@@ -42,7 +42,6 @@ import {
   SkeletonBlock,
 } from '../design-system/primitives';
 import { ChamferPanel, SegmentedGauge, TelemetryRibbon } from '../design-system/hud';
-import { HudPanel } from '../design-system/HudPanel';
 import {
   getChartAnimationProps,
   HUD_CHART_AXIS_PROPS,

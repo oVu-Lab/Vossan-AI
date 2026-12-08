@@ -680,7 +680,12 @@ export const HudViewport: React.FC<{
 
         {/* Route-engage 2px glowing cryo-cyan horizontal optical scanline (380ms) */}
         {enableScanline && !reducedMotion && revealKey > 0 && (
-          <span key={`scan-${revealKey}`} aria-hidden="true" className="mecha-route-scanline" />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-30 overflow-hidden hud-octagon"
+          >
+            <span key={`scan-${revealKey}`} className="mecha-route-scanline" />
+          </span>
         )}
 
         {/* Scrollable content layer inside the display plate */}
