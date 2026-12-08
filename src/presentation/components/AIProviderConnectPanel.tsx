@@ -966,12 +966,10 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
   const step2Done = hasGeminiKeyReady || isConnected;
   const step3Done = isConnected;
 
-  // Onboarding keeps the previous Gemini-first walkthrough when Gemini is
-  // available; Settings shows an explicit choose prompt until a provider
-  // with a configured key is picked.
-  const displayProvider: AIProviderType | null =
-    selectedProvider ??
-    (mode === 'onboarding' && !isMinorCloudAccount && regionGeminiAllowed ? 'gemini' : null);
+  // No provider is pre-selected in either mode: Settings and Onboarding both
+  // show an explicit choose prompt until a provider with a configured key
+  // is picked (or a saved configured provider is restored above).
+  const displayProvider: AIProviderType | null = selectedProvider;
 
   return (
     <div className="space-y-2">

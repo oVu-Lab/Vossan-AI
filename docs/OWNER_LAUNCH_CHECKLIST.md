@@ -3,8 +3,8 @@ Last updated: December 2026
 
 Complete these operator tasks before opening public US launch:
 
-- [ ] **LLC Formation & Legal Entity:** Form operator LLC and replace `TODO_OPERATOR: LLC legal name` in `src/domain/legalConsent.ts` and Terms of Service.
-- [ ] **DMCA Designated Agent Registration ($6):** Register Designated Agent with the US Copyright Office (`copyright.gov/dmca-directory/`) and replace `TODO_OPERATOR: fill after Copyright Office registration` in `/legal/copyright`.
+- [ ] **LLC Formation & Legal Entity:** Form operator LLC and update the Operator Identity wording in `src/domain/legalConsent.ts` — Privacy "Operator Identity and Scope" and Terms "Operator Identity, Audience (13+), and Independent AI Providers" — which currently read "Vossan AI is operated by an individual operator (sole proprietor) based in the State of Texas, United States".
+- [ ] **DMCA Designated Agent Registration ($6):** Register Designated Agent with the US Copyright Office (`copyright.gov/dmca-directory/`) and update the "DMCA Contact" section of the Copyright / DMCA Policy in `src/domain/legalConsent.ts` (`/legal/copyright`), which currently reads "Vossan AI DMCA Contact (vossan.contact@gmail.com; mailing address published upon US Copyright Office directory registration)".
 - [ ] **NCMEC ESP Registration:** Register Vossan AI as an Electronic Service Provider (ESP) with NCMEC CyberTipline.
 - [ ] **Google AdSense Sensitive Categories:** In AdSense Blocking Controls, block sensitive categories including weight-loss, dieting, dating, alcohol, and gambling; confirm Non-Personalized Ads default.
 - [ ] **Custom Domain & Abuse Inbox (48h SLA):** Configure production domain, verify `vossan.contact@gmail.com` monitoring for `[ABUSE]`, `[TAKEDOWN]`, `[APPEAL]`, `[PARENT REQUEST]`, and `[LEGAL REQUEST]` with a 48-hour response target.

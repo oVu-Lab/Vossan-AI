@@ -10,6 +10,7 @@ import type {
   SubscriptionLifecycleEvent,
   SubscriptionStatus,
 } from '../../domain/premiumContracts';
+import { validateDisplayNameSafety, validateHandleSafety } from '../../domain/premiumContracts';
 import { SYNC_PROTOCOL_LIMITS } from '../../domain/syncContracts';
 import { validateTermsAcceptanceProof } from '../../domain/legalConsent';
 import {
@@ -523,6 +524,24 @@ export async function validateAuthSession(
   if (row.session_expires_at_ms <= nowMs) return null;
   if (row.status !== 'active') return null;
 
+  // Persist age-band graduation in D1: when the stored band has graduated
+  // (13_15 -> 16_17 -> 18_plus, or a stale turns_18_month on an 18_plus row),
+  // write the effective band back and clear turns_18_month to NULL once the
+  // account reaches 18_plus. The effective values are bound so the 13_15 ->
+  // 16_17 step persists its advance (turns_18_month kept) while the 18_plus
+  // step clears it; after the write `graduated` is false, so this is a
+  // one-time update per graduation step.
+  const effective = getEffectiveAgeBand(
+    { ageBand: row.age_band ?? null, turns18Month: row.turns_18_month ?? null },
+    new Date(nowMs),
+  );
+  if (effective.graduated) {
+    await db
+      .prepare('UPDATE users SET age_band = ?, turns_18_month = ?, updated_at_ms = ? WHERE user_id = ?')
+      .bind(effective.ageBand, effective.turns18Month, nowMs, row.user_id)
+      .run();
+  }
+
   return {
     user: rowToAuthenticatedAccount(row, nowMs),
     sessionHash,
@@ -582,46 +601,49 @@ export async function registerAccount(params: {
 
   // Neutral birth month/year age-band resolution (PR 2). The full date of birth is
   // never persisted: only `age_band` ('13_15' | '16_17' | '18_plus') and, for minors,
-  // `turns_18_month` are stored. Every rejection below happens BEFORE any `users`
-  // row is created, so a blocked signup leaves zero rows behind.
-  // When no birth month/year is supplied (legacy clients), the account is created
-  // with a NULL age band and treated as `18_plus` for enforcement purposes.
-  let resolvedAgeBand: AgeBand | null = null;
-  let resolvedTurns18Month: string | null = null;
-  if (params.birthYear !== undefined || params.birthMonth !== undefined) {
-    const resolution = resolveAgeBand(params.birthYear, params.birthMonth, new Date(nowMs));
-    if (resolution === 'under_13') {
-      return {
-        ok: false,
-        status: 403,
-        code: 'under_minimum_age',
-        message: 'Cloud accounts are available from age 13. You can keep using the free offline workspace on this device without an account.',
-      };
-    }
-    if (resolution === 'invalid') {
-      return {
-        ok: false,
-        status: 400,
-        code: 'INVALID_INPUT',
-        message: 'Enter a valid birth month and year.',
-      };
-    }
-    resolvedAgeBand = resolution.ageBand;
-    resolvedTurns18Month = resolution.turns18Month;
-    if (
-      (resolvedAgeBand === '13_15' || resolvedAgeBand === '16_17') &&
-      params.guardianConsentAttested !== true
-    ) {
-      return {
-        ok: false,
-        status: 400,
-        code: 'GUARDIAN_CONSENT_REQUIRED',
-        message: 'A parent or legal guardian must review and agree to the Vossan AI Terms of Service and Privacy Policy on your behalf before a 13–17 account can be created.',
-      };
-    }
+  // `turns_18_month` are stored. Birth month/year are REQUIRED: missing or invalid
+  // fields are rejected with 400 INVALID_BIRTH_DATE before any `users` row is
+  // created, so a blocked signup leaves zero rows behind. There is no legacy
+  // NULL-age-band default.
+  if (params.birthYear === undefined || params.birthMonth === undefined) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'INVALID_BIRTH_DATE',
+      message: 'Enter a valid birth month and year.',
+    };
+  }
+  const resolution = resolveAgeBand(params.birthYear, params.birthMonth, new Date(nowMs));
+  if (resolution === 'under_13') {
+    return {
+      ok: false,
+      status: 403,
+      code: 'under_minimum_age',
+      message: 'Cloud accounts are available from age 13. You can keep using the free offline workspace on this device without an account.',
+    };
+  }
+  if (resolution === 'invalid') {
+    return {
+      ok: false,
+      status: 400,
+      code: 'INVALID_BIRTH_DATE',
+      message: 'Enter a valid birth month and year.',
+    };
+  }
+  const resolvedAgeBand = resolution.ageBand;
+  const resolvedTurns18Month = resolution.turns18Month;
+  if (
+    (resolvedAgeBand === '13_15' || resolvedAgeBand === '16_17') &&
+    params.guardianConsentAttested !== true
+  ) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'GUARDIAN_CONSENT_REQUIRED',
+      message: 'A parent or legal guardian must review and agree to the Vossan AI Terms of Service and Privacy Policy on your behalf before a 13–17 account can be created.',
+    };
   }
   const guardianConsentAttestedAtMs =
-    resolvedAgeBand !== null &&
     (resolvedAgeBand === '13_15' || resolvedAgeBand === '16_17') &&
     params.guardianConsentAttested === true
       ? nowMs
@@ -630,6 +652,29 @@ export async function registerAccount(params: {
   const leaderboardOptedIn = resolvedAgeBand === '13_15' ? 0 : 1;
 
   const displayName = params.displayName.trim().slice(0, 60) || 'Explorer';
+
+  // Reserved-nickname + contact-info safety filter (admin / moderator /
+  // vossan / official, URLs, emails, phones, @handles).
+  const displayNameSafety = validateDisplayNameSafety(displayName);
+  if (!displayNameSafety.allowed) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'INVALID_DISPLAY_NAME',
+      message: displayNameSafety.reason ?? 'Display name is not allowed.',
+    };
+  }
+  if (params.handle !== undefined) {
+    const rawHandleSafety = validateHandleSafety(params.handle);
+    if (!rawHandleSafety.allowed) {
+      return {
+        ok: false,
+        status: 400,
+        code: 'INVALID_HANDLE',
+        message: rawHandleSafety.reason ?? 'Handle is not allowed.',
+      };
+    }
+  }
 
   const existingEmail = await params.db
     .prepare('SELECT user_id FROM users WHERE email = ? LIMIT 1')
@@ -649,6 +694,17 @@ export async function registerAccount(params: {
   const userId = `usr_${generateSessionId().slice(0, 24)}`;
   const accountIdHash = (await sha256Hex(`meridian-acct:${userId}`)).slice(0, 32);
   let handle = sanitizeHandle(params.handle || displayName, userId);
+  // Belt-and-braces: the sanitized handle itself must also pass the safety
+  // filter (e.g. a raw handle that only becomes reserved after sanitizing).
+  const handleSafety = validateHandleSafety(handle);
+  if (!handleSafety.allowed) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'INVALID_HANDLE',
+      message: handleSafety.reason ?? 'Handle is not allowed.',
+    };
+  }
 
   const existingHandle = await params.db
     .prepare('SELECT user_id FROM users WHERE handle = ? LIMIT 1')
@@ -767,7 +823,7 @@ export async function registerAccount(params: {
       hasPremiumEntitlement: false,
       subscriptionStatus: 'preview_free',
       createdAtIso: new Date(nowMs).toISOString(),
-      ageBand: resolvedAgeBand ?? '18_plus',
+      ageBand: resolvedAgeBand,
       healthDataSyncConsented: undefined,
       leaderboardOptedIn: leaderboardOptedIn === 1,
     },

@@ -315,6 +315,8 @@ describe('Window 4 — Premium Entitlements, Account Lifecycle, E2EE Client & Se
       password: 'StrongPassword123!',
       displayName: 'Window 4 User',
       termsAcceptance: TEST_TERMS_ACCEPTANCE,
+      birthYear: 1995,
+      birthMonth: 6,
     });
     const acctA: AuthenticatedAccount = regA.user;
 
@@ -489,6 +491,8 @@ describe('Window 4 — Premium Entitlements, Account Lifecycle, E2EE Client & Se
       password: 'Password123!',
       displayName: 'Session Tester',
       termsAcceptance: TEST_TERMS_ACCEPTANCE,
+      birthYear: 1995,
+      birthMonth: 6,
     });
 
     await assert.rejects(
@@ -540,6 +544,8 @@ describe('Window 4 — Premium Entitlements, Account Lifecycle, E2EE Client & Se
       password: 'Password123!',
       displayName: 'Verify User',
       termsAcceptance: TEST_TERMS_ACCEPTANCE,
+      birthYear: 1995,
+      birthMonth: 6,
     });
     assert.equal(reg3.user.emailVerifiedAtIso ?? null, null);
 
@@ -583,6 +589,8 @@ describe('Window 4 — Premium Entitlements, Account Lifecycle, E2EE Client & Se
       password: 'StrongPassword123!',
       displayName: 'Recovery Halt User',
       termsAcceptance: TEST_TERMS_ACCEPTANCE,
+      birthYear: 1995,
+      birthMonth: 6,
     });
     client.premiumService.updateSyncConsents({ multiDeviceSyncEnabled: true });
 
@@ -643,6 +651,8 @@ describe('Window 4 — Premium Entitlements, Account Lifecycle, E2EE Client & Se
       password: 'StrongPassword123!',
       displayName: 'Gate User',
       termsAcceptance: TEST_TERMS_ACCEPTANCE,
+      birthYear: 1995,
+      birthMonth: 6,
     });
 
     // Enroll Device A and enable sensitive reflection sync
@@ -726,6 +736,8 @@ describe('Window 4 — Premium Entitlements, Account Lifecycle, E2EE Client & Se
       password: 'StrongPassword123!',
       displayName: 'AAD User',
       termsAcceptance: TEST_TERMS_ACCEPTANCE,
+      birthYear: 1995,
+      birthMonth: 6,
     });
     const prep = await devA.e2eeService.prepareInitialEnrollment(regA.user, regA.deviceId);
     await devA.e2eeService.completeInitialEnrollment({
@@ -788,6 +800,8 @@ describe('Window 4 — Premium Entitlements, Account Lifecycle, E2EE Client & Se
       password: 'StrongPassword123!',
       displayName: 'Logout User',
       termsAcceptance: TEST_TERMS_ACCEPTANCE,
+      birthYear: 1995,
+      birthMonth: 6,
     });
     devA.premiumService.updateSyncConsents({ multiDeviceSyncEnabled: true });
 

@@ -114,6 +114,8 @@ describe('Window 3 — Cross-Device E2EE, Device Security, Auth Hardening, Priva
         deviceLabel: 'MacBook',
         platform: 'web',
         termsAcceptance: WINDOW3_TERMS_ACCEPTANCE,
+        birthYear: 1995,
+        birthMonth: 6,
       },
     });
     assert.equal(regA.res.status, 201);
@@ -509,13 +511,13 @@ describe('Window 3 — Cross-Device E2EE, Device Security, Auth Hardening, Priva
 
     // Register user
     const reg = await apiReq(handler, env, 'POST', '/api/auth/register', {
-      body: { email: 'auth@example.com', password: 'InitialPassword123!', displayName: 'Auth User', deviceId: 'dev-1', termsAcceptance: WINDOW3_TERMS_ACCEPTANCE },
+      body: { email: 'auth@example.com', password: 'InitialPassword123!', displayName: 'Auth User', deviceId: 'dev-1', termsAcceptance: WINDOW3_TERMS_ACCEPTANCE, birthYear: 1995, birthMonth: 6 },
     });
     assert.equal(reg.res.status, 201);
 
     // Account enumeration resistance on duplicate register: generic 400 REGISTRATION_UNAVAILABLE
     const dupReg = await apiReq(handler, env, 'POST', '/api/auth/register', {
-      body: { email: 'auth@example.com', password: 'OtherPassword123!', displayName: 'Attacker', deviceId: 'dev-x', termsAcceptance: WINDOW3_TERMS_ACCEPTANCE },
+      body: { email: 'auth@example.com', password: 'OtherPassword123!', displayName: 'Attacker', deviceId: 'dev-x', termsAcceptance: WINDOW3_TERMS_ACCEPTANCE, birthYear: 1995, birthMonth: 6 },
     });
     assert.equal(dupReg.res.status, 400);
     assert.equal(dupReg.json.code, 'REGISTRATION_UNAVAILABLE');
@@ -632,10 +634,10 @@ describe('Window 3 — Cross-Device E2EE, Device Security, Auth Hardening, Priva
     const { db, env, handler } = createWindow3TestEnv({ now: () => nowMs });
 
     const u1 = await apiReq(handler, env, 'POST', '/api/auth/register', {
-      body: { email: 'privacy1@example.com', password: 'Password123!', displayName: 'Alice', deviceId: 'dev-p1', termsAcceptance: WINDOW3_TERMS_ACCEPTANCE },
+      body: { email: 'privacy1@example.com', password: 'Password123!', displayName: 'Alice', deviceId: 'dev-p1', termsAcceptance: WINDOW3_TERMS_ACCEPTANCE, birthYear: 1995, birthMonth: 6 },
     });
     const u2 = await apiReq(handler, env, 'POST', '/api/auth/register', {
-      body: { email: 'privacy2@example.com', password: 'Password123!', displayName: 'Bob', deviceId: 'dev-p2', termsAcceptance: WINDOW3_TERMS_ACCEPTANCE },
+      body: { email: 'privacy2@example.com', password: 'Password123!', displayName: 'Bob', deviceId: 'dev-p2', termsAcceptance: WINDOW3_TERMS_ACCEPTANCE, birthYear: 1995, birthMonth: 6 },
     });
 
     // Unauthenticated export rejected
@@ -852,6 +854,8 @@ describe('Window 3 — Cross-Device E2EE, Device Security, Auth Hardening, Priva
         deviceId: 'dev-auth-a',
         platform: 'web',
         termsAcceptance: WINDOW3_TERMS_ACCEPTANCE,
+        birthYear: 1995,
+        birthMonth: 6,
       },
     });
     assert.equal(regA.res.status, 201);
@@ -1036,7 +1040,7 @@ describe('Window 3 — Cross-Device E2EE, Device Security, Auth Hardening, Priva
     const { db, env, handler, auditLines } = createWindow3TestEnv({ now: () => nowMs });
 
     const reg = await apiReq(handler, env, 'POST', '/api/auth/register', {
-      body: { email: 'plain@example.com', password: '{{SECRET_qe3m7abc}}', displayName: 'Plain Guard', deviceId: 'dev-pg', termsAcceptance: WINDOW3_TERMS_ACCEPTANCE },
+      body: { email: 'plain@example.com', password: '{{SECRET_qe3m7abc}}', displayName: 'Plain Guard', deviceId: 'dev-pg', termsAcceptance: WINDOW3_TERMS_ACCEPTANCE, birthYear: 1995, birthMonth: 6 },
     });
     assert.equal(reg.res.status, 201);
     const cookie = reg.cookie;
@@ -1212,7 +1216,7 @@ describe('Window 3 — Cross-Device E2EE, Device Security, Auth Hardening, Priva
     const { db, env, handler } = createWindow3TestEnv({ now: () => nowMs });
 
     const reg = await apiReq(handler, env, 'POST', '/api/auth/register', {
-      body: { email: 'faildel@example.com', password: '{{SECRET_qe3m7abc}}', displayName: 'Fail Del', deviceId: 'dev-fd', termsAcceptance: WINDOW3_TERMS_ACCEPTANCE },
+      body: { email: 'faildel@example.com', password: '{{SECRET_qe3m7abc}}', displayName: 'Fail Del', deviceId: 'dev-fd', termsAcceptance: WINDOW3_TERMS_ACCEPTANCE, birthYear: 1995, birthMonth: 6 },
     });
     assert.equal(reg.res.status, 201);
     const user = reg.json.user as import('../../domain/premiumContracts').AuthenticatedAccount;
@@ -1347,6 +1351,8 @@ describe('Window 3 — Cross-Device E2EE, Device Security, Auth Hardening, Priva
         deviceLabel: "Julian's Personal MacBook Pro",
         platform: 'web',
         termsAcceptance: WINDOW3_TERMS_ACCEPTANCE,
+        birthYear: 1995,
+        birthMonth: 6,
       },
     });
     assert.equal(reg.res.status, 201);

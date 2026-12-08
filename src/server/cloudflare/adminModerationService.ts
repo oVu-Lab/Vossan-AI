@@ -16,12 +16,14 @@
  * permanent-ban strikes remain, and must NOT clear a pause while another
  * active pause/suspension strike still applies.
  *
- * Under-13 fast purge (Item 10): revoke sessions+devices, delete synced
- * records + profile PII + non-legal-hold posts/comments; `legal_hold = 1`
- * posts/comments stay soft-hidden (`hidden_by_moderation`) with metadata
- * scrubbed; the audit row is non-identifying (`action =
- * 'coppa_under_13_purge'`, accountIdHash/userId only — NEVER an email in
- * details_json).
+ * Under-13 fast purge (Item 10, revised review item 5): revoke sessions+devices,
+ * delete synced records + profile PII + non-legal-hold posts/comments;
+ * `legal_hold = 1` posts/comments stay soft-hidden (`hidden_by_moderation`)
+ * with `title`/`body` PRESERVED INTACT in D1 — overwriting them would destroy
+ * mandatory 1-year NCMEC / law-enforcement evidence. Hidden rows are invisible
+ * to every public query (feed/detail only ever return `status = 'active'`).
+ * The audit row is non-identifying (`action = 'coppa_under_13_purge'`,
+ * accountIdHash/userId only — NEVER an email in details_json).
  */
 
 import { generateSessionId } from '../security/cryptoUtils';
@@ -390,7 +392,8 @@ export async function adminPurgeUnder13User(params: {
   // Step 1: revoke sessions + devices immediately.
   // Step 2: delete synced records and profile PII (email/display name/handle/bio).
   // Step 3: delete non-legal-hold posts/comments; legal_hold rows stay
-  // soft-hidden with metadata scrubbed (title/body replaced, report_count 0).
+  // soft-hidden with title/body PRESERVED INTACT (mandatory 1-year NCMEC /
+  // law-enforcement evidence — never overwrite them with '[removed]').
   await params.db.batch([
     params.db
       .prepare('UPDATE user_sessions SET revoked_at_ms = ? WHERE user_id = ? AND revoked_at_ms IS NULL')
@@ -410,12 +413,12 @@ export async function adminPurgeUnder13User(params: {
     params.db.prepare('DELETE FROM community_comments WHERE user_id = ? AND legal_hold = 0').bind(params.userId),
     params.db
       .prepare(
-        "UPDATE community_posts SET status = 'hidden_by_moderation', title = '[removed]', body = '[removed]', report_count = 0, updated_at_ms = ? WHERE user_id = ? AND legal_hold = 1",
+        "UPDATE community_posts SET status = 'hidden_by_moderation', updated_at_ms = ? WHERE user_id = ? AND legal_hold = 1",
       )
       .bind(nowMs, params.userId),
     params.db
       .prepare(
-        "UPDATE community_comments SET status = 'hidden_by_moderation', body = '[removed]', report_count = 0, updated_at_ms = ? WHERE user_id = ? AND legal_hold = 1",
+        "UPDATE community_comments SET status = 'hidden_by_moderation', updated_at_ms = ? WHERE user_id = ? AND legal_hold = 1",
       )
       .bind(nowMs, params.userId),
     params.db
@@ -452,4 +455,237 @@ export async function adminPurgeUnder13User(params: {
     deletedComments: Number(commentRow?.cnt ?? 0),
     legalHoldPreserved,
   };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Admin Community queue + actions (PR 3 review item 7)                       */
+/* -------------------------------------------------------------------------- */
+
+export interface AdminCommunityReportRow {
+  reportId: string;
+  reporterUserId: string;
+  targetType: 'post' | 'comment' | 'leaderboard_nickname';
+  targetId: string;
+  reason: string;
+  details: string;
+  status: 'open' | 'actioned' | 'dismissed';
+  brigadingDetected: boolean;
+  adminNote: string;
+  createdAtIso: string;
+  /** Post title (post reports) / comment body (comment reports), when known. */
+  targetTitle: string | null;
+  targetBody: string | null;
+  /** Reported user's handle/display name (leaderboard-nickname reports). */
+  targetHandle: string | null;
+  targetDisplayName: string | null;
+}
+
+interface AdminCommunityReportDbRow {
+  id: string;
+  reporter_user_id: string;
+  target_type: 'post' | 'comment' | 'leaderboard_nickname';
+  target_id: string;
+  reason: string;
+  details: string;
+  status: 'open' | 'actioned' | 'dismissed';
+  brigading_detected: number;
+  admin_note: string;
+  created_at_ms: number;
+  post_title: string | null;
+  comment_body: string | null;
+  target_handle: string | null;
+  target_display_name: string | null;
+}
+
+/**
+ * Open content + leaderboard-nickname reports queue for moderators, newest
+ * first. `status` filters to one status ('open' default) or 'all'.
+ */
+export async function listAdminCommunityReports(params: {
+  db: D1DatabaseLike;
+  status?: 'open' | 'actioned' | 'dismissed' | 'all';
+  limit?: number;
+}): Promise<AdminCommunityReportRow[]> {
+  const status = params.status ?? 'open';
+  const limit = Math.max(1, Math.min(params.limit ?? 50, 100));
+  const rowsRes = await params.db
+    .prepare(
+      `SELECT r.id, r.reporter_user_id, r.target_type, r.target_id, r.reason, r.details, r.status,
+              r.brigading_detected, r.admin_note, r.created_at_ms,
+              p.title AS post_title, c.body AS comment_body,
+              u.handle AS target_handle, u.display_name AS target_display_name
+       FROM community_reports r
+       LEFT JOIN community_posts p ON r.target_type = 'post' AND p.id = r.target_id
+       LEFT JOIN community_comments c ON r.target_type = 'comment' AND c.id = r.target_id
+       LEFT JOIN users u ON r.target_type = 'leaderboard_nickname' AND u.user_id = r.target_id
+       WHERE (? = 'all' OR r.status = ?)
+       ORDER BY r.created_at_ms DESC
+       LIMIT ?`,
+    )
+    .bind(status, status, limit)
+    .all<AdminCommunityReportDbRow>();
+  return rowsRes.results.map((r) => ({
+    reportId: r.id,
+    reporterUserId: r.reporter_user_id,
+    targetType: r.target_type,
+    targetId: r.target_id,
+    reason: r.reason,
+    details: r.details,
+    status: r.status,
+    brigadingDetected: r.brigading_detected === 1,
+    adminNote: r.admin_note,
+    createdAtIso: new Date(Number(r.created_at_ms)).toISOString(),
+    targetTitle: r.post_title,
+    targetBody: r.comment_body,
+    targetHandle: r.target_handle,
+    targetDisplayName: r.target_display_name,
+  }));
+}
+
+export async function adminRemoveCommunityPost(params: {
+  db: D1DatabaseLike;
+  postId: string;
+  legalHold?: boolean;
+  actorUserId?: string | null;
+  nowMs?: number;
+}): Promise<
+  | { ok: true; postId: string; status: 'hidden_by_moderation'; legalHold: boolean }
+  | { ok: false; status: number; code: string; message: string }
+> {
+  const nowMs = params.nowMs ?? Date.now();
+  const post = await params.db
+    .prepare('SELECT id, legal_hold FROM community_posts WHERE id = ? LIMIT 1')
+    .bind(params.postId)
+    .first<{ id: string; legal_hold: number }>();
+  if (!post) {
+    return { ok: false, status: 404, code: 'NOT_FOUND', message: 'Post not found.' };
+  }
+  // Soft-hide only: title/body are PRESERVED INTACT (evidence for mandatory
+  // reporting must never be overwritten). legal_hold is set when requested
+  // and never cleared by this action.
+  const legalHold = params.legalHold === true || post.legal_hold === 1;
+  await params.db
+    .prepare(
+      "UPDATE community_posts SET status = 'hidden_by_moderation', legal_hold = ?, updated_at_ms = ? WHERE id = ?",
+    )
+    .bind(legalHold ? 1 : 0, nowMs, params.postId)
+    .run();
+  await writeModerationAuditLog({
+    db: params.db,
+    actorUserId: params.actorUserId ?? null,
+    action: 'admin_post_removed',
+    targetType: 'post',
+    targetId: params.postId,
+    details: { legalHold },
+    nowMs,
+  });
+  return { ok: true, postId: params.postId, status: 'hidden_by_moderation', legalHold };
+}
+
+export async function adminBanCommunityUser(params: {
+  db: D1DatabaseLike;
+  userId: string;
+  reason: string;
+  revokeSessions?: boolean;
+  actorUserId?: string | null;
+  nowMs?: number;
+}): Promise<
+  | { ok: true; userId: string; bannedAtIso: string; revokedSessions: number }
+  | { ok: false; status: number; code: string; message: string }
+> {
+  const nowMs = params.nowMs ?? Date.now();
+  const user = await params.db
+    .prepare('SELECT user_id, account_id_hash FROM users WHERE user_id = ? LIMIT 1')
+    .bind(params.userId)
+    .first<{ user_id: string; account_id_hash: string }>();
+  if (!user) {
+    return { ok: false, status: 404, code: 'NOT_FOUND', message: 'User not found.' };
+  }
+  // Permanent community ban via the strike ladder (sets
+  // community_banned_at_ms + writes the strike_issued audit row).
+  await issueCommunityStrike({
+    db: params.db,
+    userId: params.userId,
+    strikeType: 'permanent_ban',
+    reason: params.reason,
+    actorUserId: params.actorUserId ?? null,
+    nowMs,
+  });
+  let revokedSessions = 0;
+  if (params.revokeSessions === true) {
+    const countRow = await params.db
+      .prepare('SELECT COUNT(*) AS cnt FROM user_sessions WHERE user_id = ? AND revoked_at_ms IS NULL')
+      .bind(params.userId)
+      .first<{ cnt: number }>();
+    revokedSessions = Number(countRow?.cnt ?? 0);
+    await params.db
+      .prepare('UPDATE user_sessions SET revoked_at_ms = ? WHERE user_id = ? AND revoked_at_ms IS NULL')
+      .bind(nowMs, params.userId)
+      .run();
+  }
+  await writeModerationAuditLog({
+    db: params.db,
+    actorUserId: params.actorUserId ?? null,
+    action: 'admin_user_banned',
+    targetType: 'user',
+    targetId: params.userId,
+    accountIdHash: user.account_id_hash,
+    details: { reason: params.reason, revokeSessions: params.revokeSessions === true, revokedSessions },
+    nowMs,
+  });
+  return { ok: true, userId: params.userId, bannedAtIso: new Date(nowMs).toISOString(), revokedSessions };
+}
+
+export interface AdminCommunityAppealRow {
+  appealId: string;
+  strikeId: string;
+  userId: string;
+  strikeType: StrikeType;
+  reason: string;
+  appealStatus: 'pending' | 'upheld' | 'overturned';
+  createdAtIso: string;
+  resolvedAtIso: string | null;
+}
+
+interface AdminCommunityAppealDbRow {
+  id: string;
+  user_id: string;
+  strike_type: StrikeType;
+  reason: string;
+  appeal_status: 'pending' | 'upheld' | 'overturned';
+  created_at_ms: number;
+  resolved_at_ms: number | null;
+}
+
+/**
+ * Pending (default) or all recent appeals for moderators. The appeal id IS
+ * the strike id; resolve via `POST /api/admin/moderation/appeals/:appealId/resolve`.
+ */
+export async function listAdminCommunityAppeals(params: {
+  db: D1DatabaseLike;
+  status?: 'pending' | 'all';
+  limit?: number;
+}): Promise<AdminCommunityAppealRow[]> {
+  const status = params.status ?? 'pending';
+  const limit = Math.max(1, Math.min(params.limit ?? 50, 100));
+  const rowsRes = await params.db
+    .prepare(
+      `SELECT id, user_id, strike_type, reason, appeal_status, created_at_ms, resolved_at_ms
+       FROM community_strikes
+       WHERE appeal_status != 'none' AND (? = 'all' OR appeal_status = 'pending')
+       ORDER BY created_at_ms DESC
+       LIMIT ?`,
+    )
+    .bind(status, limit)
+    .all<AdminCommunityAppealDbRow>();
+  return rowsRes.results.map((r) => ({
+    appealId: r.id,
+    strikeId: r.id,
+    userId: r.user_id,
+    strikeType: r.strike_type,
+    reason: r.reason,
+    appealStatus: r.appeal_status,
+    createdAtIso: new Date(Number(r.created_at_ms)).toISOString(),
+    resolvedAtIso: r.resolved_at_ms !== null ? new Date(Number(r.resolved_at_ms)).toISOString() : null,
+  }));
 }

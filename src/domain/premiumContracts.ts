@@ -641,6 +641,63 @@ export function checkCommunityContentModeration(text: string): { allowed: boolea
   return res.allowed ? { allowed: true } : { allowed: false, reason: res.reason };
 }
 
+/* -------------------------------------------------------------------------- */
+/* Display-name / handle safety (PR 3 review item 7)                          */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Reserved nicknames: names that impersonate Vossan AI staff or claim
+ * official status. A display name or handle whose first token is one of
+ * these is rejected (e.g. `admin`, `Admin-Joe`, `vossan official`).
+ */
+export const RESERVED_COMMUNITY_NAMES = ['admin', 'moderator', 'vossan', 'official'] as const;
+
+const NICKNAME_EMAIL_PATTERN = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/;
+const NICKNAME_URL_PATTERN = /https?:\/\/[^\s]+|www\.[a-z0-9-]+\.[a-z]{2,}|\b[a-z0-9-]+\.(?:com|net|org|io|gg|me|link|xyz|top|click)\b/;
+const NICKNAME_PHONE_PATTERN = /\+?\d[\d\s().-]{6,}\d/;
+const NICKNAME_MENTION_PATTERN = /@[a-z0-9_.-]{2,}/;
+
+function normalizeNickname(raw: string): string {
+  return raw.normalize('NFKC').trim().toLowerCase().replace(/^@+/, '');
+}
+
+function checkNicknameSafety(raw: string, kind: 'display name' | 'handle'): { allowed: boolean; reason?: string } {
+  const normalized = normalizeNickname(raw);
+  if (!normalized) {
+    return { allowed: false, reason: `A ${kind} must not be empty.` };
+  }
+  const firstToken = normalized.split(/[^a-z0-9]+/).filter(Boolean)[0] ?? '';
+  if ((RESERVED_COMMUNITY_NAMES as readonly string[]).includes(firstToken)) {
+    return {
+      allowed: false,
+      reason: `${kind === 'display name' ? 'Display names' : 'Handles'} starting with "${firstToken}" are reserved for Vossan AI staff. Choose a different ${kind}.`,
+    };
+  }
+  if (NICKNAME_EMAIL_PATTERN.test(normalized)) {
+    return { allowed: false, reason: `A ${kind} must not contain an email address.` };
+  }
+  if (NICKNAME_URL_PATTERN.test(normalized)) {
+    return { allowed: false, reason: `A ${kind} must not contain a URL or domain.` };
+  }
+  if (NICKNAME_PHONE_PATTERN.test(normalized)) {
+    return { allowed: false, reason: `A ${kind} must not contain a phone number.` };
+  }
+  if (NICKNAME_MENTION_PATTERN.test(normalized)) {
+    return { allowed: false, reason: `A ${kind} must not contain an @handle.` };
+  }
+  return { allowed: true };
+}
+
+/** Reserved-nickname + contact-info safety filter for display names. */
+export function validateDisplayNameSafety(displayName: string): { allowed: boolean; reason?: string } {
+  return checkNicknameSafety(displayName, 'display name');
+}
+
+/** Reserved-nickname + contact-info safety filter for handles. */
+export function validateHandleSafety(handle: string): { allowed: boolean; reason?: string } {
+  return checkNicknameSafety(handle, 'handle');
+}
+
 /**
  * Validates an incoming XP ledger sync mutation payload before allowing it into
  * the server-side `xp_ledger_entries` mirror used by the leaderboard.

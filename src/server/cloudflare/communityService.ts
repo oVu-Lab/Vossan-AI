@@ -153,6 +153,11 @@ export type CommunityGateFailure =
  * Order: ban -> pause -> guidelines -> (Layer 2 consent, only when the
  * operator configured AI moderation). Layer 1 safety runs separately in the
  * content check; it is never gated behind consent.
+ *
+ * Consent withdrawal pauses posting: when AI moderation is configured, a user
+ * whose consent is absent — never given OR withdrawn (`consentedAtMs === null`)
+ * — cannot post or comment until they re-confirm. The local workspace and
+ * `/api/account/export` are never gated by this check.
  */
 export function checkCommunityStandingGate(
   ctx: UserCommunityContext,
@@ -183,16 +188,20 @@ export function checkCommunityStandingGate(
       message: 'Please read and accept the Community Guidelines before posting.',
     };
   }
-  if (
-    aiModerationConfigured &&
-    ctx.aiModerationConsentedAtMs === null &&
-    ctx.aiModerationDeclinedAtMs === null
-  ) {
+  // When AI moderation is configured, consent must be currently held: a user
+  // who never consented OR who withdrew consent (consentedAtMs === null either
+  // way) cannot post or comment until they re-confirm. Withdrawing consent
+  // pauses new Community writes; it does not touch the local workspace or
+  // account export, which are never gated here.
+  if (aiModerationConfigured && ctx.aiModerationConsentedAtMs === null) {
     return {
       ok: false,
       status: 403,
       code: 'COMMUNITY_MODERATION_CONSENT_REQUIRED',
-      message: 'AI screening is enabled for Community posts. Please confirm or decline AI screening in Profile > Account Standing before posting.',
+      message:
+        ctx.aiModerationDeclinedAtMs !== null
+          ? 'You withdrew AI screening consent, so new Community posts and comments are paused. Re-confirm AI screening in Profile > Account Standing to post again. Your local workspace and account export keep working.'
+          : 'AI screening is enabled for Community posts. Please confirm or decline AI screening in Profile > Account Standing before posting.',
     };
   }
   return { ok: true };
@@ -831,6 +840,50 @@ export async function deleteCommunityComment(params: {
   return { ok: true };
 }
 
+/**
+ * Urgent safety report reasons. Brigading must NEVER suppress auto-hide or
+ * urgent handling for these — a coordinated flood cannot protect content
+ * reported for child safety, sexual content, self-harm, or illegal harm.
+ */
+export const URGENT_REPORT_REASONS: ReadonlySet<CommunityReportReason> = new Set([
+  'under_13',
+  'sexual_content',
+  'eating_disorder_self_harm',
+  'illegal_harmful',
+]);
+
+const BRIGADING_WINDOW_MS = 15 * 60 * 1000;
+const BRIGADING_MIN_REPORTS = 3;
+const BRIGADING_NEW_ACCOUNT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Server-side brigading signal: >= 3 reports on the same target within 15
+ * minutes from accounts created less than 7 days ago. Never derived from a
+ * client-supplied value.
+ */
+export async function detectBrigading(params: {
+  db: D1DatabaseLike;
+  targetType: 'post' | 'comment';
+  targetId: string;
+  nowMs: number;
+}): Promise<boolean> {
+  const row = await params.db
+    .prepare(
+      `SELECT COUNT(*) AS cnt FROM community_reports r
+       JOIN users u ON u.user_id = r.reporter_user_id
+       WHERE r.target_type = ? AND r.target_id = ?
+         AND r.created_at_ms >= ? AND u.created_at_ms >= ?`,
+    )
+    .bind(
+      params.targetType,
+      params.targetId,
+      params.nowMs - BRIGADING_WINDOW_MS,
+      params.nowMs - BRIGADING_NEW_ACCOUNT_MAX_AGE_MS,
+    )
+    .first<{ cnt: number }>();
+  return Number(row?.cnt ?? 0) >= BRIGADING_MIN_REPORTS;
+}
+
 export async function reportCommunityContent(params: {
   db: D1DatabaseLike;
   reporterUserId: string;
@@ -838,8 +891,6 @@ export async function reportCommunityContent(params: {
   targetId: string;
   reason: string;
   details?: string;
-  /** Explicit brigading signal from the caller. When unset, it is computed: 3+ reports on the same target within 10 minutes. */
-  brigadingDetected?: boolean;
   nowMs?: number;
 }): Promise<
   | { ok: true; reportId: string; targetAutoHidden: boolean; alreadyReported: boolean; brigadingDetected: boolean }
@@ -880,23 +931,39 @@ export async function reportCommunityContent(params: {
   const reportId = `rpt_${generateSessionId().slice(0, 18)}`;
   const details = (params.details ?? '').trim().slice(0, PREMIUM_VALIDATION_LIMITS.maxReportDetailsLength);
 
-  // Brigading: an explicit caller signal (e.g. an admin tool or a future
-  // burst heuristic) that this report is part of a coordinated flood. When
-  // brigading is flagged the content is NOT auto-hidden; the report is
-  // marked + noted for admin review instead. The auto-hide threshold is
-  // unchanged for ordinary reports.
-  const brigadingDetected = params.brigadingDetected === true;
-  const adminNote = brigadingDetected
-    ? 'Suspected coordinated reporting (brigading) — auto-hide suppressed; held for admin review.'
-    : '';
-
   await params.db
     .prepare(
       `INSERT INTO community_reports (id, reporter_user_id, target_type, target_id, reason, details, status, brigading_detected, admin_note, created_at_ms)
-       VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, 'open', 0, '', ?)`,
     )
-    .bind(reportId, params.reporterUserId, params.targetType, params.targetId, params.reason, details, brigadingDetected ? 1 : 0, adminNote, nowMs)
+    .bind(reportId, params.reporterUserId, params.targetType, params.targetId, params.reason, details, nowMs)
     .run();
+
+  // Brigading is computed PURELY server-side — a client-supplied
+  // `brigadingDetected` value is never accepted (the route does not forward
+  // one). Signal: >= 3 reports on the same target within 15 minutes from
+  // accounts created less than 7 days ago (the count includes the report just
+  // inserted above). When brigading is detected the content is NOT
+  // auto-hidden; the report is flagged + noted for admin review instead —
+  // EXCEPT for urgent safety reasons (under_13, sexual_content,
+  // eating_disorder_self_harm, illegal_harmful), where brigading must NEVER
+  // suppress auto-hide or urgent handling.
+  const isUrgentReason = URGENT_REPORT_REASONS.has(params.reason as CommunityReportReason);
+  const brigadingDetected = await detectBrigading({
+    db: params.db,
+    targetType: params.targetType,
+    targetId: params.targetId,
+    nowMs,
+  });
+  if (brigadingDetected) {
+    await params.db
+      .prepare('UPDATE community_reports SET brigading_detected = 1, admin_note = ? WHERE id = ?')
+      .bind(
+        'Suspected coordinated reporting (brigading) — auto-hide suppressed; held for admin review.',
+        reportId,
+      )
+      .run();
+  }
 
   const countRow = await params.db
     .prepare('SELECT COUNT(*) AS cnt FROM community_reports WHERE target_type = ? AND target_id = ?')
@@ -904,7 +971,8 @@ export async function reportCommunityContent(params: {
     .first<{ cnt: number }>();
 
   const reportCount = Number(countRow?.cnt ?? 1);
-  const targetAutoHidden = !brigadingDetected && reportCount >= PREMIUM_VALIDATION_LIMITS.autoHideReportThreshold;
+  const targetAutoHidden =
+    (isUrgentReason || !brigadingDetected) && reportCount >= PREMIUM_VALIDATION_LIMITS.autoHideReportThreshold;
 
   await params.db
     .prepare(

@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, it } from 'node:test';
 import { getEffectiveAgeBand, resolveAgeBand } from './ageBand';
+import {
+  BACKUP_REMINDER_INTERVAL_DAYS,
+  evaluateBackupReminderState,
+  formatLastBackupLabel,
+  getBackupReminderState,
+  getBackupSafetyWarning,
+  LAST_BACKUP_AT_STORAGE_KEY,
+  readLastBackupAt,
+  recordBackupTimestamp,
+} from './backupSafety';
 import { LEGAL_POLICY_CATALOG, LEGAL_POLICY_IDS, getLegalPolicyById } from './legalConsent';
 import { AGE_TIER_FOOTER_TEXT, GUARDIAN_CONSENT_TEXT } from '../presentation/components/AgeTierComparison';
 import { BLOCKED_LAUNCH_COUNTRIES, evaluateRegionStatus } from './regionPolicy';
@@ -152,5 +164,177 @@ describe('Compliance Release Gate — PR 4 Item 12 (teen quiet hours, Layer 1 al
     const us = evaluateRegionStatus('US', {});
     assert.equal(us.geminiAllowed, true);
     assert.equal(us.restricted, false);
+  });
+});
+
+/**
+ * Release-gate source scans (restored checks).
+ *
+ * These guards read the working tree directly, following the `readRepoFile`
+ * pattern in `src/presentation/legal/legalPolicyAccess.test.ts`. They pin
+ * invariants a refactor must not silently break: no leftover merge-conflict
+ * markers, persisted identifiers keep their exact names, customer-facing
+ * legal copy never uses the banned audience phrases or a `Draft` title,
+ * and the 14-day local backup reminder behaves.
+ */
+const REPO_ROOT = process.cwd();
+
+function readRepoFile(relPath: string): string {
+  return fs.readFileSync(path.resolve(REPO_ROOT, relPath), 'utf8');
+}
+
+function listRepoFiles(relDir: string, out: string[] = []): string[] {
+  const skipDirs = new Set(['node_modules', '.git', 'dist', 'build', 'coverage', '.next']);
+  for (const entry of fs.readdirSync(path.resolve(REPO_ROOT, relDir), { withFileTypes: true })) {
+    const rel = path.join(relDir, entry.name);
+    if (entry.isDirectory()) {
+      if (!skipDirs.has(entry.name)) listRepoFiles(rel, out);
+    } else if (entry.isFile()) {
+      out.push(rel);
+    }
+  }
+  return out;
+}
+
+describe('Compliance Release Gate — source scans (conflict markers, persisted identifiers, banned phrases, backup reminder)', () => {
+  it('9. No leftover merge-conflict markers (Markdown-aware: fenced code blocks and setext headings are exempt)', () => {
+    const violations: string[] = [];
+    const mdFiles = listRepoFiles('docs').concat(listRepoFiles('src')).filter((f) => f.endsWith('.md'));
+    const srcFiles = listRepoFiles('src').filter(
+      (f) => (f.endsWith('.ts') || f.endsWith('.tsx')) && !f.endsWith('.test.ts') && !f.endsWith('.test.tsx'),
+    );
+    for (const rel of mdFiles) {
+      const lines = readRepoFile(rel).split('\n');
+      let inFence = false;
+      let inConflict = false;
+      lines.forEach((line, index) => {
+        const trimmed = line.trim();
+        if (/^(```|~~~)/.test(trimmed)) {
+          inFence = !inFence;
+          return;
+        }
+        if (inFence) return;
+        if (/^<{7}/.test(line)) {
+          inConflict = true;
+          violations.push(`${rel}:${index + 1}: conflict start marker`);
+        } else if (/^>{7}/.test(line)) {
+          inConflict = false;
+          violations.push(`${rel}:${index + 1}: conflict end marker`);
+        } else if (inConflict && /^={7}$/.test(trimmed)) {
+          violations.push(`${rel}:${index + 1}: conflict separator inside a conflict block`);
+        }
+        // A bare `=======` line outside a conflict block is a legitimate
+        // Markdown setext H1 underline and is not a violation.
+      });
+    }
+    for (const rel of srcFiles) {
+      const lines = readRepoFile(rel).split('\n');
+      lines.forEach((line, index) => {
+        if (/^<{7}/.test(line) || /^>{7}/.test(line)) {
+          violations.push(`${rel}:${index + 1}: conflict marker in source`);
+        }
+      });
+    }
+    assert.deepEqual(violations, [], `Leftover merge-conflict markers:\n${violations.join('\n')}`);
+  });
+
+  it('10. Persisted identifiers keep their exact names (never renamed or removed)', () => {
+    // IndexedDB database name — the local store key every install reads.
+    assert.match(readRepoFile('src/config/appConfig.ts'), /dbName:\s*'MeridianLocalDB'/);
+    assert.match(readRepoFile('src/domain/legalConsent.ts'), /MeridianLocalDB/);
+    // HttpOnly auth session cookie — issued by the Worker, named in the policies.
+    assert.match(readRepoFile('src/server/cloudflare/authService.ts'), /AUTH_COOKIE_NAME\s*=\s*'meridian_auth_sid'/);
+    assert.match(readRepoFile('src/domain/legalConsent.ts'), /meridian_auth_sid/);
+    // Cloudflare D1 binding — consumed by the Worker routes.
+    assert.match(readRepoFile('src/server/cloudflare/premiumRoutes.ts'), /env\.MERIDIAN_DB/);
+    assert.match(readRepoFile('wrangler.worker.jsonc'), /"binding":\s*"MERIDIAN_DB"/);
+    // Service binding to the production Worker — declared in both configs.
+    assert.match(readRepoFile('wrangler.jsonc'), /"binding":\s*"MERIDIAN_API"/);
+    assert.match(readRepoFile('wrangler.pages.jsonc'), /"binding":\s*"MERIDIAN_API"/);
+  });
+
+  it('11. Banned audience phrases never appear in legal copy, and no customer-facing policy title is a Draft', () => {
+    const legalSource = readRepoFile('src/domain/legalConsent.ts');
+    assert.doesNotMatch(legalSource, /secondary students/i);
+    assert.doesNotMatch(legalSource, /high-school students/i);
+    assert.doesNotMatch(legalSource, /teen users/i);
+
+    for (const policy of LEGAL_POLICY_CATALOG) {
+      assert.doesNotMatch(policy.title, /draft/i, `Policy ${policy.id} must not carry a Draft title`);
+      assert.doesNotMatch(policy.shortTitle, /draft/i, `Policy ${policy.id} must not carry a Draft short title`);
+    }
+    assert.doesNotMatch(legalSource, /title:\s*'[^']*\bDraft\b[^']*'/i);
+  });
+
+  it('12. Backup reminder: 14-day rule, last-backup persistence, and Safari/PWA warning', () => {
+    assert.equal(LAST_BACKUP_AT_STORAGE_KEY, 'vossan_last_backup_at_v1');
+    assert.equal(BACKUP_REMINDER_INTERVAL_DAYS, 14);
+
+    const memory = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => memory.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        memory.set(key, value);
+      },
+    };
+
+    // Never backed up: no date, reminder due.
+    assert.equal(readLastBackupAt(storage), null);
+    assert.equal(getBackupReminderState(new Date('2026-12-08T00:00:00.000Z'), storage).reminderDue, true);
+    assert.equal(formatLastBackupLabel(null), 'Never backed up');
+
+    // Recording a backup persists the timestamp and clears the reminder.
+    const exportedAt = recordBackupTimestamp(new Date('2026-12-01T10:00:00.000Z'), storage);
+    assert.equal(exportedAt, '2026-12-01T10:00:00.000Z');
+    assert.equal(memory.get(LAST_BACKUP_AT_STORAGE_KEY), '2026-12-01T10:00:00.000Z');
+    assert.deepEqual(readLastBackupAt(storage), new Date('2026-12-01T10:00:00.000Z'));
+    const fresh = getBackupReminderState(new Date('2026-12-01T10:00:00.000Z'), storage);
+    assert.equal(fresh.reminderDue, false);
+    assert.equal(fresh.daysSinceBackup, 0);
+    assert.equal(fresh.daysUntilReminder, 14);
+
+    // 13 days old: not yet due; exactly 14 days old: due.
+    assert.equal(
+      evaluateBackupReminderState(new Date('2026-12-01T10:00:00.000Z'), new Date('2026-12-14T10:00:00.000Z')).reminderDue,
+      false,
+    );
+    const due = evaluateBackupReminderState(
+      new Date('2026-12-01T10:00:00.000Z'),
+      new Date('2026-12-15T10:00:00.000Z'),
+    );
+    assert.equal(due.reminderDue, true);
+    assert.equal(due.daysSinceBackup, 14);
+    assert.equal(due.daysUntilReminder, null);
+
+    // A corrupt stored value reads as never backed up (reminder due).
+    memory.set(LAST_BACKUP_AT_STORAGE_KEY, 'not-a-date');
+    assert.equal(readLastBackupAt(storage), null);
+    assert.equal(getBackupReminderState(new Date('2026-12-08T00:00:00.000Z'), storage).reminderDue, true);
+
+    // Safari / PWA warning: iOS Safari warns, desktop Chromium does not,
+    // and an installed standalone PWA warns regardless of browser.
+    const iosSafari = {
+      userAgent:
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+      platform: 'iPhone',
+      maxTouchPoints: 5,
+      displayModeStandalone: false,
+      navigatorStandalone: false,
+    };
+    assert.match(getBackupSafetyWarning(iosSafari) ?? '', /Safari may clear local browser storage/);
+    const desktopChrome = {
+      userAgent:
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+      platform: 'MacIntel',
+      maxTouchPoints: 0,
+      displayModeStandalone: false,
+      navigatorStandalone: false,
+    };
+    assert.equal(getBackupSafetyWarning(desktopChrome), null);
+    assert.match(
+      getBackupSafetyWarning({ ...desktopChrome, displayModeStandalone: true }) ?? '',
+      /still stores data locally on this device/,
+    );
+    assert.equal(getBackupSafetyWarning(null), null);
   });
 });

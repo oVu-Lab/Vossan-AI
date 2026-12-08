@@ -127,15 +127,11 @@ export const ProfilePremiumSection: React.FC = () => {
       } catch {
         // Offline-workspace message still shows; persistence is best-effort.
       }
-    } else if (resolvedAgeBand) {
-      setSignupAgeBlocked(false);
-      try {
-        window.localStorage.removeItem(SIGNUP_AGE_BLOCKED_STORAGE_KEY);
-      } catch {
-        // Ignore storage failures.
-      }
     }
-  }, [ageResolution, resolvedAgeBand]);
+    // Once blocked, the flag is NEVER cleared by changing the dropdowns: an
+    // under-13 entry locks registration on this device permanently. The selects
+    // and submit button are disabled while blocked (see below).
+  }, [ageResolution]);
 
   // Password recovery entry point (on Sign In tab)
   const [recoveryMode, setRecoveryMode] = useState(false);
@@ -670,6 +666,7 @@ export const ProfilePremiumSection: React.FC = () => {
                         <select
                           data-testid="register-birth-month"
                           value={birthMonth}
+                          disabled={signupAgeBlocked}
                           onChange={(e) => {
                             setBirthMonth(e.target.value);
                             if (formError) setFormError(null);
@@ -702,6 +699,7 @@ export const ProfilePremiumSection: React.FC = () => {
                         <select
                           data-testid="register-birth-year"
                           value={birthYear}
+                          disabled={signupAgeBlocked}
                           onChange={(e) => {
                             setBirthYear(e.target.value);
                             if (formError) setFormError(null);

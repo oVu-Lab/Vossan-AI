@@ -369,4 +369,107 @@ describe('PR 2 — Neutral Age Bands, Fail-Closed Region Guard, Health Consent &
     assert.equal(status.cloudAllowed, false);
     assert.equal(status.geminiAllowed, false);
   });
+
+  it('8. Rejects missing or invalid birth month/year with 400 INVALID_BIRTH_DATE and zero users rows (no legacy NULL age-band default)', async () => {
+    const { db, env, worker } = setupEnv();
+    const base = {
+      password: 'StrongPassword123!',
+      displayName: 'No Birth Date',
+      termsAcceptance: TERMS_ACCEPTANCE,
+    };
+
+    // No birth fields at all
+    const missingBoth = await req(worker, env, 'POST', '/api/auth/register', {
+      body: { email: 'no-birth@example.com', ...base },
+    });
+    assert.equal(missingBoth.res.status, 400);
+    assert.equal(missingBoth.json.code, 'INVALID_BIRTH_DATE');
+
+    // Only birthYear, no birthMonth
+    const missingMonth = await req(worker, env, 'POST', '/api/auth/register', {
+      body: { email: 'no-month@example.com', birthYear: 1995, ...base },
+    });
+    assert.equal(missingMonth.res.status, 400);
+    assert.equal(missingMonth.json.code, 'INVALID_BIRTH_DATE');
+
+    // Only birthMonth, no birthYear
+    const missingYear = await req(worker, env, 'POST', '/api/auth/register', {
+      body: { email: 'no-year@example.com', birthMonth: 6, ...base },
+    });
+    assert.equal(missingYear.res.status, 400);
+    assert.equal(missingYear.json.code, 'INVALID_BIRTH_DATE');
+
+    // Invalid birthMonth (13) and invalid birthYear (1800)
+    const invalidMonth = await req(worker, env, 'POST', '/api/auth/register', {
+      body: { email: 'bad-month@example.com', birthYear: 1995, birthMonth: 13, ...base },
+    });
+    assert.equal(invalidMonth.res.status, 400);
+    assert.equal(invalidMonth.json.code, 'INVALID_BIRTH_DATE');
+
+    const invalidYear = await req(worker, env, 'POST', '/api/auth/register', {
+      body: { email: 'bad-year@example.com', birthYear: 1800, birthMonth: 6, ...base },
+    });
+    assert.equal(invalidYear.res.status, 400);
+    assert.equal(invalidYear.json.code, 'INVALID_BIRTH_DATE');
+
+    const countRow = await db.prepare('SELECT COUNT(*) AS cnt FROM users').first<{ cnt: number }>();
+    assert.equal(Number(countRow?.cnt ?? -1), 0, 'No users row may be created without valid birth month/year');
+  });
+
+  it('9. validateAuthSession persists age-band graduation in D1: 13_15 -> 16_17 keeps turns_18_month, 16_17 -> 18_plus clears it to NULL', async () => {
+    const { db, env, worker } = setupEnv();
+    const teen = await req(worker, env, 'POST', '/api/auth/register', {
+      body: {
+        email: 'graduating-teen@example.com',
+        password: 'StrongPassword123!',
+        displayName: 'Graduating Teen',
+        deviceId: 'dev-grad-1',
+        birthYear: 2012,
+        birthMonth: 6,
+        guardianConsentAttested: true,
+        termsAcceptance: TERMS_ACCEPTANCE,
+      },
+    });
+    assert.equal(teen.res.status, 201);
+    const readRow = async () =>
+      db
+        .prepare('SELECT age_band, turns_18_month, updated_at_ms FROM users WHERE email = ?')
+        .bind('graduating-teen@example.com')
+        .first<{ age_band: string; turns_18_month: string | null; updated_at_ms: number }>();
+    let row = await readRow();
+    assert.equal(row?.age_band, '13_15');
+    assert.equal(row?.turns_18_month, '2030-06');
+
+    // June 2028: the account graduates to 16_17. A fresh login + /api/auth/me
+    // (validateAuthSession) must persist the advance in D1 while keeping turns_18_month.
+    const at16Ms = Date.parse('2028-06-01T12:00:00.000Z');
+    const worker16 = createMeridianWorkerHandler({ now: () => at16Ms });
+    const login16 = await req(worker16, env, 'POST', '/api/auth/login', {
+      body: { email: 'graduating-teen@example.com', password: 'StrongPassword123!', deviceId: 'dev-grad-1' },
+    });
+    assert.equal(login16.res.status, 200);
+    const me16 = await req(worker16, env, 'GET', '/api/auth/me', { cookie: login16.cookie });
+    assert.equal(me16.res.status, 200);
+    assert.equal((me16.json.user as { ageBand: string }).ageBand, '16_17');
+    row = await readRow();
+    assert.equal(row?.age_band, '16_17', 'D1 row must advance to 16_17 on graduation');
+    assert.equal(row?.turns_18_month, '2030-06', 'turns_18_month must be kept while still a minor');
+    assert.equal(row?.updated_at_ms, at16Ms);
+
+    // June 2030: the account turns 18. validateAuthSession must persist 18_plus
+    // AND clear turns_18_month to NULL in D1.
+    const at18Ms = Date.parse('2030-06-01T12:00:00.000Z');
+    const worker18 = createMeridianWorkerHandler({ now: () => at18Ms });
+    const login18 = await req(worker18, env, 'POST', '/api/auth/login', {
+      body: { email: 'graduating-teen@example.com', password: 'StrongPassword123!', deviceId: 'dev-grad-1' },
+    });
+    assert.equal(login18.res.status, 200);
+    const me18 = await req(worker18, env, 'GET', '/api/auth/me', { cookie: login18.cookie });
+    assert.equal(me18.res.status, 200);
+    assert.equal((me18.json.user as { ageBand: string }).ageBand, '18_plus');
+    row = await readRow();
+    assert.equal(row?.age_band, '18_plus', 'D1 row must advance to 18_plus on turning 18');
+    assert.equal(row?.turns_18_month, null, 'turns_18_month must be cleared to NULL in D1 once 18');
+    assert.equal(row?.updated_at_ms, at18Ms);
+  });
 });

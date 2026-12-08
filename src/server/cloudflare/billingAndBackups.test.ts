@@ -101,6 +101,8 @@ async function registerUser(
       deviceLabel: `Device ${params.deviceId}`,
       platform: 'web',
       termsAcceptance: TERMS_ACCEPTANCE,
+      birthYear: 1995,
+      birthMonth: 6,
     },
   });
   assert.equal(reg.res.status, 201, `Expected 201 on register, got ${reg.res.status}: ${JSON.stringify(reg.json)}`);

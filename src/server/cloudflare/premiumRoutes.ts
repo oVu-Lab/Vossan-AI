@@ -5,6 +5,7 @@ import type {
 } from '../../domain/e2eeContracts';
 import { getCommunitySegmentForAgeBand, isMinorAgeBand } from '../../domain/ageBand';
 import type { CommunityStrikeType, DevicePlatform, LeaderboardPeriod } from '../../domain/premiumContracts';
+import { validateDisplayNameSafety } from '../../domain/premiumContracts';
 import { isHealthSyncEntityType, type SyncPushBatchRequest } from '../../domain/syncContracts';
 import { evaluateRegionStatus, type RegionPolicyFlags } from '../../domain/regionPolicy';
 import { CSRF_HEADER_NAME, maybeIssueCsrfHeader, readBoundedJsonBody } from '../security/corsAndCsrf';
@@ -55,10 +56,14 @@ import {
   updateCommunityPost,
 } from './communityService';
 import {
+  adminBanCommunityUser,
   adminPurgeUnder13User,
+  adminRemoveCommunityPost,
   adminResolveAppeal,
   authenticateAdminRequest,
   issueCommunityStrike,
+  listAdminCommunityAppeals,
+  listAdminCommunityReports,
 } from './adminModerationService';
 import {
   approveDeviceEnrollment,
@@ -522,6 +527,76 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
     return respondJson(200, purged);
   }
 
+  // GET /api/admin/community/reports — open content + leaderboard-nickname reports queue
+  if (pathname === '/api/admin/community/reports' && method === 'GET') {
+    const admin = await authenticateAdminRequest({ request, env, fetchImpl: ctx.fetchImpl, nowMs });
+    if (!admin.ok) {
+      return respondJson(admin.status, { code: admin.code, message: admin.message, retryable: false, requestId });
+    }
+    const statusParam = url.searchParams.get('status');
+    const status =
+      statusParam === 'actioned' || statusParam === 'dismissed' || statusParam === 'all' ? statusParam : 'open';
+    const reports = await listAdminCommunityReports({ db, status });
+    return respondJson(200, { reports });
+  }
+
+  // POST /api/admin/community/posts/:id/remove — soft-hide, preserve title/body, optional legal hold
+  const adminPostRemoveMatch = /^\/api\/admin\/community\/posts\/([^/]+)\/remove$/.exec(pathname);
+  if (adminPostRemoveMatch && method === 'POST') {
+    const admin = await authenticateAdminRequest({ request, env, fetchImpl: ctx.fetchImpl, nowMs });
+    if (!admin.ok) {
+      return respondJson(admin.status, { code: admin.code, message: admin.message, retryable: false, requestId });
+    }
+    const bodyRes = await parseBody();
+    if (!bodyRes.ok) return bodyRes.response;
+    const removed = await adminRemoveCommunityPost({
+      db,
+      postId: decodeURIComponent(adminPostRemoveMatch[1]),
+      legalHold: bodyRes.data.legalHold === true,
+      actorUserId: admin.actor,
+      nowMs,
+    });
+    if (!removed.ok) {
+      return respondJson(removed.status, { code: removed.code, message: removed.message, retryable: false, requestId });
+    }
+    return respondJson(200, removed);
+  }
+
+  // POST /api/admin/community/users/:userId/ban — permanent community ban + optional session revocation
+  const adminUserBanMatch = /^\/api\/admin\/community\/users\/([^/]+)\/ban$/.exec(pathname);
+  if (adminUserBanMatch && method === 'POST') {
+    const admin = await authenticateAdminRequest({ request, env, fetchImpl: ctx.fetchImpl, nowMs });
+    if (!admin.ok) {
+      return respondJson(admin.status, { code: admin.code, message: admin.message, retryable: false, requestId });
+    }
+    const bodyRes = await parseBody();
+    if (!bodyRes.ok) return bodyRes.response;
+    const banned = await adminBanCommunityUser({
+      db,
+      userId: decodeURIComponent(adminUserBanMatch[1]),
+      reason: typeof bodyRes.data.reason === 'string' ? bodyRes.data.reason : 'Permanent Community ban',
+      revokeSessions: bodyRes.data.revokeSessions === true,
+      actorUserId: admin.actor,
+      nowMs,
+    });
+    if (!banned.ok) {
+      return respondJson(banned.status, { code: banned.code, message: banned.message, retryable: false, requestId });
+    }
+    return respondJson(200, banned);
+  }
+
+  // GET /api/admin/community/appeals — pending (default) or recent appeals
+  if (pathname === '/api/admin/community/appeals' && method === 'GET') {
+    const admin = await authenticateAdminRequest({ request, env, fetchImpl: ctx.fetchImpl, nowMs });
+    if (!admin.ok) {
+      return respondJson(admin.status, { code: admin.code, message: admin.message, retryable: false, requestId });
+    }
+    const statusParam = url.searchParams.get('status');
+    const status = statusParam === 'all' ? 'all' : 'pending';
+    const appeals = await listAdminCommunityAppeals({ db, status });
+    return respondJson(200, { appeals });
+  }
+
   /* ------------------------- Authenticated Routes ------------------------- */
   const auth = await validateAuthSession(request, db, env, nowMs);
   if (!auth) {
@@ -532,6 +607,11 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
       requestId,
     });
   }
+
+  // Fail-closed region status for the authenticated section (production
+  // Worker only via isRegionGateEnforced). Reused by the sync and community
+  // gates below so every gate reads the same edge-resolved evaluation.
+  const regionStatus = evaluateRegionStatus(country, getRegionPolicyFlags(env));
 
   // POST /api/auth/logout
   if (pathname === '/api/auth/logout' && method === 'POST') {
@@ -570,6 +650,19 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
         retryable: false,
         requestId,
       });
+    }
+    // Reserved-nickname + contact-info safety filter on display names
+    // (admin / moderator / vossan / official, URLs, emails, phones, @handles).
+    if (typeof b.displayName === 'string') {
+      const safety = validateDisplayNameSafety(b.displayName);
+      if (!safety.allowed) {
+        return respondJson(400, {
+          code: 'INVALID_DISPLAY_NAME',
+          message: safety.reason ?? 'Display name is not allowed.',
+          retryable: false,
+          requestId,
+        });
+      }
     }
     const updated = await updatePublicProfileMetadata({
       db,
@@ -930,6 +1023,19 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
 
   /* ------------------------- Multi-Device Sync Routes ------------------------- */
 
+  // Fail-closed region gate for cloud sync (production Worker only):
+  // /api/sync/* requires cloudAllowed. Checked before the entitlement gate
+  // so a region-restricted caller always sees 403 REGION_RESTRICTED and can
+  // never sync, regardless of entitlement.
+  if (isRegionGateEnforced(env) && pathname.startsWith('/api/sync/') && !regionStatus.cloudAllowed) {
+    return respondJson(403, {
+      code: 'REGION_RESTRICTED',
+      message: 'Cloud sync is not available in your region yet. You can keep using the free offline workspace on this device without an account.',
+      retryable: false,
+      requestId,
+    });
+  }
+
   // Server-side entitlement or preview-period authorization check
   const authorizedForPremiumBackend = auth.user.hasPremiumEntitlement || auth.previewModeFreeForAll;
   if (!authorizedForPremiumBackend) {
@@ -1141,6 +1247,21 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
         requestId,
       });
     }
+    // Health-data sync for 16_17 and 18_plus requires explicit opt-in
+    // consent: workout / nutrition / wellbeing records stay local until the
+    // user consents (PATCH /api/auth/profile { healthDataSyncConsented: true }).
+    if (
+      (auth.user.ageBand === '16_17' || auth.user.ageBand === '18_plus') &&
+      !auth.user.healthDataSyncConsented &&
+      batch.mutations.some((m) => isHealthSyncEntityType(String((m as { entityType?: unknown }).entityType ?? '')))
+    ) {
+      return respondJson(403, {
+        code: 'health_data_sync_consent_required',
+        message: 'Enable health data sync consent in your profile before syncing workouts, nutrition, or wellbeing records.',
+        retryable: false,
+        requestId,
+      });
+    }
     const pushRes = await handleSyncPush({
       db,
       syncCoordinator: env.USER_SYNC_COORDINATOR,
@@ -1259,19 +1380,26 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
 
   /* ------------------------- Premium Community ------------------------- */
 
-  // AU / restricted-region teen Community block (production Worker only; same
-  // fail-closed pattern as the register region gate). Applies to Community
-  // content routes (feed, posts, comments, reports, profiles) — NOT to
-  // standing, appeals, guidelines, or consent, which must stay reachable.
-  const teenCommunityRegionBlocked =
+  // Region gate for Community content routes (production Worker only).
+  // Adults require communityAllowed; minors (13-17) require
+  // teenCommunityAllowed (which additionally blocks AU). Applies to ALL
+  // Community content routes (feed, posts, comments, reports, profiles,
+  // blocks) — NOT to standing, appeals, guidelines acceptance, or
+  // AI-moderation consent, which must stay reachable so a restricted-region
+  // user can still check standing, appeal a strike, and manage consent.
+  // /api/account/export is likewise never region-gated.
+  const communityRegionBlocked =
     isRegionGateEnforced(env) &&
-    isMinorAgeBand(auth.user.ageBand) &&
-    evaluateRegionStatus(country, getRegionPolicyFlags(env)).teenCommunityRestricted;
-  const requireTeenCommunityRegionAllowed = (): Response | null =>
-    teenCommunityRegionBlocked
+    (isMinorAgeBand(auth.user.ageBand)
+      ? !regionStatus.teenCommunityAllowed
+      : !regionStatus.communityAllowed);
+  const requireCommunityRegionAllowed = (): Response | null =>
+    communityRegionBlocked
       ? respondJson(403, {
           code: 'REGION_RESTRICTED',
-          message: 'Community is not available for teen accounts in your region yet. You can keep using the free offline workspace on this device without an account.',
+          message: isMinorAgeBand(auth.user.ageBand)
+            ? 'Community is not available for teen accounts in your region yet. You can keep using the free offline workspace on this device without an account.'
+            : 'Community is not available in your region yet. You can keep using the free offline workspace on this device without an account.',
           retryable: false,
           requestId,
         })
@@ -1317,10 +1445,14 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
 
   // GET / POST /api/community/blocks
   if (pathname === '/api/community/blocks' && method === 'GET') {
+    const blocked = requireCommunityRegionAllowed();
+    if (blocked) return blocked;
     const blocks = await listCommunityBlocks({ db, blockerUserId: auth.user.userId });
     return respondJson(200, { blocks });
   }
   if (pathname === '/api/community/blocks' && method === 'POST') {
+    const regionBlocked = requireCommunityRegionAllowed();
+    if (regionBlocked) return regionBlocked;
     const bodyRes = await parseBody();
     if (!bodyRes.ok) return bodyRes.response;
     const b = bodyRes.data;
@@ -1337,6 +1469,8 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
   }
   const blockDeleteMatch = /^\/api\/community\/blocks\/([^/]+)$/.exec(pathname);
   if (blockDeleteMatch && method === 'DELETE') {
+    const blocked = requireCommunityRegionAllowed();
+    if (blocked) return blocked;
     const removed = await unblockCommunityUser({
       db,
       blockerUserId: auth.user.userId,
@@ -1386,7 +1520,7 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
 
   // GET /api/community/posts
   if (pathname === '/api/community/posts' && method === 'GET') {
-    const blocked = requireTeenCommunityRegionAllowed();
+    const blocked = requireCommunityRegionAllowed();
     if (blocked) return blocked;
     const page = Number(url.searchParams.get('page') ?? 1);
     const pageSize = Number(url.searchParams.get('pageSize') ?? 15);
@@ -1404,7 +1538,7 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
 
   // POST /api/community/posts
   if (pathname === '/api/community/posts' && method === 'POST') {
-    const blocked = requireTeenCommunityRegionAllowed();
+    const blocked = requireCommunityRegionAllowed();
     if (blocked) return blocked;
     const bodyRes = await parseBody();
     if (!bodyRes.ok) return bodyRes.response;
@@ -1427,7 +1561,7 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
 
   // POST /api/community/reports
   if (pathname === '/api/community/reports' && method === 'POST') {
-    const blocked = requireTeenCommunityRegionAllowed();
+    const blocked = requireCommunityRegionAllowed();
     if (blocked) return blocked;
     const bodyRes = await parseBody();
     if (!bodyRes.ok) return bodyRes.response;
@@ -1439,7 +1573,8 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
       targetId: typeof b.targetId === 'string' ? b.targetId : '',
       reason: typeof b.reason === 'string' ? b.reason : '',
       details: typeof b.details === 'string' ? b.details : undefined,
-      brigadingDetected: typeof b.brigadingDetected === 'boolean' ? b.brigadingDetected : undefined,
+      // NOTE: a client-supplied `brigadingDetected` is deliberately NOT
+      // forwarded — brigading is computed purely server-side.
       nowMs,
     });
     if (!reported.ok) {
@@ -1451,7 +1586,7 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
   // GET /api/community/profiles/:handle
   const profileMatch = /^\/api\/community\/profiles\/([^/]+)$/.exec(pathname);
   if (profileMatch && method === 'GET') {
-    const blocked = requireTeenCommunityRegionAllowed();
+    const blocked = requireCommunityRegionAllowed();
     if (blocked) return blocked;
     const profile = await getPublicCommunityProfileByHandle(db, decodeURIComponent(profileMatch[1]), viewerSegment);
     if (!profile) {
@@ -1463,7 +1598,7 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
   // POST /api/community/posts/:postId/comments
   const postCommentsMatch = /^\/api\/community\/posts\/([^/]+)\/comments$/.exec(pathname);
   if (postCommentsMatch && method === 'POST') {
-    const blocked = requireTeenCommunityRegionAllowed();
+    const blocked = requireCommunityRegionAllowed();
     if (blocked) return blocked;
     const bodyRes = await parseBody();
     if (!bodyRes.ok) return bodyRes.response;
@@ -1487,7 +1622,7 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
   if (postMatch) {
     const postId = decodeURIComponent(postMatch[1]);
     if (method === 'GET') {
-      const blocked = requireTeenCommunityRegionAllowed();
+      const blocked = requireCommunityRegionAllowed();
       if (blocked) return blocked;
       const commentsPage = Number(url.searchParams.get('commentsPage') ?? 1);
       const commentsPageSize = Number(url.searchParams.get('commentsPageSize') ?? 20);
@@ -1505,7 +1640,7 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
       return respondJson(200, detail);
     }
     if (method === 'PATCH') {
-      const blocked = requireTeenCommunityRegionAllowed();
+      const blocked = requireCommunityRegionAllowed();
       if (blocked) return blocked;
       const bodyRes = await parseBody();
       if (!bodyRes.ok) return bodyRes.response;
@@ -1527,6 +1662,8 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
       return respondJson(200, { post: updated.post });
     }
     if (method === 'DELETE') {
+      const blocked = requireCommunityRegionAllowed();
+      if (blocked) return blocked;
       const deleted = await deleteCommunityPost({
         db,
         currentUserId: auth.user.userId,
@@ -1545,7 +1682,7 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
   if (commentMatch) {
     const commentId = decodeURIComponent(commentMatch[1]);
     if (method === 'PATCH') {
-      const blocked = requireTeenCommunityRegionAllowed();
+      const blocked = requireCommunityRegionAllowed();
       if (blocked) return blocked;
       const bodyRes = await parseBody();
       if (!bodyRes.ok) return bodyRes.response;
@@ -1564,6 +1701,8 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
       return respondJson(200, { comment: updated.comment });
     }
     if (method === 'DELETE') {
+      const blocked = requireCommunityRegionAllowed();
+      if (blocked) return blocked;
       const deleted = await deleteCommunityComment({
         db,
         currentUserId: auth.user.userId,
