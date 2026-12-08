@@ -300,10 +300,10 @@ export const WorkoutsDashboardPage: React.FC = () => {
                         <div className="space-y-1.5">
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
-                              <p className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.09em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] truncate">
+                              <p className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.09em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] leading-snug">
                                 RT-0{idx + 1} · {tpl.category} · {tpl.estimatedMinutes}m · {totalSets} sets
                               </p>
-                              <h3 className="font-display text-[13.5px] font-semibold text-[var(--ink-primary)] leading-snug truncate">
+                              <h3 className="font-display text-[13.5px] font-semibold text-[var(--ink-primary)] leading-snug">
                                 {tpl.name}
                               </h3>
                             </div>
