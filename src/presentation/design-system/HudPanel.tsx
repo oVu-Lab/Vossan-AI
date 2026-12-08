@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChamferPanel, CornerBrackets } from './hud';
+import { ChamferPanel, CornerBrackets, LiveOperatingEq } from './hud';
 
 export type HudPanelStatus = 'nominal' | 'attention' | 'critical' | 'offline';
 
@@ -112,6 +112,7 @@ const HudPanelComponent: React.FC<HudPanelProps> = ({
                   boxShadow: status === 'offline' ? undefined : `0 0 8px ${STATUS_COLORS[status]}`,
                 }}
               />
+              {hero && <LiveOperatingEq className="hidden sm:inline-flex ml-1" />}
             </div>
             {subtitle && (
               <p className="text-[11.5px] leading-snug text-[var(--ink-secondary)]">
@@ -121,7 +122,7 @@ const HudPanelComponent: React.FC<HudPanelProps> = ({
           </div>
         </div>
         {(telemetry || actions) && (
-          <div className="flex shrink-0 items-center gap-2.5 pr-3">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 pr-2 sm:pr-3">
             {telemetry}
             {actions}
           </div>

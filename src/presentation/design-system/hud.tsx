@@ -222,13 +222,16 @@ export const ChamferPanel: React.FC<ChamferPanelProps> = ({
         />
       )}
       {variant === 'hero' && (
-        <span aria-hidden="true" className="mecha-panel-trace-packet" />
+        <>
+          <span aria-hidden="true" className="mecha-energy-seam" />
+          <span aria-hidden="true" className="mecha-panel-trace-packet" />
+        </>
       )}
-      {(brackets || snapBrackets || variant === 'hero') && (
+      {(brackets || snapBrackets || variant === 'hero' || interactive) && (
         <CornerBrackets
           color={variant === 'hero' ? 'var(--accent-strong)' : accentColor}
-          allFour={variant === 'hero' || snapBrackets}
-          snapOnHover={snapBrackets}
+          allFour={variant === 'hero' || snapBrackets || interactive}
+          snapOnHover={snapBrackets || variant === 'hero' || interactive}
           indexCode={indexCode}
         />
       )}
@@ -579,58 +582,152 @@ export const TelemetryMetric: React.FC<{
               boxShadow: hasActiveSignal ? `0 0 6px ${accentColor}` : undefined,
             }}
           />
-          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.11em] text-[var(--ink-secondary)] truncate">
-            {label}
-          </span>
-        </span>
-        {detail ? (
-          <span className="font-mono text-[10px] text-[var(--ink-muted)] truncate shrink-0 max-w-[46%]">
-            {detail}
-          </span>
-        ) : icon ? (
-          <span
-            className="w-4 h-4 inline-flex items-center justify-center shrink-0 [&>svg]:w-3.5 [&>svg]:h-3.5"
-            style={{ color: accentColor }}
-          >
-            {icon}
-          </span>
-        ) : null}
-      </div>
-      <div className="flex items-center justify-between gap-2 min-w-0">
-        <p className="font-hud text-lg sm:text-[20px] font-bold tabular-nums text-[var(--ink-primary)] tracking-tight leading-none truncate">
-          {value}
-        </p>
-        <div className="flex items-center gap-1.5 shrink-0">
-          <div aria-hidden="true" className="flex items-center gap-[2px] h-[10px]">
-            {Array.from({ length: 8 }).map((_, idx) => {
-              const lit = idx < filledSegments;
-              return (
-                <span
-                  key={idx}
-                  className="w-[4px] h-full"
-                  style={{
-                    backgroundColor: lit ? accentColor : 'var(--surface-subtle)',
-                    border: lit ? `1px solid ${accentColor}` : '1px solid var(--border-subtle)',
-                    opacity: lit ? (idx === filledSegments - 1 ? 1 : 0.82) : 0.65,
-                    boxShadow: lit && idx === filledSegments - 1 ? `0 0 6px ${accentColor}` : undefined,
-                  }}
-                />
-              );
-            })}
-          </div>
-          {icon && detail && (
+          {icon && (
             <span
-              className="w-4 h-4 inline-flex items-center justify-center shrink-0 [&>svg]:w-3.5 [&>svg]:h-3.5"
+              aria-hidden="true"
+              className="w-3.5 h-3.5 inline-flex items-center justify-center shrink-0 [&>svg]:w-3 [&>svg]:h-3"
               style={{ color: accentColor }}
             >
               {icon}
             </span>
           )}
+          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.11em] text-[var(--ink-secondary)] truncate">
+            {label}
+          </span>
+        </span>
+        {detail && (
+          <span className="font-mono text-[10px] text-[var(--ink-muted)] truncate shrink-0 max-w-[44%]">
+            {detail}
+          </span>
+        )}
+      </div>
+      <div className="flex items-center justify-between gap-2 min-w-0">
+        <p className="font-hud text-lg sm:text-[20px] font-bold tabular-nums text-[var(--ink-primary)] tracking-tight leading-none truncate">
+          {value}
+        </p>
+        <div aria-hidden="true" className="flex items-center gap-[2px] h-[10px] shrink-0">
+          {Array.from({ length: 8 }).map((_, idx) => {
+            const lit = idx < filledSegments;
+            return (
+              <span
+                key={idx}
+                className="w-[4px] h-full"
+                style={{
+                  backgroundColor: lit ? accentColor : 'var(--surface-subtle)',
+                  border: lit ? `1px solid ${accentColor}` : '1px solid var(--border-subtle)',
+                  opacity: lit ? (idx === filledSegments - 1 ? 1 : 0.82) : 0.65,
+                  boxShadow: lit && idx === filledSegments - 1 ? `0 0 6px ${accentColor}` : undefined,
+                }}
+              />
+            );
+          })}
         </div>
       </div>
     </div>
   );
 };
+
+/* -------------------------------------------------------------------------- */
+/* Live Operating 4-Bar Telemetry Equalizer (Hero Panel Status Indicator)     */
+/* -------------------------------------------------------------------------- */
+export const LiveOperatingEq: React.FC<{
+  label?: string;
+  className?: string;
+}> = ({ label = 'OP // LIVE', className = '' }) => (
+  <span
+    aria-hidden="true"
+    className={`inline-flex items-center gap-1.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-hover)] select-none ${className}`}
+  >
+    <span className="mecha-live-eq">
+      <span className="mecha-live-eq-bar" />
+      <span className="mecha-live-eq-bar" />
+      <span className="mecha-live-eq-bar" />
+      <span className="mecha-live-eq-bar" />
+    </span>
+    <span>{label}</span>
+  </span>
+);
+
+/* -------------------------------------------------------------------------- */
+/* Compact Single-Row Armored Telemetry Ribbon (Replaces Multi-Box KPI Walls) */
+/* -------------------------------------------------------------------------- */
+export interface TelemetryRibbonItem {
+  label: string;
+  value: React.ReactNode;
+  note?: string;
+  accentColor?: string;
+  active?: boolean;
+}
+
+export interface TelemetryRibbonProps {
+  items: TelemetryRibbonItem[];
+  statusLabel?: string;
+  className?: string;
+  testId?: string;
+}
+
+export const TelemetryRibbon: React.FC<TelemetryRibbonProps> = ({
+  items,
+  statusLabel = 'SYS.OP',
+  className = '',
+  testId,
+}) => (
+  <ChamferPanel
+    as="div"
+    chamfer="sm"
+    variant="quiet"
+    clamps={false}
+    data-testid={testId}
+    className={`min-h-[38px] px-3 py-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 ${className}`}
+  >
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+      {items.map((item, idx) => {
+        const accent = item.accentColor ?? 'var(--accent-primary)';
+        const isLit = item.active ?? true;
+        return (
+          <React.Fragment key={item.label}>
+            {idx > 0 && (
+              <span
+                aria-hidden="true"
+                className="hidden sm:inline font-mono text-[10px] text-[var(--border-strong)] opacity-60 select-none"
+              >
+                //
+              </span>
+            )}
+            <div className="inline-flex items-baseline gap-1.5 min-w-0">
+              <span
+                aria-hidden="true"
+                className="self-center h-[5px] w-[5px] shrink-0"
+                style={{
+                  backgroundColor: isLit ? accent : 'var(--border-strong)',
+                  boxShadow: isLit ? `0 0 6px ${accent}` : undefined,
+                }}
+              />
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.11em] text-[var(--ink-secondary)] whitespace-nowrap">
+                {item.label}
+              </span>
+              <span className="font-hud text-[13px] font-bold tabular-nums text-[var(--ink-primary)] whitespace-nowrap">
+                {item.value}
+              </span>
+              {item.note && (
+                <span className="font-mono text-[10px] text-[var(--ink-muted)] whitespace-nowrap">
+                  {item.note}
+                </span>
+              )}
+            </div>
+          </React.Fragment>
+        );
+      })}
+    </div>
+    <span
+      aria-hidden="true"
+      className="hidden md:inline-flex items-center gap-1.5 shrink-0 font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-secondary)] select-none"
+    >
+      <span className="h-[5px] w-[5px] rounded-full bg-[#2CE8FF] shadow-[0_0_7px_#2CE8FF] mecha-tip-pulse" />
+      <span>{statusLabel}</span>
+    </span>
+  </ChamferPanel>
+);
 
 /* -------------------------------------------------------------------------- */
 /* Vossan Precision Hex-Core Momentum Reactor (60-Tick Azimuth Avionics Dial) */

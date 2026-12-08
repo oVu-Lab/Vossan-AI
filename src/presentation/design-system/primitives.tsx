@@ -5,6 +5,7 @@ import type { AdPlacementId, AdProviderAdapter } from '../../domain/adContracts'
 import { CornerBrackets } from './CornerBrackets';
 import { DIALOG_VARIANTS, MOTION_TRANSITIONS, useReducedMotionSafe } from './motion';
 import { playInterfaceSound } from './sound';
+import { triggerHudBurst } from '../effects/triggerHudBurst';
 
 /* -------------------------------------------------------------------------- */
 /* Button                                                                     */
@@ -40,6 +41,24 @@ export const Button: React.FC<ButtonProps> = ({
   const handleClick: React.MouseEventHandler<HTMLButtonElement> = (e) => {
     if (variant === 'primary') {
       playInterfaceSound('confirm');
+      if (typeof document !== 'undefined' && !document.hidden) {
+        const level = (document.documentElement.dataset.hudIntensity as 'minimal' | 'standard' | 'max' | undefined) ?? 'standard';
+        const prefersReduced =
+          typeof window !== 'undefined' &&
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (level !== 'minimal' && !prefersReduced) {
+          const rect = e.currentTarget.getBoundingClientRect();
+          const x = e.clientX > 0 ? e.clientX : rect.left + rect.width / 2;
+          const y = e.clientY > 0 ? e.clientY : rect.top + rect.height / 2;
+          triggerHudBurst({ x, y, color: '#2CE8FF', count: 14, intensity: level });
+          const btnEl = e.currentTarget;
+          btnEl.classList.remove('mecha-btn-surge');
+          void btnEl.offsetWidth;
+          btnEl.classList.add('mecha-btn-surge');
+          window.setTimeout(() => btnEl.classList.remove('mecha-btn-surge'), 220);
+        }
+      }
     }
     onClick?.(e);
   };

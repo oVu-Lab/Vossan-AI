@@ -14,6 +14,7 @@ import {
 import type { Habit } from '../../domain/types';
 import { useReducedMotionSafe } from '../design-system/motion';
 import { playInterfaceSound } from '../design-system/sound';
+import { triggerHudBurst } from '../effects/triggerHudBurst';
 
 export interface HabitProgressControlProps {
   habit: Habit;
@@ -62,8 +63,19 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
     return () => window.clearTimeout(t);
   }, [justUpdated]);
 
-  const commit = async (nextVal: number, isCompletionSound: boolean) => {
+  const fireCompletionSpark = (event?: React.MouseEvent<HTMLElement>) => {
+    if (reduced || typeof document === 'undefined' || document.hidden) return;
+    const level = (document.documentElement.dataset.hudIntensity as 'minimal' | 'standard' | 'max' | undefined) ?? 'standard';
+    if (level === 'minimal') return;
+    const rect = event?.currentTarget?.getBoundingClientRect();
+    const x = event && event.clientX > 0 ? event.clientX : rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+    const y = event && event.clientY > 0 ? event.clientY : rect ? rect.top + rect.height / 2 : window.innerHeight / 2;
+    triggerHudBurst({ x, y, color: '#2CE8FF', count: 14, intensity: level });
+  };
+
+  const commit = async (nextVal: number, isCompletionSound: boolean, event?: React.MouseEvent<HTMLElement>) => {
     playInterfaceSound(isCompletionSound ? 'complete' : 'toggle');
+    if (isCompletionSound) fireCompletionSpark(event);
     setJustUpdated(true);
     await onCommitValue(nextVal);
   };
@@ -77,14 +89,14 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
     await commit(result.nextValue, result.completed && !completed);
   };
 
-  const handleCompleteOrUndo = async () => {
+  const handleCompleteOrUndo = async (event?: React.MouseEvent<HTMLButtonElement>) => {
     if (disabled) return;
     if (completed) {
       const result = computeHabitProgressUpdate(currentValue, habit.targetValue, { mode: 'reset' });
-      await commit(result.nextValue, false);
+      await commit(result.nextValue, false, event);
     } else {
       const result = computeHabitProgressUpdate(currentValue, habit.targetValue, { mode: 'complete' });
-      await commit(result.nextValue, true);
+      await commit(result.nextValue, true, event);
     }
   };
 

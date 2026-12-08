@@ -24,7 +24,8 @@ import {
   Select,
   TextArea,
 } from '../design-system/primitives';
-import { ChamferPanel, HexBadge, SegmentedGauge, TelemetryMetric } from '../design-system/hud';
+import { ChamferPanel, HexBadge, SegmentedGauge, TelemetryMetric, TelemetryRibbon } from '../design-system/hud';
+import { HudPanel } from '../design-system/HudPanel';
 import { playInterfaceSound } from '../design-system/sound';
 import { useHudIntensity } from '../design-system/useHudIntensity';
 
@@ -34,6 +35,7 @@ import { useHudIntensity } from '../design-system/useHudIntensity';
 export const ChallengesPage: React.FC = () => {
   const { data, services, saveChallenge, incrementChallenge, deleteChallenge, pushToast } = useApp();
   const [scopeFilter, setScopeFilter] = useState<'all' | ChallengeScope>('all');
+  const [questTab, setQuestTab] = useState<'active' | 'starters'>('active');
   const [modalOpen, setModalOpen] = useState(false);
   const [confirmDeleteChallenge, setConfirmDeleteChallenge] = useState<Challenge | null>(null);
 
@@ -193,153 +195,181 @@ export const ChallengesPage: React.FC = () => {
         }
       />
 
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-        <TelemetryMetric
-          label="Active Quests"
-          value={activeCount}
-          accentColor="var(--accent-primary)"
-          icon={<Flame className="w-3.5 h-3.5" />}
-        />
-        <TelemetryMetric
-          label="Completed"
-          value={completedCount}
-          detail={`of ${data.challenges.length}`}
-          accentColor="var(--signal-emerald)"
-          icon={<CheckCircle2 className="w-3.5 h-3.5" />}
-        />
-        <TelemetryMetric
-          label="XP Available"
-          value={`+${availableXpPool}`}
-          accentColor="var(--highlight-primary)"
-          icon={<Trophy className="w-3.5 h-3.5" />}
-        />
-        <TelemetryMetric
-          label="Quest Progress"
-          value={`${avgCompletionPct}%`}
-          accentColor="var(--signal-teal)"
-          progress={avgCompletionPct}
-        />
-      </section>
+      <TelemetryRibbon
+        testId="challenges-telemetry-ribbon"
+        items={[
+          {
+            label: 'Active Quests',
+            value: activeCount,
+            accentColor: 'var(--accent-primary)',
+            active: activeCount > 0,
+          },
+          {
+            label: 'Completed',
+            value: completedCount,
+            note: `of ${data.challenges.length}`,
+            accentColor: 'var(--signal-emerald)',
+            active: completedCount > 0,
+          },
+          {
+            label: 'XP Available',
+            value: `+${availableXpPool}`,
+            accentColor: 'var(--highlight-primary)',
+            active: availableXpPool > 0,
+          },
+          {
+            label: 'Quest Progress',
+            value: `${avgCompletionPct}%`,
+            accentColor: 'var(--signal-teal)',
+            active: avgCompletionPct > 0,
+          },
+        ]}
+      />
 
-      {visible.length === 0 ? (
-        <ChamferPanel chamfer="md" variant="quiet" className="p-2 shrink-0">
-          <div className="mecha-empty-bay px-3 py-2 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <Flame className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
-              <p className="text-xs text-[var(--ink-secondary)] truncate">
+      {/* Unified Tabbed Quest Operations Hero Bay: Active | Starter Quests */}
+      <HudPanel
+        code="CH-01"
+        title={questTab === 'active' ? 'Active Quests' : 'Starter Quests'}
+        hero
+        watermark="CH"
+        actions={
+          <SegmentedTabs<'active' | 'starters'>
+            ariaLabel="Challenges view"
+            active={questTab}
+            onChange={setQuestTab}
+            items={[
+              { id: 'active', label: `Active (${visible.length})` },
+              { id: 'starters', label: `Starter Quests (${starterBlueprints.length})` },
+            ]}
+          />
+        }
+      >
+        {questTab === 'starters' ? (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {starterBlueprints.map((bp) => (
+              <div
+                key={bp.title}
+                className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] hover:border-[var(--accent-primary)] transition-colors p-3 flex flex-col justify-between gap-2.5"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-1.5 font-mono text-[10px] uppercase">
+                    <span className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                      {bp.scope} · {bp.category}
+                    </span>
+                    <span className="text-[var(--highlight-primary)] font-semibold">+{bp.xpReward} XP</span>
+                  </div>
+                  <p className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)] leading-snug">{bp.title}</p>
+                  <p className="text-[11px] text-[var(--ink-secondary)] leading-snug line-clamp-2">{bp.description}</p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="w-full"
+                  onClick={() => {
+                    void handleAddBlueprint(bp);
+                    setQuestTab('active');
+                  }}
+                >
+                  <Plus className="w-3 h-3" />
+                  Add ({bp.targetCount}×)
+                </Button>
+              </div>
+            ))}
+          </div>
+        ) : visible.length === 0 ? (
+          <div className="mecha-empty-bay px-4 py-6 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Flame className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+              <p className="text-xs text-[var(--ink-secondary)]">
                 <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] mr-2">CH-00 // STANDBY</span>
-                No challenges yet. Add a starter below or create a custom quest.
+                No challenges yet. Pick a Starter Quest or create a custom quest.
               </p>
             </div>
+            <Button size="sm" variant="secondary" onClick={() => setQuestTab('starters')}>
+              Browse Starter Quests
+            </Button>
           </div>
-        </ChamferPanel>
-      ) : (
-        <div
-          className={`grid ${
-            visible.length === 1
-              ? 'grid-cols-1'
-              : visible.length === 2
-                ? 'grid-cols-1 md:grid-cols-2'
-                : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'
-          } gap-2.5 items-stretch`}
-        >
-          {visible.map((ch) => {
-            const pct = Math.min(100, Math.round((ch.currentCount / Math.max(1, ch.targetCount)) * 100));
-            const isSingle = visible.length === 1;
-            return (
-              <ChamferPanel
-                as="article"
-                key={ch.id}
-                chamfer="md"
-                accentTop
-                accentColor={ch.completed ? 'var(--signal-emerald)' : 'var(--accent-primary)'}
-                interactive
-                className={`p-3.5 flex ${
-                  isSingle ? 'flex-col md:flex-row md:items-center md:justify-between gap-4' : 'flex-col justify-between gap-2.5'
-                }`}
-              >
-                <div className="space-y-1.5 flex-1 min-w-0">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--ink-muted)]">
-                      {ch.scope} · {ch.category} ·{' '}
-                      <span className="text-[var(--highlight-primary)] font-semibold">
-                        +{ch.xpReward} {ch.completed ? 'XP' : 'pending XP'}
-                      </span>
-                    </p>
-                    {ch.isCustom && (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteChallenge(ch)}
-                        aria-label={`Delete challenge ${ch.title}`}
-                        className="p-0.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer shrink-0"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
+        ) : (
+          <div
+            className={`grid ${
+              visible.length === 1
+                ? 'grid-cols-1'
+                : visible.length === 2
+                  ? 'grid-cols-1 md:grid-cols-2'
+                  : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'
+            } gap-2.5 items-stretch`}
+          >
+            {visible.map((ch) => {
+              const pct = Math.min(100, Math.round((ch.currentCount / Math.max(1, ch.targetCount)) * 100));
+              const isSingle = visible.length === 1;
+              return (
+                <ChamferPanel
+                  as="article"
+                  key={ch.id}
+                  chamfer="md"
+                  accentTop
+                  accentColor={ch.completed ? 'var(--signal-emerald)' : 'var(--accent-primary)'}
+                  interactive
+                  className={`p-3.5 flex ${
+                    isSingle ? 'flex-col md:flex-row md:items-center md:justify-between gap-4' : 'flex-col justify-between gap-2.5'
+                  }`}
+                >
+                  <div className="space-y-1.5 flex-1 min-w-0">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--ink-muted)]">
+                        {ch.scope} · {ch.category} ·{' '}
+                        <span className="text-[var(--highlight-primary)] font-semibold">
+                          +{ch.xpReward} {ch.completed ? 'XP' : 'pending XP'}
+                        </span>
+                      </p>
+                      {ch.isCustom && (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteChallenge(ch)}
+                          aria-label={`Delete challenge ${ch.title}`}
+                          className="p-0.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                    <h3 className="font-display text-base font-semibold text-[var(--ink-primary)] leading-snug">{ch.title}</h3>
+                    <p className="text-xs text-[var(--ink-secondary)] line-clamp-2 leading-relaxed">{ch.description}</p>
                   </div>
-                  <h2 className="font-display text-base font-semibold text-[var(--ink-primary)] leading-snug">{ch.title}</h2>
-                  <p className="text-xs text-[var(--ink-secondary)] line-clamp-2 leading-relaxed">{ch.description}</p>
-                </div>
 
-                <div className={`space-y-2.5 ${isSingle ? 'md:w-72 shrink-0' : ''}`}>
-                  <div className="flex items-center justify-between text-[11px] font-mono tabular-nums">
-                    <span className="text-[var(--ink-secondary)]">
-                      Progress: {ch.currentCount}/{ch.targetCount}
-                    </span>
-                    <span className="text-[var(--ink-primary)] font-semibold">{pct}%</span>
-                  </div>
-                  <SegmentedGauge
-                    percent={pct}
-                    segments={14}
-                    height={6}
-                    color={ch.completed ? 'var(--signal-emerald)' : 'var(--accent-primary)'}
-                    label={`${ch.title} progress`}
-                  />
-                  <div className="flex items-center justify-between pt-1">
-                    {ch.completed ? (
-                      <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--signal-emerald)]">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        Completed {ch.completedAt ?? ''}
+                  <div className={`space-y-2.5 ${isSingle ? 'md:w-72 shrink-0' : ''}`}>
+                    <div className="flex items-center justify-between text-[11px] font-mono tabular-nums">
+                      <span className="text-[var(--ink-secondary)]">
+                        Progress: {ch.currentCount}/{ch.targetCount}
                       </span>
-                    ) : (
-                      <Button size="sm" variant="secondary" onClick={() => incrementChallenge(ch)}>
-                        Log Progress (+1)
-                      </Button>
-                    )}
+                      <span className="text-[var(--ink-primary)] font-semibold">{pct}%</span>
+                    </div>
+                    <SegmentedGauge
+                      percent={pct}
+                      segments={14}
+                      height={6}
+                      color={ch.completed ? 'var(--signal-emerald)' : 'var(--accent-primary)'}
+                      label={`${ch.title} progress`}
+                    />
+                    <div className="flex items-center justify-between pt-1">
+                      {ch.completed ? (
+                        <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--signal-emerald)]">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          Completed {ch.completedAt ?? ''}
+                        </span>
+                      ) : (
+                        <Button size="sm" variant="secondary" onClick={() => incrementChallenge(ch)}>
+                          Log Progress (+1)
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </ChamferPanel>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Curated Starter Blueprints */}
-      <ChamferPanel chamfer="md" variant="quiet" className="p-3.5 space-y-2.5">
-        <SectionHeader title="Starter Quests" />
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-          {starterBlueprints.map((bp) => (
-            <div
-              key={bp.title}
-              className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] hover:border-[var(--border-strong)] transition-colors p-3 flex flex-col justify-between gap-2"
-            >
-              <div className="space-y-1">
-                <div className="flex items-center justify-between gap-1.5 font-mono text-[10px] uppercase">
-                  <span className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                    {bp.scope} · {bp.category}
-                  </span>
-                  <span className="text-[var(--highlight-primary)] font-semibold">+{bp.xpReward} XP</span>
-                </div>
-                <p className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)] leading-snug">{bp.title}</p>
-              </div>
-              <Button size="sm" variant="secondary" className="w-full" onClick={() => void handleAddBlueprint(bp)}>
-                <Plus className="w-3 h-3" />
-                Add ({bp.targetCount}×)
-              </Button>
-            </div>
-          ))}
-        </div>
-      </ChamferPanel>
+                </ChamferPanel>
+              );
+            })}
+          </div>
+        )}
+      </HudPanel>
 
       <AdSenseSlot placementId="challenges_banner" />
 

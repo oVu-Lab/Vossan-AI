@@ -44,7 +44,8 @@ import {
   Select,
   TextArea,
 } from '../design-system/primitives';
-import { ChamferPanel, TelemetryMetric } from '../design-system/hud';
+import { ChamferPanel, TelemetryRibbon } from '../design-system/hud';
+import { HudPanel } from '../design-system/HudPanel';
 
 /* -------------------------------------------------------------------------- */
 /* Screen 19: Posture & Ergonomics Wellness (Clean, Clutter-Free Analysis)    */
@@ -61,6 +62,8 @@ export const WellnessPage: React.FC = () => {
   });
   const [notes, setNotes] = useState('');
   const [completedDrills, setCompletedDrills] = useState<string[]>([]);
+  const [leftTab, setLeftTab] = useState<'checkin' | 'drills'>('checkin');
+  const [rightTab, setRightTab] = useState<'mirror' | 'history'>('mirror');
   const [cameraExplainerOpen, setCameraExplainerOpen] = useState(false);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -189,222 +192,263 @@ export const WellnessPage: React.FC = () => {
         title="Posture & Wellness"
       />
 
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-        <TelemetryMetric
-          label="Ergonomic Readiness"
-          value={`${ergonomicScore}%`}
-          detail={`${checkedCount}/5`}
-          accentColor="var(--accent-primary)"
-          progress={ergonomicScore}
-          icon={<Activity className="w-3.5 h-3.5" />}
-        />
-        <TelemetryMetric
-          label="Check-Ins Logged"
-          value={data.wellnessEntries.length}
-          accentColor="var(--signal-emerald)"
-          icon={<ShieldCheck className="w-3.5 h-3.5" />}
-        />
-        <TelemetryMetric
-          label="Reset Drills"
-          value={`${completedDrills.length}/4`}
-          accentColor="var(--highlight-primary)"
-          progress={Math.round((completedDrills.length / 4) * 100)}
-        />
-        <TelemetryMetric
-          label="Local Mirror"
-          value={cameraActive ? 'LIVE' : 'STANDBY'}
-          accentColor="var(--signal-teal)"
-          icon={<Camera className="w-3.5 h-3.5" />}
-        />
-      </section>
+      <TelemetryRibbon
+        testId="wellness-telemetry-ribbon"
+        items={[
+          {
+            label: 'Ergonomic Readiness',
+            value: `${ergonomicScore}%`,
+            note: `${checkedCount}/5`,
+            accentColor: 'var(--accent-primary)',
+            active: checkedCount > 0,
+          },
+          {
+            label: 'Check-Ins',
+            value: data.wellnessEntries.length,
+            accentColor: 'var(--signal-emerald)',
+            active: data.wellnessEntries.length > 0,
+          },
+          {
+            label: 'Reset Drills',
+            value: `${completedDrills.length}/4`,
+            accentColor: 'var(--highlight-primary)',
+            active: completedDrills.length > 0,
+          },
+          {
+            label: 'Local Mirror',
+            value: cameraActive ? 'LIVE' : 'STANDBY',
+            accentColor: 'var(--signal-teal)',
+            active: cameraActive,
+          },
+        ]}
+      />
 
-      <div className="grid lg:grid-cols-12 gap-2.5 items-stretch lg:min-h-0 lg:flex-1">
-        <ChamferPanel chamfer="md" variant="hero" accentTop className="lg:col-span-6 p-2.5 flex flex-col justify-between gap-1.5 min-w-0">
-          <SectionHeader title="Ergonomic Checklist" />
-          <form onSubmit={handleSaveCheckin} className="space-y-1.5">
-            <div className="hud-row-list">
-              {(
-                [
-                  { key: 'screenAtEyeLevel', label: 'Screen top near eye level' },
-                  { key: 'shouldersRelaxed', label: 'Shoulders relaxed, elbows near 90°' },
-                  { key: 'feetSupported', label: 'Feet flat and supported' },
-                  { key: 'tookMovementBreak', label: 'Movement break in the past hour' },
-                  { key: 'lightingComfortable', label: 'Balanced lighting, low glare' },
-                ] as const
-              ).map((item) => (
-                <label
-                  key={item.key}
-                  className="flex items-center justify-between gap-2 py-1 px-2 border border-transparent hover:border-[var(--border-subtle)] hover:bg-[var(--surface-panel-quiet)] text-xs text-[var(--ink-primary)] cursor-pointer transition-colors"
-                >
-                  <span className="flex items-center gap-2 min-w-0">
-                    <input
-                      type="checkbox"
-                      checked={checklist[item.key]}
-                      onChange={() => setChecklist((c) => ({ ...c, [item.key]: !c[item.key] }))}
-                      className="h-3.5 w-3.5 accent-[var(--accent-primary)] shrink-0"
-                    />
-                    <span className="leading-snug truncate">{item.label}</span>
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className="h-[5px] w-[5px] shrink-0"
-                    style={{
-                      backgroundColor: checklist[item.key] ? 'var(--signal-emerald)' : 'var(--border-strong)',
-                      boxShadow: checklist[item.key] ? '0 0 6px var(--signal-emerald)' : undefined,
-                    }}
-                  />
-                </label>
-              ))}
-            </div>
+      {/* Clean 2-Bay Operating Split: Ergonomic Check-In / Resets Hero (6 cols) + Camera Mirror / History (6 cols) */}
+      <div className="grid lg:grid-cols-12 gap-3 items-stretch lg:min-h-0 lg:flex-1">
+        <div className="lg:col-span-6 min-w-0 flex flex-col">
+          <HudPanel
+            code="WL-01"
+            title={leftTab === 'checkin' ? 'Ergonomic Check-In' : '2-Minute Desk Resets'}
+            hero
+            watermark="WL"
+            actions={
+              <SegmentedTabs<'checkin' | 'drills'>
+                ariaLabel="Ergonomic check-in view"
+                active={leftTab}
+                onChange={setLeftTab}
+                items={[
+                  { id: 'checkin', label: 'Checklist' },
+                  { id: 'drills', label: `Resets (${completedDrills.length}/4)` },
+                ]}
+              />
+            }
+          >
+            {leftTab === 'checkin' ? (
+              <form onSubmit={handleSaveCheckin} className="flex flex-1 flex-col justify-between gap-3">
+                <div className="space-y-2.5">
+                  <div className="hud-row-list">
+                    {(
+                      [
+                        { key: 'screenAtEyeLevel', label: 'Screen top near eye level' },
+                        { key: 'shouldersRelaxed', label: 'Shoulders relaxed, elbows near 90°' },
+                        { key: 'feetSupported', label: 'Feet flat and supported' },
+                        { key: 'tookMovementBreak', label: 'Movement break in the past hour' },
+                        { key: 'lightingComfortable', label: 'Balanced lighting, low glare' },
+                      ] as const
+                    ).map((item) => (
+                      <label
+                        key={item.key}
+                        className="flex items-center justify-between gap-2 py-1.5 px-2 border border-transparent hover:border-[var(--border-subtle)] hover:bg-[var(--surface-panel-quiet)] text-xs text-[var(--ink-primary)] cursor-pointer transition-colors"
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <input
+                            type="checkbox"
+                            checked={checklist[item.key]}
+                            onChange={() => setChecklist((c) => ({ ...c, [item.key]: !c[item.key] }))}
+                            className="h-3.5 w-3.5 accent-[var(--accent-primary)] shrink-0"
+                          />
+                          <span className="leading-snug truncate">{item.label}</span>
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="h-[5px] w-[5px] shrink-0"
+                          style={{
+                            backgroundColor: checklist[item.key] ? 'var(--signal-emerald)' : 'var(--border-strong)',
+                            boxShadow: checklist[item.key] ? '0 0 6px var(--signal-emerald)' : undefined,
+                          }}
+                        />
+                      </label>
+                    ))}
+                  </div>
 
-            <div className="pt-1.5 border-t border-[var(--border-subtle)] space-y-0.5">
-              <p className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)] font-semibold">
-                Observation
-              </p>
-              {computeObservations().slice(0, 1).map((o, idx) => (
-                <p key={idx} className="text-[11px] text-[var(--ink-secondary)] leading-snug truncate">
-                  {o}
-                </p>
-              ))}
-            </div>
-
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-              <div className="flex-1">
-                <Input
-                  aria-label="Notes (optional)"
-                  placeholder="Notes (optional, e.g., Adjusted laptop stand height)"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                />
-              </div>
-              <Button type="submit" size="sm" className="shrink-0">
-                <Activity className="w-3.5 h-3.5" />
-                Save Check-In
-              </Button>
-            </div>
-          </form>
-        </ChamferPanel>
-
-        <div className="lg:col-span-6 flex flex-col gap-2 min-w-0">
-          <ChamferPanel chamfer="md" className="p-2.5 space-y-1.5">
-            <SectionHeader
-              title="Local Alignment Mirror"
-            />
-            {!caps.cameraAvailable ? (
-              <p className="text-xs text-[var(--ink-muted)]">
-                Camera unavailable in this browser.
-              </p>
-            ) : !cameraActive ? (
-              <div className="mecha-empty-bay p-2.5 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex-1 min-w-[180px] space-y-0.5">
-                  <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">OPTICAL MIRROR // STANDBY</p>
-                  <p className="text-[11px] text-[var(--ink-muted)]">
-                    On-device video only. Never uploaded or saved.
-                  </p>
-                </div>
-                <Button size="sm" variant="secondary" onClick={handleRequestCamera} className="shrink-0">
-                  <Camera className="w-3.5 h-3.5" />
-                  Enable Camera Mirror
-                </Button>
-                {cameraError && <div className="w-full"><ErrorState message={cameraError} /></div>}
-              </div>
-            ) : (
-              <div className="space-y-2">
-                <div className="relative overflow-hidden bg-black aspect-video max-h-36 image-frame-inset">
-                  <video ref={videoRef} muted playsInline className="w-full h-full object-cover scale-x-[-1]" />
-                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                    <div className="w-full border-t border-dashed border-white/55" />
-                    <div className="h-full border-l border-dashed border-white/35 absolute" />
+                  <div className="pt-2 border-t border-[var(--border-subtle)] space-y-0.5">
+                    <p className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)] font-semibold">
+                      Observation
+                    </p>
+                    {computeObservations().slice(0, 1).map((o, idx) => (
+                      <p key={idx} className="text-[11.5px] text-[var(--ink-secondary)] leading-snug">
+                        {o}
+                      </p>
+                    ))}
                   </div>
                 </div>
-                <div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
-                  <span>Align shoulders with the guide.</span>
-                  <Button size="sm" variant="secondary" onClick={stopCamera}>
-                    Stop Camera
+
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                  <div className="flex-1">
+                    <Input
+                      aria-label="Notes (optional)"
+                      placeholder="Notes (optional, e.g., Adjusted laptop stand height)"
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                    />
+                  </div>
+                  <Button type="submit" size="sm" className="shrink-0">
+                    <Activity className="w-3.5 h-3.5" />
+                    Save Check-In
                   </Button>
                 </div>
+              </form>
+            ) : (
+              <div className="space-y-2.5">
+                <p className="font-mono text-[10px] uppercase tracking-[0.11em] text-[var(--ink-muted)]">
+                  Non-medical · Tap when done
+                </p>
+                <div className="grid sm:grid-cols-2 gap-2.5">
+                  {deskDrills.map((drill) => {
+                    const done = completedDrills.includes(drill.id);
+                    return (
+                      <button
+                        key={drill.id}
+                        type="button"
+                        onClick={() => toggleDrill(drill.id)}
+                        className={`text-left p-3 chamfer-xs border transition-colors cursor-pointer flex flex-col justify-between gap-1.5 ${
+                          done
+                            ? 'border-[var(--signal-emerald)]/60 bg-[var(--signal-emerald)]/10'
+                            : 'border-[var(--border-subtle)] bg-[var(--surface-panel)] hover:border-[var(--accent-primary)]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-[10px] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                            {drill.duration}
+                          </span>
+                          <span
+                            className={`font-mono text-[10px] uppercase ${
+                              done ? 'text-[var(--signal-emerald)] font-semibold' : 'text-[var(--ink-muted)]'
+                            }`}
+                          >
+                            {done ? 'Done ✓' : 'Tap'}
+                          </span>
+                        </div>
+                        <p className="font-display text-xs font-semibold text-[var(--ink-primary)]">{drill.title}</p>
+                        <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">{drill.cue}</p>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
-          </ChamferPanel>
+          </HudPanel>
+        </div>
 
-          <ChamferPanel chamfer="md" variant="quiet" className="p-2.5 flex-1 flex flex-col gap-1.5">
-            <SectionHeader
-              title="Recent Check-Ins"
-              subtitle={`${data.wellnessEntries.length} saved`}
-            />
-            {data.wellnessEntries.length === 0 ? (
-              <div className="flex-1 flex flex-col justify-center text-xs text-[var(--ink-muted)]">
-                No check-ins yet.
+        <aside className="lg:col-span-6 min-w-0 flex flex-col">
+          <HudPanel
+            code="WL-02"
+            title={rightTab === 'mirror' ? 'Camera Mirror' : 'Check-In History'}
+            compact
+            actions={
+              <SegmentedTabs<'mirror' | 'history'>
+                ariaLabel="Wellness console view"
+                active={rightTab}
+                onChange={setRightTab}
+                items={[
+                  { id: 'mirror', label: 'Camera Mirror' },
+                  { id: 'history', label: `History (${data.wellnessEntries.length})` },
+                ]}
+              />
+            }
+          >
+            {rightTab === 'mirror' ? (
+              <div className="flex flex-1 flex-col justify-center gap-2.5">
+                {!caps.cameraAvailable ? (
+                  <p className="text-xs text-[var(--ink-muted)]">
+                    Camera unavailable in this browser.
+                  </p>
+                ) : !cameraActive ? (
+                  <div className="mecha-empty-bay p-4 flex flex-col items-center justify-center text-center gap-2.5 flex-1">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+                      OPTICAL MIRROR // STANDBY
+                    </p>
+                    <p className="text-xs text-[var(--ink-muted)] max-w-xs">
+                      On-device video only. Never uploaded or saved.
+                    </p>
+                    <Button size="sm" variant="secondary" onClick={handleRequestCamera}>
+                      <Camera className="w-3.5 h-3.5" />
+                      Enable Camera Mirror
+                    </Button>
+                    {cameraError && <div className="w-full"><ErrorState message={cameraError} /></div>}
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    <div className="relative overflow-hidden bg-black aspect-video max-h-56 image-frame-inset">
+                      <video ref={videoRef} muted playsInline className="w-full h-full object-cover scale-x-[-1]" />
+                      <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                        <div className="w-full border-t border-dashed border-white/55" />
+                        <div className="h-full border-l border-dashed border-white/35 absolute" />
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
+                      <span>Align shoulders with the guide.</span>
+                      <Button size="sm" variant="secondary" onClick={stopCamera}>
+                        Stop Camera
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
             ) : (
-              <ul className="hud-row-list">
-                {data.wellnessEntries.slice(0, 6).map((entry) => (
-                  <li
-                    key={entry.id}
-                    className="flex items-start justify-between gap-2 py-1 first:pt-0 last:pb-0"
-                  >
-                    <div className="min-w-0 space-y-0.5">
-                      <p className="font-mono text-[10px] text-[var(--ink-primary)]">
-                        {entry.date} · {entry.method === 'camera-snapshot' ? 'mirror check' : 'manual'}
-                      </p>
-                      <p className="text-[11px] text-[var(--ink-secondary)] leading-snug line-clamp-1">
-                        {entry.observations[0]}
-                      </p>
-                      {entry.notes && (
-                        <p className="text-[10.5px] italic text-[var(--ink-muted)] truncate">Note: {entry.notes}</p>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteEntry(entry)}
-                      aria-label={`Delete wellness entry ${entry.date}`}
-                      className="shrink-0 p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <div className="flex flex-1 flex-col gap-2">
+                {data.wellnessEntries.length === 0 ? (
+                  <div className="mecha-empty-bay flex-1 flex flex-col items-center justify-center text-center py-6">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+                      WL-00 // STANDBY
+                    </p>
+                    <p className="text-xs text-[var(--ink-muted)] mt-1">No check-ins yet.</p>
+                  </div>
+                ) : (
+                  <ul className="hud-row-list">
+                    {data.wellnessEntries.slice(0, 8).map((entry) => (
+                      <li
+                        key={entry.id}
+                        className="flex items-start justify-between gap-2 py-1.5 first:pt-0 last:pb-0"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="font-mono text-[10px] text-[var(--ink-primary)]">
+                            {entry.date} · {entry.method === 'camera-snapshot' ? 'mirror check' : 'manual'}
+                          </p>
+                          <p className="text-[11px] text-[var(--ink-secondary)] leading-snug line-clamp-1">
+                            {entry.observations[0]}
+                          </p>
+                          {entry.notes && (
+                            <p className="text-[10.5px] italic text-[var(--ink-muted)] truncate">Note: {entry.notes}</p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteEntry(entry)}
+                          aria-label={`Delete wellness entry ${entry.date}`}
+                          className="shrink-0 p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             )}
-          </ChamferPanel>
-        </div>
+          </HudPanel>
+        </aside>
       </div>
-
-      {/* Bottom Interactive Desk Reset Micro-Drills */}
-      <ChamferPanel chamfer="md" variant="quiet" className="p-2.5 space-y-1.5">
-        <SectionHeader title="2-Minute Desk Resets" subtitle="Non-medical · Tap when done" />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-          {deskDrills.map((drill) => {
-            const done = completedDrills.includes(drill.id);
-            return (
-              <button
-                key={drill.id}
-                type="button"
-                onClick={() => toggleDrill(drill.id)}
-                className={`text-left chamfer-xs border p-2 transition-colors flex flex-col justify-between gap-0.5 cursor-pointer ${
-                  done
-                    ? 'border-[var(--signal-emerald)]/60 bg-[var(--signal-emerald)]/12'
-                    : 'border-[var(--border-subtle)] bg-[var(--surface-panel)] hover:border-[var(--accent-primary)]/60'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                    {drill.duration}
-                  </span>
-                  <span
-                    className={`font-mono text-[9.5px] uppercase ${
-                      done ? 'text-[var(--signal-emerald)] font-semibold' : 'text-[var(--ink-muted)]'
-                    }`}
-                  >
-                    {done ? 'Done ✓' : 'Tap'}
-                  </span>
-                </div>
-                <p className="font-display text-xs font-semibold text-[var(--ink-primary)] truncate">{drill.title}</p>
-              </button>
-            );
-          })}
-        </div>
-      </ChamferPanel>
 
       <PermissionExplainerDialog
         open={cameraExplainerOpen}

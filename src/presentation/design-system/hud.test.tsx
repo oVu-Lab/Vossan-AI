@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { getStreakEnergyTier, isStreakAtRisk, resolveTelemetrySegments, StreakEnergyMeter, TelemetryMetric } from './hud';
+import { getStreakEnergyTier, isStreakAtRisk, LiveOperatingEq, resolveTelemetrySegments, StreakEnergyMeter, TelemetryMetric, TelemetryRibbon } from './hud';
 
 test('streak energy tiers match the defined streak ranges', () => {
   assert.equal(getStreakEnergyTier(1), 'cyan');
@@ -48,4 +48,28 @@ test('TelemetryMetric fraction parsing keeps 0/N unlit and scales positive fract
   );
   assert.match(zeroHtml, />0\/1</);
   assert.doesNotMatch(zeroHtml, /box-shadow:0 0 6px var\(--highlight-primary\)/);
+});
+
+test('TelemetryRibbon renders compact items with dividers and SYS.OP heartbeat', () => {
+  const html = renderToStaticMarkup(
+    React.createElement(TelemetryRibbon, {
+      testId: 'sample-ribbon',
+      items: [
+        { label: 'This Week', value: '3/4', note: '75%', accentColor: 'var(--accent-primary)', active: true },
+        { label: 'Avg Session', value: '25m', accentColor: 'var(--signal-teal)', active: true },
+      ],
+    }),
+  );
+  assert.match(html, /data-testid="sample-ribbon"/);
+  assert.match(html, />This Week</);
+  assert.match(html, />3\/4</);
+  assert.match(html, />\/\/</);
+  assert.match(html, />SYS\.OP</);
+});
+
+test('LiveOperatingEq renders 4 equalizer bars and OP // LIVE indicator', () => {
+  const html = renderToStaticMarkup(React.createElement(LiveOperatingEq));
+  assert.match(html, /mecha-live-eq/);
+  assert.equal((html.match(/mecha-live-eq-bar/g) ?? []).length, 4);
+  assert.match(html, /OP \/\/ LIVE/);
 });

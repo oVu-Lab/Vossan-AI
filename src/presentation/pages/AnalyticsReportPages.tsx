@@ -41,7 +41,7 @@ import {
   SegmentedTabs,
   SkeletonBlock,
 } from '../design-system/primitives';
-import { ChamferPanel, SegmentedGauge, TelemetryMetric } from '../design-system/hud';
+import { ChamferPanel, SegmentedGauge, TelemetryRibbon } from '../design-system/hud';
 import {
   getChartAnimationProps,
   HUD_CHART_AXIS_PROPS,
@@ -230,45 +230,54 @@ export const AnalyticsPage: React.FC = () => {
         </ChamferPanel>
       )}
 
-      {/* Telemetry KPI Strip */}
-      <section aria-label="Key metrics" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-        <TelemetryMetric
-          label="Habit Rate"
-          value={`${overview.avgHabitConsistency}%`}
-          detail={`${overview.totalHabitsCompleted} check-ins`}
-          accentColor="var(--accent-primary)"
-        />
-        <TelemetryMetric
-          label="Tasks Done"
-          value={overview.tasksCompleted}
-          detail={`${overview.taskCompletionRate}% of ${overview.tasksTotal}`}
-          accentColor="var(--highlight-primary)"
-        />
-        <TelemetryMetric
-          label="Deep Focus"
-          value={`${overview.totalFocusMinutes}m`}
-          detail={`${overview.focusSessionsCompleted} sessions`}
-          accentColor="var(--signal-emerald)"
-        />
-        <TelemetryMetric
-          label="Movement"
-          value={`${overview.workoutTotalMinutes}m`}
-          detail={`${overview.workoutsCount} sessions`}
-          accentColor="var(--signal-teal)"
-        />
-        <TelemetryMetric
-          label="Active Goals"
-          value={`${overview.avgGoalProgress}%`}
-          detail={`${overview.activeGoalsCount} active`}
-          accentColor="var(--signal-cobalt)"
-        />
-        <TelemetryMetric
-          label="Reflections"
-          value={overview.reflectionsCount}
-          detail={`${overview.challengesCompleted} won`}
-          accentColor="var(--accent-primary)"
-        />
-      </section>
+      {/* Compact Telemetry Ribbon (replaces 6-box KPI wall) */}
+      <TelemetryRibbon
+        testId="analytics-telemetry-ribbon"
+        items={[
+          {
+            label: 'Habit Rate',
+            value: `${overview.avgHabitConsistency}%`,
+            note: `${overview.totalHabitsCompleted} check-ins`,
+            accentColor: 'var(--accent-primary)',
+            active: overview.avgHabitConsistency > 0,
+          },
+          {
+            label: 'Tasks Done',
+            value: overview.tasksCompleted,
+            note: `${overview.taskCompletionRate}%`,
+            accentColor: 'var(--highlight-primary)',
+            active: overview.tasksCompleted > 0,
+          },
+          {
+            label: 'Deep Focus',
+            value: `${overview.totalFocusMinutes}m`,
+            note: `${overview.focusSessionsCompleted} sess`,
+            accentColor: 'var(--signal-emerald)',
+            active: overview.totalFocusMinutes > 0,
+          },
+          {
+            label: 'Movement',
+            value: `${overview.workoutTotalMinutes}m`,
+            note: `${overview.workoutsCount} sess`,
+            accentColor: 'var(--signal-teal)',
+            active: overview.workoutTotalMinutes > 0,
+          },
+          {
+            label: 'Goals',
+            value: `${overview.avgGoalProgress}%`,
+            note: `${overview.activeGoalsCount} active`,
+            accentColor: 'var(--signal-cobalt)',
+            active: overview.activeGoalsCount > 0,
+          },
+          {
+            label: 'Reflections',
+            value: overview.reflectionsCount,
+            note: `${overview.challengesCompleted} won`,
+            accentColor: 'var(--accent-primary)',
+            active: overview.reflectionsCount > 0,
+          },
+        ]}
+      />
 
       {!hasAnyActivity && (
         <ChamferPanel chamfer="sm" variant="quiet" className="px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -650,27 +659,17 @@ export const WeeklyReportPage: React.FC = () => {
           <span className="font-mono text-[10px] text-[var(--ink-muted)]">{weekStart} → {weekEnd}</span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-          {[
-            { label: 'Habits Done', value: currentFacts.habitsCompleted, icon: CheckCircle2, color: 'var(--accent-primary)' },
-            { label: 'Tasks Done', value: currentFacts.tasksCompleted, icon: Target, color: 'var(--highlight-primary)' },
-            { label: 'Focus Time', value: `${currentFacts.focusMinutes}m`, icon: Timer, color: 'var(--signal-emerald)' },
-            { label: 'Movement', value: currentFacts.workoutsLogged, icon: Flame, color: 'var(--signal-teal)' },
-            { label: 'Reflections', value: currentFacts.reflectionsWritten, icon: FileText, color: 'var(--signal-cobalt)' },
-            { label: 'Goals Met', value: currentFacts.goalsCompleted, icon: Sparkles, color: 'var(--highlight-primary)' },
-          ].map((stat) => {
-            const Icon = stat.icon;
-            return (
-              <TelemetryMetric
-                key={stat.label}
-                label={stat.label}
-                value={stat.value}
-                accentColor={stat.color}
-                icon={<Icon className="w-3 h-3" />}
-              />
-            );
-          })}
-        </div>
+        <TelemetryRibbon
+          testId="weekly-report-telemetry-ribbon"
+          items={[
+            { label: 'Habits Done', value: currentFacts.habitsCompleted, accentColor: 'var(--accent-primary)', active: currentFacts.habitsCompleted > 0 },
+            { label: 'Tasks Done', value: currentFacts.tasksCompleted, accentColor: 'var(--highlight-primary)', active: currentFacts.tasksCompleted > 0 },
+            { label: 'Focus Time', value: `${currentFacts.focusMinutes}m`, accentColor: 'var(--signal-emerald)', active: currentFacts.focusMinutes > 0 },
+            { label: 'Movement', value: currentFacts.workoutsLogged, accentColor: 'var(--signal-teal)', active: currentFacts.workoutsLogged > 0 },
+            { label: 'Reflections', value: currentFacts.reflectionsWritten, accentColor: 'var(--signal-cobalt)', active: currentFacts.reflectionsWritten > 0 },
+            { label: 'Goals Met', value: currentFacts.goalsCompleted, accentColor: 'var(--highlight-primary)', active: currentFacts.goalsCompleted > 0 },
+          ]}
+        />
 
         <div className="pt-1.5 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center gap-2.5">
           <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-secondary)] shrink-0">

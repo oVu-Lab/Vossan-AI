@@ -43,6 +43,7 @@ import {
   Select,
   TextArea,
 } from '../design-system/primitives';
+import { HudPanel } from '../design-system/HudPanel';
 import { ChamferPanel, DualXpGauge, SegmentedGauge } from '../design-system/hud';
 
 const BLOCKS: Array<{ id: DayBlock; code: string; label: string; accent: string }> = [
@@ -95,6 +96,7 @@ export const DailyPlannerPage: React.FC = () => {
   const [reflWin, setReflWin] = useState('');
   const [reflEnergy, setReflEnergy] = useState<1 | 2 | 3 | 4 | 5>(4);
   const [savingReflection, setSavingReflection] = useState(false);
+  const [bottomTab, setBottomTab] = useState<'reflection' | 'habits' | 'overdue'>('reflection');
 
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [aiBrainDump, setAiBrainDump] = useState('');
@@ -665,7 +667,7 @@ export const DailyPlannerPage: React.FC = () => {
         })}
       </div>
 
-      {/* Bottom 12-Col Deck: Daily Reflection (7 cols) + Overdue Triage & Due Habits (5 cols) */}
+      {/* Unified Tabbed Bottom Console: Reflection | Habits Due | Overdue */}
       {(() => {
         const overdueTasks = data.tasks.filter((t) => !t.completed && t.date < todayKey);
         const dayReflections = data.reflections.filter((r) => r.date === selectedDate);
@@ -673,93 +675,157 @@ export const DailyPlannerPage: React.FC = () => {
           (h) => !h.archived && isHabitScheduledOnDate(h, selectedDate),
         );
         return (
-          <div className="shrink-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch">
-            <ChamferPanel chamfer="md" accentTop trackPointer className="lg:col-span-7 p-2.5 flex flex-col justify-between gap-1.5 min-w-0 overflow-hidden">
-              <div className="hud-panel-header !mb-1 !pb-1">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="hud-panel-code" data-signal="titanium">LOG-04</span>
-                  <h2 className="font-display text-[13px] font-bold uppercase tracking-[0.06em] text-[var(--ink-primary)] truncate">
-                    Daily Reflection
-                  </h2>
-                </div>
-                {dayReflections.length > 0 && (
-                  <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--signal-emerald)] tabular-nums shrink-0">
-                    {dayReflections.length} SAVED
-                  </span>
-                )}
-              </div>
-              <form onSubmit={handleSaveReflection} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                <div className="sm:col-span-4">
-                  <Input
-                    aria-label="What stood out today?"
-                    placeholder="What stood out today?"
-                    value={reflContent}
-                    onChange={(e) => setReflContent(e.target.value)}
-                  />
-                </div>
-                <div className="sm:col-span-4">
-                  <Input
-                    aria-label="One win or gratitude"
-                    placeholder="One win or gratitude"
-                    value={reflWin}
-                    onChange={(e) => setReflWin(e.target.value)}
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <Select
-                    aria-label="Energy level"
-                    value={String(reflEnergy)}
-                    onChange={(e) => setReflEnergy(Number(e.target.value) as 1 | 2 | 3 | 4 | 5)}
-                    options={[
-                      { value: '1', label: '1/5' },
-                      { value: '2', label: '2/5' },
-                      { value: '3', label: '3/5' },
-                      { value: '4', label: '4/5' },
-                      { value: '5', label: '5/5' },
-                    ]}
-                  />
-                </div>
-                <div className="sm:col-span-2 flex justify-end">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    type="submit"
-                    className="w-full"
-                    disabled={!reflContent.trim() || savingReflection}
-                    aria-label={savingReflection ? 'Saving reflection' : 'Save reflection'}
-                  >
-                    {savingReflection ? 'Saving...' : 'Save'}
-                  </Button>
-                </div>
-              </form>
-
-              {dayReflections.length > 0 && (
-                <div className="hud-row-list pt-2 border-t border-[var(--border-subtle)]">
-                  {dayReflections.slice(0, 4).map((reflection) => (
-                    <div key={reflection.id} className="py-1.5 first:pt-0 last:pb-0 space-y-0.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs text-[var(--ink-primary)] leading-snug">{reflection.content}</p>
-                        <span className="shrink-0 font-mono text-[10.5px] tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                          Energy {reflection.energyLevel}/5
-                        </span>
-                      </div>
-                      {reflection.gratitudeOrWin && (
-                        <p className="text-[11px] text-[var(--ink-muted)]">Win: {reflection.gratitudeOrWin}</p>
-                      )}
+          <div className="shrink-0">
+            <HudPanel
+              code="PL-04"
+              title={
+                bottomTab === 'reflection'
+                  ? 'Daily Reflection'
+                  : bottomTab === 'habits'
+                    ? 'Habits Scheduled'
+                    : 'Overdue Triage'
+              }
+              hero
+              compact
+              status={overdueTasks.length > 0 && bottomTab === 'overdue' ? 'critical' : 'nominal'}
+              actions={
+                <SegmentedTabs<'reflection' | 'habits' | 'overdue'>
+                  ariaLabel="Planner bottom console"
+                  active={bottomTab}
+                  onChange={setBottomTab}
+                  items={[
+                    { id: 'reflection', label: `Reflection${dayReflections.length > 0 ? ` (${dayReflections.length})` : ''}` },
+                    { id: 'habits', label: `Habits Due (${scheduledHabits.length})` },
+                    { id: 'overdue', label: `Overdue (${overdueTasks.length})` },
+                  ]}
+                />
+              }
+            >
+              {bottomTab === 'reflection' && (
+                <div className="space-y-2.5">
+                  <form onSubmit={handleSaveReflection} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                    <div className="sm:col-span-4">
+                      <Input
+                        aria-label="What stood out today?"
+                        placeholder="What stood out today?"
+                        value={reflContent}
+                        onChange={(e) => setReflContent(e.target.value)}
+                      />
                     </div>
-                  ))}
+                    <div className="sm:col-span-4">
+                      <Input
+                        aria-label="One win or gratitude"
+                        placeholder="One win or gratitude"
+                        value={reflWin}
+                        onChange={(e) => setReflWin(e.target.value)}
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <Select
+                        aria-label="Energy level"
+                        value={String(reflEnergy)}
+                        onChange={(e) => setReflEnergy(Number(e.target.value) as 1 | 2 | 3 | 4 | 5)}
+                        options={[
+                          { value: '1', label: '1/5' },
+                          { value: '2', label: '2/5' },
+                          { value: '3', label: '3/5' },
+                          { value: '4', label: '4/5' },
+                          { value: '5', label: '5/5' },
+                        ]}
+                      />
+                    </div>
+                    <div className="sm:col-span-2 flex justify-end">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        type="submit"
+                        className="w-full"
+                        disabled={!reflContent.trim() || savingReflection}
+                        aria-label={savingReflection ? 'Saving reflection' : 'Save reflection'}
+                      >
+                        {savingReflection ? 'Saving...' : 'Save'}
+                      </Button>
+                    </div>
+                  </form>
+
+                  {dayReflections.length > 0 && (
+                    <div className="hud-row-list pt-2 border-t border-[var(--border-subtle)]">
+                      {dayReflections.slice(0, 4).map((reflection) => (
+                        <div key={reflection.id} className="py-1.5 first:pt-0 last:pb-0 space-y-0.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-xs text-[var(--ink-primary)] leading-snug">{reflection.content}</p>
+                            <span className="shrink-0 font-mono text-[10.5px] tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                              Energy {reflection.energyLevel}/5
+                            </span>
+                          </div>
+                          {reflection.gratitudeOrWin && (
+                            <p className="text-[11px] text-[var(--ink-muted)]">Win: {reflection.gratitudeOrWin}</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
-            </ChamferPanel>
 
-            <div className="lg:col-span-5 flex flex-col gap-2.5 min-w-0">
-              {overdueTasks.length > 0 && (
-                <ChamferPanel chamfer="md" accentTop accentColor="var(--signal-coral)" className="p-3 space-y-1.5">
-                  <SectionHeader
-                    title={`Overdue (${overdueTasks.length})`}
-                  />
+              {bottomTab === 'habits' && (
+                scheduledHabits.length === 0 ? (
+                  <div className="mecha-empty-bay flex flex-col items-center justify-center gap-1 text-center py-3 px-3">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                      HAB-05 // STANDBY
+                    </p>
+                    <p className="text-[11.5px] text-[var(--ink-muted)]">No habits scheduled for this day.</p>
+                  </div>
+                ) : (
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {scheduledHabits.slice(0, 9).map((habit) => {
+                      const done = data.habitLogs.some(
+                        (l) => l.habitId === habit.id && l.date === selectedDate && l.completed,
+                      );
+                      return (
+                        <div
+                          key={habit.id}
+                          className="flex items-center justify-between gap-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] px-2.5 py-1.5"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="w-2 h-2 chamfer-xs shrink-0"
+                              style={{ backgroundColor: habit.color }}
+                              aria-hidden="true"
+                            />
+                            <span
+                              className={`truncate text-xs ${
+                                done ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'
+                              }`}
+                            >
+                              {habit.name}
+                            </span>
+                          </div>
+                          <span
+                            className={`shrink-0 font-mono text-[9.5px] uppercase tracking-[0.06em] ${
+                              done ? 'text-[var(--signal-emerald)]' : 'text-[var(--ink-muted)]'
+                            }`}
+                          >
+                            {done ? 'Done' : `${habit.targetValue} ${habit.unit}`}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )
+              )}
+
+              {bottomTab === 'overdue' && (
+                overdueTasks.length === 0 ? (
+                  <div className="mecha-empty-bay flex flex-col items-center justify-center gap-1 text-center py-3 px-3">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--signal-emerald)]">
+                      TRIAGE // CLEAR
+                    </p>
+                    <p className="text-[11.5px] text-[var(--ink-muted)]">No overdue tasks pending.</p>
+                  </div>
+                ) : (
                   <div className="hud-row-list">
-                    {overdueTasks.slice(0, 6).map((task) => (
+                    {overdueTasks.slice(0, 8).map((task) => (
                       <div
                         key={task.id}
                         className="flex items-center justify-between gap-2 py-1.5 first:pt-0 last:pb-0"
@@ -790,67 +856,9 @@ export const DailyPlannerPage: React.FC = () => {
                       </div>
                     ))}
                   </div>
-                </ChamferPanel>
+                )
               )}
-
-              <ChamferPanel chamfer="md" accentTop trackPointer className="p-3.5 flex-1 flex flex-col gap-2 overflow-hidden">
-                <div className="hud-panel-header !mb-1 !pb-1.5">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="hud-panel-code" data-signal="titanium">HAB-05</span>
-                    <h2 className="font-display text-[13px] font-bold uppercase tracking-[0.06em] text-[var(--ink-primary)] truncate">
-                      Habits Scheduled
-                    </h2>
-                  </div>
-                  <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)] tabular-nums shrink-0">
-                    {scheduledHabits.length} DUE
-                  </span>
-                </div>
-                {scheduledHabits.length === 0 ? (
-                  <div className="mecha-empty-bay flex-1 flex flex-col items-center justify-center gap-1 text-center py-2.5 px-3">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-                      HAB-05 // STANDBY
-                    </p>
-                    <p className="text-[11.5px] text-[var(--ink-muted)]">No habits scheduled for this day.</p>
-                  </div>
-                ) : (
-                  <div className="space-y-1">
-                    {scheduledHabits.slice(0, 6).map((habit) => {
-                      const done = data.habitLogs.some(
-                        (l) => l.habitId === habit.id && l.date === selectedDate && l.completed,
-                      );
-                      return (
-                        <div
-                          key={habit.id}
-                          className="flex items-center justify-between gap-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-1"
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span
-                              className="w-2 h-2 chamfer-xs shrink-0"
-                              style={{ backgroundColor: habit.color }}
-                              aria-hidden="true"
-                            />
-                            <span
-                              className={`truncate text-xs ${
-                                done ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'
-                              }`}
-                            >
-                              {habit.name}
-                            </span>
-                          </div>
-                          <span
-                            className={`shrink-0 font-mono text-[9.5px] uppercase tracking-[0.06em] ${
-                              done ? 'text-[var(--signal-emerald)]' : 'text-[var(--ink-muted)]'
-                            }`}
-                          >
-                            {done ? 'Done' : `${habit.targetValue} ${habit.unit}`}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </ChamferPanel>
-            </div>
+            </HudPanel>
           </div>
         );
       })()}

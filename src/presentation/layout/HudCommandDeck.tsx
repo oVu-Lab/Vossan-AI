@@ -639,11 +639,14 @@ export const HudCommandDock: React.FC<{
 /* -------------------------------------------------------------------------- */
 export const HudViewport: React.FC<{
   sectionLabel: string;
+  routeKey?: string;
   reducedMotion: boolean;
+  enableScanline?: boolean;
   children: React.ReactNode;
-}> = ({ sectionLabel, reducedMotion, children }) => {
+}> = ({ sectionLabel, routeKey, reducedMotion, enableScanline = false, children }) => {
   const [revealKey, setRevealKey] = useState(0);
-  useEffect(() => setRevealKey((value) => value + 1), [sectionLabel]);
+  const triggerKey = routeKey ?? sectionLabel;
+  useEffect(() => setRevealKey((value) => value + 1), [triggerKey]);
 
   return (
     <div className="hud-plate relative flex min-h-0 flex-1 flex-col">
@@ -674,6 +677,16 @@ export const HudViewport: React.FC<{
           <span>MEM: LOCAL</span>
           <span className="h-2 w-[1px] bg-[var(--border-strong)]" />
         </span>
+
+        {/* Route-engage 2px glowing cryo-cyan horizontal optical scanline (380ms) */}
+        {enableScanline && !reducedMotion && revealKey > 0 && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-30 overflow-hidden hud-octagon"
+          >
+            <span key={`scan-${revealKey}`} className="mecha-route-scanline" />
+          </span>
+        )}
 
         {/* Scrollable content layer inside the display plate */}
         <div className="absolute inset-0 z-[1] px-1.5 py-1 sm:px-2 sm:py-1 lg:pt-3">

@@ -23,10 +23,12 @@ import {
   Input,
   PageHeader,
   SectionHeader,
+  SegmentedTabs,
   Select,
   TextArea,
 } from '../design-system/primitives';
-import { ChamferPanel, TelemetryMetric } from '../design-system/hud';
+import { ChamferPanel, TelemetryRibbon } from '../design-system/hud';
+import { HudPanel } from '../design-system/HudPanel';
 
 /* -------------------------------------------------------------------------- */
 /* Screen 15: Nutrition & Food Journal                                        */
@@ -37,6 +39,7 @@ export const NutritionJournalPage: React.FC = () => {
   const [modalOpen, setModalOpen] = useState(false);
 
   const [categoryFilter, setCategoryFilter] = useState<'all' | MealCategory>('all');
+  const [deckTab, setDeckTab] = useState<'meals' | 'quick-log'>('meals');
   const [name, setName] = useState('');
   const [category, setCategory] = useState<MealCategory>('lunch');
   const [time, setTime] = useState('12:30');
@@ -243,83 +246,115 @@ export const NutritionJournalPage: React.FC = () => {
         }
       />
 
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-        <TelemetryMetric
-          label="Today's Rhythm"
-          value={`${todaySlotCount}/4`}
-          accentColor="var(--accent-primary)"
-          progress={rhythmPct}
-          icon={<Utensils className="w-3.5 h-3.5" />}
-        />
-        <TelemetryMetric
-          label="Meals Logged"
-          value={meals.length}
-          accentColor="var(--highlight-primary)"
-        />
-        <TelemetryMetric
-          label="Ingredients"
-          value={summary.varietyCount}
-          accentColor="var(--signal-emerald)"
-        />
-        <TelemetryMetric
-          label="Days Recorded"
-          value={summary.uniqueDays}
-          accentColor="var(--signal-teal)"
-        />
-      </section>
+      <TelemetryRibbon
+        testId="nutrition-telemetry-ribbon"
+        items={[
+          {
+            label: "Today's Rhythm",
+            value: `${todaySlotCount}/4`,
+            note: `${rhythmPct}%`,
+            accentColor: 'var(--accent-primary)',
+            active: todaySlotCount > 0,
+          },
+          {
+            label: 'Meals Logged',
+            value: meals.length,
+            accentColor: 'var(--highlight-primary)',
+            active: meals.length > 0,
+          },
+          {
+            label: 'Ingredients',
+            value: summary.varietyCount,
+            accentColor: 'var(--signal-emerald)',
+            active: summary.varietyCount > 0,
+          },
+          {
+            label: 'Days Recorded',
+            value: summary.uniqueDays,
+            accentColor: 'var(--signal-teal)',
+            active: summary.uniqueDays > 0,
+          },
+        ]}
+      />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-        <ChamferPanel chamfer="md" variant="hero" accentTop className="lg:col-span-8 p-3.5 flex flex-col gap-2.5 min-w-0">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <SectionHeader title="Meal History" subtitle={`${filteredMeals.length} shown · ${meals.length} total`} />
-            <div className="flex flex-wrap gap-1">
-              {(['all', 'breakfast', 'lunch', 'dinner', 'snack'] as const).map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setCategoryFilter(cat)}
-                  className={`px-2.5 py-1 text-xs font-medium capitalize chamfer-xs border cursor-pointer transition-colors ${
-                    categoryFilter === cat
-                      ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
-                      : 'bg-[var(--surface-panel-quiet)] border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {filteredMeals.length === 0 ? (
-            <div className="mecha-recess-bay p-2.5 space-y-2">
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-                {meals.length === 0 ? 'ML-00 // QUICK-LOG STARTERS' : `NO ${categoryFilter.toUpperCase()} ENTRIES // QUICK-LOG STARTERS`}
-              </p>
-              <div className="grid sm:grid-cols-2 gap-2">
-                {quickMealTemplates.map((tpl, idx) => (
-                  <button
-                    key={tpl.name}
-                    type="button"
-                    onClick={() => void handleQuickLogMeal(tpl)}
-                    className="group relative text-left chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] p-2.5 pl-3.5 hover:border-[var(--accent-primary)] transition-colors flex flex-col justify-between gap-1.5 cursor-pointer"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute left-0 top-1.5 bottom-1.5 w-[2.5px] bg-[var(--accent-strong)] opacity-70 group-hover:bg-[var(--accent-primary)] group-hover:opacity-100"
-                    />
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.09em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                        ML-0{idx + 1} · {tpl.category} · {tpl.time}
-                      </span>
-                      <span className="font-mono text-[10px] font-semibold uppercase text-[var(--signal-emerald)]">+ LOG</span>
-                    </div>
-                    <p className="font-display text-[13px] font-semibold text-[var(--ink-primary)] truncate">{tpl.name}</p>
-                  </button>
-                ))}
+      {/* Clean 2-Bay Deck: Meals / Quick-Log Hero (8 cols) + Slots & AI Scanner (4 cols) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+        <div className="lg:col-span-8 min-w-0 flex flex-col">
+          <HudPanel
+            code="NU-01"
+            title={deckTab === 'meals' ? 'Meal Journal' : 'Quick-Log Starters'}
+            hero
+            watermark="NU"
+            actions={
+              <SegmentedTabs<'meals' | 'quick-log'>
+                ariaLabel="Nutrition deck view"
+                active={deckTab}
+                onChange={setDeckTab}
+                items={[
+                  { id: 'meals', label: `Meals (${meals.length})` },
+                  { id: 'quick-log', label: 'Quick-Log' },
+                ]}
+              />
+            }
+          >
+            {deckTab === 'meals' && (
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+                  {filteredMeals.length} shown · {meals.length} total
+                </span>
+                <div className="flex flex-wrap gap-1">
+                  {(['all', 'breakfast', 'lunch', 'dinner', 'snack'] as const).map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setCategoryFilter(cat)}
+                      className={`px-2 py-0.5 text-[11px] font-medium capitalize chamfer-xs border cursor-pointer transition-colors ${
+                        categoryFilter === cat
+                          ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
+                          : 'bg-[var(--surface-panel-quiet)] border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-          ) : (
-            <div className="flex-1 flex flex-col justify-between gap-2.5">
+            )}
+
+            {deckTab === 'quick-log' || filteredMeals.length === 0 ? (
+              <div className="space-y-2.5">
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                  {deckTab === 'quick-log'
+                    ? 'ML-00 // ONE-CLICK BALANCED MEAL TEMPLATES'
+                    : meals.length === 0
+                      ? 'ML-00 // QUICK-LOG STARTERS'
+                      : `NO ${categoryFilter.toUpperCase()} ENTRIES // QUICK-LOG STARTERS`}
+                </p>
+                <div className="grid sm:grid-cols-2 gap-2.5">
+                  {quickMealTemplates.map((tpl, idx) => (
+                    <button
+                      key={tpl.name}
+                      type="button"
+                      onClick={() => void handleQuickLogMeal(tpl)}
+                      className="group relative text-left chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] p-3 pl-4 hover:border-[var(--accent-primary)] transition-colors flex flex-col justify-between gap-1.5 cursor-pointer"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute left-0 top-1.5 bottom-1.5 w-[2.5px] bg-[var(--accent-strong)] opacity-70 group-hover:bg-[var(--accent-primary)] group-hover:opacity-100"
+                      />
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.09em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                          ML-0{idx + 1} · {tpl.category} · {tpl.time}
+                        </span>
+                        <span className="font-mono text-[10px] font-semibold uppercase text-[var(--signal-emerald)]">+ LOG</span>
+                      </div>
+                      <p className="font-display text-[13px] font-semibold text-[var(--ink-primary)] truncate">{tpl.name}</p>
+                      <p className="text-[11px] text-[var(--ink-muted)] line-clamp-1">{tpl.summary}</p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
               <ul
                 className={`grid ${
                   filteredMeals.length === 1 ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'
@@ -330,7 +365,7 @@ export const NutritionJournalPage: React.FC = () => {
                   return (
                     <li
                       key={m.id}
-                      className="p-3 chamfer-xs bg-[var(--surface-panel-quiet)] border border-[var(--border-subtle)] flex items-start justify-between gap-2.5"
+                      className="p-3 chamfer-xs bg-[var(--surface-panel)] border border-[var(--border-subtle)] flex items-start justify-between gap-2.5"
                     >
                       <div className="space-y-1 min-w-0 flex-1">
                         <div className="flex flex-wrap items-baseline gap-2">
@@ -371,98 +406,71 @@ export const NutritionJournalPage: React.FC = () => {
                   );
                 })}
               </ul>
-
-              {filteredMeals.length <= 2 && (() => {
-                const loggedNames = new Set(todayMeals.map((m) => m.name.toLowerCase()));
-                const quickChoices = quickMealTemplates
-                  .filter((tpl) => !loggedNames.has(tpl.name.toLowerCase()))
-                  .slice(0, 2);
-                const templatesToShow = quickChoices.length > 0 ? quickChoices : quickMealTemplates.slice(0, 2);
-                return (
-                  <div className="mt-auto pt-2.5 border-t border-[var(--border-subtle)] space-y-1.5">
-                    <p className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                      One-Click Quick Log
-                    </p>
-                    <div className="grid sm:grid-cols-2 gap-2">
-                      {templatesToShow.map((tpl) => (
-                        <button
-                          key={tpl.name}
-                          type="button"
-                          onClick={() => void handleQuickLogMeal(tpl)}
-                          className="text-left px-2.5 py-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] hover:border-[var(--accent-primary)]/60 transition-colors flex items-center justify-between gap-2 cursor-pointer"
-                        >
-                          <div className="min-w-0">
-                            <p className="font-display text-xs font-semibold text-[var(--ink-primary)] truncate">
-                              {tpl.name}
-                            </p>
-                            <p className="font-mono text-[9.5px] text-[var(--ink-muted)] truncate">
-                              {tpl.category} · {tpl.time}
-                            </p>
-                          </div>
-                          <span className="font-mono text-[10px] uppercase text-[var(--signal-emerald)] shrink-0">+ Log</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })()}
-            </div>
-          )}
-        </ChamferPanel>
-
-        <div className="lg:col-span-4 flex flex-col gap-2.5 min-w-0">
-          <ChamferPanel chamfer="md" variant="quiet" className="p-3.5 space-y-2">
-            <SectionHeader title="Today's Slots" subtitle={`${todayMeals.length}/4 logged`} />
-            <div className="hud-row-list">
-              {mealSlots.map((slot) => {
-                const matched = todayMeals.find((m) => m.category === slot.id);
-                return (
-                  <div
-                    key={slot.id}
-                    className="py-1.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                        {slot.label} · {matched ? matched.time : slot.defaultTime}
-                      </p>
-                      <p
-                        className={`text-xs font-medium truncate ${
-                          matched ? 'text-[var(--ink-primary)]' : 'text-[var(--ink-muted)]'
-                        }`}
-                      >
-                        {matched ? matched.name : 'Not logged'}
-                      </p>
-                    </div>
-                    {matched ? (
-                      <span className="font-mono text-[10.5px] uppercase text-[var(--signal-emerald)] shrink-0">Logged</span>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => openModalForSlot(slot.id, slot.defaultTime)}
-                      >
-                        + Add
-                      </Button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </ChamferPanel>
-
-          <ChamferPanel chamfer="md" variant="quiet" className="p-3.5 flex-1 flex flex-col justify-between gap-2">
-            <div className="space-y-1">
-              <SectionHeader title="AI Food Scanner" />
-              <p className="text-xs text-[var(--ink-secondary)]">
-                Estimate ingredients from a photo. Photos are never saved.
-              </p>
-            </div>
-            <Button size="sm" variant="secondary" className="w-full" onClick={() => navigate('/nutrition/scanner')}>
-              <Camera className="w-3.5 h-3.5" />
-              Scan Photo
-            </Button>
-          </ChamferPanel>
+            )}
+          </HudPanel>
         </div>
+
+        <aside className="lg:col-span-4 min-w-0 flex flex-col">
+          <HudPanel
+            code="NU-02"
+            title="Macro Balance & Scanner"
+            subtitle={`${todayMeals.length}/4 slots logged`}
+            compact
+          >
+            <div className="flex flex-1 flex-col justify-between gap-3">
+              <div className="hud-row-list">
+                {mealSlots.map((slot) => {
+                  const matched = todayMeals.find((m) => m.category === slot.id);
+                  return (
+                    <div
+                      key={slot.id}
+                      className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+                          {slot.label} · {matched ? matched.time : slot.defaultTime}
+                        </p>
+                        <p
+                          className={`text-xs font-medium truncate ${
+                            matched ? 'text-[var(--ink-primary)]' : 'text-[var(--ink-muted)]'
+                          }`}
+                        >
+                          {matched ? matched.name : 'Not logged'}
+                        </p>
+                      </div>
+                      {matched ? (
+                        <span className="font-mono text-[10.5px] uppercase text-[var(--signal-emerald)] shrink-0">Logged</span>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => openModalForSlot(slot.id, slot.defaultTime)}
+                        >
+                          + Add
+                        </Button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="pt-2.5 border-t border-[var(--border-subtle)] space-y-2">
+                <div className="space-y-0.5">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
+                    AI Food Scanner
+                  </p>
+                  <p className="text-xs text-[var(--ink-muted)]">
+                    Estimate ingredients from a photo. Photos are never saved.
+                  </p>
+                </div>
+                <Button size="sm" variant="secondary" className="w-full" onClick={() => navigate('/nutrition/scanner')}>
+                  <Camera className="w-3.5 h-3.5" />
+                  Scan Photo
+                </Button>
+              </div>
+            </div>
+          </HudPanel>
+        </aside>
       </div>
 
       <ConfirmDialog
