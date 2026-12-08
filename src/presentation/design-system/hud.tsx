@@ -737,8 +737,8 @@ export const HexReactorDial: React.FC<{
         <svg viewBox="-10 -10 260 260" className="h-full w-full" role="img" aria-label={label}>
           <defs>
             <linearGradient id="vossan-radar-sweep" x1="120" y1="120" x2="196" y2="52" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#2CE8FF" stopOpacity="0.48" />
-              <stop offset="48%" stopColor="#2575FF" stopOpacity="0.22" />
+              <stop offset="0%" stopColor="#2CE8FF" stopOpacity="0.64" />
+              <stop offset="48%" stopColor="#2575FF" stopOpacity="0.34" />
               <stop offset="100%" stopColor="#08163A" stopOpacity="0" />
             </linearGradient>
             <radialGradient id="vossan-hex-core" cx="50%" cy="42%" r="62%">
@@ -747,14 +747,14 @@ export const HexReactorDial: React.FC<{
               <stop offset="100%" stopColor="var(--surface-canvas)" stopOpacity="1" />
             </radialGradient>
             <radialGradient id="vossan-core-glow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor={calibrationRequired ? 'var(--accent-primary)' : 'var(--accent-strong)'} stopOpacity="0.24" />
-              <stop offset="55%" stopColor={calibrationRequired ? 'var(--signal-tactical)' : 'var(--signal-emerald)'} stopOpacity="0.06" />
-              <stop offset="100%" stopColor="var(--accent-primary)" stopOpacity="0" />
+              <stop offset="0%" stopColor="#2CE8FF" stopOpacity="0.30" />
+              <stop offset="52%" stopColor={calibrationRequired ? 'var(--signal-tactical)' : '#2575FF'} stopOpacity="0.12" />
+              <stop offset="100%" stopColor="#1858E8" stopOpacity="0" />
             </radialGradient>
           </defs>
 
-          {/* Subtle reactor core ambient radial bloom */}
-          <circle cx="120" cy="120" r="92" fill="url(#vossan-core-glow)" />
+          {/* Luminous reactor core ambient radial bloom (alive even at 0% idle) */}
+          <circle cx="120" cy="120" r="98" fill="url(#vossan-core-glow)" />
 
           {/* Outer precision machined titanium azimuth bezel */}
           <circle
@@ -762,8 +762,8 @@ export const HexReactorDial: React.FC<{
             cy="120"
             r="116"
             fill="none"
-            stroke="var(--border-strong)"
-            strokeWidth="1.25"
+            stroke="var(--mecha-tick-cardinal)"
+            strokeWidth="1.4"
             strokeOpacity="0.72"
           />
           <circle
@@ -771,17 +771,17 @@ export const HexReactorDial: React.FC<{
             cy="120"
             r="105"
             fill="none"
-            stroke="var(--border-subtle)"
-            strokeWidth="0.9"
-            strokeOpacity="0.75"
+            stroke="var(--mecha-tick-major)"
+            strokeWidth="1"
+            strokeOpacity="0.82"
           />
 
-          {/* 60-tick machined titanium azimuth ring (6° spacing, major 30°, bold cardinal N/E/S/W) */}
+          {/* 60-tick machined titanium azimuth ring (high-contrast cardinal/major ticks + cryo-cyan N/E/S/W pips) */}
           {Array.from({ length: 60 }, (_, index) => {
             const angle = (index / 60) * Math.PI * 2 - Math.PI / 2;
             const isCardinal = index % 15 === 0;
             const isMajor = index % 5 === 0;
-            const innerR = isCardinal ? 103.5 : isMajor ? 106.5 : 109.5;
+            const innerR = isCardinal ? 103 : isMajor ? 106 : 109;
             const outerR = isCardinal ? 117.5 : isMajor ? 116 : 114.5;
             const isGoalActive = !calibrationRequired && index < activeGoalTicks;
             return (
@@ -795,31 +795,37 @@ export const HexReactorDial: React.FC<{
                   isGoalActive
                     ? 'var(--signal-emerald)'
                     : isCardinal
-                      ? 'var(--ink-primary)'
+                      ? 'var(--mecha-tick-cardinal)'
                       : isMajor
-                        ? 'var(--ink-secondary)'
-                        : 'var(--border-strong)'
+                        ? 'var(--mecha-tick-major)'
+                        : 'var(--mecha-tick-minor)'
                 }
-                strokeWidth={isCardinal ? '2.2' : isMajor ? '1.35' : '0.95'}
-                strokeOpacity={isGoalActive ? 0.96 : isCardinal ? 0.94 : isMajor ? 0.78 : 0.45}
+                strokeWidth={isCardinal ? '2.4' : isMajor ? '1.5' : '1'}
+                strokeOpacity={isGoalActive ? 0.98 : isCardinal ? 0.96 : isMajor ? 0.90 : 0.72}
               />
             );
           })}
 
-          {/* Crisp N / E / S / W cardinal micro-markers cleanly outside the azimuth bezel */}
+          {/* Glowing #2CE8FF N / E / S / W cardinal pips + crisp compass markers */}
+          <g aria-hidden="true">
+            <circle cx="120" cy="4" r="2.3" fill="#2CE8FF" opacity="0.95" />
+            <circle cx="236" cy="120" r="2.3" fill="#2CE8FF" opacity="0.95" />
+            <circle cx="120" cy="236" r="2.3" fill="#2CE8FF" opacity="0.95" />
+            <circle cx="4" cy="120" r="2.3" fill="#2CE8FF" opacity="0.95" />
+          </g>
           <g
-            fill="var(--ink-secondary)"
+            fill="var(--mecha-tick-cardinal)"
             fontFamily="var(--font-mono)"
             fontSize="7.5"
             fontWeight="700"
             textAnchor="middle"
             dominantBaseline="central"
-            opacity="0.92"
+            opacity="0.96"
           >
-            <text x="120" y="-2">N</text>
-            <text x="242" y="120">E</text>
-            <text x="120" y="242">S</text>
-            <text x="-2" y="120">W</text>
+            <text x="120" y="-4">N</text>
+            <text x="244" y="120">E</text>
+            <text x="120" y="244">S</text>
+            <text x="-4" y="120">W</text>
           </g>
 
           {/* Counter-rotating dashed titanium optical targeting reticle */}
@@ -829,22 +835,22 @@ export const HexReactorDial: React.FC<{
               cy="120"
               r="101.5"
               fill="none"
-              stroke="var(--ink-secondary)"
-              strokeWidth="1.2"
+              stroke="var(--mecha-tick-major)"
+              strokeWidth="1.25"
               strokeDasharray="12 7 3 7"
-              strokeOpacity="0.68"
+              strokeOpacity="0.82"
             />
             <polygon
               points="120,21 206,70.5 206,169.5 120,219 34,169.5 34,70.5"
               fill="none"
-              stroke="var(--border-strong)"
-              strokeWidth="0.9"
+              stroke="#2CE8FF"
+              strokeWidth="1"
               strokeDasharray="6 18"
-              strokeOpacity="0.62"
+              strokeOpacity="0.46"
             />
           </g>
 
-          {/* Clearly visible rotating sapphire-ice conic radar sweep wedge */}
+          {/* Vivid rotating hue-shifted #2CE8FF -> #2575FF conic radar sweep wedge */}
           {animated && (
             <g className="mecha-reactor-sweep">
               <path
@@ -857,10 +863,10 @@ export const HexReactorDial: React.FC<{
                 x2="120"
                 y2="25"
                 stroke="#2CE8FF"
-                strokeWidth="1.75"
-                strokeOpacity="0.92"
+                strokeWidth="2.1"
+                strokeOpacity="0.95"
               />
-              <circle cx="120" cy="27" r="2.4" fill="#EFFBFF" opacity="0.98" />
+              <circle cx="120" cy="27" r="2.8" fill="#EFFBFF" opacity="1" />
             </g>
           )}
 
@@ -939,21 +945,28 @@ export const HexReactorDial: React.FC<{
             );
           })}
 
-          {/* Inner double hexagonal obsidian armor core + crisp titanium bevel */}
+          {/* Inner double hexagonal obsidian armor core + luminous cryo-cyan idle rim glow */}
+          <polygon
+            points="120,60 172,90 172,150 120,180 68,150 68,90"
+            fill="none"
+            stroke={calibrationRequired ? 'var(--signal-tactical)' : '#2CE8FF'}
+            strokeWidth="6"
+            strokeOpacity="0.18"
+          />
           <polygon
             points="120,60 172,90 172,150 120,180 68,150 68,90"
             fill="url(#vossan-hex-core)"
-            stroke="var(--ink-secondary)"
-            strokeWidth="1.6"
-            strokeOpacity="0.88"
+            stroke={calibrationRequired ? 'var(--signal-tactical)' : '#2CE8FF'}
+            strokeWidth="1.8"
+            strokeOpacity="0.78"
           />
           <polygon
             points="120,67 166,93.5 166,146.5 120,173 74,146.5 74,93.5"
             fill="none"
-            stroke={calibrationRequired ? 'var(--signal-tactical)' : 'var(--accent-strong)'}
-            strokeWidth="1.15"
-            strokeDasharray="5 3"
-            strokeOpacity="0.72"
+            stroke={calibrationRequired ? 'var(--signal-tactical)' : '#2CE8FF'}
+            strokeWidth="1.3"
+            strokeDasharray="6 3"
+            strokeOpacity="0.85"
           />
           {/* High-contrast targeting crosshair needles framing the central hex core */}
           <line x1="120" y1="50" x2="120" y2="65" stroke="var(--accent-strong)" strokeWidth="1.5" strokeOpacity="0.88" />
@@ -973,21 +986,21 @@ export const HexReactorDial: React.FC<{
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
           {calibrationRequired ? (
             <>
-              <span className="font-hud text-[26px] font-bold leading-none tracking-tight text-[var(--ink-primary)] tabular-nums">
+              <span className="mecha-hero-numeral text-[34px] font-bold leading-none tracking-tight tabular-nums">
                 00%
               </span>
-              <span className="mt-1 inline-flex items-center gap-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.18em] text-[var(--highlight-primary)]">
+              <span className="mt-1.5 inline-flex items-center gap-1 border border-[var(--highlight-primary)]/45 bg-[rgba(255,182,46,0.12)] px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-[var(--highlight-primary)]">
                 <span aria-hidden="true" className="h-[5px] w-[5px] rounded-full bg-[var(--highlight-primary)] shadow-[0_0_6px_var(--highlight-primary)]" />
                 STANDBY
               </span>
             </>
           ) : (
             <>
-              <span className="font-hud text-[30px] font-bold leading-none tracking-tight text-[var(--ink-primary)] tabular-nums">
+              <span className="mecha-hero-numeral text-[34px] font-bold leading-none tracking-tight tabular-nums">
                 {displayPct}%
               </span>
-              <span className="mt-1 inline-flex items-center gap-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.16em] text-[var(--signal-emerald)]">
-                <span aria-hidden="true" className="h-[5px] w-[5px] rounded-full bg-[var(--signal-emerald)] shadow-[0_0_6px_var(--signal-emerald)]" />
+              <span className="mt-1.5 inline-flex items-center gap-1 border border-[var(--signal-emerald)]/45 bg-[rgba(14,232,154,0.12)] px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--signal-emerald)]">
+                <span aria-hidden="true" className="h-[5px] w-[5px] rounded-full bg-[var(--signal-emerald)] shadow-[0_0_7px_var(--signal-emerald)]" />
                 ONLINE
               </span>
             </>
