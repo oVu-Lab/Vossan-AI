@@ -12,23 +12,23 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     id: 'free',
     question: 'Is it really free?',
     answer:
-      'Yes. The local-first Free Plan costs $0, needs no account, shows no ads and is open source under Apache-2.0. Optional hosted sync and community features are free with non-personalized ads (Free Premium) or ad-free for $0.99/month (Paid Premium). AI provider usage is billed separately by your provider.',
+      'Yes. The local-first Free Plan costs $0, needs no account, shows no ads, and is open source under Apache-2.0. Optional hosted sync and community features are free with non-personalized ads (Free Premium; zero ads on Teen Community pages). Ad-free Paid Premium ($0.99/month) is Coming Soon and not yet available for purchase. AI provider usage is billed separately by your provider.',
   },
   {
     id: 'data',
     question: 'Where is my data?',
     answer:
-      'On your device. Vossan stores your workspace in your browser’s IndexedDB. Nothing is uploaded unless you opt into Premium sync, where sensitive categories can be end-to-end encrypted (AES-256-GCM) before they leave your device.',
+      'Local-first by default — stays on your device unless you opt into Cloud Sync or BYOK AI. Vossan AI stores your workspace in your browser’s IndexedDB, and optional Premium sync encrypts sensitive reflections and AI chats end-to-end (AES-256-GCM) before upload.',
   },
   {
     id: 'ai-key',
     question: 'Do I need an AI key?',
     answer:
-      'No. Habits, goals, planner, focus, workouts and analytics work without AI. To use the AI Coach and other AI features, bring your own key for Gemini or an OpenAI-compatible HTTPS endpoint. Your key is stored on this device and requests go directly to your provider — Vossan servers never see your key.',
+      'No. Habits, goals, planner, focus, workouts, and analytics work without AI, and no AI provider is pre-selected by default. To use AI features, bring your own key in browser-direct mode (your API key stays in your browser in default mode). Google Gemini is labeled Advanced (18+), hidden for 13–17 cloud accounts, and disabled in restricted regions; on Google’s unpaid/free tier outside EEA/UK/CH, Google may use prompts to improve products and human reviewers may read them, so do not submit sensitive personal data. Custom OpenAI-compatible endpoints remain fail-closed until Vossan AI reviews their terms.',
   },
   {
     id: 'affiliation',
-    question: 'Is Vossan affiliated with Google or Gemini?',
+    question: 'Is Vossan AI affiliated with Google or Gemini?',
     answer: `No. ${LEGAL_DISCLAIMERS.notProvider} ${LEGAL_DISCLAIMERS.noAgeDeclaration}`,
   },
   {
