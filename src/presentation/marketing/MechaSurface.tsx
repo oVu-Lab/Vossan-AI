@@ -70,15 +70,7 @@ export const MechaCard: React.FC<MechaCardProps> = ({
         : '';
   const hasHeader = Boolean(headerCode || headerTitle || headerMeta);
   const resolvedSignal = headerSignal ?? (variant === 'hero' ? 'accent' : 'titanium');
-  const resolvedWatermark =
-    watermark ??
-    (headerCode === 'STEP-01' || headerCode === 'QA-VERIFIED'
-      ? '01'
-      : headerCode === 'STEP-02' || headerCode === 'LOCAL-COST'
-        ? '02'
-        : headerCode === 'STEP-03' || headerCode === 'APACHE-2.0'
-          ? '03'
-          : undefined);
+  const resolvedWatermark = watermark;
 
   const handlePointerMove: React.PointerEventHandler<HTMLElement> = (event) => {
     onPointerMove?.(event);
@@ -158,10 +150,10 @@ export const MechaCard: React.FC<MechaCardProps> = ({
           }}
         />
       ) : null}
-      {(vents || variant === 'hero') && (
+      {(vents && variant === 'hero') && (
         <span
           aria-hidden="true"
-          className={`mecha-vent-hatch pointer-events-none absolute top-[3px] ${chamfer === 'lg' ? 'right-[32px]' : 'right-[22px]'} h-[10px] w-24 z-10`}
+          className="mecha-vent-hatch pointer-events-none absolute top-[4px] right-[28px] h-[9px] w-24 z-10"
         />
       )}
       {variant === 'hero' && (
@@ -170,7 +162,7 @@ export const MechaCard: React.FC<MechaCardProps> = ({
           <span aria-hidden="true" className="mecha-panel-trace-packet" />
         </>
       )}
-      {(brackets || snapBrackets || variant === 'hero') && (
+      {!showClamps && (brackets || snapBrackets || variant === 'hero') && (
         <CornerBrackets
           color={variant === 'hero' ? 'var(--accent-hover)' : accentColor}
           allFour={variant === 'hero' || snapBrackets}

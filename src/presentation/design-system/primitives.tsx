@@ -68,32 +68,15 @@ export const Button: React.FC<ButtonProps> = ({
       type={type}
       onClick={handleClick}
       className={`${base} ${variants[variant]} ${sizes[size]} ${
-        variant === 'primary' ? 'pr-6' : variant === 'secondary' ? 'pl-4 pr-3.5' : ''
+        variant === 'primary' ? 'pl-4' : variant === 'secondary' ? 'pl-4 pr-3.5' : ''
       } ${className}`}
       {...rest}
     >
       {variant === 'primary' && (
-        <>
-          {/* Left tactical armed trigger notch + tactical vermilion armed micro-pip */}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute left-[3px] top-[5px] bottom-[5px] w-[2.5px] bg-[#EFFBFF] opacity-72 transition-opacity duration-150 group-hover:opacity-100"
-          />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute right-[4px] top-[4px] h-[4.5px] w-[4.5px] bg-[var(--signal-tactical)] shadow-[0_0_6px_var(--signal-tactical)]"
-          />
-          {/* Right diagonal industrial grip hatch */}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute right-[10px] top-[5px] bottom-[5px] w-[10px] opacity-38"
-            style={{
-              backgroundImage:
-                'repeating-linear-gradient(-45deg, #EFFBFF 0 1.5px, transparent 1.5px 4px)',
-            }}
-          />
-          <CornerBrackets color="#EFFBFF" size={6} snapOnHover inset={3} />
-        </>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute left-[3px] top-[5px] bottom-[5px] w-[2.5px] bg-[#2CE8FF] opacity-90 shadow-[0_0_8px_rgba(44,232,255,0.65)] transition-opacity duration-150 group-hover:opacity-100"
+        />
       )}
       {variant === 'secondary' && (
         <>
