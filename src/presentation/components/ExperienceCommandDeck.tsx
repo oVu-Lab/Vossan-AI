@@ -275,10 +275,10 @@ export const ExperienceCommandDeck: React.FC<{ view?: 'overview' | 'activity' | 
             {/* 3-Column Carved Chamfered Metallic Telemetry Cells (Ice-White / Molten-Amber / Cryo-Cyan) */}
             <div className="grid grid-cols-3 gap-2 flex-1 min-w-[252px]">
               <div className="mecha-recess-bay relative px-2.5 py-2 overflow-hidden">
-                <span aria-hidden="true" className="pointer-events-none absolute top-0 left-0 right-0 h-[2px] bg-[#EFFBFF]/85 dark:bg-[#EFFBFF]" />
+                <span aria-hidden="true" className="pointer-events-none absolute top-0 left-0 right-0 h-[2px] bg-[var(--ink-primary)]/75 dark:bg-[#EFFBFF]" />
                 <div className="flex items-center justify-between gap-1">
                   <span className="inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
-                    <span aria-hidden="true" className="h-[4px] w-[4px] bg-[#EFFBFF] shadow-[0_0_6px_#EFFBFF] shrink-0" />
+                    <span aria-hidden="true" className="h-[4px] w-[4px] bg-[var(--ink-primary)]/80 dark:bg-[#EFFBFF] dark:shadow-[0_0_6px_#EFFBFF] shrink-0" />
                     Permanent
                   </span>
                   <ShieldCheck className="w-3 h-3 text-[var(--sigil-primary)] shrink-0" />
