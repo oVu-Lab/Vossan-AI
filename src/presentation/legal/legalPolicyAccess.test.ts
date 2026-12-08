@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { APP_CONFIG } from '../../config/appConfig';
 import { LEGAL_POLICY_CATALOG } from '../../domain/legalConsent';
+import { LEGAL_POLICY_NAV_ITEMS } from '../../domain/legalPolicyNav';
 import { AD_PLACEMENTS } from '../../infrastructure/ads/adConfig';
 import { INSTALL_DISMISS_STORAGE_KEY as PWA_INSTALL_DISMISS_STORAGE_KEY } from '../../infrastructure/pwa/pwaInstallController';
 import { LegalPolicyDetailPage, PolicyCenterPage } from '../pages/LegalPolicyPages';
@@ -52,10 +53,16 @@ describe('legalPolicyAccess — public routes, navigation, footer, onboarding, s
     const footerSource = readRepoFile('src/presentation/components/LegalFooter.tsx');
 
     assert.match(footerSource, /to="\/legal"/);
-    assert.match(footerSource, /LEGAL_POLICY_CATALOG\.map\(/);
+    assert.match(footerSource, /LEGAL_POLICY_NAV_ITEMS\.map\(/);
     assert.match(footerSource, /to=\{policy\.route\}/);
     assert.match(footerSource, /to="\/settings#privacy-consent"/);
     assert.equal(LEGAL_POLICY_CATALOG.length, 9);
+    assert.equal(LEGAL_POLICY_NAV_ITEMS.length, 9);
+    assert.deepEqual(
+      LEGAL_POLICY_NAV_ITEMS.map(({ id, slug, route, shortTitle }) => ({ id, slug, route, shortTitle })),
+      LEGAL_POLICY_CATALOG.map(({ id, slug, route, shortTitle }) => ({ id, slug, route, shortTitle })),
+      'LEGAL_POLICY_NAV_ITEMS must match LEGAL_POLICY_CATALOG 1:1 in exact order',
+    );
   });
 
   it('welcome consent dialog renders an unchecked welcome-terms-checkbox and the landing page keeps LegalFooter', () => {

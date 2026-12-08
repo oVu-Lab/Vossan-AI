@@ -239,6 +239,17 @@ export async function pruneDeletedAccountTombstones(params: {
                 SELECT 1 FROM community_reports r
                 WHERE r.target_type = 'post' AND r.target_id = p.id AND r.status = 'open'
               )
+              OR EXISTS (
+                SELECT 1 FROM community_comments c
+                WHERE c.post_id = p.id
+                  AND (
+                    c.legal_hold = 1
+                    OR EXISTS (
+                      SELECT 1 FROM community_reports r
+                      WHERE r.target_type = 'comment' AND r.target_id = c.id AND r.status = 'open'
+                    )
+                  )
+              )
             )
         )
         AND NOT EXISTS (
@@ -255,9 +266,19 @@ export async function pruneDeletedAccountTombstones(params: {
       : ` AND NOT EXISTS (
           SELECT 1 FROM community_posts p
           WHERE p.user_id = users.user_id
-            AND EXISTS (
-              SELECT 1 FROM community_reports r
-              WHERE r.target_type = 'post' AND r.target_id = p.id AND r.status = 'open'
+            AND (
+              EXISTS (
+                SELECT 1 FROM community_reports r
+                WHERE r.target_type = 'post' AND r.target_id = p.id AND r.status = 'open'
+              )
+              OR EXISTS (
+                SELECT 1 FROM community_comments c
+                WHERE c.post_id = p.id
+                  AND EXISTS (
+                    SELECT 1 FROM community_reports r
+                    WHERE r.target_type = 'comment' AND r.target_id = c.id AND r.status = 'open'
+                  )
+              )
             )
         )
         AND NOT EXISTS (
@@ -1388,7 +1409,7 @@ export async function exportCloudAccountData(
       .bind(user.userId)
       .all<Record<string, unknown>>(),
     db
-      .prepare('SELECT * FROM xp_ledger_entries WHERE user_id = ? ORDER BY server_seq ASC')
+      .prepare('SELECT * FROM xp_ledger_entries WHERE user_id = ? ORDER BY created_at_iso ASC')
       .bind(user.userId)
       .all<Record<string, unknown>>(),
     db

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Mail, Shield, SlidersHorizontal } from 'lucide-react';
-import { LEGAL_POLICY_CATALOG, OFFICIAL_CONTACT_EMAIL } from '../../domain/legalConsent';
+import { CURRENT_POLICY_VERSION, LEGAL_POLICY_NAV_ITEMS, OFFICIAL_CONTACT_EMAIL } from '../../domain/legalPolicyNav';
 
 export interface LegalFooterProps {
   className?: string;
@@ -44,16 +44,16 @@ export const LegalFooter: React.FC<LegalFooterProps> = ({
                   ALL
                 </span>
               </Link>
-              {LEGAL_POLICY_CATALOG.map((policy) => (
+              {LEGAL_POLICY_NAV_ITEMS.map((policy) => (
                 <Link
                   key={policy.id}
                   to={policy.route}
                   onClick={onNavigate}
                   className={rowLinkClass}
                 >
-                  <span className="truncate text-[var(--ink-secondary)]">{policy.title}</span>
+                  <span className="truncate text-[var(--ink-secondary)]">{policy.shortTitle}</span>
                   <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-                    v{policy.version}
+                    v{CURRENT_POLICY_VERSION}
                   </span>
                 </Link>
               ))}
@@ -164,14 +164,14 @@ export const LegalFooter: React.FC<LegalFooterProps> = ({
             <Shield className="w-3 h-3 text-[var(--accent-primary)] shrink-0" aria-hidden="true" />
             <span>Policy Center</span>
           </Link>
-          {LEGAL_POLICY_CATALOG.map((policy) => (
+          {LEGAL_POLICY_NAV_ITEMS.map((policy) => (
             <Link
               key={policy.id}
               to={policy.route}
               onClick={onNavigate}
               className={`${linkClass} text-[var(--ink-muted)]`}
             >
-              {policy.title}
+              {policy.shortTitle}
             </Link>
           ))}
         </nav>

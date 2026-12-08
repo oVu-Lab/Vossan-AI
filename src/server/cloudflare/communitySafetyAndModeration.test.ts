@@ -1153,4 +1153,121 @@ describe('PR 3 — Community Safety & Moderation (gates, Layer 1/2, segments, bl
 
     db.close();
   });
+
+  it('17. Tombstone GC does not cascade-delete a deleted post author when another user has a legal_hold or open-report child comment', async () => {
+    const { db, env, worker } = setupEnv();
+    const { pruneDeletedAccountTombstones } = await import('./authService');
+
+    const authorHeld = await registerUser(worker, env, {
+      email: 'cascade-author-held@example.com',
+      handle: 'cascadeauthorheld',
+      birthYear: 1995,
+      birthMonth: 6,
+    });
+    const authorReported = await registerUser(worker, env, {
+      email: 'cascade-author-rep@example.com',
+      handle: 'cascadeauthorrep',
+      birthYear: 1995,
+      birthMonth: 7,
+    });
+    const commenter = await registerUser(worker, env, {
+      email: 'cascade-commenter@example.com',
+      handle: 'cascadecommenter',
+      birthYear: 1994,
+      birthMonth: 4,
+    });
+    const reporter = await registerUser(worker, env, {
+      email: 'cascade-reporter@example.com',
+      handle: 'cascadereporter',
+      birthYear: 1993,
+      birthMonth: 2,
+    });
+
+    for (const u of [authorHeld, authorReported, commenter, reporter]) {
+      await req(worker, env, 'POST', '/api/community/guidelines/accept', { cookie: u.cookie, body: {} });
+    }
+
+    // Case A: User A creates a clean post; User B leaves a comment that gets legal_hold = 1.
+    const postA = await req(worker, env, 'POST', '/api/community/posts', {
+      cookie: authorHeld.cookie,
+      body: { category: 'accountability', title: 'Author A Clean Post', body: 'Clean parent post for held child comment.' },
+    });
+    assert.equal(postA.res.status, 201);
+    const postAId = (postA.json.post as { id: string }).id;
+
+    const commentA = await req(worker, env, 'POST', `/api/community/posts/${postAId}/comments`, {
+      cookie: commenter.cookie,
+      body: { body: 'Third-party comment under legal hold must survive tombstone GC.' },
+    });
+    assert.equal(commentA.res.status, 201);
+    const commentAId = (commentA.json.comment as { id: string }).id;
+    await db.prepare('UPDATE community_comments SET legal_hold = 1 WHERE id = ?').bind(commentAId).run();
+
+    // Case B: User A2 creates a clean post; User B leaves a comment that gets an open report.
+    const postB = await req(worker, env, 'POST', '/api/community/posts', {
+      cookie: authorReported.cookie,
+      body: { category: 'question', title: 'Author B Clean Post', body: 'Clean parent post for reported child comment.' },
+    });
+    assert.equal(postB.res.status, 201);
+    const postBId = (postB.json.post as { id: string }).id;
+
+    const commentB = await req(worker, env, 'POST', `/api/community/posts/${postBId}/comments`, {
+      cookie: commenter.cookie,
+      body: { body: 'Third-party comment with open report must survive tombstone GC.' },
+    });
+    assert.equal(commentB.res.status, 201);
+    const commentBId = (commentB.json.comment as { id: string }).id;
+    const reportCommentB = await req(worker, env, 'POST', '/api/community/reports', {
+      cookie: reporter.cookie,
+      body: { targetType: 'comment', targetId: commentBId, reason: 'harassment', details: 'Needs moderation review' },
+    });
+    assert.equal(reportCommentB.res.status, 201);
+
+    // Both post authors delete their accounts.
+    const delA = await req(worker, env, 'DELETE', '/api/account', {
+      cookie: authorHeld.cookie,
+      body: { confirm: true },
+    });
+    assert.equal(delA.res.status, 200);
+    const delB = await req(worker, env, 'DELETE', '/api/account', {
+      cookie: authorReported.cookie,
+      body: { confirm: true },
+    });
+    assert.equal(delB.res.status, 200);
+
+    // Run tombstone pruning 400 days later: neither author's tombstone nor User B's child comments may be deleted.
+    const futureMs = Date.now() + 400 * 24 * 60 * 60 * 1000;
+    const gcResult = await pruneDeletedAccountTombstones({ db, nowMs: futureMs, force: true });
+    assert.equal(gcResult.ran, true);
+    assert.equal(gcResult.deletedCount, 0);
+
+    const userASurvives = await db
+      .prepare('SELECT user_id, status FROM users WHERE user_id = ? LIMIT 1')
+      .bind(authorHeld.user.userId)
+      .first<{ user_id: string; status: string }>();
+    assert.equal(userASurvives?.status, 'deleted');
+
+    const userBSurvives = await db
+      .prepare('SELECT user_id, status FROM users WHERE user_id = ? LIMIT 1')
+      .bind(authorReported.user.userId)
+      .first<{ user_id: string; status: string }>();
+    assert.equal(userBSurvives?.status, 'deleted');
+
+    const commentASurvives = await db
+      .prepare('SELECT id, body, legal_hold FROM community_comments WHERE id = ? LIMIT 1')
+      .bind(commentAId)
+      .first<{ id: string; body: string; legal_hold: number }>();
+    assert.equal(commentASurvives?.id, commentAId);
+    assert.equal(commentASurvives?.body, 'Third-party comment under legal hold must survive tombstone GC.');
+    assert.equal(commentASurvives?.legal_hold, 1);
+
+    const commentBSurvives = await db
+      .prepare('SELECT id, body FROM community_comments WHERE id = ? LIMIT 1')
+      .bind(commentBId)
+      .first<{ id: string; body: string }>();
+    assert.equal(commentBSurvives?.id, commentBId);
+    assert.equal(commentBSurvives?.body, 'Third-party comment with open report must survive tombstone GC.');
+
+    db.close();
+  });
 });
