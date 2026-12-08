@@ -227,14 +227,23 @@ export const ExperienceCommandDeck: React.FC<{ view?: 'overview' | 'activity' | 
       <div className="grid lg:grid-cols-12 gap-2.5 items-stretch">
         {/* ZONE 1: Current Standing */}
         <ChamferPanel
-          chamfer="md"
+          variant="hero"
+          chamfer="lg"
           brackets
-          accentTop
-          className={`sigil-tier-${liveSigil.tier} lg:col-span-8 p-2.5 flex flex-col justify-between gap-1.5`}
+          trackPointer
+          className={`sigil-tier-${liveSigil.tier} lg:col-span-8 p-3.5 flex flex-col justify-between gap-2.5 overflow-hidden`}
           data-testid="command-deck-zone-standing"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-            <div className="flex items-center gap-2.5 min-w-0">
+          {/* Oversized etched Orbitron rank watermark behind Obsidian crest plate */}
+          <span
+            aria-hidden="true"
+            className="mecha-watermark left-2 -bottom-2 text-[78px] sm:text-[94px]"
+          >
+            {String(levelInfo.level).padStart(2, '0')}
+          </span>
+
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 min-w-0">
+            <div className="flex items-center gap-3 min-w-0">
               <OrbitalSignalSigil
                 size={52}
                 tier={liveSigil.tier}
@@ -243,64 +252,72 @@ export const ExperienceCommandDeck: React.FC<{ view?: 'overview' | 'activity' | 
                 ascensionTriggerId={ascensionTriggerId}
               />
               <div className="min-w-0">
-                <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--sigil-primary)] truncate">
+                <p className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--sigil-primary)] truncate">
                   Standing · {liveSpec.code}
                 </p>
-                <div className="flex flex-wrap items-baseline gap-2">
+                <div className="flex flex-wrap items-baseline gap-2.5 mt-0.5">
                   <h2
-                    className="font-display text-lg font-bold text-[var(--ink-primary)] tracking-tight leading-none"
+                    className="mecha-hero-numeral text-2xl sm:text-[28px]"
                     data-testid="vault-permanent-level"
                   >
                     LV {String(levelInfo.level).padStart(2, '0')}
                   </h2>
-                  <span className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-secondary)] truncate">
+                  <span className="font-display text-xs sm:text-sm font-semibold uppercase tracking-[0.04em] text-[var(--ink-secondary)] truncate">
                     {levelInfo.title}
                   </span>
                 </div>
-                <p className="font-mono text-[10px] text-[var(--ink-muted)] mt-0.5">
+                <p className="font-mono text-[10px] text-[var(--ink-muted)] mt-1">
                   {xpRemainingToNextPermanentLevel} perm XP to LV {levelInfo.level + 1}
                 </p>
               </div>
             </div>
 
-            {/* 3-Column Clear Permanent vs Pending vs Provisional Displayed Strip */}
-            <div className="grid grid-cols-3 gap-1.5 flex-1 min-w-[240px]">
-              <div className="px-2 py-1 chamfer-xs border border-[var(--sigil-primary)]/40 bg-[var(--surface-canvas)]">
+            {/* 3-Column Carved Chamfered Metallic Telemetry Cells (Ice-White / Molten-Amber / Cryo-Cyan) */}
+            <div className="grid grid-cols-3 gap-2 flex-1 min-w-[252px]">
+              <div className="mecha-recess-bay relative px-2.5 py-2 overflow-hidden">
+                <span aria-hidden="true" className="pointer-events-none absolute top-0 left-0 right-0 h-[2px] bg-[#EFFBFF]/85 dark:bg-[#EFFBFF]" />
                 <div className="flex items-center justify-between gap-1">
-                  <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+                  <span className="inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
+                    <span aria-hidden="true" className="h-[4px] w-[4px] bg-[#EFFBFF] shadow-[0_0_6px_#EFFBFF] shrink-0" />
                     Permanent
                   </span>
                   <ShieldCheck className="w-3 h-3 text-[var(--sigil-primary)] shrink-0" />
                 </div>
                 <p
-                  className="font-display text-sm sm:text-base font-bold tabular-nums text-[var(--ink-primary)] leading-tight"
+                  className="mecha-hero-numeral text-lg sm:text-xl mt-1"
                   data-testid="vault-permanent-xp"
                 >
                   {xpSummary.committedXp}
                 </p>
               </div>
 
-              <div className="px-2 py-1 chamfer-xs border border-dashed border-[var(--highlight-primary)]/55 bg-[var(--surface-canvas)]">
+              <div className="mecha-recess-bay relative px-2.5 py-2 overflow-hidden">
+                <span aria-hidden="true" className="pointer-events-none absolute top-0 left-0 right-0 h-[2px] bg-[var(--highlight-primary)]" />
                 <div className="flex items-center justify-between gap-1">
-                  <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--highlight-primary)]">
+                  <span className="inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--highlight-primary)]">
+                    <span aria-hidden="true" className="h-[4px] w-[4px] bg-[var(--highlight-primary)] shadow-[0_0_6px_var(--highlight-primary)] shrink-0" />
                     Pending
                   </span>
                   <Clock className="w-3 h-3 text-[var(--highlight-primary)] shrink-0" />
                 </div>
                 <p
-                  className="font-display text-sm sm:text-base font-bold tabular-nums text-[var(--highlight-primary)] leading-tight"
+                  className="font-hud text-lg sm:text-xl font-bold tabular-nums text-[var(--highlight-primary)] leading-none mt-1"
                   data-testid="vault-pending-xp"
                 >
                   +{xpSummary.pendingXp}
                 </p>
               </div>
 
-              <div className="px-2 py-1 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
-                <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--ink-muted)] block">
-                  Displayed
-                </span>
+              <div className="mecha-recess-bay relative px-2.5 py-2 overflow-hidden">
+                <span aria-hidden="true" className="pointer-events-none absolute top-0 left-0 right-0 h-[2px] bg-[#2CE8FF]" />
+                <div className="flex items-center justify-between gap-1">
+                  <span className="inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
+                    <span aria-hidden="true" className="h-[4px] w-[4px] bg-[#2CE8FF] shadow-[0_0_6px_#2CE8FF] shrink-0" />
+                    Displayed
+                  </span>
+                </div>
                 <p
-                  className="font-display text-sm sm:text-base font-bold tabular-nums text-[var(--ink-primary)] leading-tight"
+                  className="mecha-hero-numeral text-lg sm:text-xl mt-1"
                   data-testid="vault-displayed-xp"
                 >
                   {xpSummary.displayedXp}
@@ -309,27 +326,32 @@ export const ExperienceCommandDeck: React.FC<{ view?: 'overview' | 'activity' | 
             </div>
           </div>
 
-          {/* DualXpGauge with Non-Color Pattern + Text Legend */}
-          <div className="space-y-1">
+          {/* Encased Skewed-Cell Hue-Shifted Optical Energy Conduit */}
+          <div className="relative z-10 space-y-1.5 pt-1">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-mono tabular-nums">
               <span className="text-[var(--ink-secondary)]">
                 LV {levelInfo.level} → {levelInfo.level + 1} ({levelInfo.xpIntoLevel}/{levelInfo.xpNeededInLevel} perm XP)
               </span>
-              {xpSummary.hasProvisionalLevelPreview && (
-                <span
-                  data-testid="provisional-level-preview"
-                  className="text-[10px] uppercase tracking-[0.06em] px-1.5 py-0.5 border border-dashed border-[var(--highlight-primary)] text-[var(--highlight-primary)]"
-                >
-                  Preview: LV {xpSummary.provisionalLevel.level} on close
+              <div className="flex items-center gap-2">
+                {xpSummary.hasProvisionalLevelPreview && (
+                  <span
+                    data-testid="provisional-level-preview"
+                    className="text-[10px] uppercase tracking-[0.06em] px-1.5 py-0.5 border border-dashed border-[var(--highlight-primary)] text-[var(--highlight-primary)]"
+                  >
+                    Preview: LV {xpSummary.provisionalLevel.level} on close
+                  </span>
+                )}
+                <span className="font-hud text-xs font-bold text-[var(--accent-hover)]">
+                  {Math.round(levelInfo.progressPercent)}%
                 </span>
-              )}
+              </div>
             </div>
 
             <DualXpGauge
               committedPercent={levelInfo.progressPercent}
               pendingPercent={xpSummary.pendingBarPercent}
               segments={24}
-              height={8}
+              height={12}
               committedColor="var(--sigil-primary)"
               pendingColor="var(--highlight-primary)"
               showEndMarkers
@@ -338,24 +360,28 @@ export const ExperienceCommandDeck: React.FC<{ view?: 'overview' | 'activity' | 
           </div>
         </ChamferPanel>
 
-        {/* ZONE 2: Today's Experience */}
+        {/* ZONE 2: Today's Experience Control Bay */}
         <ChamferPanel
-          chamfer="md"
+          chamfer="lg"
+          trackPointer
           accentTop
           accentColor={
             effectiveDayStatus === 'SETTLED'
               ? 'var(--signal-emerald)'
               : effectiveDayStatus === 'SETTLING'
                 ? 'var(--highlight-primary)'
-                : 'var(--accent-primary)'
+                : 'var(--accent-hover)'
           }
-          className="lg:col-span-4 p-2.5 flex flex-col justify-between gap-1.5"
+          className="lg:col-span-4 p-3.5 flex flex-col justify-between gap-2.5 overflow-hidden"
           data-testid="command-deck-zone-today"
         >
-          <div className="space-y-1.5">
+          <span aria-hidden="true" className="mecha-watermark right-2 -bottom-2 text-[64px]">
+            XP
+          </span>
+          <div className="relative z-10 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                <p className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
                   Day {xpSummary.activeDayId}
                 </p>
                 {hasValidTz && (
@@ -375,23 +401,25 @@ export const ExperienceCommandDeck: React.FC<{ view?: 'overview' | 'activity' | 
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-1.5 font-mono tabular-nums">
-              <div className="px-2 py-1.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
-                <p className="text-[9px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">Earned Today</p>
-                <p className="font-display text-base font-bold text-[var(--ink-primary)] leading-tight">
+            <div className="grid grid-cols-2 gap-2 font-mono tabular-nums">
+              <div className="mecha-recess-bay relative px-2.5 py-2 overflow-hidden">
+                <span aria-hidden="true" className="pointer-events-none absolute top-0 left-0 right-0 h-[2px] bg-[#2CE8FF]/80" />
+                <p className="text-[9px] uppercase tracking-[0.09em] text-[var(--ink-secondary)]">Earned Today</p>
+                <p className="mecha-hero-numeral text-lg mt-1">
                   +{xpSummary.earnedTodayTotalXp}
                 </p>
-                <p className="text-[9.5px] text-[var(--ink-muted)]">
+                <p className="text-[9.5px] text-[var(--ink-muted)] mt-0.5">
                   {xpSummary.earnedTodayCommittedXp}p · {xpSummary.earnedTodayPendingXp} pending
                 </p>
               </div>
 
-              <div className="px-2 py-1.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
-                <p className="text-[9px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">Pending Queue</p>
-                <p className="font-display text-base font-bold text-[var(--highlight-primary)] leading-tight">
+              <div className="mecha-recess-bay relative px-2.5 py-2 overflow-hidden">
+                <span aria-hidden="true" className="pointer-events-none absolute top-0 left-0 right-0 h-[2px] bg-[var(--highlight-primary)]" />
+                <p className="text-[9px] uppercase tracking-[0.09em] text-[var(--ink-secondary)]">Pending Queue</p>
+                <p className="font-hud text-lg font-bold text-[var(--highlight-primary)] leading-none mt-1">
                   {xpSummary.awaitingCommitmentCount}
                 </p>
-                <p className="text-[9.5px] text-[var(--ink-muted)]">
+                <p className="text-[9.5px] text-[var(--ink-muted)] mt-0.5">
                   {xpSummary.earnedTodayReversedXp > 0
                     ? `-${xpSummary.earnedTodayReversedXp} rev`
                     : xpSummary.awaitingCommitmentCount === 1
@@ -402,11 +430,11 @@ export const ExperienceCommandDeck: React.FC<{ view?: 'overview' | 'activity' | 
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="relative z-10 flex items-center gap-2">
             {effectiveDayStatus === 'SETTLED' ? (
               <div
                 data-testid="vault-day-settled-status"
-                className="flex-1 px-2.5 py-1 chamfer-xs border border-[var(--signal-emerald)]/40 bg-[var(--signal-emerald)]/10 font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--signal-emerald)] flex items-center justify-center gap-1"
+                className="flex-1 px-2.5 py-1.5 chamfer-xs border border-[var(--signal-emerald)]/40 bg-[var(--signal-emerald)]/10 font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--signal-emerald)] flex items-center justify-center gap-1"
               >
                 <Lock className="w-3 h-3" />
                 Settled
@@ -414,7 +442,7 @@ export const ExperienceCommandDeck: React.FC<{ view?: 'overview' | 'activity' | 
             ) : (
               <Button
                 size="sm"
-                variant="secondary"
+                variant="primary"
                 disabled={effectiveDayStatus === 'SETTLING'}
                 onClick={handleCloseActiveDay}
                 data-testid="vault-close-day-btn"
