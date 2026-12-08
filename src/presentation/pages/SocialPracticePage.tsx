@@ -8,6 +8,7 @@ import type { SocialSession } from '../../domain/types';
 import { useApp } from '../context/AppContext';
 import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
 import { PermissionExplainerDialog, queryNativePermissionState } from '../components/JustInTimeConsent';
+import { NeuralThinkingCard } from '../components/NeuralThinkingCard';
 import { Button, ConfirmDialog, ErrorState, InlineMarkdown, Input, MarkdownView, PageHeader, SectionHeader } from '../design-system/primitives';
 import { ChamferPanel } from '../design-system/hud';
 
@@ -41,6 +42,7 @@ export const SocialPracticePage: React.FC = () => {
   const [replyInput, setReplyInput] = useState('');
   const [reflectionInput, setReflectionInput] = useState('');
   const [streamingReply, setStreamingReply] = useState('');
+  const [composerTxKey, setComposerTxKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [feedbackLoading, setFeedbackLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -208,6 +210,7 @@ export const SocialPracticePage: React.FC = () => {
       messages: updatedMessages,
       updatedAt: new Date().toISOString(),
     };
+    setComposerTxKey((k) => k + 1);
     setActiveSession(nextSession);
     setReplyInput('');
     await saveSocialSession(nextSession, false);
@@ -410,19 +413,32 @@ export const SocialPracticePage: React.FC = () => {
                   {activeSession.messages.map((m, i) => (
                     <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                       <div
-                        className={`max-w-[84%] chamfer-xs px-3 py-1.5 text-xs sm:text-sm leading-snug ${
+                        className={`relative overflow-hidden max-w-[84%] chamfer-xs px-3 py-2 text-xs sm:text-sm leading-snug ${
                           m.role === 'user'
-                            ? 'bg-[var(--accent-primary)] text-[var(--accent-ink)] font-medium'
-                            : 'bg-[var(--surface-canvas)] border border-[var(--border-subtle)] border-l-2 border-l-[var(--accent-primary)] text-[var(--ink-primary)]'
+                            ? 'chat-tx-enter bg-[var(--accent-primary)] text-[var(--accent-ink)] font-medium'
+                            : 'chat-rx-enter bg-[var(--surface-canvas)] border border-[var(--border-subtle)] text-[var(--ink-primary)]'
                         }`}
                       >
+                        {m.role === 'assistant' && (
+                          <span aria-hidden="true" className="ai-spectral-rail pointer-events-none absolute top-0 inset-x-0 h-[2px]" />
+                        )}
                         {m.role === 'assistant' ? <MarkdownView content={m.content} compact /> : m.content}
                       </div>
                     </div>
                   ))}
+                  {busy && !streamingReply && (
+                    <div className="flex justify-start">
+                      <NeuralThinkingCard
+                        channelLabel="ROLEPLAY // PARTNER"
+                        compact
+                        className="w-full max-w-[84%]"
+                      />
+                    </div>
+                  )}
                   {busy && streamingReply && (
                     <div className="flex justify-start">
-                      <div className="max-w-[84%] chamfer-xs px-3 py-1.5 text-xs sm:text-sm bg-[var(--surface-canvas)] border border-[var(--accent-primary)]/50">
+                      <div className="chat-rx-enter relative overflow-hidden max-w-[84%] chamfer-xs px-3 py-2 text-xs sm:text-sm bg-[var(--surface-canvas)] border border-[var(--accent-primary)]/50">
+                        <span aria-hidden="true" className="ai-spectral-rail pointer-events-none absolute top-0 inset-x-0 h-[2px]" />
                         <MarkdownView content={streamingReply} compact streaming />
                       </div>
                     </div>
@@ -431,7 +447,14 @@ export const SocialPracticePage: React.FC = () => {
 
                 {error && <ErrorState message={error} />}
 
-                <form onSubmit={sendReply} className="flex gap-1.5">
+                <form onSubmit={sendReply} className="relative flex gap-1.5 pt-1">
+                  {composerTxKey > 0 && (
+                    <span
+                      key={composerTxKey}
+                      aria-hidden="true"
+                      className="chat-composer-tx pointer-events-none absolute inset-x-0 top-0 h-[3px]"
+                    />
+                  )}
                   <input
                     value={replyInput}
                     onChange={(e) => setReplyInput(e.target.value)}
