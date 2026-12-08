@@ -71,15 +71,15 @@ const HudPanelComponent: React.FC<HudPanelProps> = ({
         />
       )}
 
-      {/* Architectural single-line panel header */}
-      <div className="hud-panel-header">
+      {/* Architectural panel header (wraps cleanly on narrow decks without crushing titles) */}
+      <div className="hud-panel-header flex-wrap gap-y-1.5">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="hud-panel-code" data-signal={codeSignal}>
             {code}
           </span>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 min-w-0">
-              <h2 className="truncate font-display text-[13px] font-bold uppercase tracking-[0.06em] text-[var(--ink-primary)]">
+              <h2 className="font-display text-[13px] font-bold uppercase tracking-[0.06em] leading-tight text-[var(--ink-primary)]">
                 {title}
               </h2>
               <span className="sr-only">{`Status: ${status}`}</span>
@@ -91,7 +91,7 @@ const HudPanelComponent: React.FC<HudPanelProps> = ({
                   boxShadow: status === 'offline' ? undefined : `0 0 8px ${STATUS_COLORS[status]}`,
                 }}
               />
-              {hero && <LiveOperatingEq className="hidden sm:inline-flex ml-1" />}
+              {hero && <LiveOperatingEq className="hidden sm:inline-flex shrink-0 whitespace-nowrap ml-1" />}
             </div>
             {subtitle && (
               <p className="text-[11.5px] leading-snug text-[var(--ink-secondary)]">

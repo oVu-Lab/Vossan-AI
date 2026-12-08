@@ -114,7 +114,9 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
   const desktopFine = useMediaQuery('(min-width: 1024px) and (pointer: fine)');
   const interactive = desktopFine && !reducedMotion;
   const rootRef = useRef<HTMLDivElement>(null);
-  const [activeId, setActiveId] = useState<CoreSatellite['id'] | null>(null);
+  const [lockedId, setLockedId] = useState<CoreSatellite['id'] | null>(null);
+  const [hoverId, setHoverId] = useState<CoreSatellite['id'] | null>(null);
+  const activeId = lockedId ?? hoverId;
 
   const rawX = useMotionValue(0);
   const rawY = useMotionValue(0);
@@ -372,9 +374,11 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
                 data-locked={locked ? 'true' : 'false'}
                 data-testid={`core-satellite-${sat.id}`}
                 aria-pressed={locked}
-                onClick={() => setActiveId(locked ? null : sat.id)}
-                onMouseEnter={() => setActiveId(sat.id)}
-                onFocus={() => setActiveId(sat.id)}
+                onClick={() => setLockedId((prev) => (prev === sat.id ? null : sat.id))}
+                onMouseEnter={() => setHoverId(sat.id)}
+                onMouseLeave={() => setHoverId((prev) => (prev === sat.id ? null : prev))}
+                onFocus={() => setHoverId(sat.id)}
+                onBlur={() => setHoverId((prev) => (prev === sat.id ? null : prev))}
                 className={`group relative chamfer-xs border px-2.5 py-2 text-left transition-all duration-150 cursor-pointer ${
                   locked
                     ? 'bg-[var(--surface-elevated)] dark:bg-[#0D1422] shadow-[0_0_16px_rgba(44,232,255,0.16)]'
@@ -438,7 +442,7 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
         {activeSat && (
           <button
             type="button"
-            onClick={() => setActiveId(null)}
+            onClick={() => { setLockedId(null); setHoverId(null); }}
             className="shrink-0 font-mono text-[9.5px] text-[var(--accent-strong)] dark:text-[#2CE8FF] hover:underline cursor-pointer"
           >
             RESET
