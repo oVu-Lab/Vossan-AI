@@ -48,7 +48,7 @@ export const AboutPage: React.FC = () => {
       <Seo {...PUBLIC_ROUTE_META['/about']} path="/about" />
       <div className="space-y-3" data-testid="about-page">
         <PageHeader
-          kicker="About Vossan"
+          kicker="About Vossan AI"
           title="An independent AI-powered interface and local-first productivity workspace"
           subtitle="Organize habits, goals, planning, and AI coaching locally on your device while keeping your AI provider accounts under your control."
           actions={
@@ -189,12 +189,13 @@ export const AboutPage: React.FC = () => {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="space-y-0.5">
               <h2 className="font-display text-xs sm:text-sm font-semibold tracking-tight text-[var(--ink-primary)]">
-                Free Plan Today &amp; Planned Premium Capabilities
+                Free Plan, Free Premium &amp; Upcoming Paid Premium
               </h2>
               <p className="text-xs text-[var(--ink-secondary)] leading-snug">
-                The current Free Plan gives you the full local-first workspace on your device without an account. A
-                future paid Premium Plan is planned for optional selective multi-device sync with end-to-end encrypted
-                sensitive categories — paid billing is not active today.
+                The Free Plan gives you the full local-first workspace on your device without an account. Free Premium
+                already includes optional hosted multi-device sync (with end-to-end encrypted sensitive categories),
+                Leaderboard, and Community (non-personalized ads once slots publish; zero ads on Teen Community pages).
+                Paid Premium ($0.99/month, ad-free) is Coming Soon — paid billing is not active today.
               </p>
             </div>
             <Link to="/pricing" className="shrink-0">
@@ -275,7 +276,7 @@ export const ContactPage: React.FC = () => {
       <div className="space-y-3" data-testid="contact-page">
         <PageHeader
           kicker="Contact"
-          title="Contact Vossan"
+          title="Contact Vossan AI"
           subtitle="Reach out directly by email for general inquiries, technical support, product feedback, or privacy requests."
         />
 
@@ -357,7 +358,7 @@ export const ContactPage: React.FC = () => {
           </p>
           <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
             <Link to="/about" className="inline-flex min-h-[44px] sm:min-h-[24px] items-center text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">
-              About Vossan
+              About Vossan AI
             </Link>
             <span className="text-[var(--border-strong)]" aria-hidden="true">
               ·
@@ -404,7 +405,7 @@ export const PricingPage: React.FC = () => {
         <PageHeader
           kicker="Plans"
           title="Simple, transparent Plans"
-          subtitle="Use Vossan Free locally forever under Apache 2.0, unlock hosted Sync & Community free with non-personalized ads, or go ad-free for $0.99/month."
+          subtitle="Use Vossan AI Free locally forever under Apache 2.0, unlock hosted Sync & Community free with non-personalized ads, or join Paid Premium ($0.99/month — Coming Soon)."
         />
 
         {/* Three-Tier Plan Comparison */}
@@ -535,7 +536,7 @@ export const PricingPage: React.FC = () => {
                 </Link>
               )}
               <p className="text-[11px] text-[var(--ink-muted)] leading-snug">
-                Auto-renews at $0.99/month + applicable tax. Cancel anytime via Stripe Billing Portal or{' '}
+                Once Paid Premium launches, it will auto-renew at $0.99/month + applicable tax; you will be able to cancel anytime via Stripe Billing Portal or{' '}
                 {OFFICIAL_CONTACT_EMAIL}. See{' '}
                 <Link to="/legal/terms" className="underline hover:text-[var(--ink-primary)]">
                   Terms of Service
@@ -560,7 +561,7 @@ export const PricingPage: React.FC = () => {
                 <strong className="text-[var(--ink-primary)]">
                   your AI provider accounts, API keys, and model usage charges are completely separate from Vossan
                 </strong>
-                . Paid Premium ($0.99/month) pays only for Vossan&apos;s own hosted ad-free Sync, Leaderboard, and
+                . Once Paid Premium ($0.99/month, Coming Soon) launches, it will pay only for Vossan AI&apos;s own hosted ad-free Sync, Leaderboard, and
                 Community services — never for reselling your API key or pretending to include third-party AI usage.
               </p>
             </div>
@@ -600,7 +601,7 @@ export const PricingPage: React.FC = () => {
             <Link to="/contact">
               <Button variant="secondary" size="sm">
                 <Mail className="w-3.5 h-3.5" />
-                <span>Contact Vossan</span>
+                <span>Contact Vossan AI</span>
               </Button>
             </Link>
           </div>

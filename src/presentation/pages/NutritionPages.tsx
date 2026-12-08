@@ -232,6 +232,7 @@ export const NutritionJournalPage: React.FC = () => {
     <div className="flex flex-col gap-3">
       <PageHeader
         title="Nutrition Journal"
+        subtitle="Personal meal logging and optional AI estimates — not medical, mental health, or dietary advice."
         actions={
           <>
             <Button variant="secondary" size="sm" onClick={() => navigate('/nutrition/scanner')}>
