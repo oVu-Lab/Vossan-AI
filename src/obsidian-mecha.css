@@ -298,3 +298,11 @@
     padding-top: 1.25rem;
   }
 }
+
+/* Eliminate asymmetric desktop dead voids on 12-column decks whose side rails use flex-1 fill */
+@media (min-width: 1024px) {
+  .grid.lg\:grid-cols-12.items-start:has(> aside.lg\:col-span-4),
+  .grid.lg\:grid-cols-12.items-start:has(> .lg\:col-span-4 > .flex-1) {
+    align-items: stretch;
+  }
+}
