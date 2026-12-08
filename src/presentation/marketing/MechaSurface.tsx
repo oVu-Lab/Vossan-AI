@@ -165,7 +165,10 @@ export const MechaCard: React.FC<MechaCardProps> = ({
         />
       )}
       {variant === 'hero' && (
-        <span aria-hidden="true" className="mecha-panel-trace-packet" />
+        <>
+          <span aria-hidden="true" className="mecha-energy-seam" />
+          <span aria-hidden="true" className="mecha-panel-trace-packet" />
+        </>
       )}
       {(brackets || snapBrackets || variant === 'hero') && (
         <CornerBrackets

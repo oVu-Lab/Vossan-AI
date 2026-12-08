@@ -1,6 +1,6 @@
 /* ==========================================================================
-   Vossan AAA Sculpted Volcanic Obsidian Mecha Material & Geometry System
-   Real Chiseled Obsidian Crystal Facets + Machined Titanium + Hue-Shifted Optical Blades
+   Vossan AAA Operating Mecha Chassis & Living Optical FX System
+   Pitch Volcanic Obsidian Armor + Stepped Machined Titanium + Seam Plasma Underglow
    ========================================================================== */
 
 :root {
@@ -24,65 +24,49 @@
   --mecha-led-border: rgba(205, 224, 248, 0.16);
   --mecha-led-idle: rgba(180, 206, 238, 0.09);
 
-  /* High-contrast machined brushed titanium rim */
+  /* High-contrast 2-step machined brushed titanium outer rim */
   --mecha-border-grad: linear-gradient(
     135deg,
-    rgba(220, 238, 255, 0.48) 0%,
-    rgba(110, 130, 160, 0.22) 28%,
-    rgba(255, 255, 255, 0.08) 58%,
-    rgba(175, 200, 230, 0.36) 100%
+    rgba(230, 244, 255, 0.56) 0%,
+    rgba(130, 152, 184, 0.26) 28%,
+    rgba(255, 255, 255, 0.09) 56%,
+    rgba(185, 210, 240, 0.42) 100%
   );
   --mecha-border-hero: linear-gradient(
     135deg,
     rgba(255, 255, 255, 0.96) 0%,
-    rgba(44, 232, 255, 0.88) 14%,
-    rgba(37, 117, 255, 0.56) 30%,
-    rgba(130, 152, 182, 0.26) 54%,
-    rgba(255, 255, 255, 0.09) 74%,
-    rgba(185, 212, 242, 0.42) 100%
+    rgba(44, 232, 255, 0.90) 14%,
+    rgba(37, 117, 255, 0.58) 32%,
+    rgba(145, 168, 198, 0.28) 56%,
+    rgba(255, 255, 255, 0.10) 76%,
+    rgba(195, 220, 248, 0.48) 100%
   );
   --mecha-border-quiet: linear-gradient(
     135deg,
-    rgba(210, 228, 250, 0.30) 0%,
-    rgba(110, 130, 160, 0.14) 52%,
-    rgba(165, 188, 218, 0.24) 100%
+    rgba(215, 234, 252, 0.34) 0%,
+    rgba(110, 130, 160, 0.15) 52%,
+    rgba(175, 198, 228, 0.28) 100%
   );
 
-  /* Unmistakable Chiseled Volcanic Obsidian Facet Split:
-     - Top layer: opposing lower-right bevel facet (transparent 0-72%)
-     - Base layer: lit upper-left obsidian crystal plane + crisp 1px diagonal ridge catchlight (0.22) -> jet-black shadow plane */
-  --mecha-plate-bg:
-    linear-gradient(
-      154deg,
-      transparent 0%,
-      transparent 72%,
-      rgba(190, 220, 255, 0.11) 72.3%,
-      rgba(20, 28, 44, 0.45) 72.8%,
-      rgba(8, 11, 18, 0.92) 100%
-    ),
-    linear-gradient(
-      126deg,
-      rgba(30, 42, 62, 0.72) 0%,
-      rgba(16, 22, 34, 0.52) 31%,
-      rgba(205, 232, 255, 0.22) 31.3%,
-      rgba(6, 8, 13, 0.96) 31.8%,
-      #040508 100%
-    ),
-    linear-gradient(#040508, #040508);
+  /* True Pitch-Black Volcanic Obsidian Chassis (zero grey diagonal smear) */
+  --mecha-plate-bg: linear-gradient(180deg, #0A0D14 0%, #05070B 48%, #030407 100%);
   --mecha-specular: linear-gradient(
-    126deg,
-    rgba(205, 232, 255, 0.22) 0%,
-    rgba(205, 232, 255, 0.04) 31%,
-    transparent 31.8%
+    180deg,
+    rgba(235, 248, 255, 0.08) 0%,
+    rgba(235, 248, 255, 0.015) 14%,
+    transparent 24%
   );
 }
 
-/* Deep sculpted obsidian armor shadow + sharp metallic top bevel & carved underside */
+/* Crisp 2-step beveled machined titanium edge + deep physical floating lift */
 .dark .mecha-frame::after {
+  background: var(--mecha-plate-bg);
   box-shadow:
-    0 24px 54px -12px rgba(0, 0, 0, 0.98),
-    inset 0 1.5px 0 rgba(235, 248, 255, 0.28),
-    inset 0 -3px 0 rgba(0, 0, 0, 0.95);
+    0 24px 52px -8px rgba(0, 0, 0, 0.98),
+    inset 0 1.5px 0 rgba(235, 248, 255, 0.34),
+    inset 0 0 0 1px rgba(195, 220, 248, 0.14),
+    inset 0 4px 10px -2px rgba(0, 0, 0, 0.96),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.98);
 }
 
 /* Pointer-tracked razor cryo-cyan edge ignition on cold gunmetal titanium frames */
@@ -90,8 +74,8 @@
   background:
     radial-gradient(
       240px circle at var(--mx, -999px) var(--my, -999px),
-      rgba(44, 232, 255, 0.96) 0%,
-      rgba(37, 117, 255, 0.48) 38%,
+      rgba(44, 232, 255, 0.98) 0%,
+      rgba(37, 117, 255, 0.50) 38%,
       transparent 70%
     ),
     var(--mecha-border);
@@ -100,45 +84,36 @@
   background:
     radial-gradient(
       220px circle at var(--mx, -999px) var(--my, -999px),
-      rgba(44, 232, 255, 0.10) 0%,
-      transparent 58%
+      rgba(44, 232, 255, 0.08) 0%,
+      transparent 56%
     ),
-    var(--mecha-fill);
+    var(--mecha-plate-bg);
 }
 .mecha-frame-hero.mecha-track-rim::before {
   background:
     radial-gradient(
       260px circle at var(--mx, -999px) var(--my, -999px),
       rgba(255, 255, 255, 0.98) 0%,
-      rgba(44, 232, 255, 0.90) 26%,
-      rgba(37, 117, 255, 0.44) 50%,
+      rgba(44, 232, 255, 0.92) 26%,
+      rgba(37, 117, 255, 0.46) 50%,
       transparent 74%
     ),
     var(--mecha-border-hero);
 }
 .dark .mecha-frame-hero::after {
   background:
-    linear-gradient(
-      154deg,
-      transparent 0%,
-      transparent 72%,
-      rgba(190, 220, 255, 0.14) 72.3%,
-      rgba(22, 32, 52, 0.50) 72.8%,
-      rgba(8, 11, 18, 0.94) 100%
+    radial-gradient(
+      240px circle at var(--mx, -999px) var(--my, -999px),
+      rgba(44, 232, 255, 0.09) 0%,
+      transparent 58%
     ),
-    linear-gradient(
-      126deg,
-      rgba(34, 48, 72, 0.78) 0%,
-      rgba(18, 26, 42, 0.56) 31%,
-      rgba(220, 242, 255, 0.28) 31.3%,
-      rgba(6, 8, 13, 0.96) 31.8%,
-      #040508 100%
-    ),
-    linear-gradient(#040508, #040508);
+    linear-gradient(180deg, #0B1019 0%, #05070C 46%, #020306 100%);
   box-shadow:
-    0 26px 58px -12px rgba(0, 0, 0, 0.98),
-    inset 0 1.5px 0 rgba(235, 248, 255, 0.34),
-    inset 0 -3px 0 rgba(0, 0, 0, 0.96);
+    0 26px 56px -8px rgba(0, 0, 0, 0.98),
+    inset 0 1.5px 0 rgba(44, 232, 255, 0.56),
+    inset 0 10px 20px -12px rgba(44, 232, 255, 0.30),
+    inset 0 0 0 1px rgba(44, 232, 255, 0.16),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.98);
 }
 
 /* 45° Diagonal Obsidian Facet Mirror-Glint Sweep on Hover (GPU-only) */
@@ -159,8 +134,8 @@
   background: linear-gradient(
     105deg,
     transparent 0%,
-    rgba(235, 248, 255, 0.20) 48%,
-    rgba(44, 232, 255, 0.18) 52%,
+    rgba(235, 248, 255, 0.22) 48%,
+    rgba(44, 232, 255, 0.20) 52%,
     transparent 100%
   );
   transform: translate3d(-120%, 0, 0) skewX(-24deg);
@@ -171,43 +146,62 @@
   .mecha-frame-interactive:hover > .mecha-facet-glint::after,
   .mecha-track-rim:hover > .mecha-facet-glint::after {
     opacity: 1;
-    transition: transform 560ms var(--ease-out), opacity 180ms ease-out;
+    transition: transform 540ms var(--ease-out), opacity 160ms ease-out;
     transform: translate3d(420%, 0, 0) skewX(-24deg);
   }
   .dark .mecha-frame-interactive:hover::after {
-    background:
-      linear-gradient(
-        154deg,
-        transparent 0%,
-        transparent 72%,
-        rgba(190, 220, 255, 0.14) 72.3%,
-        rgba(24, 34, 54, 0.52) 72.8%,
-        rgba(8, 11, 18, 0.94) 100%
-      ),
-      linear-gradient(
-        126deg,
-        rgba(38, 54, 80, 0.78) 0%,
-        rgba(20, 28, 44, 0.56) 31%,
-        rgba(220, 242, 255, 0.26) 31.3%,
-        rgba(7, 10, 16, 0.96) 31.8%,
-        #040508 100%
-      ),
-      linear-gradient(#040508, #040508);
+    background: linear-gradient(180deg, #0D121D 0%, #06090F 48%, #030407 100%);
+    box-shadow:
+      0 26px 56px -8px rgba(0, 0, 0, 0.98),
+      inset 0 1.5px 0 rgba(44, 232, 255, 0.44),
+      inset 0 0 0 1px rgba(44, 232, 255, 0.18),
+      inset 0 -3px 0 rgba(0, 0, 0, 0.98);
   }
 }
 
-/* Visible CNC-Milled 45° Micro-Weave + 24px Tactical Crosshair Micro-Grid on Recessed Bays */
+/* Magnetic Corner Targeting Crosshairs Snap (4px -> 0px, 150ms) */
+.mecha-lock-brackets .mecha-lock-tl,
+.mecha-lock-brackets .mecha-lock-tr,
+.mecha-lock-brackets .mecha-lock-bl,
+.mecha-lock-brackets .mecha-lock-br {
+  opacity: 0.32;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease-out;
+  will-change: transform, opacity;
+}
+.mecha-lock-brackets .mecha-lock-tl { transform: translate3d(-4px, -4px, 0); }
+.mecha-lock-brackets .mecha-lock-tr { transform: translate3d(4px, -4px, 0); }
+.mecha-lock-brackets .mecha-lock-bl { transform: translate3d(-4px, 4px, 0); }
+.mecha-lock-brackets .mecha-lock-br { transform: translate3d(4px, 4px, 0); }
+@media (hover: hover) {
+  .group:hover > .mecha-lock-brackets .mecha-lock-tl,
+  .group:hover > .mecha-lock-brackets .mecha-lock-tr,
+  .group:hover > .mecha-lock-brackets .mecha-lock-bl,
+  .group:hover > .mecha-lock-brackets .mecha-lock-br,
+  .mecha-frame:hover > .mecha-lock-brackets .mecha-lock-tl,
+  .mecha-frame:hover > .mecha-lock-brackets .mecha-lock-tr,
+  .mecha-frame:hover > .mecha-lock-brackets .mecha-lock-bl,
+  .mecha-frame:hover > .mecha-lock-brackets .mecha-lock-br,
+  .mecha-btn:hover > .mecha-lock-brackets .mecha-lock-tl,
+  .mecha-btn:hover > .mecha-lock-brackets .mecha-lock-tr,
+  .mecha-btn:hover > .mecha-lock-brackets .mecha-lock-bl,
+  .mecha-btn:hover > .mecha-lock-brackets .mecha-lock-br {
+    opacity: 0.96;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Deep Carved Recessed Operating Cavity (28px micro-grid + sharp inner shadow + 1px bottom catchlight) */
 .dark .mecha-recess-bay {
   background:
-    repeating-linear-gradient(135deg, rgba(195, 222, 255, 0.055) 0 1px, transparent 1px 6px),
-    linear-gradient(to right, rgba(44, 232, 255, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(44, 232, 255, 0.045) 1px, transparent 1px),
-    linear-gradient(180deg, #030407 0%, #06080D 100%);
-  background-size: auto, 24px 24px, 24px 24px, auto;
-  border: 1px solid rgba(195, 220, 248, 0.18);
-  border-top-color: rgba(0, 0, 0, 0.96);
+    linear-gradient(to right, rgba(44, 232, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(44, 232, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(180deg, #020306 0%, #05070C 100%);
+  background-size: 28px 28px, 28px 28px, auto;
+  border: 1px solid rgba(195, 220, 248, 0.16);
+  border-top-color: rgba(0, 0, 0, 0.98);
   box-shadow:
     inset 0 10px 24px -4px rgba(0, 0, 0, 0.98),
+    inset 0 1px 0 rgba(0, 0, 0, 0.95),
     inset 0 -1px 0 rgba(195, 220, 248, 0.18);
 }
 
@@ -228,13 +222,131 @@
       rgba(195, 222, 255, 0.34) 0 1px,
       transparent 1px 12px
     ) bottom left / 100% 3px no-repeat,
-    linear-gradient(180deg, rgba(28, 36, 52, 0.85) 0%, rgba(12, 16, 24, 0.92) 100%);
-  border-top: 1px solid rgba(235, 248, 255, 0.16);
+    linear-gradient(180deg, rgba(22, 29, 44, 0.90) 0%, rgba(10, 14, 22, 0.96) 100%);
+  border-top: 1px solid rgba(235, 248, 255, 0.18);
   border-bottom: 1px solid rgba(195, 222, 255, 0.28);
   padding: 0.42rem 0.65rem 0.52rem 0.45rem;
   margin-bottom: 0.72rem;
   clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%);
   box-shadow: inset 0 1px 0 rgba(235, 248, 255, 0.14);
+}
+
+/* Route-Engage Optical Laser Scanline (380ms top-to-bottom sweep across HudViewport) */
+@keyframes mecha-route-scan-sweep {
+  0% {
+    transform: translate3d(0, -28px, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.96;
+  }
+  84% {
+    opacity: 0.82;
+  }
+  100% {
+    transform: translate3d(0, calc(100vh + 28px), 0);
+    opacity: 0;
+  }
+}
+.mecha-route-scanline {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 26px;
+  z-index: 30;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(44, 232, 255, 0.08) 42%,
+    rgba(44, 232, 255, 0.30) 88%,
+    rgba(239, 251, 255, 0.96) 94%,
+    #2CE8FF 100%
+  );
+  box-shadow: 0 2px 14px rgba(44, 232, 255, 0.65);
+  animation: mecha-route-scan-sweep 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+/* Active Perimeter Energy Conduit Pulse (48px x 2px optical bead gliding every 4.5s) */
+@keyframes mecha-energy-seam-glide {
+  0% {
+    transform: translate3d(-56px, 0, 0);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate3d(920px, 0, 0);
+    opacity: 0;
+  }
+}
+.mecha-energy-seam {
+  position: absolute;
+  top: 1px;
+  left: 6px;
+  width: 48px;
+  height: 2px;
+  z-index: 12;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, #2575FF 24%, #2CE8FF 72%, #EFFBFF 100%);
+  box-shadow: 0 0 10px rgba(44, 232, 255, 0.92), 0 0 4px #EFFBFF;
+  animation: mecha-energy-seam-glide 4.5s linear infinite;
+  will-change: transform, opacity;
+}
+
+/* Live Operating 4-Bar Telemetry Equalizer (pure CSS scaleY) */
+@keyframes mecha-eq-pulse {
+  0%, 100% { transform: scaleY(0.28); opacity: 0.65; }
+  45% { transform: scaleY(1); opacity: 1; }
+  72% { transform: scaleY(0.52); opacity: 0.85; }
+}
+.mecha-live-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 1.5px;
+  height: 10px;
+  padding: 0 1px;
+}
+.mecha-live-eq-bar {
+  width: 2px;
+  height: 100%;
+  background: #2CE8FF;
+  box-shadow: 0 0 5px rgba(44, 232, 255, 0.72);
+  transform-origin: bottom center;
+  animation: mecha-eq-pulse 1.15s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.mecha-live-eq-bar:nth-child(2) { animation-delay: 0.18s; animation-duration: 0.95s; }
+.mecha-live-eq-bar:nth-child(3) { animation-delay: 0.36s; animation-duration: 1.3s; }
+.mecha-live-eq-bar:nth-child(4) { animation-delay: 0.12s; animation-duration: 1.05s; }
+:root:not(.dark) .mecha-live-eq-bar {
+  background: var(--accent-primary);
+  box-shadow: none;
+}
+
+/* Primary Trigger Click Power-Surge Bevel Flash (220ms) */
+@keyframes mecha-btn-surge-flash {
+  0% {
+    box-shadow:
+      inset 0 0 0 1.5px #EFFBFF,
+      0 0 22px rgba(44, 232, 255, 0.92);
+    filter: brightness(1.24);
+  }
+  100% {
+    box-shadow:
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.92),
+      inset 0 -3px 0 rgba(2, 6, 18, 0.84);
+    filter: brightness(1);
+  }
+}
+.mecha-btn-surge {
+  animation: mecha-btn-surge-flash 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 /* Cold Machined Titanium Keycaps at Rest */
@@ -397,24 +509,36 @@
 }
 
 /* Respect Minimal HUD intensity, hidden tabs, and prefers-reduced-motion */
-[data-hud-intensity='minimal'] .mecha-facet-glint::after {
+[data-hud-intensity='minimal'] .mecha-facet-glint::after,
+[data-hud-intensity='minimal'] .mecha-route-scanline,
+[data-hud-intensity='minimal'] .mecha-energy-seam {
   display: none !important;
 }
 [data-hud-intensity='minimal'] .mecha-conduit-pulse,
 [data-hud-intensity='minimal'] .mecha-tip-pulse,
+[data-hud-intensity='minimal'] .mecha-live-eq-bar,
 [data-page-hidden='true'] .mecha-conduit-pulse,
-[data-page-hidden='true'] .mecha-tip-pulse {
+[data-page-hidden='true'] .mecha-tip-pulse,
+[data-page-hidden='true'] .mecha-energy-seam,
+[data-page-hidden='true'] .mecha-live-eq-bar,
+[data-page-hidden='true'] .mecha-route-scanline {
   animation-play-state: paused !important;
-  opacity: 0.4;
+  opacity: 0.45;
 }
 @media (prefers-reduced-motion: reduce) {
   .mecha-conduit-pulse,
   .mecha-tip-pulse,
+  .mecha-energy-seam,
+  .mecha-live-eq-bar,
+  .mecha-route-scanline,
+  .mecha-btn-surge,
   .mecha-facet-glint::after {
     animation: none !important;
     transition: none !important;
   }
   .mecha-conduit-pulse,
+  .mecha-energy-seam,
+  .mecha-route-scanline,
   .mecha-facet-glint::after {
     display: none !important;
   }
