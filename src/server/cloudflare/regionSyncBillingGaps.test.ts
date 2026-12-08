@@ -388,4 +388,74 @@ describe('PR 4 review items 3 — region gates on sync/community, health-sync co
       on.db.close();
     }
   });
+
+  it('6. Withdrawing healthDataSyncConsented immediately purges synced cloud health records while preserving non-health sync records', async () => {
+    const { db, env, worker } = setupEnv();
+    try {
+      const adult = await registerUser(worker, env, {
+        email: 'adult-withdraw-health@example.com',
+        birthYear: 1992,
+        birthMonth: 5,
+        deviceId: 'dev-adult-withdraw',
+      });
+      await req(worker, env, 'PATCH', '/api/auth/profile', {
+        cookie: adult.cookie,
+        country: 'US',
+        body: { healthDataSyncConsented: true },
+      });
+
+      // Push one workout (health) and one habit (non-health).
+      const pushHealth = await req(worker, env, 'POST', '/api/sync/push', {
+        cookie: adult.cookie,
+        country: 'US',
+        body: healthPushBody('dev-adult-withdraw', 'workout', 'mut-w-1'),
+      });
+      assert.equal(pushHealth.res.status, 200);
+      const pushHabit = await req(worker, env, 'POST', '/api/sync/push', {
+        cookie: adult.cookie,
+        country: 'US',
+        body: healthPushBody('dev-adult-withdraw', 'habit', 'mut-h-1'),
+      });
+      assert.equal(pushHabit.res.status, 200);
+
+      const beforeHealth = await db
+        .prepare("SELECT COUNT(*) AS cnt FROM sync_records WHERE user_id = ? AND entity_type IN ('workout', 'nutrition_log', 'wellbeing_log')")
+        .bind(adult.user.userId)
+        .first<{ cnt: number }>();
+      assert.equal(Number(beforeHealth?.cnt ?? 0), 1);
+
+      // Withdraw health-data sync consent.
+      const withdraw = await req(worker, env, 'PATCH', '/api/auth/profile', {
+        cookie: adult.cookie,
+        country: 'US',
+        body: { healthDataSyncConsented: false },
+      });
+      assert.equal(withdraw.res.status, 200);
+      assert.equal(Boolean((withdraw.json.user as { healthDataSyncConsented?: boolean }).healthDataSyncConsented), false);
+
+      // Previously synced cloud health records are purged; non-health sync records stay intact.
+      const afterHealth = await db
+        .prepare("SELECT COUNT(*) AS cnt FROM sync_records WHERE user_id = ? AND entity_type IN ('workout', 'nutrition_log', 'wellbeing_log')")
+        .bind(adult.user.userId)
+        .first<{ cnt: number }>();
+      assert.equal(Number(afterHealth?.cnt ?? 0), 0);
+
+      const afterHabit = await db
+        .prepare("SELECT COUNT(*) AS cnt FROM sync_records WHERE user_id = ? AND entity_type = 'habit'")
+        .bind(adult.user.userId)
+        .first<{ cnt: number }>();
+      assert.equal(Number(afterHabit?.cnt ?? 0), 1);
+
+      // Subsequent health push is rejected again.
+      const pushAgain = await req(worker, env, 'POST', '/api/sync/push', {
+        cookie: adult.cookie,
+        country: 'US',
+        body: healthPushBody('dev-adult-withdraw', 'nutrition_log', 'mut-n-2'),
+      });
+      assert.equal(pushAgain.res.status, 403);
+      assert.equal(pushAgain.json.code, 'health_data_sync_consent_required');
+    } finally {
+      db.close();
+    }
+  });
 });

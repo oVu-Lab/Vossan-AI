@@ -337,4 +337,91 @@ describe('Compliance Release Gate — source scans (conflict markers, persisted 
     );
     assert.equal(getBackupSafetyWarning(null), null);
   });
+
+  it('13. Teen Community pages suppress AdSenseSlot for 13_15 and 16_17', () => {
+    const communitySource = readRepoFile('src/presentation/pages/CommunityPage.tsx');
+    assert.match(
+      communitySource,
+      /account\?\.ageBand\s*!==\s*'13_15'\s*&&\s*account\?\.ageBand\s*!==\s*'16_17'[\s\S]*?<AdSenseSlot\s+placementId="community_feed_banner"\s*\/>/,
+      'CommunityPage must suppress community_feed_banner AdSenseSlot for 13_15 and 16_17 accounts',
+    );
+  });
+
+  it('14. Public marketing and legal pages contain zero forbidden overstated or present-tense Paid Premium claims', () => {
+    const publicFiles = [
+      ...listRepoFiles('src/presentation/marketing').filter((f) => f.endsWith('.ts') || f.endsWith('.tsx')),
+      'src/presentation/pages/PublicPages.tsx',
+      'src/presentation/pages/WelcomePage.tsx',
+      'src/presentation/pages/MarketingPages.tsx',
+      'src/domain/legalConsent.ts',
+      'index.html',
+    ];
+    const bannedPatterns = [
+      /tested like flight software/i,
+      /MK-IV AVIONICS/i,
+      /ZERO TELEMETRY/i,
+      /go ad-free for \$0\.99\/month/i,
+    ];
+    const violations: string[] = [];
+    for (const rel of publicFiles) {
+      const text = readRepoFile(rel);
+      for (const rx of bannedPatterns) {
+        if (rx.test(text)) {
+          violations.push(`${rel} matched ${rx}`);
+        }
+      }
+    }
+    assert.deepEqual(violations, [], `Forbidden public marketing/legal claims found:\n${violations.join('\n')}`);
+  });
+
+  it('15. Live legal catalog covers retention legal-hold/2-year audit, MHMDA health-data, full Community Guidelines, and Privacy disclosures', () => {
+    const flatten = (id: Parameters<typeof getLegalPolicyById>[0]): string => {
+      const p = getLegalPolicyById(id)!;
+      assert.ok(p, `Missing legal policy ${id}`);
+      return [
+        p.title,
+        p.summary,
+        p.effectiveDate ?? '',
+        ...p.sections.flatMap((s) => [s.heading, ...s.paragraphs, ...(s.bullets ?? [])]),
+      ].join('\n');
+    };
+
+    const retention = flatten('data_retention');
+    assert.match(retention, /legal hold/i);
+    assert.match(retention, /18 U\.S\.C\. § 2258A\(h\)/);
+    assert.match(retention, /2 years/i);
+    assert.match(retention, /90-day/i);
+    assert.match(retention, /30 days/i);
+    assert.match(retention, /24 months/i);
+    assert.match(retention, /Blocks/i);
+    assert.match(retention, /Reports/i);
+    assert.match(retention, /Strikes/i);
+
+    const health = flatten('health_data');
+    assert.match(health, /Cloudflare/);
+    assert.match(health, /BYOK AI Provider/i);
+    assert.match(health, /withdraw/i);
+    assert.match(health, /deletes your previously synced cloud workout, nutrition, and wellbeing records/i);
+    assert.match(health, /Leaderboard/i);
+
+    const guidelines = flatten('community_guidelines');
+    assert.match(guidelines, /December 2026/);
+    assert.match(guidelines, /parent or legal guardian/i);
+    assert.match(guidelines, /NCMEC/);
+    assert.match(guidelines, /race, ethnicity, national origin, religion, disability, sex, gender identity, sexual orientation, age, or serious illness/i);
+    assert.match(guidelines, /Someone may be under 13/);
+    assert.match(guidelines, /\[ABUSE\]/);
+    assert.match(guidelines, /\[TAKEDOWN\]/);
+    assert.match(guidelines, /\[PARENT REQUEST\]/);
+    assert.match(guidelines, /\[APPEAL\]/);
+    assert.match(guidelines, /Strikes expire after 90 days/);
+
+    const privacy = flatten('privacy');
+    assert.match(privacy, /Community Data Collected/i);
+    assert.match(privacy, /Law Enforcement & Data Requests/i);
+    assert.match(privacy, /\[LEGAL REQUEST\]/);
+    assert.match(privacy, /discard your birth month and year immediately after signup/i);
+    assert.match(privacy, /month you turn 18 \(YYYY-MM/i);
+    assert.match(privacy, /human reviewers may read them/i);
+  });
 });
