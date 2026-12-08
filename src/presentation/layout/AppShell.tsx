@@ -900,7 +900,7 @@ export const AppShell: React.FC = () => {
           <>
             <LegacyNavigation />
             <div className="flex flex-1 min-w-0 h-full max-h-full flex-col min-h-0">
-              <HudViewport sectionLabel={routeLabel} reducedMotion={reducedMotion}>
+              <HudViewport sectionLabel={routeLabel} routeKey={location.pathname} reducedMotion={reducedMotion} enableScanline={!reducedMotion && hudIntensity.level !== 'minimal'}>
                 <main
                   className={
                     isViewportLockedRoute
@@ -935,7 +935,7 @@ export const AppShell: React.FC = () => {
               effectsPanelBoot={hudIntensity.effects.panelBoot}
             />
             <div className="flex flex-1 min-w-0 h-full max-h-full flex-col min-h-0">
-              <HudViewport sectionLabel={routeLabel} reducedMotion={reducedMotion}>
+              <HudViewport sectionLabel={routeLabel} routeKey={location.pathname} reducedMotion={reducedMotion} enableScanline={!reducedMotion && hudIntensity.level !== 'minimal'}>
                 <main
                   className={
                     isViewportLockedRoute
