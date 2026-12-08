@@ -657,18 +657,22 @@ export const HudViewport: React.FC<{
         <span aria-hidden="true" className="hud-plate-notch n-tl opacity-90" />
         <span aria-hidden="true" className="hud-plate-notch n-br opacity-90" />
 
-        {/* Subtle industrial outer bezel coordinate stamps */}
+        {/* Readable industrial outer bezel coordinate stamps with crisp 1px metallic tick separators */}
         <span
           aria-hidden="true"
-          className="pointer-events-none hidden lg:block absolute top-[3px] left-7 z-[2] font-mono text-[8.5px] uppercase tracking-[0.16em] text-[var(--ink-muted)] opacity-55 select-none"
+          className="pointer-events-none hidden lg:inline-flex items-center gap-1.5 absolute top-[3px] left-7 z-[2] font-mono text-[8.5px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)] opacity-80 select-none"
         >
-          SEC // VOSSAN-OS
+          <span className="h-2 w-[1px] bg-[var(--border-strong)]" />
+          <span>SEC // VOSSAN-OS</span>
+          <span className="h-2 w-[1px] bg-[var(--border-strong)]" />
         </span>
         <span
           aria-hidden="true"
-          className="pointer-events-none hidden lg:block absolute top-[3px] right-7 z-[2] font-mono text-[8.5px] uppercase tracking-[0.16em] text-[var(--ink-muted)] opacity-55 select-none"
+          className="pointer-events-none hidden lg:inline-flex items-center gap-1.5 absolute top-[3px] right-7 z-[2] font-mono text-[8.5px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)] opacity-80 select-none"
         >
-          MEM: LOCAL
+          <span className="h-2 w-[1px] bg-[var(--border-strong)]" />
+          <span>MEM: LOCAL</span>
+          <span className="h-2 w-[1px] bg-[var(--border-strong)]" />
         </span>
 
         {/* Scrollable content layer inside the display plate */}

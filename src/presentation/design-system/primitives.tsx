@@ -81,14 +81,14 @@ export const Button: React.FC<ButtonProps> = ({
           {/* Machined left blade: cold brushed titanium at rest -> ignites to cryo-cyan on hover */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute left-[2px] top-[4px] bottom-[4px] w-[3px] bg-[rgba(185,204,228,0.52)] dark:bg-[rgba(185,204,228,0.46)] transition-[background-color,box-shadow,opacity] duration-150 group-hover:bg-[#2CE8FF] group-hover:shadow-[0_0_9px_#2CE8FF] group-focus-visible:bg-[#2CE8FF]"
+            className="pointer-events-none absolute left-[2px] top-[4px] bottom-[4px] w-[3.5px] bg-[rgba(195,216,242,0.62)] dark:bg-[rgba(210,230,255,0.58)] transition-[background-color,box-shadow,opacity] duration-150 group-hover:bg-[#2CE8FF] group-hover:shadow-[0_0_10px_#2CE8FF] group-focus-visible:bg-[#2CE8FF]"
           />
           {/* Crisp top-edge metallic silver specular hairline */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-[1px] left-[8px] right-[12px] h-[1px] opacity-70"
+            className="pointer-events-none absolute top-[1px] left-[8px] right-[12px] h-[1.5px] opacity-85"
             style={{
-              background: 'linear-gradient(90deg, rgba(235, 246, 255, 0.62) 0%, rgba(160, 178, 206, 0.14) 100%)',
+              background: 'linear-gradient(90deg, rgba(240, 250, 255, 0.78) 0%, rgba(175, 198, 228, 0.22) 100%)',
             }}
           />
           {/* Right micro-chevron hardware index */}
