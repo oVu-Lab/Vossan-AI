@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Award, CheckCircle2, Flame, Lock, Plus, Trash2, Trophy } from 'lucide-react';
+import { Award, CheckCircle2, Flame, Lock, Plus, Sparkles, Target, Timer, Trash2, Trophy, Wind } from 'lucide-react';
 import { toDateKey } from '../../domain/dates';
 import {
   ACHIEVEMENT_CATALOG,
@@ -553,28 +553,48 @@ export const AchievementsPage: React.FC = () => {
                       return (
                       <div
                         key={ach.id}
-                        className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-2 flex flex-col justify-between gap-1"
+                        className="group mecha-frame mecha-frame-interactive mecha-cut-xs relative overflow-hidden p-2.5 flex flex-col justify-between gap-2"
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                            {ach.category}
+                        <span aria-hidden="true" className="mecha-facet-glint" />
+                        <div className="relative z-10 flex items-start gap-2.5">
+                          {/* Sculpted Hexagonal Obsidian Emblem Socket */}
+                          <span
+                            aria-hidden="true"
+                            className="mecha-hex-socket shrink-0 w-9 h-9 p-[1.5px] bg-gradient-to-br from-[rgba(226,238,255,0.46)] via-[rgba(120,138,165,0.22)] to-[rgba(44,232,255,0.34)] flex items-center justify-center"
+                          >
+                            <span className="mecha-hex-socket w-full h-full bg-[#06080D] dark:bg-[#05070B] flex items-center justify-center text-[#2CE8FF]">
+                              <Award className="w-4 h-4" />
+                            </span>
                           </span>
-                          <span className="font-mono text-[11px] font-semibold text-[var(--highlight-primary)]">
-                            +{ach.xpReward} XP
-                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="font-mono text-[9.5px] font-bold uppercase tracking-[0.12em] text-[var(--ink-muted)] truncate">
+                                {ach.category}
+                              </span>
+                              <span
+                                className="px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-[var(--highlight-primary)] bg-[var(--highlight-soft)] border border-[var(--highlight-primary)]/40 shrink-0"
+                                style={{ clipPath: 'polygon(4px 0, 100% 0, 100% 100%, 0 100%, 0 4px)' }}
+                              >
+                                +{ach.xpReward} XP
+                              </span>
+                            </div>
+                            <p className="font-display text-xs sm:text-[13px] font-bold text-[var(--ink-primary)] truncate mt-0.5">
+                              {ach.title}
+                            </p>
+                            <p className="text-[11px] text-[var(--ink-secondary)] leading-snug line-clamp-2 mt-0.5">
+                              {ach.unlockConditionText}
+                            </p>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-1.5">
-                          <HexBadge size={22} color="var(--accent-primary)">
-                            <Award className="w-2.5 h-2.5" />
-                          </HexBadge>
-                          <p className="font-display text-xs font-semibold text-[var(--ink-primary)] truncate">
-                            {ach.title}
-                          </p>
+                        <div className="relative z-10 space-y-1 pt-1 border-t border-[var(--border-subtle)]">
+                          <div className="flex items-center justify-between font-mono text-[9.5px] tabular-nums text-[var(--ink-muted)]">
+                            <span>PROGRESS</span>
+                            <span className="text-[var(--ink-secondary)] font-semibold">
+                              {Math.min(current, target)}/{target}
+                            </span>
+                          </div>
+                          <SegmentedGauge percent={progress} segments={10} height={6} label={`${ach.title} progress ${progress}%`} />
                         </div>
-                        <p className="text-[12px] text-[var(--ink-secondary)] leading-snug line-clamp-2">
-                          {ach.unlockConditionText}
-                        </p>
-                        <SegmentedGauge percent={progress} segments={10} height={4} label={`${ach.title} progress ${progress}%`} />
                       </div>
                     );
                     })}
@@ -585,23 +605,34 @@ export const AchievementsPage: React.FC = () => {
             <ChamferPanel chamfer="md" trackPointer className="lg:col-span-5 p-3.5 flex flex-col justify-between gap-2.5">
               <div className="space-y-2">
                 <SectionHeader title="XP Rewards" />
-                <ul className="grid grid-cols-2 gap-1.5 text-xs font-mono">
+                <ul className="grid grid-cols-2 gap-2 text-xs font-mono">
                   {[
-                    ['Focus Session', '+25 XP'],
-                    ['Movement', '+30 XP'],
-                    ['Habit Check-In', '+15 XP'],
-                    ['Planner Task', '+10 XP'],
-                    ['Reflection', '+20 XP'],
-                    ['Breathing Reset', '+15 XP'],
-                  ].map(([source, reward]) => (
+                    { source: 'Focus Session', reward: '+25 XP', icon: Timer, accent: '#2CE8FF' },
+                    { source: 'Movement', reward: '+30 XP', icon: Flame, accent: '#FF4D1F' },
+                    { source: 'Habit Check-In', reward: '+15 XP', icon: CheckCircle2, accent: '#0EE89A' },
+                    { source: 'Planner Task', reward: '+10 XP', icon: Target, accent: '#2575FF' },
+                    { source: 'Reflection', reward: '+20 XP', icon: Sparkles, accent: '#A78BFA' },
+                    { source: 'Breathing Reset', reward: '+15 XP', icon: Wind, accent: '#67D9FF' },
+                  ].map(({ source, reward, icon: ActionIcon, accent }) => (
                     <li
                       key={source}
-                      className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-2 flex items-center justify-between gap-1.5"
+                      className="group mecha-recess-bay relative overflow-hidden pl-3 pr-2.5 py-2 flex items-center justify-between gap-1.5 transition-colors hover:border-[var(--accent-hover)]"
                     >
-                      <span className="text-[11px] text-[var(--ink-primary)] font-sans font-medium truncate">
-                        {source}
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute left-0 top-1 bottom-1 w-[3px] transition-shadow duration-150 group-hover:shadow-[0_0_8px_currentColor]"
+                        style={{ backgroundColor: accent, color: accent }}
+                      />
+                      <span className="flex items-center gap-1.5 min-w-0">
+                        <ActionIcon className="w-3.5 h-3.5 shrink-0" style={{ color: accent }} aria-hidden="true" />
+                        <span className="text-[11px] text-[var(--ink-primary)] font-sans font-medium truncate">
+                          {source}
+                        </span>
                       </span>
-                      <span className="text-[10.5px] text-[var(--highlight-primary)] font-semibold shrink-0 tabular-nums">
+                      <span
+                        className="px-1.5 py-0.5 text-[10px] font-bold shrink-0 tabular-nums text-[var(--highlight-primary)] bg-[var(--highlight-soft)]"
+                        style={{ clipPath: 'polygon(4px 0, 100% 0, 100% 100%, 0 100%, 0 4px)' }}
+                      >
                         {reward}
                       </span>
                     </li>
