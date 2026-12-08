@@ -34,6 +34,10 @@ interface MockUserRow {
   subscription_status: string;
   created_at_ms: number;
   updated_at_ms: number;
+  age_band?: string | null;
+  turns_18_month?: string | null;
+  leaderboard_opted_in?: number | null;
+  guardian_consent_attested_at_ms?: number | null;
 }
 
 interface MockSessionRow {
@@ -85,6 +89,10 @@ function createLightweightMockD1() {
         passwordSalt,
         displayName,
         handle,
+        ageBand,
+        turns18Month,
+        leaderboardOptedIn,
+        guardianConsentAttestedAtMs,
         createdAtMs,
         updatedAtMs,
       ] = query.params as [
@@ -95,12 +103,20 @@ function createLightweightMockD1() {
         string,
         string,
         string,
+        string,
+        string | null,
+        number,
+        number | null,
         number,
         number,
       ];
       users.set(userId, {
         user_id: userId,
         account_id_hash: accountIdHash,
+        age_band: ageBand,
+        turns_18_month: turns18Month,
+        leaderboard_opted_in: leaderboardOptedIn,
+        guardian_consent_attested_at_ms: guardianConsentAttestedAtMs,
         email,
         password_hash: passwordHash,
         password_salt: passwordSalt,
@@ -303,7 +319,9 @@ describe('legalConsentServer — registerAccount Terms acceptance enforcement & 
       env,
       email: 'declined@example.com',
       password: 'StrongPassword123!',
-      displayName: 'Declined User',
+      birthYear: 1995,
+        birthMonth: 6,
+        displayName: 'Declined User',
       termsAcceptance: {
         policyId: 'terms',
         policyVersion: '3.0.0',
@@ -330,7 +348,9 @@ describe('legalConsentServer — registerAccount Terms acceptance enforcement & 
       env,
       email: 'accepted@example.com',
       password: 'StrongPassword123!',
-      displayName: 'Accepted User',
+      birthYear: 1995,
+        birthMonth: 6,
+        displayName: 'Accepted User',
       termsAcceptance: {
         policyId: 'terms',
         policyVersion: '3.0.0',
@@ -362,7 +382,9 @@ describe('legalConsentServer — registerAccount Terms acceptance enforcement & 
       env,
       email: 'legacy@example.com',
       password: 'StrongPassword123!',
-      displayName: 'Legacy User',
+      birthYear: 1995,
+        birthMonth: 6,
+        displayName: 'Legacy User',
       nowMs: Date.parse('2026-12-01T12:00:00.000Z'),
     });
 
@@ -384,7 +406,9 @@ describe('legalConsentServer — registerAccount Terms acceptance enforcement & 
       env,
       email: 'stale@example.com',
       password: 'StrongPassword123!',
-      displayName: 'Stale User',
+      birthYear: 1995,
+        birthMonth: 6,
+        displayName: 'Stale User',
       termsAcceptance: {
         policyId: 'terms',
         policyVersion: '2.0.0',
@@ -411,7 +435,9 @@ describe('legalConsentServer — registerAccount Terms acceptance enforcement & 
       env,
       email: 'malformed@example.com',
       password: 'StrongPassword123!',
-      displayName: 'Malformed User',
+      birthYear: 1995,
+        birthMonth: 6,
+        displayName: 'Malformed User',
       termsAcceptance: { policyId: 'terms', policyVersion: '3.0.0' },
       nowMs: Date.parse('2026-12-01T12:00:00.000Z'),
     });
@@ -481,6 +507,8 @@ describe('legalConsentServer — POST /api/sync/push consent withdrawal enforcem
         env,
         email: 'sync-user@example.com',
         password: 'StrongPassword123!',
+        birthYear: 1995,
+        birthMonth: 6,
         displayName: 'Sync User',
         termsAcceptance: {
           policyId: 'terms',
@@ -499,6 +527,7 @@ describe('legalConsentServer — POST /api/sync/push consent withdrawal enforcem
           Cookie: `meridian_auth_sid=${reg.sessionToken}`,
           'Content-Type': 'application/json',
           'x-vossan-sync-consent': 'denied',
+          'X-Vossan-Country': 'US',
         },
         body: JSON.stringify({
           deviceId: reg.deviceId,
@@ -516,6 +545,7 @@ describe('legalConsentServer — POST /api/sync/push consent withdrawal enforcem
         category: 'sync_push',
         requestId: 'req-sync-consent-test',
         nowMs,
+        country: 'US',
         respondJson: (status, payload, extraHeaders) =>
           new Response(JSON.stringify(payload), {
             status,

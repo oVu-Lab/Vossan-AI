@@ -4,7 +4,8 @@ import type {
   RecoveryKeyBlob,
 } from '../../domain/e2eeContracts';
 import type { DevicePlatform, LeaderboardPeriod } from '../../domain/premiumContracts';
-import type { SyncPushBatchRequest } from '../../domain/syncContracts';
+import { isHealthSyncEntityType, type SyncPushBatchRequest } from '../../domain/syncContracts';
+import { evaluateRegionStatus, type RegionPolicyFlags } from '../../domain/regionPolicy';
 import { CSRF_HEADER_NAME, maybeIssueCsrfHeader, readBoundedJsonBody } from '../security/corsAndCsrf';
 import { ENDPOINT_POLICY_REGISTRY, type EndpointCategory } from '../security/policyRegistry';
 import {
@@ -97,6 +98,7 @@ export function isPremiumApiRoute(pathname: string): boolean {
     pathname === '/api/account/export' ||
     pathname.startsWith('/api/sync/') ||
     pathname === '/api/leaderboard' ||
+    pathname === '/api/region-status' ||
     pathname.startsWith('/api/community/')
   );
 }
@@ -111,13 +113,40 @@ export interface PremiumRouteContext {
   requestId: string;
   nowMs: number;
   clientIp?: string;
+  /**
+   * Edge-resolved caller country (ISO-3166-1 alpha-2, 'XX' when unknown).
+   * Resolved by the Worker from `request.cf?.country` first, falling back to the
+   * `X-Vossan-Country` header only when `request.cf` is absent (Service Binding
+   * hop from `functions/api/[[path]].ts` or local tests). Never trust a raw
+   * client-supplied header when `request.cf?.country` is present.
+   */
+  country: string;
   emailProvider?: EmailDeliveryProviderPort;
   fetchImpl?: typeof fetch;
   respondJson: (status: number, payload: unknown, extraHeaders?: Record<string, string>) => Response;
 }
 
+/**
+ * Region gating is enforced on the production Worker only. Local/dev/test
+ * environments (and the unit-test worker harness) run without edge country
+ * data, so gating there would reject every request that lacks a country
+ * header. Production fail-closed behavior is covered by
+ * `ageBandAndRegion.test.ts` (ENVIRONMENT: 'production').
+ */
+export function isRegionGateEnforced(env: MeridianWorkerEnv): boolean {
+  return env.ENVIRONMENT === 'production';
+}
+
+export function getRegionPolicyFlags(env: MeridianWorkerEnv): RegionPolicyFlags {
+  return {
+    allowEeaUkCloud: env.ALLOW_EEA_UK_CLOUD === 'true',
+    allowEeaUkCommunity: env.ALLOW_EEA_UK_COMMUNITY === 'true',
+    certifiedCmpActive: env.CERTIFIED_CMP_ACTIVE === 'true',
+  };
+}
+
 export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<Response> {
-  const { request, url, method, pathname, env, category, requestId, nowMs, respondJson } = ctx;
+  const { request, url, method, pathname, env, category, requestId, nowMs, respondJson, country } = ctx;
   const db = env.MERIDIAN_DB;
 
   const authSessionHeaders = async (sessionToken: string): Promise<Record<string, string>> => {
@@ -186,6 +215,12 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
 
   /* ------------------------- Public / Signed Billing Routes ------------------------- */
 
+  // GET /api/region-status — unauthenticated edge region evaluation (fail-closed).
+  // Used by AdSenseSlot, the AI provider panel (Gemini eligibility), and signup.
+  if (pathname === '/api/region-status' && method === 'GET') {
+    return respondJson(200, evaluateRegionStatus(country, getRegionPolicyFlags(env)));
+  }
+
   // GET /api/billing/config — Server-controlled centralized monthly pricing & availability
   if (pathname === '/api/billing/config' && method === 'GET') {
     return respondJson(200, { billing: getBillingPublicConfig(env) });
@@ -237,6 +272,16 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
     const bodyRes = await parseBody();
     if (!bodyRes.ok) return bodyRes.response;
     const b = bodyRes.data;
+    // US-first fail-closed region gate (production Worker only): blocked/unknown
+    // countries cannot create cloud accounts at launch.
+    if (isRegionGateEnforced(env) && evaluateRegionStatus(country, getRegionPolicyFlags(env)).restricted) {
+      return respondJson(403, {
+        code: 'REGION_RESTRICTED',
+        message: 'Cloud accounts are not available in your region yet. You can keep using the free offline workspace on this device without an account.',
+        retryable: false,
+        requestId,
+      });
+    }
     const reg = await registerAccount({
       db,
       env,
@@ -248,6 +293,9 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
       deviceLabel: typeof b.deviceLabel === 'string' ? b.deviceLabel : undefined,
       platform: (b.platform === 'pwa_desktop' || b.platform === 'pwa_mobile' ? b.platform : 'web') as DevicePlatform,
       termsAcceptance: b.termsAcceptance,
+      birthYear: typeof b.birthYear === 'number' ? b.birthYear : undefined,
+      birthMonth: typeof b.birthMonth === 'number' ? b.birthMonth : undefined,
+      guardianConsentAttested: b.guardianConsentAttested === true,
       nowMs,
     });
     if (!reg.ok) {
@@ -407,11 +455,34 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
     );
   }
 
-  // PATCH /api/auth/profile — update public displayName / bio / equippedBadgeId
+  // PATCH /api/auth/profile — update public displayName / bio / equippedBadgeId,
+  // health-data sync consent, and leaderboard opt-in.
+  // Age band and turns-18 month are server-locked: any client attempt to mutate
+  // them is rejected (contact support for corrections).
   if (pathname === '/api/auth/profile' && method === 'PATCH') {
     const bodyRes = await parseBody();
     if (!bodyRes.ok) return bodyRes.response;
     const b = bodyRes.data;
+    if (
+      b.ageBand !== undefined ||
+      b.turns18Month !== undefined ||
+      b.turns_18_month !== undefined
+    ) {
+      return respondJson(403, {
+        code: 'age_locked_contact_support',
+        message: 'Your age tier is locked after signup. Contact vossan.contact@gmail.com for corrections.',
+        retryable: false,
+        requestId,
+      });
+    }
+    if (b.healthDataSyncConsented === true && auth.user.ageBand === '13_15') {
+      return respondJson(403, {
+        code: 'health_data_sync_blocked_for_age_band',
+        message: 'Health data sync (workouts, nutrition, wellbeing) stays local on-device only for ages 13–15.',
+        retryable: false,
+        requestId,
+      });
+    }
     const updated = await updatePublicProfileMetadata({
       db,
       userId: auth.user.userId,
@@ -419,6 +490,8 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
       publicBio: typeof b.publicBio === 'string' ? b.publicBio : undefined,
       equippedBadgeId:
         b.equippedBadgeId === null || typeof b.equippedBadgeId === 'string' ? b.equippedBadgeId : undefined,
+      healthDataSyncConsented: typeof b.healthDataSyncConsented === 'boolean' ? b.healthDataSyncConsented : undefined,
+      leaderboardOptedIn: typeof b.leaderboardOptedIn === 'boolean' ? b.leaderboardOptedIn : undefined,
       nowMs,
     });
     if (!updated) {
@@ -963,6 +1036,19 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
         });
       }
       return boundPushDevice.response;
+    }
+    // Health-data sync is hard-blocked for ages 13–15 by design: workout /
+    // nutrition / wellbeing records stay local on-device only.
+    if (
+      auth.user.ageBand === '13_15' &&
+      batch.mutations.some((m) => isHealthSyncEntityType(String((m as { entityType?: unknown }).entityType ?? '')))
+    ) {
+      return respondJson(403, {
+        code: 'health_data_sync_blocked_for_age_band',
+        message: 'Health data sync (workouts, nutrition, wellbeing) stays local on-device only for ages 13–15.',
+        retryable: false,
+        requestId,
+      });
     }
     const pushRes = await handleSyncPush({
       db,

@@ -861,6 +861,9 @@ export interface PremiumBackendPort {
     deviceLabel: string;
     platform: import('../domain/premiumContracts').DevicePlatform;
     termsAcceptance?: import('../domain/legalConsent').TermsAcceptanceProof;
+    birthYear?: number;
+    birthMonth?: number;
+    guardianConsentAttested?: boolean;
   }): Promise<{
     user: import('../domain/premiumContracts').AuthenticatedAccount;
     deviceId: string;
@@ -882,6 +885,8 @@ export interface PremiumBackendPort {
     displayName?: string;
     publicBio?: string;
     equippedBadgeId?: string | null;
+    healthDataSyncConsented?: boolean;
+    leaderboardOptedIn?: boolean;
   }): Promise<import('../domain/premiumContracts').AuthenticatedAccount>;
   getEntitlements(): Promise<{
     entitlement: import('../domain/premiumContracts').ServerEntitlementSnapshot | null;
@@ -1160,6 +1165,9 @@ export interface PremiumServicePort {
     handle?: string;
     platform?: import('../domain/premiumContracts').DevicePlatform;
     termsAcceptance?: import('../domain/legalConsent').TermsAcceptanceProof;
+    birthYear?: number;
+    birthMonth?: number;
+    guardianConsentAttested?: boolean;
   }): Promise<{
     user: import('../domain/premiumContracts').AuthenticatedAccount;
     deviceId: string;
@@ -1179,6 +1187,8 @@ export interface PremiumServicePort {
     displayName?: string;
     publicBio?: string;
     equippedBadgeId?: string | null;
+    healthDataSyncConsented?: boolean;
+    leaderboardOptedIn?: boolean;
   }): Promise<import('../domain/premiumContracts').AuthenticatedAccount>;
   getEntitlements(): Promise<{
     entitlement: import('../domain/premiumContracts').ServerEntitlementSnapshot | null;

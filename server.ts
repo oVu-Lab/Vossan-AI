@@ -1163,6 +1163,7 @@ async function createServer() {
         category: classifyEndpointCategory(method, fullPath),
         requestId,
         nowMs: Date.now(),
+        country: 'US',
         respondJson: (status, payload, extraHeaders) =>
           new globalThis.Response(JSON.stringify(payload), {
             status,

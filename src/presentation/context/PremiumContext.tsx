@@ -158,6 +158,21 @@ export interface PremiumContextValue {
     displayName: string;
     handle?: string;
     termsAcceptance: TermsAcceptanceProof;
+    birthYear?: number;
+    birthMonth?: number;
+    guardianConsentAttested?: boolean;
+  }) => Promise<void>;
+  /**
+   * CSRF-protected profile update (display name / bio / badge, health-data sync
+   * consent, leaderboard opt-in) via `PremiumService.syncPublicProfileMetadata`.
+   * Refreshes the cached `account` state from the server response.
+   */
+  updateAccountProfile: (patch: {
+    displayName?: string;
+    publicBio?: string;
+    equippedBadgeId?: string | null;
+    healthDataSyncConsented?: boolean;
+    leaderboardOptedIn?: boolean;
   }) => Promise<void>;
   loginAccount: (params: {
     email: string;
@@ -681,6 +696,9 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
       displayName: string;
       handle?: string;
       termsAcceptance: TermsAcceptanceProof;
+      birthYear?: number;
+      birthMonth?: number;
+      guardianConsentAttested?: boolean;
     }) => {
       setAuthLoading(true);
       setAuthError(null);
@@ -719,6 +737,30 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
       pushToast,
       broadcastAccountChange,
     ],
+  );
+
+  const updateAccountProfile = useCallback(
+    async (patch: {
+      displayName?: string;
+      publicBio?: string;
+      equippedBadgeId?: string | null;
+      healthDataSyncConsented?: boolean;
+      leaderboardOptedIn?: boolean;
+    }) => {
+      setAuthLoading(true);
+      setAuthError(null);
+      try {
+        const updated = await premiumService.syncPublicProfileMetadata(patch);
+        setAccount(updated);
+      } catch (err) {
+        const msg = toSafeConsumerMessage(err, 'Profile update could not be completed. Please try again.');
+        setAuthError(msg);
+        throw new Error(msg);
+      } finally {
+        setAuthLoading(false);
+      }
+    },
+    [premiumService],
   );
 
   const loginAccount = useCallback(
@@ -1388,6 +1430,7 @@ export const PremiumProvider: React.FC<{ children: React.ReactNode }> = ({ child
     updateSyncConsents,
     recheckAds,
     registerAccount,
+    updateAccountProfile,
     loginAccount,
     logoutAccount,
     refreshDevices,

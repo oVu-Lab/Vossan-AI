@@ -9,13 +9,41 @@ import { ChamferPanel } from '../design-system/hud';
 import { Button, ErrorState, PageHeader, SegmentedTabs, SkeletonBlock } from '../design-system/primitives';
 
 export const LeaderboardPage: React.FC = () => {
-  const { services } = useApp();
-  const { experience, account } = usePremium();
+  const { services, pushToast } = useApp();
+  const { experience, account, updateAccountProfile } = usePremium();
   const [period, setPeriod] = useState<LeaderboardPeriod>('weekly');
   const [page, setPage] = useState(1);
   const [board, setBoard] = useState<LeaderboardPageResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [visibilityBusy, setVisibilityBusy] = useState(false);
+
+  // Leaderboard visibility (PR 2, Item 4): routed through the CSRF-protected
+  // PremiumContext profile-update pipeline (PATCH /api/auth/profile), never a
+  // raw fetch. Nickname-only; hidden by default for ages 13–15.
+  const handleVisibilityToggle = async (next: boolean) => {
+    if (!account || visibilityBusy) return;
+    setVisibilityBusy(true);
+    try {
+      await updateAccountProfile({ leaderboardOptedIn: next });
+      pushToast({
+        title: next ? 'You are now visible on the Leaderboard' : 'You are now hidden from the Leaderboard',
+        description: next
+          ? 'Your nickname, level, and verified XP appear in rankings.'
+          : 'Your nickname no longer appears in rankings. You can re-enable it anytime.',
+        tone: 'info',
+      });
+      await loadLeaderboard();
+    } catch (err) {
+      pushToast({
+        title: 'Could not update leaderboard visibility',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    } finally {
+      setVisibilityBusy(false);
+    }
+  };
 
   const loadLeaderboard = useCallback(async () => {
     if (!experience.showPremiumFeatures || !account) return;
@@ -126,6 +154,29 @@ export const LeaderboardPage: React.FC = () => {
           </div>
         ) : (
           <div className="flex flex-col gap-3 lg:min-h-0 lg:flex-1">
+            {/* Leaderboard visibility toggle (nickname-only; one-tap hide anytime) */}
+            <ChamferPanel chamfer="md" className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+              <div>
+                <p className="text-xs font-semibold text-[var(--ink-primary)]">Leaderboard Visibility</p>
+                <p className="text-[11px] text-[var(--ink-secondary)]">
+                  {account.ageBand === '13_15'
+                    ? 'Hidden by default for ages 13–15. You can opt in with your nickname only.'
+                    : 'Nickname-only. Hide your ranking anytime with one tap.'}
+                </p>
+              </div>
+              <label className="flex items-center gap-2 text-xs text-[var(--ink-secondary)] cursor-pointer">
+                <span>Show me on the Leaderboard</span>
+                <input
+                  type="checkbox"
+                  data-testid="toggle-leaderboard-visibility"
+                  disabled={visibilityBusy}
+                  checked={Boolean(account.leaderboardOptedIn)}
+                  onChange={(e) => void handleVisibilityToggle(e.target.checked)}
+                  className="w-4 h-4 accent-[var(--accent-primary)] cursor-pointer"
+                />
+              </label>
+            </ChamferPanel>
+
             {/* Current User Standing */}
             {board?.currentUserEntry && (
               <ChamferPanel chamfer="md" accentTop className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">

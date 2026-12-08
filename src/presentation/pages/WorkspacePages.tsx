@@ -1740,6 +1740,24 @@ export const PrivacyPage: React.FC = () => {
             >
               Data Retention
             </Link>
+            <Link
+              to="/legal/health-data"
+              className="inline-flex items-center min-h-[24px] px-2 text-[10.5px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
+            >
+              Health Data
+            </Link>
+            <Link
+              to="/legal/copyright"
+              className="inline-flex items-center min-h-[24px] px-2 text-[10.5px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
+            >
+              Copyright / DMCA
+            </Link>
+            <Link
+              to="/legal/community-guidelines"
+              className="inline-flex items-center min-h-[24px] px-2 text-[10.5px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
+            >
+              Community Guidelines
+            </Link>
           </div>
         </ChamferPanel>
       </div>

@@ -33,6 +33,9 @@ function createTestWorker(overrides?: {
     ALLOWED_ORIGINS: ORIGIN,
     MERIDIAN_DB: db,
     USER_SYNC_COORDINATOR: syncCoordinator,
+    // Billing tests exercise the Stripe checkout/portal paths, which are
+    // behind the paid-premium launch flag (PR 2: paid_premium_unavailable).
+    ENABLE_PAID_PREMIUM: 'true',
     ...overrides?.env,
   };
   const worker = createMeridianWorkerHandler({
@@ -56,6 +59,9 @@ async function apiReq(
 ) {
   const headers: Record<string, string> = {
     Origin: ORIGIN,
+    // Production-env worker enforces the US-first region gate (PR 2); tests
+    // present an explicit edge country so registration is not fail-closed.
+    'X-Vossan-Country': 'US',
     ...(method !== 'GET' ? { 'X-Meridian-AI-Request': '1' } : {}),
     ...(options?.cookie ? { Cookie: options.cookie } : {}),
     ...(options?.headers ?? {}),

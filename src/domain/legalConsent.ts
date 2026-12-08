@@ -17,7 +17,10 @@ export type LegalPolicyId =
   | 'advertising'
   | 'cookies'
   | 'third_party_services'
-  | 'data_retention';
+  | 'data_retention'
+  | 'health_data'
+  | 'copyright'
+  | 'community_guidelines';
 
 export type PolicyPublicationStatus = 'pending_operator_approval' | 'finalized';
 
@@ -102,6 +105,9 @@ export const LEGAL_POLICY_IDS: readonly LegalPolicyId[] = [
   'cookies',
   'third_party_services',
   'data_retention',
+  'health_data',
+  'copyright',
+  'community_guidelines',
 ];
 
 export const LEGAL_ACCEPTANCE_TYPES: readonly AcceptanceType[] = [
@@ -148,7 +154,7 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
       {
         heading: 'Feature-Level Eligibility, Minors (13+), and Third-Party Providers',
         paragraphs: [
-          'Vossan AI is intended for users aged 13 and older (secondary students and adults) and is not directed to children under 13. Users under 13 may not create a cloud account or use Sync, Leaderboard, or Community features. Vossan does not collect dates of birth and does not infer legal jurisdiction from IP addresses.',
+          'Vossan AI is intended for users aged 13 and older (secondary students and adults) and is not directed to children under 13. The minimum cloud account age is 13 years old, or the higher minimum age of digital consent required in your jurisdiction. Users under 13 may not create a cloud account or use Sync, Leaderboard, or Community features. Cloud signup asks for a neutral birth month and year (your exact birth date is never stored) to resolve an age band (13–15, 16–17, or 18+); users aged 13–17 must also confirm that a parent or legal guardian has reviewed and agreed to the Terms of Service and Privacy Policy on their behalf. EEA, UK, and Swiss cloud access is fail-closed blocked at launch, and the Cloudflare edge country is used only for that launch region gating — it is not stored as your residence.',
           'Third-party AI providers apply their own independent eligibility rules. Google Gemini API requires API users to be 18 or older and is subject to Google’s regional restrictions; Vossan asks for a Gemini-specific confirmation when you connect to or use Gemini. Custom OpenAI-compatible providers are governed by their own terms and remain restricted unless Vossan has verified the provider’s published rules.',
           'Paid Premium checkout separately asks for an age-of-majority self-declaration (or parent/guardian checkout where required by law). That declaration is not proof of age and does not replace verification required by Stripe or applicable law.',
         ],
@@ -219,7 +225,7 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
         heading: 'Operator Identity, Audience (13+), and Independent AI Providers',
         paragraphs: [
           `Vossan AI is operated by an individual operator (sole proprietor) based in the State of Texas, United States (${OFFICIAL_CONTACT_EMAIL}). The open-source client is licensed under the Apache License 2.0.`,
-          'Vossan AI is designed for users aged 13 and older (secondary students and adults) and is not directed to children under 13. Users under 13 may not create a cloud account or use Sync, Leaderboard, or Community features. To protect teen users without collecting dates of birth, Free Premium advertising defaults to Non-Personalized Ads (requestNonPersonalizedAds = 1) for all users.',
+          'Vossan AI is designed for users aged 13 and older (secondary students and adults) and is not directed to children under 13. The minimum cloud account age is 13 years old, or the higher minimum age of digital consent required in your jurisdiction. Users under 13 may not create a cloud account or use Sync, Leaderboard, or Community features. Cloud signup asks for a neutral birth month and year to resolve an age band (13–15, 16–17, or 18+); your exact birth date is never stored, and your age tier is locked after signup. Users aged 13–17 must confirm that a parent or legal guardian has reviewed and agreed to the Terms of Service and Privacy Policy on their behalf. Community is split into two isolated text-only spaces — Teen (13–17) and Adult (18+) — with zero cross-visibility or interaction, no images, links, or direct messages, teen body-metric filters, and a block on teen access from Australia. US-first edge region gating applies at launch; EEA, UK, and Swiss cloud access is fail-closed blocked. To protect teen users, Free Premium advertising defaults to Non-Personalized Ads (requestNonPersonalizedAds = 1) for all users.',
           'Third-party AI providers apply their own independent eligibility rules. Google Gemini API requires API users to be 18 or older and is subject to Google’s regional restrictions; Vossan asks for a Gemini-specific confirmation when you connect to or use Gemini. Custom OpenAI-compatible providers are governed by their own terms and remain restricted unless Vossan has verified the provider’s rules.',
         ],
       },
@@ -266,6 +272,12 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
           'Entitlement Timing: Ad-free Paid Premium activates upon verified Stripe webhook confirmation and remains active through the end of your paid period.',
           'Refunds & Statutory Rights: Monthly fees are generally non-refundable once a cycle starts, except for duplicate/erroneous charges, mandatory statutory withdrawal/refund rights in your jurisdiction, or good-faith requests emailed to vossan.contact@gmail.com within 7 days.',
           'Taxes & Chargebacks: Applicable sales tax or VAT is calculated at Stripe Checkout. Please email support before initiating a chargeback so billing issues can be resolved promptly.',
+        ],
+      },
+      {
+        heading: 'Disclaimers and Liability',
+        paragraphs: [
+          'THE SERVICE IS PROVIDED "AS IS" AND "AS AVAILABLE" WITHOUT WARRANTIES OF ANY KIND. TO THE MAXIMUM EXTENT PERMITTED BY LAW, THE TOTAL LIABILITY OF Vossan AI Operator (Texas, United States) FOR ANY CLAIM ARISING OUT OF OR RELATING TO THE SERVICE IS LIMITED TO THE AMOUNTS YOU PAID TO VOSSAN AI IN THE 12 MONTHS BEFORE THE CLAIM AROSE, OR US $10, WHICHEVER IS GREATER. NOTHING IN THESE TERMS LIMITS LIABILITY THAT CANNOT BE LIMITED BY LAW.',
         ],
       },
       {
@@ -485,6 +497,114 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
         heading: 'Deletion and Retention Inquiries',
         paragraphs: [
           `For questions about local data deletion, optional cloud account deletion, or retention windows, contact ${OFFICIAL_CONTACT_EMAIL}.`,
+        ],
+      },
+    ],
+  },
+  {
+    id: 'health_data',
+    slug: 'health-data',
+    route: '/legal/health-data',
+    title: 'Consumer Health Data Privacy Policy',
+    shortTitle: 'Health Data',
+    version: CURRENT_POLICY_VERSION,
+    materialRevision: CURRENT_MATERIAL_REVISION,
+    publicationStatus: CURRENT_PUBLICATION_STATUS,
+    effectiveDate: CURRENT_EFFECTIVE_DATE,
+    requiresAffirmativeAcceptance: false,
+    summary:
+      'Explains how workout, nutrition, and wellbeing data is handled: local on-device only for ages 13–15, off-by-default optional opt-in for ages 16–17 and 18+, and never sold or used for advertising.',
+    pendingOperatorItems: [],
+    sections: [
+      {
+        heading: 'What Counts as Health Data',
+        paragraphs: [
+          'Workout logs, nutrition logs, and wellbeing logs are consumer health data. They stay on your device by default and sync to the cloud only when you separately opt in.',
+        ],
+      },
+      {
+        heading: 'Age-Band Rules',
+        paragraphs: [
+          'Ages 13–15: health data sync is disabled by design — workouts, nutrition, and wellbeing stay local on-device only and cannot be enabled. Ages 16–17 and 18+: health data sync is off by default and requires a separate explicit opt-in consent; you can withdraw it anytime from Profile, after which new health records stop syncing.',
+        ],
+      },
+      {
+        heading: 'No Sale, No Advertising Use',
+        paragraphs: [
+          'Vossan AI never sells health data and never uses it for advertising or behavioral profiling. Health data is processed only to provide the sync and leaderboard features you explicitly enable.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'copyright',
+    slug: 'copyright',
+    route: '/legal/copyright',
+    title: 'Copyright / DMCA Policy',
+    shortTitle: 'Copyright',
+    version: CURRENT_POLICY_VERSION,
+    materialRevision: CURRENT_MATERIAL_REVISION,
+    publicationStatus: CURRENT_PUBLICATION_STATUS,
+    effectiveDate: CURRENT_EFFECTIVE_DATE,
+    requiresAffirmativeAcceptance: false,
+    summary:
+      'How to report copyright infringement, how Vossan handles takedown notices, and the DMCA designated-agent contact.',
+    pendingOperatorItems: [
+      'Register a DMCA designated agent with the US Copyright Office and publish the mailing address here.',
+    ],
+    sections: [
+      {
+        heading: 'Reporting Infringement',
+        paragraphs: [
+          'If you believe content in the Vossan AI Community infringes your copyright, send a DMCA takedown notice to the contact below with: identification of the copyrighted work, identification of the infringing material (including a link or post ID), your contact information, a good-faith statement, a statement under penalty of perjury that you are authorized to act, and your signature.',
+        ],
+      },
+      {
+        heading: 'DMCA Contact',
+        paragraphs: [
+          'Vossan AI DMCA Contact (vossan.contact@gmail.com; mailing address published upon US Copyright Office directory registration).',
+          'Vossan AI responds to valid DMCA notices by removing or disabling access to the allegedly infringing material and notifying the poster, who may submit a counter-notice. Repeat infringers lose Community access under the strike ladder.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'community_guidelines',
+    slug: 'community-guidelines',
+    route: '/legal/community-guidelines',
+    title: 'Community Guidelines',
+    shortTitle: 'Community Guidelines',
+    version: CURRENT_POLICY_VERSION,
+    materialRevision: CURRENT_MATERIAL_REVISION,
+    publicationStatus: CURRENT_PUBLICATION_STATUS,
+    effectiveDate: CURRENT_EFFECTIVE_DATE,
+    requiresAffirmativeAcceptance: false,
+    summary:
+      'The rules for the two isolated text-only Community spaces (Teen 13–17 and Adult 18+): what you can share, what is never allowed, reporting and blocking, strikes, and appeals.',
+    pendingOperatorItems: [],
+    sections: [
+      {
+        heading: 'Two Isolated Spaces',
+        paragraphs: [
+          'Community is split into two isolated text-only spaces: Teen (13–17) and Adult (18+). Teens and adults cannot see, comment on, or interact with each other’s posts. There are no images, no links, and no direct messages. Teen spaces additionally filter body weight, measurements, and calorie numbers, and are unavailable in Australia and restricted regions.',
+        ],
+      },
+      {
+        heading: 'What You Can Share — and What Is Never Allowed',
+        paragraphs: [
+          'Share text posts and comments about habits, goals, focus sessions, workouts, and growth. Never allowed anywhere in the Community (including nicknames): sexual content of any kind; harassment, bullying, or threats; hate speech; self-harm, suicide, or eating-disorder promotion; illegal drugs, alcohol, vaping, gambling, or weapons promotion; personal or contact information (yours or anyone else’s); impersonation; spam, scams, or ads; content you do not have the right to share; or anything illegal.',
+        ],
+      },
+      {
+        heading: 'Report, Block, Strikes, and Appeals',
+        paragraphs: [
+          'Tap Report on any post, comment, or nickname and choose a reason; reports are private. Tap Block to hide someone’s posts and comments from you right away; you can unblock anytime from Blocked Users. Strikes: 1st = warning, 2nd = 24-hour posting pause, 3rd = 7-day suspension, 4th = permanent Community ban. Serious violations lead to an immediate permanent ban and may be reported to authorities. A Community ban never deletes your local workspace, and you can always export your data. If you disagree with a moderation decision, open Profile > Account Standing and submit an appeal, or email vossan.contact@gmail.com with the subject [APPEAL]. A person reviews every appeal.',
+        ],
+      },
+      {
+        heading: 'If You Are Struggling',
+        paragraphs: [
+          'If you are thinking about hurting yourself, you are not alone. In the US, call or text 988 (Suicide & Crisis Lifeline) or text HOME to 741741 (Crisis Text Line). If you are in immediate danger, call 911.',
         ],
       },
     ],

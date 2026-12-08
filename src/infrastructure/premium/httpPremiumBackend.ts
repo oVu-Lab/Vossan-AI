@@ -174,6 +174,9 @@ export class HttpPremiumBackendAdapter implements PremiumBackendPort {
     deviceLabel: string;
     platform: DevicePlatform;
     termsAcceptance: TermsAcceptanceProof;
+    birthYear?: number;
+    birthMonth?: number;
+    guardianConsentAttested?: boolean;
   }) {
     const payload = {
       email: params.email,
@@ -186,6 +189,9 @@ export class HttpPremiumBackendAdapter implements PremiumBackendPort {
       // Always transmitted: registration requires Terms acceptance and the server rejects
       // any request that omits it.
       termsAcceptance: params.termsAcceptance,
+      birthYear: params.birthYear,
+      birthMonth: params.birthMonth,
+      guardianConsentAttested: params.guardianConsentAttested,
     };
     return this.requestJson<{
       user: AuthenticatedAccount;
@@ -223,6 +229,8 @@ export class HttpPremiumBackendAdapter implements PremiumBackendPort {
     displayName?: string;
     publicBio?: string;
     equippedBadgeId?: string | null;
+    healthDataSyncConsented?: boolean;
+    leaderboardOptedIn?: boolean;
   }): Promise<AuthenticatedAccount> {
     const res = await this.requestJson<{ user: AuthenticatedAccount }>('/api/auth/profile', {
       method: 'PATCH',

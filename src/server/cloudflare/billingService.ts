@@ -261,6 +261,17 @@ export async function createStripeCheckoutSession(params: {
   | { ok: true; checkoutUrl: string; sessionId: string; provider: 'stripe' }
   | { ok: false; status: number; code: string; message: string }
 > {
+  // Paid Premium is gated off at launch: checkout is unavailable until the
+  // operator explicitly enables it (ENABLE_PAID_PREMIUM=true) AND Stripe is
+  // configured. Fail closed with a stable code, never a live checkout.
+  if (params.env.ENABLE_PAID_PREMIUM !== 'true') {
+    return {
+      ok: false,
+      status: 503,
+      code: 'paid_premium_unavailable',
+      message: 'Paid Premium is not available yet. Free Premium remains free during the preview period.',
+    };
+  }
   const cfg = resolveServerBillingConfig(params.env);
   if (!cfg.available || !cfg.stripeSecretKey || !cfg.monthlyPriceId) {
     return {
