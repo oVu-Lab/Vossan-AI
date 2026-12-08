@@ -1176,7 +1176,6 @@ export const AICoachPage: React.FC = () => {
 
           {/* Compact Composer with 240ms Cryo-Cyan Transmit Beam */}
           <form
-            key={`coach-composer-${composerTxKey > 0 ? 'armed' : 'idle'}`}
             onSubmit={(e) => {
               e.preventDefault();
               runCoachTurn(input);

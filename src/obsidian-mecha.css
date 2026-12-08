@@ -383,12 +383,12 @@
   border: 1px solid rgba(235, 248, 255, 0.50);
   clip-path: polygon(
     2px 0,
-    calc(100% - 12.5px) 0,
-    100% 12.5px,
+    calc(100% - 10.5px) 0,
+    100% 10.5px,
     100% calc(100% - 2px),
     calc(100% - 2px) 100%,
-    12.5px 100%,
-    0 calc(100% - 12.5px),
+    10.5px 100%,
+    0 calc(100% - 10.5px),
     0 2px
   );
 }
