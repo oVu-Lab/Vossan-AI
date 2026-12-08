@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { getStreakEnergyTier, isStreakAtRisk, LiveOperatingEq, resolveTelemetrySegments, StreakEnergyMeter, TelemetryMetric, TelemetryRibbon } from './hud';
+import { ChamferPanel, getStreakEnergyTier, isStreakAtRisk, LiveOperatingEq, resolveTelemetrySegments, StreakEnergyMeter, TelemetryMetric, TelemetryRibbon } from './hud';
+import { MechaArmorClamps } from './MechaArmorClamps';
 
 test('streak energy tiers match the defined streak ranges', () => {
   assert.equal(getStreakEnergyTier(1), 'cyan');
@@ -50,7 +51,7 @@ test('TelemetryMetric fraction parsing keeps 0/N unlit and scales positive fract
   assert.doesNotMatch(zeroHtml, /box-shadow:0 0 6px var\(--highlight-primary\)/);
 });
 
-test('TelemetryRibbon renders compact items with dividers and SYS.OP heartbeat', () => {
+test('TelemetryRibbon renders compact items with vertical hairline dividers and SYS.OP heartbeat', () => {
   const html = renderToStaticMarkup(
     React.createElement(TelemetryRibbon, {
       testId: 'sample-ribbon',
@@ -63,7 +64,7 @@ test('TelemetryRibbon renders compact items with dividers and SYS.OP heartbeat',
   assert.match(html, /data-testid="sample-ribbon"/);
   assert.match(html, />This Week</);
   assert.match(html, />3\/4</);
-  assert.match(html, />\/\/</);
+  assert.match(html, /h-3\.5 w-\[1px\]/);
   assert.match(html, />SYS\.OP</);
 });
 
@@ -72,4 +73,17 @@ test('LiveOperatingEq renders 4 equalizer bars and OP // LIVE indicator', () => 
   assert.match(html, /mecha-live-eq/);
   assert.equal((html.match(/mecha-live-eq-bar/g) ?? []).length, 4);
   assert.match(html, /OP \/\/ LIVE/);
+});
+
+test('MechaArmorClamps omits center notches and standard-card cyan slits, and ChamferPanel never stacks CornerBrackets over clamps', () => {
+  const standardClampsHtml = renderToStaticMarkup(
+    React.createElement(MechaArmorClamps, { chamfer: 'md', hero: false }),
+  );
+  assert.doesNotMatch(standardClampsHtml, /viewBox="0 0 68 7"/);
+  assert.doesNotMatch(standardClampsHtml, /#2CE8FF/);
+
+  const clampedPanelHtml = renderToStaticMarkup(
+    React.createElement(ChamferPanel, { chamfer: 'lg', variant: 'hero', brackets: true }, 'Body'),
+  );
+  assert.doesNotMatch(clampedPanelHtml, /mecha-lock-brackets/);
 });
