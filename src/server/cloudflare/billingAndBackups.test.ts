@@ -898,6 +898,79 @@ describe('Paid Monthly Billing, Webhooks, Entitlement Gating, Cloud Backups & Tw
       const delBkp2 = await apiReq(worker, env, 'DELETE', `/api/backups/${backup2.backupId}`, { cookie: devA.cookie });
       assert.equal(delBkp2.res.status, 200);
 
+      // PR4 backup safety: parent with children cannot be deleted (409), and
+      // a backup whose schema is newer than the server supports fails closed.
+      const bkp3 = await apiReq(worker, env, 'POST', '/api/backups', {
+        cookie: devA.cookie,
+        body: {
+          deviceId: 'dev-alpha-01',
+          backupType: 'initial',
+          schemaVersion: 7,
+          payload: { goals: [{ id: 'goal-cross-device-1', title: 'Ship Vossan Premium v3' }] },
+        },
+      });
+      assert.equal(bkp3.res.status, 201);
+      const backup3 = bkp3.json.backup as { backupId: string; backupVersion: number };
+      const bkp4 = await apiReq(worker, env, 'POST', '/api/backups', {
+        cookie: devA.cookie,
+        body: {
+          deviceId: 'dev-alpha-01',
+          backupType: 'incremental',
+          parentBackupId: backup3.backupId,
+          payload: { goals: [{ id: 'goal-cross-device-1', title: 'Ship Vossan Premium v4' }] },
+        },
+      });
+      assert.equal(bkp4.res.status, 201);
+      const backup4 = bkp4.json.backup as { backupId: string; backupVersion: number };
+      const delParentBlocked = await apiReq(worker, env, 'DELETE', `/api/backups/${backup3.backupId}`, { cookie: devA.cookie });
+      assert.equal(delParentBlocked.res.status, 409);
+      assert.equal(delParentBlocked.json.code, 'BACKUP_HAS_CHILDREN');
+      const delBkp4 = await apiReq(worker, env, 'DELETE', `/api/backups/${backup4.backupId}`, { cookie: devA.cookie });
+      assert.equal(delBkp4.res.status, 200);
+      const delBkp3 = await apiReq(worker, env, 'DELETE', `/api/backups/${backup3.backupId}`, { cookie: devA.cookie });
+      assert.equal(delBkp3.res.status, 200);
+
+      // Restore fails closed when the stored schema is newer than supported.
+      const bkp5 = await apiReq(worker, env, 'POST', '/api/backups', {
+        cookie: devA.cookie,
+        body: {
+          deviceId: 'dev-alpha-01',
+          backupType: 'initial',
+          schemaVersion: 7,
+          payload: { goals: [{ id: 'goal-cross-device-1', title: 'Ship Vossan Premium v5' }] },
+        },
+      });
+      assert.equal(bkp5.res.status, 201);
+      const backup5 = bkp5.json.backup as { backupId: string; backupVersion: number };
+      await db
+        .prepare('UPDATE cloud_backups SET schema_version = 99 WHERE backup_id = ?')
+        .bind(backup5.backupId)
+        .run();
+      const futureRestore = await apiReq(worker, env, 'GET', `/api/backups/${backup5.backupId}`, { cookie: devA.cookie });
+      assert.equal(futureRestore.res.status, 400);
+      assert.equal(futureRestore.json.code, 'UNSUPPORTED_SCHEMA_VERSION');
+      const delBkp5 = await apiReq(worker, env, 'DELETE', `/api/backups/${backup5.backupId}`, { cookie: devA.cookie });
+      assert.equal(delBkp5.res.status, 200);
+
+      // Concurrent creates both succeed with distinct versions (retry loop).
+      const [concA, concB] = await Promise.all([
+        apiReq(worker, env, 'POST', '/api/backups', {
+          cookie: devA.cookie,
+          body: { deviceId: 'dev-alpha-01', backupType: 'initial', payload: { goals: [] } },
+        }),
+        apiReq(worker, env, 'POST', '/api/backups', {
+          cookie: devA.cookie,
+          body: { deviceId: 'dev-alpha-01', backupType: 'initial', payload: { goals: [] } },
+        }),
+      ]);
+      assert.equal(concA.res.status, 201);
+      assert.equal(concB.res.status, 201);
+      const concVersions = [
+        (concA.json.backup as { backupVersion: number }).backupVersion,
+        (concB.json.backup as { backupVersion: number }).backupVersion,
+      ].sort((a, b) => a - b);
+      assert.equal(concVersions[1] - concVersions[0], 1);
+
       // Revoke Device A via DELETE /api/sync/devices/:deviceId
       const revA = await apiReq(worker, env, 'DELETE', '/api/sync/devices/dev-alpha-01', { cookie: loginB.cookie });
       assert.equal(revA.res.status, 200);

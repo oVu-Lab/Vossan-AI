@@ -4,6 +4,8 @@ import { getEffectiveAgeBand, resolveAgeBand } from './ageBand';
 import { LEGAL_POLICY_CATALOG, LEGAL_POLICY_IDS, getLegalPolicyById } from './legalConsent';
 import { AGE_TIER_FOOTER_TEXT, GUARDIAN_CONSENT_TEXT } from '../presentation/components/AgeTierComparison';
 import { BLOCKED_LAUNCH_COUNTRIES, evaluateRegionStatus } from './regionPolicy';
+import { isWithinQuietHours, shouldSuppressLocalNotification } from './quietHours';
+import { checkNormalizedContentSafety } from './premiumContracts';
 
 /**
  * Compliance release gate (PR 2 scope): age-band / guardian-consent / region
@@ -120,5 +122,35 @@ describe('Compliance Release Gate — PR 2 (age bands, guardian consent, region 
       liability.paragraphs.join(' '),
       /Vossan AI Operator \(Texas, United States\)/,
     );
+  });
+});
+
+describe('Compliance Release Gate — PR 4 Item 12 (teen quiet hours, Layer 1 always-on, region Gemini gate)', () => {
+  it('6. Teen quiet hours suppress local notifications 22:00-07:00 only for 13-17', () => {
+    const night = new Date(2026, 11, 8, 23, 30);
+    const day = new Date(2026, 11, 8, 12, 0);
+    assert.equal(shouldSuppressLocalNotification({ ageBand: '13_15', now: night }), true);
+    assert.equal(shouldSuppressLocalNotification({ ageBand: '16_17', now: night }), true);
+    assert.equal(shouldSuppressLocalNotification({ ageBand: '13_15', now: day }), false);
+    assert.equal(shouldSuppressLocalNotification({ ageBand: '18_plus', now: night }), false);
+    assert.equal(isWithinQuietHours(night), true);
+    assert.equal(isWithinQuietHours(day), false);
+  });
+
+  it('7. Layer 1 deterministic filter stays authoritative: teen body metrics and contact info always blocked', () => {
+    // No AI provider, no consent, no config can weaken Layer 1.
+    assert.equal(checkNormalizedContentSafety('I weigh 45 kg now', { isTeenSegment: true }).allowed, false);
+    assert.equal(checkNormalizedContentSafety('DM me at jordan@example.com', { isTeenSegment: false }).allowed, false);
+    assert.equal(checkNormalizedContentSafety('https://example.com/look', { isTeenSegment: false }).allowed, false);
+    assert.equal(checkNormalizedContentSafety('Hit my focus goal today, 25 minutes!', { isTeenSegment: true }).allowed, true);
+  });
+
+  it('8. Region gate hides Gemini where it is not allowed (EEA/UK/CH fail closed)', () => {
+    const de = evaluateRegionStatus('DE', {});
+    assert.equal(de.geminiAllowed, false);
+    assert.equal(de.restricted, true);
+    const us = evaluateRegionStatus('US', {});
+    assert.equal(us.geminiAllowed, true);
+    assert.equal(us.restricted, false);
   });
 });

@@ -44,6 +44,7 @@ import {
   type ProviderIdentityInput,
 } from '../../domain/permissions';
 import { useApp } from '../context/AppContext';
+import { usePremium } from '../context/PremiumContext';
 import { Button, Input } from '../design-system/primitives';
 import { playInterfaceSound } from '../design-system/sound';
 import { ThirdPartyAIDisclosureDialog } from './JustInTimeConsent';
@@ -172,7 +173,7 @@ const StepBadge: React.FC<StepBadgeProps> = ({ step, done, active }) => (
   </span>
 );
 
-function getActionableConnectionHint(message: string, provider: AIProviderType): string {
+function getActionableConnectionHint(message: string, selectedProvider: AIProviderType): string {
   const lower = message.toLowerCase();
   if (lower.includes('eligibility') || lower.includes('18+')) {
     return 'Review the Google Gemini API 18+ eligibility section above and confirm your eligibility before testing.';
@@ -184,7 +185,7 @@ function getActionableConnectionHint(message: string, provider: AIProviderType):
     return 'Copy only the API key string from Google AI Studio and paste it cleanly into Step 2.';
   }
   if (lower.includes('auth') || lower.includes('invalid') || lower.includes('401') || lower.includes('403') || lower.includes('api key')) {
-    return provider === 'gemini'
+    return selectedProvider === 'gemini'
       ? 'Make sure you copied the full Gemini API key from Google AI Studio without extra spaces, or create a new key and test again.'
       : 'Verify your API key and HTTPS endpoint URL, then re-test the connection.';
   }
@@ -212,10 +213,31 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
   onContinue,
 }) => {
   const { services, data, updatePreferences, pushToast } = useApp();
+  const { account } = usePremium();
+  // Teen cloud accounts (13-17) never get Gemini: Google's terms require 18+.
+  const isMinorCloudAccount = account?.ageBand === '13_15' || account?.ageBand === '16_17';
 
   const [config, setConfig] = useState<AIConfigSnapshot | null>(null);
-  const [provider, setProvider] = useState<AIProviderType>('gemini');
+  const [selectedProvider, setSelectedProvider] = useState<AIProviderType | null>(null);
   const [showCustomPath, setShowCustomPath] = useState(false);
+  // Region gate for Gemini (default false = fail closed). Resolved from the
+  // same /api/region-status endpoint the AdSense slot uses.
+  const [regionGeminiAllowed, setRegionGeminiAllowed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/region-status', { credentials: 'same-origin' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((region: { geminiAllowed?: boolean } | null) => {
+        if (active) setRegionGeminiAllowed(region?.geminiAllowed === true);
+      })
+      .catch(() => {
+        if (active) setRegionGeminiAllowed(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Ephemeral input fields — never stored in IndexedDB or localStorage
   const [geminiKeyInput, setGeminiKeyInput] = useState('');
@@ -332,7 +354,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
     [customProviderKey, savedCustomDeclaration],
   );
 
-  const activeEligibility = provider === 'gemini' ? geminiEligibility : customEligibility;
+  const activeEligibility = selectedProvider === 'gemini' ? geminiEligibility : customEligibility;
   const geminiTermsUrl = PROVIDER_ELIGIBILITY_REGISTRY.gemini.officialTermsUrl ?? 'https://ai.google.dev/gemini-api/terms';
 
   const updateConnectionStatus = (next: AIHealthStatus | null) => {
@@ -347,7 +369,15 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
       .then((snap) => {
         if (!active) return;
         setConfig(snap);
-        setProvider(snap.provider);
+        // Restore the saved provider ONLY when that provider actually has a
+        // key configured; otherwise start with no provider selected.
+        setSelectedProvider(
+          snap.provider === 'gemini' && snap.gemini.configured
+            ? 'gemini'
+            : snap.provider === 'custom' && snap.custom.configured
+              ? 'custom'
+              : null,
+        );
         setShowCustomPath(snap.provider === 'custom');
         setCustomBaseUrl(snap.custom.baseUrl);
         setCustomModels(snap.custom.discoveredModels);
@@ -377,18 +407,28 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
   useEffect(() => {
     if (
       !loadingConfig &&
-      provider === 'gemini' &&
+      selectedProvider === 'gemini' &&
       typeof window !== 'undefined' &&
       window.location.hash === '#gemini-eligibility'
     ) {
       focusGeminiEligibilitySection();
     }
-  }, [loadingConfig, provider]);
+  }, [loadingConfig, selectedProvider]);
 
   const handleSelectProvider = async (next: AIProviderType) => {
+    if (next === 'gemini') {
+      if (isMinorCloudAccount) {
+        setFormError('Google Gemini is hidden for teen accounts (13–17) under Google’s 18+ terms. Use a custom provider instead.');
+        return;
+      }
+      if (!regionGeminiAllowed) {
+        setFormError('Google Gemini is not available in your region. Use a custom provider instead.');
+        return;
+      }
+    }
     playInterfaceSound('toggle');
     testRequestSeqRef.current += 1;
-    setProvider(next);
+    setSelectedProvider(next);
     setShowCustomPath(next === 'custom');
     setFormError(null);
     updateConnectionStatus(null);
@@ -503,6 +543,14 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
 
   const handleSaveGeminiDeclaration = async () => {
     setFormError(null);
+    if (isMinorCloudAccount) {
+      setFormError('Google Gemini is hidden for teen accounts (13–17) under Google’s 18+ terms.');
+      return;
+    }
+    if (!regionGeminiAllowed) {
+      setFormError('Google Gemini is not available in your region.');
+      return;
+    }
     if (!geminiTermsReviewedConfirmed) {
       setFormError('Confirm that you are 18 or older and have reviewed Google’s Gemini API Additional Terms.');
       return;
@@ -650,14 +698,29 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
 
   const activeDisclosureIdentity: ProviderIdentityInput = useMemo(
     () =>
-      provider === 'custom'
+      selectedProvider === 'custom'
         ? { provider: 'custom', customBaseUrl: customBaseUrl.trim() || config?.custom.baseUrl }
         : { provider: 'gemini' },
-    [provider, customBaseUrl, config?.custom.baseUrl],
+    [selectedProvider, customBaseUrl, config?.custom.baseUrl],
   );
 
   const executeTestConnection = async (options?: { eligibilityConfirmedNow?: boolean }) => {
     if (testInFlightRef.current) return;
+    // Local alias: after this guard `provider` is a non-null AIProviderType.
+    const provider = selectedProvider;
+    if (!provider) {
+      setFormError('Choose an AI provider above before testing the connection.');
+      updateConnectionStatus(null);
+      return;
+    }
+    if (provider === 'gemini' && isMinorCloudAccount) {
+      setFormError('Google Gemini is hidden for teen accounts (13–17) under Google’s 18+ terms.');
+      return;
+    }
+    if (provider === 'gemini' && !regionGeminiAllowed) {
+      setFormError('Google Gemini is not available in your region.');
+      return;
+    }
     setFormError(null);
     setDisclosureRequired(false);
 
@@ -784,6 +847,20 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
 
   const handleTestConnection = async () => {
     if (testInFlightRef.current) return;
+    const provider = selectedProvider;
+    if (!provider) {
+      setFormError('Choose an AI provider above before testing the connection.');
+      updateConnectionStatus(null);
+      return;
+    }
+    if (provider === 'gemini' && isMinorCloudAccount) {
+      setFormError('Google Gemini is hidden for teen accounts (13–17) under Google’s 18+ terms.');
+      return;
+    }
+    if (provider === 'gemini' && !regionGeminiAllowed) {
+      setFormError('Google Gemini is not available in your region.');
+      return;
+    }
     setFormError(null);
     setDisclosureRequired(false);
 
@@ -889,18 +966,27 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
   const step2Done = hasGeminiKeyReady || isConnected;
   const step3Done = isConnected;
 
+  // Onboarding keeps the previous Gemini-first walkthrough when Gemini is
+  // available; Settings shows an explicit choose prompt until a provider
+  // with a configured key is picked.
+  const displayProvider: AIProviderType | null =
+    selectedProvider ??
+    (mode === 'onboarding' && !isMinorCloudAccount && regionGeminiAllowed ? 'gemini' : null);
+
   return (
     <div className="space-y-2">
       {/* Settings Mode: Provider Selector */}
       {mode === 'settings' && (
         <div role="radiogroup" aria-label="AI Provider" className="grid sm:grid-cols-2 gap-2">
+          {!isMinorCloudAccount && (
           <button
             type="button"
             role="radio"
-            aria-checked={provider === 'gemini'}
+            aria-checked={selectedProvider === 'gemini'}
+            disabled={!regionGeminiAllowed}
             onClick={() => handleSelectProvider('gemini')}
-            className={`text-left p-2 chamfer-sm border transition-colors cursor-pointer ${
-              provider === 'gemini'
+            className={`text-left p-2 chamfer-sm border transition-colors ${regionGeminiAllowed ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'} ${
+              selectedProvider === 'gemini'
                 ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
                 : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] hover:border-[var(--border-strong)]'
             }`}
@@ -909,20 +995,22 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
               <span className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
                 Google Gemini
               </span>
-              {provider === 'gemini' && <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />}
+              {selectedProvider === 'gemini' && <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />}
             </div>
             <p className="text-[11px] text-[var(--ink-secondary)] mt-0.5 leading-snug">
               Recommended · 18+ required under Google’s terms.
+              {!regionGeminiAllowed && ' Not available in your region.'}
             </p>
           </button>
+          )}
 
           <button
             type="button"
             role="radio"
-            aria-checked={provider === 'custom'}
+            aria-checked={selectedProvider === 'custom'}
             onClick={() => handleSelectProvider('custom')}
             className={`text-left p-2 chamfer-sm border transition-colors cursor-pointer ${
-              provider === 'custom'
+              selectedProvider === 'custom'
                 ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
                 : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] hover:border-[var(--border-strong)]'
             }`}
@@ -931,7 +1019,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
               <span className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
                 Custom Provider
               </span>
-              {provider === 'custom' && <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />}
+              {selectedProvider === 'custom' && <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />}
             </div>
             <p className="text-[11px] text-[var(--ink-secondary)] mt-0.5 leading-snug">
               Any OpenAI-compatible HTTPS endpoint.
@@ -940,7 +1028,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
         </div>
       )}
 
-      {mode === 'settings' && provider === 'gemini' && (
+      {mode === 'settings' && selectedProvider === 'gemini' && (
         <div className="grid grid-cols-3 gap-1.5" role="tablist" aria-label="Gemini setup steps">
           {(
             [
@@ -971,7 +1059,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
 
       {loadingConfig ? (
         <p className="text-xs font-mono text-[var(--ink-muted)] py-2">Loading provider configuration...</p>
-      ) : provider === 'gemini' ? (
+      ) : displayProvider === 'gemini' ? (
         <div className="space-y-2" data-testid="gemini-setup-stepper">
           {/* Gemini has its own independent eligibility requirements. No global age/region declaration is used. */}
           <div
@@ -1412,7 +1500,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                   </p>
                   {(formError || (connectionStatus && !connectionStatus.connected)) && (
                     <p className="text-[11px] text-[var(--ink-muted)] leading-relaxed">
-                      Tip: {getActionableConnectionHint(formError ?? connectionStatus?.message ?? '', provider)}
+                      Tip: {getActionableConnectionHint(formError ?? connectionStatus?.message ?? '', selectedProvider ?? 'custom')}
                     </p>
                   )}
                 </div>
@@ -1459,7 +1547,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
             </div>
           )}
         </div>
-      ) : (
+      ) : displayProvider === 'custom' ? (
         /* Custom OpenAI-Compatible Provider Path */
         <div className="space-y-4 p-4 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
           <Input
@@ -1780,24 +1868,42 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
             </div>
           )}
         </div>
+      ) : (
+        <p data-testid="ai-provider-choose-prompt" className="text-xs text-[var(--ink-secondary)] py-2">
+          {isMinorCloudAccount
+            ? 'Google Gemini is hidden for teen accounts (13–17). Choose Custom Provider above to connect your own OpenAI-compatible endpoint.'
+            : !regionGeminiAllowed
+              ? 'Google Gemini is not available in your region. Choose Custom Provider above to connect your own OpenAI-compatible endpoint.'
+              : 'Choose a provider above to set up AI. No provider is selected until you pick one.'}
+        </p>
       )}
 
       {/* Secondary Provider Selection Path in Onboarding Mode */}
       {mode === 'onboarding' && (
         <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-3">
-          <p className="text-xs text-[var(--ink-muted)]">
-            {showCustomPath
-              ? 'Using an OpenAI-compatible custom endpoint.'
-              : 'Have an OpenAI-compatible endpoint instead of Gemini?'}
-          </p>
-          <button
-            type="button"
-            onClick={() => handleSelectProvider(showCustomPath ? 'gemini' : 'custom')}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer whitespace-nowrap"
-          >
-            <Sliders className="w-3.5 h-3.5" />
-            {showCustomPath ? 'Switch to Google Gemini' : 'Use Custom Provider'}
-          </button>
+          {isMinorCloudAccount ? (
+            <p className="text-xs text-[var(--ink-muted)]">
+              Teen accounts use a custom provider only — Google Gemini requires 18+.
+            </p>
+          ) : (
+            <>
+              <p className="text-xs text-[var(--ink-muted)]">
+                {showCustomPath
+                  ? 'Using an OpenAI-compatible custom endpoint.'
+                  : 'Have an OpenAI-compatible endpoint instead of Gemini?'}
+              </p>
+              {(regionGeminiAllowed || !showCustomPath) && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectProvider(showCustomPath ? 'gemini' : 'custom')}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer whitespace-nowrap"
+                >
+                  <Sliders className="w-3.5 h-3.5" />
+                  {showCustomPath ? 'Switch to Google Gemini' : 'Use Custom Provider'}
+                </button>
+              )}
+            </>
+          )}
         </div>
       )}
 

@@ -44,6 +44,8 @@ import type {
   WorkoutTemplate,
 } from '../../domain/types';
 import { computeXPProgressionSummary, type XPProgressionSummary } from '../../domain/xpLedger';
+import { shouldSuppressLocalNotification } from '../../domain/quietHours';
+import type { AgeBand } from '../../domain/ageBand';
 import { resolveThemeColor } from '../../domain/pwaContracts';
 import {
   describeStorageFailure,
@@ -57,6 +59,12 @@ export interface ToastItem {
   title: string;
   description?: string;
   tone: 'info' | 'success' | 'celebration' | 'error';
+  /**
+   * Reminder/notification toasts only. When true, pushToast drops the toast
+   * for teen accounts (13-17) during quiet hours (22:00-07:00 local).
+   * Feedback toasts (saves, errors) must NOT set this flag.
+   */
+  quietHoursSensitive?: boolean;
 }
 
 export interface AppContextValue {
@@ -72,7 +80,7 @@ export interface AppContextValue {
   toasts: ToastItem[];
   levelUpBanner: { level: number; title: string } | null;
   dismissLevelUp: () => void;
-  pushToast: (toast: Omit<ToastItem, 'id'>) => void;
+  pushToast: (toast: Omit<ToastItem, 'id'>, opts?: { ageBand?: AgeBand | null; now?: Date }) => void;
   dismissToast: (id: string) => void;
   refreshData: () => Promise<void>;
   closeActiveDay: (targetDayId?: string) => Promise<DayCloseResult>;
@@ -166,7 +174,16 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
     getDateKeyInTimezone(new Date(), getDefaultTimezone()),
   );
 
-  const pushToast = useCallback((toast: Omit<ToastItem, 'id'>) => {
+  const pushToast = useCallback((toast: Omit<ToastItem, 'id'>, opts?: { ageBand?: AgeBand | null; now?: Date }) => {
+    // Teen quiet hours (22:00-07:00 local): reminder/notification toasts are
+    // dropped, never queued. Callers with account knowledge pass ageBand;
+    // without it the toast is delivered (fail-open: never hide feedback).
+    if (
+      toast.quietHoursSensitive &&
+      shouldSuppressLocalNotification({ ageBand: opts?.ageBand, now: opts?.now })
+    ) {
+      return;
+    }
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     setToasts((prev) => [...prev.slice(-2), { ...toast, id }]);
   }, []);

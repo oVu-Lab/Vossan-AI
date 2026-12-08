@@ -1063,6 +1063,9 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
     }
     if (method === 'DELETE') {
       const deleted = await deleteCloudBackup({ db, userId: auth.user.userId, backupId });
+      if (deleted.hasChildren) {
+        return respondJson(409, { code: 'BACKUP_HAS_CHILDREN', message: 'Delete newer incremental backups first — this backup still has children.', retryable: false, requestId });
+      }
       if (!deleted.deleted) {
         return respondJson(404, { code: 'BACKUP_NOT_FOUND', message: 'Cloud backup not found.', retryable: false, requestId });
       }

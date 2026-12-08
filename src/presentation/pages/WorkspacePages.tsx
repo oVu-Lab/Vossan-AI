@@ -326,6 +326,7 @@ export const ProfilePage: React.FC = () => {
 /* -------------------------------------------------------------------------- */
 export const SettingsPage: React.FC = () => {
   const { data, levelInfo, xpSummary, setTheme, setAccent, updatePreferences, pushToast } = useApp();
+  const { account } = usePremium();
   const { soundEnabled, toggleSound } = useSoundSettings();
   const { hapticsEnabled, toggleHaptics } = useHapticsSettings();
   const hudIntensity = useHudIntensity(data?.preferences.hudIntensity);
@@ -435,7 +436,10 @@ export const SettingsPage: React.FC = () => {
     setNotifStatus(result);
     if (result === 'granted') {
       await updatePreferences({ notifications: { ...notif, enabled: true } });
-      pushToast({ title: 'Local browser reminders enabled', tone: 'success' });
+      pushToast(
+        { title: 'Local browser reminders enabled', tone: 'success', quietHoursSensitive: true },
+        { ageBand: account?.ageBand },
+      );
     } else {
       pushToast({
         title: 'Notification permission was not granted',
@@ -454,7 +458,10 @@ export const SettingsPage: React.FC = () => {
     }
     if (state === 'granted') {
       await updatePreferences({ notifications: { ...notif, enabled: true } });
-      pushToast({ title: 'Local browser reminders enabled', tone: 'success' });
+      pushToast(
+        { title: 'Local browser reminders enabled', tone: 'success', quietHoursSensitive: true },
+        { ageBand: account?.ageBand },
+      );
       return;
     }
     if (state === 'denied') {
@@ -926,6 +933,12 @@ export const SettingsPage: React.FC = () => {
                   className="chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2 py-1 text-xs font-mono text-[var(--ink-primary)]"
                 />
               </div>
+              {(account?.ageBand === '13_15' || account?.ageBand === '16_17') && (
+                <p data-testid="teen-quiet-hours-note" className="w-full text-[11px] text-[var(--ink-secondary)] leading-snug">
+                  Teen accounts never receive local reminders during quiet hours ({notif.quietHoursStart} –{' '}
+                  {notif.quietHoursEnd}).
+                </p>
+              )}
             </div>
           </ChamferPanel>
 
