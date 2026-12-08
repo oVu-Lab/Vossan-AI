@@ -132,10 +132,10 @@ export const MechaCard: React.FC<MechaCardProps> = ({
       {(interactive || trackPointer) && (
         <span aria-hidden="true" className="mecha-facet-glint" />
       )}
-      {resolvedWatermark && (
+      {resolvedWatermark && !recessed && (
         <span
           aria-hidden="true"
-          className="mecha-watermark right-3 bottom-0 text-[72px] sm:text-[92px]"
+          className="mecha-watermark !z-[11] right-4 bottom-2 text-[68px] sm:text-[84px]"
         >
           {resolvedWatermark}
         </span>
@@ -192,7 +192,21 @@ export const MechaCard: React.FC<MechaCardProps> = ({
           {headerMeta && <div className="shrink-0">{headerMeta}</div>}
         </div>
       )}
-      {recessed ? <div className="mecha-recess-bay relative z-10 p-3.5 sm:p-4">{children}</div> : children}
+      {recessed ? (
+        <div className="mecha-recess-bay relative z-10 overflow-hidden p-3.5 sm:p-4">
+          {resolvedWatermark && (
+            <span
+              aria-hidden="true"
+              className="mecha-watermark right-2.5 -bottom-1.5 text-[68px] sm:text-[84px]"
+            >
+              {resolvedWatermark}
+            </span>
+          )}
+          <div className="relative z-[1]">{children}</div>
+        </div>
+      ) : (
+        children
+      )}
     </Tag>
   );
 };

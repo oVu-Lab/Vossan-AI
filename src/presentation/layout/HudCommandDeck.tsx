@@ -672,7 +672,7 @@ export const HudViewport: React.FC<{
         </span>
 
         {/* Scrollable content layer inside the display plate */}
-        <div className="absolute inset-0 z-[1] px-1.5 py-1 sm:px-2 sm:py-1">
+        <div className="absolute inset-0 z-[1] px-1.5 py-1 sm:px-2 sm:py-1 lg:pt-3">
           <div
             className={`hud-plate-content hud-workspace ${
               reducedMotion ? '' : 'hud-plate-content-engage'
