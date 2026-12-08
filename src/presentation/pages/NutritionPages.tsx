@@ -284,7 +284,6 @@ export const NutritionJournalPage: React.FC = () => {
             code="NU-01"
             title={deckTab === 'meals' ? 'Meal Journal' : 'Quick-Log Starters'}
             hero
-            watermark="NU"
             actions={
               <SegmentedTabs<'meals' | 'quick-log'>
                 ariaLabel="Nutrition deck view"
@@ -297,7 +296,7 @@ export const NutritionJournalPage: React.FC = () => {
               />
             }
           >
-            {deckTab === 'meals' && (
+            {deckTab === 'meals' && meals.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
                 <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
                   {filteredMeals.length} shown · {meals.length} total
@@ -349,7 +348,7 @@ export const NutritionJournalPage: React.FC = () => {
                         <span className="font-mono text-[10px] font-semibold uppercase text-[var(--signal-emerald)]">+ LOG</span>
                       </div>
                       <p className="font-display text-[13px] font-semibold text-[var(--ink-primary)] truncate">{tpl.name}</p>
-                      <p className="text-[11px] text-[var(--ink-muted)] line-clamp-1">{tpl.summary}</p>
+                      <p className="text-[11px] text-[var(--ink-muted)] line-clamp-2 leading-relaxed">{tpl.summary}</p>
                     </button>
                   ))}
                 </div>
@@ -413,7 +412,7 @@ export const NutritionJournalPage: React.FC = () => {
         <aside className="lg:col-span-4 min-w-0 flex flex-col">
           <HudPanel
             code="NU-02"
-            title="Macro Balance & Scanner"
+            title="Today's Meal Slots"
             subtitle={`${todayMeals.length}/4 slots logged`}
             compact
           >
@@ -454,19 +453,18 @@ export const NutritionJournalPage: React.FC = () => {
                 })}
               </div>
 
-              <div className="pt-2.5 border-t border-[var(--border-subtle)] space-y-2">
-                <div className="space-y-0.5">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
-                    AI Food Scanner
-                  </p>
-                  <p className="text-xs text-[var(--ink-muted)]">
-                    Estimate ingredients from a photo. Photos are never saved.
-                  </p>
-                </div>
-                <Button size="sm" variant="secondary" className="w-full" onClick={() => navigate('/nutrition/scanner')}>
-                  <Camera className="w-3.5 h-3.5" />
-                  Scan Photo
-                </Button>
+              <div className="pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
+                <p className="text-[11px] text-[var(--ink-muted)]">
+                  Estimate meal ingredients from a photo (never saved).
+                </p>
+                <button
+                  type="button"
+                  onClick={() => navigate('/nutrition/scanner')}
+                  className="inline-flex items-center gap-1 shrink-0 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer"
+                >
+                  <Camera className="w-3 h-3" aria-hidden="true" />
+                  Scanner →
+                </button>
               </div>
             </div>
           </HudPanel>

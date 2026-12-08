@@ -685,12 +685,7 @@ export const MarkdownView: React.FC<MarkdownViewProps> = ({
     return (
       <span className={className || undefined}>
         {renderInlineNodes(safeContent, 'md-inline')}
-        {streaming && (
-          <span
-            aria-hidden="true"
-            className="inline-block w-[6px] h-[14px] ml-1 align-middle bg-[var(--accent-primary)]/80"
-          />
-        )}
+        {streaming && <span aria-hidden="true" className="coach-streaming-caret" />}
       </span>
     );
   }
@@ -703,12 +698,7 @@ export const MarkdownView: React.FC<MarkdownViewProps> = ({
       data-markdown-view="true"
     >
       {blocks}
-      {streaming && (
-        <span
-          aria-hidden="true"
-          className="inline-block w-[6px] h-[14px] ml-1 align-middle bg-[var(--accent-primary)]/80"
-        />
-      )}
+      {streaming && <span aria-hidden="true" className="coach-streaming-caret" />}
     </div>
   );
 };
