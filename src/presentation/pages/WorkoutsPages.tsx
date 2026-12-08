@@ -23,10 +23,12 @@ import {
   Input,
   PageHeader,
   SectionHeader,
+  SegmentedTabs,
   Select,
   TextArea,
 } from '../design-system/primitives';
-import { ChamferPanel, SegmentedGauge, TelemetryMetric } from '../design-system/hud';
+import { ChamferPanel, SegmentedGauge, TelemetryRibbon } from '../design-system/hud';
+import { HudPanel } from '../design-system/HudPanel';
 import { playInterfaceSound } from '../design-system/sound';
 
 /* -------------------------------------------------------------------------- */
@@ -36,6 +38,7 @@ export const WorkoutsDashboardPage: React.FC = () => {
   const { data, logWorkoutSession, deleteWorkoutSession, pushToast } = useApp();
   const navigate = useNavigate();
   const [activityModal, setActivityModal] = useState(false);
+  const [deckTab, setDeckTab] = useState<'routines' | 'quick-log' | 'exercises'>('routines');
 
   const [actTitle, setActTitle] = useState('');
   const [actType, setActType] = useState<WorkoutSession['activityType']>('walking');
@@ -217,242 +220,273 @@ export const WorkoutsDashboardPage: React.FC = () => {
         }
       />
 
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-        <TelemetryMetric
-          label="This Week"
-          value={`${last7Count}/${weeklyGoalSessions}`}
-          accentColor="var(--accent-primary)"
-          progress={weeklyProgressPct}
-          icon={<Activity className="w-3.5 h-3.5" />}
-        />
-        <TelemetryMetric
-          label="Total Movement"
-          value={`${totalMinutes}m`}
-          detail={`${sessions.length} sessions`}
-          accentColor="var(--signal-emerald)"
-          icon={<Dumbbell className="w-3.5 h-3.5" />}
-        />
-        <TelemetryMetric
-          label="Templates"
-          value={data.workoutTemplates.length}
-          accentColor="var(--highlight-primary)"
-          icon={<Timer className="w-3.5 h-3.5" />}
-        />
-        <TelemetryMetric
-          label="Avg Session"
-          value={avgMinutes > 0 ? `${avgMinutes}m` : '15–25m'}
-          accentColor="var(--signal-teal)"
-          icon={<Play className="w-3.5 h-3.5" />}
-        />
-      </section>
+      <TelemetryRibbon
+        testId="workouts-telemetry-ribbon"
+        items={[
+          {
+            label: 'This Week',
+            value: `${last7Count}/${weeklyGoalSessions}`,
+            note: `${weeklyProgressPct}%`,
+            accentColor: 'var(--accent-primary)',
+            active: last7Count > 0,
+          },
+          {
+            label: 'Total Movement',
+            value: `${totalMinutes}m`,
+            note: `${sessions.length} sessions`,
+            accentColor: 'var(--signal-emerald)',
+            active: totalMinutes > 0,
+          },
+          {
+            label: 'Templates',
+            value: data.workoutTemplates.length,
+            accentColor: 'var(--highlight-primary)',
+            active: data.workoutTemplates.length > 0,
+          },
+          {
+            label: 'Avg Session',
+            value: avgMinutes > 0 ? `${avgMinutes}m` : '15–25m',
+            accentColor: 'var(--signal-teal)',
+            active: avgMinutes > 0,
+          },
+        ]}
+      />
 
-      {/* Row 1: Guided Routines Hero (8 cols) + 7-Day Cadence & Activity Log (4 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch lg:min-h-0 lg:flex-1">
-        <ChamferPanel chamfer="md" variant="hero" accentTop className="lg:col-span-8 p-2.5 flex flex-col gap-1.5 min-w-0 lg:min-h-0">
-          <SectionHeader
-            title="Quick-Start Routines"
-            action={
-              <Link
-                to="/workouts/library"
-                className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
-              >
-                Manage All →
-              </Link>
+      {/* Clean 2-Bay Operating Cockpit: Tabbed Movement Hero (8 cols) + 7-Day Cadence & Activity (4 cols) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch lg:min-h-0 lg:flex-1">
+        <div className="lg:col-span-8 min-w-0 flex flex-col">
+          <HudPanel
+            code="WK-01"
+            title={
+              deckTab === 'routines'
+                ? 'Quick-Start Routines'
+                : deckTab === 'quick-log'
+                  ? 'Quick Log Presets'
+                  : 'Exercise Spotlight'
             }
-          />
-          <div className="mecha-recess-bay p-2.5">
-            <div
-              className={`grid ${
-                data.workoutTemplates.length === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'
-              } gap-2`}
-            >
-              {data.workoutTemplates.slice(0, 2).map((tpl, idx) => {
-                const totalSets = tpl.exercises.reduce((sum, ex) => sum + ex.sets, 0);
-                return (
-                  <div
-                    key={tpl.id}
-                    className="group relative chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] hover:border-[var(--accent-primary)] p-2.5 pl-3.5 flex flex-col justify-between gap-1.5 transition-colors"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute left-0 top-1.5 bottom-1.5 w-[2.5px] bg-[var(--accent-strong)] opacity-75 group-hover:bg-[var(--accent-primary)] group-hover:opacity-100"
-                    />
-                    <div className="space-y-1">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.09em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] truncate">
-                            RT-0{idx + 1} · {tpl.category} · {tpl.estimatedMinutes}m · {totalSets} sets
-                          </p>
-                          <h3 className="font-display text-[13px] font-semibold text-[var(--ink-primary)] leading-snug truncate">
-                            {tpl.name}
-                          </h3>
-                        </div>
-                        <Button size="sm" variant="secondary" onClick={() => navigate(`/workouts/session/${tpl.id}`)} className="shrink-0 sm:!min-h-[26px] !py-0.5 !px-2.5">
-                          <Play className="w-3 h-3" />
-                          Start
-                        </Button>
-                      </div>
-                      <ul className="hud-row-list">
-                        {tpl.exercises.slice(0, 2).map((ex) => (
-                          <li
-                            key={ex.exerciseId}
-                            className="flex items-center justify-between gap-2 py-0.5 text-[11px] font-mono"
-                          >
-                            <span className="truncate text-[var(--ink-primary)]">{ex.name}</span>
-                            <span className="shrink-0 text-[10px] text-[var(--ink-muted)] tabular-nums">
-                              {ex.sets}×{ex.reps} · {ex.restSeconds}s
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </ChamferPanel>
-
-        <ChamferPanel as="aside" chamfer="md" variant="quiet" className="lg:col-span-4 p-2.5 flex flex-col justify-between gap-1.5 min-w-0">
-          <div className="space-y-1.5">
-            {/* 7-Day Movement Cadence Strip */}
-            <div>
-              <SectionHeader
-                title="7-Day Cadence"
-                subtitle={`${last7Count} active ${last7Count === 1 ? 'session' : 'sessions'} this week`}
+            hero
+            watermark="WK"
+            actions={
+              <SegmentedTabs<'routines' | 'quick-log' | 'exercises'>
+                ariaLabel="Movement bay view"
+                active={deckTab}
+                onChange={setDeckTab}
+                items={[
+                  { id: 'routines', label: 'Routines' },
+                  { id: 'quick-log', label: 'Quick Log' },
+                  { id: 'exercises', label: 'Exercises' },
+                ]}
               />
-              <div className="grid grid-cols-7 gap-1">
-                {last7Days.map((day) => {
-                  const active = day.mins > 0;
-                  return (
-                    <div
-                      key={day.key}
-                      className={`chamfer-xs border px-0.5 py-1 text-center flex flex-col items-center justify-between gap-0.5 ${
-                        active
-                          ? 'border-[var(--signal-emerald)]/50 bg-[var(--signal-emerald)]/12'
-                          : day.isToday
-                            ? 'border-[var(--accent-primary)]/45 bg-[var(--accent-soft)]/30'
-                            : 'border-[var(--border-subtle)] bg-[var(--surface-panel)]'
-                      }`}
-                    >
-                      <span className="font-mono text-[9px] uppercase text-[var(--ink-muted)]">{day.dayLabel}</span>
-                      <span
-                        className={`font-mono text-[10px] font-semibold tabular-nums ${
-                          active ? 'text-[var(--signal-emerald)]' : 'text-[var(--ink-muted)]'
-                        }`}
+            }
+          >
+            {deckTab === 'routines' && (
+              <div className="flex flex-col gap-3 flex-1 justify-between">
+                <div
+                  className={`grid ${
+                    data.workoutTemplates.length === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'
+                  } gap-2.5`}
+                >
+                  {data.workoutTemplates.map((tpl, idx) => {
+                    const totalSets = tpl.exercises.reduce((sum, ex) => sum + ex.sets, 0);
+                    return (
+                      <div
+                        key={tpl.id}
+                        className="group relative chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] hover:border-[var(--accent-primary)] p-3 pl-4 flex flex-col justify-between gap-2 transition-colors"
                       >
-                        {active ? `${day.mins}m` : '—'}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Recent Activity List */}
-            <div className="pt-1.5 border-t border-[var(--border-subtle)]">
-              <SectionHeader title="Recent Activity" subtitle={`${sessions.length} logged`} />
-              {sessions.length === 0 ? (
-                <div className="mecha-empty-bay px-2.5 py-2 flex items-center justify-between gap-2">
-                  <div>
-                    <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">LOG-00 // STANDBY</p>
-                    <p className="text-[11px] text-[var(--ink-muted)]">No sessions yet.</p>
-                  </div>
-                  <Button size="sm" variant="secondary" className="shrink-0 sm:!min-h-[26px] !py-0.5 !px-2.5" onClick={() => setActivityModal(true)}>
-                    Log
-                  </Button>
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute left-0 top-2 bottom-2 w-[2.5px] bg-[var(--accent-strong)] opacity-75 group-hover:bg-[var(--accent-primary)] group-hover:opacity-100"
+                        />
+                        <div className="space-y-1.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.09em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] truncate">
+                                RT-0{idx + 1} · {tpl.category} · {tpl.estimatedMinutes}m · {totalSets} sets
+                              </p>
+                              <h3 className="font-display text-[13.5px] font-semibold text-[var(--ink-primary)] leading-snug truncate">
+                                {tpl.name}
+                              </h3>
+                            </div>
+                            <Button
+                              size="sm"
+                              variant="primary"
+                              onClick={() => navigate(`/workouts/session/${tpl.id}`)}
+                              className="shrink-0 sm:!min-h-[28px] !py-0.5 !px-3"
+                            >
+                              <Play className="w-3 h-3" />
+                              Start
+                            </Button>
+                          </div>
+                          <ul className="hud-row-list">
+                            {tpl.exercises.slice(0, 3).map((ex) => (
+                              <li
+                                key={ex.exerciseId}
+                                className="flex items-center justify-between gap-2 py-0.5 text-[11px] font-mono"
+                              >
+                                <span className="truncate text-[var(--ink-primary)]">{ex.name}</span>
+                                <span className="shrink-0 text-[10px] text-[var(--ink-muted)] tabular-nums">
+                                  {ex.sets}×{ex.reps} · {ex.restSeconds}s
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              ) : (
-                <ul className="hud-row-list">
-                  {sessions.slice(0, 6).map((session) => (
-                    <li
-                      key={session.id}
-                      className="flex items-center justify-between gap-2 py-1 first:pt-0 last:pb-0"
-                    >
+                <div className="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)] text-[11px] font-mono text-[var(--ink-muted)]">
+                  <span>{data.workoutTemplates.length} templates ready</span>
+                  <Link
+                    to="/workouts/library"
+                    className="uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                  >
+                    Manage All →
+                  </Link>
+                </div>
+              </div>
+            )}
+
+            {deckTab === 'quick-log' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                {quickMovePresets.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => void handleQuickLogPreset(preset)}
+                    className="text-left chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] px-3 py-2.5 hover:border-[var(--accent-primary)] transition-colors flex flex-col justify-between gap-1 cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="font-mono text-[9.5px] uppercase tracking-[0.06em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] truncate">
+                        {preset.type} · {preset.minutes}m
+                      </span>
+                      <Plus className="w-3.5 h-3.5 text-[var(--signal-emerald)] shrink-0" />
+                    </div>
+                    <p className="font-display text-xs font-semibold text-[var(--ink-primary)] leading-tight truncate">
+                      {preset.title}
+                    </p>
+                    <p className="text-[11px] text-[var(--ink-muted)] truncate">{preset.cue}</p>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {deckTab === 'exercises' && (
+              <div className="flex flex-col gap-2.5 flex-1 justify-between">
+                <div className="hud-row-list">
+                  {data.exercises.slice(0, 6).map((ex) => (
+                    <div key={ex.id} className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-medium text-[var(--ink-primary)]">{session.title}</p>
-                        <p className="font-mono text-[9.5px] text-[var(--ink-muted)]">
-                          {session.date} · {session.durationMinutes}m · {session.activityType}
+                        <p className="font-display text-xs font-semibold text-[var(--ink-primary)] truncate leading-tight">
+                          {ex.name}
+                        </p>
+                        <p className="font-mono text-[9.5px] uppercase text-[var(--ink-muted)] truncate">
+                          {ex.category} · {ex.muscleGroup}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteSession(session)}
-                        aria-label={`Delete session ${session.title}`}
-                        className="shrink-0 p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </li>
+                      <span className="font-mono text-[11px] tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)] shrink-0">
+                        {ex.defaultSets}×{ex.defaultReps}
+                      </span>
+                    </div>
                   ))}
-                </ul>
-              )}
-            </div>
-          </div>
-
-          <div className="pt-1.5 border-t border-[var(--border-subtle)] flex items-center justify-between text-[10px] font-mono text-[var(--ink-muted)]">
-            <span>MOVEMENT REWARD</span>
-            <span className="text-[var(--highlight-primary)] font-semibold">+30 pending XP / session</span>
-          </div>
-        </ChamferPanel>
-      </div>
-
-      {/* Row 2: One-Click Quick-Log Deck (7 cols) + Exercise Spotlight (5 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch">
-        <ChamferPanel chamfer="md" className="lg:col-span-7 p-2.5 flex flex-col gap-1.5 min-w-0">
-          <SectionHeader title="Quick Log" />
-          <div className="grid grid-cols-2 xl:grid-cols-3 gap-1.5 flex-1">
-            {quickMovePresets.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => void handleQuickLogPreset(preset)}
-                className="text-left chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] px-2.5 py-1.5 hover:border-[var(--accent-primary)]/60 transition-colors flex flex-col justify-between gap-0.5 cursor-pointer"
-              >
-                <div className="flex items-center justify-between gap-1.5">
-                  <span className="font-mono text-[9.5px] uppercase tracking-[0.06em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] truncate">
-                    {preset.type} · {preset.minutes}m
-                  </span>
-                  <Plus className="w-3 h-3 text-[var(--signal-emerald)] shrink-0" />
                 </div>
-                <p className="font-display text-xs font-semibold text-[var(--ink-primary)] leading-tight truncate">
-                  {preset.title}
-                </p>
-              </button>
-            ))}
-          </div>
-        </ChamferPanel>
-
-        <ChamferPanel chamfer="md" variant="quiet" className="lg:col-span-5 p-2.5 flex flex-col gap-1.5 min-w-0">
-          <SectionHeader
-            title="Exercise Spotlight"
-            action={
-              <Link
-                to="/workouts/library"
-                className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
-              >
-                All ({data.exercises.length}) →
-              </Link>
-            }
-          />
-          <div className="hud-row-list flex-1">
-            {data.exercises.slice(0, 3).map((ex) => (
-              <div key={ex.id} className="py-1.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="font-display text-xs font-semibold text-[var(--ink-primary)] truncate leading-tight">
-                    {ex.name}
-                  </p>
-                  <p className="font-mono text-[9.5px] uppercase text-[var(--ink-muted)] truncate">
-                    {ex.category} · {ex.muscleGroup}
-                  </p>
+                <div className="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)] text-[11px] font-mono text-[var(--ink-muted)]">
+                  <span>{data.exercises.length} exercises indexed</span>
+                  <Link
+                    to="/workouts/library"
+                    className="uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                  >
+                    Manage All →
+                  </Link>
                 </div>
-                <span className="font-mono text-[10.5px] tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)] shrink-0">
-                  {ex.defaultSets}×{ex.defaultReps}
-                </span>
               </div>
-            ))}
-          </div>
-        </ChamferPanel>
+            )}
+          </HudPanel>
+        </div>
+
+        <aside className="lg:col-span-4 min-w-0 flex flex-col">
+          <HudPanel
+            code="WK-02"
+            title="7-Day Cadence"
+            subtitle={`${last7Count} active ${last7Count === 1 ? 'session' : 'sessions'} this week`}
+            compact
+          >
+            <div className="flex flex-1 flex-col justify-between gap-3">
+              <div className="space-y-3">
+                <div className="grid grid-cols-7 gap-1">
+                  {last7Days.map((day) => {
+                    const active = day.mins > 0;
+                    return (
+                      <div
+                        key={day.key}
+                        className={`chamfer-xs border px-0.5 py-1.5 text-center flex flex-col items-center justify-between gap-0.5 ${
+                          active
+                            ? 'border-[var(--signal-emerald)]/50 bg-[var(--signal-emerald)]/12'
+                            : day.isToday
+                              ? 'border-[var(--accent-primary)]/45 bg-[var(--accent-soft)]/30'
+                              : 'border-[var(--border-subtle)] bg-[var(--surface-panel)]'
+                        }`}
+                      >
+                        <span className="font-mono text-[9px] uppercase text-[var(--ink-muted)]">{day.dayLabel}</span>
+                        <span
+                          className={`font-mono text-[10px] font-semibold tabular-nums ${
+                            active ? 'text-[var(--signal-emerald)]' : 'text-[var(--ink-muted)]'
+                          }`}
+                        >
+                          {active ? `${day.mins}m` : '—'}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="pt-2 border-t border-[var(--border-subtle)]">
+                  <SectionHeader title="Recent Activity" subtitle={`${sessions.length} logged`} />
+                  {sessions.length === 0 ? (
+                    <div className="mecha-empty-bay px-2.5 py-2.5 flex items-center justify-between gap-2">
+                      <div>
+                        <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">LOG-00 // STANDBY</p>
+                        <p className="text-[11px] text-[var(--ink-muted)]">No sessions yet.</p>
+                      </div>
+                      <Button size="sm" variant="secondary" className="shrink-0 sm:!min-h-[26px] !py-0.5 !px-2.5" onClick={() => setActivityModal(true)}>
+                        Log
+                      </Button>
+                    </div>
+                  ) : (
+                    <ul className="hud-row-list">
+                      {sessions.slice(0, 6).map((session) => (
+                        <li
+                          key={session.id}
+                          className="flex items-center justify-between gap-2 py-1 first:pt-0 last:pb-0"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-medium text-[var(--ink-primary)]">{session.title}</p>
+                            <p className="font-mono text-[9.5px] text-[var(--ink-muted)]">
+                              {session.date} · {session.durationMinutes}m · {session.activityType}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteSession(session)}
+                            aria-label={`Delete session ${session.title}`}
+                            className="shrink-0 p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between text-[10px] font-mono text-[var(--ink-muted)]">
+                <span>MOVEMENT REWARD</span>
+                <span className="text-[var(--highlight-primary)] font-semibold">+30 pending XP / session</span>
+              </div>
+            </div>
+          </HudPanel>
+        </aside>
       </div>
 
       <Dialog open={activityModal} onClose={() => setActivityModal(false)} title="Log Activity or Movement">
