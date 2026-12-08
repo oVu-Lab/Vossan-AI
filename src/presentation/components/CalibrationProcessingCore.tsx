@@ -37,20 +37,29 @@ const CONSTELLATION_NODES: ReadonlyArray<{
   { cx: 29.7, cy: 42.5, delayMs: 1900, tone: 'violet' },
 ];
 
-const DEGREE_TICKS = Array.from({ length: 12 }, (_, idx) => {
-  const angleRad = (idx * 30 * Math.PI) / 180;
-  const isCardinal = idx % 3 === 0;
-  const rInner = isCardinal ? 48.5 : 50.2;
+const DEGREE_TICKS = Array.from({ length: 60 }, (_, idx) => {
+  const angleRad = ((idx * 6 - 90) * Math.PI) / 180;
+  const isCardinal = idx % 15 === 0;
+  const isMajor = idx % 5 === 0;
+  const rInner = isCardinal ? 47.5 : isMajor ? 49.5 : 51;
   const rOuter = 53.5;
   return {
     idx,
     isCardinal,
-    x1: 60 + rInner * Math.cos(angleRad),
-    y1: 60 + rInner * Math.sin(angleRad),
-    x2: 60 + rOuter * Math.cos(angleRad),
-    y2: 60 + rOuter * Math.sin(angleRad),
+    isMajor,
+    x1: +(60 + rInner * Math.cos(angleRad)).toFixed(2),
+    y1: +(60 + rInner * Math.sin(angleRad)).toFixed(2),
+    x2: +(60 + rOuter * Math.cos(angleRad)).toFixed(2),
+    y2: +(60 + rOuter * Math.sin(angleRad)).toFixed(2),
   };
 });
+
+const SYNTHESIS_PILLS = [
+  'ANALYZING PROFILE',
+  'SYNTHESIZING HABITS',
+  'MAPPING GOALS',
+  'PREPARING BLUEPRINT',
+] as const;
 
 /**
  * Reusable Meridian AI Intelligence Processing Component for Personal Calibration.
@@ -238,8 +247,8 @@ export const CalibrationProcessingCore: React.FC<CalibrationProcessingCoreProps>
               style={{ transformOrigin: '60px 60px' }}
             />
 
-            {/* Layer 2: Precision Outer Degree Ticks */}
-            <g stroke={primaryStroke} strokeOpacity="0.34" strokeWidth="1">
+            {/* Layer 2: 60-Tick Machined Titanium Azimuth Ring + Spectral Energy Arc */}
+            <g stroke="rgba(215, 232, 252, 0.72)">
               {DEGREE_TICKS.map((tick) => (
                 <line
                   key={tick.idx}
@@ -247,11 +256,30 @@ export const CalibrationProcessingCore: React.FC<CalibrationProcessingCoreProps>
                   y1={tick.y1}
                   x2={tick.x2}
                   y2={tick.y2}
-                  strokeOpacity={tick.isCardinal ? 0.65 : 0.28}
-                  strokeWidth={tick.isCardinal ? 1.25 : 0.85}
+                  stroke={tick.isCardinal ? '#2CE8FF' : 'rgba(215, 232, 252, 0.72)'}
+                  strokeOpacity={tick.isCardinal ? 0.92 : tick.isMajor ? 0.52 : 0.24}
+                  strokeWidth={tick.isCardinal ? 1.35 : tick.isMajor ? 0.95 : 0.65}
                 />
               ))}
             </g>
+            <linearGradient id={`cal-spectral-arc-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#1858E8" />
+              <stop offset="35%" stopColor="#2575FF" />
+              <stop offset="70%" stopColor="#2CE8FF" />
+              <stop offset="100%" stopColor="#8B5CF6" />
+            </linearGradient>
+            <circle
+              cx="60"
+              cy="60"
+              r="45.5"
+              fill="none"
+              stroke={`url(#cal-spectral-arc-${uid})`}
+              strokeWidth="2.2"
+              strokeDasharray="72 214"
+              strokeLinecap="round"
+              className={reduced ? undefined : 'cal-core-spin-cw'}
+              style={{ transformOrigin: '60px 60px', animationDuration: '5.5s' }}
+            />
 
             {/* Layer 3: Outer Rotating Dashed Cyan Orbital Ring */}
             <g
@@ -509,6 +537,29 @@ export const CalibrationProcessingCore: React.FC<CalibrationProcessingCoreProps>
             >
               {activeStep.detail}
             </p>
+          </div>
+
+          {/* Live Stage Stepper Pills (progressively illuminate with check-locks) */}
+          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+            {(isSynthesis ? SYNTHESIS_PILLS : steps.slice(0, 4).map((s) => s.label.toUpperCase())).map((pillLabel, idx) => {
+              const locked = idx < activeStepIndex;
+              const current = idx === activeStepIndex;
+              return (
+                <span
+                  key={pillLabel}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 chamfer-xs border font-mono text-[9px] uppercase tracking-[0.09em] transition-colors ${
+                    locked
+                      ? 'border-[var(--signal-emerald)]/50 bg-[var(--signal-emerald)]/12 text-[var(--signal-emerald)]'
+                      : current
+                        ? 'border-[#2CE8FF]/70 bg-[#2CE8FF]/12 text-[var(--accent-strong)] dark:text-[#EFFBFF]'
+                        : 'border-[var(--border-subtle)] text-[var(--ink-muted)]'
+                  }`}
+                >
+                  <span aria-hidden="true">{locked ? '✓' : current ? '●' : '○'}</span>
+                  <span className="truncate max-w-[140px]">{pillLabel}</span>
+                </span>
+              );
+            })}
           </div>
 
           {/* Minimal Phase Progress Rail */}
