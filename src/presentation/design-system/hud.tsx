@@ -1167,7 +1167,7 @@ export const AmbientCommandBackdrop: React.FC<{
         </g>
         {/* Glowing electric ice-blue, cyber-jade & rare tactical orange active junction vias */}
         <circle cx="214" cy="152" r="3" fill="#2CE8FF" className={reducedMotion ? undefined : 'mecha-via-pulse'} />
-        <circle cx="1216" cy="748" r="3" fill="#10E89A" className={reducedMotion ? undefined : 'mecha-via-pulse'} />
+        <circle cx="1216" cy="748" r="3" fill="#0EE89A" className={reducedMotion ? undefined : 'mecha-via-pulse'} />
         <circle cx="1250" cy="152" r="3" fill="#2CE8FF" className={reducedMotion ? undefined : 'mecha-via-pulse'} />
         <circle cx="1348" cy="656" r="2.8" fill="#FF4D1F" className={reducedMotion ? undefined : 'mecha-via-pulse'} />
       </svg>
@@ -1193,6 +1193,31 @@ export const AmbientCommandBackdrop: React.FC<{
               boxShadow: '0 0 10px rgba(44, 232, 255, 0.94)',
               animationDuration: '5.6s',
               animationDelay: '-2.1s',
+            }}
+          />
+        )}
+      </div>
+
+      <div className="pointer-events-none absolute bottom-0 right-0 h-[240px] w-[460px] hidden sm:block opacity-55 dark:opacity-100">
+        <svg viewBox="0 0 460 240" width="460" height="240" className="absolute inset-0">
+          <path
+            d="M 448 168 H 316 L 276 128 H 84 L 44 168"
+            fill="none"
+            stroke="rgba(16, 232, 154, 0.36)"
+            strokeWidth="1.25"
+          />
+          <circle cx="316" cy="168" r="3" fill="#0EE89A" />
+          <circle cx="84" cy="128" r="3" fill="#0EE89A" />
+        </svg>
+        {!reducedMotion && (
+          <span
+            className="mecha-pcb-rail-packet h-[2.5px] w-[34px]"
+            style={{
+              offsetPath: "path('M 448 168 H 316 L 276 128 H 84 L 44 168')",
+              background: 'linear-gradient(90deg, transparent 0%, #0EE89A 62%, #EFFBFF 100%)',
+              boxShadow: '0 0 10px rgba(14, 232, 154, 0.86)',
+              animationDuration: '6.4s',
+              animationDelay: '-3.0s',
             }}
           />
         )}
