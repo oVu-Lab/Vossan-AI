@@ -639,7 +639,7 @@ export const AppShell: React.FC = () => {
             testId={isCompact ? 'sidebar-xp-card' : undefined}
             compact
             className="sm:hidden"
-            label="XP + LV"
+            label="RANK"
             value={`LV ${String(levelInfo.level).padStart(2, '0')} · ${xpSummary.displayedXp} XP`}
             ariaLabel={`Operator rank clearance: ${levelInfo.title}, level ${levelInfo.level}, ${xpSummary.displayedXp} XP`}
             animateChange={hudIntensity.level !== 'minimal'}
@@ -651,7 +651,7 @@ export const AppShell: React.FC = () => {
             to="/achievements"
             testId={isCompact ? undefined : 'sidebar-xp-card'}
             compact
-            label="XP + LV"
+            label="RANK"
             tone="accent"
             value={`LV ${String(levelInfo.level).padStart(2, '0')} · ${xpSummary.displayedXp} XP`}
             ariaLabel={`Operator rank clearance: ${levelInfo.title}, level ${levelInfo.level}, ${xpSummary.displayedXp} XP`}
