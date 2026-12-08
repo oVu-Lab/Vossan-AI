@@ -21,6 +21,7 @@ export interface MechaCardProps extends React.HTMLAttributes<HTMLElement> {
   headerMeta?: React.ReactNode;
   headerSignal?: 'titanium' | 'accent' | 'critical';
   recessed?: boolean;
+  watermark?: string;
 }
 
 /** Double-layer beveled Obsidian Mecha armor panel for marketing routes (zero app-shell imports). */
@@ -43,6 +44,7 @@ export const MechaCard: React.FC<MechaCardProps> = ({
   headerMeta,
   headerSignal,
   recessed = false,
+  watermark,
   className = '',
   onPointerMove,
   onPointerLeave,
@@ -68,6 +70,15 @@ export const MechaCard: React.FC<MechaCardProps> = ({
         : '';
   const hasHeader = Boolean(headerCode || headerTitle || headerMeta);
   const resolvedSignal = headerSignal ?? (variant === 'hero' ? 'accent' : 'titanium');
+  const resolvedWatermark =
+    watermark ??
+    (headerCode === 'STEP-01' || headerCode === 'QA-VERIFIED'
+      ? '01'
+      : headerCode === 'STEP-02' || headerCode === 'LOCAL-COST'
+        ? '02'
+        : headerCode === 'STEP-03' || headerCode === 'APACHE-2.0'
+          ? '03'
+          : undefined);
 
   const handlePointerMove: React.PointerEventHandler<HTMLElement> = (event) => {
     onPointerMove?.(event);
@@ -117,6 +128,17 @@ export const MechaCard: React.FC<MechaCardProps> = ({
           hero={variant === 'hero'}
           accentColor={accentTop ? accentColor : undefined}
         />
+      )}
+      {(interactive || trackPointer) && (
+        <span aria-hidden="true" className="mecha-facet-glint" />
+      )}
+      {resolvedWatermark && (
+        <span
+          aria-hidden="true"
+          className="mecha-watermark right-3 bottom-0 text-[72px] sm:text-[92px]"
+        >
+          {resolvedWatermark}
+        </span>
       )}
       {spectralTop ? (
         <span
@@ -221,6 +243,7 @@ export const MechaGauge: React.FC<{
   const clamped = Math.max(0, Math.min(100, percent));
   const filled = clamped <= 0 ? 0 : Math.min(segments, Math.max(1, Math.round((clamped / 100) * segments)));
   const useOpticalRamp = color === 'var(--accent-primary)' || color === 'var(--accent-hover)';
+  const trackHeight = Math.max(10, height + 4);
   return (
     <div
       role="progressbar"
@@ -228,29 +251,39 @@ export const MechaGauge: React.FC<{
       aria-valuemin={0}
       aria-valuemax={100}
       aria-label={label ?? 'Progress gauge'}
-      className={`flex items-center gap-[3px] w-full ${className}`}
-      style={{ height }}
+      className={`mecha-conduit-track flex items-center gap-[2.5px] w-full ${className}`}
+      style={{ height: trackHeight }}
     >
       {Array.from({ length: segments }).map((_, idx) => {
         const isFilled = idx < filled;
         const isTip = isFilled && idx === filled - 1;
         const rampColor = useOpticalRamp
-          ? HUE_SHIFT_STOPS[Math.min(HUE_SHIFT_STOPS.length - 1, Math.floor((idx / Math.max(1, segments - 1)) * HUE_SHIFT_STOPS.length))]
-          : color;
+          ? isTip
+            ? '#EFFBFF'
+            : HUE_SHIFT_STOPS[Math.min(HUE_SHIFT_STOPS.length - 1, Math.floor((idx / Math.max(1, segments - 1)) * HUE_SHIFT_STOPS.length))]
+          : isTip
+            ? '#EFFBFF'
+            : color;
         return (
           <span
             key={idx}
             className="flex-1 h-full transition-opacity duration-200"
             style={{
-              transform: 'skewX(-18deg)',
+              transform: 'skewX(-22deg)',
               backgroundColor: isFilled ? rampColor : 'var(--surface-subtle)',
-              border: isFilled ? `1px solid ${rampColor}` : '1px solid var(--border-subtle)',
-              opacity: isFilled ? (isTip ? 1 : 0.9) : 0.65,
-              boxShadow: isTip ? `0 0 8px ${rampColor}` : undefined,
+              backgroundImage: isFilled
+                ? undefined
+                : 'repeating-linear-gradient(135deg, rgba(255,255,255,0.035) 0 1px, transparent 1px 4px)',
+              border: isFilled
+                ? `1px solid ${isTip ? '#EFFBFF' : rampColor}`
+                : '1px solid rgba(200, 220, 245, 0.08)',
+              opacity: isFilled ? (isTip ? 1 : 0.92) : 0.72,
+              boxShadow: isTip ? `0 0 10px ${color}, 0 0 4px #EFFBFF` : undefined,
             }}
           />
         );
       })}
+      {filled > 0 && <span aria-hidden="true" className="mecha-conduit-pulse" />}
     </div>
   );
 };

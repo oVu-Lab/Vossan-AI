@@ -16,6 +16,7 @@ export interface HudPanelProps {
   subtitle?: string;
   status?: HudPanelStatus;
   hero?: boolean;
+  watermark?: string;
   telemetry?: React.ReactNode;
   actions?: React.ReactNode;
   children: React.ReactNode;
@@ -33,6 +34,7 @@ const HudPanelComponent: React.FC<HudPanelProps> = ({
   subtitle,
   status = 'nominal',
   hero = false,
+  watermark,
   telemetry,
   actions,
   children,
@@ -44,6 +46,7 @@ const HudPanelComponent: React.FC<HudPanelProps> = ({
   testId,
 }) => {
   const codeSignal = status === 'critical' ? 'critical' : hero ? 'accent' : 'titanium';
+  const resolvedWatermark = watermark ?? (code === 'PRI-01' ? '01' : code === 'DC-00' ? 'DC' : undefined);
   return (
     <ChamferPanel
       as="section"
@@ -63,27 +66,27 @@ const HudPanelComponent: React.FC<HudPanelProps> = ({
         allFour
         snapOnHover
         inset={5}
-        color={hero ? 'var(--accent-hover)' : 'rgba(103, 217, 255, 0.78)'}
+        color={hero ? 'var(--accent-hover)' : 'rgba(205, 220, 240, 0.58)'}
       />
 
       {/* Crisp metallic + anchor registration crosshairs & corner rivets */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-[6px] left-[6px] font-mono text-[9px] leading-none text-[var(--ink-secondary)] opacity-60 z-10 select-none"
+        className="pointer-events-none absolute top-[6px] left-[6px] font-mono text-[9px] leading-none text-[var(--ink-secondary)] opacity-55 z-10 select-none"
       >
         +
       </span>
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-[5px] right-[6px] font-mono text-[9px] leading-none text-[var(--ink-secondary)] opacity-60 z-10 select-none"
+        className="pointer-events-none absolute bottom-[5px] right-[6px] font-mono text-[9px] leading-none text-[var(--ink-secondary)] opacity-55 z-10 select-none"
       >
         +
       </span>
 
-      {/* Bright 2px top horizontal optical laser rail */}
+      {/* Top horizontal specular rail (cold titanium on standard, hue-shifted laser on hero) */}
       <span aria-hidden="true" className="hud-panel-highlight" />
 
-      {/* Clearly visible industrial diagonal vent louvers tucked into top-right bevel */}
+      {/* Industrial diagonal vent louvers tucked into top-right bevel */}
       <span
         aria-hidden="true"
         className="mecha-vent-hatch pointer-events-none absolute top-[2px] right-[21px] h-[11px] w-28 z-10"
@@ -125,9 +128,17 @@ const HudPanelComponent: React.FC<HudPanelProps> = ({
         )}
       </div>
 
-      {/* Deeply stepped inner recessed viewport bay (#05070B vs raised obsidian bezel) */}
-      <div className={`hud-panel-content mecha-recess-bay ${compact ? 'p-3' : 'p-3.5 sm:p-4'}`}>
-        {children}
+      {/* Deeply stepped inner recessed CNC-milled obsidian viewport bay */}
+      <div className={`hud-panel-content mecha-recess-bay overflow-hidden ${compact ? 'p-3' : 'p-3.5 sm:p-4'}`}>
+        {resolvedWatermark && (
+          <span
+            aria-hidden="true"
+            className="mecha-watermark right-2.5 bottom-[-6px] text-[68px] sm:text-[84px]"
+          >
+            {resolvedWatermark}
+          </span>
+        )}
+        <div className="relative z-[1] flex flex-1 flex-col min-w-0">{children}</div>
       </div>
     </ChamferPanel>
   );

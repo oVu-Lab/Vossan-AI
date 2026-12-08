@@ -1,0 +1,293 @@
+/* ==========================================================================
+   Vossan AAA Volcanic Obsidian Mecha Material & Geometry System
+   92% Cold Volcanic Obsidian & Brushed Gunmetal Titanium / 8% Optical Energy
+   ========================================================================== */
+
+.dark {
+  --mecha-border-grad: linear-gradient(
+    135deg,
+    rgba(226, 238, 255, 0.34) 0%,
+    rgba(120, 138, 165, 0.14) 24%,
+    rgba(255, 255, 255, 0.04) 55%,
+    rgba(140, 160, 190, 0.22) 100%
+  );
+  --mecha-border-hero: linear-gradient(
+    135deg,
+    rgba(239, 251, 255, 0.92) 0%,
+    rgba(44, 232, 255, 0.80) 13%,
+    rgba(37, 117, 255, 0.44) 28%,
+    rgba(120, 138, 165, 0.14) 52%,
+    rgba(255, 255, 255, 0.04) 74%,
+    rgba(140, 160, 190, 0.24) 100%
+  );
+  --mecha-border-quiet: linear-gradient(
+    135deg,
+    rgba(205, 220, 240, 0.20) 0%,
+    rgba(110, 128, 152, 0.09) 52%,
+    rgba(140, 160, 190, 0.15) 100%
+  );
+  --mecha-plate-bg:
+    linear-gradient(124deg, rgba(235, 246, 255, 0.055) 0%, rgba(235, 246, 255, 0.015) 28%, transparent 28.4%, transparent 100%),
+    linear-gradient(156deg, transparent 0%, transparent 66.2%, rgba(210, 228, 250, 0.032) 66.6%, rgba(210, 228, 250, 0.008) 84%, transparent 100%),
+    linear-gradient(164deg, #090B10 0%, #06080C 52%, #040508 100%);
+  --mecha-specular: linear-gradient(124deg, rgba(235, 246, 255, 0.09) 0%, rgba(235, 246, 255, 0.01) 28%, transparent 28.4%);
+}
+
+/* Deep sculpted obsidian armor shadow */
+.dark .mecha-frame::after {
+  box-shadow:
+    0 20px 44px -10px rgba(0, 0, 0, 0.94),
+    inset 0 1px 0 rgba(235, 246, 255, 0.20),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.95);
+}
+
+/* Pointer-tracked razor cryo-cyan edge ignition on cold gunmetal titanium frames */
+.mecha-track-rim::before {
+  background:
+    radial-gradient(
+      240px circle at var(--mx, -999px) var(--my, -999px),
+      rgba(44, 232, 255, 0.96) 0%,
+      rgba(37, 117, 255, 0.42) 38%,
+      transparent 70%
+    ),
+    var(--mecha-border);
+}
+.dark .mecha-track-rim::after {
+  background:
+    radial-gradient(
+      220px circle at var(--mx, -999px) var(--my, -999px),
+      rgba(44, 232, 255, 0.07) 0%,
+      transparent 58%
+    ),
+    var(--mecha-fill);
+}
+.mecha-frame-hero.mecha-track-rim::before {
+  background:
+    radial-gradient(
+      260px circle at var(--mx, -999px) var(--my, -999px),
+      rgba(239, 251, 255, 0.98) 0%,
+      rgba(44, 232, 255, 0.85) 26%,
+      rgba(37, 117, 255, 0.38) 50%,
+      transparent 74%
+    ),
+    var(--mecha-border-hero);
+}
+.dark .mecha-frame-hero::after {
+  background:
+    linear-gradient(124deg, rgba(235, 246, 255, 0.075) 0%, rgba(44, 232, 255, 0.025) 26%, transparent 26.4%, transparent 100%),
+    linear-gradient(156deg, transparent 0%, transparent 66.2%, rgba(210, 228, 250, 0.036) 66.6%, rgba(210, 228, 250, 0.008) 84%, transparent 100%),
+    linear-gradient(164deg, #090C12 0%, #05070B 52%, #030407 100%);
+  box-shadow:
+    0 22px 48px -10px rgba(0, 0, 0, 0.96),
+    inset 0 1px 0 rgba(235, 246, 255, 0.28),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.95);
+}
+
+/* 45° Diagonal Obsidian Facet Mirror-Glint Sweep on Hover (GPU-only) */
+.mecha-facet-glint {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.mecha-facet-glint::after {
+  content: '';
+  position: absolute;
+  top: -30%;
+  bottom: -30%;
+  left: -45%;
+  width: 34%;
+  background: linear-gradient(105deg, transparent 0%, rgba(235, 246, 255, 0.14) 48%, rgba(44, 232, 255, 0.12) 52%, transparent 100%);
+  transform: translate3d(-120%, 0, 0) skewX(-24deg);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+@media (hover: hover) {
+  .mecha-frame-interactive:hover > .mecha-facet-glint::after,
+  .mecha-track-rim:hover > .mecha-facet-glint::after {
+    opacity: 1;
+    transition: transform 560ms var(--ease-out), opacity 180ms ease-out;
+    transform: translate3d(420%, 0, 0) skewX(-24deg);
+  }
+  .dark .mecha-frame-interactive:hover::after {
+    background:
+      linear-gradient(124deg, rgba(235, 246, 255, 0.07) 0%, rgba(44, 232, 255, 0.024) 28%, transparent 28.4%, transparent 100%),
+      linear-gradient(156deg, transparent 0%, transparent 66.2%, rgba(210, 228, 250, 0.036) 66.6%, transparent 86%),
+      linear-gradient(164deg, #0C0F16 0%, #07090E 55%, #040508 100%);
+  }
+}
+
+/* CNC-Milled 6px 45° Micro Carbon-Weave on Recessed Obsidian Bays */
+.dark .mecha-recess-bay {
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 6px),
+    linear-gradient(180deg, #030407 0%, #06080D 100%);
+  border: 1px solid rgba(205, 220, 240, 0.11);
+  border-top-color: rgba(0, 0, 0, 0.96);
+  box-shadow:
+    inset 0 8px 20px -4px rgba(0, 0, 0, 0.96),
+    inset 0 -1px 0 rgba(215, 232, 255, 0.11);
+}
+
+/* Cold Machined Titanium Keycaps at Rest */
+.dark .mecha-keycap::before {
+  background: linear-gradient(142deg, rgba(226, 238, 255, 0.32) 0%, rgba(120, 138, 165, 0.14) 56%, rgba(160, 178, 206, 0.22) 100%);
+}
+
+/* Armed 14px Asymmetric Chamfer Primary Trigger & Cold-Steel Secondary Switch */
+.dark .mecha-btn-primary {
+  --mc: 14px;
+  --mc-s: 4px;
+  background: linear-gradient(132deg, #1042BE 0%, #1F68F5 46%, #258EFF 76%, #1EDBFF 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -3px 0 rgba(2, 6, 18, 0.78);
+  filter: drop-shadow(0 0 14px rgba(44, 232, 255, 0.34));
+}
+.dark .mecha-btn-primary::before {
+  border: 1px solid rgba(235, 248, 255, 0.42);
+  clip-path: polygon(
+    2px 0,
+    calc(100% - 12.5px) 0,
+    100% 12.5px,
+    100% calc(100% - 2px),
+    calc(100% - 2px) 100%,
+    12.5px 100%,
+    0 calc(100% - 12.5px),
+    0 2px
+  );
+}
+.dark .mecha-btn-secondary::before {
+  background: linear-gradient(142deg, rgba(226, 238, 255, 0.36) 0%, rgba(120, 138, 165, 0.16) 52%, rgba(160, 178, 206, 0.24) 100%);
+}
+.dark .mecha-btn-secondary::after {
+  background: linear-gradient(180deg, #12161F 0%, #0B0E15 56%, #07090E 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(235, 246, 255, 0.22),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.94);
+}
+
+/* Brushed Titanium Cockpit Frame & Restrained Non-Hero Specular Rail */
+.dark .hud-plate-frame {
+  background-image: linear-gradient(
+    148deg,
+    rgba(226, 238, 255, 0.36) 0%,
+    rgba(120, 138, 165, 0.16) 36%,
+    rgba(255, 255, 255, 0.05) 68%,
+    rgba(155, 175, 205, 0.26) 100%
+  );
+  opacity: 0.94;
+}
+.dark .hud-panel:not([data-hero='true']) .hud-panel-highlight {
+  height: 1.5px;
+  background: linear-gradient(
+    90deg,
+    rgba(226, 238, 255, 0.42) 0%,
+    rgba(140, 160, 190, 0.16) 48%,
+    transparent 94%
+  );
+}
+
+/* Monumental Tactical Typography & Watermark Index Layers */
+.mecha-watermark {
+  pointer-events: none;
+  user-select: none;
+  position: absolute;
+  font-family: var(--font-hud);
+  font-weight: 900;
+  letter-spacing: -0.05em;
+  line-height: 0.84;
+  color: var(--ink-primary);
+  opacity: 0.045;
+  z-index: 0;
+}
+:root:not(.dark) .mecha-watermark {
+  opacity: 0.055;
+}
+.mecha-hero-numeral {
+  font-family: var(--font-hud);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+  line-height: 1;
+  color: var(--ink-primary);
+}
+.dark .mecha-hero-numeral {
+  background: linear-gradient(180deg, #FFFFFF 0%, #DCE8F8 58%, #B6C6DC 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Sculpted Hexagonal Obsidian Emblem Socket & Sloped Section Blade */
+.mecha-hex-socket {
+  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+}
+.mecha-section-blade {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 3px), 0 100%);
+}
+
+/* Encased Recessed Optical Energy Conduit Track */
+.mecha-conduit-track {
+  position: relative;
+  overflow: hidden;
+  background: #030407;
+  border: 1px solid rgba(200, 220, 245, 0.14);
+  padding: 2px;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.92);
+}
+:root:not(.dark) .mecha-conduit-track {
+  background: #DDE5F1;
+  border: 1px solid rgba(20, 56, 118, 0.22);
+  box-shadow: inset 0 1px 4px rgba(10, 16, 29, 0.14);
+}
+@keyframes mecha-conduit-current {
+  0% { transform: translate3d(-110%, 0, 0); opacity: 0; }
+  14% { opacity: 0.72; }
+  86% { opacity: 0.72; }
+  100% { transform: translate3d(260%, 0, 0); opacity: 0; }
+}
+.mecha-conduit-pulse {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 32%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, rgba(239, 251, 255, 0.52) 50%, transparent 100%);
+  animation: mecha-conduit-current 3.6s linear infinite;
+  will-change: transform, opacity;
+}
+@keyframes mecha-tip-pulse {
+  0%, 100% { opacity: 0.55; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.18); }
+}
+.mecha-tip-pulse {
+  animation: mecha-tip-pulse 2.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Respect Minimal HUD intensity, hidden tabs, and prefers-reduced-motion */
+[data-hud-intensity='minimal'] .mecha-facet-glint::after {
+  display: none !important;
+}
+[data-hud-intensity='minimal'] .mecha-conduit-pulse,
+[data-hud-intensity='minimal'] .mecha-tip-pulse,
+[data-page-hidden='true'] .mecha-conduit-pulse,
+[data-page-hidden='true'] .mecha-tip-pulse {
+  animation-play-state: paused !important;
+  opacity: 0.4;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mecha-conduit-pulse,
+  .mecha-tip-pulse,
+  .mecha-facet-glint::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .mecha-conduit-pulse,
+  .mecha-facet-glint::after {
+    display: none !important;
+  }
+}
