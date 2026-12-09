@@ -439,29 +439,34 @@ export const FocusPage: React.FC = () => {
 
       {/* Spacious Centerpiece Kinetic Chrono Stage (7/8) + Architectural Telemetry Console (5/4) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-7 xl:col-span-8 min-w-0 flex flex-col">
-          <HudPanel
-            code="FC-01"
-            title="KINETIC CHRONOMETER"
-            hero
-            watermark="FC"
-            status={running ? 'attention' : 'nominal'}
-            actions={
-              <SegmentedTabs
-                ariaLabel="Focus timer mode"
-                active={mode}
-                onChange={(m) => {
-                  if (!running) setMode(m);
-                }}
-                items={[
-                  { id: 'short', label: `${preferredFocusMin}m` },
-                  { id: 'deep', label: `${Math.max(50, preferredFocusMin * 2)}m` },
-                  { id: 'custom', label: 'Custom' },
-                  { id: 'break', label: `Break` },
-                ]}
-              />
-            }
-          >
+        <section
+          aria-label="Holographic chrono reactor"
+          data-testid="focus-chrono-stage"
+          className="endfield-stage lg:col-span-8 min-w-0 flex flex-col items-center justify-between gap-4 py-3 px-2 sm:px-5"
+        >
+          <div className="relative z-10 w-full flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
+            <div className="flex items-center gap-2">
+              <span className="hud-panel-code font-mono text-[10px] font-black uppercase" data-signal="accent">
+                FC-01
+              </span>
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-muted)]">
+                CHRONO-REACTOR // {running ? 'ENGAGED' : 'STANDBY'}
+              </span>
+            </div>
+            <SegmentedTabs
+              ariaLabel="Focus timer mode"
+              active={mode}
+              onChange={(m) => {
+                if (!running) setMode(m);
+              }}
+              items={[
+                { id: 'short', label: `${preferredFocusMin}m` },
+                { id: 'deep', label: `${Math.max(50, preferredFocusMin * 2)}m` },
+                { id: 'custom', label: 'Custom' },
+                { id: 'break', label: `Break` },
+              ]}
+            />
+          </div>
             <div className="flex flex-1 flex-col items-center justify-between gap-4 py-3">
               {mode === 'custom' && !running && (
                 <div className="flex items-center gap-2.5 border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/55 px-3 py-1.5">
@@ -482,7 +487,7 @@ export const FocusPage: React.FC = () => {
 
               {/* Spacious Centerpiece 60-Tick Chronometer Stage (Idle-Static for Zero GPU Drain) */}
               <div ref={dialRef} className="relative flex items-center justify-center my-2" data-testid="focus-timer-dial">
-                <svg className="w-[216px] h-[216px] sm:w-[244px] sm:h-[244px]" viewBox="0 0 280 280" aria-hidden="true">
+                <svg className="w-[252px] h-[252px] sm:w-[280px] sm:h-[280px]" viewBox="0 0 280 280" aria-hidden="true">
                   <polygon
                     points={hexOuterPoints}
                     fill="none"
@@ -610,16 +615,23 @@ export const FocusPage: React.FC = () => {
                 </Button>
               </div>
             </div>
-          </HudPanel>
-        </div>
+        </section>
 
-        {/* Unified Right Tabbed Command Console (5/4 cols): Audio & Stats | Boundaries | History */}
-        <aside className="lg:col-span-5 xl:col-span-4 min-w-0 flex flex-col">
-          <HudPanel
-            code="FC-02"
-            title="TELEMETRY CONSOLE"
-            surface="architectural"
-          >
+        {/* Unboxed Right Telemetry Strip (Hairline Left Rail) */}
+        <aside
+          aria-label="Focus telemetry console"
+          className="lg:col-span-4 min-w-0 flex flex-col gap-3 lg:border-l lg:border-[var(--border-subtle)] lg:pl-5 pt-2 lg:pt-0"
+        >
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
+            <div className="flex items-center gap-2">
+              <span className="hud-panel-code font-mono text-[10px] font-black uppercase" data-signal="titanium">
+                FC-02
+              </span>
+              <h2 className="font-display text-[13px] font-extrabold uppercase tracking-[0.1em] text-[var(--ink-primary)]">
+                TELEMETRY
+              </h2>
+            </div>
+          </div>
             <div className="mb-3.5">
               <SegmentedTabs<'stats' | 'boundaries' | 'history'>
                 ariaLabel="Focus console view"
@@ -864,7 +876,6 @@ export const FocusPage: React.FC = () => {
                 )}
               </div>
             )}
-          </HudPanel>
         </aside>
       </div>
     </div>
