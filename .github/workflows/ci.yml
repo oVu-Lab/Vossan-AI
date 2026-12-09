@@ -38,6 +38,9 @@ jobs:
       - name: Architecture (DSM) check
         run: npm run test:architecture
 
+      - name: Production build & bundle budget check
+        run: npm run build
+
       - name: Unit & integration tests
         run: npm test
 
@@ -49,6 +52,3 @@ jobs:
 
       - name: Worker deploy config check
         run: npm run worker:config:check:deploy
-
-      - name: Production build & bundle budget check
-        run: npm run build
