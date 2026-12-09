@@ -426,26 +426,31 @@ export const HabitsPage: React.FC = () => {
 
       {/* Open 2-Bay Operating Deck: Operational Habit Rows (8 cols) + 91-Day Luminous Cadence Matrix (4 cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <div className="lg:col-span-8 min-w-0 flex flex-col">
-          <HudPanel
-            code="HB-01"
-            title={filterTab === 'blueprints' ? 'HABIT BLUEPRINTS' : filterTab === 'archived' ? 'ARCHIVED HABITS' : 'OPERATIONAL HABITS'}
-            hero={false}
-            surface="architectural"
-            watermark="HB"
-            actions={
-              <SegmentedTabs<'active' | 'archived' | 'blueprints'>
-                ariaLabel="Habit status filter"
-                active={filterTab}
-                onChange={setFilterTab}
-                items={[
-                  { id: 'active', label: `Active (${activeCount})` },
-                  { id: 'archived', label: `Archived (${archivedCount})` },
-                  { id: 'blueprints', label: 'Blueprints' },
-                ]}
-              />
-            }
-          >
+        <section
+          aria-label="Operational habit protocols"
+          data-testid="habits-protocol-console"
+          className="lg:col-span-8 min-w-0 flex flex-col gap-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
+            <div className="flex items-center gap-2.5">
+              <span className="hud-panel-code font-mono text-[10px] font-black uppercase" data-signal="titanium">
+                HB-01
+              </span>
+              <h2 className="font-display text-[13px] font-extrabold uppercase tracking-[0.1em] text-[var(--ink-primary)]">
+                {filterTab === 'blueprints' ? 'PROTOCOL BLUEPRINTS' : filterTab === 'archived' ? 'ARCHIVED PROTOCOLS' : 'PROTOCOL CONSOLE'}
+              </h2>
+            </div>
+            <SegmentedTabs<'active' | 'archived' | 'blueprints'>
+              ariaLabel="Habit status filter"
+              active={filterTab}
+              onChange={setFilterTab}
+              items={[
+                { id: 'active', label: `Active (${activeCount})` },
+                { id: 'archived', label: `Archived (${archivedCount})` },
+                { id: 'blueprints', label: 'Blueprints' },
+              ]}
+            />
+          </div>
             {filterTab !== 'blueprints' && categories.length > 2 && (
               <div className="flex flex-wrap items-center gap-1 mb-2.5" role="group" aria-label="Filter by category">
                 {categories.map((cat) => {
@@ -532,7 +537,7 @@ export const HabitsPage: React.FC = () => {
                   return (
                     <article
                       key={habit.id}
-                      className="group relative py-4 first:pt-1 last:pb-1 px-1 flex flex-col gap-3 transition-colors"
+                      className="endfield-strip group relative py-4 first:pt-2 last:pb-2 px-2 flex flex-col gap-3"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                         {/* Left Editorial Streak Anchor + Habit Specification */}
@@ -545,7 +550,7 @@ export const HabitsPage: React.FC = () => {
                             <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
                               STRK
                             </span>
-                            <span className="font-display text-[26px] font-bold leading-none tabular-nums text-[var(--ink-primary)] mt-0.5">
+                            <span className="font-hud text-[32px] font-black leading-none tabular-nums text-[var(--ink-primary)] mt-0.5">
                               {stats.currentStreak}
                               <span className="font-mono text-[11px] font-semibold text-[var(--ink-muted)] ml-0.5">
                                 {stats.streakUnit === 'weeks' ? 'w' : 'd'}
@@ -678,17 +683,27 @@ export const HabitsPage: React.FC = () => {
                 })}
               </div>
             )}
-          </HudPanel>
-        </div>
+        </section>
 
-        {/* Right 4-Col Panel: 91-Day Luminous Cadence Matrix & Portfolio */}
-        <aside className="lg:col-span-4 min-w-0 flex flex-col">
-          <HudPanel
-            code="HB-02"
-            title="91-DAY CADENCE"
-            subtitle={activeHabits.length > 0 ? `${activeHabits.length} active protocols` : 'Signal matrix'}
-            surface="architectural"
-          >
+        {/* Right 4-Col Unboxed Signal Telemetry Inspector (Hairline Left Rail) */}
+        <aside
+          aria-label="91-day signal telemetry"
+          data-testid="habits-signal-inspector"
+          className="lg:col-span-4 min-w-0 flex flex-col gap-4 lg:border-l lg:border-[var(--border-subtle)] lg:pl-5 pt-2 lg:pt-0"
+        >
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
+            <div className="flex items-center gap-2">
+              <span className="hud-panel-code font-mono text-[10px] font-black uppercase" data-signal="titanium">
+                HB-02
+              </span>
+              <h2 className="font-display text-[13px] font-extrabold uppercase tracking-[0.1em] text-[var(--ink-primary)]">
+                91-DAY SIGNAL
+              </h2>
+            </div>
+            <span className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+              {activeHabits.length} ACTIVE
+            </span>
+          </div>
             {(() => {
               const cells91 = Array.from({ length: 91 }, (_, index) => {
                 const dateKey = addDays(today, index - 90);
@@ -813,7 +828,6 @@ export const HabitsPage: React.FC = () => {
                 </div>
               );
             })()}
-          </HudPanel>
         </aside>
       </div>
 
