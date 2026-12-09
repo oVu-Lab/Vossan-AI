@@ -181,6 +181,7 @@ export const AICoachPage: React.FC = () => {
   const [lastRoutedModel, setLastRoutedModel] = useState<string | null>(null);
   const [lastRouting, setLastRouting] = useState<AICoachRoutingSummary | null>(null);
   const [contextLensOpen, setContextLensOpen] = useState(false);
+  const [threadsOpen, setThreadsOpen] = useState(true);
   const [composerTxKey, setComposerTxKey] = useState(0);
   const [executingProposalIds, setExecutingProposalIds] = useState<Record<string, boolean>>({});
   const [batchExecutingMsgId, setBatchExecutingMsgId] = useState<string | null>(null);
@@ -774,17 +775,18 @@ export const AICoachPage: React.FC = () => {
         }
       />
 
-      <div className="grid min-h-0 lg:flex-1 lg:grid-cols-12 gap-4">
-        {/* Conversation Thread Rail — Calm Architectural Index */}
-        <aside className="mecha-architectural chamfer-md lg:col-span-3 p-3 flex flex-col max-h-[190px] lg:max-h-full lg:h-full">
-          <div className="flex items-center justify-between pb-2.5 mb-2 border-b border-[var(--border-subtle)]">
-            <p className="font-mono text-[10px] tracking-[0.14em] uppercase text-[var(--ink-muted)]">
-              Threads // {String(data.conversations.length).padStart(2, '0')}
-            </p>
-            <span className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-              {data.preferences.coachingTone}
-            </span>
-          </div>
+      <div className="endfield-stage grid min-h-0 lg:flex-1 lg:grid-cols-12 gap-0 overflow-hidden">
+        {/* Collapsible Slim Thread Index Rail */}
+        {threadsOpen && (
+          <aside className="lg:col-span-3 p-3.5 flex flex-col max-h-[180px] lg:max-h-full lg:h-full border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)] bg-[var(--surface-panel)]/25">
+            <div className="flex items-center justify-between pb-2.5 mb-2 border-b border-[var(--border-subtle)]">
+              <p className="font-mono text-[10px] tracking-[0.14em] uppercase text-[var(--ink-muted)]">
+                Threads // {String(data.conversations.length).padStart(2, '0')}
+              </p>
+              <span className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                {data.preferences.coachingTone}
+              </span>
+            </div>
           {data.conversations.length === 0 ? (
             <div className="flex-1 flex flex-col items-center justify-center gap-1.5 py-6 px-3 text-center">
               <span
@@ -875,16 +877,31 @@ export const AICoachPage: React.FC = () => {
               })}
             </ul>
           )}
-        </aside>
+          </aside>
+        )}
 
-        {/* Main Communication Workspace — Wide Serene Neural Comm-Terminal */}
-        <section className="mecha-architectural relative lg:col-span-9 flex flex-col min-h-[380px] sm:min-h-[420px] max-h-[68dvh] lg:h-full lg:max-h-full overflow-hidden">
-          <div className="relative z-10 px-4 py-2 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 bg-[var(--surface-panel)]/40">
+        {/* Main Communication Workspace — Expansive Unboxed Holographic Neural Comm-Link */}
+        <section
+          data-testid="coach-comm-stream"
+          className={`relative flex flex-col min-h-[380px] sm:min-h-[420px] max-h-[68dvh] lg:h-full lg:max-h-full overflow-hidden ${
+            threadsOpen ? 'lg:col-span-9' : 'lg:col-span-12'
+          }`}
+        >
+          <div className="relative z-10 px-4 sm:px-5 py-2.5 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 bg-[var(--surface-panel)]/25">
             <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setThreadsOpen((o) => !o)}
+                aria-expanded={threadsOpen}
+                className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold tracking-[0.12em] uppercase text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer pr-2.5 border-r border-[var(--border-subtle)]"
+              >
+                <span aria-hidden="true" className={`h-[6px] w-[6px] ${threadsOpen ? 'bg-[var(--accent-primary)]' : 'bg-[var(--border-strong)]'}`} />
+                Threads ({data.conversations.length})
+              </button>
               <div className="flex items-center gap-1.5">
                 <span aria-hidden="true" className="h-[6px] w-[6px] bg-[var(--accent-primary)]" />
                 <span className="font-mono text-[10px] font-semibold tracking-[0.14em] uppercase text-[var(--ink-primary)]">
-                  Coach Channel
+                  Neural Comm-Link
                 </span>
               </div>
               {activeContextSummary && (
@@ -982,12 +999,8 @@ export const AICoachPage: React.FC = () => {
                       key={prompt}
                       type="button"
                       onClick={() => runCoachTurn(prompt)}
-                      className="group relative flex items-center justify-between gap-3 text-left pl-4 pr-3 py-3 border border-[var(--border-subtle)] bg-[var(--surface-panel)]/55 hover:border-[var(--accent-primary)]/60 hover:bg-[var(--surface-subtle)]/70 transition-colors cursor-pointer"
+                      className="endfield-module-tile endfield-tile-row group relative flex items-center justify-between gap-3 text-left px-4 py-3 cursor-pointer"
                     >
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute left-0 top-2 bottom-2 w-[2px] bg-[var(--border-strong)] transition-colors duration-150 group-hover:bg-[var(--accent-primary)]"
-                      />
                       <span className="min-w-0 flex-1 space-y-1">
                         <span className="block font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
                           CMD-{String(index + 1).padStart(2, '0')}
