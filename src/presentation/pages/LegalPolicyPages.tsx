@@ -25,6 +25,35 @@ function clampMeta(text: string, max = 155): string {
   return text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
 }
 
+const INLINE_HTTPS_URL_PATTERN = /(https:\/\/[^\s)]+)/g;
+
+function renderPolicyTextWithLinks(text: string): React.ReactNode {
+  if (!text.includes('https://')) {
+    return text;
+  }
+  const parts = text.split(INLINE_HTTPS_URL_PATTERN);
+  return parts.map((part, idx) => {
+    if (part.startsWith('https://')) {
+      const trimmed = part.replace(/[.,;:]+$/, '');
+      const trailing = part.slice(trimmed.length);
+      return (
+        <React.Fragment key={idx}>
+          <a
+            href={trimmed}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:opacity-80 break-all"
+          >
+            {trimmed}
+          </a>
+          {trailing}
+        </React.Fragment>
+      );
+    }
+    return part;
+  });
+}
+
 export const PolicyCenterPage: React.FC = () => {
   return (
     <main className="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 sm:py-4 space-y-3">
@@ -222,13 +251,13 @@ export const LegalPolicyDetailPage: React.FC = () => {
             </h2>
             {section.paragraphs.map((paragraph, pIdx) => (
               <p key={pIdx} className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
-                {paragraph}
+                {renderPolicyTextWithLinks(paragraph)}
               </p>
             ))}
             {section.bullets && section.bullets.length > 0 && (
               <ul className="list-disc pl-5 space-y-1 text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
                 {section.bullets.map((bullet, bIdx) => (
-                  <li key={bIdx}>{bullet}</li>
+                  <li key={bIdx}>{renderPolicyTextWithLinks(bullet)}</li>
                 ))}
               </ul>
             )}

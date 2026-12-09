@@ -183,7 +183,7 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
         paragraphs: [
           'Where optional cloud accounts and multi-device sync are enabled, Vossan AI processes account credentials, device metadata, and selected workspace entities on Cloudflare infrastructure. Sensitive categories (personal reflections and AI conversation history) are excluded from sync by default and require separate explicit opt-in plus client-side AES-256-GCM end-to-end encryption before upload.',
           'Community Data Collected: When you participate in the optional text-only Community, Vossan AI stores your posts, comments, nicknames and handles, reports, blocks, moderation strikes, appeals, edit history, and security rate-limit metadata (including hashed IP/rate-limit counters).',
-          'Layer 2 AI Safety Screening (Required): Every Community post, comment, and edit is checked first by an automatic deterministic filter (Layer 1) and then by a required AI safety model (Cloudflare Workers AI Llama Guard) running on Cloudflare, our hosting provider. Only the text you write is checked; your name, nickname, email, age, and IP address are not sent. Per Cloudflare’s Workers AI documentation, standard stateless inference has zero data retention and Cloudflare does not use Customer Content processed by Workers AI to train AI models (processed by Cloudflare as our infrastructure provider under its terms).',
+          'Layer 2 AI Safety Screening (Required): Every Community post, comment, and edit is checked first by an automatic deterministic filter (Layer 1) and then by a required AI safety model (Cloudflare Workers AI Llama Guard) running on Cloudflare, our hosting provider. Only the text you write is checked; your name, nickname, email, age, and IP address are not sent. Per Cloudflare’s Workers AI documentation (https://developers.cloudflare.com/workers-ai/platform/data-usage/), standard stateless inference has zero data retention and Cloudflare does not use Customer Content processed by Workers AI to train AI models (processed by Cloudflare as our infrastructure provider under its terms).',
         ],
       },
       {
@@ -310,7 +310,7 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
     pendingOperatorItems: [],
     sections: [
       {
-        heading: 'Current Build Status: Integration Enabled, Fail-Closed Until Slot IDs and Consent',
+        heading: 'Current Build Status: Integration Enabled, Ads Off Until Slot IDs and Consent',
         paragraphs: [
           'The Google AdSense integration is enabled for site verification, but every ad placement fails closed with zero ad scripts, requests, or cookies until real ad slot IDs are published AND you grant explicit advertising consent. Ads never switch on automatically without consent, and you can withdraw consent anytime.',
         ],
@@ -431,7 +431,7 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
           'Cloudflare D1 and Durable Objects for optional Premium cloud accounts, sync storage, leaderboards, and community features.',
           'Cloudflare Turnstile for anti-abuse verification on protected server endpoints.',
           'Cloudflare DNS-over-HTTPS used server-side as part of the SSRF guard when validating custom AI endpoint hostnames.',
-          'Cloudflare Workers AI (Llama Guard) for required automated safety screening of Community text — only the text you write is checked (no name, nickname, email, age, or IP); processed by Cloudflare as our infrastructure provider under its terms (zero data retention and no training on standard stateless inference per Cloudflare Workers AI documentation).',
+          'Cloudflare Workers AI (Llama Guard) for required automated safety screening of Community text — only the text you write is checked (no name, nickname, email, age, or IP); processed by Cloudflare as our infrastructure provider under its terms (zero data retention and no training on standard stateless inference per Cloudflare Workers AI documentation: https://developers.cloudflare.com/workers-ai/platform/data-usage/).',
         ],
       },
       {
@@ -667,7 +667,7 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
         heading: 'How Posts Are Screened',
         paragraphs: [
           'Every post, comment, and edit passes an automatic deterministic safety check first (Layer 1). It blocks links, personal/contact information, sexual content, self-harm and eating-disorder promotion, and — in teen spaces — body weight, measurements, and calorie numbers.',
-          'Required AI safety screening (Layer 2): After Layer 1, every post, comment, and edit is checked by an AI safety model (Llama Guard) running on Cloudflare Workers AI, our hosting provider. Only the text you write is checked — your name, nickname, email, age, and IP address are not sent. Per Cloudflare’s Workers AI documentation, standard stateless inference has zero data retention and Cloudflare does not train on Customer Content (processed by Cloudflare as our infrastructure provider under its terms).',
+          'Required AI safety screening (Layer 2): After Layer 1, every post, comment, and edit is checked by an AI safety model (Llama Guard) running on Cloudflare Workers AI, our hosting provider. Only the text you write is checked — your name, nickname, email, age, and IP address are not sent. Per Cloudflare’s Workers AI documentation (https://developers.cloudflare.com/workers-ai/platform/data-usage/), standard stateless inference has zero data retention and Cloudflare does not train on Customer Content (processed by Cloudflare as our infrastructure provider under its terms).',
           'If Layer 2 blocks a post or comment, you will see the Community Guidelines category and a short reason so you can edit, plus a "Request human review" action to appeal. If the screening model is temporarily unavailable or times out, your post is held as pending review (hidden from feeds) and retried automatically — unscreened content is never published.',
         ],
       },
