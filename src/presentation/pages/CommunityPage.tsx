@@ -23,7 +23,11 @@ import type {
   CommunityStanding,
   PublicCommunityProfile,
 } from '../../domain/premiumContracts';
-import { COMMUNITY_REPORT_REASONS } from '../../domain/premiumContracts';
+import {
+  COMMUNITY_REPORT_REASONS,
+  COMMUNITY_SCREENING_DISCLOSURE_NOTICE,
+  COMMUNITY_SCREENING_NOTICE_STORAGE_KEY,
+} from '../../domain/premiumContracts';
 import { AdBlockPremiumGate, AdSenseSlot } from '../components/AdSenseSlot';
 import { useApp } from '../context/AppContext';
 import { usePremium } from '../context/PremiumContext';
@@ -38,6 +42,19 @@ import {
   SkeletonBlock,
   TextArea,
 } from '../design-system/primitives';
+
+
+function extractScreeningRejection(
+  err: unknown,
+): { mappedCategory?: string; message: string } | null {
+  if (!err || typeof err !== 'object') return null;
+  const rec = err as { appealEligible?: unknown; mappedCategory?: unknown; message?: unknown };
+  if (rec.appealEligible !== true) return null;
+  return {
+    mappedCategory: typeof rec.mappedCategory === 'string' ? rec.mappedCategory : undefined,
+    message: typeof rec.message === 'string' ? rec.message : 'Blocked by automated safety screening.',
+  };
+}
 
 const CATEGORY_OPTIONS: Array<{ value: CommunityPostCategory; label: string }> = [
   { value: 'milestone', label: 'Milestone' },
@@ -90,10 +107,15 @@ export const CommunityPage: React.FC = () => {
   // Public Profile modal
   const [viewedProfile, setViewedProfile] = useState<PublicCommunityProfile | null>(null);
 
-  // Community standing (guidelines / AI moderation / bans / pauses) and blocks (PR 3)
+  // Community standing (guidelines / screening disclosure / bans / pauses) and blocks
   const [standing, setStanding] = useState<CommunityStanding | null>(null);
   const [guidelinesChecked, setGuidelinesChecked] = useState(false);
-  const [aiModerationChecked, setAiModerationChecked] = useState(false);
+  const [screeningRejection, setScreeningRejection] = useState<{
+    targetType: 'post' | 'comment';
+    mappedCategory?: string;
+    message: string;
+  } | null>(null);
+  const [requestingHumanReview, setRequestingHumanReview] = useState(false);
   const [blocks, setBlocks] = useState<CommunityBlock[]>([]);
   const [blockingUserId, setBlockingUserId] = useState<string | null>(null);
   const [unblockingUserId, setUnblockingUserId] = useState<string | null>(null);
@@ -104,7 +126,6 @@ export const CommunityPage: React.FC = () => {
       const res = await services.premiumService.getCommunityStanding();
       setStanding(res);
       setGuidelinesChecked(Boolean(res.guidelinesAcceptedAtIso));
-      setAiModerationChecked(Boolean(res.aiModerationConsentedAtIso));
     } catch {
       // Standing is best-effort: the feed still works without it.
     }
@@ -125,9 +146,41 @@ export const CommunityPage: React.FC = () => {
     void loadBlocks();
   }, [loadStanding, loadBlocks]);
 
-  const aiModerationChoiceMade = Boolean(
-    standing?.aiModerationConsentedAtIso || standing?.aiModerationDeclinedAtIso,
-  );
+  const screeningNoticeShown = Boolean(standing?.screeningNoticeShownAtIso);
+
+  const recordScreeningNoticeLocal = (iso: string) => {
+    try {
+      window.localStorage.setItem(COMMUNITY_SCREENING_NOTICE_STORAGE_KEY, iso);
+    } catch {
+      // Best-effort local timestamp mirror.
+    }
+  };
+
+  const handleRequestHumanReview = async () => {
+    if (!screeningRejection || requestingHumanReview) return;
+    setRequestingHumanReview(true);
+    try {
+      await services.premiumService.submitCommunityAppeal({
+        targetType: screeningRejection.targetType,
+        mappedCategory: screeningRejection.mappedCategory,
+        reason: screeningRejection.message,
+      });
+      setScreeningRejection(null);
+      pushToast({
+        title: 'Human review requested',
+        description: 'A moderator will review your screening appeal.',
+        tone: 'info',
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Could not submit review request',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    } finally {
+      setRequestingHumanReview(false);
+    }
+  };
   const pausedUntilMs = standing?.pausedUntilIso
     ? new Date(standing.pausedUntilIso).getTime()
     : null;
@@ -179,6 +232,7 @@ export const CommunityPage: React.FC = () => {
   const handleCreatePost = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmittingPost(true);
+    setScreeningRejection(null);
     try {
       const guidelinesAlreadyAccepted = Boolean(standing?.guidelinesAcceptedAtIso);
       if (!guidelinesAlreadyAccepted) {
@@ -190,13 +244,17 @@ export const CommunityPage: React.FC = () => {
           });
           return;
         }
-        const hasAiChoice = aiModerationChoiceMade;
-        await services.premiumService.acceptCommunityGuidelines(
-          hasAiChoice ? undefined : aiModerationChecked,
-        );
+        const accepted = await services.premiumService.acceptCommunityGuidelines();
+        if (accepted.screeningNoticeShownAtIso) {
+          recordScreeningNoticeLocal(accepted.screeningNoticeShownAtIso);
+        }
+        await loadStanding();
+      } else if (!screeningNoticeShown) {
+        const ack = await services.premiumService.acknowledgeCommunityScreeningNotice();
+        recordScreeningNoticeLocal(ack.screeningNoticeShownAtIso);
         await loadStanding();
       }
-      await services.premiumService.createCommunityPost({
+      const created = await services.premiumService.createCommunityPost({
         category: newCategory,
         title: newTitle.trim(),
         body: newBody.trim(),
@@ -206,8 +264,22 @@ export const CommunityPage: React.FC = () => {
       setComposerOpen(false);
       setPage(1);
       await loadFeed();
-      pushToast({ title: 'Post published to Community', tone: 'success' });
+      pushToast({
+        title:
+          created.status === 'pending_review'
+            ? 'Your post is being reviewed.'
+            : 'Post published to Community',
+        tone: created.status === 'pending_review' ? 'info' : 'success',
+      });
     } catch (err) {
+      const rejection = extractScreeningRejection(err);
+      if (rejection) {
+        setScreeningRejection({
+          targetType: 'post',
+          mappedCategory: rejection.mappedCategory,
+          message: rejection.message,
+        });
+      }
       pushToast({
         title: 'Could not publish post',
         description: err instanceof Error ? err.message : 'Please check your input.',
@@ -262,15 +334,26 @@ export const CommunityPage: React.FC = () => {
     if (!editingPost || submittingPostEdit) return;
     setSubmittingPostEdit(true);
     try {
-      await services.premiumService.updateCommunityPost(editingPost.id, {
+      const updated = await services.premiumService.updateCommunityPost(editingPost.id, {
         title: editPostTitle.trim(),
         body: editPostBody.trim(),
       });
       setEditingPost(null);
       await loadFeed();
       if (selectedPostId === editingPost.id) await openPostDetail(editingPost.id);
-      pushToast({ title: 'Post updated', tone: 'success' });
+      pushToast({
+        title: updated.status === 'pending_review' ? 'Your post is being reviewed.' : 'Post updated',
+        tone: updated.status === 'pending_review' ? 'info' : 'success',
+      });
     } catch (err) {
+      const rejection = extractScreeningRejection(err);
+      if (rejection) {
+        setScreeningRejection({
+          targetType: 'post',
+          mappedCategory: rejection.mappedCategory,
+          message: rejection.message,
+        });
+      }
       pushToast({
         title: 'Update failed',
         description: err instanceof Error ? err.message : 'Please try again.',
@@ -308,12 +391,28 @@ export const CommunityPage: React.FC = () => {
     if (!selectedPostId || !commentBody.trim()) return;
     setSubmittingComment(true);
     try {
-      await services.premiumService.createCommunityComment(selectedPostId, commentBody.trim());
+      if (!screeningNoticeShown) {
+        const ack = await services.premiumService.acknowledgeCommunityScreeningNotice();
+        recordScreeningNoticeLocal(ack.screeningNoticeShownAtIso);
+        await loadStanding();
+      }
+      const created = await services.premiumService.createCommunityComment(selectedPostId, commentBody.trim());
       setCommentBody('');
       await openPostDetail(selectedPostId);
       await loadFeed();
-      pushToast({ title: 'Comment posted', tone: 'success' });
+      pushToast({
+        title: created.status === 'pending_review' ? 'Your post is being reviewed.' : 'Comment posted',
+        tone: created.status === 'pending_review' ? 'info' : 'success',
+      });
     } catch (err) {
+      const rejection = extractScreeningRejection(err);
+      if (rejection) {
+        setScreeningRejection({
+          targetType: 'comment',
+          mappedCategory: rejection.mappedCategory,
+          message: rejection.message,
+        });
+      }
       pushToast({
         title: 'Could not post comment',
         description: err instanceof Error ? err.message : 'Please try again.',
@@ -329,11 +428,22 @@ export const CommunityPage: React.FC = () => {
     if (!editingComment || !selectedPostId || submittingCommentEdit) return;
     setSubmittingCommentEdit(true);
     try {
-      await services.premiumService.updateCommunityComment(editingComment.id, editCommentBody.trim());
+      const updated = await services.premiumService.updateCommunityComment(editingComment.id, editCommentBody.trim());
       setEditingComment(null);
       await openPostDetail(selectedPostId);
-      pushToast({ title: 'Comment updated', tone: 'success' });
+      pushToast({
+        title: updated.status === 'pending_review' ? 'Your post is being reviewed.' : 'Comment updated',
+        tone: updated.status === 'pending_review' ? 'info' : 'success',
+      });
     } catch (err) {
+      const rejection = extractScreeningRejection(err);
+      if (rejection) {
+        setScreeningRejection({
+          targetType: 'comment',
+          mappedCategory: rejection.mappedCategory,
+          message: rejection.message,
+        });
+      }
       pushToast({
         title: 'Update failed',
         description: err instanceof Error ? err.message : 'Please try again.',
@@ -758,20 +868,37 @@ export const CommunityPage: React.FC = () => {
               .
             </span>
           </label>
-          {!aiModerationChoiceMade && (
-            <label className="flex items-start gap-2 text-xs text-[var(--ink-secondary)] cursor-pointer">
-              <input
-                type="checkbox"
-                data-testid="community-ai-moderation-checkbox"
-                checked={aiModerationChecked}
-                onChange={(e) => setAiModerationChecked(e.target.checked)}
-                className="mt-0.5 w-4 h-4 shrink-0 accent-[var(--accent-primary)] cursor-pointer"
-              />
-              <span>
-                Allow optional AI safety screening of my posts and comments (raw text only,
-                OpenAI-compatible moderation API).
-              </span>
-            </label>
+          {!screeningNoticeShown && (
+            <div
+              data-testid="community-screening-disclosure-notice"
+              className="p-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-xs text-[var(--ink-secondary)] leading-relaxed"
+            >
+              {COMMUNITY_SCREENING_DISCLOSURE_NOTICE}
+            </div>
+          )}
+          {screeningRejection && screeningRejection.targetType === 'post' && (
+            <div
+              role="alert"
+              data-testid="community-screening-rejection"
+              className="p-3 chamfer-xs border border-[var(--state-warning)]/60 bg-[var(--surface-canvas)] space-y-2 text-xs"
+            >
+              <p className="text-[var(--ink-primary)] font-medium">
+                {screeningRejection.mappedCategory
+                  ? `Blocked (${screeningRejection.mappedCategory.replace(/_/g, ' ')})`
+                  : 'Blocked by safety screening'}
+              </p>
+              <p className="text-[var(--ink-secondary)]">{screeningRejection.message}</p>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                data-testid="request-human-review-button"
+                disabled={requestingHumanReview}
+                onClick={() => void handleRequestHumanReview()}
+              >
+                {requestingHumanReview ? 'Submitting...' : 'Request human review'}
+              </Button>
+            </div>
           )}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setComposerOpen(false)}>
@@ -896,6 +1023,38 @@ export const CommunityPage: React.FC = () => {
               )}
             </div>
 
+            {!screeningNoticeShown && (
+              <div
+                data-testid="community-comment-screening-disclosure"
+                className="p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-[11px] text-[var(--ink-secondary)] leading-relaxed"
+              >
+                {COMMUNITY_SCREENING_DISCLOSURE_NOTICE}
+              </div>
+            )}
+            {screeningRejection && screeningRejection.targetType === 'comment' && (
+              <div
+                role="alert"
+                data-testid="community-screening-rejection"
+                className="p-3 chamfer-xs border border-[var(--state-warning)]/60 bg-[var(--surface-canvas)] space-y-2 text-xs"
+              >
+                <p className="text-[var(--ink-primary)] font-medium">
+                  {screeningRejection.mappedCategory
+                    ? `Blocked (${screeningRejection.mappedCategory.replace(/_/g, ' ')})`
+                    : 'Blocked by safety screening'}
+                </p>
+                <p className="text-[var(--ink-secondary)]">{screeningRejection.message}</p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  data-testid="request-human-review-button"
+                  disabled={requestingHumanReview}
+                  onClick={() => void handleRequestHumanReview()}
+                >
+                  {requestingHumanReview ? 'Submitting...' : 'Request human review'}
+                </Button>
+              </div>
+            )}
             <form onSubmit={handleCreateComment} className="flex gap-2 pt-2 border-t border-[var(--border-subtle)]">
               <div className="flex-1">
                 <Input
