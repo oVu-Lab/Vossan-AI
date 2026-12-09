@@ -660,22 +660,20 @@ export const HudViewport: React.FC<{
         <span aria-hidden="true" className="hud-plate-notch n-tl opacity-90" />
         <span aria-hidden="true" className="hud-plate-notch n-br opacity-90" />
 
-        {/* Subtle outer bezel coordinate stamps aligned inside the top frame rail */}
+        {/* Outer bezel coordinate stamps with clean clearance below top bar & bevel rail */}
         <span
           aria-hidden="true"
-          className="pointer-events-none hidden lg:inline-flex items-center gap-1.5 absolute top-[2px] left-7 z-[2] font-mono text-[8.5px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)] opacity-45 select-none"
+          className="pointer-events-none hidden lg:inline-flex items-center gap-1.5 absolute top-[9px] left-7 z-[4] font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)] opacity-75 select-none leading-none"
         >
-          <span className="h-2 w-[1px] bg-[var(--border-strong)]" />
+          <span className="h-1.5 w-1.5 bg-[#2CF6FF] shadow-[0_0_6px_#2CF6FF]" />
           <span>SEC // VOSSAN-OS</span>
-          <span className="h-2 w-[1px] bg-[var(--border-strong)]" />
         </span>
         <span
           aria-hidden="true"
-          className="pointer-events-none hidden lg:inline-flex items-center gap-1.5 absolute top-[2px] right-7 z-[2] font-mono text-[8.5px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)] opacity-45 select-none"
+          className="pointer-events-none hidden lg:inline-flex items-center gap-1.5 absolute top-[9px] right-7 z-[4] font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)] opacity-75 select-none leading-none"
         >
-          <span className="h-2 w-[1px] bg-[var(--border-strong)]" />
           <span>MEM: LOCAL</span>
-          <span className="h-2 w-[1px] bg-[var(--border-strong)]" />
+          <span className="h-1.5 w-1.5 bg-[#22FF9B] shadow-[0_0_6px_#22FF9B]" />
         </span>
 
         {/* Route-engage 2px glowing cryo-cyan horizontal optical scanline (380ms) */}
@@ -689,7 +687,7 @@ export const HudViewport: React.FC<{
         )}
 
         {/* Scrollable content layer inside the display plate */}
-        <div className="absolute inset-0 z-[1] px-1.5 py-1 sm:px-2 sm:py-1 lg:pt-3">
+        <div className="absolute inset-0 z-[1] px-1.5 py-1 sm:px-2 sm:py-1 lg:pt-6">
           <div
             className={`hud-plate-content hud-workspace ${
               reducedMotion ? '' : 'hud-plate-content-engage'
