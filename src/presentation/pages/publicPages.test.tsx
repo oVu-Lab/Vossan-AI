@@ -63,8 +63,8 @@ describe('Public Product Pages — About, Contact, Pricing & Zero-Backend Render
     assert.match(plainText, /independent AI-powered interface/i);
     assert.match(plainText, /not an AI model provider/i);
     assert.match(plainText, /not Google, Gemini, or an official partner/i);
-    assert.match(plainText, /IndexedDB/);
-    assert.match(plainText, /MeridianLocalDB/);
+    assert.match(plainText, /your browser(?:’|'|&#x27;)s local database/i);
+    assert.doesNotMatch(plainText, /MeridianLocalDB/);
     assert.match(plainText, /Separate Billing/i);
     assert.match(html, /vossan\.contact@gmail\.com/);
     assert.doesNotMatch(html, /privacy@vossan\.com|support@vossan\.com/i);

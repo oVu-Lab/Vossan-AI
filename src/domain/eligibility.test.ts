@@ -137,7 +137,7 @@ test('Gemini rejects a declaration that reports a provider-restricted region', (
   assert.equal(result.primaryErrorCode, 'PROVIDER_REGION_RESTRICTED');
 });
 
-test('custom providers remain fail-closed when Vossan has not verified their terms', () => {
+test('custom providers require user self-confirmation and allow any confirmed HTTPS endpoint', () => {
   const missing = evaluateProviderEligibility({
     providerId: 'custom',
     providerKey: 'custom:api.example.com',
@@ -150,8 +150,8 @@ test('custom providers remain fail-closed when Vossan has not verified their ter
     providerKey: 'custom:api.example.com',
     declaration: CUSTOM_DECLARATION,
   });
-  assert.equal(declared.allowed, false);
-  assert.equal(declared.primaryErrorCode, 'PROVIDER_REVIEW_REQUIRED');
+  assert.equal(declared.allowed, true);
+  assert.equal(declared.primaryErrorCode, null);
   assert.equal(declared.verifiedByVossan, false);
 });
 
