@@ -91,7 +91,7 @@ const SPARK_PALETTE = ['#2CF6FF', '#00D4FF', '#22FF9B', '#FFB020'];
  */
 export const MechaVfxLayer: React.FC = () => {
   const [bursts, setBursts] = useState<ActiveBurst[]>([]);
-  const timersRef = useRef<number[]>([]);
+  const timersRef = useRef<Set<number>>(new Set());
   const counterRef = useRef(0);
 
   useEffect(() => {
@@ -140,21 +140,23 @@ export const MechaVfxLayer: React.FC = () => {
       setBursts((prev) => [...prev.slice(-4), burst]);
 
       const surgeTimer = window.setTimeout(() => {
+        timersRef.current.delete(surgeTimer);
         window.dispatchEvent(new CustomEvent(MECHA_REACTOR_SURGE_EVENT));
       }, 220);
-      timersRef.current.push(surgeTimer);
+      timersRef.current.add(surgeTimer);
 
       const cleanupTimer = window.setTimeout(() => {
+        timersRef.current.delete(cleanupTimer);
         setBursts((prev) => prev.filter((item) => item.id !== id));
       }, 740);
-      timersRef.current.push(cleanupTimer);
+      timersRef.current.add(cleanupTimer);
     };
 
     window.addEventListener(MECHA_VFX_EVENT, onVfx);
     return () => {
       window.removeEventListener(MECHA_VFX_EVENT, onVfx);
       for (const timer of timersRef.current) window.clearTimeout(timer);
-      timersRef.current = [];
+      timersRef.current.clear();
     };
   }, []);
 

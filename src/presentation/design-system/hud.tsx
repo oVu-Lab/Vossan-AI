@@ -1044,7 +1044,6 @@ export const HexReactorDial: React.FC<{
             const standbyArc = circumference * (0.16 + index * 0.04);
             const isHighlighted = highlightedChannel === id;
             const pct = clamped(value);
-            const tipAngle = (pct / 100) * Math.PI * 2 - Math.PI / 2;
             return (
               <g key={radius} transform="rotate(-90 120 120)">
                 <circle

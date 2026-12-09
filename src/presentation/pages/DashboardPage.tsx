@@ -683,7 +683,7 @@ export const DashboardPage: React.FC = () => {
                   <svg
                     aria-hidden="true"
                     viewBox="0 0 64 64"
-                    className="mecha-reactor-cw pointer-events-none absolute -inset-1 h-[calc(100%+8px)] w-[calc(100%+8px)] opacity-55 dark:opacity-75"
+                    className="mecha-emblem-reticle pointer-events-none absolute -inset-1 h-[calc(100%+8px)] w-[calc(100%+8px)] opacity-55 dark:opacity-75"
                     fill="none"
                   >
                     <circle cx="32" cy="32" r="29" stroke="var(--mecha-plasma)" strokeWidth="0.9" strokeDasharray="4 6" />
@@ -1056,12 +1056,11 @@ export const DashboardPage: React.FC = () => {
                       {[0.45, 0.82, 0.58, 1, 0.72, 0.92, 0.5, 0.78].map((h, i) => (
                         <span
                           key={i}
+                          data-armed={isArmed && i >= 6 ? 'true' : undefined}
                           className="mecha-load-wave-bar flex-1 rounded-[0.5px]"
                           style={{
                             height: `${Math.round(h * 14)}px`,
                             animationDelay: `${i * 0.19}s`,
-                            backgroundColor: isArmed && i >= 6 ? '#FF6B1A' : 'var(--mecha-plasma)',
-                            boxShadow: isArmed && i >= 6 ? '0 0 6px rgba(255,107,26,0.65)' : '0 0 6px rgba(44,246,255,0.45)',
                           }}
                         />
                       ))}

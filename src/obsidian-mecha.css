@@ -572,6 +572,11 @@
   animation: mecha-reactor-rotate-cw 28s linear infinite;
   will-change: transform;
 }
+.mecha-emblem-reticle {
+  transform-origin: 50% 50%;
+  animation: mecha-reactor-rotate-cw 28s linear infinite;
+  will-change: transform;
+}
 .mecha-reactor-ccw {
   transform-origin: 120px 120px;
   animation: mecha-reactor-rotate-ccw 18s linear infinite;
@@ -638,7 +643,10 @@
 /* Recessed LED Energy Cells (DAILY CORE CH-01..CH-04) */
 .mecha-led-cell {
   border-radius: 0;
+  background-color: var(--mecha-led-idle);
+  border: 1px solid var(--mecha-led-border);
   box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.85);
+  transition: background-color 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
 }
 .mecha-led-cell[data-lit='true'] {
   box-shadow: 0 0 7px var(--cell-glow, #2CF6FF), inset 0 1px 0 rgba(255, 255, 255, 0.55);
@@ -1045,6 +1053,7 @@
 [data-hud-intensity='minimal'] .mecha-tip-pulse,
 [data-hud-intensity='minimal'] .mecha-live-eq-bar,
 [data-hud-intensity='minimal'] .mecha-reactor-cw,
+[data-hud-intensity='minimal'] .mecha-emblem-reticle,
 [data-hud-intensity='minimal'] .mecha-reactor-ccw,
 [data-hud-intensity='minimal'] .mecha-reactor-breathe,
 [data-hud-intensity='minimal'] .mecha-overdrive-pulse,
@@ -1057,6 +1066,7 @@
 [data-page-hidden='true'] .mecha-route-scanline,
 [data-page-hidden='true'] .mecha-holo-sweep::after,
 [data-page-hidden='true'] .mecha-reactor-cw,
+[data-page-hidden='true'] .mecha-emblem-reticle,
 [data-page-hidden='true'] .mecha-reactor-ccw,
 [data-page-hidden='true'] .mecha-reactor-breathe,
 [data-page-hidden='true'] .mecha-core-scan,
@@ -1074,6 +1084,7 @@
   .mecha-facet-glint::after,
   .mecha-holo-sweep::after,
   .mecha-reactor-cw,
+  .mecha-emblem-reticle,
   .mecha-reactor-ccw,
   .mecha-reactor-breathe,
   .mecha-core-scan,
