@@ -47,6 +47,7 @@ import { HudChartFrame } from '../design-system/HudChartFrame';
 import { summarizeHudChart } from '../design-system/hudChartModel';
 import { triggerHudBurst } from '../effects/triggerHudBurst';
 import { triggerHudHaptic } from '../effects/triggerHudHaptic';
+import { emitMechaVfx, MECHA_REACTOR_SURGE_EVENT } from '../design-system/MechaVfxLayer';
 import { OrbitalSignalSigil } from '../design-system/OrbitalSignalSigil';
 import { mapLevelToSigilTier, ORBITAL_SIGIL_SPECS } from '../design-system/orbitalSigilSpec';
 import { playInterfaceSound } from '../design-system/sound';
@@ -93,7 +94,7 @@ const ChannelLedBar: React.FC<{
   return (
     <span
       aria-hidden="true"
-      className="inline-flex items-center gap-[2.5px] shrink-0"
+      className="inline-flex items-center gap-[3px] shrink-0"
     >
       {Array.from({ length: segments }, (_, index) => {
         const active = index < filled;
@@ -101,19 +102,19 @@ const ChannelLedBar: React.FC<{
         return (
           <span
             key={index}
-            className="h-[7px] w-[5px] sm:w-[6px] transition-[background-color,box-shadow,opacity] duration-200"
-            style={{
-              backgroundColor: active
-                ? color
-                : standby
-                  ? 'var(--mecha-led-idle)'
-                  : 'var(--mecha-led-idle)',
-              border: active
-                ? `1px solid ${color}`
-                : '1px solid var(--mecha-led-border)',
-              boxShadow: isLeading ? `0 0 8px ${color}` : undefined,
-              opacity: active ? (isLeading ? 1 : 0.92) : 0.92,
-            }}
+            className="mecha-led-cell h-[8px] w-[6px] sm:w-[7px]"
+            data-lit={active ? 'true' : undefined}
+            style={
+              active
+                ? {
+                    backgroundColor: color,
+                    borderColor: color,
+                    boxShadow: isLeading
+                      ? `0 0 10px ${color}, inset 0 1px 0 rgba(244,250,255,0.65)`
+                      : `0 0 5px ${color}`,
+                  }
+                : undefined
+            }
           />
         );
       })}
@@ -270,6 +271,23 @@ export const DashboardPage: React.FC = () => {
   const [scanSweep, setScanSweep] = useState(false);
   const [xpFlight, setXpFlight] = useState<{ left: number; top: number; x: number; y: number } | null>(null);
   const [taskCheckAnimating, setTaskCheckAnimating] = useState(false);
+  const [highlightedChannel, setHighlightedChannel] = useState<'habits' | 'tasks' | 'focus' | 'goals' | null>(null);
+  const [xpSurge, setXpSurge] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let timer: number | null = null;
+    const onSurge = () => {
+      setXpSurge(true);
+      if (timer) window.clearTimeout(timer);
+      timer = window.setTimeout(() => setXpSurge(false), 440);
+    };
+    window.addEventListener(MECHA_REACTOR_SURGE_EVENT, onSurge);
+    return () => {
+      window.removeEventListener(MECHA_REACTOR_SURGE_EVENT, onSurge);
+      if (timer) window.clearTimeout(timer);
+    };
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setChartReady(true), 0);
@@ -652,16 +670,24 @@ export const DashboardPage: React.FC = () => {
             trackPointer
             accentTop
             accentColor="var(--accent-hover)"
-            className="p-3 sm:p-3.5"
+            className="p-2.5 sm:p-3"
           >
-            <div className="relative z-10 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-              {/* Left Pilot Identification Bay */}
-              <div className="flex items-center gap-3.5 min-w-0">
+            <div className="relative z-10 flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
+              {/* Left Pilot Synchronizer Identification Bay */}
+              <div className="flex items-center gap-3 min-w-0">
                 <Link
                   to="/achievements"
-                  className="shrink-0 mecha-hex-socket bg-[var(--surface-subtle)] dark:bg-[rgba(10,14,24,0.94)] p-1.5 border border-[var(--border-strong)] hover:brightness-110 transition-all"
+                  className="mecha-pilot-halo relative shrink-0 mecha-hex-socket bg-[var(--surface-subtle)] dark:bg-[rgba(6,12,24,0.94)] p-1.5 border border-[var(--border-strong)] dark:border-[#2CF6FF]/40 hover:brightness-110 transition-all"
                   aria-label="View Profile Level Crest and Achievements"
                 >
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 64 64"
+                    className="mecha-reactor-cw pointer-events-none absolute -inset-1 h-[calc(100%+8px)] w-[calc(100%+8px)] opacity-55 dark:opacity-75"
+                    fill="none"
+                  >
+                    <circle cx="32" cy="32" r="29" stroke="var(--mecha-plasma)" strokeWidth="0.9" strokeDasharray="4 6" />
+                  </svg>
                   <OrbitalSignalSigil
                     size={48}
                     tier={liveSigil.tier}
@@ -698,7 +724,7 @@ export const DashboardPage: React.FC = () => {
                 <Link
                   to="/achievements"
                   data-testid="dashboard-xp-header"
-                  className="group mecha-btn mecha-btn-secondary inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-2.5 pl-1.5 pr-3 py-1"
+                  className={`group mecha-btn mecha-btn-secondary inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-2.5 pl-1.5 pr-3 py-1 ${xpSurge ? 'mecha-xp-surge' : ''}`}
                 >
                   <span
                     className="inline-flex h-[24px] items-center justify-center px-2 font-hud text-[11px] font-bold tracking-[0.08em] text-[var(--surface-canvas)] bg-[var(--ink-primary)] shrink-0"
@@ -850,10 +876,17 @@ export const DashboardPage: React.FC = () => {
               className="lg:col-span-7 min-w-0 flex flex-col justify-between"
               testId="dashboard-next-action"
             >
-              <div className="grid grid-cols-1 md:grid-cols-[1fr_176px] gap-4 items-stretch h-full">
+              <div className="mecha-target-reticle group/target relative grid grid-cols-1 md:grid-cols-[1fr_184px] gap-4 items-stretch h-full p-2.5 sm:p-3 border border-[var(--border-subtle)] dark:border-[#2CF6FF]/18 bg-[var(--surface-subtle)]/35 dark:bg-[rgba(4,9,18,0.58)]">
+                {/* Kinetic 4-Corner Target Lock-On Reticle Brackets */}
+                <span aria-hidden="true" className="mecha-target-corner tc-tl" />
+                <span aria-hidden="true" className="mecha-target-corner tc-tr" />
+                <span aria-hidden="true" className="mecha-target-corner tc-bl" />
+                <span aria-hidden="true" className="mecha-target-corner tc-br" />
+
                 {/* Left Zone: Mission Lock-On & Armored Fire Controls */}
-                <div className="flex flex-col justify-between gap-4 min-w-0">
-                  <div className="space-y-3">
+                <div className="flex flex-col justify-between gap-3.5 min-w-0">
+                  <div className="space-y-2.5">
+                    {isArmed && <div aria-hidden="true" className="mecha-hazard-trim w-full opacity-85" />}
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
                         <span
@@ -907,6 +940,13 @@ export const DashboardPage: React.FC = () => {
                             playInterfaceSound('complete');
                             if (!primaryTask.completed && hudIntensity.level !== 'minimal') {
                               const source = event.currentTarget.getBoundingClientRect();
+                              emitMechaVfx({
+                                x: event.clientX > 0 ? event.clientX : source.left + source.width / 2,
+                                y: event.clientY > 0 ? event.clientY : source.top + source.height / 2,
+                                color: '#2CF6FF',
+                                xpLabel: '+25 XP',
+                                sparkCount: 14,
+                              });
                               const target = document.querySelector<HTMLElement>('[data-testid="sidebar-xp-card"]')?.getBoundingClientRect();
                               if (target) {
                                 setXpFlight({ left: source.left, top: source.top, x: target.left - source.left, y: target.top - source.top });
@@ -969,33 +1009,36 @@ export const DashboardPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Right Zone: Vertical Tactical Mission Telemetry Bay */}
+                {/* Right Zone: Weapon/Module Load Telemetry Readout Bay */}
                 <aside
                   aria-label="Mission telemetry"
-                  className="mecha-recess-bay relative flex flex-col justify-between p-3.5 min-h-[152px] overflow-hidden"
+                  className="mecha-recess-bay relative flex flex-col justify-between p-3.5 min-h-[156px] overflow-hidden"
                 >
-                  {/* Top 2px Hue-Shifted Optical Rail */}
+                  {/* Top 2px Plasma-to-Amber Optical Rail */}
                   <span
                     aria-hidden="true"
                     className="pointer-events-none absolute top-0 left-0 right-0 h-[2px]"
                     style={{
-                      background: 'linear-gradient(90deg, #1858E8 0%, #2575FF 42%, #2CE8FF 84%, #EFFBFF 100%)',
+                      background: isArmed
+                        ? 'linear-gradient(90deg, #2CF6FF 0%, #00D4FF 50%, #FF6B1A 88%, #FFB020 100%)'
+                        : 'linear-gradient(90deg, #1858E8 0%, #2575FF 42%, #2CF6FF 84%, #F4FAFF 100%)',
                     }}
                   />
-                  {/* Corner SVG Targeting Reticle */}
+                  {/* Rotating Target-Lock Crosshair SVG */}
                   <svg
                     aria-hidden="true"
-                    width="24"
-                    height="24"
+                    width="26"
+                    height="26"
                     viewBox="0 0 24 24"
                     fill="none"
-                    className="pointer-events-none absolute top-2.5 right-2.5 opacity-70"
+                    className="mecha-crosshair-spin pointer-events-none absolute top-2.5 right-2.5 opacity-80"
                   >
-                    <circle cx="12" cy="12" r="7" stroke="#2CE8FF" strokeWidth="1" strokeDasharray="3 3" />
-                    <line x1="12" y1="2" x2="12" y2="6" stroke="#2CE8FF" strokeWidth="1.2" />
-                    <line x1="12" y1="18" x2="12" y2="22" stroke="#2CE8FF" strokeWidth="1.2" />
-                    <line x1="2" y1="12" x2="6" y2="12" stroke="#2CE8FF" strokeWidth="1.2" />
-                    <line x1="18" y1="12" x2="22" y2="12" stroke="#2CE8FF" strokeWidth="1.2" />
+                    <circle cx="12" cy="12" r="7.5" stroke="#2CF6FF" strokeWidth="1" strokeDasharray="3 3" />
+                    <circle cx="12" cy="12" r="2" stroke="#FF6B1A" strokeWidth="1" />
+                    <line x1="12" y1="1.5" x2="12" y2="5.5" stroke="#2CF6FF" strokeWidth="1.2" />
+                    <line x1="12" y1="18.5" x2="12" y2="22.5" stroke="#2CF6FF" strokeWidth="1.2" />
+                    <line x1="1.5" y1="12" x2="5.5" y2="12" stroke="#2CF6FF" strokeWidth="1.2" />
+                    <line x1="18.5" y1="12" x2="22.5" y2="12" stroke="#2CF6FF" strokeWidth="1.2" />
                   </svg>
 
                   <div className="flex items-center justify-between gap-1.5">
@@ -1004,27 +1047,45 @@ export const DashboardPage: React.FC = () => {
                     </span>
                   </div>
 
-                  <div className="my-2">
+                  <div className="my-1.5 space-y-2">
                     <p className="mecha-hero-numeral text-[34px] sm:text-[38px] font-bold tracking-tight leading-none tabular-nums">
                       {telemetryHeroValue}
                     </p>
-                    <span
-                      className={`mt-2 inline-flex items-center gap-1.5 px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.16em] border ${
-                        isArmed
-                          ? 'border-[var(--signal-tactical)]/55 bg-[rgba(255,77,31,0.14)] text-[var(--highlight-primary)]'
-                          : 'border-[#2CE8FF]/55 bg-[rgba(44,232,255,0.12)] text-[var(--accent-strong)] dark:text-[#2CE8FF]'
-                      }`}
-                    >
+                    {/* Animated Low-Frequency Tactical Waveform */}
+                    <div aria-hidden="true" className="flex items-end gap-[3px] h-[16px] px-0.5">
+                      {[0.45, 0.82, 0.58, 1, 0.72, 0.92, 0.5, 0.78].map((h, i) => (
+                        <span
+                          key={i}
+                          className="mecha-load-wave-bar flex-1 rounded-[0.5px]"
+                          style={{
+                            height: `${Math.round(h * 14)}px`,
+                            animationDelay: `${i * 0.19}s`,
+                            backgroundColor: isArmed && i >= 6 ? '#FF6B1A' : 'var(--mecha-plasma)',
+                            boxShadow: isArmed && i >= 6 ? '0 0 6px rgba(255,107,26,0.65)' : '0 0 6px rgba(44,246,255,0.45)',
+                          }}
+                        />
+                      ))}
+                    </div>
+                    <div className="space-y-1">
                       <span
-                        aria-hidden="true"
-                        className="h-1.5 w-1.5"
-                        style={{
-                          backgroundColor: isArmed ? 'var(--signal-tactical)' : '#2CE8FF',
-                          boxShadow: isArmed ? '0 0 6px var(--signal-tactical)' : '0 0 6px #2CE8FF',
-                        }}
-                      />
-                      {isArmed ? 'ARMED' : 'ACTIVE'}
-                    </span>
+                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.16em] border ${
+                          isArmed
+                            ? 'border-[#FF6B1A]/65 bg-[rgba(255,107,26,0.16)] text-[var(--highlight-primary)] dark:text-[#FFB020]'
+                            : 'border-[#2CF6FF]/55 bg-[rgba(44,246,255,0.14)] text-[var(--accent-strong)] dark:text-[#2CF6FF]'
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="h-1.5 w-1.5 motion-safe:animate-pulse"
+                          style={{
+                            backgroundColor: isArmed ? '#FF6B1A' : '#2CF6FF',
+                            boxShadow: isArmed ? '0 0 7px #FF6B1A' : '0 0 7px #2CF6FF',
+                          }}
+                        />
+                        {isArmed ? 'ARMED' : 'ACTIVE'}
+                      </span>
+                      {isArmed && <div aria-hidden="true" className="mecha-hazard-trim w-full opacity-80" />}
+                    </div>
                   </div>
 
                   <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-col gap-0.5 font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
@@ -1055,6 +1116,7 @@ export const DashboardPage: React.FC = () => {
         <HudPanel
           code="DC-00"
           title="DAILY CORE"
+          hero
           telemetry={
             calibrationRequired
               ? <PanelTelemetry label="SYNC:" value="LOCAL" tone="emerald" />
@@ -1066,7 +1128,7 @@ export const DashboardPage: React.FC = () => {
           editing={editMode}
           className="dashboard-daily-core-panel lg:col-span-5 min-w-0 flex flex-col justify-center overflow-hidden"
         >
-          <div className="flex flex-col sm:flex-row items-center gap-4 h-full min-w-0 justify-center">
+          <div className="flex flex-col sm:flex-row items-center gap-3 xl:gap-4 h-full min-w-0 justify-center">
             <div className="shrink-0">
               <HexReactorDial
                 size="md"
@@ -1079,6 +1141,7 @@ export const DashboardPage: React.FC = () => {
                 calibrationRequired={calibrationRequired}
                 intensityLevel={hudIntensity.level}
                 paused={hudIntensity.paused}
+                highlightedChannel={highlightedChannel}
                 ariaLabel={`Daily progress ${dailySummary.overallProgressPercent}%: habits ${dailySummary.habitsCompleted} of ${dailySummary.habitsScheduled}, tasks ${dailySummary.tasksCompleted} of ${dailySummary.tasksTotalToday}, focus ${dailySummary.focusMinutesToday} of ${dailySummary.focusGoalMinutes} minutes`}
               />
             </div>
@@ -1086,39 +1149,43 @@ export const DashboardPage: React.FC = () => {
             {calibrationRequired ? (
               <div className="flex-1 w-full min-w-0 space-y-1.5">
                 {[
-                  { ch: 'CH-01', label: 'Habits', state: 'OFFLINE', color: 'var(--accent-primary)', to: '/habits' },
-                  { ch: 'CH-02', label: 'Tasks', state: 'STANDBY', color: 'var(--ink-primary)', to: '/planner' },
-                  { ch: 'CH-03', label: 'Focus', state: '00m / 45m', color: 'var(--signal-emerald)', to: '/focus' },
-                  { ch: 'CH-04', label: 'Goals', state: 'UNSET', color: 'var(--highlight-primary)', to: '/goals' },
+                  { ch: 'CH-01', sector: 'habits' as const, label: 'Habits', state: 'STANDBY', color: 'var(--accent-primary)', to: '/habits' },
+                  { ch: 'CH-02', sector: 'tasks' as const, label: 'Tasks', state: 'STANDBY', color: 'var(--ink-primary)', to: '/planner' },
+                  { ch: 'CH-03', sector: 'focus' as const, label: 'Focus', state: '00m / 45m', color: 'var(--signal-emerald)', to: '/focus' },
+                  { ch: 'CH-04', sector: 'goals' as const, label: 'Goals', state: 'STANDBY', color: 'var(--highlight-primary)', to: '/goals' },
                 ].map((row) => (
                   <Link
                     key={row.ch}
                     to={row.to}
+                    onMouseEnter={() => setHighlightedChannel(row.sector)}
+                    onMouseLeave={() => setHighlightedChannel(null)}
+                    onFocus={() => setHighlightedChannel(row.sector)}
+                    onBlur={() => setHighlightedChannel(null)}
                     style={{ borderLeftColor: row.color }}
-                    className="flex flex-col gap-1 border border-[var(--border-subtle)] dark:border-[rgba(200,222,250,0.12)] border-l-2 bg-[var(--surface-subtle)]/65 dark:bg-[rgba(12,16,24,0.75)] px-2.5 py-1.5 group hover:border-[var(--accent-hover)]/50 transition-colors"
+                    className="flex flex-col gap-1 border border-[var(--border-subtle)] dark:border-[rgba(44,246,255,0.16)] border-l-2 bg-[var(--surface-subtle)]/70 dark:bg-[rgba(5,10,20,0.86)] px-2 py-1.5 group hover:border-[var(--accent-hover)]/70 dark:hover:bg-[rgba(10,20,38,0.92)] transition-colors"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="flex items-center gap-2 min-w-0">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="inline-flex items-center gap-1.5 min-w-0">
                         <span
                           aria-hidden="true"
                           className="h-[5px] w-[5px] rounded-full shrink-0 opacity-85 transition-opacity group-hover:opacity-100"
                           style={{ backgroundColor: row.color, boxShadow: `0 0 6px ${row.color}` }}
                         />
-                        <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                        <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] text-[var(--ink-secondary)] shrink-0 whitespace-nowrap">
                           {row.ch}
                         </span>
-                        <span className="text-xs font-medium text-[var(--ink-primary)] group-hover:text-[var(--accent-primary)] transition-colors truncate">
+                        <span className="text-xs font-medium text-[var(--ink-primary)] group-hover:text-[var(--accent-primary)] transition-colors shrink-0 whitespace-nowrap">
                           {row.label}
                         </span>
                       </span>
-                      <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--ink-secondary)] tabular-nums shrink-0">
+                      <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--ink-secondary)] tabular-nums shrink-0 whitespace-nowrap">
                         {row.state}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between gap-2 pl-[13px]">
+                    <div className="flex items-center justify-between gap-2 pl-[11px]">
                       <ChannelLedBar percent={0} color={row.color} segments={8} standby />
-                      <span className="border border-[var(--highlight-primary)]/40 bg-[rgba(255,182,46,0.10)] px-1.5 py-0.5 font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] text-[var(--highlight-primary)]">
-                        ARMED
+                      <span className="border border-[var(--highlight-primary)]/45 bg-[rgba(255,182,46,0.12)] px-1.5 py-0.5 font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] text-[var(--highlight-primary)] shrink-0 whitespace-nowrap">
+                        READY
                       </span>
                     </div>
                   </Link>
@@ -1129,6 +1196,7 @@ export const DashboardPage: React.FC = () => {
               {[
                 {
                   ch: 'CH-01',
+                  sector: 'habits' as const,
                   label: 'Habits',
                   to: '/habits',
                   pct: habitPct,
@@ -1137,6 +1205,7 @@ export const DashboardPage: React.FC = () => {
                 },
                 {
                   ch: 'CH-02',
+                  sector: 'tasks' as const,
                   label: 'Tasks',
                   to: '/planner',
                   pct: taskPct,
@@ -1145,6 +1214,7 @@ export const DashboardPage: React.FC = () => {
                 },
                 {
                   ch: 'CH-03',
+                  sector: 'focus' as const,
                   label: 'Focus',
                   to: '/focus',
                   pct: focusPct,
@@ -1153,6 +1223,7 @@ export const DashboardPage: React.FC = () => {
                 },
                 {
                   ch: 'CH-04',
+                  sector: 'goals' as const,
                   label: 'Goals',
                   to: '/goals',
                   pct: dailySummary.averageGoalProgress,
@@ -1160,42 +1231,46 @@ export const DashboardPage: React.FC = () => {
                   readout: `${dailySummary.activeGoalsCount} active`,
                 },
               ].map((row) => {
-                const badgeState = row.pct >= 100 ? 'LOCKED' : row.pct > 0 ? 'LIVE' : 'IDLE';
+                const badgeState = row.pct >= 100 ? 'LOCKED' : row.pct > 0 ? 'LIVE' : 'READY';
                 const badgeClass =
                   badgeState === 'LOCKED'
-                    ? 'border-[var(--signal-emerald)]/50 bg-[rgba(14,232,154,0.12)] text-[var(--signal-emerald)]'
+                    ? 'border-[var(--signal-emerald)]/55 bg-[rgba(34,255,155,0.14)] text-[var(--signal-emerald)]'
                     : badgeState === 'LIVE'
-                      ? 'border-[#2CE8FF]/50 bg-[rgba(44,232,255,0.12)] text-[var(--accent-strong)] dark:text-[#2CE8FF]'
-                      : 'border-[var(--border-strong)]/60 bg-[var(--surface-subtle)]/80 dark:bg-[rgba(22,30,46,0.75)] text-[var(--ink-secondary)]';
+                      ? 'border-[#2CF6FF]/55 bg-[rgba(44,246,255,0.14)] text-[var(--accent-strong)] dark:text-[#2CF6FF]'
+                      : 'border-[var(--border-strong)]/60 dark:border-[#2CF6FF]/28 bg-[var(--surface-subtle)]/80 dark:bg-[rgba(12,24,42,0.78)] text-[var(--ink-secondary)] dark:text-[#98D8F0]';
                 return (
                   <Link
                     key={row.ch}
                     to={row.to}
+                    onMouseEnter={() => setHighlightedChannel(row.sector)}
+                    onMouseLeave={() => setHighlightedChannel(null)}
+                    onFocus={() => setHighlightedChannel(row.sector)}
+                    onBlur={() => setHighlightedChannel(null)}
                     style={{ borderLeftColor: row.color }}
-                    className="flex flex-col gap-1 border border-[var(--border-subtle)] dark:border-[rgba(200,222,250,0.12)] border-l-2 bg-[var(--surface-subtle)]/65 dark:bg-[rgba(12,16,24,0.75)] px-2.5 py-1.5 group hover:border-[var(--accent-hover)]/50 transition-colors"
+                    className="flex flex-col gap-1 border border-[var(--border-subtle)] dark:border-[rgba(44,246,255,0.16)] border-l-2 bg-[var(--surface-subtle)]/70 dark:bg-[rgba(5,10,20,0.86)] px-2 py-1.5 group hover:border-[var(--accent-hover)]/70 dark:hover:bg-[rgba(10,20,38,0.92)] transition-colors"
                   >
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="inline-flex items-center gap-2 min-w-0">
+                    <div className="flex items-center justify-between gap-1.5 text-xs">
+                      <span className="inline-flex items-center gap-1.5 min-w-0">
                         <span
                           aria-hidden="true"
                           className="h-[5px] w-[5px] rounded-full shrink-0"
                           style={{ backgroundColor: row.color, boxShadow: `0 0 6px ${row.color}` }}
                         />
-                        <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                        <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] text-[var(--ink-secondary)] shrink-0 whitespace-nowrap">
                           {row.ch}
                         </span>
-                        <span className="font-medium text-[var(--ink-primary)] group-hover:text-[var(--accent-hover)] transition-colors truncate">
+                        <span className="font-medium text-[var(--ink-primary)] group-hover:text-[var(--accent-hover)] transition-colors shrink-0 whitespace-nowrap">
                           {row.label}
                         </span>
                       </span>
-                      <span className="font-mono text-[11px] font-semibold tabular-nums text-[var(--ink-primary)] shrink-0">
+                      <span className="font-mono text-[10.5px] font-semibold tabular-nums text-[var(--ink-primary)] shrink-0 whitespace-nowrap">
                         {row.readout}
-                        <span className="text-[var(--ink-secondary)] font-normal ml-1.5">{row.pct}%</span>
+                        <span className="text-[var(--ink-secondary)] font-normal ml-1">{row.pct}%</span>
                       </span>
                     </div>
-                    <div className="flex items-center justify-between gap-2 pl-[13px]">
+                    <div className="flex items-center justify-between gap-2 pl-[11px]">
                       <ChannelLedBar percent={row.pct} color={row.color} segments={8} />
-                      <span className={`border px-1.5 py-0.5 font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] tabular-nums ${badgeClass}`}>
+                      <span className={`border px-1.5 py-0.5 font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] tabular-nums shrink-0 whitespace-nowrap ${badgeClass}`}>
                         {badgeState}
                       </span>
                     </div>
@@ -1313,7 +1388,19 @@ export const DashboardPage: React.FC = () => {
                             <li key={item.id} className="py-2 first:pt-0 last:pb-0">
                               <button
                                 type="button"
-                                onClick={() => toggleTask(task)}
+                                onClick={(e) => {
+                                  if (!task.completed && hudIntensity.level !== 'minimal') {
+                                    const rect = e.currentTarget.getBoundingClientRect();
+                                    emitMechaVfx({
+                                      x: e.clientX > 0 ? e.clientX : rect.left + 20,
+                                      y: e.clientY > 0 ? e.clientY : rect.top + rect.height / 2,
+                                      color: '#22FF9B',
+                                      xpLabel: '+15 XP',
+                                      sparkCount: 12,
+                                    });
+                                  }
+                                  void toggleTask(task);
+                                }}
                                 aria-label={`${task.completed ? 'Mark incomplete' : 'Complete'} ${task.title}`}
                                 className="flex items-center gap-2.5 text-left min-w-0 w-full cursor-pointer py-0.5 hover:text-[var(--accent-primary)] transition-colors"
                               >
