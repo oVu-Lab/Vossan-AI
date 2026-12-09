@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   ChevronLeft,
@@ -9,8 +9,10 @@ import {
   GripVertical,
   Lock,
   Plus,
+  FileText,
   Sparkles,
   Trash2,
+  X,
 } from 'lucide-react';
 import { PROMPT_TEMPLATES } from '../../domain/aiContracts';
 import { formatUserFacingAIError } from '../../domain/aiErrorPresentation';
@@ -100,6 +102,16 @@ export const DailyPlannerPage: React.FC = () => {
   const [reflEnergy, setReflEnergy] = useState<1 | 2 | 3 | 4 | 5>(4);
   const [savingReflection, setSavingReflection] = useState(false);
   const [bottomTab, setBottomTab] = useState<'reflection' | 'habits' | 'overdue'>('reflection');
+  const [debriefOpen, setDebriefOpen] = useState(false);
+
+  useEffect(() => {
+    if (!debriefOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDebriefOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [debriefOpen]);
 
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [aiBrainDump, setAiBrainDump] = useState('');
@@ -526,21 +538,38 @@ export const DailyPlannerPage: React.FC = () => {
         );
 
         return (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-            {/* Left Primary Stage: Height-Balanced Chronological Tactical Timeline Runway */}
+          <div className="relative flex flex-col gap-3 min-w-0">
+            {/* Expansive Full-Stage Chronological Tactical Timeline Runway */}
             <section
               aria-label="Daily timeline runway"
               data-testid="planner-timeline-runway"
-              className="lg:col-span-7 xl:col-span-8 flex flex-col gap-2.5 min-w-0"
+              className="flex flex-col gap-3 min-w-0"
             >
-              <div className="flex items-center justify-between gap-2 pb-1 border-b border-[var(--border-subtle)] shrink-0">
-                <span className="inline-flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-muted)]">
-                  <Clock className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                  TACTICAL TIMELINE RUNWAY
-                </span>
-                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
-                  {completedCount}/{dayTasks.length} EXECUTED · {totalMinutes}M LOAD
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-[var(--border-subtle)] shrink-0">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="inline-flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-muted)]">
+                    <Clock className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                    TACTICAL TIMELINE RUNWAY
+                  </span>
+                  <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
+                    {completedCount}/{dayTasks.length} EXECUTED · {totalMinutes}M LOAD
+                  </span>
+                </div>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setDebriefOpen((open) => !open)}
+                  aria-expanded={debriefOpen}
+                  aria-controls="planner-debrief-console"
+                  data-testid="planner-debrief-toggle"
+                  className="min-h-[32px] !px-3 font-mono text-[10.5px] uppercase tracking-[0.09em]"
+                >
+                  <FileText className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                  <span>
+                    Debrief · {reflEnergy}/5 · {scheduledHabits.length} Due
+                    {overdueTasks.length > 0 ? ` · ${overdueTasks.length} Overdue` : ''}
+                  </span>
+                </Button>
               </div>
 
               <div className="flex-1 flex flex-col gap-2.5">
@@ -626,7 +655,7 @@ export const DailyPlannerPage: React.FC = () => {
                           )}
                           <Button
                             size="sm"
-                            variant={isActiveWindow && items.length === 0 ? 'primary' : 'secondary'}
+                            variant="secondary"
                             onClick={() => openNewTask(blk.id)}
                             aria-label={`Add task to ${blk.label}`}
                             className="!min-h-[28px] !py-0.5 !px-2.5 !text-[11px]"
@@ -756,22 +785,40 @@ export const DailyPlannerPage: React.FC = () => {
               </div>
             </section>
 
-            {/* Right Command Stage: Debrief, Scheduled Habits & Overdue Triage */}
-            <aside data-testid="planner-debrief-column" className="lg:col-span-5 xl:col-span-4 min-w-0 flex flex-col">
-              <HudPanel
-                code="PL-04"
-                title={
-                  bottomTab === 'reflection'
-                    ? 'DAILY DEBRIEF'
-                    : bottomTab === 'habits'
-                      ? 'HABITS DUE'
-                      : 'OVERDUE TRIAGE'
-                }
-                hero={false}
-                compact
-                surface="architectural"
-                status={overdueTasks.length > 0 && bottomTab === 'overdue' ? 'critical' : 'nominal'}
-              >
+            {/* On-Demand Collapsible Daily Debrief Tactical Console */}
+            {debriefOpen && (
+              <div className="fixed inset-0 z-40 flex items-center justify-end p-4 sm:p-6 bg-black/45 backdrop-blur-[2px]" onClick={() => setDebriefOpen(false)}>
+                <aside
+                  id="planner-debrief-console"
+                  data-testid="planner-debrief-column"
+                  role="dialog"
+                  aria-label="Daily Debrief Console"
+                  onClick={(e) => e.stopPropagation()}
+                  className="endfield-console-drawer w-full max-w-[440px] max-h-[calc(100vh-140px)] overflow-y-auto p-4 sm:p-5 flex flex-col gap-3"
+                >
+                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
+                    <div className="flex items-center gap-2">
+                      <span className="hud-panel-code font-mono text-[10px] font-black uppercase" data-signal="titanium">
+                        PL-04
+                      </span>
+                      <h2 className="font-display text-[13px] font-extrabold uppercase tracking-[0.08em] text-[var(--ink-primary)]">
+                        {bottomTab === 'reflection'
+                          ? 'DAILY DEBRIEF'
+                          : bottomTab === 'habits'
+                            ? 'HABITS DUE'
+                            : 'OVERDUE TRIAGE'}
+                      </h2>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setDebriefOpen(false)}
+                      aria-label="Close daily debrief console"
+                      data-testid="planner-debrief-close"
+                      className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
                 <div className="mb-2.5">
                   <SegmentedTabs<'reflection' | 'habits' | 'overdue'>
                     ariaLabel="Planner debrief console"
@@ -933,8 +980,9 @@ export const DailyPlannerPage: React.FC = () => {
                     </div>
                   )
                 )}
-              </HudPanel>
-            </aside>
+                </aside>
+              </div>
+            )}
           </div>
         );
       })()}
