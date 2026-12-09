@@ -631,7 +631,7 @@ export const HudCommandDock: React.FC<{
 };
 
 /* -------------------------------------------------------------------------- */
-/* Central Content Viewport — Open Atmospheric Cockpit Canvas                 */
+/* Central Content Viewport — Compact Sharp Octagonal Display Plate           */
 /* -------------------------------------------------------------------------- */
 export const HudViewport: React.FC<{
   sectionLabel: string;
@@ -646,55 +646,52 @@ export const HudViewport: React.FC<{
 
   return (
     <div className="hud-plate relative flex min-h-0 flex-1 flex-col">
-      {/* Slim sculpted Mecha Cockpit Perimeter Frame (15px chamfered corners + 1.5px titanium-cyan bevel) */}
-      <div aria-hidden="true" className="hud-plate-frame hud-chamfer" />
-      <div aria-hidden="true" className="hud-plate-fill hud-chamfer" />
+      {/* Clean chamfered workspace vessel */}
+      <div className="relative min-h-0 flex-1">
+        <span aria-hidden="true" className="hud-plate-frame hud-octagon absolute" />
+        <span aria-hidden="true" className="hud-plate-fill hud-octagon absolute" />
+        <span aria-hidden="true" className="hud-plate-inset-line hud-octagon absolute" />
 
-      {/* Precision diagonal machined corner armor notches */}
-      <span aria-hidden="true" className="hud-plate-notch n-tl" />
-      <span aria-hidden="true" className="hud-plate-notch n-tr" />
-      <span aria-hidden="true" className="hud-plate-notch n-bl" />
-      <span aria-hidden="true" className="hud-plate-notch n-br" />
+        {/* Crisp titanium corner accents on top-left and bottom-right diagonals */}
+        <span aria-hidden="true" className="hud-plate-notch n-tl opacity-90" />
+        <span aria-hidden="true" className="hud-plate-notch n-br opacity-90" />
 
-      {/* Subtle static side telemetry rail ticks (zero idle animation, zero GPU overhead) */}
-      <span aria-hidden="true" className="hud-plate-side-rail rail-left hidden lg:block" />
-      <span aria-hidden="true" className="hud-plate-side-rail rail-right hidden lg:block" />
-
-      {/* Integrated slim top bezel micro-stamp rail (never collides with Top Bar or route content) */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none relative z-[2] hidden lg:flex shrink-0 items-center justify-between gap-3 px-6 pt-[5px] pb-[3px] select-none border-b border-[var(--border-subtle)]/55"
-      >
-        <span className="inline-flex items-center gap-1.5 font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-muted)] leading-none">
-          <span className="h-[5px] w-[5px] bg-[var(--accent-primary)] dark:bg-[#2CF6FF]" />
-          <span>SEC // VOSSAN-OS</span>
-        </span>
-        <span className="h-[1px] flex-1 max-w-[240px] bg-gradient-to-r from-transparent via-[var(--border-strong)]/45 to-transparent" />
-        <span className="inline-flex items-center gap-1.5 font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-muted)] leading-none">
-          <span>MEM: LOCAL</span>
-          <span className="h-[5px] w-[5px] bg-[var(--signal-emerald)]" />
-        </span>
-      </div>
-
-      {/* Route-engage optical scanline (300ms, respects reducedMotion) */}
-      {enableScanline && !reducedMotion && revealKey > 0 && (
+        {/* Outer bezel coordinate stamps with clean clearance below top bar & bevel rail */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-30 overflow-hidden"
+          className="pointer-events-none hidden lg:inline-flex items-center gap-1.5 absolute top-[9px] left-7 z-[4] font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)] opacity-75 select-none leading-none"
         >
-          <span key={`scan-${revealKey}`} className="mecha-route-scanline" />
+          <span className="h-1.5 w-1.5 bg-[#2CF6FF] shadow-[0_0_6px_#2CF6FF]" />
+          <span>SEC // VOSSAN-OS</span>
         </span>
-      )}
-
-      {/* Natural scrollable content layer inside the sculpted cockpit plate */}
-      <div className="relative z-[1] min-h-0 flex-1">
-        <div
-          className={`hud-plate-content hud-workspace ${
-            reducedMotion ? '' : 'hud-plate-content-engage'
-          } flex h-full min-h-0 flex-col`}
-          key={`content-${revealKey}`}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none hidden lg:inline-flex items-center gap-1.5 absolute top-[9px] right-7 z-[4] font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)] opacity-75 select-none leading-none"
         >
-          {children}
+          <span>MEM: LOCAL</span>
+          <span className="h-1.5 w-1.5 bg-[#22FF9B] shadow-[0_0_6px_#22FF9B]" />
+        </span>
+
+        {/* Route-engage 2px glowing cryo-cyan horizontal optical scanline (380ms) */}
+        {enableScanline && !reducedMotion && revealKey > 0 && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-30 overflow-hidden hud-octagon"
+          >
+            <span key={`scan-${revealKey}`} className="mecha-route-scanline" />
+          </span>
+        )}
+
+        {/* Scrollable content layer inside the display plate */}
+        <div className="absolute inset-0 z-[1] px-1.5 py-1 sm:px-2 sm:py-1 lg:pt-6">
+          <div
+            className={`hud-plate-content hud-workspace ${
+              reducedMotion ? '' : 'hud-plate-content-engage'
+            } flex h-full min-h-0 flex-col`}
+            key={`content-${revealKey}`}
+          >
+            {children}
+          </div>
         </div>
       </div>
     </div>
