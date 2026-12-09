@@ -90,7 +90,11 @@ const SPARK_PALETTE = ['#2CF6FF', '#A3FF12', '#FF6B1A', '#F4FAFF', '#22FF9B'];
  *   arcing energy streaks to DAILY CORE / XP bar (520ms), and kinetic +XP readout (650ms).
  * Self-cleans every burst within 740ms (< 1000ms) with pointer-events: none.
  */
-export const MechaVfxLayer: React.FC = () => {
+export interface MechaVfxLayerProps {
+  suppressAmbient?: boolean;
+}
+
+export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = ({ suppressAmbient = false }) => {
   const [bursts, setBursts] = useState<ActiveBurst[]>([]);
   const [ambientEnabled, setAmbientEnabled] = useState(false);
   const timersRef = useRef<Set<number>>(new Set());
@@ -98,7 +102,7 @@ export const MechaVfxLayer: React.FC = () => {
 
   useEffect(() => {
     const syncAmbient = () => {
-      const suppressed = isVfxSuppressed() || window.location.pathname === '/breathing';
+      const suppressed = suppressAmbient || isVfxSuppressed() || window.location.pathname.startsWith('/breathing');
       setAmbientEnabled(!suppressed);
     };
     syncAmbient();
@@ -111,7 +115,7 @@ export const MechaVfxLayer: React.FC = () => {
       window.removeEventListener('popstate', syncAmbient);
       document.removeEventListener('visibilitychange', syncAmbient);
     };
-  }, []);
+  }, [suppressAmbient]);
 
   useEffect(() => {
     const onVfx = (event: Event) => {

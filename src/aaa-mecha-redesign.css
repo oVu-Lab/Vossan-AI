@@ -142,7 +142,7 @@
     0 0 24px -2px rgba(44, 246, 255, 0.62),
     0 8px 20px -8px rgba(0, 0, 0, 0.85);
 }
-.dark .mecha-btn-primary > span:first-child {
+.dark .mecha-btn-primary > span[aria-hidden='true']:first-child {
   background-color: #FF6B1A !important;
   box-shadow: 0 0 10px rgba(255, 107, 26, 0.9) !important;
 }
@@ -176,7 +176,7 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.35),
     0 6px 16px -6px rgba(10, 16, 29, 0.42);
 }
-:root:not(.dark) .mecha-btn-primary > span:first-child {
+:root:not(.dark) .mecha-btn-primary > span[aria-hidden='true']:first-child {
   background-color: #FF6B1A !important;
 }
 @media (hover: hover) {
@@ -250,13 +250,13 @@
   height: 5px !important;
   background: repeating-linear-gradient(-52deg, #FF6B1A 0 6px, #04070E 6px 12px) !important;
 }
-.dark [data-testid='dashboard-next-action'] .bg-\[var\(--surface-subtle\)\] {
+.dark [data-testid='dashboard-next-action'] span[style*='clip-path'] {
   background: #F4FAFF !important;
   color: #04070E !important;
   border-left: 3.5px solid #FF6B1A !important;
   font-weight: 800 !important;
 }
-:root:not(.dark) [data-testid='dashboard-next-action'] .bg-\[var\(--surface-subtle\)\] {
+:root:not(.dark) [data-testid='dashboard-next-action'] span[style*='clip-path'] {
   background: #0A101D !important;
   color: #F4FAFF !important;
   border-left: 3.5px solid #FF6B1A !important;
@@ -327,13 +327,13 @@
   stroke: #2CF6FF;
   stroke-opacity: 0.65;
   transform-origin: 140px 140px;
-  animation: mecha-reactor-cw 34s linear infinite;
+  animation: mecha-reactor-rotate-cw 34s linear infinite;
 }
 [data-testid='focus-timer-dial'] svg polygon {
   stroke: #FF6B1A;
   stroke-opacity: 0.52;
   transform-origin: 140px 140px;
-  animation: mecha-reactor-ccw 26s linear infinite;
+  animation: mecha-reactor-rotate-ccw 26s linear infinite;
 }
 
 /* AI Coach (/coach): Holographic Neural Link Terminal Status Plate */
