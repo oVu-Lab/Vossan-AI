@@ -38,6 +38,17 @@ export interface ProviderGuideNode {
   readonly choices: readonly ProviderGuideChoice[];
 }
 
+export function buildTeenFreeResultsMessage(
+  eligibleProviders: readonly ProviderGuideEntry[],
+): string {
+  if (eligibleProviders.length > 0) {
+    return `These verified 13+ OpenAI-compatible providers offer an ongoing free API tier and work directly from your browser as of ${PROVIDER_GUIDE_LAST_VERIFIED}. Under-18 users should check each provider’s rules and get a parent or guardian’s permission where required. Pick one to pre-fill its Base URL, then paste your own API key.`;
+  }
+  return `As of ${PROVIDER_GUIDE_LAST_VERIFIED}, none of the verified 13+ OpenAI-compatible providers that work directly from a browser offer an ongoing free API tier. Cerebras and Fireworks AI offer one-time starter credits (then paid), Mistral, Hugging Face, OpenAI, Together AI, and DeepSeek require paid credits, OpenRouter, Groq, and Cohere require users to be 18+, SambaNova, NVIDIA NIM, and Cloudflare Workers AI do not support browser-direct CORS, GitHub Models was retired on July 30, 2026, and local Ollama is not supported in Vossan AI yet. Every non-AI feature in Vossan AI works completely free offline without an AI key.`;
+}
+
+const teenFreeProviders = getEligibleGuideProviders('13_17', true);
+
 export const PROVIDER_GUIDE_NODES: Readonly<Record<ProviderGuideNodeId, ProviderGuideNode>> = {
   start: {
     id: 'start',
@@ -83,36 +94,36 @@ export const PROVIDER_GUIDE_NODES: Readonly<Record<ProviderGuideNodeId, Provider
   pick_budget_teen: {
     id: 'pick_budget_teen',
     message:
-      'Got it. Are you looking for a free API tier, or are paid / prepaid API credits okay (with a parent or guardian’s permission where required)?',
+      'Got it. Are you looking for an ongoing free API tier, or are starter credits / paid API credits okay (with a parent or guardian’s permission where required)?',
     choices: [
-      { label: 'Free API tier only', nextNodeId: 'results_teen_free' },
-      { label: 'Paid / prepaid credits are okay', nextNodeId: 'results_teen_paid' },
+      { label: 'Ongoing free API tier only', nextNodeId: 'results_teen_free' },
+      { label: 'Starter credits or paid credits are okay', nextNodeId: 'results_teen_paid' },
       { label: 'What about local models (Ollama)?', nextNodeId: 'about_ollama' },
     ],
   },
   pick_budget_adult: {
     id: 'pick_budget_adult',
     message:
-      'Are you looking for a provider with a free API tier, or do you want to see all verified options?',
+      'Are you looking for a provider with an ongoing free API tier, or do you want to see all verified options?',
     choices: [
-      { label: 'Free API tier', nextNodeId: 'results_adult_free' },
+      { label: 'Ongoing free API tier', nextNodeId: 'results_adult_free' },
       { label: 'Show all verified providers', nextNodeId: 'results_adult_all' },
       { label: 'What about local models (Ollama)?', nextNodeId: 'about_ollama' },
     ],
   },
   results_teen_free: {
     id: 'results_teen_free',
-    message: `As of ${PROVIDER_GUIDE_LAST_VERIFIED}, none of the verified 13+ OpenAI-compatible providers that work directly from a browser offer a free API tier. Mistral and Hugging Face require paid credits for API usage, OpenRouter and Groq require users to be 18+, and local Ollama is not supported in Vossan AI yet. Every non-AI feature in Vossan AI works completely free offline without an AI key.`,
-    providers: getEligibleGuideProviders('13_17', true),
+    message: buildTeenFreeResultsMessage(teenFreeProviders),
+    providers: teenFreeProviders,
     choices: [
-      { label: 'See paid 13+ providers', nextNodeId: 'results_teen_paid' },
+      { label: 'See starter-credit & paid 13+ providers', nextNodeId: 'results_teen_paid' },
       { label: 'What about Ollama?', nextNodeId: 'about_ollama' },
       { label: "I'm ready to connect", action: 'ready_to_connect' },
     ],
   },
   results_teen_paid: {
     id: 'results_teen_paid',
-    message: `These verified OpenAI-compatible providers allow ages 13+ (under-18 users should check the provider’s rules and get a parent or guardian’s permission where required) and work directly from your browser as of ${PROVIDER_GUIDE_LAST_VERIFIED}. Pick one to pre-fill its Base URL, then paste your own API key.`,
+    message: `These verified OpenAI-compatible providers allow ages 13+ (under-18 users should check each provider’s rules and get a parent or guardian’s permission where required) and work directly from your browser as of ${PROVIDER_GUIDE_LAST_VERIFIED}. Pick one to pre-fill its Base URL, then paste your own API key.`,
     providers: getEligibleGuideProviders('13_17', false),
     choices: [
       { label: 'How do I connect?', nextNodeId: 'how_to_connect' },
@@ -122,7 +133,7 @@ export const PROVIDER_GUIDE_NODES: Readonly<Record<ProviderGuideNodeId, Provider
   },
   results_adult_free: {
     id: 'results_adult_free',
-    message: `These verified 18+ OpenAI-compatible providers offer a free API tier with rate limits and work directly from your browser as of ${PROVIDER_GUIDE_LAST_VERIFIED}. Pick one to pre-fill its Base URL, then paste your own API key.`,
+    message: `These verified 18+ OpenAI-compatible providers offer an ongoing free API tier with rate limits and work directly from your browser as of ${PROVIDER_GUIDE_LAST_VERIFIED}. Pick one to pre-fill its Base URL, then paste your own API key.`,
     providers: getEligibleGuideProviders('18_plus', true),
     choices: [
       { label: 'Show all verified providers', nextNodeId: 'results_adult_all' },

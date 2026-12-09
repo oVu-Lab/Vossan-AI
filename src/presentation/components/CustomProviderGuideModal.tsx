@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Bot, ExternalLink, RotateCcw, Sparkles } from 'lucide-react';
 import {
+  getProviderPricingBadgeLabel,
   PROVIDER_GUIDE_DISCLAIMER,
   PROVIDER_GUIDE_NOT_AI_BANNER,
   PROVIDER_GUIDE_SEEN_STORAGE_KEY,
@@ -280,11 +281,16 @@ export const CustomProviderGuideModal: React.FC<CustomProviderGuideModalProps> =
                           </span>
                           <span className="font-mono text-[10px] uppercase tracking-[0.08em] px-1.5 py-0.5 chamfer-xs border border-[var(--border-subtle)] text-[var(--ink-secondary)]">
                             {p.ageGroup === '13_plus' ? '13+' : '18+'} ·{' '}
-                            {p.hasFreeTier ? 'Free tier' : 'Paid credits'}
+                            {getProviderPricingBadgeLabel(p.pricingTier)}
                           </span>
                         </div>
                         <p className="text-[11px] text-[var(--ink-secondary)]">{p.ageNote}</p>
                         <p className="text-[11px] text-[var(--ink-secondary)]">{p.freeNote}</p>
+                        {p.dataRegionNote && (
+                          <p className="text-[11px] font-medium text-[var(--state-warning)]">
+                            {p.dataRegionNote}
+                          </p>
+                        )}
                         {p.baseUrl && (
                           <p className="font-mono text-[10.5px] text-[var(--ink-muted)] break-all">
                             Base URL: {p.baseUrl}
