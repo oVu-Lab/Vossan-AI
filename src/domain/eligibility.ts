@@ -19,6 +19,12 @@
 export const PROVIDER_ELIGIBILITY_POLICY_VERSION = 2 as const;
 export const PREMIUM_PURCHASE_POLICY_VERSION = 1 as const;
 
+export const CUSTOM_PROVIDER_CONFIRMATION_CHECKBOX_TEXT =
+  "I confirm I meet this provider's minimum age and terms of use. Many AI providers require users to be 18 or older; if you are under 18, check the provider's rules and get a parent or guardian's permission where required." as const;
+
+export const AI_NON_ADVICE_NOTICE =
+  'AI outputs are informational only and are not medical, mental health, or dietary advice.' as const;
+
 export type EligibilityStatus = 'eligible' | 'restricted' | 'unknown' | 'not_eligible';
 
 export type PolicyVerificationStatus =
@@ -228,13 +234,12 @@ export const PROVIDER_ELIGIBILITY_REGISTRY: Readonly<Record<'gemini' | 'custom',
       'Vossan does not apply Google Gemini’s 18+ or API Client restrictions to independent custom providers.',
     ],
     eligibilityStatus: 'unknown',
-    restrictionReason:
-      'Custom provider eligibility terms are unverified by Vossan and remain restricted until reviewed and declared.',
+    restrictionReason: null,
     policyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
     officialTermsUrl: null,
-    lastReviewedAt: '2026-12-01',
+    lastReviewedAt: '2026-12-09',
     reviewNotes:
-      'Requires a local user declaration confirming review of the provider’s official terms, age requirement, and regional eligibility. Fails closed when requirements are unknown.',
+      'Any custom OpenAI-compatible HTTPS provider is allowed after the user confirms they meet that provider’s minimum age and terms of use. HTTPS-only, SSRF guard, and third-party transmission disclosure remain enforced.',
   },
 };
 
@@ -346,6 +351,70 @@ export function sanitizeProviderEligibilityDeclaration(
  * (`gemini:google`) as well as legacy `gemini` identifiers consistently across
  * browser UI, disclosure gate, cross-tab sync, and server/Worker handlers.
  */
+const LEGACY_GEMINI_PROVIDER_KEYS = new Set(['gemini:google', 'gemini', 'google-gemini']);
+
+/**
+ * Migrates an older valid Gemini confirmation saved by a previous version (e.g.
+ * policyVersion 1 or legacy key 'gemini' / 'google-gemini') into the canonical
+ * current declaration shape. Returns null if the record is unreadable, under 18,
+ * or marked region-restricted so the UI cleanly prompts re-confirmation.
+ */
+export function migrateLegacyGeminiDeclaration(
+  value: unknown,
+): ProviderEligibilityDeclaration | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const rec = value as Record<string, unknown>;
+  if (isValidProviderEligibilityDeclaration(rec)) {
+    if (!LEGACY_GEMINI_PROVIDER_KEYS.has(rec.providerKey)) return null;
+    return rec.providerKey === 'gemini:google'
+      ? rec
+      : { ...rec, providerKey: 'gemini:google' };
+  }
+  const rawKey = typeof rec.providerKey === 'string' ? rec.providerKey.trim() : '';
+  if (rawKey && !LEGACY_GEMINI_PROVIDER_KEYS.has(rawKey)) return null;
+  if (rec.reviewedOfficialTerms !== true) return null;
+  if (rec.declaredMeetsProviderRequirements !== true) return null;
+  if (rec.userRegionRestrictedByProvider === true) return null;
+  const minAge = rec.providerMinimumAge;
+  if (typeof minAge === 'number' && minAge < 18) return null;
+  if (minAge !== 18 && minAge !== null && minAge !== undefined) return null;
+  const rawPolicyVersion = rec.policyVersion;
+  if (
+    rawPolicyVersion !== undefined &&
+    (typeof rawPolicyVersion !== 'number' ||
+      !Number.isInteger(rawPolicyVersion) ||
+      rawPolicyVersion < 1 ||
+      rawPolicyVersion > PROVIDER_ELIGIBILITY_POLICY_VERSION)
+  ) {
+    return null;
+  }
+  const declaredAtIso =
+    typeof rec.declaredAtIso === 'string' && !Number.isNaN(Date.parse(rec.declaredAtIso))
+      ? rec.declaredAtIso
+      : null;
+  if (!declaredAtIso) return null;
+  return {
+    providerKey: 'gemini:google',
+    providerHost: 'generativelanguage.googleapis.com',
+    providerLabel:
+      typeof rec.providerLabel === 'string' && rec.providerLabel.trim()
+        ? rec.providerLabel.trim().slice(0, 80)
+        : 'Google Gemini API',
+    providerTermsUrl:
+      typeof rec.providerTermsUrl === 'string' && rec.providerTermsUrl.trim()
+        ? rec.providerTermsUrl.trim().slice(0, 500)
+        : PROVIDER_ELIGIBILITY_REGISTRY.gemini.officialTermsUrl,
+    reviewedOfficialTerms: true,
+    providerMinimumAgeKnown: true,
+    providerMinimumAge: 18,
+    userRegionRestrictedByProvider: false,
+    declaredMeetsProviderRequirements: true,
+    policyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
+    declaredAtIso,
+    verifiedByVossan: true,
+  };
+}
+
 export function resolveProviderEligibilityDeclaration(
   records: Readonly<Record<string, ProviderEligibilityDeclaration>> | null | undefined,
   providerKey: string,
@@ -355,12 +424,16 @@ export function resolveProviderEligibilityDeclaration(
   if (direct && isValidProviderEligibilityDeclaration(direct)) {
     return direct;
   }
-  if (providerKey === 'gemini:google' || providerKey === 'gemini') {
-    const legacy = records.gemini ?? records['gemini:google'];
-    if (legacy && isValidProviderEligibilityDeclaration(legacy)) {
-      return legacy.providerKey === 'gemini:google'
-        ? legacy
-        : { ...legacy, providerKey: 'gemini:google' };
+  if (LEGACY_GEMINI_PROVIDER_KEYS.has(providerKey)) {
+    const candidates = [
+      records['gemini:google'],
+      records.gemini,
+      records['google-gemini'],
+    ];
+    for (const candidate of candidates) {
+      if (!candidate) continue;
+      const migrated = migrateLegacyGeminiDeclaration(candidate);
+      if (migrated) return migrated;
     }
   }
   return null;
@@ -560,12 +633,22 @@ export function evaluateProviderEligibility(params: {
     };
   }
 
-  return deny(
-    'PROVIDER_REVIEW_REQUIRED',
-    'restricted',
-    'This custom AI provider has not been independently verified by Vossan. Its eligibility requirements remain fail-closed until an operator reviews the provider’s official terms.',
-    'unknown',
-  );
+  return {
+    layer: 'provider',
+    providerId: 'custom',
+    providerKey,
+    status: 'eligible',
+    allowed: true,
+    rule,
+    verificationStatus: 'unknown',
+    verifiedByVossan: false,
+    reasonCodes: [],
+    primaryErrorCode: null,
+    requiresRenewal: false,
+    applicablePolicyVersion: PROVIDER_ELIGIBILITY_POLICY_VERSION,
+    message:
+      'You confirmed you meet your chosen provider’s terms. Vossan AI does not independently verify your external provider account.',
+  };
 }
 
 /**

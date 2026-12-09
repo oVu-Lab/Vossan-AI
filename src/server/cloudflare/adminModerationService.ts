@@ -638,9 +638,9 @@ export async function adminBanCommunityUser(params: {
 
 export interface AdminCommunityAppealRow {
   appealId: string;
-  strikeId: string;
+  strikeId: string | null;
   userId: string;
-  strikeType: StrikeType;
+  strikeType: StrikeType | 'screening_rejection';
   reason: string;
   appealStatus: 'pending' | 'upheld' | 'overturned';
   createdAtIso: string;
@@ -678,7 +678,7 @@ export async function listAdminCommunityAppeals(params: {
     )
     .bind(status, limit)
     .all<AdminCommunityAppealDbRow>();
-  return rowsRes.results.map((r) => ({
+  const strikeAppeals: AdminCommunityAppealRow[] = rowsRes.results.map((r) => ({
     appealId: r.id,
     strikeId: r.id,
     userId: r.user_id,
@@ -688,4 +688,41 @@ export async function listAdminCommunityAppeals(params: {
     createdAtIso: new Date(Number(r.created_at_ms)).toISOString(),
     resolvedAtIso: r.resolved_at_ms !== null ? new Date(Number(r.resolved_at_ms)).toISOString() : null,
   }));
+  let screeningAppeals: AdminCommunityAppealRow[] = [];
+  try {
+    const scrRes = await params.db
+      .prepare(
+        `SELECT id, user_id, target_type, mapped_category, reason, status, created_at_ms, resolved_at_ms
+         FROM community_screening_appeals
+         WHERE (? = 'all' OR status = 'pending')
+         ORDER BY created_at_ms DESC
+         LIMIT ?`,
+      )
+      .bind(status, limit)
+      .all<{
+        id: string;
+        user_id: string;
+        target_type: string;
+        mapped_category: string;
+        reason: string;
+        status: 'pending' | 'upheld' | 'overturned';
+        created_at_ms: number;
+        resolved_at_ms: number | null;
+      }>();
+    screeningAppeals = scrRes.results.map((r) => ({
+      appealId: r.id,
+      strikeId: null,
+      userId: r.user_id,
+      strikeType: 'screening_rejection',
+      reason: `[${r.target_type}:${r.mapped_category}] ${r.reason}`.trim(),
+      appealStatus: r.status,
+      createdAtIso: new Date(Number(r.created_at_ms)).toISOString(),
+      resolvedAtIso: r.resolved_at_ms !== null ? new Date(Number(r.resolved_at_ms)).toISOString() : null,
+    }));
+  } catch {
+    // Backwards-compatible if migration 0012 is not present in legacy test fixtures.
+  }
+  return [...strikeAppeals, ...screeningAppeals]
+    .sort((a, b) => Date.parse(b.createdAtIso) - Date.parse(a.createdAtIso))
+    .slice(0, limit);
 }
