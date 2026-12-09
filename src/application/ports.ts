@@ -1065,23 +1065,27 @@ export interface PremiumBackendPort {
     reason: import('../domain/premiumContracts').CommunityReportReason;
     details?: string;
   }): Promise<{ reportId: string; targetAutoHidden: boolean; alreadyReported: boolean; brigadingDetected: boolean }>;
-  acceptCommunityGuidelines(
-    aiModerationConsented?: boolean,
-  ): Promise<{
+  acceptCommunityGuidelines(): Promise<{
     guidelinesAcceptedAtIso: string;
+    screeningNoticeShownAtIso?: string | null;
     aiModerationConsentedAtIso: string | null;
   }>;
   getCommunityStanding(): Promise<import('../domain/premiumContracts').CommunityStanding>;
-  setCommunityModerationConsent(
-    consented: boolean,
-  ): Promise<{ aiModerationConsentedAtIso: string | null }>;
+  acknowledgeCommunityScreeningNotice(): Promise<{ screeningNoticeShownAtIso: string }>;
   listCommunityBlocks(): Promise<import('../domain/premiumContracts').CommunityBlock[]>;
   blockCommunityUser(blockedUserId: string): Promise<{ blockId: string }>;
   unblockCommunityUser(blockedUserId: string): Promise<{ removed: boolean }>;
   submitCommunityAppeal(
-    strikeId: string,
+    strikeIdOrParams:
+      | string
+      | {
+          strikeId?: string;
+          targetType?: 'post' | 'comment';
+          mappedCategory?: string;
+          reason?: string;
+        },
     reason?: string,
-  ): Promise<{ appealId: string; strikeId: string }>;
+  ): Promise<{ appealId: string; strikeId: string | null }>;
   reportLeaderboardNickname(params: {
     targetUserId: string;
     reason: import('../domain/premiumContracts').CommunityReportReason;
@@ -1304,23 +1308,27 @@ export interface PremiumServicePort {
     reason: import('../domain/premiumContracts').CommunityReportReason;
     details?: string;
   }): Promise<{ reportId: string; targetAutoHidden: boolean; alreadyReported: boolean; brigadingDetected: boolean }>;
-  acceptCommunityGuidelines(
-    aiModerationConsented?: boolean,
-  ): Promise<{
+  acceptCommunityGuidelines(): Promise<{
     guidelinesAcceptedAtIso: string;
+    screeningNoticeShownAtIso?: string | null;
     aiModerationConsentedAtIso: string | null;
   }>;
   getCommunityStanding(): Promise<import('../domain/premiumContracts').CommunityStanding>;
-  setCommunityModerationConsent(
-    consented: boolean,
-  ): Promise<{ aiModerationConsentedAtIso: string | null }>;
+  acknowledgeCommunityScreeningNotice(): Promise<{ screeningNoticeShownAtIso: string }>;
   listCommunityBlocks(): Promise<import('../domain/premiumContracts').CommunityBlock[]>;
   blockCommunityUser(blockedUserId: string): Promise<{ blockId: string }>;
   unblockCommunityUser(blockedUserId: string): Promise<{ removed: boolean }>;
   submitCommunityAppeal(
-    strikeId: string,
+    strikeIdOrParams:
+      | string
+      | {
+          strikeId?: string;
+          targetType?: 'post' | 'comment';
+          mappedCategory?: string;
+          reason?: string;
+        },
     reason?: string,
-  ): Promise<{ appealId: string; strikeId: string }>;
+  ): Promise<{ appealId: string; strikeId: string | null }>;
   reportLeaderboardNickname(params: {
     targetUserId: string;
     reason: import('../domain/premiumContracts').CommunityReportReason;
@@ -1429,5 +1437,3 @@ export interface AppServices {
   /** Optional platform-aware PWA installation controller (L2 infrastructure). */
   pwaInstall?: PwaInstallPort;
 }
-
-
