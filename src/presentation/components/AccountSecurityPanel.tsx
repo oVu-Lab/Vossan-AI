@@ -70,7 +70,6 @@ export const AccountSecurityPanel: React.FC = () => {
   // Community Standing & Appeals (PR 3)
   const [standing, setStanding] = useState<CommunityStanding | null>(null);
   const [standingLoading, setStandingLoading] = useState(false);
-  const [togglingConsent, setTogglingConsent] = useState(false);
   const [appealReasons, setAppealReasons] = useState<Record<string, string>>({});
   const [submittingAppealId, setSubmittingAppealId] = useState<string | null>(null);
 
@@ -90,28 +89,6 @@ export const AccountSecurityPanel: React.FC = () => {
   useEffect(() => {
     void loadStanding();
   }, [loadStanding]);
-
-  const handleToggleModerationConsent = async () => {
-    if (!standing || togglingConsent) return;
-    const consented = Boolean(standing.aiModerationConsentedAtIso);
-    setTogglingConsent(true);
-    try {
-      await services.premiumService.setCommunityModerationConsent(!consented);
-      await loadStanding();
-      pushToast({
-        title: !consented ? 'AI moderation screening enabled' : 'AI moderation screening withdrawn',
-        tone: 'info',
-      });
-    } catch (err) {
-      pushToast({
-        title: 'Could not update AI moderation consent',
-        description: err instanceof Error ? err.message : 'Please try again.',
-        tone: 'error',
-      });
-    } finally {
-      setTogglingConsent(false);
-    }
-  };
 
   const handleSubmitAppeal = async (strikeId: string) => {
     if (submittingAppealId) return;
@@ -360,27 +337,10 @@ export const AccountSecurityPanel: React.FC = () => {
                   : 'Not yet accepted'}
               </p>
               <p>
-                AI moderation screening:{' '}
-                {standing.aiModerationConsentedAtIso
-                  ? `Enabled ${new Date(standing.aiModerationConsentedAtIso).toLocaleDateString()}`
-                  : standing.aiModerationDeclinedAtIso
-                    ? `Declined ${new Date(standing.aiModerationDeclinedAtIso).toLocaleDateString()}`
-                    : 'No choice made yet'}
+                Safety screening: Required for all Community posts and comments (automatic filter
+                and AI safety model on Cloudflare; text only).
               </p>
             </div>
-            <Button
-              size="sm"
-              variant="secondary"
-              data-testid="community-moderation-consent-toggle"
-              disabled={togglingConsent}
-              onClick={() => void handleToggleModerationConsent()}
-            >
-              {togglingConsent
-                ? 'Updating...'
-                : standing.aiModerationConsentedAtIso
-                  ? 'Withdraw AI Moderation Consent'
-                  : 'Enable AI Moderation Screening'}
-            </Button>
             {standing.strikes.length === 0 ? (
               <p className="text-[var(--ink-muted)]">No strikes on your account.</p>
             ) : (

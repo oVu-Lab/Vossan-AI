@@ -52,6 +52,8 @@ export class PremiumApiError extends Error {
   readonly retryable?: boolean;
   readonly retryAfterMs?: number;
   readonly errors?: readonly string[];
+  readonly mappedCategory?: string;
+  readonly appealEligible?: boolean;
 
   constructor(
     status: number,
@@ -64,6 +66,8 @@ export class PremiumApiError extends Error {
           retryable?: boolean;
           retryAfterMs?: number;
           errors?: readonly string[];
+          mappedCategory?: string;
+          appealEligible?: boolean;
         },
   ) {
     super(message);
@@ -77,6 +81,8 @@ export class PremiumApiError extends Error {
       this.retryable = options.retryable;
       this.retryAfterMs = options.retryAfterMs;
       this.errors = options.errors;
+      this.mappedCategory = options.mappedCategory;
+      this.appealEligible = options.appealEligible;
     }
   }
 }
@@ -152,6 +158,8 @@ export class HttpPremiumBackendAdapter implements PremiumBackendPort {
           retryable: Boolean(data.retryable),
           retryAfterMs: retryAfterFromBody ?? retryAfterFromHeader,
           errors: Array.isArray(data.errors) ? data.errors.map(String) : undefined,
+          mappedCategory: typeof data.mappedCategory === 'string' ? data.mappedCategory : undefined,
+          appealEligible: data.appealEligible === true,
         },
       );
     }
@@ -661,18 +669,18 @@ export class HttpPremiumBackendAdapter implements PremiumBackendPort {
     });
   }
 
-  async acceptCommunityGuidelines(aiModerationConsented?: boolean): Promise<{
+  async acceptCommunityGuidelines(): Promise<{
     guidelinesAcceptedAtIso: string;
+    screeningNoticeShownAtIso?: string | null;
     aiModerationConsentedAtIso: string | null;
   }> {
     return this.requestJson<{
       guidelinesAcceptedAtIso: string;
+      screeningNoticeShownAtIso?: string | null;
       aiModerationConsentedAtIso: string | null;
     }>('/api/community/guidelines/accept', {
       method: 'POST',
-      body: JSON.stringify(
-        aiModerationConsented === undefined ? {} : { aiModerationConsented },
-      ),
+      body: JSON.stringify({ screeningNoticeShown: true }),
     });
   }
 
@@ -683,14 +691,12 @@ export class HttpPremiumBackendAdapter implements PremiumBackendPort {
     return res.standing;
   }
 
-  async setCommunityModerationConsent(
-    consented: boolean,
-  ): Promise<{ aiModerationConsentedAtIso: string | null }> {
-    return this.requestJson<{ aiModerationConsentedAtIso: string | null }>(
-      '/api/community/moderation-consent',
+  async acknowledgeCommunityScreeningNotice(): Promise<{ screeningNoticeShownAtIso: string }> {
+    return this.requestJson<{ screeningNoticeShownAtIso: string }>(
+      '/api/community/screening-notice/ack',
       {
         method: 'POST',
-        body: JSON.stringify({ consented }),
+        body: JSON.stringify({}),
       },
     );
   }
@@ -717,12 +723,25 @@ export class HttpPremiumBackendAdapter implements PremiumBackendPort {
   }
 
   async submitCommunityAppeal(
-    strikeId: string,
+    strikeIdOrParams:
+      | string
+      | {
+          strikeId?: string;
+          targetType?: 'post' | 'comment';
+          mappedCategory?: string;
+          reason?: string;
+        },
     reason?: string,
-  ): Promise<{ appealId: string; strikeId: string }> {
-    return this.requestJson<{ appealId: string; strikeId: string }>('/api/community/appeals', {
+  ): Promise<{ appealId: string; strikeId: string | null }> {
+    const payload =
+      typeof strikeIdOrParams === 'string'
+        ? reason === undefined
+          ? { strikeId: strikeIdOrParams }
+          : { strikeId: strikeIdOrParams, reason }
+        : strikeIdOrParams;
+    return this.requestJson<{ appealId: string; strikeId: string | null }>('/api/community/appeals', {
       method: 'POST',
-      body: JSON.stringify(reason === undefined ? { strikeId } : { strikeId, reason }),
+      body: JSON.stringify(payload),
     });
   }
 
