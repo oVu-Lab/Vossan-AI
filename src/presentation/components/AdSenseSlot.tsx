@@ -1,6 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, RefreshCw, ShieldAlert, Sparkles } from 'lucide-react';
-import type { AdPlacementId, AdSlotState } from '../../domain/adContracts';
+import {
+  isAdSuppressedForAgeBandAndRoute,
+  type AdPlacementId,
+  type AdSlotState,
+} from '../../domain/adContracts';
 import { useApp } from '../context/AppContext';
 import { usePremium } from '../context/PremiumContext';
 import { ChamferPanel } from '../design-system/hud';
@@ -22,9 +26,17 @@ import { Button } from '../design-system/primitives';
 export const AdSenseSlot: React.FC<{
   placementId: AdPlacementId;
   className?: string;
-}> = ({ placementId, className = '' }) => {
+  pathname?: string;
+}> = ({ placementId, className = '', pathname }) => {
   const { services } = useApp();
-  const { experience, localState, adClassification } = usePremium();
+  const { experience, localState, adClassification, account } = usePremium();
+  const resolvedPathname =
+    pathname ?? (typeof window !== 'undefined' ? window.location.pathname : '');
+  const suppressedForTeenContext = isAdSuppressedForAgeBandAndRoute({
+    ageBand: account?.ageBand,
+    placementId,
+    pathname: resolvedPathname,
+  });
   const insRef = useRef<HTMLModElement | null>(null);
   const pushedSlotRef = useRef<string | null>(null);
   const [slotState, setSlotState] = useState<AdSlotState>('disabled');
@@ -32,7 +44,7 @@ export const AdSenseSlot: React.FC<{
 
   useEffect(() => {
     let active = true;
-    if (!services.ads.enabled || !experience.shouldShowAds) {
+    if (!services.ads.enabled || !experience.shouldShowAds || suppressedForTeenContext) {
       setRegionAdsAllowed(false);
       return;
     }
@@ -47,7 +59,7 @@ export const AdSenseSlot: React.FC<{
     return () => {
       active = false;
     };
-  }, [services.ads.enabled, experience.shouldShowAds]);
+  }, [services.ads.enabled, experience.shouldShowAds, suppressedForTeenContext]);
 
   const meta = services.ads.getPlacement(placementId);
   const config = services.adAvailability.getConfig(localState.adConsentGranted);
@@ -56,6 +68,7 @@ export const AdSenseSlot: React.FC<{
   const canRenderAd =
     services.ads.enabled === true &&
     experience.shouldShowAds &&
+    !suppressedForTeenContext &&
     regionAdsAllowed &&
     localState.adConsentGranted &&
     Boolean(config.publisherId && slotId) &&
@@ -69,7 +82,7 @@ export const AdSenseSlot: React.FC<{
       setSlotState('disabled');
       return;
     }
-    if (!experience.shouldShowAds) {
+    if (!experience.shouldShowAds || suppressedForTeenContext) {
       pushedSlotRef.current = null;
       setSlotState('disabled');
       return;
@@ -145,8 +158,8 @@ export const AdSenseSlot: React.FC<{
     return () => observer.disconnect();
   }, [canRenderAd, slotState, config.publisherId, slotId, placementId]);
 
-  // Strictly render nothing in Free Mode or paid entitlement mode
-  if (!services.ads.enabled || !experience.shouldShowAds) {
+  // Strictly render nothing in Free Mode, paid entitlement mode, or teen-suppressed contexts
+  if (!services.ads.enabled || !experience.shouldShowAds || suppressedForTeenContext) {
     return null;
   }
 

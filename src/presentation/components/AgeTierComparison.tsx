@@ -36,12 +36,12 @@ const TIER_ROWS: TierRow[] = [
   },
   {
     label: 'BYOK AI',
-    teen: 'Works 100% without AI or with an eligible Custom OpenAI-Compatible provider; Google Gemini (Advanced 18+) is hidden and unavailable.',
+    teen: 'Works 100% without AI or with any custom OpenAI-compatible HTTPS provider once you confirm you meet your chosen provider’s terms; Google Gemini (Advanced 18+) is hidden and unavailable.',
     adult: 'Custom OpenAI-Compatible provider or opt-in Google Gemini (Advanced 18+, client-direct BYOK in eligible regions).',
   },
   {
     label: 'Safety Defaults & Terms',
-    teen: 'Built-in quiet hours (22:00–07:00 local time), non-personalized ads only, parent/guardian Terms consent required, and automatic graduation to 18+ in the month you turn 18.',
+    teen: 'Built-in quiet hours (22:00–07:00 local time), non-personalized ads only after explicit consent (zero ads on Teen Community, Workouts, Nutrition, and Breathing/Wellbeing screens), parent/guardian Terms consent required, and automatic graduation to 18+ in the month you turn 18.',
     adult: 'Standard notification schedule, non-personalized ads only, and direct Terms acceptance.',
   },
 ];

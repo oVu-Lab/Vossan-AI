@@ -1,5 +1,7 @@
-import React from 'react';
-import { Link, useParams } from 'react-router-dom';
+import React, { lazy, Suspense, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+
+const CustomProviderGuideModal = lazy(() => import('../components/CustomProviderGuideModal'));
 import { ArrowLeft, ArrowRight, Check, Lock, Radar } from 'lucide-react';
 import { GlassPanel, HudChip } from '../design-system/hud';
 import { FEATURE_MODULES, getFeatureBySlug } from '../marketing/featuresData';
@@ -13,6 +15,8 @@ import { buildBreadcrumbJsonLd } from '../seo/structuredData';
 /* -------------------------------------------------------------------------- */
 export const FeaturePage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
+  const navigate = useNavigate();
+  const [guideOpen, setGuideOpen] = useState(false);
   const feature = getFeatureBySlug(slug);
   if (!feature) return <NotFoundPage />;
   const Icon = FEATURE_ICONS[feature.icon];
@@ -64,8 +68,19 @@ export const FeaturePage: React.FC = () => {
             </h1>
             <p className="text-lg text-[var(--ink-primary)] font-medium">{feature.tagline}</p>
             <p className="text-base leading-relaxed text-[var(--ink-secondary)] max-w-xl">{feature.summary}</p>
-            <div className="flex flex-wrap gap-3">
-              <LaunchCta label="Launch Vossan — free" size="lg" />
+            <div className="flex flex-wrap items-center gap-3">
+              <LaunchCta label="Launch Vossan AI — free" size="lg" />
+              {feature.slug === 'ai-coach' && (
+                <button
+                  type="button"
+                  data-testid="ai-coach-provider-guide-link"
+                  onClick={() => setGuideOpen(true)}
+                  className="inline-flex items-center gap-1.5 min-h-[48px] px-4 chamfer-sm border border-[var(--border-strong)] bg-[var(--surface-elevated)] text-sm font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:border-[var(--accent-primary)] cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] focus-visible:outline-none"
+                >
+                  Learn how to connect a custom AI provider
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </button>
+              )}
             </div>
           </div>
           <GlassPanel chamfer="lg" className="p-8 flex flex-col items-center justify-center gap-4 min-h-[260px]">
@@ -115,6 +130,18 @@ export const FeaturePage: React.FC = () => {
           </ul>
         </section>
       </div>
+      {guideOpen && (
+        <Suspense fallback={null}>
+          <CustomProviderGuideModal
+            open={guideOpen}
+            onClose={() => setGuideOpen(false)}
+            onReadyToConnect={() => {
+              setGuideOpen(false);
+              navigate('/ai-setup');
+            }}
+          />
+        </Suspense>
+      )}
     </MarketingLayout>
   );
 };

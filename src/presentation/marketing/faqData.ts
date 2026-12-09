@@ -24,7 +24,7 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     id: 'ai-key',
     question: 'Do I need an AI key?',
     answer:
-      'No. Habits, goals, planner, focus, workouts, and analytics work without AI, and no AI provider is pre-selected by default. To use AI features, bring your own key in browser-direct mode (your API key stays in your browser in default mode). Google Gemini is labeled Advanced (18+), hidden for 13–17 cloud accounts, and disabled in restricted regions; on Google’s unpaid/free tier outside EEA/UK/CH, Google may use prompts to improve products and human reviewers may read them, so do not submit sensitive personal data. Custom OpenAI-compatible endpoints remain fail-closed until Vossan AI reviews their terms.',
+      'No. Habits, goals, planner, focus, workouts, and analytics work without AI, and no AI provider is pre-selected by default. To use AI features, bring your own key in browser-direct mode (your API key stays in your browser in default mode). Google Gemini is labeled Advanced (18+), hidden for 13–17 cloud accounts, and disabled in restricted regions; on Google’s unpaid/free tier outside EEA/UK/CH, Google may use prompts to improve products and human reviewers may read them, so do not submit sensitive personal data. You can connect any custom OpenAI-compatible HTTPS provider once you confirm you meet your chosen provider’s terms.',
   },
   {
     id: 'affiliation',
@@ -41,6 +41,6 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     id: 'offline',
     question: 'Does it work offline, and can I install it as an app?',
     answer:
-      'Yes. Vossan is a Progressive Web App: core workflows run offline once loaded, and you can install it to your home screen or desktop on Android, iOS and desktop browsers.',
+      'Yes. Vossan AI is a Progressive Web App: core workflows run offline once loaded, and you can install it to your home screen or desktop on Android, iOS and desktop browsers.',
   },
 ] as const;

@@ -55,19 +55,19 @@ export const PUBLIC_ROUTE_META = {
   '/about': {
     title: 'About Vossan AI — the private AI Personal OS',
     description:
-      'Vossan is an independent, local-first AI Personal OS. Learn what it is, what it is not, and how your data and AI keys stay under your control.',
+      'Vossan AI is an independent, local-first AI Personal OS. Learn what it is, what it is not, and how your data and AI keys stay under your control.',
   },
   '/pricing': {
-    title: 'Vossan AI Pricing — free local, $0.99/mo Coming Soon',
+    title: 'Vossan AI Pricing — free local workspace, Paid Premium coming soon',
     description:
-      'Free forever on your device. Optional hosted sync free with non-personalized ads; ad-free Paid Premium ($0.99/month) Coming Soon. AI usage billed by your provider.',
+      'Free local workspace on your device. Optional hosted sync free with non-personalized ads after consent; ad-free Paid Premium ($0.99/month) coming soon.',
   },
   '/contact': {
     title: 'Contact Vossan AI — support, feedback & privacy',
-    description: 'Email Vossan for general inquiries, technical support, product feedback, or privacy and data requests.',
+    description: 'Email Vossan AI for general inquiries, technical support, product feedback, or privacy and data requests.',
   },
   '/legal': {
     title: 'Vossan AI Policy Center — terms, privacy & more',
-    description: 'Read the Vossan Terms of Service, Privacy Policy and related policies in one public policy center.',
+    description: 'Read the Vossan AI Terms of Service, Privacy Policy and related policies in one public policy center.',
   },
 } as const;

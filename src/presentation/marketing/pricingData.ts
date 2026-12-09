@@ -2,7 +2,7 @@
  * semantics are unchanged from the original PricingPage. */
 export const FREE_PLAN_FEATURES = [
   'Core productivity workflows run locally on your device (habits, goals, planner, calendar, focus, reflections, analytics)',
-  'IndexedDB (MeridianLocalDB) is your primary local database — works offline for core workflows under Apache License 2.0',
+  'Your browser’s local database is your primary local store — works offline for core workflows under Apache License 2.0',
   'No account required, zero background cloud synchronization, and zero advertising',
   'Bring your own API key (BYOK) for supported AI providers; provider charges are billed separately by your provider',
   'Built-in local JSON export and local storage reset controls in Data Management',
@@ -12,7 +12,7 @@ export const FREE_PREMIUM_FEATURES = [
   'Optional multi-device cloud sync while IndexedDB remains your primary local store',
   'Client-side AES-256-GCM end-to-end encryption for opted-in reflections and AI Coach history',
   'Access to hosted Leaderboard and Community features (ages 13+)',
-  'Supported by non-personalized ads by default (no cross-site behavioral profiling)',
+  'Ads appear only after you give advertising consent (non-personalized ads only; zero ads for ages 13–17 on Teen Community, Workouts, Nutrition, and Breathing/Wellbeing screens)',
   'Free with zero ads during AdSense review preview; switch back to Local-First mode anytime',
 ] as const;
 
