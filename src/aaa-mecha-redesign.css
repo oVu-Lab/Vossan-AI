@@ -1,0 +1,471 @@
+/* ==========================================================================
+   AAA ANIME-MECHA UI & LIVE VFX OVERHAUL
+   Zenless Zone Zero x Arknights: Endfield x Wuthering Waves
+   High-Contrast Graphic Plates · Volumetric Glass & Bloom · Heavy Weapon Triggers
+   Living GPU-Composited Ambient Conduits & Impact Slash VFX
+   Zero New Dependencies · Strict Reduced-Motion & Minimal-HUD Off-Switches
+   ========================================================================== */
+
+:root {
+  --mecha-acid-lime: #5B8C00;
+  --mecha-plate-invert-bg: #0A101D;
+  --mecha-plate-invert-ink: #F4FAFF;
+}
+
+.dark {
+  --mecha-acid-lime: #A3FF12;
+  --mecha-plate-invert-bg: #F4FAFF;
+  --mecha-plate-invert-ink: #04070E;
+
+  --mecha-border-grad: linear-gradient(
+    138deg,
+    rgba(244, 250, 255, 0.36) 0%,
+    rgba(44, 246, 255, 0.28) 28%,
+    rgba(92, 118, 152, 0.16) 66%,
+    rgba(255, 107, 26, 0.28) 100%
+  );
+  --mecha-border-hero: linear-gradient(
+    132deg,
+    #F4FAFF 0%,
+    #2CF6FF 20%,
+    rgba(44, 246, 255, 0.28) 56%,
+    #FF6B1A 88%,
+    #FFB020 100%
+  );
+  --mecha-plate-bg: linear-gradient(
+    158deg,
+    rgba(19, 25, 38, 0.94) 0%,
+    rgba(11, 15, 24, 0.96) 52%,
+    rgba(6, 9, 16, 0.98) 100%
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* 1. Sculpted Octagonal Cockpit Deck & Volumetric Lighting (Dark + Light)    */
+/* -------------------------------------------------------------------------- */
+.dark .hud-plate-fill {
+  background-color: #05070C;
+  background-image:
+    radial-gradient(720px circle at 84% 18%, rgba(44, 246, 255, 0.16) 0%, rgba(0, 212, 255, 0.05) 40%, transparent 70%),
+    radial-gradient(560px circle at 14% 14%, rgba(255, 107, 26, 0.11) 0%, transparent 62%),
+    radial-gradient(480px circle at 50% 96%, rgba(163, 255, 18, 0.055) 0%, transparent 60%),
+    linear-gradient(rgba(186, 222, 255, 0.028) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(186, 222, 255, 0.028) 1px, transparent 1px);
+  background-size: auto, auto, auto, 44px 44px, 44px 44px;
+}
+
+.dark .hud-plate-frame {
+  background-image: linear-gradient(
+    142deg,
+    rgba(244, 250, 255, 0.88) 0%,
+    rgba(44, 246, 255, 0.58) 24%,
+    rgba(120, 156, 198, 0.18) 56%,
+    rgba(255, 107, 26, 0.55) 86%,
+    rgba(44, 246, 255, 0.68) 100%
+  );
+}
+
+/* Aerospace Ceramic / Endfield Lab White Light Mode */
+:root:not(.dark) .hud-plate-fill {
+  background-color: #F4F7FC;
+  background-image:
+    radial-gradient(640px circle at 84% 16%, rgba(20, 86, 198, 0.10) 0%, transparent 66%),
+    radial-gradient(480px circle at 14% 14%, rgba(234, 88, 12, 0.07) 0%, transparent 62%),
+    linear-gradient(rgba(10, 16, 29, 0.036) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(10, 16, 29, 0.036) 1px, transparent 1px);
+  background-size: auto, auto, 40px 40px, 40px 40px;
+}
+
+:root:not(.dark) .hud-plate-frame {
+  background-image: linear-gradient(
+    142deg,
+    #0A101D 0%,
+    rgba(20, 86, 198, 0.68) 32%,
+    rgba(10, 16, 29, 0.28) 68%,
+    #EA580C 100%
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* 2. Dimensional Glass, Volumetric Hero Depth & Schematic Drafting Grids     */
+/* -------------------------------------------------------------------------- */
+.dark .mecha-frame-hero {
+  box-shadow:
+    0 18px 42px -18px rgba(0, 0, 0, 0.88),
+    0 0 34px -12px rgba(44, 246, 255, 0.36);
+}
+.dark .mecha-frame-hero::after {
+  background:
+    radial-gradient(440px circle at 88% 12%, rgba(44, 246, 255, 0.14) 0%, transparent 64%),
+    radial-gradient(320px circle at 8% 92%, rgba(255, 107, 26, 0.10) 0%, transparent 60%),
+    linear-gradient(156deg, rgba(22, 30, 46, 0.94) 0%, rgba(11, 15, 24, 0.97) 55%, rgba(6, 9, 16, 0.99) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(244, 250, 255, 0.26),
+    inset 0 0 28px rgba(44, 246, 255, 0.07);
+}
+:root:not(.dark) .mecha-frame-hero {
+  box-shadow:
+    0 16px 34px -16px rgba(10, 16, 29, 0.22),
+    0 0 0 1px rgba(10, 16, 29, 0.10);
+}
+:root:not(.dark) .mecha-frame-hero::after {
+  background:
+    radial-gradient(380px circle at 88% 10%, rgba(20, 86, 198, 0.08) 0%, transparent 65%),
+    linear-gradient(160deg, #FFFFFF 0%, #F7FAFF 58%, #EDF3FC 100%);
+  box-shadow: inset 0 1px 0 #FFFFFF;
+}
+
+.mecha-schematic-grid {
+  background-image:
+    linear-gradient(rgba(44, 246, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(44, 246, 255, 0.05) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+:root:not(.dark) .mecha-schematic-grid {
+  background-image:
+    linear-gradient(rgba(10, 16, 29, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(10, 16, 29, 0.045) 1px, transparent 1px);
+}
+
+/* -------------------------------------------------------------------------- */
+/* 3. Heavy Sci-Fi Weapon / System Execution Triggers & Sculpted Inputs       */
+/* -------------------------------------------------------------------------- */
+.dark .mecha-btn-primary {
+  background-image: linear-gradient(128deg, #F4FAFF 0%, #7CF8FF 24%, #2CF6FF 68%, #00C8FF 100%);
+  color: #04070E;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border: 1px solid #F4FAFF;
+  box-shadow:
+    inset 0 1px 0 #FFFFFF,
+    0 0 24px -2px rgba(44, 246, 255, 0.62),
+    0 8px 20px -8px rgba(0, 0, 0, 0.85);
+}
+.dark .mecha-btn-primary > span[aria-hidden='true']:first-child {
+  background-color: #FF6B1A !important;
+  box-shadow: 0 0 10px rgba(255, 107, 26, 0.9) !important;
+}
+@media (hover: hover) {
+  .dark .mecha-btn-primary:hover:not(:disabled) {
+    background-image: linear-gradient(128deg, #FFFFFF 0%, #A9FCFF 30%, #2CF6FF 75%, #22FF9B 100%);
+    border-color: #FFFFFF;
+    box-shadow:
+      inset 0 1px 0 #FFFFFF,
+      0 0 32px rgba(44, 246, 255, 0.80),
+      0 0 12px rgba(255, 107, 26, 0.45);
+    transform: translateY(-1px);
+  }
+}
+.dark .mecha-btn-primary:disabled {
+  opacity: 0.72;
+  background-image: linear-gradient(135deg, #162338 0%, #101A2C 100%);
+  color: #B4C8E0;
+  border-color: rgba(44, 246, 255, 0.45);
+  box-shadow: inset 0 1px 0 rgba(244, 250, 255, 0.16);
+}
+
+:root:not(.dark) .mecha-btn-primary {
+  background-image: linear-gradient(132deg, #0A101D 0%, #14223B 52%, #1456C6 100%);
+  color: #F4FAFF;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border: 1px solid #0A101D;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 6px 16px -6px rgba(10, 16, 29, 0.42);
+}
+:root:not(.dark) .mecha-btn-primary > span[aria-hidden='true']:first-child {
+  background-color: #FF6B1A !important;
+}
+@media (hover: hover) {
+  :root:not(.dark) .mecha-btn-primary:hover:not(:disabled) {
+    background-image: linear-gradient(132deg, #1456C6 0%, #0B74C4 64%, #0891B2 100%);
+    border-color: #1456C6;
+    box-shadow: 0 8px 22px -6px rgba(20, 86, 198, 0.55);
+    transform: translateY(-1px);
+  }
+}
+:root:not(.dark) .mecha-btn-primary:disabled {
+  opacity: 0.65;
+  background-image: linear-gradient(135deg, #334157 0%, #1E293B 100%);
+  color: #F4FAFF;
+  border-color: rgba(10, 16, 29, 0.35);
+}
+
+/* Sculpted Recessed Tactical Inputs */
+.dark .mecha-input {
+  background: linear-gradient(180deg, rgba(6, 10, 18, 0.94) 0%, rgba(12, 18, 30, 0.92) 100%);
+  border: 1px solid rgba(186, 222, 255, 0.24);
+  border-left: 3px solid rgba(44, 246, 255, 0.62);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.65);
+  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+.dark .mecha-input:focus {
+  border-color: #2CF6FF;
+  border-left-color: #FF6B1A;
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(44, 246, 255, 0.45),
+    0 0 16px -4px rgba(44, 246, 255, 0.45);
+}
+:root:not(.dark) .mecha-input {
+  background: #FFFFFF;
+  border: 1px solid rgba(10, 16, 29, 0.24);
+  border-left: 3px solid #1456C6;
+  box-shadow: inset 0 1px 3px rgba(10, 16, 29, 0.08);
+}
+:root:not(.dark) .mecha-input:focus {
+  border-color: #1456C6;
+  border-left-color: #EA580C;
+  box-shadow: 0 0 0 2px rgba(20, 86, 198, 0.22);
+}
+
+/* Tactile Mechanical Rating Nodes (ZZZ Switch Array) */
+.dark .mecha-rating-node[aria-checked='true'] {
+  border-color: #F4FAFF;
+  background: linear-gradient(135deg, #2CF6FF 0%, #00C8FF 100%);
+  color: #04070E;
+  box-shadow: 0 0 18px -2px rgba(44, 246, 255, 0.62);
+}
+.dark .mecha-rating-node[aria-checked='true'] span {
+  color: #04070E !important;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 4. Route-Specific AAA Game-Screen Identities (All 8 Workspace Routes)      */
+/* -------------------------------------------------------------------------- */
+
+/* Dashboard (/): PRI-01 High-Contrast Graphic Plates, Orbitron Telemetry & Single-Row CTA */
+[data-testid='dashboard-next-action'] aside p {
+  font-family: var(--font-hud);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+.dark [data-testid='dashboard-next-action'] aside p {
+  text-shadow: 0 0 18px rgba(44, 246, 255, 0.42);
+}
+[data-testid='dashboard-next-action'] aside > span:first-child {
+  height: 5px !important;
+  background: repeating-linear-gradient(-52deg, #FF6B1A 0 6px, #04070E 6px 12px) !important;
+}
+.dark [data-testid='dashboard-next-action'] span[style*='clip-path'] {
+  background: #F4FAFF !important;
+  color: #04070E !important;
+  border-left: 3.5px solid #FF6B1A !important;
+  font-weight: 800 !important;
+}
+:root:not(.dark) [data-testid='dashboard-next-action'] span[style*='clip-path'] {
+  background: #0A101D !important;
+  color: #F4FAFF !important;
+  border-left: 3.5px solid #FF6B1A !important;
+  font-weight: 800 !important;
+}
+[data-testid='dashboard-next-action'] .border-t > div {
+  flex-wrap: nowrap;
+}
+@media (max-width: 639px) {
+  [data-testid='dashboard-next-action'] .border-t > div {
+    flex-wrap: wrap;
+  }
+}
+[data-testid='dashboard-next-action'] .mecha-btn {
+  padding-left: 0.9rem;
+  padding-right: 0.8rem;
+  font-size: 12px;
+}
+
+/* Daily Planner (/planner): Luminous Active Window, Hazard Stripe, Tactile Debrief */
+.dark .mecha-active-window::before {
+  background: linear-gradient(132deg, #2CF6FF 0%, #00D4FF 34%, rgba(255, 107, 26, 0.78) 76%, #2CF6FF 100%);
+}
+.dark .mecha-active-window::after {
+  background:
+    radial-gradient(380px circle at 12% 18%, rgba(44, 246, 255, 0.18) 0%, transparent 65%),
+    linear-gradient(156deg, rgba(16, 30, 48, 0.96) 0%, rgba(9, 16, 28, 0.98) 100%);
+  box-shadow: inset 0 1px 0 rgba(244, 250, 255, 0.28), inset 3px 0 0 #2CF6FF;
+}
+[data-active-window='true'] {
+  background-image: linear-gradient(rgba(44, 246, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(44, 246, 255, 0.04) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+[data-testid='planner-save-debrief-btn'] {
+  min-height: 36px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.dark [data-testid='planner-save-debrief-btn']:not(:disabled) {
+  background-image: linear-gradient(128deg, #F4FAFF 0%, #7CF8FF 24%, #2CF6FF 68%, #00C8FF 100%);
+  color: #04070E;
+  border-color: #F4FAFF;
+}
+
+/* Habits (/habits): Luminous Readable 91-Day Signal Grid */
+[role='img'][aria-label*='91-day habit completion heatmap'] > span {
+  border: 1px solid rgba(186, 222, 255, 0.22);
+}
+:root:not(.dark) [role='img'][aria-label*='91-day habit completion heatmap'] > span {
+  border: 1px solid rgba(10, 16, 29, 0.16);
+}
+
+/* Focus (/focus): Dimensional Chrono-Reactor Volumetric Glow & Orbitron Numerals */
+[data-testid='focus-timer-dial'] [role='timer'] {
+  font-family: var(--font-hud);
+  font-weight: 900;
+}
+.dark [data-testid='focus-timer-dial'] {
+  background: radial-gradient(circle at 50% 50%, rgba(44, 246, 255, 0.20) 0%, rgba(0, 180, 255, 0.08) 42%, transparent 70%);
+  border-radius: 9999px;
+}
+.dark [data-testid='focus-timer-dial'] [role='timer'] {
+  text-shadow: 0 0 22px rgba(44, 246, 255, 0.50);
+}
+[data-testid='focus-timer-dial'] svg circle:nth-of-type(1) {
+  stroke: #2CF6FF;
+  stroke-opacity: 0.65;
+  transform-origin: 140px 140px;
+  animation: mecha-reactor-rotate-cw 34s linear infinite;
+}
+[data-testid='focus-timer-dial'] svg polygon {
+  stroke: #FF6B1A;
+  stroke-opacity: 0.52;
+  transform-origin: 140px 140px;
+  animation: mecha-reactor-rotate-ccw 26s linear infinite;
+}
+
+/* AI Coach (/coach): Holographic Neural Link Terminal Status Plate */
+.dark [data-testid='coach-routing-status'] {
+  background: #2CF6FF !important;
+  color: #04070E !important;
+  font-weight: 800 !important;
+  border-left: 3.5px solid #FF6B1A !important;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+:root:not(.dark) [data-testid='coach-routing-status'] {
+  background: #0A101D !important;
+  color: #F4FAFF !important;
+  font-weight: 800 !important;
+  border-left: 3.5px solid #FF6B1A !important;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+
+/* -------------------------------------------------------------------------- */
+/* 5. Living Ambient Perimeter Conduits, Holo Motes & Impact Slash VFX        */
+/* -------------------------------------------------------------------------- */
+@keyframes mecha-ambient-conduit-x {
+  0% { transform: translate3d(-20%, 0, 0); opacity: 0; }
+  12% { opacity: 0.95; }
+  88% { opacity: 0.95; }
+  100% { transform: translate3d(120vw, 0, 0); opacity: 0; }
+}
+@keyframes mecha-holo-mote-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(0.9); opacity: 0.28; }
+  50% { transform: translate3d(14px, -24px, 0) scale(1.25); opacity: 0.85; }
+}
+.mecha-ambient-conduit {
+  position: fixed;
+  height: 2px;
+  width: 144px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, #2CF6FF 55%, #F4FAFF 100%);
+  box-shadow: 0 0 12px rgba(44, 246, 255, 0.78);
+  animation: mecha-ambient-conduit-x 7.2s linear infinite;
+  will-change: transform, opacity;
+}
+.mecha-ambient-conduit-top {
+  top: 46px;
+  left: 0;
+}
+.mecha-ambient-conduit-bottom {
+  bottom: 58px;
+  left: 0;
+  animation-duration: 9.4s;
+  animation-delay: -4.2s;
+  background: linear-gradient(90deg, transparent 0%, #FF6B1A 55%, #FFB020 100%);
+  box-shadow: 0 0 12px rgba(255, 107, 26, 0.68);
+}
+:root:not(.dark) .mecha-ambient-conduit {
+  opacity: 0.45;
+  background: linear-gradient(90deg, transparent 0%, #1456C6 65%, #EA580C 100%);
+  box-shadow: none;
+}
+
+.mecha-holo-mote {
+  position: fixed;
+  width: 4px;
+  height: 4px;
+  pointer-events: none;
+  background: #2CF6FF;
+  box-shadow: 0 0 10px rgba(44, 246, 255, 0.85);
+  transform: rotate(45deg);
+  animation: mecha-holo-mote-drift 8.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+:root:not(.dark) .mecha-holo-mote {
+  background: #1456C6;
+  box-shadow: none;
+  opacity: 0.24;
+}
+
+@keyframes mecha-vfx-slash-cut {
+  0% { transform: translate(-50%, -50%) rotate(-32deg) scaleX(0.15) scaleY(1.8); opacity: 1; }
+  45% { transform: translate(-50%, -50%) rotate(-32deg) scaleX(1.35) scaleY(0.9); opacity: 0.95; }
+  100% { transform: translate(-50%, -50%) rotate(-32deg) scaleX(1.9) scaleY(0.1); opacity: 0; }
+}
+.mecha-vfx-slash {
+  position: fixed;
+  width: 96px;
+  height: 4px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, #F4FAFF 30%, var(--vfx-color, #2CF6FF) 65%, transparent 100%);
+  box-shadow: 0 0 16px var(--vfx-color, #2CF6FF), 0 0 8px #F4FAFF;
+  animation: mecha-vfx-slash-cut 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.mecha-vfx-xp-pop {
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 900;
+  color: #04070E;
+  background: linear-gradient(135deg, #F4FAFF 0%, #A3FF12 100%);
+  border: 1px solid #F4FAFF;
+  border-left: 4px solid #FF6B1A;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+  box-shadow: 0 0 18px rgba(163, 255, 18, 0.72), 0 0 8px rgba(44, 246, 255, 0.55);
+}
+
+/* -------------------------------------------------------------------------- */
+/* 6. Strict Accessibility Off-Switches (Reduced Motion & Minimal HUD)        */
+/* -------------------------------------------------------------------------- */
+[data-hud-intensity='minimal'] .mecha-ambient-conduit,
+[data-hud-intensity='minimal'] .mecha-holo-mote,
+[data-hud-intensity='minimal'] .mecha-vfx-slash {
+  display: none !important;
+  animation: none !important;
+}
+[data-hud-intensity='minimal'] [data-testid='focus-timer-dial'] svg circle,
+[data-hud-intensity='minimal'] [data-testid='focus-timer-dial'] svg polygon {
+  animation: none !important;
+}
+[data-page-hidden='true'] .mecha-ambient-conduit,
+[data-page-hidden='true'] .mecha-holo-mote {
+  animation-play-state: paused !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mecha-ambient-conduit,
+  .mecha-holo-mote,
+  .mecha-vfx-slash {
+    animation: none !important;
+    transition: none !important;
+    display: none !important;
+  }
+  [data-testid='focus-timer-dial'] svg circle,
+  [data-testid='focus-timer-dial'] svg polygon {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -582,7 +582,7 @@ export const AppShell: React.FC = () => {
         style={{ '--hud-dock-h': `${dockHeight}px` } as React.CSSProperties}
       >
       {/* Atmospheric Technical Environment (suppressed on serene Breathing module) */}
-      <MechaVfxLayer />
+      <MechaVfxLayer suppressAmbient={isBreathingRoute} />
       {!isBreathingRoute && (
         <AmbientCommandBackdrop pathname={location.pathname} reducedMotion={reducedMotion} />
       )}
