@@ -46,6 +46,7 @@ import {
 } from '../../domain/geminiAvailability';
 import type { RegionStatus } from '../../domain/regionPolicy';
 import { PROVIDER_GUIDE_SEEN_STORAGE_KEY } from '../../domain/providerGuideData';
+import { resolveRestoredAIProvider } from '../content/aiSetupSidebarContent';
 
 const CustomProviderGuideModal = lazy(() => import('./CustomProviderGuideModal'));
 import {
@@ -64,6 +65,8 @@ import { ThirdPartyAIDisclosureDialog } from './JustInTimeConsent';
 export interface AIProviderConnectPanelProps {
   mode: 'onboarding' | 'settings';
   onConnectionStatusChange?: (status: AIHealthStatus | null) => void;
+  onSelectedProviderChange?: (provider: AIProviderType | null) => void;
+  openGuideSignal?: number;
   onContinue?: () => void;
 }
 
@@ -222,6 +225,8 @@ function getActionableConnectionHint(message: string, selectedProvider: AIProvid
 export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
   mode,
   onConnectionStatusChange,
+  onSelectedProviderChange,
+  openGuideSignal = 0,
   onContinue,
 }) => {
   const { services, data, updatePreferences, pushToast } = useApp();
@@ -427,14 +432,10 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
         if (!active) return;
         setConfig(snap);
         // Restore the saved provider ONLY when that provider actually has a
-        // key configured; otherwise start with no provider selected.
-        setSelectedProvider(
-          snap.provider === 'gemini' && snap.gemini.configured
-            ? 'gemini'
-            : snap.provider === 'custom' && snap.custom.configured
-              ? 'custom'
-              : null,
-        );
+        // key configured; for 13-17 accounts, never restore a stale 'gemini'
+        // selection (fall back to null without deleting or renaming the key).
+        const restored = resolveRestoredAIProvider(snap, account?.ageBand);
+        setSelectedProvider(restored);
         setShowCustomPath(snap.provider === 'custom');
         setCustomBaseUrl(snap.custom.baseUrl);
         setCustomModels(snap.custom.discoveredModels);
@@ -450,7 +451,28 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
     return () => {
       active = false;
     };
-  }, [services]);
+  }, [services, account?.ageBand]);
+
+  // If account metadata resolves asynchronously as 13-17, clear any stale
+  // in-memory 'gemini' selection without touching stored keys.
+  useEffect(() => {
+    if (isMinorCloudAccount && selectedProvider === 'gemini') {
+      setSelectedProvider(null);
+    }
+  }, [isMinorCloudAccount, selectedProvider]);
+
+  useEffect(() => {
+    onSelectedProviderChange?.(
+      isMinorCloudAccount && selectedProvider === 'gemini' ? null : selectedProvider,
+    );
+  }, [isMinorCloudAccount, selectedProvider, onSelectedProviderChange]);
+
+  useEffect(() => {
+    if (openGuideSignal > 0) {
+      setGuideOpen(true);
+      setGuideSeen(true);
+    }
+  }, [openGuideSignal]);
 
   const focusGeminiEligibilitySection = () => {
     geminiEligibilitySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });

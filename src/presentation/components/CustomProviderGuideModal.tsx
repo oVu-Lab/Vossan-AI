@@ -205,7 +205,8 @@ export const CustomProviderGuideModal: React.FC<CustomProviderGuideModalProps> =
       open={open}
       onClose={onClose}
       title="Vossan Guide · Custom Provider Setup"
-      maxWidthClass="max-w-xl"
+      maxWidthClass="max-w-[720px]"
+      fullScreenMobile
     >
       <div className="space-y-3" data-testid="custom-provider-guide-modal">
         {/* Permanent scripted-guide label */}
@@ -361,7 +362,7 @@ export const CustomProviderGuideModal: React.FC<CustomProviderGuideModalProps> =
               size="sm"
               variant={choice.action === 'ready_to_connect' ? 'primary' : 'secondary'}
               onClick={() => handleChoice(choice)}
-              className="focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] focus-visible:outline-none"
+              className="!whitespace-normal !shrink text-left h-auto py-1.5 leading-snug max-w-full focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] focus-visible:outline-none"
             >
               {choice.label}
             </Button>

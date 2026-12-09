@@ -10,7 +10,8 @@ import {
 } from 'lucide-react';
 import { createInitialCalibrationSession } from '../../application/calibrationService';
 import { APP_CONFIG } from '../../config/appConfig';
-import { AIError, type AIHealthStatus } from '../../domain/aiContracts';
+import { AIError, type AIHealthStatus, type AIProviderType } from '../../domain/aiContracts';
+import type { AgeBand } from '../../domain/ageBand';
 import { formatUserFacingAIError } from '../../domain/aiErrorPresentation';
 import {
   CALIBRATION_TOPICS,
@@ -40,6 +41,11 @@ import { LegalFooter } from '../components/LegalFooter';
 import { useApp } from '../context/AppContext';
 import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
 import { useLegalConsent } from '../context/LegalConsentContext';
+import { usePremium } from '../context/PremiumContext';
+import {
+  AI_SETUP_SIDEBAR_CONTENT,
+  resolveAISetupSidebarVariant,
+} from '../content/aiSetupSidebarContent';
 import { AmbientCommandBackdrop, ChamferPanel, SegmentedGauge } from '../design-system/hud';
 import { Button, Input, PageHeader, SectionHeader } from '../design-system/primitives';
 import { playInterfaceSound } from '../design-system/sound';
@@ -764,7 +770,7 @@ export const OnboardingPage: React.FC = () => {
       const formatted = formatUserFacingAIError(err, { context: 'calibration' });
       setConversationError(
         cancelled
-          ? 'Request cancelled. Your progress is preserved—click Retry to continue.'
+          ? 'Request cancelled. Your progress is saved—click Retry to continue.'
           : formatted.message,
       );
     } finally {
@@ -1066,7 +1072,99 @@ export const OnboardingPage: React.FC = () => {
 /* -------------------------------------------------------------------------- */
 /* Screen 3: AI Setup (Provider Configuration & Privacy Notice)               */
 /* -------------------------------------------------------------------------- */
+export interface AISetupSidebarCardProps {
+  selectedProvider: AIProviderType | null;
+  ageBand?: AgeBand | null;
+  onOpenGuide?: () => void;
+}
+
+export const AISetupSidebarCard: React.FC<AISetupSidebarCardProps> = ({
+  selectedProvider,
+  ageBand,
+  onOpenGuide,
+}) => {
+  const variant = resolveAISetupSidebarVariant(selectedProvider, ageBand);
+
+  if (variant === 'neutral') {
+    const content = AI_SETUP_SIDEBAR_CONTENT.neutral;
+    return (
+      <ChamferPanel
+        chamfer="md"
+        accentTop
+        className="p-3 space-y-2"
+        data-testid="ai-setup-sidebar-checklist"
+        data-sidebar-variant="neutral"
+      >
+        <div className="flex items-center gap-2">
+          <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+          <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
+            {content.title}
+          </h2>
+        </div>
+        <p className="text-[11px] leading-snug text-[var(--ink-secondary)]">{content.body}</p>
+      </ChamferPanel>
+    );
+  }
+
+  const content = AI_SETUP_SIDEBAR_CONTENT[variant];
+
+  return (
+    <ChamferPanel
+      chamfer="md"
+      accentTop
+      className="p-3 space-y-2"
+      data-testid="ai-setup-sidebar-checklist"
+      data-sidebar-variant={variant}
+    >
+      <div className="flex items-center gap-2">
+        <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+        <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
+          {content.title}
+        </h2>
+      </div>
+      <ul className="space-y-1.5 text-[11px] leading-snug text-[var(--ink-secondary)]">
+        {content.rows.map((row, idx) => (
+          <li
+            key={row.label}
+            className={`flex items-start justify-between gap-2 ${
+              idx < content.rows.length - 1 ? 'pb-1 border-b border-[var(--border-subtle)]' : ''
+            }`}
+          >
+            <span className={`font-mono text-[9.5px] uppercase shrink-0 ${row.accentClass}`}>
+              {row.label}
+            </span>
+            <span className="text-right">
+              {row.text}
+              {row.codeToken && (
+                <code className="font-mono text-[var(--ink-primary)]">{row.codeToken}</code>
+              )}
+              {row.textAfterCode ?? ''}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {content.guideCtaLabel && onOpenGuide && (
+        <div className="pt-1 border-t border-[var(--border-subtle)]">
+          <button
+            type="button"
+            data-testid="sidebar-open-provider-guide-button"
+            onClick={onOpenGuide}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] focus-visible:outline-none"
+          >
+            <Sparkles className="w-3.5 h-3.5 shrink-0" />
+            {content.guideCtaLabel}
+          </button>
+        </div>
+      )}
+    </ChamferPanel>
+  );
+};
+
 export const AISetupPage: React.FC = () => {
+  const { account } = usePremium();
+  const [selectedProvider, setSelectedProvider] = useState<AIProviderType | null>(null);
+  const [openGuideSignal, setOpenGuideSignal] = useState(0);
+
   const aiSetupUtilityConfig = useMemo(
     () => ({
       id: 'ai-setup',
@@ -1090,6 +1188,10 @@ export const AISetupPage: React.FC = () => {
   );
   useRegisterContextualUtility(aiSetupUtilityConfig);
 
+  const handleOpenGuideFromSidebar = useCallback(() => {
+    setOpenGuideSignal((prev) => prev + 1);
+  }, []);
+
   return (
     <div className="space-y-2.5">
       <PageHeader title="AI Setup" />
@@ -1097,38 +1199,19 @@ export const AISetupPage: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch">
         <ChamferPanel chamfer="lg" accentTop className="lg:col-span-8 p-3 space-y-2 min-w-0">
           <SectionHeader title="AI Provider" />
-          <AIProviderConnectPanel mode="settings" />
+          <AIProviderConnectPanel
+            mode="settings"
+            onSelectedProviderChange={setSelectedProvider}
+            openGuideSignal={openGuideSignal}
+          />
         </ChamferPanel>
 
         <div className="lg:col-span-4 flex flex-col gap-2.5 min-w-0">
-          <ChamferPanel chamfer="md" accentTop className="p-3 space-y-2">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
-              <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
-                Gemini Key Quick Checklist
-              </h2>
-            </div>
-            <ul className="space-y-1.5 text-[11px] leading-snug text-[var(--ink-secondary)]">
-              <li className="flex items-start justify-between gap-2 pb-1 border-b border-[var(--border-subtle)]">
-                <span className="font-mono text-[9.5px] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)] shrink-0">
-                  Key Format
-                </span>
-                <span className="text-right">Starts with <code className="font-mono text-[var(--ink-primary)]">AIza</code> (~39 chars, no spaces)</span>
-              </li>
-              <li className="flex items-start justify-between gap-2 pb-1 border-b border-[var(--border-subtle)]">
-                <span className="font-mono text-[9.5px] uppercase text-[var(--signal-emerald)] shrink-0">
-                  Free Tier
-                </span>
-                <span className="text-right">Works with Google AI Studio’s free API quota</span>
-              </li>
-              <li className="flex items-start justify-between gap-2">
-                <span className="font-mono text-[9.5px] uppercase text-[var(--highlight-primary)] shrink-0">
-                  Auto Routing
-                </span>
-                <span className="text-right">Models &amp; fallbacks are selected automatically</span>
-              </li>
-            </ul>
-          </ChamferPanel>
+          <AISetupSidebarCard
+            selectedProvider={selectedProvider}
+            ageBand={account?.ageBand}
+            onOpenGuide={handleOpenGuideFromSidebar}
+          />
 
           <ChamferPanel chamfer="md" className="p-3 space-y-1">
             <div className="flex items-center gap-2">
