@@ -599,21 +599,20 @@ export class PremiumService implements PremiumServicePort {
     return this.backend.reportCommunityContent(params);
   }
 
-  async acceptCommunityGuidelines(aiModerationConsented?: boolean): Promise<{
+  async acceptCommunityGuidelines(): Promise<{
     guidelinesAcceptedAtIso: string;
+    screeningNoticeShownAtIso?: string | null;
     aiModerationConsentedAtIso: string | null;
   }> {
-    return this.backend.acceptCommunityGuidelines(aiModerationConsented);
+    return this.backend.acceptCommunityGuidelines();
   }
 
   async getCommunityStanding(): Promise<CommunityStanding> {
     return this.backend.getCommunityStanding();
   }
 
-  async setCommunityModerationConsent(
-    consented: boolean,
-  ): Promise<{ aiModerationConsentedAtIso: string | null }> {
-    return this.backend.setCommunityModerationConsent(consented);
+  async acknowledgeCommunityScreeningNotice(): Promise<{ screeningNoticeShownAtIso: string }> {
+    return this.backend.acknowledgeCommunityScreeningNotice();
   }
 
   async listCommunityBlocks(): Promise<CommunityBlock[]> {
@@ -629,10 +628,17 @@ export class PremiumService implements PremiumServicePort {
   }
 
   async submitCommunityAppeal(
-    strikeId: string,
+    strikeIdOrParams:
+      | string
+      | {
+          strikeId?: string;
+          targetType?: 'post' | 'comment';
+          mappedCategory?: string;
+          reason?: string;
+        },
     reason?: string,
-  ): Promise<{ appealId: string; strikeId: string }> {
-    return this.backend.submitCommunityAppeal(strikeId, reason);
+  ): Promise<{ appealId: string; strikeId: string | null }> {
+    return this.backend.submitCommunityAppeal(strikeIdOrParams, reason);
   }
 
   async reportLeaderboardNickname(params: {

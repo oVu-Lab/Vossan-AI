@@ -9,6 +9,9 @@
 		"enabled": true,
 		"head_sampling_rate": 1
 	},
+	"ai": {
+		"binding": "AI"
+	},
 	"d1_databases": [
 		{
 			"binding": "MERIDIAN_DB",
@@ -92,6 +95,9 @@
 		"preview": {
 			"name": "vossan-ai-preview",
 			"workers_dev": false,
+			"ai": {
+				"binding": "AI"
+			},
 			"d1_databases": [
 				{
 					"binding": "MERIDIAN_DB",
@@ -161,6 +167,9 @@
 		"production": {
 			"name": "vossan-ai-production",
 			"workers_dev": false,
+			"ai": {
+				"binding": "AI"
+			},
 			"d1_databases": [
 				{
 					"binding": "MERIDIAN_DB",

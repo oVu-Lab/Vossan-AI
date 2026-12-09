@@ -1,5 +1,6 @@
 import {
   isValidProviderEligibilityDeclaration,
+  migrateLegacyGeminiDeclaration,
   type ProviderEligibilityDeclaration,
 } from '../../domain/eligibility';
 import {
@@ -40,11 +41,16 @@ function sanitizeProviderMap(raw: unknown): Record<string, ProviderEligibilityDe
   const next: Record<string, ProviderEligibilityDeclaration> = {};
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return next;
   for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
-    const canonicalKey = key === 'gemini' ? 'gemini:google' : key;
-    if (isValidProviderEligibilityDeclaration(value, canonicalKey)) {
-      next[canonicalKey] = value;
-    } else if (key === 'gemini' && isValidProviderEligibilityDeclaration(value, 'gemini')) {
-      next['gemini:google'] = { ...value, providerKey: 'gemini:google' };
+    const isGeminiKey = key === 'gemini:google' || key === 'gemini' || key === 'google-gemini';
+    if (isGeminiKey) {
+      const migrated = migrateLegacyGeminiDeclaration(value);
+      if (migrated) {
+        next['gemini:google'] = migrated;
+      }
+      continue;
+    }
+    if (isValidProviderEligibilityDeclaration(value, key)) {
+      next[key] = value;
     }
   }
   return next;

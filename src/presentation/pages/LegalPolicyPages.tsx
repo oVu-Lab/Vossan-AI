@@ -117,11 +117,9 @@ export const PolicyCenterPage: React.FC = () => {
             </div>
 
             <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
-              {policy.effectiveDate ? (
-                <span className="text-[11px] font-mono text-[var(--ink-muted)]">{policy.effectiveDate}</span>
-              ) : (
-                <span />
-              )}
+              <span className="text-[11px] font-mono text-[var(--ink-muted)]">
+                Last updated: {policy.effectiveDate ?? 'December 2026'}
+              </span>
               <Link
                 to={policy.route}
                 className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline min-h-[44px] sm:min-h-[24px]"

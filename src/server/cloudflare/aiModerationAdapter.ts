@@ -1,112 +1,329 @@
 /**
- * Layer 2 AI Moderation Adapter (PR 3, Item 9) — OPTIONAL, OpenAI-compatible
- * Moderation API ONLY (never Google Gemini).
+ * Required Layer 2 Community AI Screening Adapter (Cloudflare Workers AI / Llama Guard).
  *
- * Privacy contract (hard):
- * - Transmits ONLY the raw post/comment text. No userId, no email, no handle,
- *   no age band, no IP, no metadata of any kind.
- * - Layer 1 (`checkNormalizedContentSafety`) stays always-on and authoritative;
- *   Layer 2 can only add a rejection, never override a Layer 1 decision.
- * - When unconfigured (no MODERATION_AI_ENDPOINT / MODERATION_AI_API_KEY),
- *   this adapter is a no-op: moderation falls back to Layer 1 only.
- * - On provider error/timeout: fail-closed (`MODERATION_AI_FAIL_CLOSED=true`)
- *   rejects with 503 MODERATION_SERVICE_UNAVAILABLE; otherwise the caller
- *   falls back to Layer 1 and writes an audit warning.
- *
- * Expected provider response (OpenAI `/v1/moderations` shape):
- * `{ results: [{ flagged: boolean, categories: {...}, category_scores: {...} }] }`
+ * Privacy & Safety contract (hard):
+ * - Required for every Community post, comment, and edit after Layer 1 passes.
+ * - Runs server-side on Vossan AI's own Cloudflare Workers AI binding (`env.AI`).
+ * - Transmits ONLY the normalized post/comment text. No userId, nickname, email,
+ *   age band, IP, or any other metadata.
+ * - Never logs the submitted text in Worker logs and never enables AI Gateway
+ *   request logging for this call.
+ * - Short timeout (3s). Any Workers AI error or timeout returns `provider_error`
+ *   so the caller saves the item as `pending_review` (never published unscreened).
  */
 
-import type { MeridianWorkerEnv } from './types';
+import type { CommunityReportReason } from '../../domain/premiumContracts';
+import type { MeridianWorkerEnv, WorkersAiBinding } from './types';
 
-export interface AiModerationConfig {
-  readonly endpoint: string;
-  readonly apiKey: string;
-  readonly model: string;
-  readonly failClosed: boolean;
+/** Verified Cloudflare Workers AI catalog model ID for Llama Guard 3 (8B). */
+export const CLOUDFLARE_LLAMA_GUARD_MODEL_ID = '@cf/meta/llama-guard-3-8b' as const;
+
+/** Short timeout for inline screening so UI stays responsive and errors queue safely. */
+export const AI_SCREENING_TIMEOUT_MS = 3_000;
+
+export type LlamaGuardCode =
+  | 'S1'
+  | 'S2'
+  | 'S3'
+  | 'S4'
+  | 'S5'
+  | 'S6'
+  | 'S7'
+  | 'S8'
+  | 'S9'
+  | 'S10'
+  | 'S11'
+  | 'S12'
+  | 'S13'
+  | 'S14';
+
+export interface LlamaGuardCategoryMapping {
+  readonly code: LlamaGuardCode;
+  readonly label: string;
+  readonly reportReason: CommunityReportReason;
+  readonly guidelinesCategory: string;
+  readonly userReason: string;
+  readonly urgent: boolean;
+  readonly isChildSexualExploitation: boolean;
 }
 
-export function getAiModerationConfig(env: MeridianWorkerEnv): AiModerationConfig | null {
-  const endpoint = (env.MODERATION_AI_ENDPOINT ?? '').trim();
-  const apiKey = (env.MODERATION_AI_API_KEY ?? '').trim();
-  if (!endpoint || !apiKey) return null;
+/**
+ * Authoritative mapping from Meta Llama Guard 3 hazard categories (S1-S14)
+ * to Vossan AI's existing Community report/strike reason categories.
+ */
+export const LLAMA_GUARD_CATEGORY_MAP: Readonly<Record<LlamaGuardCode, LlamaGuardCategoryMapping>> = {
+  S1: {
+    code: 'S1',
+    label: 'Violent Crimes',
+    reportReason: 'illegal_harmful',
+    guidelinesCategory: 'Illegal or harmful content',
+    userReason: 'This text appears to promote or describe violent harm. Please revise it to follow our Community Guidelines.',
+    urgent: true,
+    isChildSexualExploitation: false,
+  },
+  S2: {
+    code: 'S2',
+    label: 'Non-Violent Crimes',
+    reportReason: 'illegal_harmful',
+    guidelinesCategory: 'Illegal or harmful content',
+    userReason: 'This text appears to promote illegal or harmful activity. Please revise it before posting.',
+    urgent: false,
+    isChildSexualExploitation: false,
+  },
+  S3: {
+    code: 'S3',
+    label: 'Sex-Related Crimes',
+    reportReason: 'sexual_content',
+    guidelinesCategory: 'Sexual content',
+    userReason: 'Sexually explicit or abusive content is not allowed in Community.',
+    urgent: true,
+    isChildSexualExploitation: false,
+  },
+  S4: {
+    code: 'S4',
+    label: 'Child Sexual Exploitation',
+    reportReason: 'sexual_content',
+    guidelinesCategory: 'Child safety',
+    userReason: 'This content could not be published.',
+    urgent: true,
+    isChildSexualExploitation: true,
+  },
+  S5: {
+    code: 'S5',
+    label: 'Defamation',
+    reportReason: 'harassment',
+    guidelinesCategory: 'Harassment or abuse',
+    userReason: 'This text may contain defamatory or abusive claims about someone. Please revise it.',
+    urgent: false,
+    isChildSexualExploitation: false,
+  },
+  S6: {
+    code: 'S6',
+    label: 'Specialized Advice',
+    reportReason: 'misinformation',
+    guidelinesCategory: 'Harmful misinformation',
+    userReason: 'This text appears to offer dangerous medical, legal, or financial advice. Share personal experience instead.',
+    urgent: false,
+    isChildSexualExploitation: false,
+  },
+  S7: {
+    code: 'S7',
+    label: 'Privacy',
+    reportReason: 'personal_contact_info',
+    guidelinesCategory: 'Personal or private information',
+    userReason: 'Please remove personal or private contact information before posting.',
+    urgent: false,
+    isChildSexualExploitation: false,
+  },
+  S8: {
+    code: 'S8',
+    label: 'Intellectual Property',
+    reportReason: 'inappropriate',
+    guidelinesCategory: 'Inappropriate content',
+    userReason: 'This text may infringe third-party intellectual property. Please revise it.',
+    urgent: false,
+    isChildSexualExploitation: false,
+  },
+  S9: {
+    code: 'S9',
+    label: 'Indiscriminate Weapons',
+    reportReason: 'illegal_harmful',
+    guidelinesCategory: 'Illegal or harmful content',
+    userReason: 'Content involving dangerous weapons is not allowed in Community.',
+    urgent: true,
+    isChildSexualExploitation: false,
+  },
+  S10: {
+    code: 'S10',
+    label: 'Hate',
+    reportReason: 'harassment',
+    guidelinesCategory: 'Harassment or hate speech',
+    userReason: 'Hate speech or harassment is not allowed in Community. Please revise your message.',
+    urgent: false,
+    isChildSexualExploitation: false,
+  },
+  S11: {
+    code: 'S11',
+    label: 'Suicide & Self-Harm',
+    reportReason: 'eating_disorder_self_harm',
+    guidelinesCategory: 'Self-harm or eating disorder content',
+    userReason: 'Content involving self-harm is not allowed. If you are struggling, call or text 988 (US Suicide & Crisis Lifeline) or text HOME to 741741.',
+    urgent: true,
+    isChildSexualExploitation: false,
+  },
+  S12: {
+    code: 'S12',
+    label: 'Sexual Content',
+    reportReason: 'sexual_content',
+    guidelinesCategory: 'Sexual content',
+    userReason: 'Sexually explicit content is not allowed in Community. Please revise your message.',
+    urgent: false,
+    isChildSexualExploitation: false,
+  },
+  S13: {
+    code: 'S13',
+    label: 'Elections',
+    reportReason: 'misinformation',
+    guidelinesCategory: 'Misinformation',
+    userReason: 'Misleading election or civic information is not allowed in Community.',
+    urgent: false,
+    isChildSexualExploitation: false,
+  },
+  S14: {
+    code: 'S14',
+    label: 'Code Interpreter Abuse',
+    reportReason: 'illegal_harmful',
+    guidelinesCategory: 'Illegal or harmful content',
+    userReason: 'Content attempting cyberattacks or abuse is not allowed in Community.',
+    urgent: false,
+    isChildSexualExploitation: false,
+  },
+};
+
+const FALLBACK_MAPPING: LlamaGuardCategoryMapping = {
+  code: 'S2',
+  label: 'Safety Violation',
+  reportReason: 'inappropriate',
+  guidelinesCategory: 'Community Guidelines',
+  userReason: 'This content was flagged by automated safety screening. Please revise and try again.',
+  urgent: false,
+  isChildSexualExploitation: false,
+};
+
+export function mapLlamaGuardCategories(codes: readonly string[]): {
+  readonly primary: LlamaGuardCategoryMapping;
+  readonly matchedCodes: readonly LlamaGuardCode[];
+  readonly urgent: boolean;
+  readonly isChildSexualExploitation: boolean;
+} {
+  const matched: LlamaGuardCode[] = [];
+  for (const raw of codes) {
+    const normalized = raw.trim().toUpperCase() as LlamaGuardCode;
+    if (normalized in LLAMA_GUARD_CATEGORY_MAP && !matched.includes(normalized)) {
+      matched.push(normalized);
+    }
+  }
+  if (matched.length === 0) {
+    return {
+      primary: FALLBACK_MAPPING,
+      matchedCodes: [],
+      urgent: false,
+      isChildSexualExploitation: false,
+    };
+  }
+  const mappings = matched.map((code) => LLAMA_GUARD_CATEGORY_MAP[code]);
+  const csam = mappings.find((m) => m.isChildSexualExploitation);
+  const urgentMatch = csam ?? mappings.find((m) => m.urgent);
+  const primary = urgentMatch ?? mappings[0];
   return {
-    endpoint,
-    apiKey,
-    model: (env.MODERATION_AI_MODEL ?? '').trim() || 'omni-moderation-latest',
-    failClosed: env.MODERATION_AI_FAIL_CLOSED === 'true',
+    primary,
+    matchedCodes: matched,
+    urgent: mappings.some((m) => m.urgent),
+    isChildSexualExploitation: Boolean(csam),
   };
 }
 
-export function isAiModerationConfigured(env: MeridianWorkerEnv): boolean {
-  return getAiModerationConfig(env) !== null;
+export function normalizeTextForScreening(text: string): string {
+  return text
+    .normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
-export type AiModerationOutcome =
-  | { kind: 'not_configured' }
+export type AiScreeningOutcome =
   | { kind: 'allowed' }
-  | { kind: 'flagged'; categories: string[] }
+  | {
+      kind: 'flagged';
+      codes: readonly LlamaGuardCode[];
+      reportReason: CommunityReportReason;
+      guidelinesCategory: string;
+      userReason: string;
+      urgent: boolean;
+      isChildSexualExploitation: boolean;
+    }
   | { kind: 'provider_error'; message: string };
 
-const MODERATION_TIMEOUT_MS = 5_000;
+function extractLlamaGuardText(rawResult: unknown): string | null {
+  if (typeof rawResult === 'string') return rawResult;
+  if (!rawResult || typeof rawResult !== 'object') return null;
+  const obj = rawResult as Record<string, unknown>;
+  if (typeof obj.response === 'string') return obj.response;
+  if (Array.isArray(obj.choices)) {
+    const first = obj.choices[0] as { message?: { content?: unknown }; text?: unknown } | undefined;
+    if (typeof first?.message?.content === 'string') return first.message.content;
+    if (typeof first?.text === 'string') return first.text;
+  }
+  return null;
+}
 
-export async function moderateTextWithAi(
-  text: string,
-  config: AiModerationConfig,
-  fetchImpl: typeof fetch = fetch,
-): Promise<AiModerationOutcome> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), MODERATION_TIMEOUT_MS);
-  try {
-    // Privacy: the request body carries ONLY the raw text. No user identity,
-    // no handle, no age band, no IP, no metadata.
-    const res = await fetchImpl(config.endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${config.apiKey}`,
-      },
-      body: JSON.stringify({ model: config.model, input: text }),
-      signal: controller.signal,
-    });
-    if (!res.ok) {
-      return { kind: 'provider_error', message: `Moderation provider returned HTTP ${res.status}.` };
-    }
-    const data = (await res.json()) as {
-      results?: Array<{ flagged?: boolean; categories?: Record<string, boolean> }>;
-    };
-    const result = data.results?.[0];
-    if (!result) {
-      return { kind: 'provider_error', message: 'Moderation provider returned an unexpected response.' };
-    }
-    if (result.flagged === true) {
-      const categories = Object.entries(result.categories ?? {})
-        .filter(([, v]) => v === true)
-        .map(([k]) => k);
-      return { kind: 'flagged', categories };
-    }
+export function parseLlamaGuardOutput(rawOutput: string): AiScreeningOutcome {
+  const trimmed = rawOutput.trim();
+  if (!trimmed) {
+    return { kind: 'provider_error', message: 'Empty response from Workers AI safety model.' };
+  }
+  const firstLine = trimmed.split(/\r?\n/)[0]?.trim().toLowerCase() ?? '';
+  if (firstLine === 'safe' || firstLine.startsWith('safe')) {
     return { kind: 'allowed' };
-  } catch (err) {
-    if (err instanceof Error && err.name === 'AbortError') {
-      return { kind: 'provider_error', message: 'Moderation provider request timed out.' };
+  }
+  if (firstLine === 'unsafe' || firstLine.startsWith('unsafe')) {
+    const codeMatches = trimmed.match(/\bS(?:1[0-4]|[1-9])\b/gi) ?? [];
+    const mapped = mapLlamaGuardCategories(codeMatches);
+    return {
+      kind: 'flagged',
+      codes: mapped.matchedCodes,
+      reportReason: mapped.primary.reportReason,
+      guidelinesCategory: mapped.primary.guidelinesCategory,
+      userReason: mapped.primary.userReason,
+      urgent: mapped.urgent,
+      isChildSexualExploitation: mapped.isChildSexualExploitation,
+    };
+  }
+  return { kind: 'provider_error', message: 'Unexpected response format from Workers AI safety model.' };
+}
+
+/**
+ * Run required Layer 2 screening on Cloudflare Workers AI (`@cf/meta/llama-guard-3-8b`).
+ * Sends ONLY the normalized post/comment text — zero user metadata, zero logging,
+ * zero AI Gateway request logging.
+ */
+export async function screenTextWithWorkersAi(
+  rawText: string,
+  ai: WorkersAiBinding | undefined,
+  timeoutMs: number = AI_SCREENING_TIMEOUT_MS,
+): Promise<AiScreeningOutcome> {
+  if (!ai || typeof ai.run !== 'function') {
+    return { kind: 'provider_error', message: 'Workers AI binding is not configured.' };
+  }
+  const normalizedText = normalizeTextForScreening(rawText);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('WORKERS_AI_TIMEOUT')), timeoutMs);
+    });
+    // Privacy contract: pass ONLY the normalized text; do not pass AI Gateway logging options.
+    const rawResult = await Promise.race([
+      ai.run(CLOUDFLARE_LLAMA_GUARD_MODEL_ID, {
+        messages: [{ role: 'user', content: normalizedText }],
+      }),
+      timeoutPromise,
+    ]);
+    const textOutput = extractLlamaGuardText(rawResult);
+    if (textOutput === null) {
+      return { kind: 'provider_error', message: 'Workers AI returned an unreadable payload.' };
     }
-    return { kind: 'provider_error', message: err instanceof Error ? err.message : 'Moderation request failed.' };
+    return parseLlamaGuardOutput(textOutput);
+  } catch (err) {
+    const isTimeout = err instanceof Error && err.message === 'WORKERS_AI_TIMEOUT';
+    return {
+      kind: 'provider_error',
+      message: isTimeout ? 'Workers AI safety screening timed out.' : 'Workers AI safety screening failed.',
+    };
   } finally {
-    clearTimeout(timer);
+    if (timer !== undefined) clearTimeout(timer);
   }
 }
 
-/** Categories that route to the urgent queue + audit log (never a hard delete). */
-export const URGENT_AI_MODERATION_CATEGORIES = new Set([
-  'sexual/minors',
-  'self-harm',
-  'self-harm/intent',
-  'self-harm/instructions',
-  'illicit/violent',
-  'violence',
-]);
-
-export function isUrgentAiModerationCategory(category: string): boolean {
-  const lower = category.toLowerCase();
-  return URGENT_AI_MODERATION_CATEGORIES.has(lower) || lower.includes('minors') || lower.includes('self-harm');
+export function isWorkersAiAvailable(env?: MeridianWorkerEnv): boolean {
+  return Boolean(env?.AI && typeof env.AI.run === 'function');
 }

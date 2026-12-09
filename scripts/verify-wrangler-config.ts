@@ -158,6 +158,10 @@ export function validateWranglerConfig(
     check(previewD1.database_id !== rootD1.database_id, 'Preview and default/dev D1 database_id must not overlap');
   }
 
+  check(config.ai?.binding === 'AI', 'wrangler.worker.jsonc must declare root ai.binding "AI" for required Community screening');
+  check(preview?.ai?.binding === 'AI', 'env.preview must declare ai.binding "AI" for required Community screening');
+  check(production?.ai?.binding === 'AI', 'env.production must declare ai.binding "AI" for required Community screening');
+
   const requiredDoBindings = ['SESSION_COORDINATOR', 'GLOBAL_QUOTA_COORDINATOR', 'USER_SYNC_COORDINATOR'];
   const prodDoBindings: string[] = (production?.durable_objects?.bindings ?? []).map((b: any) => b.name);
   for (const name of requiredDoBindings) {

@@ -1,5 +1,20 @@
 import { APP_CONFIG } from '../../config/appConfig';
-import type { AdPlacementId, AdPlacementMeta, AdProviderAdapter } from '../../domain/adContracts';
+import {
+  isAdSuppressedForAgeBandAndRoute,
+  isTeenAgeBand,
+  TEEN_AD_SUPPRESSED_PLACEMENTS,
+  TEEN_AD_SUPPRESSED_ROUTE_PREFIXES,
+  type AdPlacementId,
+  type AdPlacementMeta,
+  type AdProviderAdapter,
+} from '../../domain/adContracts';
+
+export {
+  isAdSuppressedForAgeBandAndRoute,
+  isTeenAgeBand,
+  TEEN_AD_SUPPRESSED_PLACEMENTS,
+  TEEN_AD_SUPPRESSED_ROUTE_PREFIXES,
+};
 
 /**
  * Isolated advertisement infrastructure for the Google AdSense integration.

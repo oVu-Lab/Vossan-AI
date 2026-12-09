@@ -2,6 +2,7 @@ import { getEffectiveAgeBand, getCommunitySegmentForAgeBand, type AgeBand, type 
 import { calculateLevelInfo } from '../../domain/gamification';
 import {
   checkNormalizedContentSafety,
+  COMMUNITY_SCREENING_DISCLOSURE_NOTICE,
   PREMIUM_VALIDATION_LIMITS,
   type CommunityCommentRecord,
   type CommunityFeedResponse,
@@ -13,10 +14,9 @@ import {
 } from '../../domain/premiumContracts';
 import { generateSessionId } from '../security/cryptoUtils';
 import {
-  getAiModerationConfig,
-  isUrgentAiModerationCategory,
-  moderateTextWithAi,
-  type AiModerationOutcome,
+  screenTextWithWorkersAi,
+  type AiScreeningOutcome,
+  type LlamaGuardCode,
 } from './aiModerationAdapter';
 import { writeModerationAuditLog } from './adminModerationService';
 import type { D1DatabaseLike, MeridianWorkerEnv } from './types';
@@ -57,7 +57,7 @@ interface PostJoinedRow {
   category: CommunityPostCategory;
   title: string;
   body: string;
-  status: 'active' | 'hidden_by_moderation' | 'deleted';
+  status: 'active' | 'pending_review' | 'hidden_by_moderation' | 'deleted';
   created_at_ms: number;
   updated_at_ms: number;
   handle: string;
@@ -74,7 +74,7 @@ interface CommentJoinedRow {
   post_id: string;
   user_id: string;
   body: string;
-  status: 'active' | 'hidden_by_moderation' | 'deleted';
+  status: 'active' | 'pending_review' | 'hidden_by_moderation' | 'deleted';
   created_at_ms: number;
   updated_at_ms: number;
   handle: string;
@@ -93,6 +93,7 @@ export interface UserCommunityContext {
   readonly bannedReason: string | null;
   readonly pausedUntilMs: number | null;
   readonly guidelinesAcceptedAtMs: number | null;
+  readonly screeningNoticeShownAtMs: number | null;
   readonly aiModerationConsentedAtMs: number | null;
   readonly aiModerationDeclinedAtMs: number | null;
 }
@@ -105,6 +106,7 @@ interface UserCommunityRow {
   community_banned_reason: string | null;
   community_paused_until_ms: number | null;
   community_guidelines_accepted_at_ms: number | null;
+  community_screening_notice_shown_at_ms: number | null;
   community_ai_moderation_consented_at_ms: number | null;
   community_ai_moderation_declined_at_ms: number | null;
 }
@@ -118,6 +120,7 @@ export async function getUserCommunityContext(
     .prepare(
       `SELECT user_id, age_band, turns_18_month, community_banned_at_ms, community_banned_reason,
               community_paused_until_ms, community_guidelines_accepted_at_ms,
+              community_screening_notice_shown_at_ms,
               community_ai_moderation_consented_at_ms, community_ai_moderation_declined_at_ms
        FROM users WHERE user_id = ? LIMIT 1`,
     )
@@ -137,6 +140,7 @@ export async function getUserCommunityContext(
     bannedReason: row.community_banned_reason,
     pausedUntilMs: row.community_paused_until_ms,
     guidelinesAcceptedAtMs: row.community_guidelines_accepted_at_ms,
+    screeningNoticeShownAtMs: row.community_screening_notice_shown_at_ms,
     aiModerationConsentedAtMs: row.community_ai_moderation_consented_at_ms,
     aiModerationDeclinedAtMs: row.community_ai_moderation_declined_at_ms,
   };
@@ -146,23 +150,17 @@ export type CommunityGateFailure =
   | { ok: false; status: 403; code: 'COMMUNITY_BANNED'; message: string }
   | { ok: false; status: 403; code: 'COMMUNITY_PAUSED'; message: string }
   | { ok: false; status: 403; code: 'COMMUNITY_GUIDELINES_REQUIRED'; message: string }
-  | { ok: false; status: 403; code: 'COMMUNITY_MODERATION_CONSENT_REQUIRED'; message: string };
+  | { ok: false; status: 403; code: 'COMMUNITY_SCREENING_NOTICE_REQUIRED'; message: string };
 
 /**
  * Standing gates for any Community write (create/update post or comment).
- * Order: ban -> pause -> guidelines -> (Layer 2 consent, only when the
- * operator configured AI moderation). Layer 1 safety runs separately in the
- * content check; it is never gated behind consent.
- *
- * Consent withdrawal pauses posting: when AI moderation is configured, a user
- * whose consent is absent — never given OR withdrawn (`consentedAtMs === null`)
- * — cannot post or comment until they re-confirm. The local workspace and
- * `/api/account/export` are never gated by this check.
+ * Order: ban -> pause -> guidelines -> one-time screening disclosure notice.
+ * AI screening is a required part of Community (not consent-based); legacy
+ * consent columns are never read for gating.
  */
 export function checkCommunityStandingGate(
   ctx: UserCommunityContext,
   nowMs: number,
-  aiModerationConfigured: boolean,
 ): { ok: true } | CommunityGateFailure {
   if (ctx.bannedAtMs !== null) {
     return {
@@ -188,89 +186,108 @@ export function checkCommunityStandingGate(
       message: 'Please read and accept the Community Guidelines before posting.',
     };
   }
-  // When AI moderation is configured, consent must be currently held: a user
-  // who never consented OR who withdrew consent (consentedAtMs === null either
-  // way) cannot post or comment until they re-confirm. Withdrawing consent
-  // pauses new Community writes; it does not touch the local workspace or
-  // account export, which are never gated here.
-  if (aiModerationConfigured && ctx.aiModerationConsentedAtMs === null) {
+  if (ctx.screeningNoticeShownAtMs === null) {
     return {
       ok: false,
       status: 403,
-      code: 'COMMUNITY_MODERATION_CONSENT_REQUIRED',
-      message:
-        ctx.aiModerationDeclinedAtMs !== null
-          ? 'You withdrew AI screening consent, so new Community posts and comments are paused. Re-confirm AI screening in Profile > Account Standing to post again. Your local workspace and account export keep working.'
-          : 'AI screening is enabled for Community posts. Please confirm or decline AI screening in Profile > Account Standing before posting.',
+      code: 'COMMUNITY_SCREENING_NOTICE_REQUIRED',
+      message: COMMUNITY_SCREENING_DISCLOSURE_NOTICE,
     };
   }
   return { ok: true };
 }
 
-/** Layer 1 (deterministic, always-on) + Layer 2 (optional AI) content check. */
+type CommunityScreeningDecision =
+  | { kind: 'allowed' }
+  | { kind: 'layer1_rejected'; message: string }
+  | {
+      kind: 'layer2_rejected';
+      reportReason: CommunityReportReason;
+      guidelinesCategory: string;
+      message: string;
+      codes: readonly LlamaGuardCode[];
+      urgent: boolean;
+    }
+  | { kind: 'csam_legal_hold'; source: 'layer1' | 'layer2'; codes?: readonly LlamaGuardCode[] }
+  | { kind: 'pending_review'; errorMessage: string };
+
+/** Layer 1 (deterministic, authoritative) + required Layer 2 (Cloudflare Workers AI Llama Guard). */
 async function checkCommunityContent(params: {
-  db: D1DatabaseLike;
-  userId: string;
   text: string;
   isTeenSegment: boolean;
-  aiModerationConsented: boolean;
   env?: MeridianWorkerEnv;
-  fetchImpl?: typeof fetch;
-  nowMs: number;
-}): Promise<{ ok: true } | { ok: false; status: number; code: string; message: string }> {
-  // Layer 1 is authoritative and always runs first.
+}): Promise<CommunityScreeningDecision> {
+  // Layer 1 runs first and stays authoritative. Never call Workers AI if Layer 1 rejects.
   const layer1 = checkNormalizedContentSafety(params.text, { isTeenSegment: params.isTeenSegment });
   if (!layer1.allowed) {
-    return { ok: false, status: 400, code: 'MODERATION_REJECTED', message: layer1.reason! };
+    if (layer1.category === 'csam') {
+      return { kind: 'csam_legal_hold', source: 'layer1' };
+    }
+    return { kind: 'layer1_rejected', message: layer1.reason! };
   }
-  // Layer 2 runs only when the operator configured it AND the user consented.
-  const config = params.env ? getAiModerationConfig(params.env) : null;
-  if (!config || !params.aiModerationConsented) return { ok: true };
-  const outcome: AiModerationOutcome = await moderateTextWithAi(params.text, config, params.fetchImpl);
+
+  // Layer 2: required server-side Llama Guard screening via Workers AI binding.
+  // Sends ONLY the normalized text — zero user metadata, zero logging.
+  const outcome: AiScreeningOutcome = await screenTextWithWorkersAi(params.text, params.env?.AI);
+  if (outcome.kind === 'allowed') {
+    return { kind: 'allowed' };
+  }
   if (outcome.kind === 'flagged') {
-    const urgent = outcome.categories.some((c) => isUrgentAiModerationCategory(c));
-    if (urgent) {
-      // Severe / CSAM / self-harm: urgent audit entry, no hard delete.
-      await writeModerationAuditLog({
-        db: params.db,
-        actorUserId: null,
-        action: 'ai_moderation_urgent_flag',
-        targetType: 'user',
-        targetId: params.userId,
-        details: { categories: outcome.categories },
-        nowMs: params.nowMs,
-      }).catch(() => {});
+    if (outcome.isChildSexualExploitation) {
+      return { kind: 'csam_legal_hold', source: 'layer2', codes: outcome.codes };
     }
     return {
-      ok: false,
-      status: 400,
-      code: 'AI_SAFETY_REJECTED',
-      message: urgent
-        ? 'This content was flagged by automated safety screening. If you are struggling, call or text 988 (US Suicide & Crisis Lifeline) or text HOME to 741741. If you are in immediate danger, call 911.'
-        : 'This content was flagged by automated safety screening. Please revise and try again.',
+      kind: 'layer2_rejected',
+      reportReason: outcome.reportReason,
+      guidelinesCategory: outcome.guidelinesCategory,
+      message: outcome.userReason,
+      codes: outcome.codes,
+      urgent: outcome.urgent,
     };
   }
-  if (outcome.kind === 'provider_error') {
-    if (config.failClosed) {
-      return {
-        ok: false,
-        status: 503,
-        code: 'MODERATION_SERVICE_UNAVAILABLE',
-        message: 'Automated safety screening is temporarily unavailable. Please try again shortly.',
-      };
-    }
-    // Fail-open: fall back to Layer 1 (already passed) + audit warning.
-    await writeModerationAuditLog({
-      db: params.db,
-      actorUserId: null,
-      action: 'ai_moderation_provider_error',
-      targetType: 'user',
-      targetId: params.userId,
-      details: { message: outcome.message },
-      nowMs: params.nowMs,
-    }).catch(() => {});
-  }
-  return { ok: true };
+  return { kind: 'pending_review', errorMessage: outcome.message };
+}
+
+async function recordCsamUrgentHold(params: {
+  db: D1DatabaseLike;
+  userId: string;
+  targetType: 'post' | 'comment';
+  targetId: string;
+  source: 'layer1' | 'layer2';
+  codes?: readonly LlamaGuardCode[];
+  nowMs: number;
+}): Promise<void> {
+  const reportId = `rpt_${generateSessionId().slice(0, 18)}`;
+  await params.db
+    .prepare(
+      `INSERT INTO community_reports (id, reporter_user_id, target_type, target_id, reason, details, status, brigading_detected, admin_note, created_at_ms)
+       VALUES (?, ?, ?, ?, 'sexual_content', '', 'open', 0, ?, ?)`,
+    )
+    .bind(
+      reportId,
+      params.userId,
+      params.targetType,
+      params.targetId,
+      'URGENT: Automated child safety legal hold — hidden from feeds and preserved for immediate admin review.',
+      params.nowMs,
+    )
+    .run()
+    .catch(() => {});
+
+  await writeModerationAuditLog({
+    db: params.db,
+    actorUserId: null,
+    action: 'csam_legal_hold_urgent',
+    targetType: params.targetType,
+    targetId: params.targetId,
+    details: {
+      priority: 'urgent',
+      legalHold: true,
+      source: params.source,
+      ...(params.codes && params.codes.length > 0 ? { codes: params.codes } : {}),
+    },
+    nowMs: params.nowMs,
+  }).catch(() => {});
 }
 
 function buildPublicProfile(row: {
@@ -306,7 +323,7 @@ function mapPostRow(row: PostJoinedRow, currentUserId: string): CommunityPostRec
     category: row.category,
     title: row.title,
     body: row.body,
-    status: row.status === 'hidden_by_moderation' ? 'hidden_by_moderation' : 'active',
+    status: row.status === 'hidden_by_moderation' ? 'hidden_by_moderation' : row.status === 'pending_review' ? 'pending_review' : 'active',
     commentCount: Number(row.comment_count ?? 0),
     isOwnPost: row.user_id === currentUserId,
     edited: Number(row.updated_at_ms) > Number(row.created_at_ms),
@@ -321,7 +338,7 @@ function mapCommentRow(row: CommentJoinedRow, currentUserId: string): CommunityC
     postId: row.post_id,
     author: buildPublicProfile(row),
     body: row.body,
-    status: row.status === 'hidden_by_moderation' ? 'hidden_by_moderation' : 'active',
+    status: row.status === 'hidden_by_moderation' ? 'hidden_by_moderation' : row.status === 'pending_review' ? 'pending_review' : 'active',
     isOwnComment: row.user_id === currentUserId,
     edited: Number(row.updated_at_ms) > Number(row.created_at_ms),
     createdAtIso: new Date(Number(row.created_at_ms)).toISOString(),
@@ -451,6 +468,16 @@ export async function getCommunityPostDetail(params: {
   };
 }
 
+export type CommunityWriteFailure = {
+  ok: false;
+  status: number;
+  code: string;
+  message: string;
+  category?: CommunityReportReason;
+  guidelinesCategory?: string;
+  appealEligible?: boolean;
+};
+
 export async function createCommunityPost(params: {
   db: D1DatabaseLike;
   currentUserId: string;
@@ -460,13 +487,16 @@ export async function createCommunityPost(params: {
   nowMs?: number;
   env?: MeridianWorkerEnv;
   fetchImpl?: typeof fetch;
-}): Promise<{ ok: true; post: CommunityPostRecord } | { ok: false; status: number; code: string; message: string }> {
+}): Promise<
+  | { ok: true; post: CommunityPostRecord; pendingReview?: boolean; message?: string }
+  | CommunityWriteFailure
+> {
   const nowMs = params.nowMs ?? Date.now();
   const standing = await getUserCommunityContext(params.db, params.currentUserId, nowMs);
   if (!standing) {
     return { ok: false, status: 404, code: 'NOT_FOUND', message: 'Account not found.' };
   }
-  const gate = checkCommunityStandingGate(standing, nowMs, params.env ? getAiModerationConfig(params.env) !== null : false);
+  const gate = checkCommunityStandingGate(standing, nowMs);
   if (!gate.ok) {
     return { ok: false, status: gate.status, code: gate.code, message: gate.message };
   }
@@ -498,29 +528,100 @@ export async function createCommunityPost(params: {
     };
   }
 
-  // Layer 1 (always-on) + Layer 2 (optional AI, consented users only).
-  const contentCheck = await checkCommunityContent({
-    db: params.db,
-    userId: params.currentUserId,
+  const screening = await checkCommunityContent({
     text: `${title}\n${body}`,
     isTeenSegment: standing.segment === 'teen',
-    aiModerationConsented: standing.aiModerationConsentedAtMs !== null,
     env: params.env,
-    fetchImpl: params.fetchImpl,
-    nowMs,
   });
-  if (!contentCheck.ok) {
-    return { ok: false, status: contentCheck.status, code: contentCheck.code, message: contentCheck.message };
+
+  if (screening.kind === 'layer1_rejected') {
+    return { ok: false, status: 400, code: 'MODERATION_REJECTED', message: screening.message };
+  }
+
+  if (screening.kind === 'csam_legal_hold') {
+    const id = `post_${generateSessionId().slice(0, 18)}`;
+    await params.db
+      .prepare(
+        `INSERT INTO community_posts (id, user_id, category, title, body, status, segment, legal_hold, report_count, created_at_ms, updated_at_ms)
+         VALUES (?, ?, ?, ?, ?, 'hidden_by_moderation', ?, 1, 0, ?, ?)`,
+      )
+      .bind(id, params.currentUserId, params.category, title, body, standing.segment, nowMs, nowMs)
+      .run();
+    await recordCsamUrgentHold({
+      db: params.db,
+      userId: params.currentUserId,
+      targetType: 'post',
+      targetId: id,
+      source: screening.source,
+      codes: screening.codes,
+      nowMs,
+    });
+    return { ok: false, status: 400, code: 'MODERATION_REJECTED', message: 'This content could not be published.' };
+  }
+
+  if (screening.kind === 'layer2_rejected') {
+    if (screening.urgent) {
+      await writeModerationAuditLog({
+        db: params.db,
+        actorUserId: null,
+        action: 'ai_moderation_urgent_flag',
+        targetType: 'user',
+        targetId: params.currentUserId,
+        details: { category: screening.reportReason, codes: screening.codes },
+        nowMs,
+      }).catch(() => {});
+    }
+    return {
+      ok: false,
+      status: 400,
+      code: 'AI_SAFETY_REJECTED',
+      message: screening.message,
+      category: screening.reportReason,
+      guidelinesCategory: screening.guidelinesCategory,
+      appealEligible: true,
+    };
   }
 
   const id = `post_${generateSessionId().slice(0, 18)}`;
+  const status = screening.kind === 'pending_review' ? 'pending_review' : 'active';
   await params.db
     .prepare(
       `INSERT INTO community_posts (id, user_id, category, title, body, status, segment, report_count, created_at_ms, updated_at_ms)
-       VALUES (?, ?, ?, ?, ?, 'active', ?, 0, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
     )
-    .bind(id, params.currentUserId, params.category, title, body, standing.segment, nowMs, nowMs)
+    .bind(id, params.currentUserId, params.category, title, body, status, standing.segment, nowMs, nowMs)
     .run();
+
+  if (screening.kind === 'pending_review') {
+    await writeModerationAuditLog({
+      db: params.db,
+      actorUserId: null,
+      action: 'ai_screening_pending_review',
+      targetType: 'post',
+      targetId: id,
+      details: { reason: screening.errorMessage },
+      nowMs,
+    }).catch(() => {});
+    const row = await params.db
+      .prepare(
+        `SELECT
+          p.id, p.user_id, p.category, p.title, p.body, p.status, p.created_at_ms, p.updated_at_ms,
+          u.handle, u.display_name, u.public_bio, u.equipped_badge_id, u.created_at_ms AS user_created_at_ms,
+          COALESCE((SELECT SUM(xp_amount) FROM xp_ledger_entries x WHERE x.user_id = u.user_id AND x.status = 'committed'), 0) AS verified_xp,
+          0 AS comment_count
+        FROM community_posts p
+        JOIN users u ON u.user_id = p.user_id
+        WHERE p.id = ? LIMIT 1`,
+      )
+      .bind(id)
+      .first<PostJoinedRow>();
+    return {
+      ok: true,
+      pendingReview: true,
+      message: 'Your post is being reviewed.',
+      post: mapPostRow(row!, params.currentUserId),
+    };
+  }
 
   const detail = await getCommunityPostDetail({
     db: params.db,
@@ -541,13 +642,16 @@ export async function updateCommunityPost(params: {
   nowMs?: number;
   env?: MeridianWorkerEnv;
   fetchImpl?: typeof fetch;
-}): Promise<{ ok: true; post: CommunityPostRecord } | { ok: false; status: number; code: string; message: string }> {
+}): Promise<
+  | { ok: true; post: CommunityPostRecord; pendingReview?: boolean; message?: string }
+  | CommunityWriteFailure
+> {
   const nowMs = params.nowMs ?? Date.now();
   const standing = await getUserCommunityContext(params.db, params.currentUserId, nowMs);
   if (!standing) {
     return { ok: false, status: 404, code: 'NOT_FOUND', message: 'Account not found.' };
   }
-  const gate = checkCommunityStandingGate(standing, nowMs, params.env ? getAiModerationConfig(params.env) !== null : false);
+  const gate = checkCommunityStandingGate(standing, nowMs);
   if (!gate.ok) {
     return { ok: false, status: gate.status, code: gate.code, message: gate.message };
   }
@@ -584,21 +688,63 @@ export async function updateCommunityPost(params: {
     return { ok: false, status: 400, code: 'INVALID_INPUT', message: 'Post title or body length is out of bounds.' };
   }
 
-  const contentCheck = await checkCommunityContent({
-    db: params.db,
-    userId: params.currentUserId,
+  const screening = await checkCommunityContent({
     text: `${nextTitle}\n${nextBody}`,
     isTeenSegment: standing.segment === 'teen',
-    aiModerationConsented: standing.aiModerationConsentedAtMs !== null,
     env: params.env,
-    fetchImpl: params.fetchImpl,
-    nowMs,
   });
-  if (!contentCheck.ok) {
-    return { ok: false, status: contentCheck.status, code: contentCheck.code, message: contentCheck.message };
+
+  if (screening.kind === 'layer1_rejected') {
+    return { ok: false, status: 400, code: 'MODERATION_REJECTED', message: screening.message };
   }
 
-  // Keep the prior body for moderation review when the post text changes.
+  if (screening.kind === 'csam_legal_hold') {
+    await params.db
+      .prepare(
+        `INSERT INTO community_content_edits (id, content_type, content_id, user_id, previous_body, edited_at_ms)
+         VALUES (?, 'post', ?, ?, ?, ?)`,
+      )
+      .bind(`edit_${generateSessionId().slice(0, 18)}`, params.postId, params.currentUserId, `${existing.title}\n${existing.body}`, nowMs)
+      .run();
+    await params.db
+      .prepare("UPDATE community_posts SET title = ?, body = ?, status = 'hidden_by_moderation', legal_hold = 1, updated_at_ms = ? WHERE id = ? AND user_id = ?")
+      .bind(nextTitle, nextBody, nowMs, params.postId, params.currentUserId)
+      .run();
+    await recordCsamUrgentHold({
+      db: params.db,
+      userId: params.currentUserId,
+      targetType: 'post',
+      targetId: params.postId,
+      source: screening.source,
+      codes: screening.codes,
+      nowMs,
+    });
+    return { ok: false, status: 400, code: 'MODERATION_REJECTED', message: 'This content could not be published.' };
+  }
+
+  if (screening.kind === 'layer2_rejected') {
+    if (screening.urgent) {
+      await writeModerationAuditLog({
+        db: params.db,
+        actorUserId: null,
+        action: 'ai_moderation_urgent_flag',
+        targetType: 'user',
+        targetId: params.currentUserId,
+        details: { category: screening.reportReason, codes: screening.codes },
+        nowMs,
+      }).catch(() => {});
+    }
+    return {
+      ok: false,
+      status: 400,
+      code: 'AI_SAFETY_REJECTED',
+      message: screening.message,
+      category: screening.reportReason,
+      guidelinesCategory: screening.guidelinesCategory,
+      appealEligible: true,
+    };
+  }
+
   if (nextBody !== existing.body || nextTitle !== existing.title) {
     await params.db
       .prepare(
@@ -609,10 +755,42 @@ export async function updateCommunityPost(params: {
       .run();
   }
 
+  const nextStatus = screening.kind === 'pending_review' ? 'pending_review' : 'active';
   await params.db
-    .prepare('UPDATE community_posts SET category = ?, title = ?, body = ?, updated_at_ms = ? WHERE id = ? AND user_id = ?')
-    .bind(nextCategory, nextTitle, nextBody, nowMs, params.postId, params.currentUserId)
+    .prepare('UPDATE community_posts SET category = ?, title = ?, body = ?, status = ?, updated_at_ms = ? WHERE id = ? AND user_id = ?')
+    .bind(nextCategory, nextTitle, nextBody, nextStatus, nowMs, params.postId, params.currentUserId)
     .run();
+
+  if (screening.kind === 'pending_review') {
+    await writeModerationAuditLog({
+      db: params.db,
+      actorUserId: null,
+      action: 'ai_screening_pending_review',
+      targetType: 'post',
+      targetId: params.postId,
+      details: { reason: screening.errorMessage },
+      nowMs,
+    }).catch(() => {});
+    const row = await params.db
+      .prepare(
+        `SELECT
+          p.id, p.user_id, p.category, p.title, p.body, p.status, p.created_at_ms, p.updated_at_ms,
+          u.handle, u.display_name, u.public_bio, u.equipped_badge_id, u.created_at_ms AS user_created_at_ms,
+          COALESCE((SELECT SUM(xp_amount) FROM xp_ledger_entries x WHERE x.user_id = u.user_id AND x.status = 'committed'), 0) AS verified_xp,
+          COALESCE((SELECT COUNT(*) FROM community_comments c WHERE c.post_id = p.id AND c.status = 'active'), 0) AS comment_count
+        FROM community_posts p
+        JOIN users u ON u.user_id = p.user_id
+        WHERE p.id = ? LIMIT 1`,
+      )
+      .bind(params.postId)
+      .first<PostJoinedRow>();
+    return {
+      ok: true,
+      pendingReview: true,
+      message: 'Your post is being reviewed.',
+      post: mapPostRow(row!, params.currentUserId),
+    };
+  }
 
   const detail = await getCommunityPostDetail({
     db: params.db,
@@ -661,13 +839,16 @@ export async function createCommunityComment(params: {
   nowMs?: number;
   env?: MeridianWorkerEnv;
   fetchImpl?: typeof fetch;
-}): Promise<{ ok: true; comment: CommunityCommentRecord } | { ok: false; status: number; code: string; message: string }> {
+}): Promise<
+  | { ok: true; comment: CommunityCommentRecord; pendingReview?: boolean; message?: string }
+  | CommunityWriteFailure
+> {
   const nowMs = params.nowMs ?? Date.now();
   const standing = await getUserCommunityContext(params.db, params.currentUserId, nowMs);
   if (!standing) {
     return { ok: false, status: 404, code: 'NOT_FOUND', message: 'Account not found.' };
   }
-  const gate = checkCommunityStandingGate(standing, nowMs, params.env ? getAiModerationConfig(params.env) !== null : false);
+  const gate = checkCommunityStandingGate(standing, nowMs);
   if (!gate.ok) {
     return { ok: false, status: gate.status, code: gate.code, message: gate.message };
   }
@@ -691,28 +872,81 @@ export async function createCommunityComment(params: {
       message: `Comment must be between ${PREMIUM_VALIDATION_LIMITS.minCommentBodyLength} and ${PREMIUM_VALIDATION_LIMITS.maxCommentBodyLength} characters.`,
     };
   }
-  const contentCheck = await checkCommunityContent({
-    db: params.db,
-    userId: params.currentUserId,
+  const screening = await checkCommunityContent({
     text: body,
     isTeenSegment: standing.segment === 'teen',
-    aiModerationConsented: standing.aiModerationConsentedAtMs !== null,
     env: params.env,
-    fetchImpl: params.fetchImpl,
-    nowMs,
   });
-  if (!contentCheck.ok) {
-    return { ok: false, status: contentCheck.status, code: contentCheck.code, message: contentCheck.message };
+
+  if (screening.kind === 'layer1_rejected') {
+    return { ok: false, status: 400, code: 'MODERATION_REJECTED', message: screening.message };
+  }
+
+  if (screening.kind === 'csam_legal_hold') {
+    const id = `cmt_${generateSessionId().slice(0, 18)}`;
+    await params.db
+      .prepare(
+        `INSERT INTO community_comments (id, post_id, user_id, body, status, legal_hold, report_count, created_at_ms, updated_at_ms)
+         VALUES (?, ?, ?, ?, 'hidden_by_moderation', 1, 0, ?, ?)`,
+      )
+      .bind(id, params.postId, params.currentUserId, body, nowMs, nowMs)
+      .run();
+    await recordCsamUrgentHold({
+      db: params.db,
+      userId: params.currentUserId,
+      targetType: 'comment',
+      targetId: id,
+      source: screening.source,
+      codes: screening.codes,
+      nowMs,
+    });
+    return { ok: false, status: 400, code: 'MODERATION_REJECTED', message: 'This content could not be published.' };
+  }
+
+  if (screening.kind === 'layer2_rejected') {
+    if (screening.urgent) {
+      await writeModerationAuditLog({
+        db: params.db,
+        actorUserId: null,
+        action: 'ai_moderation_urgent_flag',
+        targetType: 'user',
+        targetId: params.currentUserId,
+        details: { category: screening.reportReason, codes: screening.codes },
+        nowMs,
+      }).catch(() => {});
+    }
+    return {
+      ok: false,
+      status: 400,
+      code: 'AI_SAFETY_REJECTED',
+      message: screening.message,
+      category: screening.reportReason,
+      guidelinesCategory: screening.guidelinesCategory,
+      appealEligible: true,
+    };
   }
 
   const id = `cmt_${generateSessionId().slice(0, 18)}`;
+  const status = screening.kind === 'pending_review' ? 'pending_review' : 'active';
   await params.db
     .prepare(
       `INSERT INTO community_comments (id, post_id, user_id, body, status, report_count, created_at_ms, updated_at_ms)
-       VALUES (?, ?, ?, ?, 'active', 0, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, 0, ?, ?)`,
     )
-    .bind(id, params.postId, params.currentUserId, body, nowMs, nowMs)
+    .bind(id, params.postId, params.currentUserId, body, status, nowMs, nowMs)
     .run();
+
+  if (screening.kind === 'pending_review') {
+    await writeModerationAuditLog({
+      db: params.db,
+      actorUserId: null,
+      action: 'ai_screening_pending_review',
+      targetType: 'comment',
+      targetId: id,
+      details: { reason: screening.errorMessage },
+      nowMs,
+    }).catch(() => {});
+  }
 
   const row = await params.db
     .prepare(
@@ -727,6 +961,15 @@ export async function createCommunityComment(params: {
     .bind(id)
     .first<CommentJoinedRow>();
 
+  if (screening.kind === 'pending_review') {
+    return {
+      ok: true,
+      pendingReview: true,
+      message: 'Your post is being reviewed.',
+      comment: mapCommentRow(row!, params.currentUserId),
+    };
+  }
+
   return { ok: true, comment: mapCommentRow(row!, params.currentUserId) };
 }
 
@@ -738,13 +981,16 @@ export async function updateCommunityComment(params: {
   nowMs?: number;
   env?: MeridianWorkerEnv;
   fetchImpl?: typeof fetch;
-}): Promise<{ ok: true; comment: CommunityCommentRecord } | { ok: false; status: number; code: string; message: string }> {
+}): Promise<
+  | { ok: true; comment: CommunityCommentRecord; pendingReview?: boolean; message?: string }
+  | CommunityWriteFailure
+> {
   const nowMs = params.nowMs ?? Date.now();
   const standing = await getUserCommunityContext(params.db, params.currentUserId, nowMs);
   if (!standing) {
     return { ok: false, status: 404, code: 'NOT_FOUND', message: 'Account not found.' };
   }
-  const gate = checkCommunityStandingGate(standing, nowMs, params.env ? getAiModerationConfig(params.env) !== null : false);
+  const gate = checkCommunityStandingGate(standing, nowMs);
   if (!gate.ok) {
     return { ok: false, status: gate.status, code: gate.code, message: gate.message };
   }
@@ -767,21 +1013,63 @@ export async function updateCommunityComment(params: {
   ) {
     return { ok: false, status: 400, code: 'INVALID_INPUT', message: 'Comment length is out of bounds.' };
   }
-  const contentCheck = await checkCommunityContent({
-    db: params.db,
-    userId: params.currentUserId,
+  const screening = await checkCommunityContent({
     text: body,
     isTeenSegment: standing.segment === 'teen',
-    aiModerationConsented: standing.aiModerationConsentedAtMs !== null,
     env: params.env,
-    fetchImpl: params.fetchImpl,
-    nowMs,
   });
-  if (!contentCheck.ok) {
-    return { ok: false, status: contentCheck.status, code: contentCheck.code, message: contentCheck.message };
+
+  if (screening.kind === 'layer1_rejected') {
+    return { ok: false, status: 400, code: 'MODERATION_REJECTED', message: screening.message };
   }
 
-  // Record the prior comment body for moderation review (PR 3, Item 3).
+  if (screening.kind === 'csam_legal_hold') {
+    await params.db
+      .prepare(
+        `INSERT INTO community_content_edits (id, content_type, content_id, user_id, previous_body, edited_at_ms)
+         VALUES (?, 'comment', ?, ?, ?, ?)`,
+      )
+      .bind(`edit_${generateSessionId().slice(0, 18)}`, params.commentId, params.currentUserId, existing.body, nowMs)
+      .run();
+    await params.db
+      .prepare("UPDATE community_comments SET body = ?, status = 'hidden_by_moderation', legal_hold = 1, updated_at_ms = ? WHERE id = ? AND user_id = ?")
+      .bind(body, nowMs, params.commentId, params.currentUserId)
+      .run();
+    await recordCsamUrgentHold({
+      db: params.db,
+      userId: params.currentUserId,
+      targetType: 'comment',
+      targetId: params.commentId,
+      source: screening.source,
+      codes: screening.codes,
+      nowMs,
+    });
+    return { ok: false, status: 400, code: 'MODERATION_REJECTED', message: 'This content could not be published.' };
+  }
+
+  if (screening.kind === 'layer2_rejected') {
+    if (screening.urgent) {
+      await writeModerationAuditLog({
+        db: params.db,
+        actorUserId: null,
+        action: 'ai_moderation_urgent_flag',
+        targetType: 'user',
+        targetId: params.currentUserId,
+        details: { category: screening.reportReason, codes: screening.codes },
+        nowMs,
+      }).catch(() => {});
+    }
+    return {
+      ok: false,
+      status: 400,
+      code: 'AI_SAFETY_REJECTED',
+      message: screening.message,
+      category: screening.reportReason,
+      guidelinesCategory: screening.guidelinesCategory,
+      appealEligible: true,
+    };
+  }
+
   if (body !== existing.body) {
     await params.db
       .prepare(
@@ -792,10 +1080,23 @@ export async function updateCommunityComment(params: {
       .run();
   }
 
+  const nextStatus = screening.kind === 'pending_review' ? 'pending_review' : 'active';
   await params.db
-    .prepare('UPDATE community_comments SET body = ?, updated_at_ms = ? WHERE id = ? AND user_id = ?')
-    .bind(body, nowMs, params.commentId, params.currentUserId)
+    .prepare('UPDATE community_comments SET body = ?, status = ?, updated_at_ms = ? WHERE id = ? AND user_id = ?')
+    .bind(body, nextStatus, nowMs, params.commentId, params.currentUserId)
     .run();
+
+  if (screening.kind === 'pending_review') {
+    await writeModerationAuditLog({
+      db: params.db,
+      actorUserId: null,
+      action: 'ai_screening_pending_review',
+      targetType: 'comment',
+      targetId: params.commentId,
+      details: { reason: screening.errorMessage },
+      nowMs,
+    }).catch(() => {});
+  }
 
   const row = await params.db
     .prepare(
@@ -809,6 +1110,15 @@ export async function updateCommunityComment(params: {
     )
     .bind(params.commentId)
     .first<CommentJoinedRow>();
+
+  if (screening.kind === 'pending_review') {
+    return {
+      ok: true,
+      pendingReview: true,
+      message: 'Your post is being reviewed.',
+      comment: mapCommentRow(row!, params.currentUserId),
+    };
+  }
 
   return { ok: true, comment: mapCommentRow(row!, params.currentUserId) };
 }
@@ -1036,6 +1346,7 @@ export async function getCommunityStanding(params: {
       bannedReason: string | null;
       pausedUntilIso: string | null;
       guidelinesAcceptedAtIso: string | null;
+      screeningNoticeShownAtIso: string | null;
       aiModerationConsentedAtIso: string | null;
       aiModerationDeclinedAtIso: string | null;
       strikes: Array<{
@@ -1072,6 +1383,8 @@ export async function getCommunityStanding(params: {
     pausedUntilIso: ctx.pausedUntilMs !== null ? new Date(ctx.pausedUntilMs).toISOString() : null,
     guidelinesAcceptedAtIso:
       ctx.guidelinesAcceptedAtMs !== null ? new Date(ctx.guidelinesAcceptedAtMs).toISOString() : null,
+    screeningNoticeShownAtIso:
+      ctx.screeningNoticeShownAtMs !== null ? new Date(ctx.screeningNoticeShownAtMs).toISOString() : null,
     aiModerationConsentedAtIso:
       ctx.aiModerationConsentedAtMs !== null ? new Date(ctx.aiModerationConsentedAtMs).toISOString() : null,
     aiModerationDeclinedAtIso:
@@ -1090,24 +1403,21 @@ export async function getCommunityStanding(params: {
 export async function acceptCommunityGuidelines(params: {
   db: D1DatabaseLike;
   userId: string;
-  aiModerationConsented?: boolean;
+  screeningNoticeShown?: boolean;
   nowMs?: number;
-}): Promise<{ guidelinesAcceptedAtIso: string; aiModerationConsentedAtIso: string | null }> {
+}): Promise<{
+  guidelinesAcceptedAtIso: string;
+  screeningNoticeShownAtIso: string | null;
+  aiModerationConsentedAtIso: string | null;
+}> {
   const nowMs = params.nowMs ?? Date.now();
-  if (params.aiModerationConsented === true) {
+  const recordNotice = params.screeningNoticeShown !== false;
+  if (recordNotice) {
     await params.db
       .prepare(
-        `UPDATE users SET community_guidelines_accepted_at_ms = ?,
-          community_ai_moderation_consented_at_ms = ?, community_ai_moderation_declined_at_ms = NULL
-         WHERE user_id = ?`,
-      )
-      .bind(nowMs, nowMs, params.userId)
-      .run();
-  } else if (params.aiModerationConsented === false) {
-    await params.db
-      .prepare(
-        `UPDATE users SET community_guidelines_accepted_at_ms = ?,
-          community_ai_moderation_consented_at_ms = NULL, community_ai_moderation_declined_at_ms = ?
+        `UPDATE users
+         SET community_guidelines_accepted_at_ms = ?,
+             community_screening_notice_shown_at_ms = COALESCE(community_screening_notice_shown_at_ms, ?)
          WHERE user_id = ?`,
       )
       .bind(nowMs, nowMs, params.userId)
@@ -1120,42 +1430,197 @@ export async function acceptCommunityGuidelines(params: {
   }
   const row = await params.db
     .prepare(
-      'SELECT community_ai_moderation_consented_at_ms, community_ai_moderation_declined_at_ms FROM users WHERE user_id = ? LIMIT 1',
+      'SELECT community_screening_notice_shown_at_ms, community_ai_moderation_consented_at_ms FROM users WHERE user_id = ? LIMIT 1',
     )
     .bind(params.userId)
-    .first<{ community_ai_moderation_consented_at_ms: number | null; community_ai_moderation_declined_at_ms: number | null }>();
+    .first<{
+      community_screening_notice_shown_at_ms: number | null;
+      community_ai_moderation_consented_at_ms: number | null;
+    }>();
   return {
     guidelinesAcceptedAtIso: new Date(nowMs).toISOString(),
+    screeningNoticeShownAtIso:
+      row?.community_screening_notice_shown_at_ms != null
+        ? new Date(Number(row.community_screening_notice_shown_at_ms)).toISOString()
+        : null,
     aiModerationConsentedAtIso:
-      row?.community_ai_moderation_consented_at_ms !== null && row?.community_ai_moderation_consented_at_ms !== undefined
+      row?.community_ai_moderation_consented_at_ms != null
         ? new Date(Number(row.community_ai_moderation_consented_at_ms)).toISOString()
         : null,
   };
 }
 
-export async function setCommunityModerationConsent(params: {
+export async function acknowledgeCommunityScreeningNotice(params: {
   db: D1DatabaseLike;
   userId: string;
-  consented: boolean;
   nowMs?: number;
-}): Promise<{ aiModerationConsentedAtIso: string | null }> {
+}): Promise<{ screeningNoticeShownAtIso: string }> {
   const nowMs = params.nowMs ?? Date.now();
-  if (params.consented) {
-    await params.db
-      .prepare(
-        'UPDATE users SET community_ai_moderation_consented_at_ms = ?, community_ai_moderation_declined_at_ms = NULL WHERE user_id = ?',
-      )
-      .bind(nowMs, params.userId)
-      .run();
-    return { aiModerationConsentedAtIso: new Date(nowMs).toISOString() };
-  }
   await params.db
     .prepare(
-      'UPDATE users SET community_ai_moderation_consented_at_ms = NULL, community_ai_moderation_declined_at_ms = ? WHERE user_id = ?',
+      `UPDATE users
+       SET community_screening_notice_shown_at_ms = COALESCE(community_screening_notice_shown_at_ms, ?)
+       WHERE user_id = ?`,
     )
     .bind(nowMs, params.userId)
     .run();
-  return { aiModerationConsentedAtIso: null };
+  const row = await params.db
+    .prepare('SELECT community_screening_notice_shown_at_ms FROM users WHERE user_id = ? LIMIT 1')
+    .bind(params.userId)
+    .first<{ community_screening_notice_shown_at_ms: number | null }>();
+  const ts = row?.community_screening_notice_shown_at_ms ?? nowMs;
+  return { screeningNoticeShownAtIso: new Date(Number(ts)).toISOString() };
+}
+
+/**
+ * Retries Layer 1 + Layer 2 screening for posts and comments held in `pending_review`
+ * due to a prior Workers AI error or timeout. Invoked from the daily Worker cron.
+ */
+export async function retryPendingCommunityScreening(params: {
+  db: D1DatabaseLike;
+  env?: MeridianWorkerEnv;
+  nowMs?: number;
+  limit?: number;
+}): Promise<{
+  postsProcessed: number;
+  postsPublished: number;
+  postsHidden: number;
+  commentsProcessed: number;
+  commentsPublished: number;
+  commentsHidden: number;
+}> {
+  const nowMs = params.nowMs ?? Date.now();
+  const limit = Math.max(1, Math.min(params.limit ?? 50, 100));
+  let postsProcessed = 0;
+  let postsPublished = 0;
+  let postsHidden = 0;
+  let commentsProcessed = 0;
+  let commentsPublished = 0;
+  let commentsHidden = 0;
+
+  const pendingPosts = await params.db
+    .prepare(
+      `SELECT id, user_id, title, body, segment
+       FROM community_posts
+       WHERE status = 'pending_review'
+       ORDER BY created_at_ms ASC
+       LIMIT ?`,
+    )
+    .bind(limit)
+    .all<{ id: string; user_id: string; title: string; body: string; segment: CommunitySegment }>();
+
+  for (const post of pendingPosts.results) {
+    postsProcessed += 1;
+    const decision = await checkCommunityContent({
+      text: `${post.title}\n${post.body}`,
+      isTeenSegment: post.segment === 'teen',
+      env: params.env,
+    });
+    if (decision.kind === 'allowed') {
+      await params.db
+        .prepare("UPDATE community_posts SET status = 'active', updated_at_ms = ? WHERE id = ?")
+        .bind(nowMs, post.id)
+        .run();
+      postsPublished += 1;
+    } else if (decision.kind === 'csam_legal_hold') {
+      await params.db
+        .prepare("UPDATE community_posts SET status = 'hidden_by_moderation', legal_hold = 1, updated_at_ms = ? WHERE id = ?")
+        .bind(nowMs, post.id)
+        .run();
+      await recordCsamUrgentHold({
+        db: params.db,
+        userId: post.user_id,
+        targetType: 'post',
+        targetId: post.id,
+        source: decision.source,
+        codes: decision.codes,
+        nowMs,
+      });
+      postsHidden += 1;
+    } else if (decision.kind === 'layer1_rejected' || decision.kind === 'layer2_rejected') {
+      await params.db
+        .prepare("UPDATE community_posts SET status = 'hidden_by_moderation', updated_at_ms = ? WHERE id = ?")
+        .bind(nowMs, post.id)
+        .run();
+      await writeModerationAuditLog({
+        db: params.db,
+        actorUserId: null,
+        action: 'ai_screening_retry_rejected',
+        targetType: 'post',
+        targetId: post.id,
+        details: { kind: decision.kind },
+        nowMs,
+      }).catch(() => {});
+      postsHidden += 1;
+    }
+  }
+
+  const pendingComments = await params.db
+    .prepare(
+      `SELECT c.id, c.user_id, c.body, p.segment
+       FROM community_comments c
+       JOIN community_posts p ON p.id = c.post_id
+       WHERE c.status = 'pending_review'
+       ORDER BY c.created_at_ms ASC
+       LIMIT ?`,
+    )
+    .bind(limit)
+    .all<{ id: string; user_id: string; body: string; segment: CommunitySegment }>();
+
+  for (const comment of pendingComments.results) {
+    commentsProcessed += 1;
+    const decision = await checkCommunityContent({
+      text: comment.body,
+      isTeenSegment: comment.segment === 'teen',
+      env: params.env,
+    });
+    if (decision.kind === 'allowed') {
+      await params.db
+        .prepare("UPDATE community_comments SET status = 'active', updated_at_ms = ? WHERE id = ?")
+        .bind(nowMs, comment.id)
+        .run();
+      commentsPublished += 1;
+    } else if (decision.kind === 'csam_legal_hold') {
+      await params.db
+        .prepare("UPDATE community_comments SET status = 'hidden_by_moderation', legal_hold = 1, updated_at_ms = ? WHERE id = ?")
+        .bind(nowMs, comment.id)
+        .run();
+      await recordCsamUrgentHold({
+        db: params.db,
+        userId: comment.user_id,
+        targetType: 'comment',
+        targetId: comment.id,
+        source: decision.source,
+        codes: decision.codes,
+        nowMs,
+      });
+      commentsHidden += 1;
+    } else if (decision.kind === 'layer1_rejected' || decision.kind === 'layer2_rejected') {
+      await params.db
+        .prepare("UPDATE community_comments SET status = 'hidden_by_moderation', updated_at_ms = ? WHERE id = ?")
+        .bind(nowMs, comment.id)
+        .run();
+      await writeModerationAuditLog({
+        db: params.db,
+        actorUserId: null,
+        action: 'ai_screening_retry_rejected',
+        targetType: 'comment',
+        targetId: comment.id,
+        details: { kind: decision.kind },
+        nowMs,
+      }).catch(() => {});
+      commentsHidden += 1;
+    }
+  }
+
+  return {
+    postsProcessed,
+    postsPublished,
+    postsHidden,
+    commentsProcessed,
+    commentsPublished,
+    commentsHidden,
+  };
 }
 
 export async function blockCommunityUser(params: {
@@ -1226,17 +1691,44 @@ export async function unblockCommunityUser(params: {
 export async function submitCommunityAppeal(params: {
   db: D1DatabaseLike;
   userId: string;
-  strikeId: string;
+  strikeId?: string;
+  targetType?: 'post' | 'comment';
+  mappedCategory?: string;
   reason?: string;
   nowMs?: number;
 }): Promise<
-  | { ok: true; appealId: string; strikeId: string }
+  | { ok: true; appealId: string; strikeId: string | null }
   | { ok: false; status: number; code: string; message: string }
 > {
   const nowMs = params.nowMs ?? Date.now();
+  const cleanStrikeId = (params.strikeId ?? '').trim();
+
+  if (!cleanStrikeId && (params.targetType === 'post' || params.targetType === 'comment')) {
+    const appealId = `sappl_${generateSessionId().slice(0, 18)}`;
+    const mappedCategory = (params.mappedCategory ?? 'inappropriate').trim().slice(0, 64);
+    const userReason = (params.reason ?? '').trim().slice(0, 500);
+    await params.db
+      .prepare(
+        `INSERT INTO community_screening_appeals (id, user_id, target_type, mapped_category, user_reason, status, created_at_ms)
+         VALUES (?, ?, ?, ?, ?, 'pending', ?)`,
+      )
+      .bind(appealId, params.userId, params.targetType, mappedCategory, userReason, nowMs)
+      .run();
+    await writeModerationAuditLog({
+      db: params.db,
+      actorUserId: params.userId,
+      action: 'screening_appeal_submitted',
+      targetType: params.targetType,
+      targetId: appealId,
+      details: { mappedCategory, reason: userReason },
+      nowMs,
+    }).catch(() => {});
+    return { ok: true, appealId, strikeId: null };
+  }
+
   const strike = await params.db
     .prepare('SELECT id, user_id, appeal_status FROM community_strikes WHERE id = ? LIMIT 1')
-    .bind(params.strikeId)
+    .bind(cleanStrikeId)
     .first<{ id: string; user_id: string; appeal_status: string }>();
   if (!strike) {
     return { ok: false, status: 404, code: 'NOT_FOUND', message: 'Strike not found.' };
@@ -1249,18 +1741,18 @@ export async function submitCommunityAppeal(params: {
   }
   await params.db
     .prepare("UPDATE community_strikes SET appeal_status = 'pending' WHERE id = ?")
-    .bind(params.strikeId)
+    .bind(cleanStrikeId)
     .run();
   await writeModerationAuditLog({
     db: params.db,
     actorUserId: params.userId,
     action: 'appeal_submitted',
     targetType: 'appeal',
-    targetId: params.strikeId,
+    targetId: cleanStrikeId,
     details: { reason: (params.reason ?? '').slice(0, 500) },
     nowMs,
   }).catch(() => {});
-  return { ok: true, appealId: params.strikeId, strikeId: params.strikeId };
+  return { ok: true, appealId: cleanStrikeId, strikeId: cleanStrikeId };
 }
 
 export async function reportLeaderboardNickname(params: {

@@ -75,4 +75,16 @@ describe('Cloudflare Worker + Pages Preview Configuration Validator', () => {
     assert.ok(res.errors.some((e) => e.includes('overlaps root configuration')));
     assert.ok(res.errors.some((e) => e.includes('env.preview.name must be distinct')));
   });
+
+  it('6. Requires Workers AI binding "AI" across root, preview, and production', () => {
+    const cfg = loadRepoWrangler();
+    delete cfg.ai;
+    delete cfg.env.preview.ai;
+    delete cfg.env.production.ai;
+    const res = validateWranglerConfig(cfg, { mode: 'template' });
+    assert.equal(res.ok, false);
+    assert.ok(res.errors.some((e) => e.includes('root ai.binding "AI"')));
+    assert.ok(res.errors.some((e) => e.includes('env.preview must declare ai.binding "AI"')));
+    assert.ok(res.errors.some((e) => e.includes('env.production must declare ai.binding "AI"')));
+  });
 });

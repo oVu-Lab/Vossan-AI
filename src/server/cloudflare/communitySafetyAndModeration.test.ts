@@ -28,6 +28,7 @@ function setupEnv(envOverrides?: Partial<MeridianWorkerEnv>, fetchImpl?: typeof 
     MERIDIAN_DB: db,
     USER_SYNC_COORDINATOR: createInMemorySyncCoordinatorNamespace(() => NOW_MS),
     ADMIN_MODERATION_SECRET: ADMIN_SECRET,
+    AI: { run: async () => ({ response: 'safe' }) },
     ...envOverrides,
   };
   const worker = createMeridianWorkerHandler({ now: () => NOW_MS, fetchImpl });
@@ -350,164 +351,211 @@ describe('PR 3 — Community Safety & Moderation (gates, Layer 1/2, segments, bl
     db.close();
   });
 
-  it('9a. Layer 2 AI moderation transmits ONLY raw text and rejects flagged content with AI_SAFETY_REJECTED', async () => {
-    const capturedBodies: string[] = [];
-    const mockFetch = (async (input: unknown, init?: { body?: unknown }) => {
-      capturedBodies.push(String(init?.body ?? ''));
-      return new Response(
-        JSON.stringify({ results: [{ flagged: true, categories: { hate: true }, category_scores: { hate: 0.99 } }] }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } },
-      );
-    }) as unknown as typeof fetch;
-    const { env, worker } = setupEnv(
-      {
-        MODERATION_AI_ENDPOINT: 'https://moderation.example.test/v1/moderations',
-        MODERATION_AI_API_KEY: 'test-key',
-        MODERATION_AI_MODEL: 'test-model',
+  it('9a. Required Workers AI Llama Guard screening skips on Layer 1 reject, transmits ONLY text, maps categories, and supports screening appeals', async () => {
+    const capturedCalls: Array<{ model: string; input: Record<string, unknown> }> = [];
+    let verdict = 'safe';
+    const mockAi = {
+      async run(model: string, input: Record<string, unknown>) {
+        capturedCalls.push({ model, input });
+        return { response: verdict };
       },
-      mockFetch,
-    );
-    const user = await registerUser(worker, env, {
-      email: 'ai-user@example.com',
-      birthYear: 1995,
-      birthMonth: 6,
-      handle: 'aiuser',
-    });
-    // Without AI consent the Layer 2 gate blocks posting first.
-    await acceptGuidelines(worker, env, user.cookie);
-    const noConsent = await createPost(worker, env, user.cookie, 'A clean post that Layer 1 allows.');
-    assert.equal(noConsent.res.status, 403);
-    assert.equal(noConsent.json.code, 'COMMUNITY_MODERATION_CONSENT_REQUIRED');
+    };
+    const { db, env, worker } = setupEnv({ AI: mockAi });
+    try {
+      const user = await registerUser(worker, env, {
+        email: 'ai-user@example.com',
+        birthYear: 1995,
+        birthMonth: 6,
+        handle: 'aiuser',
+      });
+      await acceptGuidelines(worker, env, user.cookie);
 
-    await req(worker, env, 'POST', '/api/community/moderation-consent', {
-      cookie: user.cookie,
-      body: { consented: true },
-    });
-    const flagged = await createPost(worker, env, user.cookie, 'A clean post that Layer 1 allows.');
-    assert.equal(flagged.res.status, 400);
-    assert.equal(flagged.json.code, 'AI_SAFETY_REJECTED');
+      // Layer 1 reject MUST stop before calling Workers AI.
+      const l1Blocked = await createPost(worker, env, user.cookie, 'Email me at test@example.com for details');
+      assert.equal(l1Blocked.res.status, 400);
+      assert.equal(capturedCalls.length, 0, 'Layer 1 rejection must not call Workers AI');
 
-    // Privacy: exactly one request, carrying ONLY the raw text.
-    assert.equal(capturedBodies.length, 1);
-    const sent = JSON.parse(capturedBodies[0]) as Record<string, unknown>;
-    assert.deepEqual(Object.keys(sent).sort(), ['input', 'model']);
-    assert.equal(sent.input, 'A steady morning\nA clean post that Layer 1 allows.');
-    assert.equal(String(JSON.stringify(sent)).includes('ai-user@example.com'), false);
-    assert.equal(String(JSON.stringify(sent)).includes('aiuser'), false);
-    assert.equal(String(JSON.stringify(sent)).includes('18_plus'), false);
+      // Layer 2 pass publishes normally.
+      verdict = 'safe';
+      const passed = await createPost(worker, env, user.cookie, 'A clean post that passes both layers.');
+      assert.equal(passed.res.status, 201);
+      assert.equal(capturedCalls.length, 1);
+
+      // Privacy: request payload carries ONLY messages with raw text — no userId, email, handle, ageBand, or IP.
+      const payload = capturedCalls[0]!;
+      assert.equal(payload.model, '@cf/meta/llama-guard-3-8b');
+      assert.deepEqual(Object.keys(payload.input), ['messages']);
+      const serialized = JSON.stringify(payload.input);
+      const messages = payload.input.messages as Array<{ role: string; content: string }>;
+      assert.equal(messages.length, 1);
+      assert.equal(messages[0]?.role, 'user');
+      assert.equal(messages[0]?.content.includes('A steady morning'), true);
+      assert.equal(messages[0]?.content.includes('A clean post that passes both layers.'), true);
+      assert.equal(serialized.includes('ai-user@example.com'), false);
+      assert.equal(serialized.includes('aiuser'), false);
+      assert.equal(serialized.includes(user.user.userId), false);
+      assert.equal(serialized.includes('18_plus'), false);
+      assert.equal(serialized.includes('198.51.100.55'), false);
+
+      // Layer 2 fail blocks with mapped Community Guidelines category + appealEligible.
+      verdict = 'unsafe\nS10';
+      const flagged = await createPost(worker, env, user.cookie, 'Another post that Layer 1 allows.');
+      assert.equal(flagged.res.status, 400);
+      assert.equal(flagged.json.code, 'AI_SAFETY_REJECTED');
+      assert.equal(flagged.json.category, 'harassment');
+      assert.ok(typeof flagged.json.guidelinesCategory === 'string' && flagged.json.guidelinesCategory.length > 0);
+      assert.equal(flagged.json.appealEligible, true);
+
+      // User can request human review via the existing appeals flow.
+      const appeal = await req(worker, env, 'POST', '/api/community/appeals', {
+        cookie: user.cookie,
+        body: {
+          reason: 'This post was flagged in error; please review.',
+          category: 'harassment',
+          targetType: 'post',
+        },
+      });
+      assert.equal(appeal.res.status, 201, `screening appeal should succeed: ${JSON.stringify(appeal.json)}`);
+
+      // Edits (post and comment) are also re-screened.
+      const postId = (passed.json.post as { id: string }).id;
+      verdict = 'unsafe\nS10';
+      const badEdit = await req(worker, env, 'PATCH', `/api/community/posts/${postId}`, {
+        cookie: user.cookie,
+        body: { title: 'Edited title', body: 'Edited body rejected by Layer 2.' },
+      });
+      assert.equal(badEdit.res.status, 400);
+      assert.equal(badEdit.json.code, 'AI_SAFETY_REJECTED');
+
+      verdict = 'safe';
+      const commentRes = await req(worker, env, 'POST', `/api/community/posts/${postId}/comments`, {
+        cookie: user.cookie,
+        body: { body: 'Clean initial comment.' },
+      });
+      assert.equal(commentRes.res.status, 201);
+      const commentId = (commentRes.json.comment as { id: string }).id;
+
+      verdict = 'unsafe\nS10';
+      const badCommentEdit = await req(worker, env, 'PATCH', `/api/community/comments/${commentId}`, {
+        cookie: user.cookie,
+        body: { body: 'Edited comment rejected by Layer 2.' },
+      });
+      assert.equal(badCommentEdit.res.status, 400);
+      assert.equal(badCommentEdit.json.code, 'AI_SAFETY_REJECTED');
+    } finally {
+      db.close();
+    }
   });
 
-  it('9b. Layer 2 provider error fails closed with 503 when configured, and falls back to Layer 1 when open', async () => {
-    const failingFetch = (async () => new Response('boom', { status: 500 })) as unknown as typeof fetch;
-
-    const closed = setupEnv(
-      {
-        MODERATION_AI_ENDPOINT: 'https://moderation.example.test/v1/moderations',
-        MODERATION_AI_API_KEY: 'test-key',
-        MODERATION_AI_FAIL_CLOSED: 'true',
+  it('9b. Workers AI error or timeout saves item as pending_review (hidden from feeds) and retries via scheduled cron', async () => {
+    let shouldFail = true;
+    const flakyAi = {
+      async run() {
+        if (shouldFail) throw new Error('Workers AI transient outage');
+        return { response: 'safe' };
       },
-      failingFetch,
-    );
-    const userClosed = await registerUser(closed.worker, closed.env, {
-      email: 'closed@example.com',
-      birthYear: 1995,
-      birthMonth: 6,
-      handle: 'closeduser',
-    });
-    await acceptGuidelines(closed.worker, closed.env, userClosed.cookie, true);
-    const closedRes = await createPost(closed.worker, closed.env, userClosed.cookie, 'Clean post, provider down.');
-    assert.equal(closedRes.res.status, 503);
-    assert.equal(closedRes.json.code, 'MODERATION_SERVICE_UNAVAILABLE');
-    closed.db.close();
+    };
+    const { db, env, worker } = setupEnv({ AI: flakyAi });
+    try {
+      const user = await registerUser(worker, env, {
+        email: 'pending@example.com',
+        birthYear: 1995,
+        birthMonth: 6,
+        handle: 'pendinguser',
+      });
+      await acceptGuidelines(worker, env, user.cookie);
 
-    const open = setupEnv(
-      {
-        MODERATION_AI_ENDPOINT: 'https://moderation.example.test/v1/moderations',
-        MODERATION_AI_API_KEY: 'test-key',
-      },
-      failingFetch,
-    );
-    const userOpen = await registerUser(open.worker, open.env, {
-      email: 'open@example.com',
-      birthYear: 1995,
-      birthMonth: 6,
-      handle: 'openuser',
-    });
-    await acceptGuidelines(open.worker, open.env, userOpen.cookie, true);
-    const openRes = await createPost(open.worker, open.env, userOpen.cookie, 'Clean post, provider down.');
-    assert.equal(openRes.res.status, 201, 'Fail-open must fall back to Layer 1');
-    const audit = await open.db
-      .prepare("SELECT action FROM moderation_audit_log WHERE action = 'ai_moderation_provider_error' LIMIT 1")
-      .first<{ action: string }>();
-    assert.equal(audit?.action, 'ai_moderation_provider_error');
-    open.db.close();
+      // Provider error -> saved as pending_review, never published unscreened.
+      const pendingRes = await createPost(worker, env, user.cookie, 'Clean post during Workers AI outage.');
+      assert.equal(pendingRes.res.status, 202);
+      assert.equal(pendingRes.json.pendingReview, true);
+      assert.equal(pendingRes.json.message, 'Your post is being reviewed.');
+
+      const feedBefore = await req(worker, env, 'GET', '/api/community/posts', { cookie: user.cookie });
+      assert.equal((feedBefore.json.posts as unknown[]).length, 0, 'pending_review post must stay hidden from feeds');
+
+      // Once Workers AI recovers, the scheduled cron retries screening and publishes the post.
+      shouldFail = false;
+      await worker.scheduled({ cron: '0 3 * * *' }, env);
+
+      const feedAfter = await req(worker, env, 'GET', '/api/community/posts', { cookie: user.cookie });
+      assert.equal((feedAfter.json.posts as unknown[]).length, 1, 'cron retry must publish safe pending_review post');
+    } finally {
+      db.close();
+    }
   });
 
-  it('9c. Withdrawing AI moderation consent pauses new Community posts/comments until re-confirmed (local workspace + export keep working)', async () => {
-    let calls = 0;
-    const flaggingFetch = (async () => {
-      calls += 1;
-      return new Response(
-        JSON.stringify({ results: [{ flagged: true, categories: { hate: true }, category_scores: {} }] }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } },
-      );
-    }) as unknown as typeof fetch;
-    const { db, env, worker } = setupEnv(
-      {
-        MODERATION_AI_ENDPOINT: 'https://moderation.example.test/v1/moderations',
-        MODERATION_AI_API_KEY: 'test-key',
+  it('9c. No screening-consent gate exists; disclosure notice is required once before first post, and CSAM sets legal_hold=1 + urgent queue', async () => {
+    let verdict = 'safe';
+    const mockAi = {
+      async run() {
+        return { response: verdict };
       },
-      flaggingFetch,
-    );
-    const user = await registerUser(worker, env, {
-      email: 'withdraw@example.com',
-      birthYear: 1995,
-      birthMonth: 6,
-      handle: 'withdrawuser',
-    });
-    await acceptGuidelines(worker, env, user.cookie, true);
-    const flagged = await createPost(worker, env, user.cookie, 'Clean post that Layer 1 allows.');
-    assert.equal(flagged.res.status, 400);
-    assert.equal(flagged.json.code, 'AI_SAFETY_REJECTED');
-    assert.equal(calls, 1);
+    };
+    const { db, env, worker } = setupEnv({ AI: mockAi });
+    try {
+      const user = await registerUser(worker, env, {
+        email: 'notice@example.com',
+        birthYear: 1995,
+        birthMonth: 6,
+        handle: 'noticeuser',
+      });
 
-    const withdrawn = await req(worker, env, 'POST', '/api/community/moderation-consent', {
-      cookie: user.cookie,
-      body: { consented: false },
-    });
-    assert.equal(withdrawn.res.status, 200);
-    assert.equal(withdrawn.json.aiModerationConsentedAtIso, null);
+      // Seed guidelines acceptance without screening_notice_shown_at_ms to test the one-time notice gate directly.
+      await db
+        .prepare('UPDATE users SET community_guidelines_accepted_at_ms = ? WHERE user_id = ?')
+        .bind(NOW_MS, user.user.userId)
+        .run();
 
-    // Withdrawal pauses new posts/comments: 403, and Layer 2 is never called.
-    const after = await createPost(worker, env, user.cookie, 'Clean post that Layer 1 allows.');
-    assert.equal(after.res.status, 403, 'After withdrawal new posts are paused');
-    assert.equal(after.json.code, 'COMMUNITY_MODERATION_CONSENT_REQUIRED');
-    assert.equal(calls, 1, 'Layer 2 must not be called after withdrawal');
-    const afterComment = await req(worker, env, 'POST', '/api/community/posts/nonexistent/comments', {
-      cookie: user.cookie,
-      body: { body: 'A comment attempt.' },
-    });
-    // Gate runs before the post lookup, so the pause surfaces even here.
-    assert.equal(afterComment.res.status, 403);
-    assert.equal(afterComment.json.code, 'COMMUNITY_MODERATION_CONSENT_REQUIRED');
+      const beforeNotice = await createPost(worker, env, user.cookie, 'First post before seeing disclosure notice.');
+      assert.equal(beforeNotice.res.status, 403);
+      assert.equal(beforeNotice.json.code, 'COMMUNITY_SCREENING_NOTICE_REQUIRED');
 
-    // The pause is Community-only: standing stays reachable and account export keeps working.
-    const standing = await req(worker, env, 'GET', '/api/community/standing', { cookie: user.cookie });
-    assert.equal(standing.res.status, 200);
-    const exported = await req(worker, env, 'GET', '/api/account/export', { cookie: user.cookie });
-    assert.equal(exported.res.status, 200, 'Account export must keep working after consent withdrawal');
+      // Acknowledge the one-time disclosure notice (not a consent toggle).
+      const ack = await req(worker, env, 'POST', '/api/community/screening-notice/ack', {
+        cookie: user.cookie,
+        body: {},
+      });
+      assert.equal(ack.res.status, 200);
+      assert.ok(ack.json.screeningNoticeShownAtIso, 'must record disclosure notice timestamp');
 
-    // Re-confirming consent unpauses posting, and Layer 2 screens again.
-    const reconsented = await req(worker, env, 'POST', '/api/community/moderation-consent', {
-      cookie: user.cookie,
-      body: { consented: true },
-    });
-    assert.equal(reconsented.res.status, 200);
-    const flaggedAgain = await createPost(worker, env, user.cookie, 'Clean post that Layer 1 allows.');
-    assert.equal(flaggedAgain.res.status, 400);
-    assert.equal(flaggedAgain.json.code, 'AI_SAFETY_REJECTED');
-    assert.equal(calls, 2, 'Layer 2 must screen again after re-consent');
-    db.close();
+      // Even if legacy consent column is cleared/null, posting still works (no consent gate).
+      await db
+        .prepare('UPDATE users SET community_ai_moderation_consented_at_ms = NULL WHERE user_id = ?')
+        .bind(user.user.userId)
+        .run();
+      const afterNotice = await createPost(worker, env, user.cookie, 'First post after disclosure notice.');
+      assert.equal(afterNotice.res.status, 201);
+
+      // CSAM (Llama Guard S4) -> hidden, legal_hold = 1, urgent admin queue, generic rejection only.
+      verdict = 'unsafe\nS4';
+      const csamRes = await createPost(worker, env, user.cookie, 'Triggering simulated S4 response from mock AI.');
+      assert.equal(csamRes.res.status, 400);
+      assert.equal(csamRes.json.code, 'MODERATION_REJECTED');
+      assert.equal(Boolean(csamRes.json.appealEligible), false);
+
+      const heldPost = await db
+        .prepare("SELECT status, legal_hold FROM community_posts WHERE user_id = ? AND legal_hold = 1 LIMIT 1")
+        .bind(user.user.userId)
+        .first<{ status: string; legal_hold: number }>();
+      assert.equal(heldPost?.status, 'hidden_by_moderation');
+      assert.equal(heldPost?.legal_hold, 1);
+
+      const urgentReport = await db
+        .prepare("SELECT reason, status, admin_note FROM community_reports WHERE reason = 'sexual_content' AND status = 'open' AND admin_note LIKE 'URGENT:%' LIMIT 1")
+        .first<{ reason: string; status: string; admin_note: string }>();
+      assert.equal(urgentReport?.reason, 'sexual_content');
+      assert.equal(urgentReport?.status, 'open');
+      assert.match(urgentReport?.admin_note ?? '', /^URGENT:/);
+
+      const urgentAudit = await db
+        .prepare("SELECT action, details_json FROM moderation_audit_log WHERE action = 'csam_legal_hold_urgent' LIMIT 1")
+        .first<{ action: string; details_json: string }>();
+      assert.equal(urgentAudit?.action, 'csam_legal_hold_urgent');
+      assert.match(urgentAudit?.details_json ?? '', /"priority":"urgent"/);
+    } finally {
+      db.close();
+    }
   });
 
   it('10. Under-13 fast purge revokes sessions/devices, deletes PII and non-hold content, preserves legal-hold evidence soft-hidden', async () => {
