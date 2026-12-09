@@ -16,8 +16,10 @@ import {
   Shield,
   Sparkles,
   Target,
+  SlidersHorizontal,
   Timer,
   Trophy,
+  X,
 } from 'lucide-react';
 import { computeAnalyticsRange, getPresetRange } from '../../domain/analytics';
 import { addDays, getGreetingForHour, toDateKey } from '../../domain/dates';
@@ -255,6 +257,7 @@ export const DashboardPage: React.FC = () => {
   const location = useLocation();
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [editMode, setEditMode] = useState(false);
+  const [deckConfigOpen, setDeckConfigOpen] = useState(false);
   const [chartReady, setChartReady] = useState(false);
   const hudIntensity = useHudIntensity(data?.preferences.hudIntensity);
   const [dashboardBoot] = useState(() => {
@@ -660,12 +663,103 @@ export const DashboardPage: React.FC = () => {
     if (order !== data.preferences.dashboardOrder) void updatePreferences({ dashboardOrder: order });
   };
 
+  const lockedPrimaryTaskId = primaryTask?.id ?? null;
+  const lockedPrimaryHabitId = primaryHabitItem?.habit.id ?? null;
+  const secondaryPriorityItems = guidance.topTodayItems.filter((item) => {
+    if (lockedPrimaryTaskId && item.task?.id === lockedPrimaryTaskId) return false;
+    if (lockedPrimaryHabitId && item.habitItem?.habit.id === lockedPrimaryHabitId) return false;
+    return true;
+  });
+  const secondaryScheduledHabits = guidance.scheduledHabits.filter(
+    (item) => !lockedPrimaryHabitId || item.habit.id !== lockedPrimaryHabitId,
+  );
+
+  const missionPct = primaryHabitItem
+    ? Math.min(100, Math.round((primaryHabitItem.stats.todayValue / Math.max(0.01, primaryHabitItem.habit.targetValue)) * 100))
+    : primaryTask
+      ? (primaryTask.completed ? 100 : 0)
+      : primaryAction.kind === 'all_clear'
+        ? 100
+        : dailySummary.overallProgressPercent;
+  const missionProgressText = primaryHabitItem
+    ? `${primaryHabitItem.stats.todayValue} / ${primaryHabitItem.habit.targetValue} ${primaryHabitItem.habit.unit.toUpperCase()}`
+    : primaryAction.progressLabel ?? primaryAction.estimatedLabel ?? (calibrationRequired ? 'STANDBY' : 'READY');
+  const telemetryHeroValue = primaryHabitItem
+    ? primaryHabitItem.stats.todayValue > 0
+      ? `${missionPct}%`
+      : `${primaryHabitItem.habit.targetValue}${primaryHabitItem.habit.unit.toLowerCase().startsWith('min') ? 'M' : ''}`
+    : primaryTask
+      ? `${primaryTask.estimatedMinutes}M`
+      : primaryAction.kind === 'all_clear'
+        ? '100%'
+        : calibrationRequired
+          ? 'INIT'
+          : 'RDY';
+  const telemetryHeroLabel = primaryHabitItem
+    ? 'TARGET LOAD'
+    : primaryTask
+      ? 'ESTIMATED'
+      : 'OBJECTIVE';
+  const isArmed = primaryAction.urgency === 'high' || missionPct === 0;
+
+  const channelCallouts = calibrationRequired
+    ? [
+        { ch: 'CH-01', sector: 'habits' as const, label: 'Habits', readout: 'STANDBY', pct: 0, state: 'READY', color: 'var(--accent-primary)', to: '/habits' },
+        { ch: 'CH-02', sector: 'tasks' as const, label: 'Tasks', readout: 'STANDBY', pct: 0, state: 'READY', color: 'var(--ink-primary)', to: '/planner' },
+        { ch: 'CH-03', sector: 'focus' as const, label: 'Focus', readout: '00m / 45m', pct: 0, state: 'READY', color: 'var(--signal-emerald)', to: '/focus' },
+        { ch: 'CH-04', sector: 'goals' as const, label: 'Goals', readout: 'STANDBY', pct: 0, state: 'READY', color: 'var(--highlight-primary)', to: '/goals' },
+      ]
+    : [
+        {
+          ch: 'CH-01',
+          sector: 'habits' as const,
+          label: 'Habits',
+          readout: `${dailySummary.habitsCompleted}/${dailySummary.habitsScheduled}`,
+          pct: habitPct,
+          state: habitPct >= 100 ? 'LOCKED' : habitPct > 0 ? 'LIVE' : 'READY',
+          color: 'var(--accent-primary)',
+          to: '/habits',
+        },
+        {
+          ch: 'CH-02',
+          sector: 'tasks' as const,
+          label: 'Tasks',
+          readout: `${dailySummary.tasksCompleted}/${dailySummary.tasksTotalToday}`,
+          pct: taskPct,
+          state: taskPct >= 100 ? 'LOCKED' : taskPct > 0 ? 'LIVE' : 'READY',
+          color: 'var(--ink-primary)',
+          to: '/planner',
+        },
+        {
+          ch: 'CH-03',
+          sector: 'focus' as const,
+          label: 'Focus',
+          readout: `${dailySummary.focusMinutesToday}/${dailySummary.focusGoalMinutes}m`,
+          pct: focusPct,
+          state: focusPct >= 100 ? 'LOCKED' : focusPct > 0 ? 'LIVE' : 'READY',
+          color: 'var(--signal-emerald)',
+          to: '/focus',
+        },
+        {
+          ch: 'CH-04',
+          sector: 'goals' as const,
+          label: 'Goals',
+          readout: `${dailySummary.activeGoalsCount} active`,
+          pct: dailySummary.averageGoalProgress,
+          state: dailySummary.averageGoalProgress >= 100 ? 'LOCKED' : dailySummary.averageGoalProgress > 0 ? 'LIVE' : 'READY',
+          color: 'var(--highlight-primary)',
+          to: '/goals',
+        },
+      ];
+
   return (
-    <div className={`space-y-4 ${data.preferences.dashboardDensity === 'compact' ? 'dashboard-density-compact' : ''}`}>
-      {/* Open Single-Row Architectural Pilot Strip (Endfield Drafting Backbone) */}
-      <header className="border-b border-[var(--border-subtle)] pb-3">
-        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-          {/* Left Pilot Identification */}
+    <div className={`space-y-8 ${data.preferences.dashboardDensity === 'compact' ? 'dashboard-density-compact' : ''}`}>
+      {/* ================================================================== */}
+      {/* COMMAND BRIDGE: Minimal Telemetry Rail + Unboxed Holographic Stage */}
+      {/* ================================================================== */}
+      <div className="min-h-[calc(100vh-176px)] flex flex-col justify-between gap-5">
+        {/* Razor-Thin Cockpit Telemetry Header (Deck Config tucked into popover) */}
+        <header className="relative flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-2.5">
           <div className="flex items-center gap-3 min-w-0">
             <Link
               to="/achievements"
@@ -682,62 +776,48 @@ export const DashboardPage: React.FC = () => {
             </Link>
             <div className="min-w-0">
               <div className="flex items-center gap-2 min-w-0">
-                <p className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)] truncate">
-                  {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: '2-digit' }).toUpperCase()}
-                  {' // '}{guidance.currentBlock} BLOCK{' // '}
-                  <span className="text-[var(--ink-secondary)]">
-                    {levelInfo.title.toUpperCase()} LV {String(levelInfo.level).padStart(2, '0')}
-                  </span>
-                  <span className={`hidden 2xl:inline sigil-tier-${liveSigil.tier} text-[var(--ink-muted)]`}>
-                    {' // '}{sigilTheme.family}
-                  </span>
-                </p>
-              </div>
-              <div className="mt-0.5 flex items-center gap-2.5 min-w-0">
-                <h1 className="truncate font-display text-lg sm:text-[21px] font-bold tracking-tight leading-tight text-[var(--ink-primary)]">
-                  {greeting}, {data.profile.displayName}
+                <h1 className="font-hud text-xs sm:text-[13px] font-bold uppercase tracking-[0.16em] text-[var(--ink-primary)] truncate">
+                  COMMAND BRIDGE // {data.profile.displayName}
                 </h1>
                 <span className="inline-flex items-center gap-1.5 font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--signal-emerald)] shrink-0">
-                  <span aria-hidden="true" className="h-[5px] w-[5px] rounded-full bg-[var(--signal-emerald)] shadow-[0_0_6px_var(--signal-emerald)]" />
+                  <span aria-hidden="true" className="h-[5px] w-[5px] rounded-full bg-[var(--signal-emerald)]" />
                   ONLINE
                 </span>
               </div>
+              <p className="font-mono text-[9.5px] font-medium uppercase tracking-[0.13em] text-[var(--ink-muted)] truncate">
+                {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: '2-digit' }).toUpperCase()}
+                {' · '}{guidance.currentBlock} WINDOW{' · '}{levelInfo.title.toUpperCase()} · {sigilTheme.family}
+              </p>
             </div>
           </div>
 
-          {/* Right Single-Row Instrument Rail */}
-          <div className="flex flex-wrap lg:flex-nowrap items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <Link
               to="/achievements"
               data-testid="dashboard-xp-header"
-              className={`group mecha-btn mecha-btn-secondary inline-flex min-h-[34px] items-center gap-2 pl-1.5 pr-2.5 py-0.5 shrink-0 ${xpSurge ? 'mecha-xp-surge' : ''}`}
+              className={`group mecha-btn mecha-btn-secondary inline-flex min-h-[32px] items-center gap-2 pl-1.5 pr-2.5 py-0.5 shrink-0 ${xpSurge ? 'mecha-xp-surge' : ''}`}
             >
               <span
-                className="inline-flex h-[22px] items-center justify-center px-1.5 font-hud text-[10px] font-bold tracking-[0.08em] text-[var(--surface-canvas)] bg-[var(--ink-primary)] shrink-0"
-                style={{
-                  clipPath: 'polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%)',
-                }}
+                className="inline-flex h-[20px] items-center justify-center px-1.5 font-hud text-[9.5px] font-bold tracking-[0.08em] text-[var(--surface-canvas)] bg-[var(--ink-primary)] shrink-0"
+                style={{ clipPath: 'polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%)' }}
               >
                 LV {String(levelInfo.level).padStart(2, '0')}
               </span>
-              <span className="inline-flex flex-col justify-center gap-0.5 min-w-[74px]">
+              <span className="inline-flex flex-col justify-center gap-0.5 min-w-[70px]">
                 <span className="inline-flex items-baseline gap-1 leading-none">
-                  <span className="font-mono text-[10.5px] font-semibold tabular-nums text-[var(--ink-primary)]">
+                  <span className="font-mono text-[10px] font-semibold tabular-nums text-[var(--ink-primary)]">
                     {xpSummary.displayedXp} XP
                   </span>
                   {xpSummary.pendingXp > 0 && (
-                    <span className="font-mono text-[9.5px] font-semibold tabular-nums text-[var(--highlight-primary)]">
+                    <span className="font-mono text-[9px] font-semibold tabular-nums text-[var(--highlight-primary)]">
                       +{xpSummary.pendingXp}
                     </span>
                   )}
-                  <span className="hidden 2xl:inline font-mono text-[9px] tracking-[0.06em] text-[var(--ink-muted)] tabular-nums">
-                    // {xpToNextRank} TO LV {levelInfo.level + 1}
-                  </span>
                 </span>
                 <SegmentedGauge
                   percent={levelInfo.progressPercent}
                   segments={8}
-                  height={4}
+                  height={3}
                   color="var(--accent-primary)"
                   label={`Level ${levelInfo.level} XP progress ${levelInfo.progressPercent}%`}
                 />
@@ -747,310 +827,352 @@ export const DashboardPage: React.FC = () => {
               </span>
             </Link>
 
-            <span aria-hidden="true" className="hidden lg:inline h-4 w-[1px] bg-[var(--border-subtle)]" />
-
-            <div className="flex items-center gap-1.5 shrink-0">
-              <Button className="min-h-[34px] !px-2.5" size="sm" variant="secondary" onClick={() => navigate('/planner')}>
-                <Plus className="w-3.5 h-3.5" />Task
-              </Button>
-              <Button className="min-h-[34px] !px-2.5" size="sm" variant="secondary" onClick={() => navigate('/focus')}>
-                <Timer className="w-3.5 h-3.5" />Focus
-              </Button>
-              <Button className="min-h-[34px] !px-2.5" size="sm" variant={editMode ? 'primary' : 'secondary'} onClick={() => setEditMode((editing) => !editing)}>
-                <ArrowUpDown className="w-3.5 h-3.5" />
-                <span className="hidden xl:inline">Edit layout</span>
-                <span className="xl:hidden">Layout</span>
-              </Button>
-            </div>
-
-            <span aria-hidden="true" className="hidden lg:inline h-4 w-[1px] bg-[var(--border-subtle)]" />
-
-            <div className="flex items-center gap-1.5 ml-auto lg:ml-0 shrink-0">
-              <span className="hidden 2xl:inline font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">Density</span>
-              <SegmentedTabs
-                ariaLabel="Dashboard density"
-                active={data.preferences.dashboardDensity ?? 'comfortable'}
-                onChange={(density) => void updatePreferences({ dashboardDensity: density })}
-                items={[
-                  { id: 'comfortable', label: 'Comfortable' },
-                  { id: 'compact', label: 'Compact' },
-                ]}
-              />
-              {editMode && (
-                <Button size="sm" variant="secondary" onClick={() => setCustomizeOpen(true)}>Classic customize</Button>
-              )}
-            </div>
-          </div>
-        </div>
-      </header>
-
-      {/* Paused Calibration Resume Banner */}
-      {hasPausedCalibration && (
-        <div className="mecha-architectural border-l-2 border-l-[var(--accent-primary)] px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 min-w-0">
-            <p className="font-display text-sm font-semibold text-[var(--ink-primary)]">
-              Resume AI Personal Calibration
-            </p>
-            <p className="text-xs text-[var(--ink-secondary)]">
-              Your interview progress is saved locally.
-            </p>
-          </div>
-          <Button size="sm" variant="secondary" onClick={() => navigate('/onboarding')} className="shrink-0">
-            <Sparkles className="w-3.5 h-3.5" />
-            Resume
-          </Button>
-        </div>
-      )}
-
-      {/* ================================================================== */}
-      {/* FOCAL HERO ROW: Open Mission Lock-On (7) + Daily Core Reactor (5)  */}
-      {/* ================================================================== */}
-      <section aria-label="Today's focus and daily progress" className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        {/* Hero Anchor: Flattened Endfield Mission Lock-On Stage (Zero Box-in-Box) */}
-        {(() => {
-          const missionPct = primaryHabitItem
-            ? Math.min(100, Math.round((primaryHabitItem.stats.todayValue / Math.max(0.01, primaryHabitItem.habit.targetValue)) * 100))
-            : primaryTask
-              ? (primaryTask.completed ? 100 : 0)
-              : primaryAction.kind === 'all_clear'
-                ? 100
-                : dailySummary.overallProgressPercent;
-          const missionProgressText = primaryHabitItem
-            ? `${primaryHabitItem.stats.todayValue} / ${primaryHabitItem.habit.targetValue} ${primaryHabitItem.habit.unit.toUpperCase()}`
-            : primaryAction.progressLabel ?? primaryAction.estimatedLabel ?? (calibrationRequired ? 'STANDBY' : 'READY');
-          const telemetryHeroValue = primaryHabitItem
-            ? primaryHabitItem.stats.todayValue > 0
-              ? `${missionPct}%`
-              : `${primaryHabitItem.habit.targetValue}${primaryHabitItem.habit.unit.toLowerCase().startsWith('min') ? 'M' : ''}`
-            : primaryTask
-              ? `${primaryTask.estimatedMinutes}M`
-              : primaryAction.kind === 'all_clear'
-                ? '100%'
-                : calibrationRequired
-                  ? 'INIT'
-                  : 'RDY';
-          const telemetryHeroLabel = primaryHabitItem
-            ? 'TARGET LOAD'
-            : primaryTask
-              ? 'ESTIMATED'
-              : 'OBJECTIVE';
-          const isArmed = primaryAction.urgency === 'high' || missionPct === 0;
-          return (
-            <HudPanel
-              code="PRI-01"
-              title="PRIMARY OBJECTIVE"
-              subtitle={primaryAction.contextTag}
-              hero
-              telemetry={
-                calibrationRequired
-                  ? <PanelTelemetry label="STATUS:" value="STANDBY" tone="amber" />
-                  : <PanelTelemetry label="QUEUE:" value={guidance.topTodayItems.length} tone={guidance.topTodayItems.length > 0 ? 'emerald' : 'neutral'} />
-              }
-              status={primaryStatus}
-              boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
-              bootIndex={0}
-              compact={data.preferences.dashboardDensity === 'compact'}
-              editing={editMode}
-              className="lg:col-span-7 min-w-0 flex flex-col justify-between"
-              testId="dashboard-next-action"
+            <Button
+              size="sm"
+              variant={deckConfigOpen || editMode ? 'secondary' : 'ghost'}
+              onClick={() => setDeckConfigOpen((open) => !open)}
+              aria-expanded={deckConfigOpen}
+              aria-controls="dashboard-deck-config-popover"
+              data-testid="dashboard-deck-config-btn"
+              className="min-h-[32px] !px-2.5 font-mono text-[10.5px] uppercase tracking-[0.09em]"
             >
-              <div className="relative grid grid-cols-1 md:grid-cols-[1fr_164px] gap-4 items-stretch h-full">
-                {/* Left Zone: Mission Brief, Optical Progress Conduit & Action Dock */}
-                <div className="relative z-10 flex flex-col justify-between gap-3 min-w-0">
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-2 font-mono text-[9.5px] font-semibold uppercase tracking-[0.15em] text-[var(--ink-muted)]">
-                        <span
-                          className="w-1.5 h-1.5 inline-block shrink-0"
-                          style={{ backgroundColor: urgencyAccent, boxShadow: `0 0 6px ${urgencyAccent}` }}
-                          aria-hidden="true"
-                        />
-                        LOCKED TARGET // NEXT STEP
-                      </span>
-                      <span
-                        className="inline-flex items-center bg-[var(--surface-subtle)] border-l-2 border-[var(--accent-primary)] px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-primary)] shrink-0"
-                        style={{ clipPath: 'polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%)' }}
-                      >
-                        {primaryAction.contextTag}
-                      </span>
-                    </div>
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Deck Config</span>
+            </Button>
+          </div>
 
-                    <div className="space-y-1">
-                      <h2 className="font-display text-xl sm:text-[23px] font-bold tracking-tight text-[var(--ink-primary)] leading-snug">
-                        {primaryAction.title}
-                      </h2>
-                      <p className="text-[12.5px] text-[var(--ink-secondary)] leading-relaxed max-w-2xl line-clamp-2">
-                        {primaryAction.whyItMatters}
-                      </p>
-                    </div>
-
-                    {/* Optical Progress Conduit */}
-                    <div className="space-y-1 pt-0.5">
-                      <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.12em] tabular-nums">
-                        <span className="text-[var(--ink-secondary)]">{missionProgressText}</span>
-                        <span className="font-semibold text-[var(--ink-primary)]">{missionPct}%</span>
-                      </div>
-                      <SegmentedGauge
-                        percent={missionPct}
-                        segments={18}
-                        height={8}
-                        color="var(--accent-primary)"
-                        label={`Primary objective progress ${missionPct}%`}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Sculpted Execution Dock */}
-                  <div className="pt-2.5 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
-                    {primaryTask ? (
-                      <div className="flex flex-wrap items-center gap-2 w-full">
-                        <Button
-                          size="md"
-                          className="min-h-[36px] px-4"
-                          onClick={(event) => {
-                            playInterfaceSound('complete');
-                            if (!primaryTask.completed && hudIntensity.level !== 'minimal') {
-                              const source = event.currentTarget.getBoundingClientRect();
-                              emitMechaVfx({
-                                x: event.clientX > 0 ? event.clientX : source.left + source.width / 2,
-                                y: event.clientY > 0 ? event.clientY : source.top + source.height / 2,
-                                color: '#2CF6FF',
-                                xpLabel: '+25 XP',
-                                sparkCount: 14,
-                              });
-                              const target = document.querySelector<HTMLElement>('[data-testid="sidebar-xp-card"]')?.getBoundingClientRect();
-                              if (target) {
-                                setXpFlight({ left: source.left, top: source.top, x: target.left - source.left, y: target.top - source.top });
-                                window.setTimeout(() => setXpFlight(null), 520);
-                              }
-                            }
-                            if (!primaryTask.completed) {
-                              setTaskCheckAnimating(true);
-                              window.setTimeout(() => setTaskCheckAnimating(false), 520);
-                            }
-                            void toggleTask(primaryTask);
-                          }}
-                        >
-                          <CheckCircle2 className={`w-4 h-4 ${taskCheckAnimating ? 'hud-complete-check' : ''}`} />
-                          {primaryAction.ctaLabel}
-                        </Button>
-                        <Button size="md" variant="secondary" className="min-h-[36px] px-3.5" onClick={() => navigate('/focus')}>
-                          <Timer className="w-4 h-4" />
-                          Focus {primaryTask.estimatedMinutes}m
-                        </Button>
-                        <Link
-                          to="/planner"
-                          className="mecha-keycap ml-auto inline-flex min-h-[34px] items-center gap-1.5 px-3 text-xs font-mono uppercase tracking-[0.08em] text-[var(--ink-primary)]"
-                        >
-                          Open Planner <ArrowRight className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                        </Link>
-                      </div>
-                    ) : primaryHabitItem ? (
-                      <HabitProgressControl
-                        habit={primaryHabitItem.habit}
-                        currentValue={primaryHabitItem.stats.todayValue}
-                        completed={primaryHabitItem.stats.todayCompleted}
-                        onCommitValue={(val) => commitHabitProgress(primaryHabitItem.habit, today, val)}
-                        variant="compact"
-                      />
-                    ) : primaryAction.kind === 'start_setup' ? (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button size="md" className="min-h-[36px] px-4" onClick={() => navigate('/onboarding')}>
-                          <Sparkles className="w-4 h-4" />
-                          Start Calibration
-                        </Button>
-                        <Button size="md" variant="secondary" className="min-h-[36px] px-3.5" onClick={() => navigate('/habits')}>
-                          <Plus className="w-4 h-4" />
-                          Add First Habit
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button size="md" className="min-h-[36px] px-4" onClick={() => navigate(primaryAction.route)}>
-                          {primaryAction.ctaLabel}
-                          <ArrowRight className="w-4 h-4" />
-                        </Button>
-                        {primaryAction.kind === 'all_clear' && (
-                          <Button size="md" variant="secondary" className="min-h-[36px] px-3.5" onClick={() => navigate('/planner')}>
-                            Plan Tomorrow
-                          </Button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Right Zone: Hairline-Separated Editorial Telemetry Column */}
-                <aside
-                  aria-label="Mission telemetry"
-                  className="relative flex flex-row md:flex-col justify-between items-center md:items-stretch gap-3 pt-2.5 md:pt-0 md:pl-4 border-t md:border-t-0 md:border-l border-[var(--border-subtle)]"
+          {/* Collapsible Deck Config Popover (keeps dashboardLayoutModel & density accessible, hidden on load) */}
+          {deckConfigOpen && (
+            <div
+              id="dashboard-deck-config-popover"
+              data-testid="dashboard-deck-config-popover"
+              role="region"
+              aria-label="Deck configuration"
+              className="endfield-console-drawer absolute right-0 top-[calc(100%+8px)] z-30 w-[290px] max-w-[calc(100vw-2rem)] p-3.5 space-y-3"
+            >
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+                  CFG // DECK CONFIGURATION
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setDeckConfigOpen(false)}
+                  aria-label="Close deck configuration"
+                  className="p-1 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
                 >
-                  {/* Luminous 2px Top Signal Rail (3% WuWa focal lighting) */}
-                  <span
-                    aria-hidden="true"
-                    className="hidden md:block pointer-events-none absolute top-0 left-4 right-0 h-[2px]"
-                    style={{
-                      background: isArmed
-                        ? 'linear-gradient(90deg, #FF6B1A 0%, #FFB020 75%, transparent 100%)'
-                        : 'linear-gradient(90deg, #2CF6FF 0%, #00B8D4 75%, transparent 100%)',
-                    }}
-                  />
-
-                  <div className="md:pt-2.5 space-y-1">
-                    <span className="block font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-muted)]">
-                      {telemetryHeroLabel}
-                    </span>
-                    <p className="font-display text-[32px] md:text-[38px] font-bold tracking-tight leading-none tabular-nums text-[var(--ink-primary)]">
-                      {telemetryHeroValue}
-                    </p>
-                  </div>
-
-                  {/* Calm Static Frequency Signature (Zero Idle GPU Cost) + Status Tag */}
-                  <div className="flex flex-col items-end md:items-start gap-2">
-                    <div aria-hidden="true" className="hidden md:flex items-end gap-[3px] h-[14px] w-full">
-                      {[0.38, 0.72, 0.52, 0.95, 0.66, 0.85, 0.48, 0.76].map((h, i) => (
-                        <span
-                          key={i}
-                          className="flex-1"
-                          style={{
-                            height: `${Math.round(h * 13)}px`,
-                            backgroundColor: isArmed && i >= 6
-                              ? 'var(--highlight-primary)'
-                              : i < Math.max(2, Math.round((missionPct / 100) * 8))
-                                ? 'var(--accent-primary)'
-                                : 'var(--border-strong)',
-                            opacity: isArmed && i >= 6 ? 0.9 : 0.75,
-                          }}
-                        />
-                      ))}
-                    </div>
-                    <span
-                      className={`inline-flex items-center gap-1.5 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.16em] border ${
-                        isArmed
-                          ? 'border-[var(--highlight-primary)]/55 bg-[var(--highlight-primary)]/12 text-[var(--highlight-primary)]'
-                          : 'border-[var(--accent-primary)]/50 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
-                      }`}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="h-1.5 w-1.5"
-                        style={{
-                          backgroundColor: isArmed ? 'var(--highlight-primary)' : 'var(--accent-primary)',
-                        }}
-                      />
-                      {isArmed ? 'ARMED' : 'ACTIVE'}
-                    </span>
-                  </div>
-
-                  <div className="hidden md:flex pt-2 border-t border-[var(--border-subtle)] items-center justify-between gap-2 font-mono text-[9px] uppercase tracking-[0.11em] text-[var(--ink-muted)]">
-                    <span className="tabular-nums">Q:{String(guidance.topTodayItems.length).padStart(2, '0')}</span>
-                    <span className="whitespace-nowrap">{missionPct >= 100 ? 'COMPLETE' : 'LOCKED'}</span>
-                  </div>
-                </aside>
+                  <X className="w-3.5 h-3.5" />
+                </button>
               </div>
-            </HudPanel>
-          );
-        })()}
+              <div className="space-y-1.5">
+                <span className="block font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                  Surface Density
+                </span>
+                <SegmentedTabs
+                  ariaLabel="Dashboard density"
+                  active={data.preferences.dashboardDensity ?? 'comfortable'}
+                  onChange={(density) => void updatePreferences({ dashboardDensity: density })}
+                  items={[
+                    { id: 'comfortable', label: 'Comfortable' },
+                    { id: 'compact', label: 'Compact' },
+                  ]}
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--border-subtle)]">
+                <Button
+                  size="sm"
+                  variant={editMode ? 'primary' : 'secondary'}
+                  onClick={() => setEditMode((editing) => !editing)}
+                  className="flex-1"
+                >
+                  <ArrowUpDown className="w-3.5 h-3.5" />
+                  {editMode ? 'Done Editing' : 'Edit layout'}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setDeckConfigOpen(false);
+                    setCustomizeOpen(true);
+                  }}
+                >
+                  Customize
+                </Button>
+              </div>
+            </div>
+          )}
+        </header>
+
+        {/* Paused Calibration Resume Banner */}
+        {hasPausedCalibration && (
+          <div className="border-l-2 border-l-[var(--accent-primary)] bg-[var(--surface-subtle)]/45 px-4 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 min-w-0">
+              <p className="font-display text-xs font-semibold uppercase tracking-[0.06em] text-[var(--ink-primary)]">
+                Resume AI Personal Calibration
+              </p>
+              <p className="text-xs text-[var(--ink-secondary)]">
+                Your interview progress is saved locally.
+              </p>
+            </div>
+            <Button size="sm" variant="secondary" onClick={() => navigate('/onboarding')} className="shrink-0">
+              <Sparkles className="w-3.5 h-3.5" />
+              Resume
+            </Button>
+          </div>
+        )}
+
+        {/* Asymmetric Unboxed Holographic Command Bridge (Centerpiece 7 + Primary Objective & Modules 5) */}
+        <section
+          aria-label="Holographic command bridge"
+          className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center py-2"
+        >
+          {/* LEFT / CENTER STAGE (7 cols): Unboxed Holographic Orbital Core + Vector Drafting Callouts */}
+          <div
+            data-testid="dashboard-holographic-stage"
+            className="endfield-stage lg:col-span-7 relative flex flex-col md:flex-row items-center justify-between gap-6 py-4 px-2 sm:px-4 min-w-0"
+          >
+            {/* Subtle oversized translucent drafting index watermark */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none select-none hidden sm:block absolute -top-2 left-1 font-hud text-[84px] font-black leading-none tracking-tighter text-[var(--ink-primary)] opacity-[0.03] dark:opacity-[0.045]"
+            >
+              00
+            </span>
+
+            {/* Floating Unboxed Holographic Reactor Assembly */}
+            <div className="relative z-10 flex flex-col items-center justify-center shrink-0">
+              <div className="flex items-center gap-2 mb-2 font-mono text-[9.5px] uppercase tracking-[0.18em] text-[var(--ink-muted)]">
+                <span className="h-[1px] w-6 bg-[var(--accent-primary)]/50" aria-hidden="true" />
+                <span>DC-00 // DAILY CORE</span>
+                <span className="h-[1px] w-6 bg-[var(--border-strong)]" aria-hidden="true" />
+              </div>
+
+              <HexReactorDial
+                size="hero"
+                showLegend={false}
+                habitPct={habitPct}
+                taskPct={taskPct}
+                focusPct={focusPct}
+                overallPct={dailySummary.overallProgressPercent}
+                goalsPct={dailySummary.averageGoalProgress}
+                calibrationRequired={calibrationRequired}
+                intensityLevel={hudIntensity.level}
+                paused={hudIntensity.paused}
+                highlightedChannel={highlightedChannel}
+                ariaLabel={`Daily progress ${dailySummary.overallProgressPercent}%: habits ${dailySummary.habitsCompleted} of ${dailySummary.habitsScheduled}, tasks ${dailySummary.tasksCompleted} of ${dailySummary.tasksTotalToday}, focus ${dailySummary.focusMinutesToday} of ${dailySummary.focusGoalMinutes} minutes`}
+              />
+
+              <div className="mt-2.5 flex items-center gap-4 font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)] tabular-nums">
+                <span>CORE {dailySummary.overallProgressPercent}%</span>
+                <span aria-hidden="true" className="text-[var(--border-strong)]">/</span>
+                <span>QUEUE {String(guidance.topTodayItems.length).padStart(2, '0')}</span>
+                <span aria-hidden="true" className="text-[var(--border-strong)]">/</span>
+                <span>{calibrationRequired ? 'STANDBY' : 'NOMINAL'}</span>
+              </div>
+            </div>
+
+            {/* Vector Drafting Callouts for CH-01 through CH-04 */}
+            <div className="relative z-10 flex-1 w-full min-w-0 space-y-2">
+              <div className="flex items-center justify-between pb-1.5 border-b border-[var(--border-subtle)] font-mono text-[9px] uppercase tracking-[0.16em] text-[var(--ink-muted)]">
+                <span>CHANNEL TELEMETRY</span>
+                <span>VECTOR LINK</span>
+              </div>
+              <div className="divide-y divide-[var(--border-subtle)]">
+                {channelCallouts.map((row) => (
+                  <Link
+                    key={row.ch}
+                    to={row.to}
+                    onMouseEnter={() => setHighlightedChannel(row.sector)}
+                    onMouseLeave={() => setHighlightedChannel(null)}
+                    onFocus={() => setHighlightedChannel(row.sector)}
+                    onBlur={() => setHighlightedChannel(null)}
+                    style={{ borderLeftColor: row.color }}
+                    className="endfield-callout group"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 min-w-0">
+                        <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)] shrink-0">
+                          {row.ch}
+                        </span>
+                        <span className="font-display text-[13px] font-semibold text-[var(--ink-primary)] group-hover:text-[var(--accent-primary)] transition-colors truncate">
+                          {row.label}
+                        </span>
+                      </span>
+                      <span className="font-mono text-[10.5px] font-semibold tabular-nums text-[var(--ink-primary)] shrink-0">
+                        {row.readout}
+                        <span className="ml-1.5 text-[var(--ink-muted)] font-normal">{row.pct}%</span>
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2.5">
+                      <ChannelLedBar percent={row.pct} color={row.color} segments={10} standby={calibrationRequired} />
+                      <span className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)] shrink-0">
+                        {row.state}
+                      </span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* RIGHT COMMAND CLUSTER (5 cols): Single Commanding Primary Objective + Quick-Jump Module Tiles */}
+          <div className="lg:col-span-5 flex flex-col gap-4 min-w-0">
+            {/* Locked Primary Objective (Unboxed Architectural Briefing + Sole Primary Trigger) */}
+            <section
+              aria-label="Primary objective"
+              data-testid="dashboard-next-action"
+              className="relative border-t-2 border-t-[var(--accent-primary)] border-b border-b-[var(--border-subtle)] bg-[var(--surface-panel)]/55 px-4 py-4 space-y-3.5"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center gap-2 font-mono text-[9.5px] font-semibold uppercase tracking-[0.15em] text-[var(--ink-muted)]">
+                    <span
+                      className="h-1.5 w-1.5 shrink-0"
+                      style={{ backgroundColor: urgencyAccent }}
+                      aria-hidden="true"
+                    />
+                    <span>PRI-01 // LOCKED OBJECTIVE</span>
+                  </div>
+                  <h2 className="font-display text-xl sm:text-[22px] font-bold tracking-tight text-[var(--ink-primary)] leading-snug">
+                    {primaryAction.title}
+                  </h2>
+                </div>
+                <div className="text-right shrink-0 pl-3 border-l border-[var(--border-subtle)]">
+                  <span className="block font-mono text-[8.5px] uppercase tracking-[0.16em] text-[var(--ink-muted)]">
+                    {telemetryHeroLabel}
+                  </span>
+                  <span className="font-hud text-2xl font-black tracking-tight tabular-nums text-[var(--ink-primary)] leading-none">
+                    {telemetryHeroValue}
+                  </span>
+                </div>
+              </div>
+
+              <p className="text-[12.5px] text-[var(--ink-secondary)] leading-relaxed line-clamp-2">
+                {primaryAction.whyItMatters}
+              </p>
+
+              {/* Optical Progress Conduit */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2 font-mono text-[9.5px] uppercase tracking-[0.12em] tabular-nums">
+                  <span className="text-[var(--ink-secondary)]">{missionProgressText}</span>
+                  <span className="font-semibold text-[var(--ink-primary)]">{missionPct}% · {isArmed ? 'ARMED' : 'ACTIVE'}</span>
+                </div>
+                <SegmentedGauge
+                  percent={missionPct}
+                  segments={16}
+                  height={6}
+                  color="var(--accent-primary)"
+                  label={`Primary objective progress ${missionPct}%`}
+                />
+              </div>
+
+              {/* Sole Primary Execution Trigger Above the Fold */}
+              <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-wrap items-center gap-2">
+                {primaryTask ? (
+                  <>
+                    <Button
+                      size="md"
+                      variant="primary"
+                      className="min-h-[38px] px-4 flex-1 sm:flex-none"
+                      onClick={(event) => {
+                        playInterfaceSound('complete');
+                        if (!primaryTask.completed && hudIntensity.level !== 'minimal') {
+                          const source = event.currentTarget.getBoundingClientRect();
+                          emitMechaVfx({
+                            x: event.clientX > 0 ? event.clientX : source.left + source.width / 2,
+                            y: event.clientY > 0 ? event.clientY : source.top + source.height / 2,
+                            color: '#2CF6FF',
+                            xpLabel: '+25 XP',
+                            sparkCount: 14,
+                          });
+                          const target = document.querySelector<HTMLElement>('[data-testid="sidebar-xp-card"]')?.getBoundingClientRect();
+                          if (target) {
+                            setXpFlight({ left: source.left, top: source.top, x: target.left - source.left, y: target.top - source.top });
+                            window.setTimeout(() => setXpFlight(null), 520);
+                          }
+                        }
+                        if (!primaryTask.completed) {
+                          setTaskCheckAnimating(true);
+                          window.setTimeout(() => setTaskCheckAnimating(false), 520);
+                        }
+                        void toggleTask(primaryTask);
+                      }}
+                    >
+                      <CheckCircle2 className={`w-4 h-4 ${taskCheckAnimating ? 'hud-complete-check' : ''}`} />
+                      {primaryAction.ctaLabel}
+                    </Button>
+                    <Button size="md" variant="secondary" className="min-h-[38px] px-3" onClick={() => navigate('/focus')}>
+                      <Timer className="w-3.5 h-3.5" />
+                      Focus {primaryTask.estimatedMinutes}m
+                    </Button>
+                  </>
+                ) : primaryHabitItem ? (
+                  <HabitProgressControl
+                    habit={primaryHabitItem.habit}
+                    currentValue={primaryHabitItem.stats.todayValue}
+                    completed={primaryHabitItem.stats.todayCompleted}
+                    onCommitValue={(val) => commitHabitProgress(primaryHabitItem.habit, today, val)}
+                    variant="compact"
+                    primaryCta
+                  />
+                ) : primaryAction.kind === 'start_setup' ? (
+                  <>
+                    <Button size="md" variant="primary" className="min-h-[38px] px-4" onClick={() => navigate('/onboarding')}>
+                      <Sparkles className="w-4 h-4" />
+                      Start Calibration
+                    </Button>
+                    <Button size="md" variant="secondary" className="min-h-[38px] px-3" onClick={() => navigate('/habits')}>
+                      <Plus className="w-4 h-4" />
+                      Add Habit
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button size="md" variant="primary" className="min-h-[38px] px-4" onClick={() => navigate(primaryAction.route)}>
+                      {primaryAction.ctaLabel}
+                      <ArrowRight className="w-4 h-4" />
+                    </Button>
+                    {primaryAction.kind === 'all_clear' && (
+                      <Button size="md" variant="secondary" className="min-h-[38px] px-3" onClick={() => navigate('/planner')}>
+                        Plan Tomorrow
+                      </Button>
+                    )}
+                  </>
+                )}
+              </div>
+            </section>
+
+            {/* Sleek Angled Quick-Jump Module Tiles */}
+            <nav aria-label="Quick module access" className="grid grid-cols-2 gap-2.5">
+              {[
+                { code: 'PL-01', label: 'Daily Planner', meta: `${dailySummary.tasksCompleted}/${dailySummary.tasksTotalToday} tasks`, to: '/planner', icon: Calendar },
+                { code: 'HB-02', label: 'Habit Protocols', meta: `${dailySummary.habitsCompleted}/${dailySummary.habitsScheduled} due`, to: '/habits', icon: Repeat },
+                { code: 'FC-03', label: 'Chrono Focus', meta: `${dailySummary.focusMinutesToday}m logged`, to: '/focus', icon: Timer },
+                { code: 'GL-04', label: 'Mission Dossier', meta: `${dailySummary.activeGoalsCount} active`, to: '/goals', icon: Target },
+              ].map((tile) => {
+                const Icon = tile.icon;
+                return (
+                  <Link key={tile.code} to={tile.to} className="endfield-module-tile group">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                        {tile.code}
+                      </span>
+                      <Icon className="w-3.5 h-3.5 text-[var(--ink-muted)] group-hover:text-[var(--accent-primary)] transition-colors" />
+                    </div>
+                    <div className="mt-2">
+                      <span className="block font-display text-[13px] font-semibold text-[var(--ink-primary)] group-hover:text-[var(--accent-primary)] transition-colors">
+                        {tile.label}
+                      </span>
+                      <span className="font-mono text-[10px] text-[var(--ink-muted)] tabular-nums">
+                        {tile.meta}
+                      </span>
+                    </div>
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+        </section>
+
         {xpFlight && (
           <span
             aria-hidden="true"
@@ -1065,167 +1187,7 @@ export const DashboardPage: React.FC = () => {
             +10 XP
           </span>
         )}
-
-        {/* Daily Momentum Reactor + Sleek Hairline-Divided Channel Readout */}
-        <HudPanel
-          code="DC-00"
-          title="DAILY CORE"
-          hero
-          telemetry={
-            calibrationRequired
-              ? <PanelTelemetry label="SYNC:" value="LOCAL" tone="emerald" />
-              : <PanelTelemetry label="CORE:" value={`${dailySummary.overallProgressPercent}%`} tone="emerald" />
-          }
-          boot={hudIntensity.effects.panelBoot && dashboardBoot && !hudIntensity.paused}
-          bootIndex={1}
-          compact={data.preferences.dashboardDensity === 'compact'}
-          editing={editMode}
-          className="dashboard-daily-core-panel lg:col-span-5 min-w-0 flex flex-col justify-center overflow-hidden"
-        >
-          <div className="flex flex-col sm:flex-row items-center gap-3.5 h-full min-w-0 justify-center">
-            <div className="shrink-0">
-              <HexReactorDial
-                size="compact"
-                showLegend={false}
-                habitPct={habitPct}
-                taskPct={taskPct}
-                focusPct={focusPct}
-                overallPct={dailySummary.overallProgressPercent}
-                goalsPct={dailySummary.averageGoalProgress}
-                calibrationRequired={calibrationRequired}
-                intensityLevel={hudIntensity.level}
-                paused={hudIntensity.paused}
-                highlightedChannel={highlightedChannel}
-                ariaLabel={`Daily progress ${dailySummary.overallProgressPercent}%: habits ${dailySummary.habitsCompleted} of ${dailySummary.habitsScheduled}, tasks ${dailySummary.tasksCompleted} of ${dailySummary.tasksTotalToday}, focus ${dailySummary.focusMinutesToday} of ${dailySummary.focusGoalMinutes} minutes`}
-              />
-            </div>
-
-            {calibrationRequired ? (
-              <div className="flex-1 w-full min-w-0 divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">
-                {[
-                  { ch: 'CH-01', sector: 'habits' as const, label: 'Habits', state: 'STANDBY', color: 'var(--accent-primary)', to: '/habits' },
-                  { ch: 'CH-02', sector: 'tasks' as const, label: 'Tasks', state: 'STANDBY', color: 'var(--ink-primary)', to: '/planner' },
-                  { ch: 'CH-03', sector: 'focus' as const, label: 'Focus', state: '00m / 45m', color: 'var(--signal-emerald)', to: '/focus' },
-                  { ch: 'CH-04', sector: 'goals' as const, label: 'Goals', state: 'STANDBY', color: 'var(--highlight-primary)', to: '/goals' },
-                ].map((row) => (
-                  <Link
-                    key={row.ch}
-                    to={row.to}
-                    onMouseEnter={() => setHighlightedChannel(row.sector)}
-                    onMouseLeave={() => setHighlightedChannel(null)}
-                    onFocus={() => setHighlightedChannel(row.sector)}
-                    onBlur={() => setHighlightedChannel(null)}
-                    style={{ borderLeftColor: row.color }}
-                    className="flex flex-col gap-1 border-l-2 pl-2.5 pr-1 py-1.5 group hover:bg-[var(--surface-hover)]/50 transition-colors"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 min-w-0">
-                        <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.09em] text-[var(--ink-muted)] shrink-0 whitespace-nowrap">
-                          {row.ch}
-                        </span>
-                        <span className="text-xs font-semibold text-[var(--ink-primary)] group-hover:text-[var(--accent-primary)] transition-colors shrink-0 whitespace-nowrap">
-                          {row.label}
-                        </span>
-                      </span>
-                      <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-secondary)] tabular-nums shrink-0 whitespace-nowrap">
-                        {row.state}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <ChannelLedBar percent={0} color={row.color} segments={8} standby />
-                      <span className="border border-[var(--highlight-primary)]/45 bg-[var(--highlight-primary)]/10 px-1.5 py-[1px] font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] text-[var(--highlight-primary)] shrink-0 whitespace-nowrap">
-                        READY
-                      </span>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            ) : (
-            <div className="flex-1 w-full min-w-0 divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">
-              {[
-                {
-                  ch: 'CH-01',
-                  sector: 'habits' as const,
-                  label: 'Habits',
-                  to: '/habits',
-                  pct: habitPct,
-                  color: 'var(--accent-primary)',
-                  readout: `${dailySummary.habitsCompleted}/${dailySummary.habitsScheduled}`,
-                },
-                {
-                  ch: 'CH-02',
-                  sector: 'tasks' as const,
-                  label: 'Tasks',
-                  to: '/planner',
-                  pct: taskPct,
-                  color: 'var(--ink-primary)',
-                  readout: `${dailySummary.tasksCompleted}/${dailySummary.tasksTotalToday}`,
-                },
-                {
-                  ch: 'CH-03',
-                  sector: 'focus' as const,
-                  label: 'Focus',
-                  to: '/focus',
-                  pct: focusPct,
-                  color: 'var(--signal-emerald)',
-                  readout: `${dailySummary.focusMinutesToday}/${dailySummary.focusGoalMinutes}m`,
-                },
-                {
-                  ch: 'CH-04',
-                  sector: 'goals' as const,
-                  label: 'Goals',
-                  to: '/goals',
-                  pct: dailySummary.averageGoalProgress,
-                  color: 'var(--highlight-primary)',
-                  readout: `${dailySummary.activeGoalsCount} active`,
-                },
-              ].map((row) => {
-                const badgeState = row.pct >= 100 ? 'LOCKED' : row.pct > 0 ? 'LIVE' : 'READY';
-                const badgeClass =
-                  badgeState === 'LOCKED'
-                    ? 'border-[var(--signal-emerald)]/50 bg-[var(--signal-emerald)]/12 text-[var(--signal-emerald)]'
-                    : badgeState === 'LIVE'
-                      ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
-                      : 'border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)]';
-                return (
-                  <Link
-                    key={row.ch}
-                    to={row.to}
-                    onMouseEnter={() => setHighlightedChannel(row.sector)}
-                    onMouseLeave={() => setHighlightedChannel(null)}
-                    onFocus={() => setHighlightedChannel(row.sector)}
-                    onBlur={() => setHighlightedChannel(null)}
-                    style={{ borderLeftColor: row.color }}
-                    className="flex flex-col gap-1 border-l-2 pl-2.5 pr-1 py-1.5 group hover:bg-[var(--surface-hover)]/50 transition-colors"
-                  >
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="inline-flex items-center gap-1.5 min-w-0">
-                        <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.09em] text-[var(--ink-muted)] shrink-0 whitespace-nowrap">
-                          {row.ch}
-                        </span>
-                        <span className="font-semibold text-[var(--ink-primary)] group-hover:text-[var(--accent-primary)] transition-colors shrink-0 whitespace-nowrap">
-                          {row.label}
-                        </span>
-                      </span>
-                      <span className="font-mono text-[10.5px] font-semibold tabular-nums text-[var(--ink-primary)] shrink-0 whitespace-nowrap">
-                        {row.readout}
-                        <span className="text-[var(--ink-muted)] font-normal ml-1">{row.pct}%</span>
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <ChannelLedBar percent={row.pct} color={row.color} segments={8} />
-                      <span className={`border px-1.5 py-[1px] font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] tabular-nums shrink-0 whitespace-nowrap ${badgeClass}`}>
-                        {badgeState}
-                      </span>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-            )}
-          </div>
-        </HudPanel>
-      </section>
+      </div>
 
       {/* ================================================================== */}
       {/* CALM SUPPORTING BENTO GRID (Zero competing primary CTAs)           */}
@@ -1311,7 +1273,7 @@ export const DashboardPage: React.FC = () => {
                   className="min-w-0 flex flex-col"
                 >
 
-                  {guidance.topTodayItems.length === 0 ? (
+                  {secondaryPriorityItems.length === 0 ? (
                     <HudEmptyState
                       code="PRI-01"
                       title="Nothing queued yet"
@@ -1324,7 +1286,7 @@ export const DashboardPage: React.FC = () => {
                     />
                   ) : (
                     <ul className="hud-row-list max-h-[210px] overflow-y-auto overscroll-contain -mx-1 px-1">
-                      {guidance.topTodayItems.map((item) => {
+                      {secondaryPriorityItems.map((item) => {
                         if (item.task) {
                           const task = item.task;
                           const isOverdue = item.kind === 'overdue_task';
@@ -1427,7 +1389,7 @@ export const DashboardPage: React.FC = () => {
                   editing={editMode}
                   className="min-w-0 flex flex-col"
                 >
-                  {guidance.scheduledHabits.length === 0 ? (
+                  {secondaryScheduledHabits.length === 0 ? (
                     <HudEmptyState
                       code="HAB-02"
                       title="No habits today"
@@ -1440,7 +1402,7 @@ export const DashboardPage: React.FC = () => {
                     />
                   ) : (
                     <ul className="hud-row-list max-h-[210px] overflow-y-auto overscroll-contain -mx-1 px-1">
-                      {guidance.scheduledHabits.slice(0, 5).map((item) => (
+                      {secondaryScheduledHabits.slice(0, 5).map((item) => (
                         <li key={item.habit.id} className="py-2.5 first:pt-0 last:pb-0 space-y-1.5">
                           <div className="flex items-center justify-between gap-2">
                             <div className="min-w-0 flex items-baseline gap-2">
