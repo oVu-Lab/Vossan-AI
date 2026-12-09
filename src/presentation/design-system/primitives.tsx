@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { AlertTriangle, ChevronDown, Crosshair, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { AdPlacementId, AdProviderAdapter } from '../../domain/adContracts';
@@ -395,6 +396,85 @@ export const TactileRatingControl: React.FC<TactileRatingControlProps> = ({
 /* -------------------------------------------------------------------------- */
 /* Accessible Chamfered Dialog                                                */
 /* -------------------------------------------------------------------------- */
+interface SavedBackgroundElementState {
+  element: HTMLElement;
+  prevAriaHidden: string | null;
+  prevInertAttr: string | null;
+}
+
+let activeDialogLockCount = 0;
+let savedBodyOverflow = '';
+let savedBackgroundElements: SavedBackgroundElementState[] = [];
+
+function lockPageForDialog(backdropEl: HTMLElement | null): () => void {
+  if (typeof document === 'undefined' || !document.body) {
+    return () => {};
+  }
+
+  activeDialogLockCount += 1;
+  if (activeDialogLockCount === 1) {
+    savedBodyOverflow = document.body.style?.overflow ?? '';
+    if (document.body.style) {
+      document.body.style.overflow = 'hidden';
+    }
+
+    const bodyChildren = Array.from(document.body.childNodes ?? []) as unknown as HTMLElement[];
+    savedBackgroundElements = [];
+    for (const child of bodyChildren) {
+      if (!child || child.nodeType !== 1) continue;
+      if (backdropEl && (child === backdropEl || (typeof child.contains === 'function' && child.contains(backdropEl)))) {
+        continue;
+      }
+      if (typeof child.getAttribute !== 'function' || typeof child.setAttribute !== 'function') {
+        continue;
+      }
+      savedBackgroundElements.push({
+        element: child,
+        prevAriaHidden: child.getAttribute('aria-hidden'),
+        prevInertAttr: child.getAttribute('inert'),
+      });
+      child.setAttribute('aria-hidden', 'true');
+      child.setAttribute('inert', '');
+      try {
+        (child as HTMLElement & { inert?: boolean }).inert = true;
+      } catch {
+        // Ignore environments without a writable inert property.
+      }
+    }
+  }
+
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    activeDialogLockCount = Math.max(0, activeDialogLockCount - 1);
+    if (activeDialogLockCount === 0) {
+      if (document.body?.style) {
+        document.body.style.overflow = savedBodyOverflow;
+      }
+      for (const saved of savedBackgroundElements) {
+        const { element, prevAriaHidden, prevInertAttr } = saved;
+        if (prevAriaHidden === null) {
+          element.removeAttribute('aria-hidden');
+        } else {
+          element.setAttribute('aria-hidden', prevAriaHidden);
+        }
+        if (prevInertAttr === null) {
+          element.removeAttribute('inert');
+          try {
+            (element as HTMLElement & { inert?: boolean }).inert = false;
+          } catch {
+            // Ignore environments without a writable inert property.
+          }
+        } else {
+          element.setAttribute('inert', prevInertAttr);
+        }
+      }
+      savedBackgroundElements = [];
+    }
+  };
+}
+
 export interface DialogProps {
   open: boolean;
   onClose: () => void;
@@ -402,6 +482,7 @@ export interface DialogProps {
   description?: string;
   children: React.ReactNode;
   maxWidthClass?: string;
+  fullScreenMobile?: boolean;
 }
 
 export const Dialog: React.FC<DialogProps> = ({
@@ -411,8 +492,10 @@ export const Dialog: React.FC<DialogProps> = ({
   description,
   children,
   maxWidthClass = 'max-w-lg',
+  fullScreenMobile = false,
 }) => {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
@@ -424,22 +507,23 @@ export const Dialog: React.FC<DialogProps> = ({
   }, [onClose]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      previouslyFocusedRef.current = null;
+      return;
+    }
+
     const activeElement = document.activeElement as HTMLElement | null;
     previouslyFocusedRef.current =
       activeElement && activeElement !== document.body && !panelRef.current?.contains(activeElement)
         ? activeElement
         : previouslyFocusedRef.current;
+
+    const releasePageLock = lockPageForDialog(backdropRef.current);
+
     if (!panelRef.current?.contains(activeElement)) {
       closeRef.current?.focus();
     }
-  }, [open]);
 
-  useEffect(() => {
-    if (!open) {
-      previouslyFocusedRef.current = null;
-      return;
-    }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -474,21 +558,28 @@ export const Dialog: React.FC<DialogProps> = ({
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
+      releasePageLock();
       const restoreTarget = previouslyFocusedRef.current;
       if (restoreTarget?.isConnected) restoreTarget.focus();
     };
   }, [open]);
 
-  return (
+  const panelHeightClasses = fullScreenMobile
+    ? 'h-[100dvh] max-h-[100dvh] sm:h-auto sm:max-h-[calc(100dvh-2rem)]'
+    : 'max-h-[90dvh] sm:max-h-[86dvh]';
+
+  const overlay = (
     <AnimatePresence>
       {open && (
         <motion.div
+          ref={backdropRef}
           key="meridian-dialog-backdrop"
+          data-testid="dialog-backdrop"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={reducedMotion ? { duration: 0 } : MOTION_TRANSITIONS.fast}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/82 p-0 sm:p-4"
+          className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center bg-black/82 p-0 sm:p-4"
           onClick={(e) => {
             if (e.target === e.currentTarget) onCloseRef.current();
           }}
@@ -503,7 +594,7 @@ export const Dialog: React.FC<DialogProps> = ({
             initial={reducedMotion ? undefined : 'hidden'}
             animate={reducedMotion ? undefined : 'visible'}
             exit={reducedMotion ? undefined : 'exit'}
-            className={`relative w-full ${maxWidthClass} max-h-[90dvh] sm:max-h-[86dvh] overflow-y-auto overscroll-contain mecha-frame mecha-cut-md mecha-frame-hero p-3.5 sm:p-4 pb-safe shadow-[var(--shadow-elevated)]`}
+            className={`relative flex flex-col w-full ${maxWidthClass} ${panelHeightClasses} overflow-hidden mecha-frame mecha-cut-md mecha-frame-hero p-3.5 sm:p-4 pb-safe shadow-[var(--shadow-elevated)]`}
           >
             <CornerBrackets size={9} allFour inset={3} color="var(--accent-strong)" />
             <span
@@ -513,7 +604,7 @@ export const Dialog: React.FC<DialogProps> = ({
                 background: 'linear-gradient(90deg, rgba(140, 197, 255, 0.62) 0%, transparent 72%)',
               }}
             />
-            <div className="flex items-start justify-between gap-2.5 pb-2 border-b border-[var(--border-subtle)]">
+            <div className="shrink-0 flex items-start justify-between gap-2.5 pb-2 border-b border-[var(--border-subtle)]">
               <div className="min-w-0">
                 <h2 id={titleId} className="font-display text-sm sm:text-[15px] font-semibold tracking-tight text-[var(--ink-primary)]">
                   {title}
@@ -530,12 +621,14 @@ export const Dialog: React.FC<DialogProps> = ({
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="pt-2.5">{children}</div>
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pt-2.5">{children}</div>
           </motion.div>
         </motion.div>
       )}
     </AnimatePresence>
   );
+
+  return typeof document === 'undefined' ? overlay : createPortal(overlay, document.body);
 };
 
 /* -------------------------------------------------------------------------- */

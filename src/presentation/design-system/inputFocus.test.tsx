@@ -525,13 +525,13 @@ test('Dialog modal Input retains focus and DOM identity across multi-character t
     });
 
     // Initial open should focus the close button
-    const closeBtn = env.container.querySelectorOne(
+    const closeBtn = env.doc.body.querySelectorOne(
       (el) => el.tagName === 'BUTTON' && el.getAttribute('aria-label') === 'Close dialog',
     );
     assert.ok(closeBtn, 'Close button should exist');
     assert.equal(env.doc.activeElement, closeBtn, 'Dialog should focus close button on initial open');
 
-    const inputEl = env.container.querySelectorOne((el) => el.tagName === 'INPUT');
+    const inputEl = env.doc.body.querySelectorOne((el) => el.tagName === 'INPUT');
     assert.ok(inputEl, 'Input should exist inside Dialog');
 
     let blurCount = 0;
@@ -584,7 +584,7 @@ test('Cursor editing, backspace, selection paste, and keyboard navigation preser
       env.root.render(<EditingHarness />);
     });
 
-    const inputEl = env.container.querySelectorOne((el) => el.tagName === 'INPUT')!;
+    const inputEl = env.doc.body.querySelectorOne((el) => el.tagName === 'INPUT')!;
     act(() => {
       inputEl.focus();
       inputEl.setSelectionRange(5, 5);
@@ -669,8 +669,8 @@ test('Dialog TextArea, numeric Input, multiple fields, and validation errors ret
       env.root.render(<MultiFieldModalHarness />);
     });
 
-    const inputs = env.container.querySelectorAll((el) => el.tagName === 'INPUT');
-    const textarea = env.container.querySelectorOne((el) => el.tagName === 'TEXTAREA')!;
+    const inputs = env.doc.body.querySelectorAll((el) => el.tagName === 'INPUT');
+    const textarea = env.doc.body.querySelectorOne((el) => el.tagName === 'TEXTAREA')!;
     const titleInput = inputs[0];
     const numInput = inputs[1];
     assert.ok(titleInput && numInput && textarea);
@@ -745,7 +745,7 @@ test('Dialog preserves focus when a child input already has focus on open', asyn
       env.root.render(<AutoFocusChildHarness />);
     });
 
-    const inputEl = env.container.querySelectorOne((el) => el.tagName === 'INPUT')!;
+    const inputEl = env.doc.body.querySelectorOne((el) => el.tagName === 'INPUT')!;
     assert.equal(env.doc.activeElement, inputEl, 'Dialog must not steal focus from an already-focused child');
   } finally {
     env.cleanup();
@@ -833,7 +833,7 @@ test('Dialog traps Tab focus inside the modal and restores focus to its trigger 
       env.root.render(<TrapHarness />);
     });
 
-    const buttons = env.container.querySelectorAll((el) => el.tagName === 'BUTTON');
+    const buttons = env.doc.body.querySelectorAll((el) => el.tagName === 'BUTTON');
     const closeButton = buttons.find((el) => el.getAttribute('aria-label') === 'Close dialog');
     const firstAction = buttons.find((el) => el.textContent === 'First action');
     const lastAction = buttons.find((el) => el.textContent === 'Last action');
@@ -845,7 +845,10 @@ test('Dialog traps Tab focus inside the modal and restores focus to its trigger 
     act(() => {
       env.win.dispatchEvent(new MiniEvent('keydown', { key: 'Tab', bubbles: true }));
     });
-    assert.ok(env.container.contains(env.doc.activeElement), 'Tab must remain inside dialog');
+    const dialogEl = env.doc.body.querySelectorOne((el) => el.getAttribute('role') === 'dialog');
+    assert.ok(dialogEl, 'Dialog role element must exist in document.body portal');
+    assert.equal(env.container.contains(dialogEl), false, 'Dialog must portal outside page container');
+    assert.ok(dialogEl.contains(env.doc.activeElement), 'Tab must remain inside dialog');
 
     act(() => {
       lastAction.focus();
