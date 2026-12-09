@@ -97,6 +97,8 @@ export interface MeridianWorkerEnv {
   ALLOW_EEA_UK_CLOUD?: string;
   ALLOW_EEA_UK_COMMUNITY?: string;
   CERTIFIED_CMP_ACTIVE?: string;
+  /** Preview/development-only region override (e.g. 'US'). Strictly ignored when ENVIRONMENT === 'production'. */
+  DEV_REGION_OVERRIDE?: string;
   ENABLE_PAID_PREMIUM?: string;
 
   /** Optional Layer 2 AI moderation (OpenAI-compatible Moderation API only; never Gemini). Unset = Layer 1 only. */
