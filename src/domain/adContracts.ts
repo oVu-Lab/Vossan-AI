@@ -147,3 +147,42 @@ export interface AdProviderAdapter {
   getPlacement(id: AdPlacementId): AdPlacementMeta;
   getConfig?(): AdSenseSlotConfig;
 }
+
+export const TEEN_AD_SUPPRESSED_ROUTE_PREFIXES = [
+  '/community',
+  '/workouts',
+  '/nutrition',
+  '/breathing',
+  '/wellness',
+  '/wellbeing',
+] as const;
+
+export const TEEN_AD_SUPPRESSED_PLACEMENTS: readonly AdPlacementId[] = [
+  'community_feed_banner',
+];
+
+export function isTeenAgeBand(ageBand: string | null | undefined): boolean {
+  return ageBand === '13_15' || ageBand === '16_17';
+}
+
+/**
+ * Server-session age-band ad suppression policy:
+ * - Ages 13–17 may see non-personalized ads outside Community, Workouts,
+ *   Nutrition, and Breathing/Wellbeing screens (keeps ads away from Teen
+ *   Community and body-image contexts).
+ * - Never relies on client-only input; callers must pass `account?.ageBand`
+ *   from the authenticated server session.
+ */
+export function isAdSuppressedForAgeBandAndRoute(params: {
+  ageBand: string | null | undefined;
+  placementId: AdPlacementId;
+  pathname?: string | null;
+}): boolean {
+  if (!isTeenAgeBand(params.ageBand)) return false;
+  if (TEEN_AD_SUPPRESSED_PLACEMENTS.includes(params.placementId)) return true;
+  const normalizedPath = (params.pathname ?? '').trim().toLowerCase();
+  if (!normalizedPath) return false;
+  return TEEN_AD_SUPPRESSED_ROUTE_PREFIXES.some(
+    (prefix) => normalizedPath === prefix || normalizedPath.startsWith(`${prefix}/`),
+  );
+}
