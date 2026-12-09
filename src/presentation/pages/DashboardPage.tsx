@@ -940,35 +940,81 @@ export const DashboardPage: React.FC = () => {
 
             {/* Floating Unboxed Holographic Reactor Assembly */}
             <div className="relative z-10 flex flex-col items-center justify-center shrink-0">
-              <div className="flex items-center gap-2 mb-2 font-mono text-[9.5px] uppercase tracking-[0.18em] text-[var(--ink-muted)]">
-                <span className="h-[1px] w-6 bg-[var(--accent-primary)]/50" aria-hidden="true" />
-                <span>DC-00 // DAILY CORE</span>
-                <span className="h-[1px] w-6 bg-[var(--border-strong)]" aria-hidden="true" />
+              <div className="flex items-center gap-2 mb-2">
+                <span className="endfield-invert-plate">DC-00</span>
+                <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.18em] text-[var(--ink-secondary)]">
+                  DAILY CORE
+                </span>
               </div>
 
-              <HexReactorDial
-                size="hero"
-                showLegend={false}
-                habitPct={habitPct}
-                taskPct={taskPct}
-                focusPct={focusPct}
-                overallPct={dailySummary.overallProgressPercent}
-                goalsPct={dailySummary.averageGoalProgress}
-                calibrationRequired={calibrationRequired}
-                intensityLevel={hudIntensity.level}
-                paused={hudIntensity.paused}
-                highlightedChannel={highlightedChannel}
-                ariaLabel={`Daily progress ${dailySummary.overallProgressPercent}%: habits ${dailySummary.habitsCompleted} of ${dailySummary.habitsScheduled}, tasks ${dailySummary.tasksCompleted} of ${dailySummary.tasksTotalToday}, focus ${dailySummary.focusMinutesToday} of ${dailySummary.focusGoalMinutes} minutes`}
-              />
+              <div className="endfield-reactor-halo relative">
+                <div className="relative z-10">
+                  <HexReactorDial
+                    size="hero"
+                    showLegend={false}
+                    habitPct={habitPct}
+                    taskPct={taskPct}
+                    focusPct={focusPct}
+                    overallPct={dailySummary.overallProgressPercent}
+                    goalsPct={dailySummary.averageGoalProgress}
+                    calibrationRequired={calibrationRequired}
+                    intensityLevel={hudIntensity.level}
+                    paused={hudIntensity.paused}
+                    highlightedChannel={highlightedChannel}
+                    ariaLabel={`Daily progress ${dailySummary.overallProgressPercent}%: habits ${dailySummary.habitsCompleted} of ${dailySummary.habitsScheduled}, tasks ${dailySummary.tasksCompleted} of ${dailySummary.tasksTotalToday}, focus ${dailySummary.focusMinutesToday} of ${dailySummary.focusGoalMinutes} minutes`}
+                  />
+                </div>
+              </div>
 
-              <div className="mt-2.5 flex items-center gap-4 font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)] tabular-nums">
-                <span>CORE {dailySummary.overallProgressPercent}%</span>
+              <div className="mt-2.5 flex items-center gap-3 font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)] tabular-nums">
+                <span>CORE <strong className="text-[var(--ink-primary)]">{dailySummary.overallProgressPercent}%</strong></span>
                 <span aria-hidden="true" className="text-[var(--border-strong)]">/</span>
-                <span>QUEUE {String(guidance.topTodayItems.length).padStart(2, '0')}</span>
+                <span>QUEUE <strong className="text-[var(--ink-primary)]">{String(guidance.topTodayItems.length).padStart(2, '0')}</strong></span>
                 <span aria-hidden="true" className="text-[var(--border-strong)]">/</span>
-                <span>{calibrationRequired ? 'STANDBY' : 'NOMINAL'}</span>
+                <span className="endfield-state-tag" data-state={calibrationRequired ? 'READY' : 'LIVE'}>
+                  {calibrationRequired ? 'STANDBY' : 'NOMINAL'}
+                </span>
               </div>
             </div>
+
+            {/* Inline SVG Vector Drafting Connector Rail (Reactor -> CH-01..04) */}
+            <svg
+              aria-hidden="true"
+              data-testid="dashboard-vector-connector"
+              viewBox="0 0 46 228"
+              className="hidden md:block w-[46px] h-[228px] shrink-0 overflow-visible -mx-2 relative z-10"
+            >
+              <line x1="20" y1="24" x2="20" y2="204" stroke="var(--endfield-hairline-strong)" strokeWidth="1" strokeDasharray="3 3" />
+              {channelCallouts.map((row, idx) => {
+                const targetY = 30 + idx * 56;
+                const originY = 74 + idx * 26;
+                const active = highlightedChannel === row.sector;
+                return (
+                  <g key={row.ch}>
+                    <polyline
+                      points={`2,${originY} 14,${originY} 24,${targetY} 44,${targetY}`}
+                      fill="none"
+                      stroke={active ? row.color : 'var(--endfield-hairline-strong)'}
+                      strokeWidth={active ? '1.8' : '1'}
+                      strokeOpacity={active ? '0.95' : '0.72'}
+                    />
+                    <rect
+                      x="0"
+                      y={originY - 2}
+                      width="4"
+                      height="4"
+                      fill={active ? row.color : 'var(--ink-muted)'}
+                    />
+                    <circle
+                      cx="43"
+                      cy={targetY}
+                      r={active ? '3' : '2'}
+                      fill={active ? row.color : 'var(--endfield-hairline-strong)'}
+                    />
+                  </g>
+                );
+              })}
+            </svg>
 
             {/* Vector Drafting Callouts for CH-01 through CH-04 */}
             <div className="relative z-10 flex-1 w-full min-w-0 space-y-2">
@@ -1004,7 +1050,7 @@ export const DashboardPage: React.FC = () => {
                     </div>
                     <div className="flex items-center justify-between gap-2.5">
                       <ChannelLedBar percent={row.pct} color={row.color} segments={10} standby={calibrationRequired} />
-                      <span className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)] shrink-0">
+                      <span className="endfield-state-tag shrink-0" data-state={row.state}>
                         {row.state}
                       </span>
                     </div>
@@ -1014,23 +1060,30 @@ export const DashboardPage: React.FC = () => {
             </div>
           </div>
 
-          {/* RIGHT COMMAND CLUSTER (5 cols): Single Commanding Primary Objective + Quick-Jump Module Tiles */}
-          <div className="lg:col-span-5 flex flex-col gap-4 min-w-0">
-            {/* Locked Primary Objective (Unboxed Architectural Briefing + Sole Primary Trigger) */}
+          {/* RIGHT COMMAND CLUSTER (5 cols): Chamfered PRI-01 Strike Plate + Asymmetric Staggered Module Cluster */}
+          <div className="lg:col-span-5 flex flex-col gap-3.5 min-w-0">
+            {/* Locked Primary Objective (Chamfered Asymmetric Strike Plate + Sole Primary Trigger) */}
             <section
               aria-label="Primary objective"
               data-testid="dashboard-next-action"
-              className="relative border-t-2 border-t-[var(--accent-primary)] border-b border-b-[var(--border-subtle)] bg-[var(--surface-panel)]/55 px-4 py-4 space-y-3.5"
+              className="endfield-strike-plate overflow-hidden"
             >
+              {isArmed && <div aria-hidden="true" className="endfield-hazard-stripe" />}
+              <div className="px-4 py-4 space-y-3.5">
               <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 space-y-1">
-                  <div className="flex items-center gap-2 font-mono text-[9.5px] font-semibold uppercase tracking-[0.15em] text-[var(--ink-muted)]">
-                    <span
-                      className="h-1.5 w-1.5 shrink-0"
-                      style={{ backgroundColor: urgencyAccent }}
-                      aria-hidden="true"
-                    />
-                    <span>PRI-01 // LOCKED OBJECTIVE</span>
+                <div className="min-w-0 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="endfield-invert-plate">
+                      <span
+                        className="h-1.5 w-1.5 shrink-0"
+                        style={{ backgroundColor: urgencyAccent }}
+                        aria-hidden="true"
+                      />
+                      PRI-01 // LOCKED
+                    </span>
+                    <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                      {isArmed ? 'ARMED' : 'ENGAGED'}
+                    </span>
                   </div>
                   <h2 className="font-display text-xl sm:text-[22px] font-bold tracking-tight text-[var(--ink-primary)] leading-snug">
                     {primaryAction.title}
@@ -1040,7 +1093,7 @@ export const DashboardPage: React.FC = () => {
                   <span className="block font-mono text-[8.5px] uppercase tracking-[0.16em] text-[var(--ink-muted)]">
                     {telemetryHeroLabel}
                   </span>
-                  <span className="font-hud text-2xl font-black tracking-tight tabular-nums text-[var(--ink-primary)] leading-none">
+                  <span className="font-hud text-[28px] font-black tracking-tight tabular-nums text-[var(--ink-primary)] leading-none">
                     {telemetryHeroValue}
                   </span>
                 </div>
@@ -1139,36 +1192,65 @@ export const DashboardPage: React.FC = () => {
                   </>
                 )}
               </div>
+              </div>
             </section>
 
-            {/* Sleek Angled Quick-Jump Module Tiles */}
-            <nav aria-label="Quick module access" className="grid grid-cols-2 gap-2.5">
-              {[
-                { code: 'PL-01', label: 'Daily Planner', meta: `${dailySummary.tasksCompleted}/${dailySummary.tasksTotalToday} tasks`, to: '/planner', icon: Calendar },
-                { code: 'HB-02', label: 'Habit Protocols', meta: `${dailySummary.habitsCompleted}/${dailySummary.habitsScheduled} due`, to: '/habits', icon: Repeat },
-                { code: 'FC-03', label: 'Chrono Focus', meta: `${dailySummary.focusMinutesToday}m logged`, to: '/focus', icon: Timer },
-                { code: 'GL-04', label: 'Mission Dossier', meta: `${dailySummary.activeGoalsCount} active`, to: '/goals', icon: Target },
-              ].map((tile) => {
-                const Icon = tile.icon;
-                return (
-                  <Link key={tile.code} to={tile.to} className="endfield-module-tile group">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                        {tile.code}
-                      </span>
-                      <Icon className="w-3.5 h-3.5 text-[var(--ink-muted)] group-hover:text-[var(--accent-primary)] transition-colors" />
-                    </div>
-                    <div className="mt-2">
-                      <span className="block font-display text-[13px] font-semibold text-[var(--ink-primary)] group-hover:text-[var(--accent-primary)] transition-colors">
-                        {tile.label}
-                      </span>
-                      <span className="font-mono text-[10px] text-[var(--ink-muted)] tabular-nums">
-                        {tile.meta}
-                      </span>
-                    </div>
-                  </Link>
-                );
-              })}
+            {/* Asymmetric Staggered Command Cluster (Featured PL-01 Launch Bar + 3 Angled Satellites) */}
+            <nav aria-label="Quick module access" data-testid="dashboard-module-cluster" className="flex flex-col gap-2">
+              <Link
+                to="/planner"
+                className="endfield-module-tile endfield-tile-row group relative overflow-hidden justify-between gap-3 py-3 px-3.5 border-l-2 border-l-[var(--accent-primary)]"
+              >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none select-none absolute right-9 -bottom-2 font-hud text-[42px] font-black leading-none text-[var(--ink-primary)] opacity-[0.045] dark:opacity-[0.06]"
+                >
+                  01
+                </span>
+                <div className="relative z-10 flex items-center gap-3 min-w-0">
+                  <span className="endfield-invert-plate shrink-0">PL-01</span>
+                  <div className="min-w-0">
+                    <span className="block font-display text-[13.5px] font-bold uppercase tracking-[0.05em] text-[var(--ink-primary)] group-hover:text-[var(--accent-primary)] transition-colors truncate">
+                      Daily Planner
+                    </span>
+                    <span className="font-mono text-[10px] text-[var(--ink-muted)] tabular-nums">
+                      {dailySummary.tasksCompleted}/{dailySummary.tasksTotalToday} tasks executed · {guidance.currentBlock} window
+                    </span>
+                  </div>
+                </div>
+                <span className="relative z-10 inline-flex items-center gap-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] shrink-0">
+                  OPEN
+                  <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+                </span>
+              </Link>
+
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { code: 'HB-02', label: 'Habits', meta: `${dailySummary.habitsCompleted}/${dailySummary.habitsScheduled} due`, to: '/habits', icon: Repeat },
+                  { code: 'FC-03', label: 'Focus', meta: `${dailySummary.focusMinutesToday}m`, to: '/focus', icon: Timer },
+                  { code: 'GL-04', label: 'Goals', meta: `${dailySummary.activeGoalsCount} active`, to: '/goals', icon: Target },
+                ].map((tile) => {
+                  const Icon = tile.icon;
+                  return (
+                    <Link key={tile.code} to={tile.to} className="endfield-module-tile group !p-2.5">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                          {tile.code}
+                        </span>
+                        <Icon className="w-3 h-3 text-[var(--ink-muted)] group-hover:text-[var(--accent-primary)] transition-colors shrink-0" />
+                      </div>
+                      <div className="mt-1.5 min-w-0">
+                        <span className="block font-display text-[12.5px] font-semibold text-[var(--ink-primary)] group-hover:text-[var(--accent-primary)] transition-colors truncate">
+                          {tile.label}
+                        </span>
+                        <span className="font-mono text-[9.5px] text-[var(--ink-muted)] tabular-nums truncate block">
+                          {tile.meta}
+                        </span>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
             </nav>
           </div>
         </section>
@@ -1274,16 +1356,38 @@ export const DashboardPage: React.FC = () => {
                 >
 
                   {secondaryPriorityItems.length === 0 ? (
-                    <HudEmptyState
-                      code="PRI-01"
-                      title="Nothing queued yet"
-                      description="Your priority queue is clear."
-                      action={
-                        <Button size="sm" variant="secondary" onClick={() => navigate('/planner')}>
-                          Plan Today
-                        </Button>
-                      }
-                    />
+                    guidance.topTodayItems.length > 0 ? (
+                      <div
+                        data-testid="priorities-locked-confirmation"
+                        className="border-l-2 border-l-[var(--signal-emerald)] bg-[var(--surface-subtle)]/45 px-3.5 py-3 flex flex-col gap-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="endfield-state-tag" data-state="LOCKED">PRI-01 // LOCKED</span>
+                          <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                            0 OVERFLOW
+                          </span>
+                        </div>
+                        <p className="font-display text-[13px] font-semibold text-[var(--ink-primary)]">
+                          Active objective locked on Command Bridge — queue clear
+                        </p>
+                        <div className="pt-0.5">
+                          <Button size="sm" variant="secondary" onClick={() => navigate('/planner')}>
+                            Open Planner
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <HudEmptyState
+                        code="PRI-01"
+                        title="Nothing queued yet"
+                        description="Your priority queue is clear."
+                        action={
+                          <Button size="sm" variant="secondary" onClick={() => navigate('/planner')}>
+                            Plan Today
+                          </Button>
+                        }
+                      />
+                    )
                   ) : (
                     <ul className="hud-row-list max-h-[210px] overflow-y-auto overscroll-contain -mx-1 px-1">
                       {secondaryPriorityItems.map((item) => {
@@ -1390,16 +1494,38 @@ export const DashboardPage: React.FC = () => {
                   className="min-w-0 flex flex-col"
                 >
                   {secondaryScheduledHabits.length === 0 ? (
-                    <HudEmptyState
-                      code="HAB-02"
-                      title="No habits today"
-                      description="No scheduled habits need attention today."
-                      action={
-                        <Button size="sm" variant="secondary" onClick={() => navigate('/habits')}>
-                          Create Habit
-                        </Button>
-                      }
-                    />
+                    guidance.scheduledHabits.length > 0 ? (
+                      <div
+                        data-testid="habits-locked-confirmation"
+                        className="border-l-2 border-l-[var(--signal-emerald)] bg-[var(--surface-subtle)]/45 px-3.5 py-3 flex flex-col gap-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="endfield-state-tag" data-state="LOCKED">HAB-02 // LOCKED</span>
+                          <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                            1 ACTIVE ABOVE
+                          </span>
+                        </div>
+                        <p className="font-display text-[13px] font-semibold text-[var(--ink-primary)]">
+                          Primary habit locked above — no additional habits due
+                        </p>
+                        <div className="pt-0.5">
+                          <Button size="sm" variant="secondary" onClick={() => navigate('/habits')}>
+                            Manage Protocols
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <HudEmptyState
+                        code="HAB-02"
+                        title="No habits today"
+                        description="No scheduled habits need attention today."
+                        action={
+                          <Button size="sm" variant="secondary" onClick={() => navigate('/habits')}>
+                            Create Habit
+                          </Button>
+                        }
+                      />
+                    )
                   ) : (
                     <ul className="hud-row-list max-h-[210px] overflow-y-auto overscroll-contain -mx-1 px-1">
                       {secondaryScheduledHabits.slice(0, 5).map((item) => (
