@@ -54,6 +54,7 @@ function createTestWorkerEnv(options?: {
     MERIDIAN_DB: db,
     USER_SYNC_COORDINATOR: syncDo,
     EDGE_API_RATE_LIMITER: edgeLimiter,
+    AI: { run: async () => ({ response: 'safe' }) },
   };
 
   const handler = createMeridianWorkerHandler({ now: options?.now ?? (() => Date.now()) });

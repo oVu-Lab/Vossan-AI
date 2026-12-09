@@ -74,12 +74,12 @@ export const AboutPage: React.FC = () => {
             <Layers className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
             <div className="space-y-1">
               <h2 className="font-display text-sm font-semibold tracking-tight text-[var(--ink-primary)]">
-                What Vossan Is — and What It Is Not
+                What Vossan AI Is — and What It Is Not
               </h2>
               <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-                Vossan provides the interface, workflow structure, local storage, and user experience for personal
+                Vossan AI provides the interface, workflow structure, local storage, and user experience for personal
                 planning, habit execution, reflection, and AI-assisted coaching.{' '}
-                <strong className="text-[var(--ink-primary)]">Vossan is not an AI model provider.</strong> Vossan is
+                <strong className="text-[var(--ink-primary)]">Vossan AI is not an AI model provider.</strong> Vossan AI is
                 independent and is not Google, Gemini, or an official partner of any AI provider.
               </p>
             </div>
@@ -91,7 +91,7 @@ export const AboutPage: React.FC = () => {
                 Interface &amp; Workflow
               </p>
               <p className="leading-snug">
-                Vossan builds the workspace, daily planning routines, context controls, and structured review views.
+                Vossan AI builds the workspace, daily planning routines, context controls, and structured review views.
               </p>
             </div>
             <div className="space-y-0.5">
@@ -99,8 +99,8 @@ export const AboutPage: React.FC = () => {
                 Your Provider Accounts
               </p>
               <p className="leading-snug">
-                AI generation can use your own API credentials (BYOK) or supported server-side configurations where
-                enabled. You keep control of your accounts and keys.
+                AI generation uses your own API credentials (BYOK) directly from your browser. You keep control of your
+                accounts and keys.
               </p>
             </div>
             <div className="space-y-0.5">
@@ -108,8 +108,8 @@ export const AboutPage: React.FC = () => {
                 Separate Billing
               </p>
               <p className="leading-snug">
-                AI provider usage charges are billed separately by your provider. Any Vossan subscription pays only for
-                Vossan&apos;s own features and online services.
+                AI provider usage charges are billed separately by your provider. Any Vossan AI subscription pays only for
+                Vossan AI&apos;s own features and online services.
               </p>
             </div>
           </div>
@@ -121,11 +121,11 @@ export const AboutPage: React.FC = () => {
             <div className="flex items-center gap-2">
               <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
               <h2 className="font-display text-xs font-semibold tracking-tight text-[var(--ink-primary)]">
-                The Problem Vossan Aims to Solve
+                The Problem Vossan AI Aims to Solve
               </h2>
             </div>
             <p className="text-xs text-[var(--ink-secondary)] leading-snug">
-              Most setups split habits, goals, calendars, focus timers, and AI chat across disconnected tabs. Vossan
+              Most setups split habits, goals, calendars, focus timers, and AI chat across disconnected tabs. Vossan AI
               brings daily execution and structured AI feedback into one local workspace where you choose which context
               categories are shared on each request.
             </p>
@@ -139,9 +139,9 @@ export const AboutPage: React.FC = () => {
               </h2>
             </div>
             <p className="text-xs text-[var(--ink-secondary)] leading-snug">
-              Use Vossan without AI, or connect a supported provider via your own API key (such as a custom
-              OpenAI-compatible HTTPS endpoint) or supported server-side setup. Eligibility rules and explicit
-              third-party disclosure approval are verified before any request leaves your browser.
+              Use Vossan AI without AI, or connect your own API key for any custom OpenAI-compatible HTTPS provider
+              once you confirm you meet your chosen provider’s terms (or Google Gemini for eligible 18+ users).
+              Explicit third-party disclosure approval is verified before any request leaves your browser.
             </p>
           </ChamferPanel>
 
@@ -149,12 +149,12 @@ export const AboutPage: React.FC = () => {
             <div className="flex items-center gap-2">
               <KeyRound className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
               <h2 className="font-display text-xs font-semibold tracking-tight text-[var(--ink-primary)]">
-                Vossan vs. External AI Providers
+                Vossan AI vs. External AI Providers
               </h2>
             </div>
             <ul className="space-y-1 text-xs text-[var(--ink-secondary)] leading-snug list-disc pl-4">
               <li>
-                <strong className="text-[var(--ink-primary)]">Vossan:</strong> UI, local IndexedDB workspace, planning
+                <strong className="text-[var(--ink-primary)]">Vossan AI:</strong> UI, local workspace database, planning
                 modules, context controls, optional sync.
               </li>
               <li>
@@ -176,9 +176,7 @@ export const AboutPage: React.FC = () => {
               </h2>
             </div>
             <p className="text-xs text-[var(--ink-secondary)] leading-snug">
-              Your primary database lives directly on your device in{' '}
-              <code className="font-mono text-[11px] text-[var(--ink-primary)]">IndexedDB</code> (
-              <code className="font-mono text-[11px] text-[var(--ink-primary)]">{APP_CONFIG.dbName}</code>). Core
+              Your primary database lives directly on your device in your browser&apos;s local database. Core
               workflows run offline without an account, with full JSON export and local storage reset controls.
             </p>
           </ChamferPanel>
@@ -484,7 +482,7 @@ export const PricingPage: React.FC = () => {
                 </Button>
               </Link>
               <p className="text-[11px] text-[var(--ink-muted)] leading-snug">
-                Free with zero ads while AdSense review is pending; transitions automatically to non-personalized ads once approved.
+                Ads appear only after you give advertising consent and once ad slots are published (non-personalized ads only; zero ads for ages 13–17 on Teen Community, Workouts, Nutrition, and Breathing/Wellbeing screens).
               </p>
             </div>
           </ChamferPanel>
@@ -553,13 +551,13 @@ export const PricingPage: React.FC = () => {
             <KeyRound className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
             <div className="space-y-1">
               <h2 className="font-display text-xs sm:text-sm font-semibold tracking-tight text-[var(--ink-primary)]">
-                How Vossan Plans Relate to Your AI Provider API Keys
+                How Vossan AI Plans Relate to Your AI Provider API Keys
               </h2>
               <p className="text-xs text-[var(--ink-secondary)] leading-snug">
-                Vossan is an independent interface and productivity tool — not an AI model provider. Whether you use
+                Vossan AI is an independent interface and productivity tool — not an AI model provider. Whether you use
                 the Free Plan, Free Premium, or Paid Premium,{' '}
                 <strong className="text-[var(--ink-primary)]">
-                  your AI provider accounts, API keys, and model usage charges are completely separate from Vossan
+                  your AI provider accounts, API keys, and model usage charges are completely separate from Vossan AI
                 </strong>
                 . Once Paid Premium ($0.99/month, Coming Soon) launches, it will pay only for Vossan AI&apos;s own hosted ad-free Sync, Leaderboard, and
                 Community services — never for reselling your API key or pretending to include third-party AI usage.
@@ -576,7 +574,7 @@ export const PricingPage: React.FC = () => {
               </p>
             </div>
             <div className="space-y-0.5">
-              <p className="font-semibold text-[var(--ink-primary)]">Premium Purchase Eligibility</p>
+              <p className="font-semibold text-[var(--ink-primary)]">Paid Premium Purchase Eligibility (applies once Paid Premium launches)</p>
               <p className="leading-snug">
                 Before Paid Premium checkout, you confirm that you have reached the age of majority applicable in your
                 jurisdiction (or have a parent/guardian complete checkout where required by law). That declaration is
