@@ -49,7 +49,7 @@ import {
   listCommunityPosts,
   reportCommunityContent,
   reportLeaderboardNickname,
-  setCommunityModerationConsent,
+  acknowledgeCommunityScreeningNotice,
   submitCommunityAppeal,
   unblockCommunityUser,
   updateCommunityComment,
@@ -183,6 +183,14 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
     };
   };
 
+  // GET /api/region-status — stateless unauthenticated edge region evaluation (fail-closed).
+  // Runs before D1 checks so regional availability never fails if D1 is unavailable or unconfigured.
+  if (pathname === '/api/region-status' && method === 'GET') {
+    return respondJson(200, evaluateRegionStatus(country, getRegionPolicyFlags(env)), {
+      'Cache-Control': 'no-store',
+    });
+  }
+
   if (!db) {
     return respondJson(503, {
       code: 'D1_NOT_CONFIGURED',
@@ -236,12 +244,6 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
   };
 
   /* ------------------------- Public / Signed Billing Routes ------------------------- */
-
-  // GET /api/region-status — unauthenticated edge region evaluation (fail-closed).
-  // Used by AdSenseSlot, the AI provider panel (Gemini eligibility), and signup.
-  if (pathname === '/api/region-status' && method === 'GET') {
-    return respondJson(200, evaluateRegionStatus(country, getRegionPolicyFlags(env)));
-  }
 
   // GET /api/billing/config — Server-controlled centralized monthly pricing & availability
   if (pathname === '/api/billing/config' && method === 'GET') {
@@ -1416,7 +1418,7 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
     const accepted = await acceptCommunityGuidelines({
       db,
       userId: auth.user.userId,
-      aiModerationConsented: b.aiModerationConsented === true ? true : b.aiModerationConsented === false ? false : undefined,
+      screeningNoticeShown: b.screeningNoticeShown !== false,
       nowMs,
     });
     return respondJson(200, accepted);
@@ -1431,16 +1433,16 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
     return respondJson(200, { standing });
   }
 
-  // POST /api/community/moderation-consent { consented: boolean }
-  if (pathname === '/api/community/moderation-consent' && method === 'POST') {
-    const bodyRes = await parseBody();
-    if (!bodyRes.ok) return bodyRes.response;
-    const b = bodyRes.data;
-    if (typeof b.consented !== 'boolean') {
-      return respondJson(400, { code: 'INVALID_INPUT', message: 'consented must be a boolean.', retryable: false, requestId });
-    }
-    const res = await setCommunityModerationConsent({ db, userId: auth.user.userId, consented: b.consented, nowMs });
+  // POST /api/community/screening-notice/ack (records one-time disclosure notice timestamp; not a consent)
+  if (pathname === '/api/community/screening-notice/ack' && method === 'POST') {
+    const res = await acknowledgeCommunityScreeningNotice({ db, userId: auth.user.userId, nowMs });
     return respondJson(200, res);
+  }
+
+  // POST /api/community/moderation-consent (deprecated no-op kept region-exempt for legacy clients;
+  // automated screening is now required and never gated by consent)
+  if (pathname === '/api/community/moderation-consent' && method === 'POST') {
+    return respondJson(200, { ok: true, screeningRequired: true, deprecated: true });
   }
 
   // GET / POST /api/community/blocks
@@ -1487,7 +1489,9 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
     const appeal = await submitCommunityAppeal({
       db,
       userId: auth.user.userId,
-      strikeId: typeof b.strikeId === 'string' ? b.strikeId : '',
+      strikeId: typeof b.strikeId === 'string' ? b.strikeId : undefined,
+      targetType: b.targetType === 'post' || b.targetType === 'comment' ? b.targetType : undefined,
+      mappedCategory: typeof b.mappedCategory === 'string' ? b.mappedCategory : undefined,
       reason: typeof b.reason === 'string' ? b.reason : undefined,
       nowMs,
     });
@@ -1554,7 +1558,18 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
       fetchImpl: ctx.fetchImpl,
     });
     if (!created.ok) {
-      return respondJson(created.status, { code: created.code, message: created.message, retryable: false, requestId });
+      return respondJson(created.status, {
+        code: created.code,
+        message: created.message,
+        ...(created.category ? { category: created.category } : {}),
+        ...(created.guidelinesCategory ? { guidelinesCategory: created.guidelinesCategory } : {}),
+        ...(created.appealEligible ? { appealEligible: true } : {}),
+        retryable: false,
+        requestId,
+      });
+    }
+    if (created.pendingReview) {
+      return respondJson(202, { post: created.post, pendingReview: true, message: created.message });
     }
     return respondJson(201, { post: created.post });
   }
@@ -1612,7 +1627,18 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
       fetchImpl: ctx.fetchImpl,
     });
     if (!created.ok) {
-      return respondJson(created.status, { code: created.code, message: created.message, retryable: false, requestId });
+      return respondJson(created.status, {
+        code: created.code,
+        message: created.message,
+        ...(created.category ? { category: created.category } : {}),
+        ...(created.guidelinesCategory ? { guidelinesCategory: created.guidelinesCategory } : {}),
+        ...(created.appealEligible ? { appealEligible: true } : {}),
+        retryable: false,
+        requestId,
+      });
+    }
+    if (created.pendingReview) {
+      return respondJson(202, { comment: created.comment, pendingReview: true, message: created.message });
     }
     return respondJson(201, { comment: created.comment });
   }
@@ -1657,7 +1683,18 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
         fetchImpl: ctx.fetchImpl,
       });
       if (!updated.ok) {
-        return respondJson(updated.status, { code: updated.code, message: updated.message, retryable: false, requestId });
+        return respondJson(updated.status, {
+          code: updated.code,
+          message: updated.message,
+          ...(updated.category ? { category: updated.category } : {}),
+          ...(updated.guidelinesCategory ? { guidelinesCategory: updated.guidelinesCategory } : {}),
+          ...(updated.appealEligible ? { appealEligible: true } : {}),
+          retryable: false,
+          requestId,
+        });
+      }
+      if (updated.pendingReview) {
+        return respondJson(202, { post: updated.post, pendingReview: true, message: updated.message });
       }
       return respondJson(200, { post: updated.post });
     }
@@ -1696,7 +1733,18 @@ export async function handlePremiumApiRoute(ctx: PremiumRouteContext): Promise<R
         fetchImpl: ctx.fetchImpl,
       });
       if (!updated.ok) {
-        return respondJson(updated.status, { code: updated.code, message: updated.message, retryable: false, requestId });
+        return respondJson(updated.status, {
+          code: updated.code,
+          message: updated.message,
+          ...(updated.category ? { category: updated.category } : {}),
+          ...(updated.guidelinesCategory ? { guidelinesCategory: updated.guidelinesCategory } : {}),
+          ...(updated.appealEligible ? { appealEligible: true } : {}),
+          retryable: false,
+          requestId,
+        });
+      }
+      if (updated.pendingReview) {
+        return respondJson(202, { comment: updated.comment, pendingReview: true, message: updated.message });
       }
       return respondJson(200, { comment: updated.comment });
     }
