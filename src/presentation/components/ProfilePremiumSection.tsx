@@ -14,7 +14,11 @@ import {
 } from 'lucide-react';
 import { getLegalPolicyById } from '../../domain/legalConsent';
 import { resolveAgeBand, SIGNUP_AGE_BLOCKED_STORAGE_KEY } from '../../domain/ageBand';
-import type { CloudBackupMetadata } from '../../domain/premiumContracts';
+import {
+  COMMUNITY_SCREENING_DISCLOSURE_NOTICE,
+  COMMUNITY_SCREENING_NOTICE_STORAGE_KEY,
+  type CloudBackupMetadata,
+} from '../../domain/premiumContracts';
 import { useApp } from '../context/AppContext';
 import { useLegalConsent } from '../context/LegalConsentContext';
 import { usePremium } from '../context/PremiumContext';
@@ -193,6 +197,11 @@ export const ProfilePremiumSection: React.FC = () => {
         });
         acceptTerms('account_registration');
         acknowledgePrivacy();
+        try {
+          window.localStorage.setItem(COMMUNITY_SCREENING_NOTICE_STORAGE_KEY, new Date().toISOString());
+        } catch {
+          // Best-effort local timestamp mirror.
+        }
       } else {
         await loginAccount({ email: email.trim(), password });
       }
@@ -747,6 +756,15 @@ export const ProfilePremiumSection: React.FC = () => {
                       Cloud accounts are available from age 13. You can keep using the free offline
                       workspace on this device — no account needed, and nothing you entered has been
                       sent anywhere.
+                    </p>
+                  )}
+                  {authTab === 'register' && (
+                    <p
+                      data-testid="signup-community-screening-notice"
+                      className="sm:col-span-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2.5 text-[11px] text-[var(--ink-secondary)] leading-relaxed"
+                    >
+                      <strong className="text-[var(--ink-primary)]">Community safety screening:</strong>{' '}
+                      {COMMUNITY_SCREENING_DISCLOSURE_NOTICE}
                     </p>
                   )}
                   {authTab === 'register' && (
