@@ -73,10 +73,21 @@ export const Button: React.FC<ButtonProps> = ({
       {...rest}
     >
       {variant === 'primary' && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute left-[3px] top-[5px] bottom-[5px] w-[2.5px] bg-[#2CE8FF] opacity-90 shadow-[0_0_8px_rgba(44,232,255,0.65)] transition-opacity duration-150 group-hover:opacity-100"
-        />
+        <>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-[3px] top-[4px] bottom-[4px] w-[3px] bg-[#2CF6FF] opacity-95 shadow-[0_0_10px_rgba(44,246,255,0.85)] transition-opacity duration-150 group-hover:opacity-100"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-[1px] left-[8px] right-[12px] h-[1px] opacity-85"
+            style={{ background: 'linear-gradient(90deg, rgba(244,250,255,0.88) 0%, rgba(44,246,255,0.35) 60%, transparent 100%)' }}
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute right-[4px] top-[5px] h-[6px] w-[2.5px] bg-[#F4FAFF]/80 opacity-75 transition-opacity duration-150 group-hover:opacity-100"
+          />
+        </>
       )}
       {variant === 'secondary' && (
         <>
@@ -501,11 +512,11 @@ export function SegmentedTabs<T extends string>({
               >
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-0 left-0.5 right-2 h-[2.5px] bg-[var(--accent-primary)] shadow-[0_0_9px_var(--accent-primary)]"
+                  className="pointer-events-none absolute top-0 left-0.5 right-2 h-[2px] bg-[var(--accent-primary)] dark:bg-[#2CF6FF] shadow-[0_0_10px_var(--accent-primary)] dark:shadow-[0_0_10px_#2CF6FF]"
                 />
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute bottom-[1px] left-1 right-1 h-[1px] bg-[var(--border-strong)] opacity-55"
+                  className="pointer-events-none absolute bottom-[1px] left-1.5 right-2.5 h-[1.5px] bg-[var(--accent-primary)]/45 dark:bg-[#2CF6FF]/55"
                 />
               </motion.span>
             )}

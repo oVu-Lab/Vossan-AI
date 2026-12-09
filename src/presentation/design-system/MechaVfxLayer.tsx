@@ -1,0 +1,228 @@
+import React, { useEffect, useRef, useState } from 'react';
+
+export const MECHA_VFX_EVENT = 'vossan:mecha-vfx';
+export const MECHA_REACTOR_SURGE_EVENT = 'vossan:reactor-surge';
+
+export interface MechaVfxTrigger {
+  x: number;
+  y: number;
+  color?: string;
+  xpLabel?: string;
+  sparkCount?: number;
+}
+
+interface SparkItem {
+  id: string;
+  rotDeg: number;
+  distPx: number;
+  color: string;
+}
+
+interface StreakItem {
+  id: string;
+  dx: number;
+  dy: number;
+  angleDeg: number;
+  delayMs: number;
+  color: string;
+}
+
+interface ActiveBurst {
+  id: string;
+  x: number;
+  y: number;
+  color: string;
+  xpLabel?: string;
+  sparks: SparkItem[];
+  streaks: StreakItem[];
+}
+
+function isVfxSuppressed(): boolean {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return true;
+  if (document.hidden) return true;
+  if (document.documentElement.dataset.hudIntensity === 'minimal') return true;
+  if (
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function emitMechaVfx(trigger: MechaVfxTrigger): void {
+  if (isVfxSuppressed()) return;
+  window.dispatchEvent(new CustomEvent<MechaVfxTrigger>(MECHA_VFX_EVENT, { detail: trigger }));
+}
+
+function resolveEnergyTargets(originX: number, originY: number): Array<{ dx: number; dy: number; angleDeg: number }> {
+  if (typeof document === 'undefined') return [];
+  const selectors = [
+    '[data-testid="hex-momentum-reactor"]',
+    '[data-testid="dashboard-xp-header"]',
+    '[data-testid="sidebar-xp-card"]',
+  ];
+  const targets: Array<{ dx: number; dy: number; angleDeg: number }> = [];
+  for (const selector of selectors) {
+    const el = document.querySelector<HTMLElement>(selector);
+    if (!el) continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) continue;
+    const dx = Math.round(rect.left + rect.width / 2 - originX);
+    const dy = Math.round(rect.top + rect.height / 2 - originY);
+    const angleDeg = Math.round((Math.atan2(dy, dx) * 180) / Math.PI);
+    targets.push({ dx, dy, angleDeg });
+    if (targets.length >= 2) break;
+  }
+  if (targets.length === 0) {
+    targets.push({ dx: 120, dy: -110, angleDeg: -42 });
+  }
+  return targets;
+}
+
+const SPARK_PALETTE = ['#2CF6FF', '#00D4FF', '#22FF9B', '#FFB020'];
+
+/**
+ * Zero-dependency, GPU-composited Anime-Mecha VFX Feedback Layer.
+ * Mounted exclusively inside workspace AppShell (never loaded on /welcome).
+ * Spawns shockwave ring (280ms), geometric sparks (480ms), arcing energy streaks
+ * to DAILY CORE / XP bar (520ms), and floating +XP kinetic readout (650ms).
+ * Self-cleans every burst within 740ms (< 1000ms) with pointer-events: none.
+ */
+export const MechaVfxLayer: React.FC = () => {
+  const [bursts, setBursts] = useState<ActiveBurst[]>([]);
+  const timersRef = useRef<number[]>([]);
+  const counterRef = useRef(0);
+
+  useEffect(() => {
+    const onVfx = (event: Event) => {
+      if (isVfxSuppressed()) return;
+      const detail = (event as CustomEvent<MechaVfxTrigger>).detail;
+      if (!detail) return;
+
+      const id = `vfx-${++counterRef.current}-${Date.now()}`;
+      const baseColor = detail.color ?? '#2CF6FF';
+      const count = Math.max(10, Math.min(14, detail.sparkCount ?? 12));
+      const sparks: SparkItem[] = Array.from({ length: count }, (_, idx) => {
+        const angle = (360 / count) * idx + ((idx % 3) - 1) * 7;
+        const dist = 46 + (idx % 4) * 18;
+        return {
+          id: `${id}-sp-${idx}`,
+          rotDeg: Math.round(angle),
+          distPx: dist,
+          color: idx % 3 === 0 ? baseColor : SPARK_PALETTE[idx % SPARK_PALETTE.length],
+        };
+      });
+
+      const resolvedTargets = resolveEnergyTargets(detail.x, detail.y);
+      const streaks: StreakItem[] = Array.from({ length: 3 }, (_, idx) => {
+        const target = resolvedTargets[idx % resolvedTargets.length];
+        return {
+          id: `${id}-st-${idx}`,
+          dx: target.dx + (idx - 1) * 14,
+          dy: target.dy + (idx - 1) * 10,
+          angleDeg: target.angleDeg,
+          delayMs: idx * 45,
+          color: idx === 1 ? '#22FF9B' : baseColor,
+        };
+      });
+
+      const burst: ActiveBurst = {
+        id,
+        x: detail.x,
+        y: detail.y,
+        color: baseColor,
+        xpLabel: detail.xpLabel,
+        sparks,
+        streaks,
+      };
+
+      setBursts((prev) => [...prev.slice(-4), burst]);
+
+      const surgeTimer = window.setTimeout(() => {
+        window.dispatchEvent(new CustomEvent(MECHA_REACTOR_SURGE_EVENT));
+      }, 220);
+      timersRef.current.push(surgeTimer);
+
+      const cleanupTimer = window.setTimeout(() => {
+        setBursts((prev) => prev.filter((item) => item.id !== id));
+      }, 740);
+      timersRef.current.push(cleanupTimer);
+    };
+
+    window.addEventListener(MECHA_VFX_EVENT, onVfx);
+    return () => {
+      window.removeEventListener(MECHA_VFX_EVENT, onVfx);
+      for (const timer of timersRef.current) window.clearTimeout(timer);
+      timersRef.current = [];
+    };
+  }, []);
+
+  return (
+    <div
+      aria-hidden="true"
+      data-testid="mecha-vfx-layer"
+      className="pointer-events-none fixed inset-0 z-[90] overflow-hidden"
+    >
+      {bursts.map((burst) => (
+        <React.Fragment key={burst.id}>
+          <span
+            data-vfx-element="true"
+            data-vfx-kind="shockwave"
+            className="mecha-vfx-shockwave"
+            style={{
+              left: burst.x,
+              top: burst.y,
+              '--vfx-color': burst.color,
+            } as React.CSSProperties}
+          />
+          {burst.sparks.map((spark) => (
+            <span
+              key={spark.id}
+              data-vfx-element="true"
+              data-vfx-kind="spark"
+              className="mecha-vfx-spark"
+              style={{
+                left: burst.x,
+                top: burst.y,
+                '--vfx-rot': `${spark.rotDeg}deg`,
+                '--vfx-dist': `${spark.distPx}px`,
+                '--vfx-color': spark.color,
+              } as React.CSSProperties}
+            />
+          ))}
+          {burst.streaks.map((streak) => (
+            <span
+              key={streak.id}
+              data-vfx-element="true"
+              data-vfx-kind="streak"
+              className="mecha-vfx-streak"
+              style={{
+                left: burst.x,
+                top: burst.y,
+                animationDelay: `${streak.delayMs}ms`,
+                '--vfx-dx': `${streak.dx}px`,
+                '--vfx-dy': `${streak.dy}px`,
+                '--vfx-angle': `${streak.angleDeg}deg`,
+                '--vfx-color': streak.color,
+              } as React.CSSProperties}
+            />
+          ))}
+          {burst.xpLabel && (
+            <span
+              data-vfx-element="true"
+              data-vfx-kind="xp-pop"
+              className="mecha-vfx-xp-pop"
+              style={{
+                left: burst.x,
+                top: burst.y - 12,
+              }}
+            >
+              {burst.xpLabel}
+            </span>
+          )}
+        </React.Fragment>
+      ))}
+    </div>
+  );
+};
