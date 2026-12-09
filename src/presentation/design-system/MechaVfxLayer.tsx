@@ -191,8 +191,6 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = ({ suppressAmbient = 
     >
       {ambientEnabled && (
         <>
-          <span className="mecha-ambient-conduit mecha-ambient-conduit-top" />
-          <span className="mecha-ambient-conduit mecha-ambient-conduit-bottom" />
           <span className="mecha-holo-mote" style={{ left: '11%', top: '26%', animationDelay: '0s' }} />
           <span className="mecha-holo-mote" style={{ left: '86%', top: '20%', animationDelay: '-3.1s' }} />
           <span className="mecha-holo-mote" style={{ left: '70%', top: '66%', animationDelay: '-6.2s' }} />

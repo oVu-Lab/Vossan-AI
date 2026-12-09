@@ -23,6 +23,7 @@ export interface HabitProgressControlProps {
   completed: boolean;
   onCommitValue: (nextValue: number) => Promise<void> | void;
   variant?: 'full' | 'compact';
+  primaryCta?: boolean;
   disabled?: boolean;
   dateLabel?: string;
 }
@@ -40,6 +41,7 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
   completed,
   onCommitValue,
   variant = 'full',
+  primaryCta = false,
   disabled = false,
   dateLabel,
 }) => {
@@ -166,7 +168,7 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
           className={`inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1 text-xs font-semibold transition-all cursor-pointer active:scale-95 disabled:opacity-50 ${
             completed
               ? 'mecha-btn mecha-btn-secondary !text-[var(--signal-emerald)]'
-              : 'mecha-btn mecha-btn-primary hud-sheen'
+              : primaryCta ? 'mecha-btn mecha-btn-primary hud-sheen' : 'mecha-btn mecha-btn-secondary'
           }`}
         >
           <Check className="w-3 h-3" />
@@ -218,7 +220,7 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
             className={`mecha-btn inline-flex items-center justify-center gap-1.5 min-h-[38px] px-5 py-1 text-xs font-semibold cursor-pointer ${
               completed
                 ? 'mecha-btn-secondary !text-[var(--signal-emerald)]'
-                : 'mecha-btn-primary hud-sheen'
+                : primaryCta ? 'mecha-btn-primary hud-sheen' : 'mecha-btn-secondary'
             }`}
           >
             {!completed && (
@@ -382,7 +384,7 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
           className={`mecha-btn inline-flex items-center gap-1.5 min-h-[34px] px-4 py-0.5 text-[11px] font-semibold cursor-pointer disabled:opacity-50 ${
             completed
               ? 'mecha-btn-secondary !text-[var(--signal-emerald)]'
-              : 'mecha-btn-primary hud-sheen'
+              : primaryCta ? 'mecha-btn-primary hud-sheen' : 'mecha-btn-secondary'
           }`}
         >
           {completed ? (

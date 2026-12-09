@@ -60,7 +60,7 @@ const HudPanelComponent: React.FC<HudPanelProps> = ({
   className = '',
   testId,
 }) => {
-  const isFlagshipHero = hero || (surface !== 'open' && FLAGSHIP_HERO_CODES.has(code));
+  const isFlagshipHero = hero && surface !== 'open' && surface !== 'architectural';
   const resolvedSurface: HudPanelSurface =
     surface === 'open' ? 'open' : isFlagshipHero ? 'framed' : surface ?? 'architectural';
   const codeSignal = status === 'critical' ? 'critical' : isFlagshipHero ? 'accent' : 'titanium';
