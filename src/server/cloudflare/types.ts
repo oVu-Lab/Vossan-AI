@@ -14,6 +14,10 @@ export interface WorkersRateLimitBinding {
   limit(options: { key: string; delta?: number }): Promise<WorkersRateLimitOutcome>;
 }
 
+export interface WorkersAiBinding {
+  run(model: string, inputs: Record<string, unknown>, options?: Record<string, unknown>): Promise<unknown>;
+}
+
 export interface WorkersAssetsBinding {
   fetch(request: Request | string): Promise<Response>;
 }
@@ -135,6 +139,9 @@ export interface MeridianWorkerEnv {
   STRIPE_WEBHOOK_SECRET?: string;
   /** Optional override for Stripe API base URL (used in automated tests; defaults to https://api.stripe.com) */
   STRIPE_API_BASE_URL?: string;
+
+  // Cloudflare Workers AI binding (required server-side Community safety screening)
+  AI?: WorkersAiBinding;
 
   // Cloudflare D1 Relational Database (Premium accounts, sync, XP ledger mirror, community)
   MERIDIAN_DB?: D1DatabaseLike;
