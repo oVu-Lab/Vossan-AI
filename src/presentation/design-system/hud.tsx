@@ -7,6 +7,7 @@ import { playInterfaceSound } from './sound';
 import { Button, EmptyState } from './primitives';
 import { CornerBrackets } from './CornerBrackets';
 import { MechaArmorClamps } from './MechaArmorClamps';
+import { MECHA_REACTOR_SURGE_EVENT } from './MechaVfxLayer';
 export { CornerBrackets } from './CornerBrackets';
 
 export interface TelemetryChipProps {
@@ -223,6 +224,7 @@ export const ChamferPanel: React.FC<ChamferPanelProps> = ({
       )}
       {variant === 'hero' && (
         <>
+          <span aria-hidden="true" className="mecha-holo-sweep" />
           <span aria-hidden="true" className="mecha-energy-seam" />
           <span aria-hidden="true" className="mecha-panel-trace-packet" />
         </>
@@ -747,6 +749,7 @@ export const HexReactorDial: React.FC<{
   calibrationRequired?: boolean;
   intensityLevel?: 'minimal' | 'standard' | 'max';
   paused?: boolean;
+  highlightedChannel?: 'habits' | 'tasks' | 'focus' | 'goals' | null;
   ariaLabel?: string;
 }> = ({
   habitPct,
@@ -759,6 +762,7 @@ export const HexReactorDial: React.FC<{
   calibrationRequired = false,
   intensityLevel = 'standard',
   paused = false,
+  highlightedChannel = null,
   ariaLabel,
 }) => {
   const clamped = (value: number) => Math.max(0, Math.min(100, value));
@@ -768,12 +772,13 @@ export const HexReactorDial: React.FC<{
   const [displayPct, setDisplayPct] = useState(intensityLevel === 'minimal' ? overallPct : 0);
   const displayPctRef = useRef(intensityLevel === 'minimal' ? overallPct : 0);
   const [shockwave, setShockwave] = useState(false);
+  const [surgeActive, setSurgeActive] = useState(false);
   const previousPct = useRef(overallPct);
-  const dialSize = size === 'sm' ? 'w-[108px] h-[108px] xl:w-[116px] xl:h-[116px]' : 'h-[156px] w-[156px]';
-  const tracks = [
-    { radius: 95, value: habitPct, color: 'var(--accent-primary)', width: 5.5 },
-    { radius: 83, value: taskPct, color: 'var(--ink-primary)', width: 4.5 },
-    { radius: 72, value: focusPct, color: 'var(--signal-emerald)', width: 4 },
+  const dialSize = size === 'sm' ? 'w-[108px] h-[108px] xl:w-[116px] xl:h-[116px]' : 'h-[162px] w-[162px]';
+  const tracks: Array<{ id: 'habits' | 'tasks' | 'focus'; radius: number; value: number; color: string; width: number }> = [
+    { id: 'habits', radius: 94, value: habitPct, color: '#2CF6FF', width: 5.5 },
+    { id: 'tasks', radius: 82, value: taskPct, color: '#00D4FF', width: 4.5 },
+    { id: 'focus', radius: 71, value: focusPct, color: '#22FF9B', width: 4 },
   ];
 
   useEffect(() => {
@@ -828,92 +833,149 @@ export const HexReactorDial: React.FC<{
     };
   }, [inView, intensityLevel, overallPct]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined' || intensityLevel === 'minimal') return;
+    let surgeTimer = 0;
+    const onSurge = () => {
+      setSurgeActive(false);
+      window.requestAnimationFrame(() => {
+        setSurgeActive(true);
+        window.clearTimeout(surgeTimer);
+        surgeTimer = window.setTimeout(() => setSurgeActive(false), 420);
+      });
+    };
+    window.addEventListener(MECHA_REACTOR_SURGE_EVENT, onSurge);
+    return () => {
+      window.removeEventListener(MECHA_REACTOR_SURGE_EVENT, onSurge);
+      window.clearTimeout(surgeTimer);
+    };
+  }, [intensityLevel]);
+
   const animated = intensityLevel !== 'minimal' && !paused;
   const label = ariaLabel ?? `Daily progress ${overallPct}%: habits ${habitPct}%, tasks ${taskPct}%, focus ${focusPct}%`;
   const activeGoalTicks = Math.round((clamped(goalsPct) / 100) * 60);
 
+  // Dynamic charge tier: 0% Cryo-Cyan Standby, 1-69% Active Plasma, 70-99% High-Output Amber Rim, 100% OVERDRIVE
+  const chargeTier =
+    overallPct >= 100
+      ? 'overdrive'
+      : overallPct >= 70
+        ? 'high'
+        : overallPct > 0
+          ? 'active'
+          : 'standby';
+  const primaryGlow =
+    chargeTier === 'overdrive'
+      ? '#FFB020'
+      : chargeTier === 'high'
+        ? '#FF6B1A'
+        : '#2CF6FF';
+  const coreRimColor =
+    chargeTier === 'overdrive'
+      ? '#FFB020'
+      : chargeTier === 'high'
+        ? '#00D4FF'
+        : '#2CF6FF';
+
   return (
-    <div ref={dialRef} className="flex flex-col items-center" data-testid="hex-momentum-reactor">
-      <div className={`relative ${dialSize} flex items-center justify-center`}>
-        <svg viewBox="-10 -10 260 260" className="h-full w-full" role="img" aria-label={label}>
+    <div
+      ref={dialRef}
+      className="flex flex-col items-center"
+      data-testid="hex-momentum-reactor"
+      data-charge-tier={chargeTier}
+    >
+      <div className={`relative ${dialSize} flex items-center justify-center ${surgeActive ? 'mecha-reactor-surge' : ''}`}>
+        <svg viewBox="-12 -12 264 264" className="h-full w-full overflow-visible" role="img" aria-label={label}>
           <defs>
             <linearGradient id="vossan-radar-sweep" x1="120" y1="120" x2="196" y2="52" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#2CE8FF" stopOpacity="0.64" />
-              <stop offset="48%" stopColor="#2575FF" stopOpacity="0.34" />
+              <stop offset="0%" stopColor={coreRimColor} stopOpacity="0.62" />
+              <stop offset="48%" stopColor="#00D4FF" stopOpacity="0.28" />
               <stop offset="100%" stopColor="#08163A" stopOpacity="0" />
             </linearGradient>
-            <radialGradient id="vossan-hex-core" cx="50%" cy="42%" r="62%">
+            <radialGradient id="vossan-hex-core" cx="50%" cy="38%" r="68%">
               <stop offset="0%" stopColor="var(--surface-hover)" stopOpacity="1" />
-              <stop offset="66%" stopColor="var(--surface-panel)" stopOpacity="0.99" />
+              <stop offset="62%" stopColor="var(--surface-panel)" stopOpacity="0.98" />
               <stop offset="100%" stopColor="var(--surface-canvas)" stopOpacity="1" />
             </radialGradient>
             <radialGradient id="vossan-core-glow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#2CE8FF" stopOpacity="0.30" />
-              <stop offset="52%" stopColor={calibrationRequired ? 'var(--signal-tactical)' : '#2575FF'} stopOpacity="0.12" />
-              <stop offset="100%" stopColor="#1858E8" stopOpacity="0" />
+              <stop offset="0%" stopColor={primaryGlow} stopOpacity={chargeTier === 'overdrive' ? '0.46' : '0.36'} />
+              <stop offset="46%" stopColor="#00D4FF" stopOpacity="0.18" />
+              <stop offset="78%" stopColor={chargeTier === 'high' || chargeTier === 'overdrive' ? '#FF6B1A' : '#1858E8'} stopOpacity="0.08" />
+              <stop offset="100%" stopColor="#04070E" stopOpacity="0" />
             </radialGradient>
           </defs>
 
-          {/* Luminous reactor core ambient radial bloom (alive even at 0% idle) */}
-          <circle cx="120" cy="120" r="98" fill="url(#vossan-core-glow)" />
-
-          {/* Outer precision machined titanium azimuth bezel */}
+          {/* Ring 3: Powered-On Inner Core Reactor Energy Bloom (alive & breathing even at 0% standby) */}
           <circle
             cx="120"
             cy="120"
-            r="116"
-            fill="none"
-            stroke="var(--mecha-tick-cardinal)"
-            strokeWidth="1.4"
-            strokeOpacity="0.72"
-          />
-          <circle
-            cx="120"
-            cy="120"
-            r="105"
-            fill="none"
-            stroke="var(--mecha-tick-major)"
-            strokeWidth="1"
-            strokeOpacity="0.82"
+            r="112"
+            fill="url(#vossan-core-glow)"
+            className={animated ? 'mecha-reactor-breathe' : undefined}
           />
 
-          {/* 60-tick machined titanium azimuth ring (high-contrast cardinal/major ticks + cryo-cyan N/E/S/W pips) */}
-          {Array.from({ length: 60 }, (_, index) => {
-            const angle = (index / 60) * Math.PI * 2 - Math.PI / 2;
-            const isCardinal = index % 15 === 0;
-            const isMajor = index % 5 === 0;
-            const innerR = isCardinal ? 103 : isMajor ? 106 : 109;
-            const outerR = isCardinal ? 117.5 : isMajor ? 116 : 114.5;
-            const isGoalActive = !calibrationRequired && index < activeGoalTicks;
-            return (
-              <line
-                key={index}
-                x1={120 + Math.cos(angle) * innerR}
-                y1={120 + Math.sin(angle) * innerR}
-                x2={120 + Math.cos(angle) * outerR}
-                y2={120 + Math.sin(angle) * outerR}
-                stroke={
-                  isGoalActive
-                    ? 'var(--signal-emerald)'
-                    : isCardinal
-                      ? 'var(--mecha-tick-cardinal)'
-                      : isMajor
-                        ? 'var(--mecha-tick-major)'
-                        : 'var(--mecha-tick-minor)'
-                }
-                strokeWidth={isCardinal ? '2.4' : isMajor ? '1.5' : '1'}
-                strokeOpacity={isGoalActive ? 0.98 : isCardinal ? 0.96 : isMajor ? 0.90 : 0.72}
-              />
-            );
-          })}
+          {/* 100% OVERDRIVE expanding pulse ring */}
+          {chargeTier === 'overdrive' && animated && (
+            <circle
+              cx="120"
+              cy="120"
+              r="108"
+              fill="none"
+              stroke="#FFB020"
+              strokeWidth="2.2"
+              className="mecha-overdrive-pulse"
+            />
+          )}
 
-          {/* Glowing #2CE8FF N / E / S / W cardinal pips + crisp compass markers */}
-          <g aria-hidden="true">
-            <circle cx="120" cy="4" r="2.3" fill="#2CE8FF" opacity="0.95" />
-            <circle cx="236" cy="120" r="2.3" fill="#2CE8FF" opacity="0.95" />
-            <circle cx="120" cy="236" r="2.3" fill="#2CE8FF" opacity="0.95" />
-            <circle cx="4" cy="120" r="2.3" fill="#2CE8FF" opacity="0.95" />
+          {/* Ring 1: Outer Segmented Tactical Compass Ring (slow CW 28s) */}
+          <g className={animated ? 'mecha-reactor-cw' : undefined}>
+            <circle
+              cx="120"
+              cy="120"
+              r="117"
+              fill="none"
+              stroke={highlightedChannel === 'goals' ? '#FFB020' : 'var(--mecha-tick-cardinal)'}
+              strokeWidth={highlightedChannel === 'goals' ? '2' : '1.4'}
+              strokeDasharray="28 8 6 8"
+              strokeOpacity="0.78"
+            />
+            {Array.from({ length: 60 }, (_, index) => {
+              const angle = (index / 60) * Math.PI * 2 - Math.PI / 2;
+              const isCardinal = index % 15 === 0;
+              const isMajor = index % 5 === 0;
+              const innerR = isCardinal ? 103 : isMajor ? 106 : 109.5;
+              const outerR = isCardinal ? 117.5 : isMajor ? 116 : 114.5;
+              const isGoalActive = !calibrationRequired && index < activeGoalTicks;
+              return (
+                <line
+                  key={index}
+                  x1={120 + Math.cos(angle) * innerR}
+                  y1={120 + Math.sin(angle) * innerR}
+                  x2={120 + Math.cos(angle) * outerR}
+                  y2={120 + Math.sin(angle) * outerR}
+                  stroke={
+                    isGoalActive
+                      ? '#FFB020'
+                      : highlightedChannel === 'goals' && isMajor
+                        ? '#FFB020'
+                        : isCardinal
+                          ? '#2CF6FF'
+                          : isMajor
+                            ? 'var(--mecha-tick-major)'
+                            : 'var(--mecha-tick-minor)'
+                  }
+                  strokeWidth={isCardinal ? '2.4' : isMajor ? '1.5' : '1'}
+                  strokeOpacity={isGoalActive ? 1 : isCardinal ? 0.96 : isMajor ? 0.88 : 0.7}
+                />
+              );
+            })}
+            <circle cx="120" cy="3" r="2.6" fill="#2CF6FF" />
+            <circle cx="237" cy="120" r="2.6" fill={chargeTier === 'high' || chargeTier === 'overdrive' ? '#FF6B1A' : '#2CF6FF'} />
+            <circle cx="120" cy="237" r="2.6" fill="#2CF6FF" />
+            <circle cx="3" cy="120" r="2.6" fill={chargeTier === 'high' || chargeTier === 'overdrive' ? '#FF6B1A' : '#2CF6FF'} />
           </g>
+
+          {/* Static N / E / S / W cardinal markers */}
           <g
             fill="var(--mecha-tick-cardinal)"
             fontFamily="var(--font-mono)"
@@ -921,37 +983,42 @@ export const HexReactorDial: React.FC<{
             fontWeight="700"
             textAnchor="middle"
             dominantBaseline="central"
-            opacity="0.96"
+            opacity="0.92"
           >
-            <text x="120" y="-4">N</text>
-            <text x="244" y="120">E</text>
-            <text x="120" y="244">S</text>
-            <text x="-4" y="120">W</text>
+            <text x="120" y="-6">N</text>
+            <text x="246" y="120">E</text>
+            <text x="120" y="246">S</text>
+            <text x="-6" y="120">W</text>
           </g>
 
-          {/* Counter-rotating dashed titanium optical targeting reticle */}
-          <g className={animated ? 'mecha-reactor-reticle-ccw' : undefined}>
+          {/* Ring 2: Middle Counter-Rotating Arc Ring (18s reverse) with Glowing Plasma Head Nodes */}
+          <g className={animated ? 'mecha-reactor-ccw' : undefined}>
             <circle
               cx="120"
               cy="120"
               r="101.5"
               fill="none"
-              stroke="var(--mecha-tick-major)"
-              strokeWidth="1.25"
-              strokeDasharray="12 7 3 7"
-              strokeOpacity="0.82"
+              stroke={coreRimColor}
+              strokeWidth="1.5"
+              strokeDasharray="34 18 10 18"
+              strokeOpacity="0.86"
             />
             <polygon
               points="120,21 206,70.5 206,169.5 120,219 34,169.5 34,70.5"
               fill="none"
-              stroke="#2CE8FF"
-              strokeWidth="1"
-              strokeDasharray="6 18"
-              strokeOpacity="0.46"
+              stroke={chargeTier === 'high' || chargeTier === 'overdrive' ? '#FFB020' : '#2CF6FF'}
+              strokeWidth="1.1"
+              strokeDasharray="8 16"
+              strokeOpacity="0.52"
             />
+            {/* Glowing plasma head nodes on middle orbital ring */}
+            <circle cx="120" cy="18.5" r="3.4" fill="#2CF6FF" fillOpacity="0.38" />
+            <circle cx="120" cy="18.5" r="1.9" fill="#F4FAFF" />
+            <circle cx="120" cy="221.5" r="3.4" fill="#FF6B1A" fillOpacity="0.4" />
+            <circle cx="120" cy="221.5" r="1.8" fill="#FFB020" />
           </g>
 
-          {/* Vivid rotating hue-shifted #2CE8FF -> #2575FF conic radar sweep wedge */}
+          {/* Vivid rotating conic radar sweep wedge */}
           {animated && (
             <g className="mecha-reactor-sweep">
               <path
@@ -963,29 +1030,30 @@ export const HexReactorDial: React.FC<{
                 y1="120"
                 x2="120"
                 y2="25"
-                stroke="#2CE8FF"
+                stroke={coreRimColor}
                 strokeWidth="2.1"
                 strokeOpacity="0.95"
               />
-              <circle cx="120" cy="27" r="2.8" fill="#EFFBFF" opacity="1" />
+              <circle cx="120" cy="27" r="3" fill="#F4FAFF" opacity="1" />
             </g>
           )}
 
-          {/* Concentric grooved progress tracks + dual-stroke luminous arcs */}
-          {tracks.map(({ radius, value, color, width }, index) => {
+          {/* Concentric grooved progress tracks + dual-stroke luminous arcs + sector highlight */}
+          {tracks.map(({ id, radius, value, color, width }, index) => {
             const circumference = 2 * Math.PI * radius;
-            const standbyArc = circumference * (0.14 + index * 0.04);
+            const standbyArc = circumference * (0.16 + index * 0.04);
+            const isHighlighted = highlightedChannel === id;
+            const pct = clamped(value);
             return (
               <g key={radius} transform="rotate(-90 120 120)">
-                {/* Carved metallic groove channel */}
                 <circle
                   cx="120"
                   cy="120"
                   r={radius}
                   fill="none"
-                  stroke="var(--border-strong)"
-                  strokeWidth={width + 1.5}
-                  strokeOpacity={calibrationRequired ? 0.32 : 0.36}
+                  stroke={isHighlighted ? color : 'var(--border-strong)'}
+                  strokeWidth={width + (isHighlighted ? 2.6 : 1.5)}
+                  strokeOpacity={isHighlighted ? 0.55 : 0.34}
                 />
                 <circle
                   cx="120"
@@ -994,10 +1062,9 @@ export const HexReactorDial: React.FC<{
                   fill="none"
                   stroke="var(--surface-subtle)"
                   strokeWidth={width}
-                  strokeOpacity="0.96"
+                  strokeOpacity="0.94"
                 />
-                {/* Armed standby calibration guide segment when calibrationRequired */}
-                {calibrationRequired ? (
+                {calibrationRequired || pct === 0 ? (
                   <circle
                     cx="120"
                     cy="120"
@@ -1006,27 +1073,25 @@ export const HexReactorDial: React.FC<{
                     stroke={color}
                     strokeWidth={width - 1}
                     strokeDasharray={`${standbyArc} ${circumference - standbyArc}`}
-                    strokeDashoffset={-index * 28}
-                    strokeOpacity="0.58"
+                    strokeDashoffset={-index * 32}
+                    strokeOpacity={isHighlighted ? '0.92' : '0.42'}
                   />
                 ) : (
                   <>
-                    {/* Soft luminous under-halo stroke (compositor cheap) */}
                     <circle
                       cx="120"
                       cy="120"
                       r={radius}
                       fill="none"
                       stroke={color}
-                      strokeWidth={width + 3}
-                      strokeOpacity="0.22"
+                      strokeWidth={width + (isHighlighted ? 4.5 : 3.2)}
+                      strokeOpacity={isHighlighted ? '0.42' : '0.26'}
                       strokeDasharray={circumference}
-                      strokeDashoffset={arcsDrawn ? circumference * (1 - clamped(value) / 100) : circumference}
+                      strokeDashoffset={arcsDrawn ? circumference * (1 - pct / 100) : circumference}
                       strokeLinecap="butt"
                       className="hud-daily-core-arc"
-                      style={{ transitionDelay: intensityLevel === 'minimal' ? '0ms' : `${index * 110}ms` }}
+                      style={{ transitionDelay: intensityLevel === 'minimal' ? '0ms' : `${index * 90}ms` }}
                     />
-                    {/* Crisp primary telemetry arc */}
                     <circle
                       cx="120"
                       cy="120"
@@ -1035,10 +1100,10 @@ export const HexReactorDial: React.FC<{
                       stroke={color}
                       strokeWidth={width}
                       strokeDasharray={circumference}
-                      strokeDashoffset={arcsDrawn ? circumference * (1 - clamped(value) / 100) : circumference}
+                      strokeDashoffset={arcsDrawn ? circumference * (1 - pct / 100) : circumference}
                       strokeLinecap="butt"
                       className="hud-daily-core-arc"
-                      style={{ transitionDelay: intensityLevel === 'minimal' ? '0ms' : `${index * 110}ms` }}
+                      style={{ transitionDelay: intensityLevel === 'minimal' ? '0ms' : `${index * 90}ms` }}
                     />
                   </>
                 )}
@@ -1046,52 +1111,68 @@ export const HexReactorDial: React.FC<{
             );
           })}
 
-          {/* Inner double hexagonal obsidian armor core + luminous cryo-cyan idle rim glow */}
+          {/* Animated tip spark on active non-zero progress arcs */}
+          {tracks.map(({ id, radius, value, color }) => {
+            const pct = clamped(value);
+            if (calibrationRequired || pct <= 0 || pct >= 100) return null;
+            const angle = (pct / 100) * Math.PI * 2 - Math.PI / 2;
+            const cx = 120 + Math.cos(angle) * radius;
+            const cy = 120 + Math.sin(angle) * radius;
+            return (
+              <g key={`tip-${id}`}>
+                <circle cx={cx} cy={cy} r="5.5" fill={color} fillOpacity="0.38" />
+                <circle cx={cx} cy={cy} r="2.4" fill="#F4FAFF" />
+              </g>
+            );
+          })}
+
+          {/* Inner double hexagonal obsidian armor core + luminous plasma idle rim glow */}
           <polygon
-            points="120,60 172,90 172,150 120,180 68,150 68,90"
+            points="120,58 174,89 174,151 120,182 66,151 66,89"
             fill="none"
-            stroke={calibrationRequired ? 'var(--signal-tactical)' : '#2CE8FF'}
-            strokeWidth="6"
-            strokeOpacity="0.18"
+            stroke={coreRimColor}
+            strokeWidth="7"
+            strokeOpacity="0.24"
           />
           <polygon
-            points="120,60 172,90 172,150 120,180 68,150 68,90"
+            points="120,58 174,89 174,151 120,182 66,151 66,89"
             fill="url(#vossan-hex-core)"
-            stroke={calibrationRequired ? 'var(--signal-tactical)' : '#2CE8FF'}
-            strokeWidth="1.8"
-            strokeOpacity="0.78"
+            stroke={coreRimColor}
+            strokeWidth="2"
+            strokeOpacity="0.88"
           />
           <polygon
-            points="120,67 166,93.5 166,146.5 120,173 74,146.5 74,93.5"
+            points="120,66 167,93 167,147 120,174 73,147 73,93"
             fill="none"
-            stroke={calibrationRequired ? 'var(--signal-tactical)' : '#2CE8FF'}
-            strokeWidth="1.3"
+            stroke={chargeTier === 'high' || chargeTier === 'overdrive' ? '#FFB020' : '#2CF6FF'}
+            strokeWidth="1.35"
             strokeDasharray="6 3"
             strokeOpacity="0.85"
           />
           {/* High-contrast targeting crosshair needles framing the central hex core */}
-          <line x1="120" y1="50" x2="120" y2="65" stroke="var(--accent-strong)" strokeWidth="1.5" strokeOpacity="0.88" />
-          <line x1="120" y1="175" x2="120" y2="190" stroke="var(--accent-strong)" strokeWidth="1.5" strokeOpacity="0.88" />
-          <line x1="52" y1="120" x2="67" y2="120" stroke="var(--accent-strong)" strokeWidth="1.5" strokeOpacity="0.88" />
-          <line x1="173" y1="120" x2="188" y2="120" stroke="var(--accent-strong)" strokeWidth="1.5" strokeOpacity="0.88" />
+          <line x1="120" y1="48" x2="120" y2="64" stroke={coreRimColor} strokeWidth="1.8" strokeOpacity="0.92" />
+          <line x1="120" y1="176" x2="120" y2="192" stroke={coreRimColor} strokeWidth="1.8" strokeOpacity="0.92" />
+          <line x1="50" y1="120" x2="66" y2="120" stroke={coreRimColor} strokeWidth="1.8" strokeOpacity="0.92" />
+          <line x1="174" y1="120" x2="190" y2="120" stroke={coreRimColor} strokeWidth="1.8" strokeOpacity="0.92" />
 
           {intensityLevel === 'max' && !paused && !calibrationRequired && (
-            <circle r="3" fill="#8CC5FF" className="hud-photon-packet">
-              <animateMotion dur="3.6s" repeatCount="indefinite" path="M120 25 A95 95 0 1 1 119.9 25" />
+            <circle r="3.2" fill="#2CF6FF" className="hud-photon-packet">
+              <animateMotion dur="3.6s" repeatCount="indefinite" path="M120 26 A94 94 0 1 1 119.9 26" />
             </circle>
           )}
           {shockwave && intensityLevel !== 'minimal' && (
-            <circle cx="120" cy="120" r="52" fill="none" stroke="var(--signal-emerald)" strokeWidth="2" className="hud-daily-core-shockwave" />
+            <circle cx="120" cy="120" r="52" fill="none" stroke="#22FF9B" strokeWidth="2.4" className="hud-daily-core-shockwave" />
           )}
         </svg>
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center overflow-hidden">
+          {animated && <span aria-hidden="true" className="mecha-core-scan" />}
           {calibrationRequired ? (
             <>
               <span className="mecha-hero-numeral text-[34px] font-bold leading-none tracking-tight tabular-nums">
                 00%
               </span>
-              <span className="mt-1.5 inline-flex items-center gap-1 border border-[var(--highlight-primary)]/45 bg-[rgba(255,182,46,0.12)] px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-[var(--highlight-primary)]">
-                <span aria-hidden="true" className="h-[5px] w-[5px] rounded-full bg-[var(--highlight-primary)] shadow-[0_0_6px_var(--highlight-primary)]" />
+              <span className="mt-1.5 inline-flex items-center gap-1 border border-[#2CF6FF]/60 bg-[rgba(44,246,255,0.14)] px-2 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-[0.18em] text-[var(--accent-strong)] dark:text-[#2CF6FF] shadow-[0_0_10px_rgba(44,246,255,0.28)]">
+                <span aria-hidden="true" className="h-[5px] w-[5px] rounded-full bg-[#2CF6FF] shadow-[0_0_7px_#2CF6FF]" />
                 STANDBY
               </span>
             </>
@@ -1100,9 +1181,22 @@ export const HexReactorDial: React.FC<{
               <span className="mecha-hero-numeral text-[34px] font-bold leading-none tracking-tight tabular-nums">
                 {displayPct}%
               </span>
-              <span className="mt-1.5 inline-flex items-center gap-1 border border-[var(--signal-emerald)]/45 bg-[rgba(14,232,154,0.12)] px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--signal-emerald)]">
-                <span aria-hidden="true" className="h-[5px] w-[5px] rounded-full bg-[var(--signal-emerald)] shadow-[0_0_7px_var(--signal-emerald)]" />
-                ONLINE
+              <span
+                className={`mt-1.5 inline-flex items-center gap-1 border px-2 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-[0.16em] ${
+                  chargeTier === 'overdrive'
+                    ? 'border-[#FFB020]/75 bg-[rgba(255,176,32,0.18)] text-[#FFB020] shadow-[0_0_12px_rgba(255,176,32,0.38)]'
+                    : 'border-[#22FF9B]/60 bg-[rgba(34,255,155,0.14)] text-[var(--signal-emerald)] dark:text-[#22FF9B] shadow-[0_0_10px_rgba(34,255,155,0.28)]'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className="h-[5px] w-[5px] rounded-full"
+                  style={{
+                    backgroundColor: chargeTier === 'overdrive' ? '#FFB020' : '#22FF9B',
+                    boxShadow: chargeTier === 'overdrive' ? '0 0 8px #FFB020' : '0 0 8px #22FF9B',
+                  }}
+                />
+                {chargeTier === 'overdrive' ? 'OVERDRIVE' : 'ONLINE'}
               </span>
             </>
           )}

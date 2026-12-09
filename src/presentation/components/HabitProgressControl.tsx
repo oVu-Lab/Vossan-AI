@@ -15,6 +15,7 @@ import type { Habit } from '../../domain/types';
 import { useReducedMotionSafe } from '../design-system/motion';
 import { playInterfaceSound } from '../design-system/sound';
 import { triggerHudBurst } from '../effects/triggerHudBurst';
+import { emitMechaVfx } from '../design-system/MechaVfxLayer';
 
 export interface HabitProgressControlProps {
   habit: Habit;
@@ -63,30 +64,56 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
     return () => window.clearTimeout(t);
   }, [justUpdated]);
 
-  const fireCompletionSpark = (event?: React.MouseEvent<HTMLElement>) => {
+  const fireCompletionSpark = (
+    event?: React.MouseEvent<HTMLElement>,
+    opts?: { isCompletion?: boolean; xpLabel?: string },
+  ) => {
     if (reduced || typeof document === 'undefined' || document.hidden) return;
     const level = (document.documentElement.dataset.hudIntensity as 'minimal' | 'standard' | 'max' | undefined) ?? 'standard';
     if (level === 'minimal') return;
     const rect = event?.currentTarget?.getBoundingClientRect();
     const x = event && event.clientX > 0 ? event.clientX : rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
     const y = event && event.clientY > 0 ? event.clientY : rect ? rect.top + rect.height / 2 : window.innerHeight / 2;
-    triggerHudBurst({ x, y, color: '#2CE8FF', count: 14, intensity: level });
+    const isCompletion = opts?.isCompletion ?? true;
+    emitMechaVfx({
+      x,
+      y,
+      color: isCompletion ? '#2CF6FF' : '#22FF9B',
+      xpLabel: opts?.xpLabel ?? (isCompletion ? '+25 XP' : '+10 XP'),
+      sparkCount: isCompletion ? 14 : 10,
+    });
+    if (isCompletion) {
+      triggerHudBurst({ x, y, color: '#2CF6FF', count: 14, intensity: level });
+    }
   };
 
-  const commit = async (nextVal: number, isCompletionSound: boolean, event?: React.MouseEvent<HTMLElement>) => {
+  const commit = async (
+    nextVal: number,
+    isCompletionSound: boolean,
+    event?: React.MouseEvent<HTMLElement>,
+    opts?: { fireVfx?: boolean; xpLabel?: string },
+  ) => {
     playInterfaceSound(isCompletionSound ? 'complete' : 'toggle');
-    if (isCompletionSound) fireCompletionSpark(event);
+    if (isCompletionSound || opts?.fireVfx) {
+      fireCompletionSpark(event, {
+        isCompletion: isCompletionSound,
+        xpLabel: opts?.xpLabel,
+      });
+    }
     setJustUpdated(true);
     await onCommitValue(nextVal);
   };
 
-  const handleQuickAdd = async (delta: number) => {
+  const handleQuickAdd = async (delta: number, event?: React.MouseEvent<HTMLElement>) => {
     if (disabled) return;
     const result = computeHabitProgressUpdate(currentValue, habit.targetValue, {
       mode: 'add',
       amount: delta,
     });
-    await commit(result.nextValue, result.completed && !completed);
+    await commit(result.nextValue, result.completed && !completed, event, {
+      fireVfx: true,
+      xpLabel: result.completed && !completed ? '+25 XP' : `+${formatHabitNumber(delta)}`,
+    });
   };
 
   const handleCompleteOrUndo = async (event?: React.MouseEvent<HTMLButtonElement>) => {
@@ -159,7 +186,7 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
             <button
               type="button"
               disabled={disabled}
-              onClick={() => handleQuickAdd(primaryStep)}
+              onClick={(e) => handleQuickAdd(primaryStep, e)}
               aria-label={`Add ${formatHabitNumber(primaryStep)} ${habit.unit} to ${habit.name}`}
               className="mecha-keycap inline-flex items-center justify-center min-h-[36px] px-3.5 py-1 text-xs font-mono font-semibold tabular-nums text-[var(--ink-primary)] cursor-pointer"
             >
@@ -194,6 +221,12 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
                 : 'mecha-btn-primary hud-sheen'
             }`}
           >
+            {!completed && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute left-[3px] top-[4px] bottom-[4px] w-[3px] bg-[#2CF6FF] shadow-[0_0_10px_#2CF6FF]"
+              />
+            )}
             {completed ? <RotateCcw className="w-3.5 h-3.5 relative z-10" /> : <Check className="w-3.5 h-3.5 relative z-10" />}
             <span className="relative z-10">{completed ? 'Undo' : `Done (${formatHabitNumber(habit.targetValue)})`}</span>
           </button>
@@ -313,7 +346,7 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
               key={step}
               type="button"
               disabled={disabled}
-              onClick={() => handleQuickAdd(step)}
+              onClick={(e) => handleQuickAdd(step, e)}
               aria-label={`Add ${formatHabitNumber(step)} ${habit.unit} to ${habit.name}`}
               className="mecha-keycap inline-flex items-center gap-0.5 min-h-[32px] px-2.5 py-0.5 text-[11px] font-mono font-semibold tabular-nums text-[var(--ink-primary)] cursor-pointer disabled:opacity-50"
             >

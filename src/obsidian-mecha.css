@@ -1,14 +1,20 @@
 /* ==========================================================================
-   Vossan AAA Operating Mecha Chassis & Living Optical FX System
-   Pitch Volcanic Obsidian Armor + Stepped Machined Titanium + Seam Plasma Underglow
+   Vossan Tier-S Anime Mecha / Techwear HUD & Live VFX Visual System
+   Arknights: Endfield Industrial Holographics x ZZZ Kinetic Slashes x WuWa Bloom
+   3-Depth Armored Chassis · Multi-Layer Plasma Bloom · GPU-Composited VFX
    ========================================================================== */
 
 :root {
-  --mecha-tick-cardinal: rgba(15, 23, 42, 0.82);
-  --mecha-tick-major: rgba(30, 58, 138, 0.48);
-  --mecha-tick-minor: rgba(30, 58, 138, 0.22);
-  --mecha-led-border: rgba(20, 56, 118, 0.22);
-  --mecha-led-idle: rgba(20, 56, 118, 0.08);
+  --mecha-tick-cardinal: rgba(15, 23, 42, 0.86);
+  --mecha-tick-major: rgba(20, 86, 198, 0.52);
+  --mecha-tick-minor: rgba(20, 86, 198, 0.24);
+  --mecha-led-border: rgba(20, 56, 118, 0.28);
+  --mecha-led-idle: rgba(20, 56, 118, 0.09);
+  --mecha-plasma: #0891B2;
+  --mecha-plasma-bright: #06B6D4;
+  --mecha-overdrive: #EA580C;
+  --mecha-overdrive-gold: #D97706;
+  --mecha-emerald-neon: #059669;
 }
 
 /* Precision CNC Chamfer Silhouette Thresholds (aligned 1:1 with MechaArmorClamps CUT_MAP) */
@@ -18,102 +24,233 @@
 .mecha-frame.mecha-cut-lg { --mc: 20px; --mc-s: 8px; }
 
 .dark {
-  --mecha-tick-cardinal: rgba(220, 238, 255, 0.72);
-  --mecha-tick-major: rgba(165, 192, 224, 0.45);
-  --mecha-tick-minor: rgba(140, 168, 200, 0.26);
-  --mecha-led-border: rgba(205, 224, 248, 0.16);
-  --mecha-led-idle: rgba(180, 206, 238, 0.09);
+  --mecha-tick-cardinal: rgba(244, 250, 255, 0.82);
+  --mecha-tick-major: rgba(120, 224, 255, 0.56);
+  --mecha-tick-minor: rgba(120, 178, 224, 0.30);
+  --mecha-led-border: rgba(44, 246, 255, 0.24);
+  --mecha-led-idle: rgba(8, 18, 34, 0.85);
+  --mecha-plasma: #2CF6FF;
+  --mecha-plasma-bright: #00D4FF;
+  --mecha-overdrive: #FF6B1A;
+  --mecha-overdrive-gold: #FFB020;
+  --mecha-emerald-neon: #22FF9B;
 
-  /* High-contrast 2-step machined brushed titanium outer rim */
+  /* 3-Depth Armored Chassis Borders */
   --mecha-border-grad: linear-gradient(
-    135deg,
-    rgba(230, 244, 255, 0.56) 0%,
-    rgba(130, 152, 184, 0.26) 28%,
-    rgba(255, 255, 255, 0.09) 56%,
-    rgba(185, 210, 240, 0.42) 100%
+    140deg,
+    rgba(180, 235, 255, 0.62) 0%,
+    rgba(44, 246, 255, 0.28) 26%,
+    rgba(110, 148, 198, 0.20) 56%,
+    rgba(180, 235, 255, 0.44) 100%
   );
   --mecha-border-hero: linear-gradient(
     135deg,
-    rgba(255, 255, 255, 0.96) 0%,
-    rgba(44, 232, 255, 0.90) 14%,
-    rgba(37, 117, 255, 0.58) 32%,
-    rgba(145, 168, 198, 0.28) 56%,
-    rgba(255, 255, 255, 0.10) 76%,
-    rgba(195, 220, 248, 0.48) 100%
+    rgba(244, 250, 255, 0.96) 0%,
+    rgba(44, 246, 255, 0.94) 18%,
+    rgba(0, 212, 255, 0.62) 38%,
+    rgba(110, 152, 210, 0.28) 64%,
+    rgba(255, 107, 26, 0.72) 100%
   );
   --mecha-border-quiet: linear-gradient(
     135deg,
-    rgba(215, 234, 252, 0.34) 0%,
-    rgba(110, 130, 160, 0.15) 52%,
-    rgba(175, 198, 228, 0.28) 100%
+    rgba(180, 235, 255, 0.38) 0%,
+    rgba(96, 128, 174, 0.18) 54%,
+    rgba(160, 206, 244, 0.32) 100%
   );
 
-  /* True Pitch-Black Volcanic Obsidian Chassis (zero grey diagonal smear) */
-  --mecha-plate-bg: linear-gradient(180deg, #0A0D14 0%, #05070B 48%, #030407 100%);
+  /* Depth 2: Heavy Obsidian Armor Plate Surface (distinct from #04070E void deck & #03060C recess bays) */
+  --mecha-plate-bg: linear-gradient(155deg, rgba(18, 27, 44, 0.94) 0%, rgba(11, 17, 30, 0.96) 48%, rgba(7, 11, 20, 0.98) 100%);
   --mecha-specular: linear-gradient(
     180deg,
-    rgba(235, 248, 255, 0.08) 0%,
-    rgba(235, 248, 255, 0.015) 14%,
-    transparent 24%
+    rgba(180, 235, 255, 0.16) 0%,
+    rgba(44, 246, 255, 0.04) 16%,
+    transparent 30%
   );
 }
 
-/* Crisp 2-step beveled machined titanium edge + deep physical floating lift */
+/* Depth 1: Deep Void Deck with diagonal micro-tech grid + ambient reactor light pool */
+.dark .hud-plate-fill {
+  background-color: #04070E;
+  background-image:
+    radial-gradient(640px circle at 82% 24%, rgba(44, 246, 255, 0.09) 0%, rgba(0, 212, 255, 0.03) 42%, transparent 72%),
+    radial-gradient(520px circle at 18% 18%, rgba(255, 107, 26, 0.05) 0%, transparent 65%),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(44, 246, 255, 0.022) 0 1px,
+      transparent 1px 18px
+    );
+}
+
+/* Layered Armored Module Elevation & Colored Light Spill */
+.dark .mecha-frame {
+  box-shadow:
+    0 14px 34px -10px rgba(0, 0, 0, 0.88),
+    0 0 1px 1px rgba(180, 235, 255, 0.10);
+  filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.72));
+}
+.dark .mecha-frame-hero {
+  background-image: linear-gradient(155deg, rgba(20, 32, 54, 0.35) 0%, rgba(7, 11, 20, 0.25) 100%);
+  box-shadow:
+    0 18px 42px -8px rgba(0, 0, 0, 0.92),
+    0 0 26px -4px rgba(44, 246, 255, 0.22),
+    0 0 14px -6px rgba(255, 107, 26, 0.18);
+  filter: drop-shadow(0 0 18px rgba(44, 246, 255, 0.18)) drop-shadow(0 14px 28px rgba(0, 0, 0, 0.78));
+}
+
+/* Crisp 2-step beveled heavy obsidian armor plate + top specular catchlight */
 .dark .mecha-frame::after {
   background: var(--mecha-plate-bg);
   box-shadow:
-    0 24px 52px -8px rgba(0, 0, 0, 0.98),
-    inset 0 1.5px 0 rgba(235, 248, 255, 0.34),
-    inset 0 0 0 1px rgba(195, 220, 248, 0.14),
-    inset 0 4px 10px -2px rgba(0, 0, 0, 0.96),
-    inset 0 -3px 0 rgba(0, 0, 0, 0.98);
+    0 22px 48px -8px rgba(0, 0, 0, 0.94),
+    inset 0 1.5px 0 rgba(180, 235, 255, 0.28),
+    inset 0 0 0 1px rgba(180, 235, 255, 0.14),
+    inset 0 6px 14px -4px rgba(0, 0, 0, 0.82),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.96);
 }
 
-/* Pointer-tracked razor cryo-cyan edge ignition on cold gunmetal titanium frames */
+/* Pointer-tracked razor cryo-cyan edge ignition on heavy obsidian armor frames */
 .mecha-track-rim::before {
   background:
     radial-gradient(
-      240px circle at var(--mx, -999px) var(--my, -999px),
-      rgba(44, 232, 255, 0.98) 0%,
-      rgba(37, 117, 255, 0.50) 38%,
-      transparent 70%
+      260px circle at var(--mx, -999px) var(--my, -999px),
+      rgba(44, 246, 255, 0.98) 0%,
+      rgba(0, 212, 255, 0.56) 38%,
+      transparent 72%
     ),
     var(--mecha-border);
 }
 .dark .mecha-track-rim::after {
   background:
     radial-gradient(
-      220px circle at var(--mx, -999px) var(--my, -999px),
-      rgba(44, 232, 255, 0.08) 0%,
-      transparent 56%
+      240px circle at var(--mx, -999px) var(--my, -999px),
+      rgba(44, 246, 255, 0.11) 0%,
+      transparent 58%
     ),
     var(--mecha-plate-bg);
 }
 .mecha-frame-hero.mecha-track-rim::before {
   background:
     radial-gradient(
-      260px circle at var(--mx, -999px) var(--my, -999px),
-      rgba(255, 255, 255, 0.98) 0%,
-      rgba(44, 232, 255, 0.92) 26%,
-      rgba(37, 117, 255, 0.46) 50%,
-      transparent 74%
+      280px circle at var(--mx, -999px) var(--my, -999px),
+      rgba(244, 250, 255, 0.98) 0%,
+      rgba(44, 246, 255, 0.94) 26%,
+      rgba(0, 212, 255, 0.52) 52%,
+      transparent 76%
     ),
     var(--mecha-border-hero);
 }
 .dark .mecha-frame-hero::after {
   background:
     radial-gradient(
-      240px circle at var(--mx, -999px) var(--my, -999px),
-      rgba(44, 232, 255, 0.09) 0%,
+      260px circle at var(--mx, -999px) var(--my, -999px),
+      rgba(44, 246, 255, 0.12) 0%,
       transparent 58%
     ),
-    linear-gradient(180deg, #0B1019 0%, #05070C 46%, #020306 100%);
+    radial-gradient(
+      420px circle at 10% 0%,
+      rgba(44, 246, 255, 0.10) 0%,
+      transparent 60%
+    ),
+    radial-gradient(
+      340px circle at 96% 4%,
+      rgba(255, 107, 26, 0.08) 0%,
+      transparent 55%
+    ),
+    linear-gradient(155deg, rgba(20, 32, 54, 0.95) 0%, rgba(10, 16, 30, 0.97) 48%, rgba(6, 10, 19, 0.99) 100%);
   box-shadow:
-    0 26px 56px -8px rgba(0, 0, 0, 0.98),
-    inset 0 1.5px 0 rgba(44, 232, 255, 0.56),
-    inset 0 10px 20px -12px rgba(44, 232, 255, 0.30),
-    inset 0 0 0 1px rgba(44, 232, 255, 0.16),
+    0 24px 52px -8px rgba(0, 0, 0, 0.96),
+    inset 0 1.5px 0 rgba(180, 235, 255, 0.56),
+    inset 0 12px 24px -10px rgba(44, 246, 255, 0.28),
+    inset 0 0 0 1px rgba(44, 246, 255, 0.22),
     inset 0 -3px 0 rgba(0, 0, 0, 0.98);
+}
+
+/* Light Mode Ceramic Armor Parity (crisp bevels + subtle cobalt depth) */
+:root:not(.dark) .mecha-frame {
+  box-shadow: 0 8px 22px -8px rgba(10, 24, 54, 0.12);
+}
+:root:not(.dark) .mecha-frame-hero {
+  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(236, 244, 255, 0.94) 100%);
+  box-shadow:
+    0 12px 28px -8px rgba(20, 86, 198, 0.18),
+    0 0 0 1px rgba(20, 86, 198, 0.16);
+}
+:root:not(.dark) .mecha-recess-bay {
+  background:
+    radial-gradient(rgba(20, 86, 198, 0.08) 1px, transparent 1px),
+    linear-gradient(180deg, #E8EFF9 0%, #F4F8FD 100%);
+  background-size: 16px 16px, auto;
+  border: 1px solid rgba(20, 56, 118, 0.22);
+  box-shadow: inset 0 2px 10px rgba(10, 24, 54, 0.09);
+}
+
+/* Ambient Holographic Energy Sweep across Hero Panels (every 8s, GPU-only) */
+@keyframes mecha-holo-sweep-pass {
+  0%, 72% {
+    transform: translate3d(-140%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+  78% {
+    opacity: 0.72;
+  }
+  92% {
+    opacity: 0.58;
+  }
+  100% {
+    transform: translate3d(420%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+}
+.mecha-holo-sweep {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.mecha-holo-sweep::after {
+  content: '';
+  position: absolute;
+  top: -25%;
+  bottom: -25%;
+  left: -30%;
+  width: 28%;
+  background: linear-gradient(
+    102deg,
+    transparent 0%,
+    rgba(44, 246, 255, 0.08) 38%,
+    rgba(244, 250, 255, 0.16) 50%,
+    rgba(44, 246, 255, 0.08) 62%,
+    transparent 100%
+  );
+  animation: mecha-holo-sweep-pass 8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+:root:not(.dark) .mecha-holo-sweep::after {
+  background: linear-gradient(
+    102deg,
+    transparent 0%,
+    rgba(20, 86, 198, 0.06) 45%,
+    rgba(255, 255, 255, 0.45) 52%,
+    transparent 100%
+  );
+}
+
+/* Micro Diagonal Hazard Stripes (3-4px tactical caution trim on ARMED / LOCKED TARGET bars) */
+.mecha-hazard-trim {
+  height: 3.5px;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 107, 26, 0.78) 0 4px,
+    rgba(255, 176, 32, 0.14) 4px 8px
+  );
+}
+:root:not(.dark) .mecha-hazard-trim {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(234, 88, 12, 0.65) 0 4px,
+    rgba(234, 88, 12, 0.10) 4px 8px
+  );
 }
 
 /* 45° Diagonal Obsidian Facet Mirror-Glint Sweep on Hover (GPU-only) */
@@ -134,8 +271,8 @@
   background: linear-gradient(
     105deg,
     transparent 0%,
-    rgba(235, 248, 255, 0.22) 48%,
-    rgba(44, 232, 255, 0.20) 52%,
+    rgba(244, 250, 255, 0.24) 48%,
+    rgba(44, 246, 255, 0.26) 52%,
     transparent 100%
   );
   transform: translate3d(-120%, 0, 0) skewX(-24deg);
@@ -146,15 +283,15 @@
   .mecha-frame-interactive:hover > .mecha-facet-glint::after,
   .mecha-track-rim:hover > .mecha-facet-glint::after {
     opacity: 1;
-    transition: transform 540ms var(--ease-out), opacity 160ms ease-out;
+    transition: transform 520ms var(--ease-out), opacity 160ms ease-out;
     transform: translate3d(420%, 0, 0) skewX(-24deg);
   }
   .dark .mecha-frame-interactive:hover::after {
-    background: linear-gradient(180deg, #0D121D 0%, #06090F 48%, #030407 100%);
+    background: linear-gradient(155deg, rgba(24, 38, 62, 0.96) 0%, rgba(12, 19, 34, 0.97) 48%, rgba(7, 11, 20, 0.99) 100%);
     box-shadow:
       0 26px 56px -8px rgba(0, 0, 0, 0.98),
-      inset 0 1.5px 0 rgba(44, 232, 255, 0.44),
-      inset 0 0 0 1px rgba(44, 232, 255, 0.18),
+      inset 0 1.5px 0 rgba(44, 246, 255, 0.56),
+      inset 0 0 0 1px rgba(44, 246, 255, 0.24),
       inset 0 -3px 0 rgba(0, 0, 0, 0.98);
   }
 }
@@ -164,7 +301,7 @@
 .mecha-lock-brackets .mecha-lock-tr,
 .mecha-lock-brackets .mecha-lock-bl,
 .mecha-lock-brackets .mecha-lock-br {
-  opacity: 0.32;
+  opacity: 0.42;
   transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease-out;
   will-change: transform, opacity;
 }
@@ -185,47 +322,151 @@
   .mecha-btn:hover > .mecha-lock-brackets .mecha-lock-tr,
   .mecha-btn:hover > .mecha-lock-brackets .mecha-lock-bl,
   .mecha-btn:hover > .mecha-lock-brackets .mecha-lock-br {
-    opacity: 0.96;
+    opacity: 0.98;
     transform: translate3d(0, 0, 0);
   }
 }
 
-/* Deep Carved Recessed Operating Cavity (28px micro-grid + sharp inner shadow + 1px bottom catchlight) */
+/* Kinetic 4-Corner Target Lock-On Reticle for PRI-01 Active Mission Card */
+@keyframes mecha-lock-snap-in {
+  0% { opacity: 0.25; transform: scale(1.03); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.mecha-target-reticle {
+  position: relative;
+  animation: mecha-lock-snap-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.mecha-target-corner {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  z-index: 4;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease-out;
+}
+.mecha-target-corner::after {
+  content: '';
+  position: absolute;
+  width: 3.5px;
+  height: 3.5px;
+  background: var(--mecha-emerald-neon);
+  box-shadow: 0 0 8px var(--mecha-emerald-neon);
+}
+.mecha-target-corner.tc-tl {
+  top: 0; left: 0;
+  border-top: 2px solid var(--mecha-plasma);
+  border-left: 2px solid var(--mecha-plasma);
+}
+.mecha-target-corner.tc-tl::after { top: 3px; left: 3px; }
+.mecha-target-corner.tc-tr {
+  top: 0; right: 0;
+  border-top: 2px solid var(--mecha-overdrive);
+  border-right: 2px solid var(--mecha-overdrive);
+}
+.mecha-target-corner.tc-tr::after {
+  top: 3px; right: 3px;
+  background: var(--mecha-overdrive);
+  box-shadow: 0 0 8px var(--mecha-overdrive);
+}
+.mecha-target-corner.tc-bl {
+  bottom: 0; left: 0;
+  border-bottom: 2px solid var(--mecha-plasma);
+  border-left: 2px solid var(--mecha-plasma);
+}
+.mecha-target-corner.tc-bl::after { bottom: 3px; left: 3px; }
+.mecha-target-corner.tc-br {
+  bottom: 0; right: 0;
+  border-bottom: 2px solid var(--mecha-plasma);
+  border-right: 2px solid var(--mecha-plasma);
+}
+.mecha-target-corner.tc-br::after { bottom: 3px; right: 3px; }
+
+@media (hover: hover) {
+  .mecha-target-reticle:hover .tc-tl { transform: translate3d(3px, 3px, 0); }
+  .mecha-target-reticle:hover .tc-tr { transform: translate3d(-3px, 3px, 0); }
+  .mecha-target-reticle:hover .tc-bl { transform: translate3d(3px, -3px, 0); }
+  .mecha-target-reticle:hover .tc-br { transform: translate3d(-3px, -3px, 0); }
+}
+
+/* Weapon/Module Load Tactical Waveform Bars (PRI-01 Right Telemetry Bay) */
+@keyframes mecha-load-wave {
+  0%, 100% { transform: scaleY(0.32); opacity: 0.58; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+.mecha-load-wave-bar {
+  flex: 1;
+  height: 100%;
+  transform-origin: bottom center;
+  background: linear-gradient(180deg, #2CF6FF 0%, #00D4FF 55%, rgba(0, 212, 255, 0.25) 100%);
+  box-shadow: 0 0 6px rgba(44, 246, 255, 0.45);
+  animation: mecha-load-wave 1.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.mecha-load-wave-bar[data-armed='true'] {
+  background: linear-gradient(180deg, #FFB020 0%, #FF6B1A 58%, rgba(255, 107, 26, 0.25) 100%);
+  box-shadow: 0 0 6px rgba(255, 107, 26, 0.45);
+}
+:root:not(.dark) .mecha-load-wave-bar {
+  background: linear-gradient(180deg, #0891B2 0%, #1456C6 100%);
+  box-shadow: none;
+}
+:root:not(.dark) .mecha-load-wave-bar[data-armed='true'] {
+  background: linear-gradient(180deg, #EA580C 0%, #C2410C 100%);
+  box-shadow: none;
+}
+
+/* Rotating Target Crosshair on PRI-01 Hover */
+.mecha-crosshair-spin {
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: center;
+}
+@media (hover: hover) {
+  .mecha-target-reticle:hover .mecha-crosshair-spin {
+    transform: rotate(90deg) scale(1.08);
+  }
+}
+
+/* Depth 3: Recessed Instrument Bay (#03060C + deep inset shadow + dot-matrix & scanline texture) */
 .dark .mecha-recess-bay {
-  background:
-    linear-gradient(to right, rgba(44, 232, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(44, 232, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(180deg, #020306 0%, #05070C 100%);
-  background-size: 28px 28px, 28px 28px, auto;
-  border: 1px solid rgba(195, 220, 248, 0.16);
-  border-top-color: rgba(0, 0, 0, 0.98);
+  background-color: #03060C;
+  background-image:
+    radial-gradient(rgba(44, 246, 255, 0.11) 1px, transparent 1px),
+    repeating-linear-gradient(
+      180deg,
+      rgba(44, 246, 255, 0.024) 0 1px,
+      transparent 1px 4px
+    ),
+    linear-gradient(180deg, #020409 0%, #040812 100%);
+  background-size: 18px 18px, 100% 4px, auto;
+  border: 1px solid rgba(180, 235, 255, 0.16);
+  border-top-color: rgba(0, 0, 0, 0.96);
   box-shadow:
-    inset 0 10px 24px -4px rgba(0, 0, 0, 0.98),
-    inset 0 1px 0 rgba(0, 0, 0, 0.95),
-    inset 0 -1px 0 rgba(195, 220, 248, 0.18);
+    inset 0 2px 14px rgba(0, 0, 0, 0.88),
+    inset 0 10px 24px -4px rgba(0, 0, 0, 0.96),
+    inset 0 -1px 0 rgba(180, 235, 255, 0.18);
 }
 
 /* Subtle Hero-Only Diagonal Armor Vent Louvers */
 .dark .mecha-vent-hatch {
-  opacity: 0.16;
+  opacity: 0.24;
   background-image: repeating-linear-gradient(
     -45deg,
-    rgba(210, 232, 255, 0.55) 0 2px,
+    rgba(44, 246, 255, 0.65) 0 2px,
     transparent 2px 6px
   );
 }
 
 /* Crisp Architectural Single-Line Bulkhead Panel Header */
 .dark .hud-panel-header {
-  background: linear-gradient(180deg, rgba(18, 23, 34, 0.86) 0%, rgba(9, 12, 19, 0.94) 100%);
-  border-top: 1px solid rgba(215, 232, 252, 0.14);
-  border-bottom: 1px solid rgba(205, 224, 248, 0.20);
+  background: linear-gradient(180deg, rgba(22, 34, 56, 0.88) 0%, rgba(10, 15, 26, 0.94) 100%);
+  border-top: 1px solid rgba(180, 235, 255, 0.18);
+  border-bottom: 1px solid rgba(44, 246, 255, 0.22);
   padding: 0.44rem 0.6rem 0.48rem 0.48rem;
   margin-bottom: 0.72rem;
-  box-shadow: inset 0 1px 0 rgba(235, 248, 255, 0.10);
+  box-shadow: inset 0 1px 0 rgba(244, 250, 255, 0.12);
 }
 
-/* Route-Engage Optical Laser Scanline (380ms top-to-bottom sweep across HudViewport) */
+/* Route-Engage Optical Laser Scanline (300ms <= 320ms, never blocks pointer events) */
 @keyframes mecha-route-scan-sweep {
   0% {
     transform: translate3d(0, -26px, 0);
@@ -246,7 +487,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  animation: mecha-route-scan-sweep 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: mecha-route-scan-sweep 300ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   will-change: transform, opacity;
 }
 .mecha-route-scanline::after {
@@ -255,22 +496,22 @@
   top: 0;
   left: 0;
   right: 0;
-  height: 26px;
+  height: 24px;
   background: linear-gradient(
     180deg,
     transparent 0%,
-    rgba(44, 232, 255, 0.08) 42%,
-    rgba(44, 232, 255, 0.30) 88%,
-    rgba(239, 251, 255, 0.96) 94%,
-    #2CE8FF 100%
+    rgba(44, 246, 255, 0.10) 42%,
+    rgba(44, 246, 255, 0.36) 88%,
+    rgba(244, 250, 255, 0.98) 94%,
+    #2CF6FF 100%
   );
-  box-shadow: 0 2px 14px rgba(44, 232, 255, 0.65);
+  box-shadow: 0 2px 16px rgba(44, 246, 255, 0.72);
 }
 
-/* Active Perimeter Energy Conduit Pulse (48px x 2px optical bead gliding every 4.5s) */
+/* Active Perimeter Energy Conduit Pulse (56px x 2px optical bead gliding every 4.2s) */
 @keyframes mecha-energy-seam-glide {
   0% {
-    transform: translate3d(-56px, 0, 0);
+    transform: translate3d(-64px, 0, 0);
     opacity: 0;
   }
   8% {
@@ -288,14 +529,130 @@
   position: absolute;
   top: 1px;
   left: 6px;
-  width: 48px;
+  width: 56px;
   height: 2px;
   z-index: 12;
   pointer-events: none;
-  background: linear-gradient(90deg, transparent 0%, #2575FF 24%, #2CE8FF 72%, #EFFBFF 100%);
-  box-shadow: 0 0 10px rgba(44, 232, 255, 0.92), 0 0 4px #EFFBFF;
-  animation: mecha-energy-seam-glide 4.5s linear infinite;
+  background: linear-gradient(90deg, transparent 0%, #00D4FF 24%, #2CF6FF 72%, #F4FAFF 100%);
+  box-shadow: 0 0 12px rgba(44, 246, 255, 0.95), 0 0 4px #F4FAFF;
+  animation: mecha-energy-seam-glide 4.2s linear infinite;
   will-change: transform, opacity;
+}
+
+/* Reactor Core Multi-Ring Kinetic Animations (GPU-only) */
+@keyframes mecha-reactor-rotate-cw {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes mecha-reactor-rotate-ccw {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+@keyframes mecha-reactor-aura-breathe {
+  0%, 100% { opacity: 0.68; transform: scale(0.96); }
+  50% { opacity: 1; transform: scale(1.04); }
+}
+@keyframes mecha-core-scan-pass {
+  0% { transform: translate3d(0, -18px, 0); opacity: 0; }
+  20% { opacity: 0.75; }
+  80% { opacity: 0.75; }
+  100% { transform: translate3d(0, 22px, 0); opacity: 0; }
+}
+@keyframes mecha-reactor-surge-flash {
+  0% { filter: drop-shadow(0 0 0 rgba(44, 246, 255, 0)); transform: scale(1); }
+  30% { filter: drop-shadow(0 0 24px rgba(44, 246, 255, 0.95)) brightness(1.25); transform: scale(1.04); }
+  100% { filter: drop-shadow(0 0 8px rgba(44, 246, 255, 0.25)); transform: scale(1); }
+}
+@keyframes mecha-overdrive-ring {
+  0% { opacity: 0.85; transform: scale(0.94); }
+  100% { opacity: 0; transform: scale(1.16); }
+}
+.mecha-reactor-cw {
+  transform-origin: 120px 120px;
+  animation: mecha-reactor-rotate-cw 28s linear infinite;
+  will-change: transform;
+}
+.mecha-emblem-reticle {
+  transform-origin: 50% 50%;
+  animation: mecha-reactor-rotate-cw 28s linear infinite;
+  will-change: transform;
+}
+.mecha-reactor-ccw {
+  transform-origin: 120px 120px;
+  animation: mecha-reactor-rotate-ccw 18s linear infinite;
+  will-change: transform;
+}
+.mecha-reactor-breathe {
+  transform-origin: 120px 120px;
+  animation: mecha-reactor-aura-breathe 3.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.mecha-core-scan {
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 0%, rgba(44, 246, 255, 0.85) 50%, transparent 100%);
+  box-shadow: 0 0 8px rgba(44, 246, 255, 0.7);
+  pointer-events: none;
+  animation: mecha-core-scan-pass 3.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.mecha-reactor-surge {
+  animation: mecha-reactor-surge-flash 400ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.mecha-overdrive-pulse {
+  transform-origin: 120px 120px;
+  animation: mecha-overdrive-ring 2.2s ease-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Pilot Emblem Holographic Halo & Reticle */
+@keyframes mecha-emblem-halo-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.mecha-pilot-halo {
+  position: relative;
+}
+.mecha-pilot-halo::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+  border: 1px dashed rgba(44, 246, 255, 0.45);
+  box-shadow: 0 0 16px rgba(44, 246, 255, 0.24), inset 0 0 12px rgba(44, 246, 255, 0.16);
+  pointer-events: none;
+  animation: mecha-emblem-halo-spin 22s linear infinite;
+}
+:root:not(.dark) .mecha-pilot-halo::before {
+  border-color: rgba(20, 86, 198, 0.35);
+  box-shadow: 0 0 10px rgba(20, 86, 198, 0.16);
+}
+
+/* XP Badge Surge Pulse */
+@keyframes mecha-xp-surge-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(34, 255, 155, 0.75); }
+  50% { box-shadow: 0 0 18px 2px rgba(44, 246, 255, 0.72); filter: brightness(1.18); }
+  100% { box-shadow: 0 0 0 0 rgba(44, 246, 255, 0); filter: brightness(1); }
+}
+.mecha-xp-surge {
+  animation: mecha-xp-surge-pulse 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Recessed LED Energy Cells (DAILY CORE CH-01..CH-04) */
+.mecha-led-cell {
+  border-radius: 0;
+  background-color: var(--mecha-led-idle);
+  border: 1px solid var(--mecha-led-border);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.85);
+  transition: background-color 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
+}
+.mecha-led-cell[data-lit='true'] {
+  box-shadow: 0 0 7px var(--cell-glow, #2CF6FF), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+:root:not(.dark) .mecha-led-cell {
+  box-shadow: inset 0 1px 2px rgba(10, 24, 54, 0.18);
 }
 
 /* Live Operating 4-Bar Telemetry Equalizer (pure CSS scaleY) */
@@ -314,8 +671,8 @@
 .mecha-live-eq-bar {
   width: 2px;
   height: 100%;
-  background: #2CE8FF;
-  box-shadow: 0 0 5px rgba(44, 232, 255, 0.72);
+  background: #2CF6FF;
+  box-shadow: 0 0 6px rgba(44, 246, 255, 0.8);
   transform-origin: bottom center;
   animation: mecha-eq-pulse 1.15s ease-in-out infinite;
   will-change: transform, opacity;
@@ -332,13 +689,13 @@
 @keyframes mecha-btn-surge-flash {
   0% {
     box-shadow:
-      inset 0 0 0 1.5px #EFFBFF,
-      0 0 22px rgba(44, 232, 255, 0.92);
-    filter: brightness(1.24);
+      inset 0 0 0 1.5px #F4FAFF,
+      0 0 26px rgba(44, 246, 255, 0.96);
+    filter: brightness(1.26);
   }
   100% {
     box-shadow:
-      inset 0 1.5px 0 rgba(255, 255, 255, 0.92),
+      inset 0 1.5px 0 rgba(244, 250, 255, 0.92),
       inset 0 -3px 0 rgba(2, 6, 18, 0.84);
     filter: brightness(1);
   }
@@ -347,40 +704,61 @@
   animation: mecha-btn-surge-flash 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-/* Cold Machined Titanium Keycaps at Rest */
-.dark .mecha-keycap::before {
-  background: linear-gradient(
-    142deg,
-    rgba(220, 238, 255, 0.46) 0%,
-    rgba(120, 140, 170, 0.22) 52%,
-    rgba(175, 200, 230, 0.34) 100%
-  );
-}
-.dark .mecha-keycap::after {
-  background: linear-gradient(180deg, #171E2C 0%, #0E121B 56%, #080A10 100%);
+/* Signature Anime-Mecha Execution Trigger (Primary CTA — Layered Armored Plasma Chassis, WCAG AA >= 4.5:1) */
+.mecha-btn-primary {
+  --mc: 12px;
+  --mc-s: 4px;
+  position: relative;
+  background-image:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(244, 250, 255, 0.08) 0 3px,
+      transparent 3px 9px
+    ),
+    linear-gradient(135deg, #062873 0%, #0E4BD4 48%, #007EB8 86%, #0295C7 100%);
+  color: #F4FAFF;
+  border: 1px solid rgba(44, 246, 255, 0.72);
   box-shadow:
-    inset 0 1px 0 rgba(235, 248, 255, 0.26),
-    inset 0 -2.5px 0 rgba(0, 0, 0, 0.94);
+    inset 0 1.5px 0 rgba(244, 250, 255, 0.88),
+    inset 0 -2.5px 0 rgba(2, 8, 24, 0.82),
+    0 0 18px -2px rgba(0, 212, 255, 0.48),
+    0 6px 18px -4px rgba(0, 0, 0, 0.65);
+  filter: drop-shadow(0 0 10px rgba(44, 246, 255, 0.32));
+  transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1), filter 150ms ease, box-shadow 150ms ease;
 }
-
-/* High-Contrast Deep Aerospace Cobalt Primary Trigger (>6:1 white text contrast across entire button) */
 .dark .mecha-btn-primary {
   --mc: 12px;
   --mc-s: 4px;
-  background: linear-gradient(135deg, #0E3BB5 0%, #1B5CE6 58%, #1549C2 100%);
-  color: #FFFFFF;
+  background-image:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(244, 250, 255, 0.08) 0 3px,
+      transparent 3px 9px
+    ),
+    linear-gradient(135deg, #072A7A 0%, #0F4FE0 46%, #0082BD 84%, #009CCF 100%);
+  color: #F4FAFF;
+  border: 1px solid rgba(44, 246, 255, 0.85);
   box-shadow:
-    inset 0 1.5px 0 rgba(120, 240, 255, 0.85),
-    inset 0 -2.5px 0 rgba(2, 6, 18, 0.82);
-  filter: drop-shadow(0 2px 10px rgba(21, 73, 194, 0.34));
+    inset 0 1.5px 0 rgba(244, 250, 255, 0.92),
+    inset 0 -3px 0 rgba(2, 6, 18, 0.88),
+    0 0 22px -2px rgba(44, 246, 255, 0.56),
+    0 8px 20px -4px rgba(0, 0, 0, 0.82);
+  filter: drop-shadow(0 0 12px rgba(44, 246, 255, 0.38));
+}
+.mecha-btn-primary:active:not(:disabled) {
+  transform: scale(0.97);
 }
 @media (hover: hover) {
-  .dark .mecha-btn-primary:hover:not(:disabled) {
-    filter: brightness(1.08) drop-shadow(0 0 14px rgba(37, 117, 255, 0.45));
+  .mecha-btn-primary:hover:not(:disabled) {
+    filter: brightness(1.12) drop-shadow(0 0 16px rgba(44, 246, 255, 0.62));
+    box-shadow:
+      inset 0 1.5px 0 #FFFFFF,
+      inset 0 -3px 0 rgba(2, 6, 18, 0.86),
+      0 0 26px rgba(44, 246, 255, 0.68);
   }
 }
 .dark .mecha-btn-primary::before {
-  border: 1px solid rgba(235, 248, 255, 0.50);
+  border: 1px solid rgba(244, 250, 255, 0.62);
   clip-path: polygon(
     2px 0,
     calc(100% - 10.5px) 0,
@@ -392,43 +770,75 @@
     0 2px
   );
 }
+
+/* Machined Armored Keycaps & Secondary Switches (NOT flat gray pills) */
+.dark .mecha-keycap::before {
+  background: linear-gradient(
+    142deg,
+    rgba(180, 235, 255, 0.58) 0%,
+    rgba(44, 246, 255, 0.24) 44%,
+    rgba(160, 206, 244, 0.42) 100%
+  );
+}
+.dark .mecha-keycap::after {
+  background: linear-gradient(175deg, #1B273F 0%, #0E1627 54%, #070C17 100%);
+  box-shadow:
+    inset 0 1.5px 0 rgba(180, 235, 255, 0.34),
+    inset 0 -2.5px 0 rgba(0, 0, 0, 0.94);
+}
+.dark .mecha-keycap:hover:not(:disabled)::before {
+  background: linear-gradient(135deg, #2CF6FF 0%, #00D4FF 55%, rgba(180, 235, 255, 0.72) 100%);
+}
+.dark .mecha-keycap:hover:not(:disabled) {
+  filter: drop-shadow(0 0 10px rgba(44, 246, 255, 0.32));
+}
 .dark .mecha-btn-secondary::before {
   background: linear-gradient(
     142deg,
-    rgba(220, 238, 255, 0.50) 0%,
-    rgba(120, 140, 170, 0.24) 52%,
-    rgba(175, 200, 230, 0.36) 100%
+    rgba(180, 235, 255, 0.62) 0%,
+    rgba(44, 246, 255, 0.28) 46%,
+    rgba(160, 206, 244, 0.44) 100%
   );
 }
 .dark .mecha-btn-secondary::after {
-  background: linear-gradient(180deg, #161D2B 0%, #0D1119 56%, #07090F 100%);
+  background: linear-gradient(175deg, #1D2B45 0%, #10192D 54%, #080D18 100%);
   box-shadow:
-    inset 0 1.5px 0 rgba(235, 248, 255, 0.30),
+    inset 0 1.5px 0 rgba(180, 235, 255, 0.36),
     inset 0 -3px 0 rgba(0, 0, 0, 0.96);
 }
+.dark .mecha-btn-secondary:hover:not(:disabled)::before {
+  background: linear-gradient(135deg, #2CF6FF 0%, #00D4FF 55%, rgba(244, 250, 255, 0.75) 100%);
+}
+.dark .mecha-btn-secondary:hover:not(:disabled) {
+  filter: drop-shadow(0 0 12px rgba(44, 246, 255, 0.34));
+}
+.mecha-btn-secondary:active:not(:disabled),
+.mecha-keycap:active:not(:disabled) {
+  transform: scale(0.97);
+}
 .dark .mecha-btn-ghost {
-  border: 1px solid rgba(195, 220, 248, 0.14);
-  background: linear-gradient(180deg, rgba(18, 24, 36, 0.55) 0%, rgba(10, 13, 20, 0.72) 100%);
-  box-shadow: inset 0 1px 0 rgba(235, 248, 255, 0.14);
+  border: 1px solid rgba(180, 235, 255, 0.18);
+  background: linear-gradient(180deg, rgba(20, 30, 48, 0.62) 0%, rgba(9, 14, 24, 0.78) 100%);
+  box-shadow: inset 0 1px 0 rgba(180, 235, 255, 0.18);
 }
 
 /* Brushed Titanium Cockpit Frame & Restrained Non-Hero Specular Rail */
 .dark .hud-plate-frame {
   background-image: linear-gradient(
     148deg,
-    rgba(220, 238, 255, 0.44) 0%,
-    rgba(115, 135, 165, 0.20) 36%,
-    rgba(255, 255, 255, 0.08) 68%,
-    rgba(170, 194, 224, 0.32) 100%
+    rgba(180, 235, 255, 0.56) 0%,
+    rgba(44, 246, 255, 0.26) 34%,
+    rgba(255, 255, 255, 0.10) 68%,
+    rgba(160, 206, 244, 0.38) 100%
   );
-  opacity: 0.96;
+  opacity: 0.98;
 }
 .dark .hud-panel:not([data-hero='true']) .hud-panel-highlight {
   height: 1.5px;
   background: linear-gradient(
     90deg,
-    rgba(220, 238, 255, 0.52) 0%,
-    rgba(140, 165, 198, 0.22) 48%,
+    rgba(180, 235, 255, 0.62) 0%,
+    rgba(44, 246, 255, 0.28) 48%,
     transparent 94%
   );
 }
@@ -443,7 +853,7 @@
   letter-spacing: -0.05em;
   line-height: 0.84;
   color: var(--ink-primary);
-  opacity: 0.06;
+  opacity: 0.065;
   z-index: 0;
 }
 :root:not(.dark) .mecha-watermark {
@@ -451,17 +861,18 @@
 }
 .mecha-hero-numeral {
   font-family: var(--font-hud);
-  font-weight: 700;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.03em;
   line-height: 1;
   color: var(--ink-primary);
 }
 .dark .mecha-hero-numeral {
-  background: linear-gradient(180deg, #FFFFFF 0%, #E2EEFC 56%, #B4C8E2 100%);
+  background: linear-gradient(180deg, #FFFFFF 0%, #D9F7FF 52%, #7ADFFF 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  filter: drop-shadow(0 0 12px rgba(44, 246, 255, 0.28));
 }
 
 /* Sculpted Hexagonal Obsidian Emblem Socket & Sloped Section Blade */
@@ -476,20 +887,20 @@
 .mecha-conduit-track {
   position: relative;
   overflow: hidden;
-  background: #030407;
-  border: 1px solid rgba(205, 224, 248, 0.22);
+  background: #03060C;
+  border: 1px solid rgba(44, 246, 255, 0.26);
   padding: 2px;
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.94);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.94);
 }
 :root:not(.dark) .mecha-conduit-track {
   background: #DDE5F1;
-  border: 1px solid rgba(20, 56, 118, 0.22);
+  border: 1px solid rgba(20, 56, 118, 0.24);
   box-shadow: inset 0 1px 4px rgba(10, 16, 29, 0.14);
 }
 @keyframes mecha-conduit-current {
   0% { transform: translate3d(-110%, 0, 0); opacity: 0; }
-  14% { opacity: 0.72; }
-  86% { opacity: 0.72; }
+  14% { opacity: 0.82; }
+  86% { opacity: 0.82; }
   100% { transform: translate3d(260%, 0, 0); opacity: 0; }
 }
 .mecha-conduit-pulse {
@@ -497,25 +908,137 @@
   top: 0;
   bottom: 0;
   left: 0;
-  width: 32%;
+  width: 34%;
   pointer-events: none;
-  background: linear-gradient(90deg, transparent 0%, rgba(239, 251, 255, 0.58) 50%, transparent 100%);
-  animation: mecha-conduit-current 3.6s linear infinite;
+  background: linear-gradient(90deg, transparent 0%, rgba(44, 246, 255, 0.65) 48%, rgba(244, 250, 255, 0.85) 56%, transparent 100%);
+  animation: mecha-conduit-current 3.2s linear infinite;
   will-change: transform, opacity;
 }
 @keyframes mecha-tip-pulse {
-  0%, 100% { opacity: 0.55; transform: scale(0.9); }
-  50% { opacity: 1; transform: scale(1.18); }
+  0%, 100% { opacity: 0.6; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.22); }
 }
 .mecha-tip-pulse {
-  animation: mecha-tip-pulse 2.4s ease-in-out infinite;
+  animation: mecha-tip-pulse 2.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* ==========================================================================
+   Deliverable 5: Real-Time Kinetic VFX Feedback Layer (GPU-Composited Only)
+   ========================================================================== */
+@keyframes mecha-vfx-shockwave {
+  0% {
+    transform: translate(-50%, -50%) scale(0.2);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.8);
+    opacity: 0;
+  }
+}
+@keyframes mecha-vfx-spark-burst {
+  0% {
+    transform: translate(-50%, -50%) rotate(var(--vfx-rot, 0deg)) translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(var(--vfx-rot, 0deg)) translate3d(var(--vfx-dist, 64px), 0, 0) scale(0.25);
+    opacity: 0;
+  }
+}
+@keyframes mecha-vfx-streak-flight {
+  0% {
+    transform: translate(-50%, -50%) translate3d(0, 0, 0) rotate(var(--vfx-angle, 0deg)) scaleX(0.4);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate(-50%, -50%) translate3d(var(--vfx-dx, 0px), var(--vfx-dy, -120px), 0) rotate(var(--vfx-angle, 0deg)) scaleX(1.3);
+    opacity: 0;
+  }
+}
+@keyframes mecha-vfx-xp-rise {
+  0% {
+    transform: translate(-50%, -50%) translate3d(0, 4px, 0) skewX(-10deg) scale(0.82);
+    opacity: 0;
+  }
+  18% {
+    transform: translate(-50%, -50%) translate3d(0, -14px, 0) skewX(-10deg) scale(1.08);
+    opacity: 1;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) translate3d(0, -52px, 0) skewX(-10deg) scale(0.96);
+    opacity: 0;
+  }
+}
+
+.mecha-vfx-shockwave {
+  position: fixed;
+  width: 46px;
+  height: 46px;
+  border-radius: 9999px;
+  border: 2px solid var(--vfx-color, #2CF6FF);
+  box-shadow: 0 0 18px var(--vfx-color, #2CF6FF), inset 0 0 12px var(--vfx-color, #2CF6FF);
+  pointer-events: none;
+  animation: mecha-vfx-shockwave 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+.mecha-vfx-spark {
+  position: fixed;
+  width: 11px;
+  height: 3px;
+  clip-path: polygon(0 50%, 35% 0, 100% 50%, 35% 100%);
+  background: var(--vfx-color, #2CF6FF);
+  box-shadow: 0 0 8px var(--vfx-color, #2CF6FF);
+  pointer-events: none;
+  animation: mecha-vfx-spark-burst 480ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+.mecha-vfx-streak {
+  position: fixed;
+  width: 28px;
+  height: 2.5px;
+  background: linear-gradient(90deg, transparent 0%, var(--vfx-color, #2CF6FF) 60%, #F4FAFF 100%);
+  box-shadow: 0 0 10px var(--vfx-color, #2CF6FF);
+  pointer-events: none;
+  animation: mecha-vfx-streak-flight 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+.mecha-vfx-xp-pop {
+  position: fixed;
+  padding: 2px 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #F4FAFF;
+  background: linear-gradient(135deg, rgba(6, 20, 44, 0.94) 0%, rgba(10, 38, 72, 0.94) 100%);
+  border: 1px solid #22FF9B;
+  border-left: 3px solid #2CF6FF;
+  box-shadow: 0 0 14px rgba(34, 255, 155, 0.52), 0 0 6px rgba(44, 246, 255, 0.45);
+  pointer-events: none;
+  white-space: nowrap;
+  animation: mecha-vfx-xp-rise 650ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: transform, opacity;
 }
 
 /* Respect Minimal HUD intensity, hidden tabs, and prefers-reduced-motion */
 [data-hud-intensity='minimal'] .mecha-facet-glint::after,
+[data-hud-intensity='minimal'] .mecha-holo-sweep::after,
 [data-hud-intensity='minimal'] .mecha-route-scanline,
-[data-hud-intensity='minimal'] .mecha-energy-seam {
+[data-hud-intensity='minimal'] .mecha-energy-seam,
+[data-hud-intensity='minimal'] .mecha-core-scan {
   display: none !important;
 }
 [data-hud-intensity='minimal'] .mecha-lock-brackets .mecha-lock-tl,
@@ -529,11 +1052,25 @@
 [data-hud-intensity='minimal'] .mecha-conduit-pulse,
 [data-hud-intensity='minimal'] .mecha-tip-pulse,
 [data-hud-intensity='minimal'] .mecha-live-eq-bar,
+[data-hud-intensity='minimal'] .mecha-reactor-cw,
+[data-hud-intensity='minimal'] .mecha-emblem-reticle,
+[data-hud-intensity='minimal'] .mecha-reactor-ccw,
+[data-hud-intensity='minimal'] .mecha-reactor-breathe,
+[data-hud-intensity='minimal'] .mecha-overdrive-pulse,
+[data-hud-intensity='minimal'] .mecha-pilot-halo::before,
+[data-hud-intensity='minimal'] .mecha-load-wave-bar,
 [data-page-hidden='true'] .mecha-conduit-pulse,
 [data-page-hidden='true'] .mecha-tip-pulse,
 [data-page-hidden='true'] .mecha-energy-seam,
 [data-page-hidden='true'] .mecha-live-eq-bar,
-[data-page-hidden='true'] .mecha-route-scanline {
+[data-page-hidden='true'] .mecha-route-scanline,
+[data-page-hidden='true'] .mecha-holo-sweep::after,
+[data-page-hidden='true'] .mecha-reactor-cw,
+[data-page-hidden='true'] .mecha-emblem-reticle,
+[data-page-hidden='true'] .mecha-reactor-ccw,
+[data-page-hidden='true'] .mecha-reactor-breathe,
+[data-page-hidden='true'] .mecha-core-scan,
+[data-page-hidden='true'] .mecha-load-wave-bar {
   animation-play-state: paused !important;
   opacity: 0.45;
 }
@@ -544,14 +1081,33 @@
   .mecha-live-eq-bar,
   .mecha-route-scanline,
   .mecha-btn-surge,
-  .mecha-facet-glint::after {
+  .mecha-facet-glint::after,
+  .mecha-holo-sweep::after,
+  .mecha-reactor-cw,
+  .mecha-emblem-reticle,
+  .mecha-reactor-ccw,
+  .mecha-reactor-breathe,
+  .mecha-core-scan,
+  .mecha-reactor-surge,
+  .mecha-overdrive-pulse,
+  .mecha-pilot-halo::before,
+  .mecha-xp-surge,
+  .mecha-target-reticle,
+  .mecha-load-wave-bar,
+  .mecha-crosshair-spin,
+  .mecha-vfx-shockwave,
+  .mecha-vfx-spark,
+  .mecha-vfx-streak,
+  .mecha-vfx-xp-pop {
     animation: none !important;
     transition: none !important;
   }
   .mecha-conduit-pulse,
   .mecha-energy-seam,
   .mecha-route-scanline,
-  .mecha-facet-glint::after {
+  .mecha-facet-glint::after,
+  .mecha-holo-sweep::after,
+  .mecha-core-scan {
     display: none !important;
   }
   .mecha-lock-brackets .mecha-lock-tl,
@@ -567,7 +1123,7 @@
 /* Top bezel stamp clearance (SEC // VOSSAN-OS & MEM: LOCAL) on desktop viewport-locked routes (/coach) */
 @media (min-width: 1024px) {
   .hud-plate-content > main.lg\:h-full {
-    padding-top: 1.25rem;
+    padding-top: 1.5rem;
   }
 }
 
@@ -584,7 +1140,6 @@
    GPU-composited (transform & opacity only) with full reduced-motion support
    ========================================================================== */
 
-/* 1. Kinetic User Message Materialization (spring slide bottom-right + TX edge pulse) */
 @keyframes chat-tx-slide {
   0% {
     opacity: 0;
@@ -613,13 +1168,12 @@
   right: 0;
   width: 2.5px;
   pointer-events: none;
-  background: #2CE8FF;
-  box-shadow: 0 0 10px rgba(44, 232, 255, 0.78);
+  background: #2CF6FF;
+  box-shadow: 0 0 10px rgba(44, 246, 255, 0.78);
   transform-origin: center;
   animation: chat-tx-edge-pulse 260ms ease-out forwards;
 }
 
-/* 2. Assistant Message Materialization (slide-up + expanding 2px spectral rail sweep) */
 @keyframes chat-rx-slide {
   0% {
     opacity: 0;
@@ -643,26 +1197,24 @@
   animation: chat-rx-rail-sweep 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* 3. Flowing Hue-Shifted Spectral Shimmer Fiber (Pre-First-Token Neural Thinking) */
 @keyframes ai-spectral-flow {
   0% { transform: translate3d(-60%, 0, 0); }
   100% { transform: translate3d(160%, 0, 0); }
 }
 .ai-spectral-shimmer {
   overflow: hidden;
-  background: linear-gradient(90deg, rgba(24, 88, 232, 0.45) 0%, rgba(44, 232, 255, 0.55) 50%, rgba(139, 92, 246, 0.45) 100%);
+  background: linear-gradient(90deg, rgba(24, 88, 232, 0.45) 0%, rgba(44, 246, 255, 0.55) 50%, rgba(139, 92, 246, 0.45) 100%);
 }
 .ai-spectral-shimmer::after {
   content: '';
   position: absolute;
   inset: 0;
   width: 55%;
-  background: linear-gradient(90deg, transparent 0%, #2575FF 24%, #2CE8FF 52%, #EFFBFF 66%, #8B5CF6 84%, transparent 100%);
+  background: linear-gradient(90deg, transparent 0%, #00D4FF 24%, #2CF6FF 52%, #F4FAFF 66%, #8B5CF6 84%, transparent 100%);
   animation: ai-spectral-flow 1.65s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   will-change: transform;
 }
 
-/* 5-Bar Harmonic Optical Waveform for NeuralThinkingCard */
 @keyframes neural-wave-osc {
   0%, 100% { transform: scaleY(0.28); opacity: 0.55; }
   50% { transform: scaleY(1); opacity: 1; }
@@ -670,7 +1222,7 @@
 .neural-wave-bar {
   width: 2.5px;
   height: 100%;
-  background: linear-gradient(180deg, #EFFBFF 0%, #2CE8FF 55%, #2575FF 100%);
+  background: linear-gradient(180deg, #F4FAFF 0%, #2CF6FF 55%, #00D4FF 100%);
   transform-origin: bottom center;
   animation: neural-wave-osc 1.05s ease-in-out infinite;
   will-change: transform, opacity;
@@ -689,7 +1241,6 @@
   will-change: opacity;
 }
 
-/* 4. Glowing Cryo-Cyan Plasma Streaming Caret (zero line-height jitter) */
 @keyframes plasma-caret-breathe {
   0%, 100% { opacity: 0.32; }
   50% { opacity: 1; }
@@ -700,8 +1251,8 @@
   height: 14px;
   margin-left: 4px;
   vertical-align: -2px;
-  background: #2CE8FF;
-  box-shadow: 0 0 9px rgba(44, 232, 255, 0.72);
+  background: #2CF6FF;
+  box-shadow: 0 0 9px rgba(44, 246, 255, 0.72);
   animation: plasma-caret-breathe 750ms ease-in-out infinite;
   will-change: opacity;
 }
@@ -710,7 +1261,6 @@
   box-shadow: none;
 }
 
-/* 5. Staggered Follow-Up & Action Lock-In Reveal */
 @keyframes chat-stagger-pop {
   0% {
     opacity: 0;
@@ -727,7 +1277,6 @@
   will-change: transform, opacity;
 }
 
-/* 6. Composer Transmit Beam Feedback (240ms cryo-cyan horizontal sweep on submit) */
 @keyframes chat-composer-beam {
   0% { transform: translate3d(-100%, 0, 0); opacity: 0; }
   20% { opacity: 1; }
@@ -745,13 +1294,12 @@
   width: 60%;
   height: 2px;
   pointer-events: none;
-  background: linear-gradient(90deg, transparent 0%, #2575FF 25%, #2CE8FF 70%, #EFFBFF 100%);
-  box-shadow: 0 0 12px rgba(44, 232, 255, 0.85);
+  background: linear-gradient(90deg, transparent 0%, #00D4FF 25%, #2CF6FF 70%, #F4FAFF 100%);
+  box-shadow: 0 0 12px rgba(44, 246, 255, 0.85);
   animation: chat-composer-beam 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   z-index: 20;
 }
 
-/* 7. Calibration Cockpit Assembly Scanline & Circuit Beam Pulse */
 @keyframes cal-assemble-scan-sweep {
   0% { transform: translate3d(0, -10%, 0); opacity: 0; }
   18% { opacity: 0.95; }
@@ -772,8 +1320,8 @@
   left: 0;
   right: 0;
   height: 2px;
-  background: linear-gradient(90deg, transparent 0%, #2CE8FF 22%, #0EE89A 78%, transparent 100%);
-  box-shadow: 0 0 14px rgba(44, 232, 255, 0.85);
+  background: linear-gradient(90deg, transparent 0%, #2CF6FF 22%, #22FF9B 78%, transparent 100%);
+  box-shadow: 0 0 14px rgba(44, 246, 255, 0.85);
 }
 @keyframes cal-beam-ignite {
   0% { opacity: 0; transform: scaleX(0); }
@@ -785,7 +1333,6 @@
   animation: cal-beam-ignite 280ms ease-out forwards;
 }
 
-/* Honor Minimal HUD intensity and prefers-reduced-motion for all Pillar 4 motion */
 [data-hud-intensity='minimal'] .chat-tx-enter,
 [data-hud-intensity='minimal'] .chat-tx-enter::after,
 [data-hud-intensity='minimal'] .chat-rx-enter,
@@ -822,44 +1369,37 @@
   }
 }
 
-/* Override base .mecha-btn-primary & .hud-panel-code from index.css */
-.mecha-btn-primary {
-  --mc: 12px;
-  background: linear-gradient(135deg, #0E3BB5 0%, #1B5CE6 58%, #1549C2 100%);
-  color: #FFFFFF;
-  box-shadow:
-    inset 0 1.5px 0 rgba(120, 240, 255, 0.85),
-    inset 0 -2px 0 rgba(2, 6, 18, 0.72);
-  filter: drop-shadow(0 2px 10px rgba(21, 73, 194, 0.34));
-}
+/* Tactical Panel Index Badges (Slashed Mecha Silhouette) */
 .hud-panel-code {
-  background: #121722;
-  border: 1px solid rgba(205, 224, 248, 0.22);
-  border-left: 2px solid #2CE8FF;
-  padding: 0.30rem 0.56rem;
-  color: #EFFBFF;
+  background: linear-gradient(135deg, #16233A 0%, #0B1324 100%);
+  border: 1px solid rgba(180, 235, 255, 0.28);
+  border-left: 3px solid #2CF6FF;
+  padding: 0.30rem 0.62rem 0.30rem 0.56rem;
+  color: #F4FAFF;
   letter-spacing: 0.13em;
-  clip-path: none;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
 }
 :root:not(.dark) .hud-panel-code {
   background: linear-gradient(180deg, #E4ECF8 0%, #D4E1F4 100%);
-  border: 1px solid rgba(20, 56, 118, 0.22);
-  border-left: 2px solid var(--accent-primary);
+  border: 1px solid rgba(20, 56, 118, 0.24);
+  border-left: 3px solid var(--accent-primary);
   color: #0A101D;
 }
 .hud-panel-code[data-signal='accent'],
 .hud-panel-code[data-signal='cobalt'] {
-  background: linear-gradient(180deg, #EFFBFF 0%, #D2F0FF 100%);
-  border: 1px solid rgba(239, 251, 255, 0.72);
-  border-left: 3px solid var(--signal-tactical);
-  color: #020305;
+  background: linear-gradient(135deg, #F4FAFF 0%, #BCEEFF 100%);
+  border: 1px solid rgba(244, 250, 255, 0.85);
+  border-left: 3.5px solid #FF6B1A;
+  color: #03060C;
+  box-shadow: 0 0 12px rgba(44, 246, 255, 0.35);
 }
 :root:not(.dark) .hud-panel-code[data-signal='accent'],
 :root:not(.dark) .hud-panel-code[data-signal='cobalt'] {
-  background: linear-gradient(180deg, #0D1422 0%, #06070B 100%);
+  background: linear-gradient(135deg, #0E1A30 0%, #060B16 100%);
   border: 1px solid rgba(10, 16, 29, 0.45);
-  border-left: 3px solid var(--signal-tactical);
-  color: #EFFBFF;
+  border-left: 3.5px solid #FF6B1A;
+  color: #F4FAFF;
+  box-shadow: none;
 }
 
 /* Prevent Dashboard hero pilot greeting & rank subtitle truncation on desktop/mobile */
