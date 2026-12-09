@@ -11,17 +11,6 @@ const STATUS_COLORS: Record<HudPanelStatus, string> = {
   offline: 'var(--ink-muted)',
 };
 
-const FLAGSHIP_HERO_CODES = new Set([
-  'PRI-01',
-  'DC-00',
-  'PL-04',
-  'HB-01',
-  'GL-01',
-  'FC-01',
-  'WK-01',
-  'NU-01',
-]);
-
 export interface HudPanelProps {
   code: string;
   title: string;
