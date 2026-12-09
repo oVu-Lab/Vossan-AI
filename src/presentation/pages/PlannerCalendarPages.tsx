@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CheckCircle2,
   ChevronLeft,
@@ -788,8 +789,10 @@ export const DailyPlannerPage: React.FC = () => {
             </section>
 
             {/* On-Demand Slide-In Docked Daily Debrief Tactical Terminal */}
-            {debriefOpen && (
-              <div className="fixed inset-0 z-40 flex items-stretch justify-end bg-black/50 backdrop-blur-[2px]" onClick={() => setDebriefOpen(false)}>
+            {debriefOpen &&
+              (() => {
+                const overlay = (
+              <div className="fixed inset-0 z-[70] flex items-stretch justify-end bg-black/50 backdrop-blur-[2px]" onClick={() => setDebriefOpen(false)}>
                 <aside
                   id="planner-debrief-console"
                   data-testid="planner-debrief-column"
@@ -984,7 +987,9 @@ export const DailyPlannerPage: React.FC = () => {
                 )}
                 </aside>
               </div>
-            )}
+                );
+                return typeof document === 'undefined' ? overlay : createPortal(overlay, document.body);
+              })()}
           </div>
         );
       })()}

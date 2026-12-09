@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Pause,
@@ -658,9 +659,11 @@ export const FocusPage: React.FC = () => {
         </section>
 
         {/* On-Demand Docked FC-02 Telemetry Console Drawer */}
-        {telemetryOpen && (
+        {telemetryOpen &&
+          (() => {
+            const overlay = (
           <div
-            className="fixed inset-0 z-40 flex items-stretch justify-end bg-black/50 backdrop-blur-[2px]"
+            className="fixed inset-0 z-[70] flex items-stretch justify-end bg-black/50 backdrop-blur-[2px]"
             onClick={() => setTelemetryOpen(false)}
           >
         <aside
@@ -934,7 +937,9 @@ export const FocusPage: React.FC = () => {
             )}
         </aside>
           </div>
-        )}
+            );
+            return typeof document === 'undefined' ? overlay : createPortal(overlay, document.body);
+          })()}
       </div>
     </div>
   );
