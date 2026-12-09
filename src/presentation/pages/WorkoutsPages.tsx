@@ -28,7 +28,6 @@ import {
   TextArea,
 } from '../design-system/primitives';
 import { ChamferPanel, SegmentedGauge, TelemetryRibbon } from '../design-system/hud';
-import { HudPanel } from '../design-system/HudPanel';
 import { emitMechaVfx } from '../design-system/MechaVfxLayer';
 import { playInterfaceSound } from '../design-system/sound';
 
@@ -217,6 +216,7 @@ export const WorkoutsDashboardPage: React.FC = () => {
     <div className="flex flex-col gap-3">
       <PageHeader
         title="Workouts & Activity"
+        subtitle="Personal movement logging and routine templates — general fitness tracking only, not medical or physical therapy advice."
         actions={
           <>
             <Button size="sm" variant="secondary" onClick={() => navigate('/workouts/library')}>
@@ -266,280 +266,292 @@ export const WorkoutsDashboardPage: React.FC = () => {
         ]}
       />
 
-      {/* Split-Stage Movement Telemetry Console: Routines/Quick-Log Stage (8 cols) + 7-Day Volume & Log (4 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch lg:min-h-0 lg:flex-1">
-        <div className="lg:col-span-8 min-w-0 flex flex-col">
-          <HudPanel
-            code="WK-01"
-            title={
-              deckTab === 'routines'
-                ? 'Quick-Start Routines'
-                : deckTab === 'quick-log'
-                  ? 'Quick Log Presets'
-                  : 'Exercise Spotlight'
-            }
-            surface="architectural"
-            watermark="WK"
-            actions={
-              <SegmentedTabs<'routines' | 'quick-log' | 'exercises'>
-                ariaLabel="Movement bay view"
-                active={deckTab}
-                onChange={setDeckTab}
-                items={[
-                  { id: 'routines', label: 'Routines' },
-                  { id: 'quick-log', label: 'Quick Log' },
-                  { id: 'exercises', label: 'Exercises' },
-                ]}
-              />
-            }
-          >
-            {deckTab === 'routines' && (
-              <div className="flex flex-col gap-3 flex-1 justify-between">
-                <div className="divide-y divide-[var(--border-subtle)]/70">
-                  {data.workoutTemplates.map((tpl, idx) => {
-                    const totalSets = tpl.exercises.reduce((sum, ex) => sum + ex.sets, 0);
-                    return (
-                      <article
-                        key={tpl.id}
-                        className="group relative py-3.5 first:pt-1 last:pb-1 pl-3.5 border-l-2 border-l-transparent hover:border-l-[var(--accent-primary)] transition-colors"
-                      >
-                        <div className="grid sm:grid-cols-12 gap-3 items-start">
-                          <div className="sm:col-span-5 space-y-1 min-w-0">
-                            <div className="flex items-baseline gap-2">
-                              <span className="font-mono text-[10px] font-semibold tracking-[0.12em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                                RT-{String(idx + 1).padStart(2, '0')}
-                              </span>
-                              <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                                {tpl.category} · {tpl.estimatedMinutes}m · {totalSets} sets
-                              </span>
-                            </div>
+      {/* Unboxed Pilot Conditioning Loadout — Open Endfield Drafting Stage */}
+      <div className="endfield-stage grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch lg:min-h-0 lg:flex-1 px-4 sm:px-6 py-4">
+        <section className="lg:col-span-8 min-w-0 flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
+            <div className="flex items-baseline gap-2.5 min-w-0">
+              <span className="font-mono text-[10px] font-semibold tracking-[0.14em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                WK-01
+              </span>
+              <h2 className="font-display text-sm font-semibold uppercase tracking-[0.06em] text-[var(--ink-primary)]">
+                {deckTab === 'routines'
+                  ? 'Conditioning Loadout'
+                  : deckTab === 'quick-log'
+                    ? 'Quick-Log Presets'
+                    : 'Exercise Index'}
+              </h2>
+            </div>
+            <SegmentedTabs<'routines' | 'quick-log' | 'exercises'>
+              ariaLabel="Movement bay view"
+              active={deckTab}
+              onChange={setDeckTab}
+              items={[
+                { id: 'routines', label: 'Routines' },
+                { id: 'quick-log', label: 'Quick Log' },
+                { id: 'exercises', label: 'Exercises' },
+              ]}
+            />
+          </div>
+
+          {deckTab === 'routines' && (
+            <div className="flex flex-col gap-3 flex-1 justify-between">
+              <div className="space-y-2.5">
+                {data.workoutTemplates.map((tpl, idx) => {
+                  const totalSets = tpl.exercises.reduce((sum, ex) => sum + ex.sets, 0);
+                  return (
+                    <article
+                      key={tpl.id}
+                      className="endfield-strip group relative px-4 py-3.5 transition-colors"
+                    >
+                      <div className="grid sm:grid-cols-12 gap-4 items-center">
+                        <div className="sm:col-span-5 flex items-start gap-3 min-w-0">
+                          <div className="shrink-0 text-right pr-2.5 border-r border-[var(--border-subtle)]/70">
+                            <span className="block font-mono text-[9.5px] font-semibold tracking-[0.12em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                              RT-{String(idx + 1).padStart(2, '0')}
+                            </span>
+                            <span className="block font-display text-2xl font-bold tabular-nums leading-none text-[var(--ink-primary)] mt-0.5">
+                              {tpl.estimatedMinutes}
+                            </span>
+                            <span className="block font-mono text-[8.5px] uppercase tracking-[0.1em] text-[var(--ink-muted)] mt-0.5">
+                              MIN
+                            </span>
+                          </div>
+                          <div className="min-w-0 space-y-1.5">
+                            <p className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+                              {tpl.category} · {totalSets} sets
+                            </p>
                             <h3 className="font-display text-[15px] font-semibold text-[var(--ink-primary)] leading-snug">
                               {tpl.name}
                             </h3>
-                            <div className="pt-1.5">
+                            <div className="pt-0.5">
                               <Button
                                 size="sm"
-                                variant="primary"
+                                variant="secondary"
                                 onClick={() => navigate(`/workouts/session/${tpl.id}`)}
-                                className="sm:!min-h-[30px] !py-0.5 !px-3.5"
+                                className="sm:!min-h-[28px] !py-0.5 !px-3"
                               >
                                 <Play className="w-3 h-3" />
-                                Start Session
+                                Launch
                               </Button>
                             </div>
                           </div>
-
-                          <ul className="sm:col-span-7 divide-y divide-[var(--border-subtle)]/45 border-t sm:border-t-0 sm:border-l border-[var(--border-subtle)]/60 pt-2 sm:pt-0 sm:pl-3.5">
-                            {tpl.exercises.slice(0, 4).map((ex) => (
-                              <li
-                                key={ex.exerciseId}
-                                className="flex items-center justify-between gap-2 py-1 first:pt-0 last:pb-0 text-[11.5px]"
-                              >
-                                <span className="truncate text-[var(--ink-primary)]">{ex.name}</span>
-                                <span className="shrink-0 font-mono text-[10.5px] text-[var(--ink-muted)] tabular-nums">
-                                  {ex.sets}×{ex.reps} · {ex.restSeconds}s
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
                         </div>
-                      </article>
-                    );
-                  })}
-                </div>
-                <div className="flex items-center justify-between pt-2.5 border-t border-[var(--border-subtle)] text-[11px] font-mono text-[var(--ink-muted)]">
-                  <span>{data.workoutTemplates.length} templates ready</span>
-                  <Link
-                    to="/workouts/library"
-                    className="uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
-                  >
-                    Manage All →
-                  </Link>
-                </div>
-              </div>
-            )}
 
-            {deckTab === 'quick-log' && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-                {quickMovePresets.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={(e) => void handleQuickLogPreset(preset, e)}
-                    className="group relative text-left border-t border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/45 px-3.5 py-3 hover:border-[var(--accent-primary)]/60 hover:bg-[var(--surface-subtle)]/60 transition-colors flex flex-col justify-between gap-1.5 cursor-pointer"
-                  >
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="font-display text-lg font-bold tabular-nums text-[var(--ink-primary)]">
-                        {preset.minutes}<span className="font-mono text-[10px] font-normal text-[var(--ink-muted)] ml-0.5">MIN</span>
-                      </span>
-                      <span className="inline-flex items-center gap-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--signal-emerald)]">
-                        <Plus className="w-3 h-3" />
-                        Log
-                      </span>
-                    </div>
-                    <p className="font-display text-xs font-semibold text-[var(--ink-primary)] leading-tight truncate">
-                      {preset.title}
-                    </p>
-                    <p className="text-[11px] text-[var(--ink-muted)] truncate">
-                      {preset.type} · {preset.cue}
-                    </p>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {deckTab === 'exercises' && (
-              <div className="flex flex-col gap-2.5 flex-1 justify-between">
-                <div className="divide-y divide-[var(--border-subtle)]/60">
-                  {data.exercises.slice(0, 6).map((ex, idx) => (
-                    <div key={ex.id} className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
-                      <div className="flex items-baseline gap-2.5 min-w-0">
-                        <span className="font-mono text-[10px] tabular-nums text-[var(--ink-muted)] shrink-0">
-                          {String(idx + 1).padStart(2, '0')}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="font-display text-xs font-semibold text-[var(--ink-primary)] truncate leading-tight">
-                            {ex.name}
-                          </p>
-                          <p className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)] truncate">
-                            {ex.category} · {ex.muscleGroup}
-                          </p>
-                        </div>
+                        <ul className="sm:col-span-7 divide-y divide-[var(--border-subtle)]/45 border-t sm:border-t-0 sm:border-l border-[var(--border-subtle)]/60 pt-2.5 sm:pt-0 sm:pl-4">
+                          {tpl.exercises.slice(0, 4).map((ex) => (
+                            <li
+                              key={ex.exerciseId}
+                              className="flex items-center justify-between gap-2 py-1 first:pt-0 last:pb-0 text-[11.5px]"
+                            >
+                              <span className="truncate text-[var(--ink-primary)]">{ex.name}</span>
+                              <span className="shrink-0 font-mono text-[10.5px] text-[var(--ink-muted)] tabular-nums">
+                                {ex.sets}×{ex.reps} · {ex.restSeconds}s
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
                       </div>
-                      <span className="font-mono text-[11px] tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)] shrink-0">
-                        {ex.defaultSets}×{ex.defaultReps}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-                <div className="flex items-center justify-between pt-2.5 border-t border-[var(--border-subtle)] text-[11px] font-mono text-[var(--ink-muted)]">
-                  <span>{data.exercises.length} exercises indexed</span>
-                  <Link
-                    to="/workouts/library"
-                    className="uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
-                  >
-                    Manage All →
-                  </Link>
-                </div>
+                    </article>
+                  );
+                })}
               </div>
-            )}
-          </HudPanel>
-        </div>
-
-        <aside className="lg:col-span-4 min-w-0 flex flex-col">
-          <HudPanel
-            code="WK-02"
-            title="7-Day Volume"
-            subtitle={`${last7Count}/${weeklyGoalSessions} weekly sessions`}
-            surface="architectural"
-            compact
-          >
-            <div className="flex flex-1 flex-col justify-between gap-4">
-              <div className="space-y-4">
-                {/* Weekly Target Gauge */}
-                <div className="space-y-2">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="font-display text-2xl font-bold tabular-nums text-[var(--ink-primary)]">
-                        {last7Count}
-                      </span>
-                      <span className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                        / {weeklyGoalSessions} target
-                      </span>
-                    </div>
-                    <span className="font-mono text-xs font-semibold tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                      {weeklyProgressPct}%
-                    </span>
-                  </div>
-                  <SegmentedGauge
-                    percent={weeklyProgressPct}
-                    segments={12}
-                    height={6}
-                    color={weeklyProgressPct >= 100 ? 'var(--signal-emerald)' : 'var(--accent-primary)'}
-                    label="Weekly movement volume target"
-                  />
-                </div>
-
-                {/* Proportional 7-Day Activity Strip */}
-                <div className="grid grid-cols-7 gap-1.5 items-end pt-1">
-                  {last7Days.map((day) => {
-                    const active = day.mins > 0;
-                    const maxDayMins = Math.max(30, ...last7Days.map((d) => d.mins));
-                    const barHeightPct = active ? Math.max(22, Math.round((day.mins / maxDayMins) * 100)) : 8;
-                    return (
-                      <div key={day.key} className="flex flex-col items-center gap-1">
-                        <div className="h-12 w-full flex items-end justify-center bg-[var(--surface-panel)]/50 border-b border-[var(--border-subtle)] px-1 pb-0.5">
-                          <div
-                            className="w-full transition-[height] duration-300"
-                            style={{
-                              height: `${barHeightPct}%`,
-                              backgroundColor: active
-                                ? 'var(--signal-emerald)'
-                                : day.isToday
-                                  ? 'var(--accent-primary)'
-                                  : 'var(--border-subtle)',
-                              opacity: active ? 0.92 : day.isToday ? 0.45 : 0.45,
-                            }}
-                          />
-                        </div>
-                        <span className={`font-mono text-[9px] uppercase ${day.isToday ? 'text-[var(--accent-strong)] dark:text-[var(--accent-primary)] font-semibold' : 'text-[var(--ink-muted)]'}`}>
-                          {day.dayLabel.slice(0, 2)}
-                        </span>
-                        <span className={`font-mono text-[9.5px] tabular-nums ${active ? 'text-[var(--ink-primary)] font-semibold' : 'text-[var(--ink-muted)]'}`}>
-                          {active ? `${day.mins}m` : '·'}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Hairline Recent Activity Log */}
-                <div className="pt-3 border-t border-[var(--border-subtle)]">
-                  <SectionHeader title="Recent Sessions" subtitle={`${sessions.length} logged`} />
-                  {sessions.length === 0 ? (
-                    <div className="py-2.5 flex items-center justify-between gap-2 border-l-2 border-[var(--border-subtle)] pl-3">
-                      <div>
-                        <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">LOG-00 // READY</p>
-                        <p className="text-[11px] text-[var(--ink-muted)]">No sessions logged yet.</p>
-                      </div>
-                      <Button size="sm" variant="secondary" className="shrink-0 sm:!min-h-[26px] !py-0.5 !px-2.5" onClick={() => setActivityModal(true)}>
-                        + Log
-                      </Button>
-                    </div>
-                  ) : (
-                    <ul className="divide-y divide-[var(--border-subtle)]/55">
-                      {sessions.slice(0, 6).map((session) => (
-                        <li
-                          key={session.id}
-                          className="flex items-center justify-between gap-2 py-1.5 first:pt-0 last:pb-0"
-                        >
-                          <div className="min-w-0">
-                            <p className="truncate text-xs font-medium text-[var(--ink-primary)]">{session.title}</p>
-                            <p className="font-mono text-[9.5px] text-[var(--ink-muted)] tabular-nums">
-                              {session.date} · {session.durationMinutes}m · {session.activityType}
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteSession(session)}
-                            aria-label={`Delete session ${session.title}`}
-                            className="shrink-0 p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </div>
-
-              <div className="pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between text-[10px] font-mono text-[var(--ink-muted)]">
-                <span>MOVEMENT REWARD</span>
-                <span className="text-[var(--highlight-primary)] font-semibold">+30 pending XP / session</span>
+              <div className="flex items-center justify-between pt-2.5 border-t border-[var(--border-subtle)] text-[11px] font-mono text-[var(--ink-muted)]">
+                <span>{data.workoutTemplates.length} templates ready</span>
+                <Link
+                  to="/workouts/library"
+                  className="uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                >
+                  Manage All →
+                </Link>
               </div>
             </div>
-          </HudPanel>
+          )}
+
+          {deckTab === 'quick-log' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+              {quickMovePresets.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={(e) => void handleQuickLogPreset(preset, e)}
+                  className="endfield-module-tile group relative text-left px-3.5 py-3 flex flex-col justify-between gap-1.5 cursor-pointer"
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="font-display text-lg font-bold tabular-nums text-[var(--ink-primary)]">
+                      {preset.minutes}<span className="font-mono text-[10px] font-normal text-[var(--ink-muted)] ml-0.5">MIN</span>
+                    </span>
+                    <span className="inline-flex items-center gap-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--signal-emerald)]">
+                      <Plus className="w-3 h-3" />
+                      Log
+                    </span>
+                  </div>
+                  <p className="font-display text-xs font-semibold text-[var(--ink-primary)] leading-tight truncate">
+                    {preset.title}
+                  </p>
+                  <p className="text-[11px] text-[var(--ink-muted)] truncate">
+                    {preset.type} · {preset.cue}
+                  </p>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {deckTab === 'exercises' && (
+            <div className="flex flex-col gap-2.5 flex-1 justify-between">
+              <div className="divide-y divide-[var(--border-subtle)]/60">
+                {data.exercises.slice(0, 6).map((ex, idx) => (
+                  <div key={ex.id} className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+                    <div className="flex items-baseline gap-2.5 min-w-0">
+                      <span className="font-mono text-[10px] tabular-nums text-[var(--ink-muted)] shrink-0">
+                        {String(idx + 1).padStart(2, '0')}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="font-display text-xs font-semibold text-[var(--ink-primary)] truncate leading-tight">
+                          {ex.name}
+                        </p>
+                        <p className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)] truncate">
+                          {ex.category} · {ex.muscleGroup}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="font-mono text-[11px] tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)] shrink-0">
+                      {ex.defaultSets}×{ex.defaultReps}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <div className="flex items-center justify-between pt-2.5 border-t border-[var(--border-subtle)] text-[11px] font-mono text-[var(--ink-muted)]">
+                <span>{data.exercises.length} exercises indexed</span>
+                <Link
+                  to="/workouts/library"
+                  className="uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                >
+                  Manage All →
+                </Link>
+              </div>
+            </div>
+          )}
+        </section>
+
+        <aside className="lg:col-span-4 min-w-0 flex flex-col justify-between gap-4 border-t lg:border-t-0 lg:border-l border-[var(--border-subtle)] pt-4 lg:pt-0 lg:pl-6">
+          <div className="space-y-4">
+            <div className="flex items-baseline justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
+              <div className="flex items-baseline gap-2">
+                <span className="font-mono text-[10px] font-semibold tracking-[0.14em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                  WK-02
+                </span>
+                <h2 className="font-display text-sm font-semibold uppercase tracking-[0.06em] text-[var(--ink-primary)]">
+                  7-Day Cadence
+                </h2>
+              </div>
+              <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)] tabular-nums">
+                {last7Count}/{weeklyGoalSessions} wk
+              </span>
+            </div>
+
+            {/* Weekly Target Gauge */}
+            <div className="space-y-2">
+              <div className="flex items-baseline justify-between gap-2">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="font-display text-3xl font-bold tabular-nums text-[var(--ink-primary)]">
+                    {last7Count}
+                  </span>
+                  <span className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+                    / {weeklyGoalSessions} target
+                  </span>
+                </div>
+                <span className="font-mono text-xs font-semibold tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                  {weeklyProgressPct}%
+                </span>
+              </div>
+              <SegmentedGauge
+                percent={weeklyProgressPct}
+                segments={12}
+                height={6}
+                color={weeklyProgressPct >= 100 ? 'var(--signal-emerald)' : 'var(--accent-primary)'}
+                label="Weekly movement volume target"
+              />
+            </div>
+
+            {/* Proportional 7-Day Activity Strip */}
+            <div className="grid grid-cols-7 gap-1.5 items-end pt-1">
+              {last7Days.map((day) => {
+                const active = day.mins > 0;
+                const maxDayMins = Math.max(30, ...last7Days.map((d) => d.mins));
+                const barHeightPct = active ? Math.max(22, Math.round((day.mins / maxDayMins) * 100)) : 8;
+                return (
+                  <div key={day.key} className="flex flex-col items-center gap-1">
+                    <div className="h-12 w-full flex items-end justify-center bg-[var(--surface-panel)]/40 border-b border-[var(--border-subtle)] px-1 pb-0.5">
+                      <div
+                        className="w-full transition-[height] duration-300"
+                        style={{
+                          height: `${barHeightPct}%`,
+                          backgroundColor: active
+                            ? 'var(--signal-emerald)'
+                            : day.isToday
+                              ? 'var(--accent-primary)'
+                              : 'var(--border-subtle)',
+                          opacity: active ? 0.92 : day.isToday ? 0.5 : 0.4,
+                        }}
+                      />
+                    </div>
+                    <span className={`font-mono text-[9px] uppercase ${day.isToday ? 'text-[var(--accent-strong)] dark:text-[var(--accent-primary)] font-semibold' : 'text-[var(--ink-muted)]'}`}>
+                      {day.dayLabel.slice(0, 2)}
+                    </span>
+                    <span className={`font-mono text-[9.5px] tabular-nums ${active ? 'text-[var(--ink-primary)] font-semibold' : 'text-[var(--ink-muted)]'}`}>
+                      {active ? `${day.mins}m` : '·'}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Hairline Recent Activity Log */}
+            <div className="pt-3 border-t border-[var(--border-subtle)]">
+              <SectionHeader title="Recent Sessions" subtitle={`${sessions.length} logged`} />
+              {sessions.length === 0 ? (
+                <div className="py-2.5 flex items-center justify-between gap-2 border-l-2 border-[var(--border-subtle)] pl-3">
+                  <div>
+                    <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">LOG-00 // READY</p>
+                    <p className="text-[11px] text-[var(--ink-muted)]">No sessions logged yet.</p>
+                  </div>
+                  <Button size="sm" variant="secondary" className="shrink-0 sm:!min-h-[26px] !py-0.5 !px-2.5" onClick={() => setActivityModal(true)}>
+                    + Log
+                  </Button>
+                </div>
+              ) : (
+                <ul className="divide-y divide-[var(--border-subtle)]/55">
+                  {sessions.slice(0, 6).map((session) => (
+                    <li
+                      key={session.id}
+                      className="flex items-center justify-between gap-2 py-1.5 first:pt-0 last:pb-0"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-medium text-[var(--ink-primary)]">{session.title}</p>
+                        <p className="font-mono text-[9.5px] text-[var(--ink-muted)] tabular-nums">
+                          {session.date} · {session.durationMinutes}m · {session.activityType}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteSession(session)}
+                        aria-label={`Delete session ${session.title}`}
+                        className="shrink-0 p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+
+          <div className="pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between text-[10px] font-mono text-[var(--ink-muted)]">
+            <span>MOVEMENT REWARD</span>
+            <span className="text-[var(--highlight-primary)] font-semibold">+30 pending XP / session</span>
+          </div>
         </aside>
       </div>
 
