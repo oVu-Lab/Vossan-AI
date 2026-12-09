@@ -87,6 +87,7 @@ import type {
   MeridianWorkerEnv,
   WorkersRateLimitBinding,
 } from './types';
+import { retryPendingCommunityScreening } from './communityService';
 
 export { SessionCoordinatorDO, GlobalQuotaCoordinatorDO, UserSyncCoordinatorDO };
 
@@ -104,12 +105,27 @@ export type CloudflareRequestWithProperties = Request & {
  * `functions/api/[[path]].ts`, which strips client headers and forwards the
  * edge-derived country, or local tests).
  */
-export function resolveRequestCountry(request: Request): string {
+export function resolveRequestCountry(
+  request: Request,
+  env?: Pick<MeridianWorkerEnv, 'ENVIRONMENT' | 'DEV_REGION_OVERRIDE'>,
+): string {
   const cfCountry = (request as CloudflareRequestWithProperties).cf?.country;
   if (typeof cfCountry === 'string' && cfCountry.trim().length > 0) {
     return normalizeCountryCode(cfCountry);
   }
-  return normalizeCountryCode(request.headers.get(TRUSTED_COUNTRY_HEADER));
+  const headerCountry = normalizeCountryCode(request.headers.get(TRUSTED_COUNTRY_HEADER));
+  if (headerCountry !== 'XX') {
+    return headerCountry;
+  }
+  // Preview/development-only override. Production MUST ignore DEV_REGION_OVERRIDE.
+  if (
+    env?.ENVIRONMENT !== 'production' &&
+    typeof env?.DEV_REGION_OVERRIDE === 'string' &&
+    env.DEV_REGION_OVERRIDE.trim().length > 0
+  ) {
+    return normalizeCountryCode(env.DEV_REGION_OVERRIDE);
+  }
+  return 'XX';
 }
 
 const WAITLIST_COOKIE_NAME = 'vossan_waitlist_sid';
@@ -344,7 +360,8 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
       // Signed payment provider webhooks (/api/billing/webhook) are server-to-server HMAC-SHA256 authenticated,
       // not browser cookie requests, so they bypass browser CSRF checks and verify Stripe-Signature instead.
       const isSignedWebhookRoute = pathname === '/api/billing/webhook' && method === 'POST';
-      if (!isSignedWebhookRoute && pathname !== '/api/waitlist') {
+      const isPublicRegionStatusRoute = pathname === '/api/region-status' && method === 'GET';
+      if (!isSignedWebhookRoute && !isPublicRegionStatusRoute && pathname !== '/api/waitlist') {
         const csrfCheck = await verifyCsrfAndOrigin({
           request,
           sessionId: existingSid,
@@ -382,7 +399,7 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
           requestId,
           nowMs: nowProvider(),
           clientIp,
-          country: resolveRequestCountry(request),
+          country: resolveRequestCountry(request, env),
           emailProvider: options.emailProvider,
           fetchImpl: options.fetchImpl,
           respondJson: (status, payload, extraHeaders) =>
@@ -1318,11 +1335,13 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
       const runCleanup = async () => {
         if (!env.MERIDIAN_DB) return;
         const nowMs = controller?.scheduledTime ?? nowProvider();
-        const [rateLimits, lifecycleEvents, deletedTombstones] = await Promise.all([
+        const [rateLimits, lifecycleEvents, deletedTombstones, screeningRetry] = await Promise.all([
           pruneExpiredAuthRateLimits({ db: env.MERIDIAN_DB, nowMs, force: true }),
           pruneExpiredAccountLifecycleEvents({ db: env.MERIDIAN_DB, nowMs, force: true }),
           pruneDeletedAccountTombstones({ db: env.MERIDIAN_DB, nowMs, force: true }),
+          retryPendingCommunityScreening({ db: env.MERIDIAN_DB, env, nowMs }).catch(() => null),
         ]);
+        void screeningRetry;
         emitSafeAuditLog(
           {
             scope: 'meridian_worker',
