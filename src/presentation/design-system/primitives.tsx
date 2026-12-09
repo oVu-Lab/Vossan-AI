@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef } from 'react';
-import { AlertTriangle, Crosshair, X } from 'lucide-react';
+import { AlertTriangle, ChevronDown, Crosshair, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { AdPlacementId, AdProviderAdapter } from '../../domain/adContracts';
 import { CornerBrackets } from './CornerBrackets';
@@ -229,27 +229,33 @@ export const Select: React.FC<SelectProps> = ({ label, options, error, hint, id,
   const messageId = `${selectId ?? autoId}-message`;
   const describedBy = error || hint ? messageId : rest['aria-describedby'];
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className="flex flex-col gap-1">
       {label && (
-        <label htmlFor={selectId} className="text-[10px] font-mono tracking-[0.08em] uppercase text-[var(--ink-secondary)]">
+        <label htmlFor={selectId} className="text-[10px] font-mono tracking-[0.09em] uppercase text-[var(--ink-secondary)]">
           {label}
         </label>
       )}
-      <select
-        id={selectId}
-        aria-invalid={error ? true : rest['aria-invalid']}
-        aria-describedby={describedBy}
-        className={`w-full mecha-input px-2.5 py-1 text-sm sm:text-xs text-[var(--ink-primary)] min-h-[38px] sm:min-h-[30px] focus:outline-none ${
-          error ? '!border-[var(--state-danger)]' : ''
-        } ${className}`}
-        {...rest}
-      >
-        {options.map((opt) => (
-          <option key={opt.value} value={opt.value}>
-            {opt.label}
-          </option>
-        ))}
-      </select>
+      <div className="relative">
+        <select
+          id={selectId}
+          aria-invalid={error ? true : rest['aria-invalid']}
+          aria-describedby={describedBy}
+          className={`w-full appearance-none mecha-input pl-3 pr-8 py-1.5 text-sm sm:text-xs text-[var(--ink-primary)] min-h-[38px] sm:min-h-[34px] focus:outline-none cursor-pointer ${
+            error ? '!border-[var(--state-danger)]' : ''
+          } ${className}`}
+          {...rest}
+        >
+          {options.map((opt) => (
+            <option key={opt.value} value={opt.value} className="bg-[var(--surface-elevated)] text-[var(--ink-primary)]">
+              {opt.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          aria-hidden="true"
+          className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--ink-muted)]"
+        />
+      </div>
       {(error || hint) && (
         <p
           id={messageId}
@@ -259,6 +265,129 @@ export const Select: React.FC<SelectProps> = ({ label, options, error, hint, id,
           {error ?? hint}
         </p>
       )}
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* Tactile Mechanical Rating Control (Accessible Radiogroup, Zero <select>)   */
+/* -------------------------------------------------------------------------- */
+export interface TactileRatingOption {
+  value: number;
+  label: string;
+  shortLabel?: string;
+}
+
+export interface TactileRatingControlProps {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+  options?: TactileRatingOption[];
+  testId?: string;
+  compact?: boolean;
+  className?: string;
+}
+
+const DEFAULT_RATING_OPTIONS: TactileRatingOption[] = [
+  { value: 1, label: 'Low', shortLabel: '01' },
+  { value: 2, label: 'Steady', shortLabel: '02' },
+  { value: 3, label: 'Balanced', shortLabel: '03' },
+  { value: 4, label: 'Strong', shortLabel: '04' },
+  { value: 5, label: 'Peak', shortLabel: '05' },
+];
+
+export const TactileRatingControl: React.FC<TactileRatingControlProps> = ({
+  label,
+  value,
+  onChange,
+  options = DEFAULT_RATING_OPTIONS,
+  testId,
+  compact = false,
+  className = '',
+}) => {
+  const labelId = useId();
+  const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const activeOption = options.find((opt) => opt.value === value) ?? options[Math.min(2, options.length - 1)];
+
+  const selectIndex = (index: number) => {
+    const clamped = Math.max(0, Math.min(options.length - 1, index));
+    const next = options[clamped];
+    if (!next) return;
+    playInterfaceSound('toggle');
+    onChange(next.value);
+    buttonRefs.current[clamped]?.focus();
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
+    if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      selectIndex((currentIndex + 1) % options.length);
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
+      event.preventDefault();
+      selectIndex((currentIndex - 1 + options.length) % options.length);
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      selectIndex(0);
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      selectIndex(options.length - 1);
+    } else if (/^[1-9]$/.test(event.key)) {
+      const numeric = Number(event.key);
+      const matchIdx = options.findIndex((opt) => opt.value === numeric);
+      if (matchIdx !== -1) {
+        event.preventDefault();
+        selectIndex(matchIdx);
+      }
+    }
+  };
+
+  return (
+    <div className={`${compact ? 'space-y-1' : 'space-y-1.5'} ${className}`} data-testid={testId}>
+      <div className="flex items-center justify-between gap-2">
+        <span id={labelId} className="font-mono text-[10px] font-semibold uppercase tracking-[0.11em] text-[var(--ink-secondary)]">
+          {label}
+        </span>
+        <span className="font-mono text-[10.5px] font-semibold tabular-nums text-[var(--accent-strong)] dark:text-[#2CF6FF]">
+          {activeOption?.value}/{options.length} · {activeOption?.label}
+        </span>
+      </div>
+      <div
+        role="radiogroup"
+        aria-labelledby={labelId}
+        className="grid grid-cols-5 gap-1.5"
+      >
+        {options.map((opt, idx) => {
+          const isSelected = opt.value === value;
+          const isFilled = opt.value <= value;
+          return (
+            <button
+              key={opt.value}
+              ref={(el) => {
+                buttonRefs.current[idx] = el;
+              }}
+              type="button"
+              role="radio"
+              aria-checked={isSelected}
+              aria-label={`${opt.value} out of ${options.length} — ${opt.label}`}
+              tabIndex={isSelected ? 0 : -1}
+              data-filled={isFilled ? 'true' : 'false'}
+              data-rating-value={opt.value}
+              onClick={() => selectIndex(idx)}
+              onKeyDown={(e) => handleKeyDown(e, idx)}
+              className={`mecha-rating-node flex flex-col items-center justify-center min-h-[44px] ${
+                compact ? 'sm:min-h-[34px] py-0.5' : 'sm:min-h-[38px] py-1'
+              } px-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)] focus-visible:outline-offset-1`}
+            >
+              <span className="font-hud text-xs font-bold tabular-nums leading-none">
+                {opt.shortLabel ?? opt.value}
+              </span>
+              <span className="mt-0.5 font-mono text-[8.5px] uppercase tracking-[0.06em] leading-none opacity-80 truncate max-w-full">
+                {opt.label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 };
@@ -541,71 +670,60 @@ export const PageHeader: React.FC<{
   const words = title.split(/\s+/).filter(Boolean);
 
   return (
-    <div className="relative flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between pb-2.5 border-b border-[var(--border-subtle)] shrink-0">
+    <div className="relative flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between pb-3 border-b border-[var(--border-subtle)] shrink-0">
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-[-1px] left-0 flex items-center"
-      >
-        <span
-          className="h-[2px] w-36 sm:w-44 block"
-          style={{
-            background: 'linear-gradient(90deg, #1858E8 0%, #2575FF 42%, #2CE8FF 84%, rgba(239, 251, 255, 0.92) 100%)',
-          }}
-        />
-        <span
-          className="mecha-tip-pulse ml-1 h-[4px] w-[4px] bg-[#2CE8FF] shadow-[0_0_8px_#2CE8FF] shrink-0"
-        />
-      </span>
-      <div className="min-w-0 flex items-stretch gap-2.5">
+        className="pointer-events-none absolute bottom-[-1px] left-0 h-[2px] w-28 sm:w-36"
+        style={{
+          background: 'linear-gradient(90deg, var(--accent-primary) 0%, #2CF6FF 72%, transparent 100%)',
+        }}
+      />
+      <div className="min-w-0 flex items-stretch gap-3">
         <span
           aria-hidden="true"
-          className="hidden sm:flex flex-col justify-between py-0.5 shrink-0"
-        >
-          <span className="block w-[3px] flex-1 bg-[var(--accent-primary)] mecha-section-blade" />
-        </span>
+          className="hidden sm:block w-[3px] shrink-0 bg-[var(--accent-primary)] dark:bg-[#2CF6FF]"
+        />
         <div className="min-w-0">
-          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+          {kicker && (
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-muted)] leading-none mb-1">
+              {kicker}
+            </p>
+          )}
           <h1
             aria-label={reducedMotion ? undefined : title}
-            className="font-display text-lg sm:text-[22px] font-bold tracking-tight text-[var(--ink-primary)] leading-tight"
+            className="font-display text-xl sm:text-[26px] font-bold tracking-tight text-[var(--ink-primary)] leading-[1.12]"
           >
             {reducedMotion ? (
               title
             ) : (
               words.map((word, index) => (
                 <React.Fragment key={`${title}-${index}`}>
-                {index > 0 ? ' ' : null}
-                <motion.span
-                  aria-hidden="true"
-                  initial={{ opacity: 0, y: 3 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{
-                    duration: 0.16,
-                    delay: index * 0.035,
-                    ease: [0.16, 1, 0.3, 1],
-                  }}
-                  className="inline-block"
-                >
-                  {word}
-                </motion.span>
+                  {index > 0 ? ' ' : null}
+                  <motion.span
+                    aria-hidden="true"
+                    initial={{ opacity: 0, y: 3 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: 0.15,
+                      delay: index * 0.03,
+                      ease: [0.16, 1, 0.3, 1],
+                    }}
+                    className="inline-block"
+                  >
+                    {word}
+                  </motion.span>
                 </React.Fragment>
               ))
             )}
           </h1>
-          {kicker && (
-            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-              / {kicker}
-            </span>
-          )}
-        </div>
           {subtitle && (
-            <p className="mt-0.5 text-xs text-[var(--ink-secondary)] max-w-2xl leading-snug">
+            <p className="mt-1 text-xs sm:text-[13px] text-[var(--ink-secondary)] max-w-2xl leading-snug">
               {subtitle}
             </p>
           )}
         </div>
       </div>
-      {actions && <div className="flex items-center gap-1.5 flex-wrap shrink-0">{actions}</div>}
+      {actions && <div className="flex items-center gap-2 flex-wrap shrink-0">{actions}</div>}
     </div>
   );
 };
@@ -707,19 +825,29 @@ export const EmptyState: React.FC<{
   className?: string;
 }> = ({ icon, kicker, title, description, action, compact = false, className = '' }) => (
   <div
-    className={`mecha-empty-bay relative flex flex-col items-center justify-center text-center ${compact ? 'py-2.5 px-3 gap-1' : 'py-4 px-3.5 gap-1.5'} ${className}`}
+    className={`relative border-l-2 border-[var(--border-strong)] bg-[var(--surface-elevated)]/55 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+      compact ? 'py-2.5 px-3.5' : 'py-4 px-4'
+    } ${className}`}
   >
-    <div className="inline-flex h-7 w-7 items-center justify-center chamfer-xs border border-[var(--border-strong)] bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-      {icon ?? <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />}
+    <div className="flex items-start gap-3 min-w-0">
+      <div className="inline-flex h-8 w-8 shrink-0 items-center justify-center border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/70 text-[var(--accent-strong)] dark:text-[#2CF6FF]">
+        {icon ?? <Crosshair className="w-4 h-4" aria-hidden="true" />}
+      </div>
+      <div className="min-w-0">
+        <span className="block font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+          {kicker ?? 'STANDBY // READY'}
+        </span>
+        <h3 className="mt-0.5 font-display text-[13.5px] font-bold tracking-tight text-[var(--ink-primary)] leading-snug">
+          {title}
+        </h3>
+        {description && (
+          <p className="mt-0.5 text-xs text-[var(--ink-secondary)] max-w-md leading-snug">
+            {description}
+          </p>
+        )}
+      </div>
     </div>
-    <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-      {kicker ?? 'STANDBY // AWAITING INPUT'}
-    </span>
-    <h3 className="font-display text-[13.5px] font-bold tracking-tight text-[var(--ink-primary)] leading-snug">{title}</h3>
-    {description && (
-      <p className="text-[11.5px] text-[var(--ink-secondary)] max-w-sm leading-snug">{description}</p>
-    )}
-    {action && <div className="mt-1">{action}</div>}
+    {action && <div className="shrink-0">{action}</div>}
   </div>
 );
 

@@ -25,14 +25,14 @@
   --duration-panel-reveal: 360ms;
   --duration-hero: 800ms;
 
-  /* Light Mode — Tactical Ceramic Aerospace Lab */
-  --surface-canvas: #EDF1F7;
-  --surface-elevated: #F5F8FC;
+  /* Light Mode — Crisp Ceramic White Industrial Drafting */
+  --surface-canvas: #F6F9FD;
+  --surface-elevated: #FAFCFF;
   --surface-panel: #FFFFFF;
-  --surface-panel-quiet: rgba(245, 248, 252, 0.90);
-  --surface-subtle: #E2E8F2;
-  --surface-hover: #D8E1EE;
-  --surface-grid: rgba(20, 86, 198, 0.055);
+  --surface-panel-quiet: rgba(250, 252, 255, 0.92);
+  --surface-subtle: #EAEFF7;
+  --surface-hover: #DFE7F3;
+  --surface-grid: rgba(20, 86, 198, 0.042);
 
   /* Typography Ink (WCAG 2.2 AA >= 4.5:1 on all solid light surfaces) */
   --ink-primary: #0A101D;
@@ -40,9 +40,9 @@
   --ink-muted: #4A5A73;
 
   /* Precision Machined Borders */
-  --border-subtle: rgba(20, 56, 118, 0.16);
-  --border-strong: rgba(20, 56, 118, 0.36);
-  --border-glow: rgba(20, 86, 198, 0.48);
+  --border-subtle: rgba(18, 42, 86, 0.13);
+  --border-strong: rgba(18, 42, 86, 0.28);
+  --border-glow: rgba(20, 86, 198, 0.42);
 
   /* Primary Tech Signal: Deep Aerospace Cobalt (>= 4.5:1 on all ceramic surfaces) */
   --accent-primary: #1456C6;
@@ -140,27 +140,27 @@
 }
 
 .dark {
-  /* Hero Theme: True Volcanic Obsidian Mecha × Hue-Shifted Optical HUD */
-  --surface-canvas: #020305;
-  --surface-elevated: #06070B;
-  --surface-panel: #090B10;
-  --surface-panel-glass: linear-gradient(162deg, rgba(16, 20, 30, 0.94) 0%, rgba(7, 9, 14, 0.97) 52%, rgba(4, 5, 9, 0.99) 100%);
-  --surface-scrim: rgba(4, 5, 9, 0.96);
-  --surface-panel-quiet: rgba(9, 11, 16, 0.92);
-  --surface-subtle: #0D1018;
-  --surface-hover: #121722;
-  --surface-grid: rgba(44, 232, 255, 0.045);
-  --surface-grid-fine: rgba(44, 232, 255, 0.015);
+  /* Hero Theme: Matte Obsidian-Slate Endfield Drafting × Luminous Focal Anchors */
+  --surface-canvas: #060A12;
+  --surface-elevated: #0B111E;
+  --surface-panel: #0E1525;
+  --surface-panel-glass: linear-gradient(162deg, rgba(16, 24, 40, 0.92) 0%, rgba(10, 16, 28, 0.96) 56%, rgba(7, 12, 22, 0.98) 100%);
+  --surface-scrim: rgba(7, 11, 20, 0.96);
+  --surface-panel-quiet: rgba(11, 17, 30, 0.88);
+  --surface-subtle: #11192A;
+  --surface-hover: #172236;
+  --surface-grid: rgba(148, 186, 232, 0.042);
+  --surface-grid-fine: rgba(148, 186, 232, 0.016);
 
-  /* Optical Ink (Optical Ice Core, Machined Titanium, WCAG AA Muted >= 4.5:1 on #121722) */
-  --ink-primary: #EFFBFF;
-  --ink-secondary: #9BB0C9;
-  --ink-muted: #8296B0;
+  /* Optical Ink (Crisp Ice White, Machined Slate, WCAG AA Muted >= 4.5:1 on #172236) */
+  --ink-primary: #F2F7FD;
+  --ink-secondary: #A6B8CE;
+  --ink-muted: #8FA4BE;
 
-  /* Razor-Thin Hue-Shifted Specular Hairlines */
-  --border-subtle: rgba(186, 230, 255, 0.12);
-  --border-strong: rgba(186, 230, 255, 0.30);
-  --border-glow: rgba(44, 232, 255, 0.56);
+  /* Razor-Thin Architectural Hairlines */
+  --border-subtle: rgba(186, 214, 245, 0.11);
+  --border-strong: rgba(186, 222, 255, 0.25);
+  --border-glow: rgba(44, 246, 255, 0.48);
 
   /* Primary Optical Spectrum: Deep Indigo -> Electric Cobalt -> Luminous Cryo-Cyan -> Ice Core */
   --accent-primary: #2575FF;
@@ -874,14 +874,13 @@
 .mecha-lock-bl { transform: translate(-4px, 4px); }
 .mecha-lock-br { transform: translate(4px, 4px); }
 
-/* Recessed Deep-Obsidian Tactical Terminal Slot Input (angled bottom-right cut + glowing 2px left laser bar on focus) */
+/* Sculpted Architectural Terminal Input (crisp matte trough + left signal rail on focus) */
 .mecha-input {
   border-radius: 0 !important;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%);
-  background-color: #040509;
-  border: 1px solid rgba(186, 230, 255, 0.16);
-  border-left: 2px solid rgba(37, 117, 255, 0.45);
-  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.88);
+  background-color: rgba(8, 13, 24, 0.88);
+  border: 1px solid rgba(186, 214, 245, 0.14);
+  border-left: 2px solid rgba(186, 214, 245, 0.28);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.48);
   transition:
     border-color var(--duration-fast) var(--ease-out),
     background-color var(--duration-fast) var(--ease-out),
@@ -889,23 +888,23 @@
 }
 :root:not(.dark) .mecha-input {
   background-color: #FFFFFF;
-  border: 1px solid rgba(20, 56, 118, 0.22);
-  border-left: 2px solid rgba(20, 86, 198, 0.45);
-  box-shadow: inset 0 2px 5px rgba(10, 16, 29, 0.08);
+  border: 1px solid rgba(18, 42, 86, 0.18);
+  border-left: 2px solid rgba(20, 86, 198, 0.38);
+  box-shadow: inset 0 1px 2px rgba(10, 16, 29, 0.05);
 }
 .mecha-input:focus {
-  border-color: rgba(44, 232, 255, 0.58);
-  border-left: 2px solid var(--accent-hover);
-  background-color: #080B12;
+  border-color: rgba(44, 246, 255, 0.54);
+  border-left: 2px solid #2CF6FF;
+  background-color: #0B1222;
   box-shadow:
-    inset 0 2px 8px rgba(0, 0, 0, 0.86),
-    inset 3px 0 12px -2px rgba(44, 232, 255, 0.45);
+    inset 0 1px 4px rgba(0, 0, 0, 0.52),
+    inset 3px 0 10px -3px rgba(44, 246, 255, 0.38);
 }
 :root:not(.dark) .mecha-input:focus {
   border-color: var(--accent-primary);
   border-left: 2px solid var(--accent-primary);
   background-color: #FFFFFF;
-  box-shadow: inset 3px 0 8px -2px rgba(20, 86, 198, 0.24);
+  box-shadow: inset 3px 0 8px -3px rgba(20, 86, 198, 0.24);
 }
 
 /* 3-Tier Sculpted Surface Grammar (obsidian double-layer beveled frames, zero blur bloat) */
@@ -1665,9 +1664,9 @@
   line-height: 1.5;
 }
 
-/* --- Floating Bottom Command Dock (Winged Sapphire-Obsidian Console + Recessed OLED Readout) ---- */
+/* --- Floating Bottom Command Dock (Sleek Matte Obsidian / Ceramic Rail) ---- */
 .hud-console-shell {
-  --hud-console-cut: 16px;
+  --hud-console-cut: 12px;
   isolation: isolate;
 }
 .hud-console-frame {
@@ -1680,30 +1679,27 @@
 .dark .hud-console-frame {
   background-image: linear-gradient(
     90deg,
-    rgba(140, 197, 255, 0.36) 0%,
-    rgba(82, 163, 255, 0.64) 28%,
-    rgba(200, 232, 255, 0.82) 50%,
-    rgba(82, 163, 255, 0.64) 72%,
-    rgba(140, 197, 255, 0.36) 100%
+    rgba(186, 214, 245, 0.16) 0%,
+    rgba(44, 246, 255, 0.34) 50%,
+    rgba(186, 214, 245, 0.16) 100%
   );
-  opacity: 0.96;
+  opacity: 0.92;
 }
 .hud-console-fill {
   position: absolute;
-  inset: 1.5px;
-  --hud-cut-md: calc(var(--hud-console-cut) - 1.5px * 0.5858);
-  background: linear-gradient(180deg, #13223D 0%, #0A1324 52%, #050A14 100%);
+  inset: 1px;
+  --hud-cut-md: calc(var(--hud-console-cut) - 1px * 0.5858);
+  background: linear-gradient(180deg, rgba(14, 21, 37, 0.96) 0%, rgba(8, 13, 24, 0.98) 100%);
   box-shadow:
-    inset 0 1px 0 rgba(140, 197, 255, 0.34),
-    inset 0 -2px 0 rgba(0, 4, 14, 0.88),
-    0 16px 38px rgba(0, 5, 18, 0.94);
+    inset 0 1px 0 rgba(186, 222, 255, 0.16),
+    0 12px 30px rgba(0, 4, 14, 0.72);
   pointer-events: none;
 }
 :root:not(.dark) .hud-console-fill {
-  background: linear-gradient(180deg, #FFFFFF 0%, #E7EEF8 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(244, 248, 253, 0.98) 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 12px 24px rgba(10, 16, 29, 0.14);
+    0 10px 24px rgba(10, 16, 29, 0.11);
 }
 /* Angled Side Wing Accent Blades framing the Winged Console Dock */
 .hud-dock-wing-left,

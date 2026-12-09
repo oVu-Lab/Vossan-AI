@@ -590,19 +590,16 @@ export const AppShell: React.FC = () => {
       {/* HUD Status Strip */}
       <header
         aria-label="HUD status strip"
-        className="relative z-20 flex min-h-[44px] shrink-0 items-center justify-between gap-1 border-b border-[var(--border-strong)]/60 bg-gradient-to-b from-[var(--surface-panel)] to-[var(--surface-elevated)] pl-safe pr-safe pt-safe sm:h-[34px] sm:min-h-0 overflow-x-clip shadow-[0_6px_18px_-10px_rgba(0,0,0,0.9)]"
+        className="relative z-20 flex min-h-[44px] shrink-0 items-center justify-between gap-1 border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)]/95 pl-safe pr-safe pt-safe sm:h-[34px] sm:min-h-0 overflow-x-clip"
       >
-        {/* Crisp top specular titanium edge + animated bottom optical scan pulse */}
+        {/* Subtle machined top specular hairline */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-0 inset-x-0 h-[1px] opacity-40"
+          className="pointer-events-none absolute top-0 inset-x-0 h-[1px] opacity-30"
           style={{
-            background: 'linear-gradient(90deg, transparent 0%, rgba(37, 117, 255, 0.52) 20%, rgba(44, 232, 255, 0.85) 50%, rgba(37, 117, 255, 0.52) 80%, transparent 100%)',
+            background: 'linear-gradient(90deg, transparent 0%, rgba(186, 222, 255, 0.35) 28%, rgba(44, 246, 255, 0.52) 50%, rgba(186, 222, 255, 0.35) 72%, transparent 100%)',
           }}
         />
-        {!reducedMotion && hudIntensity.level !== 'minimal' && (
-          <span aria-hidden="true" className="mecha-header-laser" />
-        )}
         <div className="flex min-w-0 shrink-0 items-center gap-1.5 pl-2 sm:pl-3">
           <Link to="/" className="group flex shrink-0 items-center gap-1.5" aria-label={`${APP_CONFIG.name} home`}>
             <MeridianMark className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:scale-105" />
@@ -630,7 +627,7 @@ export const AppShell: React.FC = () => {
           <TelemetryChip
             compact
             className="sm:hidden"
-            label="Streak"
+            label="STR"
             value={streak}
             tone="amber"
             ariaLabel={`Current streak ${streak}`}
@@ -641,8 +638,8 @@ export const AppShell: React.FC = () => {
             testId={isCompact ? 'sidebar-xp-card' : undefined}
             compact
             className="sm:hidden"
-            label="RANK"
-            value={`LV ${String(levelInfo.level).padStart(2, '0')} · ${xpSummary.displayedXp} XP`}
+            label="LV"
+            value={`${String(levelInfo.level).padStart(2, '0')} · ${xpSummary.displayedXp} XP`}
             ariaLabel={`Operator rank clearance: ${levelInfo.title}, level ${levelInfo.level}, ${xpSummary.displayedXp} XP`}
             animateChange={hudIntensity.level !== 'minimal'}
           />
@@ -715,7 +712,7 @@ export const AppShell: React.FC = () => {
             type="button"
             onClick={() => setCommandPaletteOpen(true)}
             aria-label="Open command palette"
-            className="mecha-keycap inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-[var(--ink-primary)] sm:hidden cursor-pointer"
+            className="mecha-keycap inline-flex min-h-[38px] min-w-[38px] items-center justify-center text-[var(--ink-primary)] sm:hidden cursor-pointer"
           >
             <Command className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -784,9 +781,9 @@ export const AppShell: React.FC = () => {
             onClick={() => setMobileOverflowOpen(true)}
             aria-label="Open system controls"
             aria-haspopup="dialog"
-            className="mecha-keycap inline-flex min-h-[44px] min-w-[44px] items-center justify-center lg:hidden cursor-pointer"
+            className="mecha-keycap inline-flex min-h-[38px] min-w-[38px] items-center justify-center lg:hidden cursor-pointer"
           >
-            <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
+            <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       </header>
@@ -889,14 +886,14 @@ export const AppShell: React.FC = () => {
       </Dialog>
       <div className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</div>
 
-      {/* Central Operating Frame — docks contextual utility or legacy sidebar in flex flow (zero overlap) */}
+      {/* Central Operating Frame — slim armored Mecha HUD cockpit perimeter with docked utility or legacy sidebar */}
       <div
         className={`relative z-10 flex min-h-0 w-full flex-1 items-stretch ${
           isLegacyNav
-            ? 'px-1.5 pt-1.5 sm:px-3.5 sm:pt-2 lg:px-4 lg:pl-0 lg:justify-start pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-2'
-            : 'justify-center px-1.5 pt-1.5 sm:px-3 sm:pt-2 lg:px-3.5 xl:px-6 2xl:px-8'
+            ? 'px-2 pt-1.5 sm:px-3 sm:pt-1.5 lg:px-3 lg:pl-0 lg:justify-start pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-2'
+            : 'justify-center px-2 pt-1.5 sm:px-3 sm:pt-1.5 lg:px-3 xl:px-4'
         }`}
-        style={isLegacyNav ? undefined : { paddingBottom: `calc(${dockHeight}px + 5px)` }}
+        style={isLegacyNav ? undefined : { paddingBottom: `calc(${dockHeight}px + 6px)` }}
       >
         {isLegacyNav ? (
           <>
@@ -906,10 +903,10 @@ export const AppShell: React.FC = () => {
                 <main
                   className={
                     isViewportLockedRoute
-                      ? 'flex min-h-full shrink-0 flex-col px-3.5 py-1.5 sm:px-5 sm:py-2 lg:h-full lg:min-h-0 lg:flex-1 lg:px-5 lg:py-2'
+                      ? 'flex min-h-full shrink-0 flex-col px-3 py-1.5 sm:px-4 sm:py-2 lg:h-full lg:min-h-0 lg:flex-1 lg:px-5 lg:py-2'
                       : location.pathname === '/'
-                        ? 'flex min-h-full shrink-0 flex-col px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-5 lg:px-7 lg:pt-5'
-                        : 'flex min-h-full shrink-0 flex-col px-3.5 pb-5 pt-3 sm:px-5 sm:pb-6 sm:pt-3.5 lg:px-6 lg:pt-4'
+                        ? 'flex min-h-full shrink-0 flex-col px-3 pb-4 pt-1.5 sm:px-4 sm:pb-5 sm:pt-2 lg:px-5 lg:pt-1.5'
+                        : 'flex min-h-full shrink-0 flex-col px-3 pb-4 pt-1.5 sm:px-4 sm:pb-5 sm:pt-2 lg:px-5 lg:pt-2'
                   }
                 >
                   <motion.div
@@ -930,7 +927,7 @@ export const AppShell: React.FC = () => {
             </div>
           </>
         ) : (
-          <div className="flex h-full w-full min-w-0 lg:max-w-[1140px] xl:max-w-[1220px] 2xl:max-w-[1300px] mx-auto items-stretch justify-center gap-2 lg:gap-2.5">
+          <div className="flex h-full w-full min-w-0 lg:max-w-[1360px] xl:max-w-[1440px] 2xl:max-w-[1560px] mx-auto items-stretch justify-center gap-2 lg:gap-2.5">
             <ContextualLeftUtility
               dockHeight={dockHeight}
               reducedMotion={reducedMotion}
@@ -941,10 +938,10 @@ export const AppShell: React.FC = () => {
                 <main
                   className={
                     isViewportLockedRoute
-                      ? 'flex min-h-full shrink-0 flex-col px-3.5 py-1.5 sm:px-5 sm:py-2 lg:h-full lg:min-h-0 lg:flex-1 lg:px-5 lg:py-2'
+                      ? 'flex min-h-full shrink-0 flex-col px-3 py-1.5 sm:px-4 sm:py-2 lg:h-full lg:min-h-0 lg:flex-1 lg:px-5 lg:py-2'
                       : location.pathname === '/'
-                        ? 'flex min-h-full shrink-0 flex-col px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-5 lg:px-7 lg:pt-5'
-                        : 'flex min-h-full shrink-0 flex-col px-3.5 pb-5 pt-3 sm:px-5 sm:pb-6 sm:pt-3.5 lg:px-6 lg:pt-4'
+                        ? 'flex min-h-full shrink-0 flex-col px-3 pb-4 pt-1.5 sm:px-4 sm:pb-5 sm:pt-2 lg:px-5 lg:pt-1.5'
+                        : 'flex min-h-full shrink-0 flex-col px-3 pb-4 pt-1.5 sm:px-4 sm:pb-5 sm:pt-2 lg:px-5 lg:pt-2'
                   }
                 >
                   <motion.div

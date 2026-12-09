@@ -33,7 +33,6 @@ import { useApp } from '../context/AppContext';
 import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
 import { Button, Dialog, ProgressRing, SegmentedTabs } from '../design-system/primitives';
 import {
-  ChamferPanel,
   DualXpGauge,
   HexBadge,
   HexReactorDial,
@@ -662,153 +661,132 @@ export const DashboardPage: React.FC = () => {
   };
 
   return (
-    <div className={`space-y-5 ${data.preferences.dashboardDensity === 'compact' ? 'dashboard-density-compact' : ''}`}>
-        <header>
-          <ChamferPanel
-            as="div"
-            chamfer="md"
-            trackPointer
-            accentTop
-            accentColor="var(--accent-hover)"
-            className="p-2.5 sm:p-3"
-          >
-            <div className="relative z-10 flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
-              {/* Left Pilot Synchronizer Identification Bay */}
-              <div className="flex items-center gap-3 min-w-0">
-                <Link
-                  to="/achievements"
-                  className="mecha-pilot-halo relative shrink-0 mecha-hex-socket bg-[var(--surface-subtle)] dark:bg-[rgba(6,12,24,0.94)] p-1.5 border border-[var(--border-strong)] dark:border-[#2CF6FF]/40 hover:brightness-110 transition-all"
-                  aria-label="View Profile Level Crest and Achievements"
-                >
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 64 64"
-                    className="mecha-emblem-reticle pointer-events-none absolute -inset-1 h-[calc(100%+8px)] w-[calc(100%+8px)] opacity-55 dark:opacity-75"
-                    fill="none"
-                  >
-                    <circle cx="32" cy="32" r="29" stroke="var(--mecha-plasma)" strokeWidth="0.9" strokeDasharray="4 6" />
-                  </svg>
-                  <OrbitalSignalSigil
-                    size={48}
-                    tier={liveSigil.tier}
-                    subTier={liveSigil.subTier}
-                    progressPercent={levelInfo.progressPercent}
-                    ascensionTriggerId={ascensionTriggerId}
-                  />
-                </Link>
-                <div className="min-w-0">
-                  <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-secondary)] truncate">
-                    {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: '2-digit' }).toUpperCase()}
-                    {' // '}{guidance.currentBlock} BLOCK{' // '}
-                    <span className="text-[var(--ink-primary)]">
-                      {levelInfo.title.toUpperCase()} LV {String(levelInfo.level).padStart(2, '0')}
-                    </span>
-                    <span className={`hidden 2xl:inline sigil-tier-${liveSigil.tier} text-[var(--ink-muted)]`}>
-                      {' // '}{sigilTheme.family}
-                    </span>
-                  </p>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-2.5">
-                    <h1 className="truncate font-display text-xl sm:text-2xl font-bold tracking-tight leading-tight text-[var(--ink-primary)]">
-                      {greeting}, {data.profile.displayName}
-                    </h1>
-                    <span className="inline-flex items-center gap-1.5 border border-[var(--signal-emerald)]/45 bg-[rgba(14,232,154,0.12)] px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.16em] text-[var(--signal-emerald)] shrink-0">
-                      <span aria-hidden="true" className="h-[5px] w-[5px] rounded-full bg-[var(--signal-emerald)] shadow-[0_0_7px_var(--signal-emerald)]" />
-                      ONLINE
-                    </span>
-                  </div>
-                </div>
+    <div className={`space-y-4 ${data.preferences.dashboardDensity === 'compact' ? 'dashboard-density-compact' : ''}`}>
+      {/* Open Single-Row Architectural Pilot Strip (Endfield Drafting Backbone) */}
+      <header className="border-b border-[var(--border-subtle)] pb-3">
+        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+          {/* Left Pilot Identification */}
+          <div className="flex items-center gap-3 min-w-0">
+            <Link
+              to="/achievements"
+              className="relative shrink-0 mecha-hex-socket bg-[var(--surface-panel)] p-1 border border-[var(--border-strong)] dark:border-[#2CF6FF]/35 hover:border-[var(--accent-primary)] transition-colors"
+              aria-label="View Profile Level Crest and Achievements"
+            >
+              <OrbitalSignalSigil
+                size={32}
+                tier={liveSigil.tier}
+                subTier={liveSigil.subTier}
+                progressPercent={levelInfo.progressPercent}
+                ascensionTriggerId={ascensionTriggerId}
+              />
+            </Link>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <p className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)] truncate">
+                  {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: '2-digit' }).toUpperCase()}
+                  {' // '}{guidance.currentBlock} BLOCK{' // '}
+                  <span className="text-[var(--ink-secondary)]">
+                    {levelInfo.title.toUpperCase()} LV {String(levelInfo.level).padStart(2, '0')}
+                  </span>
+                  <span className={`hidden 2xl:inline sigil-tier-${liveSigil.tier} text-[var(--ink-muted)]`}>
+                    {' // '}{sigilTheme.family}
+                  </span>
+                </p>
               </div>
-
-              {/* Right Integrated Instrument Console Strip */}
-              <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 bg-[var(--surface-subtle)]/75 dark:bg-[rgba(7,10,17,0.88)] border border-[var(--border-subtle)] dark:border-[rgba(195,220,248,0.16)] px-2.5 py-2">
-                <Link
-                  to="/achievements"
-                  data-testid="dashboard-xp-header"
-                  className={`group mecha-btn mecha-btn-secondary inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-2.5 pl-1.5 pr-3 py-1 ${xpSurge ? 'mecha-xp-surge' : ''}`}
-                >
-                  <span
-                    className="inline-flex h-[24px] items-center justify-center px-2 font-hud text-[11px] font-bold tracking-[0.08em] text-[var(--surface-canvas)] bg-[var(--ink-primary)] shrink-0"
-                    style={{
-                      clipPath: 'polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%)',
-                    }}
-                  >
-                    LV {String(levelInfo.level).padStart(2, '0')}
-                  </span>
-                  <span className="inline-flex flex-col justify-center gap-1 min-w-[92px]">
-                    <span className="inline-flex items-baseline gap-1.5 leading-none">
-                      <span className="font-mono text-[11px] font-semibold tabular-nums text-[var(--ink-primary)]">
-                        {xpSummary.displayedXp} XP
-                      </span>
-                      {xpSummary.pendingXp > 0 && (
-                        <span className="font-mono text-[10px] font-semibold tabular-nums text-[var(--highlight-primary)]">
-                          +{xpSummary.pendingXp}
-                        </span>
-                      )}
-                      <span className="hidden 2xl:inline font-mono text-[9.5px] tracking-[0.06em] text-[var(--ink-muted)] tabular-nums">
-                        // {xpToNextRank} TO LV {levelInfo.level + 1}
-                      </span>
-                    </span>
-                    <SegmentedGauge
-                      percent={levelInfo.progressPercent}
-                      segments={8}
-                      height={6}
-                      color="var(--accent-primary)"
-                      label={`Level ${levelInfo.level} XP progress ${levelInfo.progressPercent}%`}
-                    />
-                  </span>
-                  <span className="sr-only">
-                    Level {levelInfo.level}, {xpSummary.displayedXp} displayed XP, {xpSummary.pendingXp} pending XP.
-                  </span>
-                </Link>
-
-                <span aria-hidden="true" className="hidden sm:inline font-mono text-[11px] text-[var(--border-strong)] select-none">
-                  //
+              <div className="mt-0.5 flex items-center gap-2.5 min-w-0">
+                <h1 className="truncate font-display text-lg sm:text-[21px] font-bold tracking-tight leading-tight text-[var(--ink-primary)]">
+                  {greeting}, {data.profile.displayName}
+                </h1>
+                <span className="inline-flex items-center gap-1.5 font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--signal-emerald)] shrink-0">
+                  <span aria-hidden="true" className="h-[5px] w-[5px] rounded-full bg-[var(--signal-emerald)] shadow-[0_0_6px_var(--signal-emerald)]" />
+                  ONLINE
                 </span>
-
-                <div className="grid grid-cols-3 gap-1.5 w-full sm:w-auto sm:flex sm:items-center sm:gap-1.5">
-                  <Button className="min-h-[44px] sm:min-h-[36px] justify-center" size="sm" variant="secondary" onClick={() => navigate('/planner')}>
-                    <Plus className="w-3.5 h-3.5" />Task
-                  </Button>
-                  <Button className="min-h-[44px] sm:min-h-[36px] justify-center" size="sm" variant="secondary" onClick={() => navigate('/focus')}>
-                    <Timer className="w-3.5 h-3.5" />Focus
-                  </Button>
-                  <Button className="min-h-[44px] sm:min-h-[36px] justify-center" size="sm" variant={editMode ? 'primary' : 'secondary'} onClick={() => setEditMode((editing) => !editing)}>
-                    <ArrowUpDown className="w-3.5 h-3.5" />Edit layout
-                  </Button>
-                </div>
-
-                <span aria-hidden="true" className="hidden md:inline font-mono text-[11px] text-[var(--border-strong)] select-none">
-                  //
-                </span>
-
-                <div className="flex min-h-[36px] items-center gap-2 ml-auto xl:ml-0">
-                  <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">Density</span>
-                  <SegmentedTabs
-                    ariaLabel="Dashboard density"
-                    active={data.preferences.dashboardDensity ?? 'comfortable'}
-                    onChange={(density) => void updatePreferences({ dashboardDensity: density })}
-                    items={[
-                      { id: 'comfortable', label: 'Comfortable' },
-                      { id: 'compact', label: 'Compact' },
-                    ]}
-                  />
-                  {editMode && (
-                    <Button size="sm" variant="secondary" onClick={() => setCustomizeOpen(true)}>Classic customize</Button>
-                  )}
-                </div>
               </div>
             </div>
-          </ChamferPanel>
-        </header>
+          </div>
+
+          {/* Right Single-Row Instrument Rail */}
+          <div className="flex flex-wrap lg:flex-nowrap items-center gap-2 shrink-0">
+            <Link
+              to="/achievements"
+              data-testid="dashboard-xp-header"
+              className={`group mecha-btn mecha-btn-secondary inline-flex min-h-[34px] items-center gap-2 pl-1.5 pr-2.5 py-0.5 shrink-0 ${xpSurge ? 'mecha-xp-surge' : ''}`}
+            >
+              <span
+                className="inline-flex h-[22px] items-center justify-center px-1.5 font-hud text-[10px] font-bold tracking-[0.08em] text-[var(--surface-canvas)] bg-[var(--ink-primary)] shrink-0"
+                style={{
+                  clipPath: 'polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%)',
+                }}
+              >
+                LV {String(levelInfo.level).padStart(2, '0')}
+              </span>
+              <span className="inline-flex flex-col justify-center gap-0.5 min-w-[74px]">
+                <span className="inline-flex items-baseline gap-1 leading-none">
+                  <span className="font-mono text-[10.5px] font-semibold tabular-nums text-[var(--ink-primary)]">
+                    {xpSummary.displayedXp} XP
+                  </span>
+                  {xpSummary.pendingXp > 0 && (
+                    <span className="font-mono text-[9.5px] font-semibold tabular-nums text-[var(--highlight-primary)]">
+                      +{xpSummary.pendingXp}
+                    </span>
+                  )}
+                  <span className="hidden 2xl:inline font-mono text-[9px] tracking-[0.06em] text-[var(--ink-muted)] tabular-nums">
+                    // {xpToNextRank} TO LV {levelInfo.level + 1}
+                  </span>
+                </span>
+                <SegmentedGauge
+                  percent={levelInfo.progressPercent}
+                  segments={8}
+                  height={4}
+                  color="var(--accent-primary)"
+                  label={`Level ${levelInfo.level} XP progress ${levelInfo.progressPercent}%`}
+                />
+              </span>
+              <span className="sr-only">
+                Level {levelInfo.level}, {xpSummary.displayedXp} displayed XP, {xpSummary.pendingXp} pending XP.
+              </span>
+            </Link>
+
+            <span aria-hidden="true" className="hidden lg:inline h-4 w-[1px] bg-[var(--border-subtle)]" />
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <Button className="min-h-[34px] !px-2.5" size="sm" variant="secondary" onClick={() => navigate('/planner')}>
+                <Plus className="w-3.5 h-3.5" />Task
+              </Button>
+              <Button className="min-h-[34px] !px-2.5" size="sm" variant="secondary" onClick={() => navigate('/focus')}>
+                <Timer className="w-3.5 h-3.5" />Focus
+              </Button>
+              <Button className="min-h-[34px] !px-2.5" size="sm" variant={editMode ? 'primary' : 'secondary'} onClick={() => setEditMode((editing) => !editing)}>
+                <ArrowUpDown className="w-3.5 h-3.5" />
+                <span className="hidden xl:inline">Edit layout</span>
+                <span className="xl:hidden">Layout</span>
+              </Button>
+            </div>
+
+            <span aria-hidden="true" className="hidden lg:inline h-4 w-[1px] bg-[var(--border-subtle)]" />
+
+            <div className="flex items-center gap-1.5 ml-auto lg:ml-0 shrink-0">
+              <span className="hidden 2xl:inline font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">Density</span>
+              <SegmentedTabs
+                ariaLabel="Dashboard density"
+                active={data.preferences.dashboardDensity ?? 'comfortable'}
+                onChange={(density) => void updatePreferences({ dashboardDensity: density })}
+                items={[
+                  { id: 'comfortable', label: 'Comfortable' },
+                  { id: 'compact', label: 'Compact' },
+                ]}
+              />
+              {editMode && (
+                <Button size="sm" variant="secondary" onClick={() => setCustomizeOpen(true)}>Classic customize</Button>
+              )}
+            </div>
+          </div>
+        </div>
+      </header>
 
       {/* Paused Calibration Resume Banner */}
       {hasPausedCalibration && (
-        <ChamferPanel
-          variant="quiet"
-          chamfer="sm"
-          accentTop
-          className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-        >
+        <div className="mecha-architectural border-l-2 border-l-[var(--accent-primary)] px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 min-w-0">
             <p className="font-display text-sm font-semibold text-[var(--ink-primary)]">
               Resume AI Personal Calibration
@@ -821,14 +799,14 @@ export const DashboardPage: React.FC = () => {
             <Sparkles className="w-3.5 h-3.5" />
             Resume
           </Button>
-        </ChamferPanel>
+        </div>
       )}
 
       {/* ================================================================== */}
-      {/* FOCAL HERO ROW: Signature Next Action Stage (7) + Momentum Dial (5)*/}
+      {/* FOCAL HERO ROW: Open Mission Lock-On (7) + Daily Core Reactor (5)  */}
       {/* ================================================================== */}
       <section aria-label="Today's focus and daily progress" className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        {/* Hero Anchor: 2-Zone Tactical Mission Lock-On Console */}
+        {/* Hero Anchor: Flattened Endfield Mission Lock-On Stage (Zero Box-in-Box) */}
         {(() => {
           const missionPct = primaryHabitItem
             ? Math.min(100, Math.round((primaryHabitItem.stats.todayValue / Math.max(0.01, primaryHabitItem.habit.targetValue)) * 100))
@@ -876,66 +854,59 @@ export const DashboardPage: React.FC = () => {
               className="lg:col-span-7 min-w-0 flex flex-col justify-between"
               testId="dashboard-next-action"
             >
-              <div className="mecha-target-reticle group/target relative grid grid-cols-1 md:grid-cols-[1fr_184px] gap-4 items-stretch h-full p-2.5 sm:p-3 border border-[var(--border-subtle)] dark:border-[#2CF6FF]/18 bg-[var(--surface-subtle)]/35 dark:bg-[rgba(4,9,18,0.58)]">
-                {/* Kinetic 4-Corner Target Lock-On Reticle Brackets */}
-                <span aria-hidden="true" className="mecha-target-corner tc-tl" />
-                <span aria-hidden="true" className="mecha-target-corner tc-tr" />
-                <span aria-hidden="true" className="mecha-target-corner tc-bl" />
-                <span aria-hidden="true" className="mecha-target-corner tc-br" />
-
-                {/* Left Zone: Mission Lock-On & Armored Fire Controls */}
-                <div className="flex flex-col justify-between gap-3.5 min-w-0">
-                  <div className="space-y-2.5">
-                    {isArmed && <div aria-hidden="true" className="mecha-hazard-trim w-full opacity-85" />}
+              <div className="relative grid grid-cols-1 md:grid-cols-[1fr_164px] gap-4 items-stretch h-full">
+                {/* Left Zone: Mission Brief, Optical Progress Conduit & Action Dock */}
+                <div className="relative z-10 flex flex-col justify-between gap-3 min-w-0">
+                  <div className="space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+                      <span className="inline-flex items-center gap-2 font-mono text-[9.5px] font-semibold uppercase tracking-[0.15em] text-[var(--ink-muted)]">
                         <span
-                          className="w-2 h-2 inline-block shrink-0 motion-safe:animate-pulse"
-                          style={{ backgroundColor: urgencyAccent, boxShadow: `0 0 8px ${urgencyAccent}` }}
+                          className="w-1.5 h-1.5 inline-block shrink-0"
+                          style={{ backgroundColor: urgencyAccent, boxShadow: `0 0 6px ${urgencyAccent}` }}
                           aria-hidden="true"
                         />
-                        LOCKED TARGET // RECOMMENDED NEXT STEP
+                        LOCKED TARGET // NEXT STEP
                       </span>
                       <span
-                        className="inline-flex items-center bg-[var(--surface-subtle)] dark:bg-[rgba(22,30,46,0.9)] border-l-2 border-[var(--accent-hover)] px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-primary)] shrink-0"
-                        style={{ clipPath: 'polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%)' }}
+                        className="inline-flex items-center bg-[var(--surface-subtle)] border-l-2 border-[var(--accent-primary)] px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-primary)] shrink-0"
+                        style={{ clipPath: 'polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%)' }}
                       >
                         {primaryAction.contextTag}
                       </span>
                     </div>
 
-                    <div className="space-y-1.5">
-                      <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[var(--ink-primary)] leading-snug">
+                    <div className="space-y-1">
+                      <h2 className="font-display text-xl sm:text-[23px] font-bold tracking-tight text-[var(--ink-primary)] leading-snug">
                         {primaryAction.title}
                       </h2>
-                      <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed max-w-2xl">
+                      <p className="text-[12.5px] text-[var(--ink-secondary)] leading-relaxed max-w-2xl line-clamp-2">
                         {primaryAction.whyItMatters}
                       </p>
                     </div>
 
-                    {/* Full-width Encased Hue-Shifted Optical Conduit Progress Bar */}
-                    <div className="space-y-1.5 pt-0.5">
-                      <div className="flex items-center justify-between gap-2 font-mono text-[10.5px] uppercase tracking-[0.11em] tabular-nums">
+                    {/* Optical Progress Conduit */}
+                    <div className="space-y-1 pt-0.5">
+                      <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.12em] tabular-nums">
                         <span className="text-[var(--ink-secondary)]">{missionProgressText}</span>
                         <span className="font-semibold text-[var(--ink-primary)]">{missionPct}%</span>
                       </div>
                       <SegmentedGauge
                         percent={missionPct}
                         segments={18}
-                        height={10}
+                        height={8}
                         color="var(--accent-primary)"
                         label={`Primary objective progress ${missionPct}%`}
                       />
                     </div>
                   </div>
 
-                  {/* Armored Action Dock */}
-                  <div className="pt-3.5 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2.5">
+                  {/* Sculpted Execution Dock */}
+                  <div className="pt-2.5 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
                     {primaryTask ? (
                       <div className="flex flex-wrap items-center gap-2 w-full">
                         <Button
                           size="md"
-                          className="min-h-[38px] px-5"
+                          className="min-h-[36px] px-4"
                           onClick={(event) => {
                             playInterfaceSound('complete');
                             if (!primaryTask.completed && hudIntensity.level !== 'minimal') {
@@ -969,9 +940,9 @@ export const DashboardPage: React.FC = () => {
                         </Button>
                         <Link
                           to="/planner"
-                          className="mecha-keycap ml-auto inline-flex min-h-[36px] items-center gap-1.5 px-3 text-xs font-mono uppercase tracking-[0.08em] text-[var(--ink-primary)]"
+                          className="mecha-keycap ml-auto inline-flex min-h-[34px] items-center gap-1.5 px-3 text-xs font-mono uppercase tracking-[0.08em] text-[var(--ink-primary)]"
                         >
-                          Open Planner <ArrowRight className="w-3.5 h-3.5 text-[var(--accent-hover)]" />
+                          Open Planner <ArrowRight className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
                         </Link>
                       </div>
                     ) : primaryHabitItem ? (
@@ -983,8 +954,8 @@ export const DashboardPage: React.FC = () => {
                         variant="compact"
                       />
                     ) : primaryAction.kind === 'start_setup' ? (
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <Button size="md" className="min-h-[38px] px-5" onClick={() => navigate('/onboarding')}>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button size="md" className="min-h-[36px] px-4" onClick={() => navigate('/onboarding')}>
                           <Sparkles className="w-4 h-4" />
                           Start Calibration
                         </Button>
@@ -994,8 +965,8 @@ export const DashboardPage: React.FC = () => {
                         </Button>
                       </div>
                     ) : (
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <Button size="md" className="min-h-[38px] px-5" onClick={() => navigate(primaryAction.route)}>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button size="md" className="min-h-[36px] px-4" onClick={() => navigate(primaryAction.route)}>
                           {primaryAction.ctaLabel}
                           <ArrowRight className="w-4 h-4" />
                         </Button>
@@ -1009,87 +980,71 @@ export const DashboardPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Right Zone: Weapon/Module Load Telemetry Readout Bay */}
+                {/* Right Zone: Hairline-Separated Editorial Telemetry Column */}
                 <aside
                   aria-label="Mission telemetry"
-                  className="mecha-recess-bay relative flex flex-col justify-between p-3.5 min-h-[156px] overflow-hidden"
+                  className="relative flex flex-row md:flex-col justify-between items-center md:items-stretch gap-3 pt-2.5 md:pt-0 md:pl-4 border-t md:border-t-0 md:border-l border-[var(--border-subtle)]"
                 >
-                  {/* Top 2px Plasma-to-Amber Optical Rail */}
+                  {/* Luminous 2px Top Signal Rail (3% WuWa focal lighting) */}
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute top-0 left-0 right-0 h-[2px]"
+                    className="hidden md:block pointer-events-none absolute top-0 left-4 right-0 h-[2px]"
                     style={{
                       background: isArmed
-                        ? 'linear-gradient(90deg, #2CF6FF 0%, #00D4FF 50%, #FF6B1A 88%, #FFB020 100%)'
-                        : 'linear-gradient(90deg, #1858E8 0%, #2575FF 42%, #2CF6FF 84%, #F4FAFF 100%)',
+                        ? 'linear-gradient(90deg, #FF6B1A 0%, #FFB020 75%, transparent 100%)'
+                        : 'linear-gradient(90deg, #2CF6FF 0%, #00B8D4 75%, transparent 100%)',
                     }}
                   />
-                  {/* Rotating Target-Lock Crosshair SVG */}
-                  <svg
-                    aria-hidden="true"
-                    width="26"
-                    height="26"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    className="mecha-crosshair-spin pointer-events-none absolute top-2.5 right-2.5 opacity-80"
-                  >
-                    <circle cx="12" cy="12" r="7.5" stroke="#2CF6FF" strokeWidth="1" strokeDasharray="3 3" />
-                    <circle cx="12" cy="12" r="2" stroke="#FF6B1A" strokeWidth="1" />
-                    <line x1="12" y1="1.5" x2="12" y2="5.5" stroke="#2CF6FF" strokeWidth="1.2" />
-                    <line x1="12" y1="18.5" x2="12" y2="22.5" stroke="#2CF6FF" strokeWidth="1.2" />
-                    <line x1="1.5" y1="12" x2="5.5" y2="12" stroke="#2CF6FF" strokeWidth="1.2" />
-                    <line x1="18.5" y1="12" x2="22.5" y2="12" stroke="#2CF6FF" strokeWidth="1.2" />
-                  </svg>
 
-                  <div className="flex items-center justify-between gap-1.5">
-                    <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                  <div className="md:pt-2.5 space-y-1">
+                    <span className="block font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-muted)]">
                       {telemetryHeroLabel}
                     </span>
-                  </div>
-
-                  <div className="my-1.5 space-y-2">
-                    <p className="mecha-hero-numeral text-[34px] sm:text-[38px] font-bold tracking-tight leading-none tabular-nums">
+                    <p className="font-display text-[32px] md:text-[38px] font-bold tracking-tight leading-none tabular-nums text-[var(--ink-primary)]">
                       {telemetryHeroValue}
                     </p>
-                    {/* Animated Low-Frequency Tactical Waveform */}
-                    <div aria-hidden="true" className="flex items-end gap-[3px] h-[16px] px-0.5">
-                      {[0.45, 0.82, 0.58, 1, 0.72, 0.92, 0.5, 0.78].map((h, i) => (
+                  </div>
+
+                  {/* Calm Static Frequency Signature (Zero Idle GPU Cost) + Status Tag */}
+                  <div className="flex flex-col items-end md:items-start gap-2">
+                    <div aria-hidden="true" className="hidden md:flex items-end gap-[3px] h-[14px] w-full">
+                      {[0.38, 0.72, 0.52, 0.95, 0.66, 0.85, 0.48, 0.76].map((h, i) => (
                         <span
                           key={i}
-                          data-armed={isArmed && i >= 6 ? 'true' : undefined}
-                          className="mecha-load-wave-bar flex-1 rounded-[0.5px]"
+                          className="flex-1"
                           style={{
-                            height: `${Math.round(h * 14)}px`,
-                            animationDelay: `${i * 0.19}s`,
+                            height: `${Math.round(h * 13)}px`,
+                            backgroundColor: isArmed && i >= 6
+                              ? 'var(--highlight-primary)'
+                              : i < Math.max(2, Math.round((missionPct / 100) * 8))
+                                ? 'var(--accent-primary)'
+                                : 'var(--border-strong)',
+                            opacity: isArmed && i >= 6 ? 0.9 : 0.75,
                           }}
                         />
                       ))}
                     </div>
-                    <div className="space-y-1">
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.16em] border ${
+                        isArmed
+                          ? 'border-[var(--highlight-primary)]/55 bg-[var(--highlight-primary)]/12 text-[var(--highlight-primary)]'
+                          : 'border-[var(--accent-primary)]/50 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
+                      }`}
+                    >
                       <span
-                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.16em] border ${
-                          isArmed
-                            ? 'border-[#FF6B1A]/65 bg-[rgba(255,107,26,0.16)] text-[var(--highlight-primary)] dark:text-[#FFB020]'
-                            : 'border-[#2CF6FF]/55 bg-[rgba(44,246,255,0.14)] text-[var(--accent-strong)] dark:text-[#2CF6FF]'
-                        }`}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="h-1.5 w-1.5 motion-safe:animate-pulse"
-                          style={{
-                            backgroundColor: isArmed ? '#FF6B1A' : '#2CF6FF',
-                            boxShadow: isArmed ? '0 0 7px #FF6B1A' : '0 0 7px #2CF6FF',
-                          }}
-                        />
-                        {isArmed ? 'ARMED' : 'ACTIVE'}
-                      </span>
-                      {isArmed && <div aria-hidden="true" className="mecha-hazard-trim w-full opacity-80" />}
-                    </div>
+                        aria-hidden="true"
+                        className="h-1.5 w-1.5"
+                        style={{
+                          backgroundColor: isArmed ? 'var(--highlight-primary)' : 'var(--accent-primary)',
+                        }}
+                      />
+                      {isArmed ? 'ARMED' : 'ACTIVE'}
+                    </span>
                   </div>
 
-                  <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-col gap-0.5 font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
-                    <span className="tabular-nums">QUEUE: {guidance.topTodayItems.length}</span>
-                    <span className="truncate text-[var(--ink-muted)]">{primaryAction.contextTag}</span>
+                  <div className="hidden md:flex pt-2 border-t border-[var(--border-subtle)] items-center justify-between gap-2 font-mono text-[9px] uppercase tracking-[0.11em] text-[var(--ink-muted)]">
+                    <span className="tabular-nums">Q:{String(guidance.topTodayItems.length).padStart(2, '0')}</span>
+                    <span className="whitespace-nowrap">{missionPct >= 100 ? 'COMPLETE' : 'LOCKED'}</span>
                   </div>
                 </aside>
               </div>
@@ -1111,7 +1066,7 @@ export const DashboardPage: React.FC = () => {
           </span>
         )}
 
-        {/* Daily Momentum Reactor + Clean Hairline-Divided Pillar Readout */}
+        {/* Daily Momentum Reactor + Sleek Hairline-Divided Channel Readout */}
         <HudPanel
           code="DC-00"
           title="DAILY CORE"
@@ -1127,10 +1082,10 @@ export const DashboardPage: React.FC = () => {
           editing={editMode}
           className="dashboard-daily-core-panel lg:col-span-5 min-w-0 flex flex-col justify-center overflow-hidden"
         >
-          <div className="flex flex-col sm:flex-row items-center gap-3 xl:gap-4 h-full min-w-0 justify-center">
+          <div className="flex flex-col sm:flex-row items-center gap-3.5 h-full min-w-0 justify-center">
             <div className="shrink-0">
               <HexReactorDial
-                size="md"
+                size="compact"
                 showLegend={false}
                 habitPct={habitPct}
                 taskPct={taskPct}
@@ -1146,7 +1101,7 @@ export const DashboardPage: React.FC = () => {
             </div>
 
             {calibrationRequired ? (
-              <div className="flex-1 w-full min-w-0 space-y-1.5">
+              <div className="flex-1 w-full min-w-0 divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">
                 {[
                   { ch: 'CH-01', sector: 'habits' as const, label: 'Habits', state: 'STANDBY', color: 'var(--accent-primary)', to: '/habits' },
                   { ch: 'CH-02', sector: 'tasks' as const, label: 'Tasks', state: 'STANDBY', color: 'var(--ink-primary)', to: '/planner' },
@@ -1161,29 +1116,24 @@ export const DashboardPage: React.FC = () => {
                     onFocus={() => setHighlightedChannel(row.sector)}
                     onBlur={() => setHighlightedChannel(null)}
                     style={{ borderLeftColor: row.color }}
-                    className="flex flex-col gap-1 border border-[var(--border-subtle)] dark:border-[rgba(44,246,255,0.16)] border-l-2 bg-[var(--surface-subtle)]/70 dark:bg-[rgba(5,10,20,0.86)] px-2 py-1.5 group hover:border-[var(--accent-hover)]/70 dark:hover:bg-[rgba(10,20,38,0.92)] transition-colors"
+                    className="flex flex-col gap-1 border-l-2 pl-2.5 pr-1 py-1.5 group hover:bg-[var(--surface-hover)]/50 transition-colors"
                   >
-                    <div className="flex items-center justify-between gap-1.5">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 min-w-0">
-                        <span
-                          aria-hidden="true"
-                          className="h-[5px] w-[5px] rounded-full shrink-0 opacity-85 transition-opacity group-hover:opacity-100"
-                          style={{ backgroundColor: row.color, boxShadow: `0 0 6px ${row.color}` }}
-                        />
-                        <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] text-[var(--ink-secondary)] shrink-0 whitespace-nowrap">
+                        <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.09em] text-[var(--ink-muted)] shrink-0 whitespace-nowrap">
                           {row.ch}
                         </span>
-                        <span className="text-xs font-medium text-[var(--ink-primary)] group-hover:text-[var(--accent-primary)] transition-colors shrink-0 whitespace-nowrap">
+                        <span className="text-xs font-semibold text-[var(--ink-primary)] group-hover:text-[var(--accent-primary)] transition-colors shrink-0 whitespace-nowrap">
                           {row.label}
                         </span>
                       </span>
-                      <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--ink-secondary)] tabular-nums shrink-0 whitespace-nowrap">
+                      <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-secondary)] tabular-nums shrink-0 whitespace-nowrap">
                         {row.state}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between gap-2 pl-[11px]">
+                    <div className="flex items-center justify-between gap-2">
                       <ChannelLedBar percent={0} color={row.color} segments={8} standby />
-                      <span className="border border-[var(--highlight-primary)]/45 bg-[rgba(255,182,46,0.12)] px-1.5 py-0.5 font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] text-[var(--highlight-primary)] shrink-0 whitespace-nowrap">
+                      <span className="border border-[var(--highlight-primary)]/45 bg-[var(--highlight-primary)]/10 px-1.5 py-[1px] font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] text-[var(--highlight-primary)] shrink-0 whitespace-nowrap">
                         READY
                       </span>
                     </div>
@@ -1191,7 +1141,7 @@ export const DashboardPage: React.FC = () => {
                 ))}
               </div>
             ) : (
-            <div className="flex-1 w-full min-w-0 space-y-1.5">
+            <div className="flex-1 w-full min-w-0 divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">
               {[
                 {
                   ch: 'CH-01',
@@ -1233,10 +1183,10 @@ export const DashboardPage: React.FC = () => {
                 const badgeState = row.pct >= 100 ? 'LOCKED' : row.pct > 0 ? 'LIVE' : 'READY';
                 const badgeClass =
                   badgeState === 'LOCKED'
-                    ? 'border-[var(--signal-emerald)]/55 bg-[rgba(34,255,155,0.14)] text-[var(--signal-emerald)]'
+                    ? 'border-[var(--signal-emerald)]/50 bg-[var(--signal-emerald)]/12 text-[var(--signal-emerald)]'
                     : badgeState === 'LIVE'
-                      ? 'border-[#2CF6FF]/55 bg-[rgba(44,246,255,0.14)] text-[var(--accent-strong)] dark:text-[#2CF6FF]'
-                      : 'border-[var(--border-strong)]/60 dark:border-[#2CF6FF]/28 bg-[var(--surface-subtle)]/80 dark:bg-[rgba(12,24,42,0.78)] text-[var(--ink-secondary)] dark:text-[#98D8F0]';
+                      ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
+                      : 'border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)]';
                 return (
                   <Link
                     key={row.ch}
@@ -1246,30 +1196,25 @@ export const DashboardPage: React.FC = () => {
                     onFocus={() => setHighlightedChannel(row.sector)}
                     onBlur={() => setHighlightedChannel(null)}
                     style={{ borderLeftColor: row.color }}
-                    className="flex flex-col gap-1 border border-[var(--border-subtle)] dark:border-[rgba(44,246,255,0.16)] border-l-2 bg-[var(--surface-subtle)]/70 dark:bg-[rgba(5,10,20,0.86)] px-2 py-1.5 group hover:border-[var(--accent-hover)]/70 dark:hover:bg-[rgba(10,20,38,0.92)] transition-colors"
+                    className="flex flex-col gap-1 border-l-2 pl-2.5 pr-1 py-1.5 group hover:bg-[var(--surface-hover)]/50 transition-colors"
                   >
-                    <div className="flex items-center justify-between gap-1.5 text-xs">
+                    <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="inline-flex items-center gap-1.5 min-w-0">
-                        <span
-                          aria-hidden="true"
-                          className="h-[5px] w-[5px] rounded-full shrink-0"
-                          style={{ backgroundColor: row.color, boxShadow: `0 0 6px ${row.color}` }}
-                        />
-                        <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] text-[var(--ink-secondary)] shrink-0 whitespace-nowrap">
+                        <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.09em] text-[var(--ink-muted)] shrink-0 whitespace-nowrap">
                           {row.ch}
                         </span>
-                        <span className="font-medium text-[var(--ink-primary)] group-hover:text-[var(--accent-hover)] transition-colors shrink-0 whitespace-nowrap">
+                        <span className="font-semibold text-[var(--ink-primary)] group-hover:text-[var(--accent-primary)] transition-colors shrink-0 whitespace-nowrap">
                           {row.label}
                         </span>
                       </span>
                       <span className="font-mono text-[10.5px] font-semibold tabular-nums text-[var(--ink-primary)] shrink-0 whitespace-nowrap">
                         {row.readout}
-                        <span className="text-[var(--ink-secondary)] font-normal ml-1">{row.pct}%</span>
+                        <span className="text-[var(--ink-muted)] font-normal ml-1">{row.pct}%</span>
                       </span>
                     </div>
-                    <div className="flex items-center justify-between gap-2 pl-[11px]">
+                    <div className="flex items-center justify-between gap-2">
                       <ChannelLedBar percent={row.pct} color={row.color} segments={8} />
-                      <span className={`border px-1.5 py-0.5 font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] tabular-nums shrink-0 whitespace-nowrap ${badgeClass}`}>
+                      <span className={`border px-1.5 py-[1px] font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] tabular-nums shrink-0 whitespace-nowrap ${badgeClass}`}>
                         {badgeState}
                       </span>
                     </div>
@@ -1525,7 +1470,7 @@ export const DashboardPage: React.FC = () => {
                                   event.currentTarget,
                                 );
                               }}
-                              className={`min-h-[44px] min-w-[44px] border px-2 font-mono text-[11px] uppercase transition-[background-color,box-shadow] ${item.stats.todayCompleted ? 'border-[var(--signal-emerald)] bg-[var(--signal-emerald)]/20 shadow-[0_0_10px_var(--signal-emerald)]' : 'border-[var(--border-subtle)]'}`}
+                              className={`mecha-keycap inline-flex items-center justify-center min-h-[36px] min-w-[44px] px-2.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] cursor-pointer transition-colors ${item.stats.todayCompleted ? '!border-[var(--signal-emerald)] !text-[var(--signal-emerald)]' : 'text-[var(--ink-secondary)]'}`}
                             >
                               {item.stats.todayCompleted ? 'Logged' : 'Log'}
                             </button>

@@ -39,7 +39,7 @@ import { CoachActionProposalsPanel } from '../components/CoachActionProposalsPan
 import { NeuralThinkingCard } from '../components/NeuralThinkingCard';
 import { ThirdPartyAIDisclosureDialog } from '../components/JustInTimeConsent';
 import { Button, ConfirmDialog, EmptyState, ErrorState, MarkdownView, PageHeader } from '../design-system/primitives';
-import { ChamferPanel, SegmentedGauge } from '../design-system/hud';
+import { SegmentedGauge } from '../design-system/hud';
 import { MOTION_TRANSITIONS, useReducedMotionSafe } from '../design-system/motion';
 import { playInterfaceSound } from '../design-system/sound';
 import { useHudIntensity, type HudIntensityLevel } from '../design-system/useHudIntensity';
@@ -762,7 +762,7 @@ export const AICoachPage: React.FC = () => {
     : 0;
 
   return (
-    <div className="flex flex-col gap-2 lg:h-full lg:min-h-0">
+    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
       <PageHeader
         title="AI Personal Coach"
         subtitle="General productivity guidance only — not medical, mental health, or dietary advice."
@@ -774,22 +774,22 @@ export const AICoachPage: React.FC = () => {
         }
       />
 
-      <div className="grid min-h-0 lg:flex-1 lg:grid-cols-12 gap-2">
-        {/* Conversation Thread Rail */}
-        <ChamferPanel as="aside" chamfer="md" className="lg:col-span-3 p-2.5 flex flex-col max-h-[180px] lg:max-h-full lg:h-full">
-          <div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--border-subtle)]">
-            <p className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--ink-muted)]">
-              Threads ({data.conversations.length})
+      <div className="grid min-h-0 lg:flex-1 lg:grid-cols-12 gap-4">
+        {/* Conversation Thread Rail — Calm Architectural Index */}
+        <aside className="mecha-architectural chamfer-md lg:col-span-3 p-3 flex flex-col max-h-[190px] lg:max-h-full lg:h-full">
+          <div className="flex items-center justify-between pb-2.5 mb-2 border-b border-[var(--border-subtle)]">
+            <p className="font-mono text-[10px] tracking-[0.14em] uppercase text-[var(--ink-muted)]">
+              Threads // {String(data.conversations.length).padStart(2, '0')}
             </p>
-            <span className="font-mono text-[9.5px] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+            <span className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
               {data.preferences.coachingTone}
             </span>
           </div>
           {data.conversations.length === 0 ? (
-            <div className="mecha-empty-bay flex-1 flex flex-col items-center justify-center gap-1.5 p-3 text-center">
+            <div className="flex-1 flex flex-col items-center justify-center gap-1.5 py-6 px-3 text-center">
               <span
                 aria-hidden="true"
-                className="inline-flex h-6 w-6 items-center justify-center chamfer-xs border border-[var(--border-strong)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
+                className="inline-flex h-7 w-7 items-center justify-center border border-[var(--border-subtle)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]"
               >
                 <Crosshair className="w-3.5 h-3.5" />
               </span>
@@ -797,20 +797,20 @@ export const AICoachPage: React.FC = () => {
                 CH-00 // STANDBY
               </p>
               <p className="text-[11px] text-[var(--ink-muted)] leading-snug">
-                No threads yet.
+                Start a prompt to open a thread.
               </p>
             </div>
           ) : (
-            <ul className="space-y-1 overflow-y-auto overscroll-contain flex-1">
-              {data.conversations.map((conv) => {
+            <ul className="divide-y divide-[var(--border-subtle)]/55 overflow-y-auto overscroll-contain flex-1">
+              {data.conversations.map((conv, convIdx) => {
                 const isActive = conv.id === activeConvId;
                 return (
                   <li
                     key={conv.id}
-                    className={`group relative chamfer-xs pl-2.5 pr-2 py-1.5 transition-colors border ${
+                    className={`group relative pl-2.5 pr-1.5 py-2 transition-colors border-l-2 ${
                       isActive
-                        ? 'bg-[var(--surface-subtle)] border-[var(--accent-hover)]/45 border-l-2 border-l-[var(--accent-hover)] shadow-[inset_2px_0_10px_-3px_rgba(44,232,255,0.45)]'
-                        : 'bg-[var(--surface-elevated)]/70 border-[var(--border-subtle)]/60 hover:bg-[var(--surface-subtle)] hover:border-[var(--border-strong)]'
+                        ? 'bg-[var(--surface-subtle)]/75 border-l-[var(--accent-primary)]'
+                        : 'border-l-transparent hover:bg-[var(--surface-subtle)]/40 hover:border-l-[var(--border-strong)]'
                     }`}
                   >
                     {renamingId === conv.id ? (
@@ -825,7 +825,7 @@ export const AICoachPage: React.FC = () => {
                           value={renameDraft}
                           onChange={(e) => setRenameDraft(e.target.value)}
                           autoFocus
-                          className="w-full text-base sm:text-xs px-1.5 py-0.5 border border-[var(--accent-primary)] bg-[var(--surface-elevated)] text-[var(--ink-primary)]"
+                          className="w-full text-base sm:text-xs px-1.5 py-0.5 border border-[var(--accent-primary)] bg-[var(--surface-canvas)] text-[var(--ink-primary)]"
                         />
                         <button type="submit" aria-label="Save title" className="p-1 text-[var(--accent-primary)] cursor-pointer">
                           <Check className="w-3.5 h-3.5" />
@@ -838,11 +838,16 @@ export const AICoachPage: React.FC = () => {
                           onClick={() => {
                             setActiveConvId(conv.id);
                           }}
-                          className="text-left text-xs font-medium text-[var(--ink-primary)] truncate flex-1 cursor-pointer py-0.5"
+                          className="text-left min-w-0 flex-1 cursor-pointer py-0.5 flex items-baseline gap-2"
                         >
-                          {conv.title}
+                          <span className="font-mono text-[9.5px] tabular-nums text-[var(--ink-muted)] shrink-0">
+                            {String(convIdx + 1).padStart(2, '0')}
+                          </span>
+                          <span className={`text-xs truncate ${isActive ? 'font-semibold text-[var(--ink-primary)]' : 'font-medium text-[var(--ink-secondary)] group-hover:text-[var(--ink-primary)]'}`}>
+                            {conv.title}
+                          </span>
                         </button>
-                        <div className="flex items-center gap-0.5 shrink-0">
+                        <div className="flex items-center gap-0.5 shrink-0 opacity-70 group-hover:opacity-100 transition-opacity">
                           <button
                             type="button"
                             onClick={() => {
@@ -870,16 +875,18 @@ export const AICoachPage: React.FC = () => {
               })}
             </ul>
           )}
-        </ChamferPanel>
+        </aside>
 
-        {/* Main Communication Workspace */}
-        <ChamferPanel chamfer="md" brackets accentTop className="hud-glass relative lg:col-span-9 flex flex-col min-h-[340px] sm:min-h-[380px] max-h-[65dvh] lg:h-full lg:max-h-full">
-          <span aria-hidden="true" className="hud-scrim pointer-events-none absolute inset-0 z-0 opacity-60" />
-          <div className="relative z-10 px-3 py-1.5 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--ink-secondary)]">
-                Coach Channel
-              </span>
+        {/* Main Communication Workspace — Wide Serene Neural Comm-Terminal */}
+        <section className="mecha-architectural relative lg:col-span-9 flex flex-col min-h-[380px] sm:min-h-[420px] max-h-[68dvh] lg:h-full lg:max-h-full overflow-hidden">
+          <div className="relative z-10 px-4 py-2 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 bg-[var(--surface-panel)]/40">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span aria-hidden="true" className="h-[6px] w-[6px] bg-[var(--accent-primary)]" />
+                <span className="font-mono text-[10px] font-semibold tracking-[0.14em] uppercase text-[var(--ink-primary)]">
+                  Coach Channel
+                </span>
+              </div>
               {activeContextSummary && (
                 <button
                   type="button"
@@ -893,7 +900,10 @@ export const AICoachPage: React.FC = () => {
                 </button>
               )}
             </div>
-            <span className="inline-flex min-h-[32px] items-center border border-[var(--border-glow)] px-2 font-mono text-[11px] uppercase tracking-wide text-[var(--accent-strong)] dark:text-[var(--accent-primary)]" data-testid="coach-routing-status">
+            <span
+              className="inline-flex min-h-[26px] items-center border-l-2 border-[var(--accent-primary)] bg-[var(--accent-soft)]/50 px-2.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]"
+              data-testid="coach-routing-status"
+            >
               AI LINK ·{' '}
               {isResponding && respondingConvId === activeConvId
                 ? `${getPhaseMeta(turnPhase).headline}...`
@@ -958,30 +968,31 @@ export const AICoachPage: React.FC = () => {
             )}
           </AnimatePresence>
 
-          <div className="relative z-10 flex-1 overflow-y-auto overscroll-contain p-3.5 space-y-3">
+          <div className="relative z-10 flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 space-y-4">
             {activeMessages.length === 0 && !(isResponding && respondingConvId === activeConvId) ? (
-              <div className="py-2 space-y-3">
+              <div className="py-4 sm:py-6 space-y-5 max-w-3xl mx-auto">
                 <EmptyState
                   compact
                   title="What would you like clarity on today?"
+                  description="Select a tactical prompt below or type any question about your habits, goals, focus, or schedule."
                 />
-                <div className="grid sm:grid-cols-2 gap-2">
+                <div className="grid sm:grid-cols-2 gap-3">
                   {STARTER_PROMPTS.map((prompt, index) => (
                     <button
                       key={prompt}
                       type="button"
                       onClick={() => runCoachTurn(prompt)}
-                      className="group relative flex items-center justify-between gap-2.5 text-left pl-3.5 pr-2.5 py-2.5 mecha-keycap transition-colors cursor-pointer"
+                      className="group relative flex items-center justify-between gap-3 text-left pl-4 pr-3 py-3 border border-[var(--border-subtle)] bg-[var(--surface-panel)]/55 hover:border-[var(--accent-primary)]/60 hover:bg-[var(--surface-subtle)]/70 transition-colors cursor-pointer"
                     >
                       <span
                         aria-hidden="true"
-                        className="pointer-events-none absolute left-[2px] top-[4px] bottom-[4px] w-[2.5px] bg-[var(--accent-strong)] opacity-75 transition-[background-color,box-shadow,opacity] duration-150 group-hover:bg-[var(--accent-primary)] group-hover:opacity-100 group-hover:shadow-[0_0_8px_var(--accent-primary)]"
+                        className="pointer-events-none absolute left-0 top-2 bottom-2 w-[2px] bg-[var(--border-strong)] transition-colors duration-150 group-hover:bg-[var(--accent-primary)]"
                       />
-                      <span className="min-w-0 flex-1 space-y-0.5">
+                      <span className="min-w-0 flex-1 space-y-1">
                         <span className="block font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
                           CMD-{String(index + 1).padStart(2, '0')}
                         </span>
-                        <span className="block text-xs text-[var(--ink-primary)] leading-snug">
+                        <span className="block text-xs text-[var(--ink-primary)] leading-relaxed">
                           {prompt}
                         </span>
                       </span>
@@ -1000,24 +1011,24 @@ export const AICoachPage: React.FC = () => {
                     key={msg.id}
                     className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
                   >
-                    <span className="font-mono text-[10.5px] tracking-[0.12em] uppercase text-[var(--ink-muted)] mb-1 inline-flex items-center gap-1.5">
+                    <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--ink-muted)] mb-1.5 inline-flex items-center gap-1.5">
                       {msg.role === 'user' ? (
                         <>
-                          <span className="text-[var(--accent-strong)]">OPERATOR // TX</span>
+                          <span className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">OPERATOR // TX</span>
                           <span>· {data.profile.displayName}</span>
                         </>
                       ) : (
                         <>
-                          <span aria-hidden="true" className="h-[5px] w-[5px] bg-[var(--accent-hover)] shadow-[0_0_6px_var(--accent-hover)]" />
+                          <span aria-hidden="true" className="h-[5px] w-[5px] bg-[var(--accent-primary)]" />
                           <span className="text-[var(--ink-secondary)]">VOSSAN://COACH · DIRECT</span>
                         </>
                       )}
                     </span>
                     <div
-                      className={`relative max-w-[90%] chamfer-sm overflow-hidden ${
+                      className={`relative max-w-[92%] sm:max-w-[84%] overflow-hidden ${
                         msg.role === 'user'
-                          ? 'chat-tx-enter bg-[var(--surface-panel)] border border-[var(--border-strong)] border-r-[3px] border-r-[var(--accent-hover)] px-3.5 py-2.5 text-[var(--ink-primary)] shadow-[0_8px_22px_rgba(0,0,0,0.65)]'
-                          : 'chat-rx-enter bg-[var(--surface-elevated)] border border-[var(--border-subtle)] px-4 py-3 text-[var(--ink-primary)] shadow-[0_12px_28px_rgba(0,0,0,0.72)]'
+                          ? 'chat-tx-enter bg-[var(--surface-subtle)] border border-[var(--border-subtle)] border-r-2 border-r-[var(--accent-primary)] px-4 py-2.5 text-[var(--ink-primary)]'
+                          : 'chat-rx-enter bg-[var(--surface-panel)]/75 border border-[var(--border-subtle)] px-4 py-3.5 text-[var(--ink-primary)]'
                       }`}
                     >
                       {msg.role === 'assistant' && (
@@ -1175,53 +1186,56 @@ export const AICoachPage: React.FC = () => {
             <div ref={endRef} />
           </div>
 
-          {/* Compact Composer with 240ms Cryo-Cyan Transmit Beam */}
+          {/* Sculpted Anchored Composer Bar with 240ms Cryo-Cyan Transmit Beam */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
               runCoachTurn(input);
             }}
-            className="relative z-10 p-2.5 border-t border-[var(--border-subtle)] flex items-end gap-2 bg-[var(--surface-subtle)]/40"
+            className="relative z-10 px-4 py-3 border-t border-[var(--border-subtle)] bg-[var(--surface-panel)]/55"
           >
             {composerTxKey > 0 && (
               <span
                 key={composerTxKey}
                 aria-hidden="true"
-                className="chat-composer-tx pointer-events-none absolute inset-x-0 top-0 h-[3px]"
+                className="chat-composer-tx pointer-events-none absolute inset-x-0 top-0 h-[2px]"
               />
             )}
-            <textarea
-              rows={2}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  runCoachTurn(input);
-                }
-              }}
-              placeholder="Ask your coach or request workspace updates..."
-              aria-label="Message AI Personal Coach"
-              className="flex-1 resize-none chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2.5 py-1.5 text-base sm:text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--accent-primary)]"
-            />
-            {isResponding && respondingConvId === activeConvId ? (
-              <Button size="sm" variant="danger" onClick={stopGeneration} aria-label="Stop generation">
-                <Square className="w-3.5 h-3.5" />
-                Stop
-              </Button>
-            ) : (
-              <Button
-                size="sm"
-                type="submit"
-                disabled={!input.trim() || isResponding}
-                title={isResponding ? 'A response is still generating in another conversation.' : undefined}
-              >
-                <Send className="w-3.5 h-3.5" />
-                Send
-              </Button>
-            )}
+            <div className="flex items-end gap-2.5 border border-[var(--border-strong)] bg-[var(--surface-canvas)]/90 px-3 py-2 focus-within:border-[var(--accent-primary)] transition-colors">
+              <textarea
+                rows={2}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    runCoachTurn(input);
+                  }
+                }}
+                placeholder="Ask your coach or request workspace updates..."
+                aria-label="Message AI Personal Coach"
+                className="flex-1 resize-none bg-transparent text-base sm:text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none leading-relaxed"
+              />
+              {isResponding && respondingConvId === activeConvId ? (
+                <Button size="sm" variant="danger" onClick={stopGeneration} aria-label="Stop generation" className="shrink-0">
+                  <Square className="w-3.5 h-3.5" />
+                  Stop
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  type="submit"
+                  disabled={!input.trim() || isResponding}
+                  title={isResponding ? 'A response is still generating in another conversation.' : undefined}
+                  className="shrink-0"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  Send
+                </Button>
+              )}
+            </div>
           </form>
-        </ChamferPanel>
+        </section>
       </div>
 
       <ThirdPartyAIDisclosureDialog

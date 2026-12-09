@@ -911,9 +911,10 @@ export const BreathingPage: React.FC = () => {
   const scale = running ? currentPhase.scale : 1;
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <PageHeader
         title="Breathing"
+        subtitle="Quiet guided breathing rhythms — take a gentle pause anytime."
         actions={
           <Button variant="secondary" size="sm" onClick={() => setChimeOn((v) => !v)}>
             {chimeOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
@@ -922,15 +923,15 @@ export const BreathingPage: React.FC = () => {
         }
       />
 
-      <div className="grid lg:grid-cols-12 gap-3 items-stretch lg:min-h-0 lg:flex-1">
+      <div className="grid lg:grid-cols-12 gap-4 items-stretch lg:min-h-0 lg:flex-1">
         <section
-          className="relative overflow-hidden lg:col-span-8 chamfer-md border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3.5 flex flex-col items-center justify-between gap-2"
+          className="mecha-open-canvas chamfer-md relative overflow-hidden lg:col-span-8 px-5 py-6 sm:py-8 flex flex-col items-center justify-between gap-5"
           style={{
             backgroundImage:
-              'radial-gradient(circle at 50% 45%, rgba(45, 212, 191, 0.10) 0%, transparent 62%)',
+              'radial-gradient(circle at 50% 46%, rgba(45, 212, 191, 0.09) 0%, transparent 58%)',
           }}
         >
-          <div className="flex flex-col items-center gap-1 w-full">
+          <div className="flex flex-col items-center gap-1.5 w-full">
             <SegmentedTabs
               active={pattern}
               onChange={(p) => !running && setPattern(p)}
@@ -941,9 +942,10 @@ export const BreathingPage: React.FC = () => {
                 { id: 'calm', label: 'Gentle 4-6' },
               ]}
             />
+            <p className="text-xs text-[var(--ink-muted)] mt-1">{cfg.subtitle}</p>
           </div>
 
-          <div className="relative w-32 h-32 sm:w-36 sm:h-36 flex items-center justify-center" data-testid="breathing-visualizer">
+          <div className="relative w-44 h-44 sm:w-52 sm:h-52 flex items-center justify-center my-2" data-testid="breathing-visualizer">
             <svg
               viewBox="0 0 240 240"
               className="w-full h-full transition-transform duration-1000 ease-in-out"
@@ -953,10 +955,10 @@ export const BreathingPage: React.FC = () => {
               <circle
                 cx="120"
                 cy="120"
-                r="92"
+                r="96"
                 fill="none"
                 stroke="var(--signal-teal)"
-                strokeOpacity="0.22"
+                strokeOpacity="0.2"
                 strokeWidth="1"
               />
               {[0, 45, 90, 135].map((deg) => (
@@ -964,12 +966,12 @@ export const BreathingPage: React.FC = () => {
                   key={deg}
                   cx="120"
                   cy="120"
-                  rx="76"
+                  rx="78"
                   ry="40"
                   fill="var(--signal-teal)"
-                  fillOpacity="0.14"
+                  fillOpacity="0.12"
                   stroke="var(--signal-teal)"
-                  strokeOpacity="0.42"
+                  strokeOpacity="0.38"
                   strokeWidth="1.2"
                   transform={`rotate(${deg} 120 120)`}
                 />
@@ -977,41 +979,41 @@ export const BreathingPage: React.FC = () => {
               <circle
                 cx="120"
                 cy="120"
-                r="48"
-                fill="var(--surface-elevated)"
+                r="50"
+                fill="var(--surface-canvas)"
                 stroke="var(--signal-teal)"
-                strokeWidth="1.8"
+                strokeWidth="1.5"
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-              <span className="font-display text-base font-semibold text-[var(--ink-primary)]">
+              <span className="font-display text-lg font-semibold text-[var(--ink-primary)]">
                 {running ? currentPhase.label : 'Ready'}
               </span>
-              <span className="font-mono tabular-nums text-[11px] text-[var(--ink-muted)] mt-0.5">
+              <span className="font-mono tabular-nums text-xs text-[var(--ink-muted)] mt-0.5">
                 {running ? `${phaseSecLeft}s` : `${durationMin} min`}
               </span>
             </div>
           </div>
 
           {/* Phase Cadence Rhythm Strip */}
-          <div className="w-full max-w-md space-y-1.5">
-            <div className="flex items-center gap-1.5">
+          <div className="w-full max-w-md space-y-3">
+            <div className="flex items-center border border-[var(--border-subtle)] divide-x divide-[var(--border-subtle)] bg-[var(--surface-panel)]/45">
               {cfg.phases.map((ph, idx) => {
                 const isActive = running && phaseIdx % cfg.phases.length === idx;
                 return (
                   <div
                     key={`${ph.label}-${idx}`}
                     style={{ flexGrow: ph.seconds }}
-                    className={`chamfer-xs border px-2 py-1 text-center transition-colors ${
+                    className={`px-2.5 py-1.5 text-center transition-colors ${
                       isActive
-                        ? 'border-[var(--signal-teal)] bg-[var(--signal-teal)]/20 text-[var(--ink-primary)]'
-                        : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-[var(--ink-muted)]'
+                        ? 'bg-[var(--signal-teal)]/18 text-[var(--ink-primary)]'
+                        : 'text-[var(--ink-muted)]'
                     }`}
                   >
-                    <span className="font-mono text-[9.5px] uppercase tracking-[0.06em] block">
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] block">
                       {ph.label}
                     </span>
-                    <span className="font-mono text-[10px] font-semibold tabular-nums">{ph.seconds}s</span>
+                    <span className="font-mono text-[10.5px] font-semibold tabular-nums">{ph.seconds}s</span>
                   </div>
                 );
               })}
@@ -1053,8 +1055,8 @@ export const BreathingPage: React.FC = () => {
           </div>
         </section>
 
-        <div className="lg:col-span-4 flex flex-col gap-2.5 min-w-0">
-          <ChamferPanel chamfer="md" accentTop className="p-3.5 space-y-2">
+        <aside className="mecha-architectural chamfer-md lg:col-span-4 p-4 flex flex-col gap-4 min-w-0">
+          <div className="space-y-2">
             <SectionHeader title="Reflection (optional)" />
             <TextArea
               rows={2}
@@ -1062,35 +1064,35 @@ export const BreathingPage: React.FC = () => {
               value={reflection}
               onChange={(e) => setReflection(e.target.value)}
             />
-          </ChamferPanel>
+          </div>
 
-          <ChamferPanel chamfer="md" variant="quiet" className="p-3.5 flex-1 flex flex-col gap-2">
+          <div className="pt-3 border-t border-[var(--border-subtle)] flex-1 flex flex-col gap-2">
             <SectionHeader title="Session History" subtitle={`${data.breathingSessions.length} logged`} />
             {data.breathingSessions.length === 0 ? (
-              <div className="flex-1 flex flex-col justify-center chamfer-xs border border-dashed border-[var(--border-subtle)] bg-[var(--surface-panel)] p-3 text-xs text-[var(--ink-muted)] text-center">
-                No sessions yet.
+              <div className="flex-1 flex flex-col justify-center border-l-2 border-[var(--border-subtle)] pl-3 py-4 text-xs text-[var(--ink-muted)]">
+                No sessions yet. Complete a calm reset to record it here.
               </div>
             ) : (
-              <ul className="divide-y divide-[var(--border-subtle)] text-xs">
+              <ul className="divide-y divide-[var(--border-subtle)]/60 text-xs">
                 {data.breathingSessions.slice(0, 8).map((s) => (
-                  <li key={s.id} className="py-1.5 flex items-start justify-between gap-2">
+                  <li key={s.id} className="py-2 first:pt-0 flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="font-medium text-[var(--ink-primary)] truncate">{BREATH_PATTERNS[s.pattern].name}</p>
                       {s.reflection && <p className="text-[11px] text-[var(--ink-secondary)] mt-0.5 line-clamp-1">{s.reflection}</p>}
                     </div>
-                    <span className="font-mono tabular-nums text-[11px] text-[var(--ink-muted)] shrink-0">
+                    <span className="font-mono tabular-nums text-[10.5px] text-[var(--ink-muted)] shrink-0">
                       {Math.round(s.durationSeconds / 60) || 1}m · {s.date.slice(5)}
                     </span>
                   </li>
                 ))}
               </ul>
             )}
-          </ChamferPanel>
-        </div>
+          </div>
+        </aside>
       </div>
 
-      {/* Bottom Pattern Comparison Deck */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+      {/* Open Hairline Pattern Comparison Strip */}
+      <div className="mecha-architectural chamfer-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]/70">
         {(Object.keys(BREATH_PATTERNS) as Array<BreathingSession['pattern']>).map((key) => {
           const item = BREATH_PATTERNS[key];
           const isSelected = pattern === key;
@@ -1101,18 +1103,21 @@ export const BreathingPage: React.FC = () => {
               type="button"
               disabled={running}
               onClick={() => setPattern(key)}
-              className={`text-left chamfer-sm border p-3 transition-colors cursor-pointer disabled:opacity-60 flex flex-col justify-between gap-1.5 ${
+              className={`relative text-left p-3.5 transition-colors cursor-pointer disabled:opacity-60 flex flex-col justify-between gap-1.5 ${
                 isSelected
-                  ? 'border-[var(--signal-teal)] bg-[var(--signal-teal)]/12'
-                  : 'border-[var(--border-subtle)] bg-[var(--surface-elevated)] hover:border-[var(--border-strong)]'
+                  ? 'bg-[var(--signal-teal)]/10'
+                  : 'hover:bg-[var(--surface-subtle)]/40'
               }`}
             >
+              {isSelected && (
+                <span aria-hidden="true" className="pointer-events-none absolute top-0 inset-x-0 h-[2px] bg-[var(--signal-teal)]" />
+              )}
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--signal-teal)]">
+                <span className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--signal-teal)]">
                   {cycleSec}s cycle
                 </span>
                 {isSelected && (
-                  <span className="font-mono text-[9.5px] uppercase text-[var(--ink-primary)] font-semibold">Active</span>
+                  <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-primary)] font-semibold">Active</span>
                 )}
               </div>
               <p className="font-display text-xs font-semibold text-[var(--ink-primary)]">{item.name}</p>

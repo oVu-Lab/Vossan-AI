@@ -376,13 +376,14 @@ export const GoalsPage: React.FC = () => {
         ]}
       />
 
-      {/* Clean 2-Bay Operating Deck: Goal Tracks Hero (8 cols) + Milestone Portfolio (4 cols) */}
-      <div className="grid grid-cols-1 gap-3 items-stretch lg:grid-cols-12">
+      {/* Open Asymmetric Mission Console: Mission Dossiers (8 cols) + Horizon Portfolio (4 cols) */}
+      <div className="grid grid-cols-1 gap-4 items-start lg:grid-cols-12">
         <div className="lg:col-span-8 min-w-0 flex flex-col">
           <HudPanel
             code="GL-01"
-            title={statusTab === 'blueprints' ? 'Mission Blueprints' : 'Goal Tracks'}
-            hero
+            title={statusTab === 'blueprints' ? 'MISSION BLUEPRINTS' : 'MISSION DOSSIERS'}
+            hero={false}
+            surface="architectural"
             watermark="GL"
             actions={
               <SegmentedTabs<'active' | 'completed' | 'all' | 'blueprints'>
@@ -399,7 +400,7 @@ export const GoalsPage: React.FC = () => {
             }
           >
             {statusTab !== 'blueprints' && (
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5 pb-2.5 border-b border-[var(--border-subtle)]">
                 <SegmentedTabs<'all' | GoalHorizon>
                   ariaLabel="Goal horizon filter"
                   active={horizonFilter}
@@ -411,59 +412,53 @@ export const GoalsPage: React.FC = () => {
                     { id: 'long', label: 'Long' },
                   ]}
                 />
+                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
+                  {visibleGoals.length} DOSSIER{visibleGoals.length === 1 ? '' : 'S'}
+                </span>
               </div>
             )}
 
             {statusTab === 'blueprints' || (visibleGoals.length === 0 && statusTab !== 'completed') ? (
-              <div className="space-y-2.5">
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+              <div className="space-y-3">
+                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
                   4 MISSION BLUEPRINTS // SELECT TO ARM TRACK
                 </p>
-                <div>
-                  <div className="grid min-w-0 sm:grid-cols-2 gap-2">
-                    {GOAL_STARTERS.map((starter) => (
-                      <div
-                        key={starter.title}
-                        className="group relative min-w-0 p-3 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] hover:border-[var(--accent-hover)] transition-colors flex flex-col justify-between gap-2.5 shadow-[inset_0_1px_0_rgba(103,217,255,0.16)]"
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="pointer-events-none absolute left-0 top-1.5 bottom-1.5 w-[2px] bg-[var(--accent-strong)] opacity-60 group-hover:opacity-100 group-hover:bg-[var(--accent-primary)] transition-opacity"
-                        />
-                        <div className="space-y-1.5 min-w-0 pl-1.5">
-                          <div className="flex items-center justify-between gap-1.5">
-                            <span className="inline-flex items-center px-1.5 py-0.5 border border-[var(--border-strong)] bg-[var(--accent-soft)] font-mono text-[9.5px] font-semibold uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] whitespace-nowrap">
-                              {starter.shortCategory}
-                            </span>
-                            <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-secondary)] whitespace-nowrap tabular-nums">
-                              {starter.horizon.toUpperCase()} · T+{starter.offsetDays}D
-                            </span>
-                          </div>
-                          <h3 className="font-display text-[13px] font-semibold text-[var(--ink-primary)] leading-snug">
-                            {starter.title}
-                          </h3>
-                          <p className="text-[11px] text-[var(--ink-secondary)] leading-snug line-clamp-2">
-                            {starter.description}
-                          </p>
-                          <div className="flex items-center gap-1.5 pt-0.5 font-mono text-[9.5px] text-[var(--ink-muted)]" aria-hidden="true">
-                            <span className="text-[var(--accent-primary)]">◆</span>
-                            <span className="h-[1px] flex-1 bg-[var(--border-strong)]" />
-                            <span className="text-[var(--ink-secondary)]">◇</span>
-                            <span className="h-[1px] flex-1 bg-[var(--border-subtle)]" />
-                            <span>◇</span>
-                          </div>
-                        </div>
-                        <div className="pt-1.5 pl-1.5 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
-                          <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-                            {starter.code}
+                <div className="grid min-w-0 sm:grid-cols-2 gap-3">
+                  {GOAL_STARTERS.map((starter) => (
+                    <div
+                      key={starter.title}
+                      className="group relative min-w-0 p-3.5 pl-4 mecha-architectural transition-colors flex flex-col justify-between gap-3"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute left-[1.5px] top-3 bottom-3 w-[2px] bg-[var(--accent-primary)] opacity-80"
+                      />
+                      <div className="space-y-1.5 min-w-0">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] whitespace-nowrap">
+                            {starter.shortCategory}
                           </span>
-                          <Button size="sm" variant="secondary" className="sm:!min-h-[26px] !py-0.5 !px-2.5" onClick={() => openStarterGoal(starter)}>
-                            Use Template
-                          </Button>
+                          <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)] whitespace-nowrap tabular-nums">
+                            {starter.horizon.toUpperCase()} · T+{starter.offsetDays}D
+                          </span>
                         </div>
+                        <h3 className="font-display text-sm font-bold text-[var(--ink-primary)] leading-snug">
+                          {starter.title}
+                        </h3>
+                        <p className="text-xs text-[var(--ink-secondary)] leading-relaxed line-clamp-2">
+                          {starter.description}
+                        </p>
                       </div>
-                    ))}
-                  </div>
+                      <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
+                        <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                          {starter.code}
+                        </span>
+                        <Button size="sm" variant="secondary" className="!min-h-[28px] !py-0.5 !px-2.5" onClick={() => openStarterGoal(starter)}>
+                          Use Template
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             ) : visibleGoals.length === 0 ? (
@@ -476,108 +471,135 @@ export const GoalsPage: React.FC = () => {
                 />
               </div>
             ) : (
-              <div className="flex flex-col gap-3">
-              <div
-                className={`grid ${
-                  visibleGoals.length === 1 ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'
-                } items-start gap-3`}
-              >
-                {visibleGoals.map((goal) => {
+              <div className="divide-y divide-[var(--border-subtle)] -mx-1">
+                {visibleGoals.map((goal, idx) => {
                   const prog = calculateGoalProgress(goal, data.milestones, data.tasks, today);
                   const accent = goal.status === 'completed' ? 'var(--signal-emerald)' : 'var(--accent-primary)';
-                  const isSingle = visibleGoals.length === 1;
-                  const nextMilestone = data.milestones
+                  const goalMilestones = data.milestones
                     .filter((milestone) => milestone.goalId === goal.id)
-                    .sort((a, b) => a.order - b.order)
-                    .find((milestone) => !milestone.completed);
+                    .sort((a, b) => a.order - b.order);
+                  const nextMilestone = goalMilestones.find((milestone) => !milestone.completed);
                   return (
-                    <ChamferPanel
-                      as="article"
+                    <article
                       key={goal.id}
-                      chamfer="md"
-                      accentTop
-                      accentColor={accent}
-                      interactive
-                      className="p-3 flex flex-col justify-between gap-2"
+                      className="group relative py-4 first:pt-1 last:pb-1 px-1"
                     >
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)] truncate">
-                            {goal.category} · {goal.horizon}-term · {goal.priority} priority
-                          </p>
-                          <span className="font-mono text-xs font-bold tabular-nums shrink-0" style={{ color: accent }}>
-                            {prog.percentComplete}%
-                          </span>
+                      <div className="grid grid-cols-1 md:grid-cols-[1fr_132px] gap-4 items-stretch">
+                        {/* Left Mission Brief & Waypoint Progression Track */}
+                        <div className="flex flex-col justify-between gap-2.5 min-w-0 pl-3 border-l-2" style={{ borderLeftColor: accent }}>
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                              <span className="font-semibold text-[var(--ink-secondary)]">
+                                {String(idx + 1).padStart(2, '0')} // {goal.category}
+                              </span>
+                              <span>·</span>
+                              <span>{goal.horizon}-TERM</span>
+                              <span>·</span>
+                              <span className={goal.priority === 'high' ? 'text-[var(--highlight-primary)] font-semibold' : ''}>
+                                {goal.priority} PRIORITY
+                              </span>
+                            </div>
+                            <Link
+                              to={`/goals/${goal.id}`}
+                              className="block font-display text-lg sm:text-[19px] font-bold tracking-tight text-[var(--ink-primary)] hover:text-[var(--accent-primary)] transition-colors leading-snug"
+                            >
+                              {goal.title}
+                            </Link>
+                            {goal.description && (
+                              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed line-clamp-2">
+                                {goal.description}
+                              </p>
+                            )}
+                          </div>
+
+                          {/* Milestone Waypoint Progression Track */}
+                          <div className="space-y-2 pt-1">
+                            <SegmentedGauge
+                              percent={prog.percentComplete}
+                              segments={20}
+                              height={6}
+                              color={accent}
+                              label={`${goal.title} completion`}
+                            />
+                            {goalMilestones.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-2">
+                                {goalMilestones.slice(0, 5).map((ms, msIdx) => (
+                                  <span
+                                    key={ms.id}
+                                    className={`inline-flex items-center gap-1.5 font-mono text-[10px] px-2 py-0.5 border ${
+                                      ms.completed
+                                        ? 'border-[var(--signal-emerald)]/45 bg-[var(--signal-emerald)]/10 text-[var(--signal-emerald)]'
+                                        : ms.id === nextMilestone?.id
+                                          ? 'border-[var(--accent-primary)]/45 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
+                                          : 'border-[var(--border-subtle)] text-[var(--ink-muted)]'
+                                    }`}
+                                  >
+                                    <span aria-hidden="true">{ms.completed ? '◆' : '◇'}</span>
+                                    <span className="truncate max-w-[160px]">{String(msIdx + 1).padStart(2, '0')} {ms.title}</span>
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+                            <span className="font-mono text-[10.5px] uppercase tracking-[0.08em] tabular-nums text-[var(--ink-muted)]">
+                              {prog.completedMilestones}/{prog.totalMilestones} WAYPOINTS · TARGET {goal.targetDate}
+                            </span>
+                            <div className="flex items-center gap-2.5 shrink-0">
+                              <Link
+                                to={`/goals/${goal.id}`}
+                                className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                              >
+                                Open Dossier →
+                              </Link>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteGoal(goal)}
+                                aria-label={`Delete goal ${goal.title}`}
+                                className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
                         </div>
-                        <Link
-                          to={`/goals/${goal.id}`}
-                          className={`block font-display ${
-                            isSingle ? 'text-base' : 'text-sm truncate'
-                          } font-semibold text-[var(--ink-primary)] hover:text-[var(--accent-primary)] transition-colors leading-snug`}
-                        >
-                          {goal.title}
-                        </Link>
-                        {goal.description && (
-                          <p
-                            className={`text-[12px] text-[var(--ink-secondary)] ${
-                              isSingle ? 'line-clamp-3' : 'line-clamp-2'
-                            } leading-snug`}
-                          >
-                            {goal.description}
-                          </p>
-                        )}
-                      </div>
 
-                      <SegmentedGauge
-                        percent={prog.percentComplete}
-                        segments={isSingle ? 20 : 14}
-                        height={isSingle ? 5 : 4}
-                        color={accent}
-                        label={`${goal.title} completion`}
-                      />
+                        {/* Right Editorial Oversized % Telemetry Column */}
+                        <div className="flex flex-row md:flex-col justify-between items-center md:items-end md:pl-4 pt-2 md:pt-0 border-t md:border-t-0 md:border-l border-[var(--border-subtle)]">
+                          <div className="md:text-right">
+                            <span className="block font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                              COMPLETION
+                            </span>
+                            <p
+                              className="font-display text-[34px] md:text-[40px] font-bold leading-none tabular-nums tracking-tight mt-0.5"
+                              style={{ color: accent }}
+                            >
+                              {prog.percentComplete}
+                              <span className="text-base font-mono font-semibold text-[var(--ink-muted)]">%</span>
+                            </p>
+                          </div>
 
-                      {goal.status === 'active' && (
-                        <p className="flex min-w-0 items-center gap-1.5 truncate font-mono text-[10px] uppercase text-[var(--ink-secondary)]">
-                          {prog.isOverdue ? (
-                            <strong className="shrink-0 text-[var(--highlight-primary)]">OVERDUE · T+{Math.abs(prog.daysRemaining)}D</strong>
+                          {goal.status === 'active' ? (
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] border tabular-nums ${
+                                prog.isOverdue
+                                  ? 'border-[var(--highlight-primary)]/50 bg-[var(--highlight-primary)]/12 text-[var(--highlight-primary)]'
+                                  : 'border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)]'
+                              }`}
+                            >
+                              {prog.isOverdue ? `T+${Math.abs(prog.daysRemaining)}D LATE` : `T-${prog.daysRemaining}D`}
+                            </span>
                           ) : (
-                            <span className="shrink-0">T-{prog.daysRemaining} DAYS</span>
-                          )}
-                          {nextMilestone && (
-                            <span className="min-w-0 truncate">
-                              <span className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">NEXT WAYPOINT</span> · {nextMilestone.title}
+                            <span className="inline-flex items-center px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] border border-[var(--signal-emerald)]/45 bg-[var(--signal-emerald)]/12 text-[var(--signal-emerald)]">
+                              COMPLETE
                             </span>
                           )}
-                        </p>
-                      )}
-
-                      <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-xs">
-                        <div className="font-mono text-[12px] tabular-nums text-[var(--ink-muted)] truncate">
-                          {prog.completedMilestones}/{prog.totalMilestones} milestones · Target {goal.targetDate}
-                          {prog.isOverdue ? ' (Past)' : ''}
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <Link
-                            to={`/goals/${goal.id}`}
-                            className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
-                          >
-                            Open Track →
-                          </Link>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteGoal(goal)}
-                            aria-label={`Delete goal ${goal.title}`}
-                            className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
                         </div>
                       </div>
-                    </ChamferPanel>
+                    </article>
                   );
                 })}
-              </div>
-
               </div>
             )}
           </HudPanel>
@@ -587,41 +609,38 @@ export const GoalsPage: React.FC = () => {
         <aside className="lg:col-span-4 min-w-0 flex flex-col">
           <HudPanel
             code="GL-02"
-            title="Milestone Portfolio"
-            subtitle={activeGoals.length > 0 ? `${activeGoals.length} active` : 'Horizon schematic'}
-            compact
+            title="HORIZON PORTFOLIO"
+            subtitle={activeGoals.length > 0 ? `${activeGoals.length} active tracks` : 'Horizon schematic'}
+            surface="architectural"
           >
-            <div className="flex flex-col flex-1 justify-between min-h-0 gap-2.5">
-              <div className="flex flex-col flex-1 min-h-0 gap-2">
-            {activeGoalProgress.length === 0 ? (
-              <div className="mecha-empty-bay flex-1 flex flex-col items-center justify-center gap-2 p-3 text-center">
-                <svg viewBox="0 0 220 74" className="w-full max-w-[220px] h-[74px]" aria-hidden="true">
-                  <line x1="18" y1="36" x2="202" y2="36" stroke="var(--border-strong)" strokeWidth="1.2" strokeDasharray="4 3" />
-                  <polygon points="36,28 44,36 36,44 28,36" fill="var(--accent-soft)" stroke="var(--accent-primary)" strokeWidth="1.4" />
-                  <polygon points="110,29 117,36 110,43 103,36" fill="var(--surface-panel)" stroke="var(--accent-strong)" strokeWidth="1.2" />
-                  <polygon points="184,29 191,36 184,43 177,36" fill="var(--surface-panel)" stroke="var(--signal-emerald)" strokeWidth="1.2" />
-                  <text x="36" y="60" textAnchor="middle" fill="var(--ink-secondary)" fontFamily="var(--font-mono)" fontSize="8.5">T+30D</text>
-                  <text x="110" y="60" textAnchor="middle" fill="var(--ink-secondary)" fontFamily="var(--font-mono)" fontSize="8.5">T+60D</text>
-                  <text x="184" y="60" textAnchor="middle" fill="var(--ink-secondary)" fontFamily="var(--font-mono)" fontSize="8.5">T+120D</text>
-                  <text x="110" y="15" textAnchor="middle" fill="var(--ink-muted)" fontFamily="var(--font-mono)" fontSize="8" letterSpacing="1.4">HORIZON WAYPOINT TRACK</text>
-                </svg>
-                <p className="text-[11.5px] text-[var(--ink-secondary)] leading-snug max-w-[220px]">
-                  Select a mission blueprint or create a custom goal to arm milestone telemetry.
-                </p>
-              </div>
-            ) : (
-              <div className="mecha-recess-bay p-2.5">
-                <div className="hud-row-list">
+            <div className="flex flex-col justify-between gap-4">
+              {activeGoalProgress.length === 0 ? (
+                <div className="border-l-2 border-[var(--border-strong)] bg-[var(--surface-subtle)]/45 p-3.5 space-y-2">
+                  <svg viewBox="0 0 220 56" className="w-full max-w-[220px] h-[56px]" aria-hidden="true">
+                    <line x1="14" y1="26" x2="206" y2="26" stroke="var(--border-strong)" strokeWidth="1.2" strokeDasharray="4 3" />
+                    <polygon points="34,19 41,26 34,33 27,26" fill="var(--accent-soft)" stroke="var(--accent-primary)" strokeWidth="1.4" />
+                    <polygon points="110,20 116,26 110,32 104,26" fill="var(--surface-panel)" stroke="var(--accent-strong)" strokeWidth="1.2" />
+                    <polygon points="186,20 192,26 186,32 180,26" fill="var(--surface-panel)" stroke="var(--signal-emerald)" strokeWidth="1.2" />
+                    <text x="34" y="48" textAnchor="middle" fill="var(--ink-secondary)" fontFamily="var(--font-mono)" fontSize="8.5">T+30D</text>
+                    <text x="110" y="48" textAnchor="middle" fill="var(--ink-secondary)" fontFamily="var(--font-mono)" fontSize="8.5">T+60D</text>
+                    <text x="186" y="48" textAnchor="middle" fill="var(--ink-secondary)" fontFamily="var(--font-mono)" fontSize="8.5">T+120D</text>
+                  </svg>
+                  <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                    Select a mission blueprint or create a custom goal to arm milestone telemetry.
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y divide-[var(--border-subtle)]">
                   {activeGoalProgress.slice(0, 8).map(({ goal, prog }) => (
-                    <div key={goal.id} className="space-y-1 py-2 first:pt-0 last:pb-0">
+                    <div key={goal.id} className="space-y-1.5 py-2.5 first:pt-0 last:pb-0">
                       <div className="flex items-baseline justify-between gap-2">
                         <Link
                           to={`/goals/${goal.id}`}
-                          className="truncate text-xs font-medium text-[var(--ink-primary)] hover:text-[var(--accent-primary)] transition-colors"
+                          className="truncate text-xs font-semibold text-[var(--ink-primary)] hover:text-[var(--accent-primary)] transition-colors"
                         >
                           {goal.title}
                         </Link>
-                        <span className="shrink-0 font-mono text-[10.5px] font-semibold tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                        <span className="shrink-0 font-mono text-[11px] font-bold tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
                           {prog.percentComplete}%
                         </span>
                       </div>
@@ -632,44 +651,41 @@ export const GoalsPage: React.FC = () => {
                         label={`${goal.title} milestone progress`}
                       />
                       <div className="flex items-center justify-between font-mono text-[9.5px] tabular-nums text-[var(--ink-muted)]">
-                        <span>{prog.completedMilestones}/{prog.totalMilestones} milestones</span>
+                        <span>{prog.completedMilestones}/{prog.totalMilestones} WAYPOINTS</span>
                         <span>{goal.targetDate}</span>
                       </div>
                     </div>
                   ))}
                 </div>
-              </div>
-            )}
-          </div>
+              )}
 
-          <div className="pt-2 border-t border-[var(--border-subtle)] grid grid-cols-3 gap-1.5 text-center shrink-0">
-            {([
-              { id: 'short' as const, label: 'SHORT', color: 'var(--accent-primary)' },
-              { id: 'medium' as const, label: 'MEDIUM', color: 'var(--accent-strong)' },
-              { id: 'long' as const, label: 'LONG', color: 'var(--signal-emerald)' },
-            ]).map((hz) => {
-              const count = data.goals.filter((g) => g.horizon === hz.id && g.status === 'active').length;
-              return (
-                <div key={hz.id} className="mecha-recess-bay py-1.5 px-1.5 flex flex-col items-center gap-1">
-                  <p className="font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">{hz.label}</p>
-                  <p className="font-hud text-sm font-bold tabular-nums text-[var(--ink-primary)] leading-none">{count}</p>
-                  <div className="flex items-center gap-[2px] w-full justify-center" aria-hidden="true">
-                    {Array.from({ length: 4 }).map((_, i) => (
-                      <span
-                        key={i}
-                        className="h-[3px] flex-1"
-                        style={{
-                          backgroundColor: i < Math.min(4, count) ? hz.color : 'var(--surface-subtle)',
-                          border: '1px solid var(--border-subtle)',
-                        }}
-                      />
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+              <div className="pt-3 border-t border-[var(--border-subtle)] grid grid-cols-3 divide-x divide-[var(--border-subtle)] text-center">
+                {([
+                  { id: 'short' as const, label: 'SHORT', color: 'var(--accent-primary)' },
+                  { id: 'medium' as const, label: 'MEDIUM', color: 'var(--highlight-primary)' },
+                  { id: 'long' as const, label: 'LONG', color: 'var(--signal-emerald)' },
+                ]).map((hz) => {
+                  const count = data.goals.filter((g) => g.horizon === hz.id && g.status === 'active').length;
+                  return (
+                    <div key={hz.id} className="px-2 py-1 flex flex-col items-center gap-1">
+                      <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">{hz.label}</p>
+                      <p className="font-display text-lg font-bold tabular-nums text-[var(--ink-primary)] leading-none">{count}</p>
+                      <div className="flex items-center gap-[2px] w-full max-w-[60px] justify-center pt-0.5" aria-hidden="true">
+                        {Array.from({ length: 4 }).map((_, i) => (
+                          <span
+                            key={i}
+                            className="h-[3px] flex-1"
+                            style={{
+                              backgroundColor: i < Math.min(4, count) ? hz.color : 'var(--surface-subtle)',
+                            }}
+                          />
+                        ))}
+                      </div>
                     </div>
+                  );
+                })}
+              </div>
+            </div>
           </HudPanel>
         </aside>
       </div>

@@ -388,25 +388,13 @@ export const ContextualLeftUtility: React.FC<ContextualLeftUtilityProps> = ({
   const renderExpandedCard = (overlay: boolean) => (
     <div
       className={`pointer-events-auto relative ${
-        overlay ? 'hud-left-utility-overlay' : 'hud-left-utility-surface'
-      } ${effectsPanelBoot ? 'hud-power-on' : ''} chamfer-sm p-2.5 flex flex-col gap-2 max-h-full min-h-0 overflow-hidden`}
+        overlay ? 'hud-left-utility-overlay' : 'mecha-architectural'
+      } ${effectsPanelBoot ? 'hud-power-on' : ''} p-2.5 flex flex-col gap-2 max-h-full min-h-0 overflow-hidden`}
     >
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute top-0 left-0 right-4 h-[2px]"
-        style={{
-          background: 'linear-gradient(90deg, rgba(235, 242, 255, 0.72) 0%, rgba(235, 242, 255, 0.14) 68%, transparent 100%)',
-        }}
-      />
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute left-0 top-3 bottom-3 w-[2px] bg-[var(--border-strong)] opacity-75"
-      />
-
       <div className="flex shrink-0 items-start justify-between gap-1.5 pb-1.5 border-b border-[var(--border-subtle)]">
         <div className="min-w-0">
-          <p className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-primary)] truncate leading-tight">
-            <span aria-hidden="true" className="h-[5px] w-[5px] rounded-full bg-[var(--accent-primary)] shadow-[0_0_6px_var(--accent-primary)] shrink-0" />
+          <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-primary)] truncate leading-tight">
+            <span aria-hidden="true" className="h-[5px] w-[5px] rounded-full bg-[var(--accent-primary)] dark:bg-[#2CF6FF] shrink-0" />
             <span className="truncate">SYS // {config.title}</span>
           </p>
           {config.subtitle && (
@@ -439,10 +427,10 @@ export const ContextualLeftUtility: React.FC<ContextualLeftUtilityProps> = ({
   );
 
   const renderSlimRail = () => (
-    <div className={`pointer-events-auto relative hud-left-utility-surface ${effectsPanelBoot ? 'hud-power-on' : ''} chamfer-xs py-2 px-1 flex flex-col items-center gap-1.5`}>
+    <div className={`pointer-events-auto relative mecha-architectural ${effectsPanelBoot ? 'hud-power-on' : ''} py-2 px-1 flex flex-col items-center gap-1.5`}>
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 left-0 right-1.5 h-[2px] bg-[var(--ink-secondary)] opacity-85"
+        className="pointer-events-none absolute top-0 left-0 right-0 h-[1.5px] bg-[var(--accent-primary)]/45 dark:bg-[#2CF6FF]/45"
       />
       <button
         type="button"

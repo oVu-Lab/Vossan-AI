@@ -20,6 +20,7 @@ import { playInterfaceSound } from '../design-system/sound';
 import { useHudIntensity } from '../design-system/useHudIntensity';
 import { triggerHudHaptic } from '../effects/triggerHudHaptic';
 import { triggerHudBurst } from '../effects/triggerHudBurst';
+import { emitMechaVfx } from '../design-system/MechaVfxLayer';
 
 function useFocusAmbience() {
   const ctxRef = useRef<AudioContext | null>(null);
@@ -166,6 +167,13 @@ export const FocusPage: React.FC = () => {
       triggerHudHaptic('success');
       const bounds = dialRef.current?.getBoundingClientRect();
       if (bounds) {
+        emitMechaVfx({
+          x: bounds.left + bounds.width / 2,
+          y: bounds.top + bounds.height / 2,
+          color: '#2CF6FF',
+          xpLabel: '+30 XP',
+          sparkCount: 16,
+        });
         triggerHudBurst({
           x: bounds.left + bounds.width / 2,
           y: bounds.top + bounds.height / 2,
@@ -429,12 +437,12 @@ export const FocusPage: React.FC = () => {
         }
       />
 
-      {/* Clean 2-Bay Operating Cockpit: Hero Chronometer (7 cols) + Tabbed Command Console (5 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
-        <div className="lg:col-span-7 min-w-0 flex flex-col">
+      {/* Spacious Centerpiece Kinetic Chrono Stage (7/8) + Architectural Telemetry Console (5/4) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="lg:col-span-7 xl:col-span-8 min-w-0 flex flex-col">
           <HudPanel
             code="FC-01"
-            title="Chronometer"
+            title="KINETIC CHRONOMETER"
             hero
             watermark="FC"
             status={running ? 'attention' : 'nominal'}
@@ -454,11 +462,11 @@ export const FocusPage: React.FC = () => {
               />
             }
           >
-            <div className="flex flex-1 flex-col items-center justify-between gap-3 py-1">
+            <div className="flex flex-1 flex-col items-center justify-between gap-4 py-3">
               {mode === 'custom' && !running && (
-                <div className="flex items-center gap-2">
-                  <label htmlFor="custom-focus-min" className="text-xs font-medium text-[var(--ink-secondary)]">
-                    Minutes:
+                <div className="flex items-center gap-2.5 border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/55 px-3 py-1.5">
+                  <label htmlFor="custom-focus-min" className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                    Duration (min)
                   </label>
                   <input
                     id="custom-focus-min"
@@ -467,37 +475,38 @@ export const FocusPage: React.FC = () => {
                     max={180}
                     value={customMinutes}
                     onChange={(e) => setCustomMinutes(Number(e.target.value) || 25)}
-                    className="w-20 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-2 py-0.5 text-xs font-mono tabular-nums text-center focus:outline-none focus:border-[var(--accent-primary)]"
+                    className="w-16 border border-[var(--border-strong)] bg-[var(--surface-panel)] px-2 py-0.5 text-xs font-mono font-semibold tabular-nums text-center text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
                   />
                 </div>
               )}
 
-              {/* Hexagonal Bezel + Precision 60-Tick Chronometer Dial */}
-              <div ref={dialRef} className="relative flex items-center justify-center my-1" data-testid="focus-timer-dial">
-                <svg className="w-[164px] h-[164px] sm:w-[180px] sm:h-[180px]" viewBox="0 0 280 280" aria-hidden="true">
+              {/* Spacious Centerpiece 60-Tick Chronometer Stage (Idle-Static for Zero GPU Drain) */}
+              <div ref={dialRef} className="relative flex items-center justify-center my-2" data-testid="focus-timer-dial">
+                <svg className="w-[216px] h-[216px] sm:w-[244px] sm:h-[244px]" viewBox="0 0 280 280" aria-hidden="true">
                   <polygon
                     points={hexOuterPoints}
                     fill="none"
                     stroke={mode === 'break' ? 'var(--highlight-primary)' : 'var(--accent-primary)'}
                     strokeWidth="1.2"
                     strokeDasharray="6 6"
-                    strokeOpacity={running ? '0.65' : '0.25'}
+                    strokeOpacity={running ? '0.68' : '0.22'}
                     className={running && hudIntensity.level !== 'minimal' && !hudIntensity.paused ? 'hud-reticle-spin' : undefined}
                   />
                   <circle
                     cx="140"
                     cy="140"
-                    r="128"
+                    r="127"
                     fill="none"
                     stroke="var(--accent-primary)"
-                    strokeWidth="2"
-                    strokeDasharray="1 9"
-                    className={hudIntensity.level !== 'minimal' && !hudIntensity.paused ? 'hud-reticle-spin' : undefined}
+                    strokeWidth="1.5"
+                    strokeDasharray="1 10"
+                    strokeOpacity={running ? '0.65' : '0.3'}
+                    className={running && hudIntensity.level !== 'minimal' && !hudIntensity.paused ? 'hud-reticle-spin' : undefined}
                   />
                   {Array.from({ length: 60 }).map((_, i) => {
                     const angle = (i / 60) * 2 * Math.PI - Math.PI / 2;
                     const isMajor = i % 5 === 0;
-                    const r1 = isMajor ? 114 : 118;
+                    const r1 = isMajor ? 113 : 117;
                     const r2 = 123;
                     return (
                       <line
@@ -507,7 +516,7 @@ export const FocusPage: React.FC = () => {
                         x2={140 + r2 * Math.cos(angle)}
                         y2={140 + r2 * Math.sin(angle)}
                         stroke={isMajor ? 'var(--accent-primary)' : 'var(--border-strong)'}
-                        strokeOpacity={isMajor ? 0.55 : 0.4}
+                        strokeOpacity={isMajor ? 0.6 : 0.38}
                         strokeWidth={isMajor ? 1.8 : 1}
                       />
                     );
@@ -515,18 +524,18 @@ export const FocusPage: React.FC = () => {
                   <circle
                     cx="140"
                     cy="140"
-                    r="58"
+                    r="62"
                     fill="var(--accent-primary)"
-                    opacity={0.08 + progressRatio * 0.32}
+                    opacity={running ? 0.1 + progressRatio * 0.24 : 0.04}
                   />
-                  <circle cx="140" cy="140" r={r} fill="none" stroke="var(--surface-subtle)" strokeWidth="8" />
+                  <circle cx="140" cy="140" r={r} fill="none" stroke="var(--surface-subtle)" strokeWidth="7" />
                   <circle
                     cx="140"
                     cy="140"
                     r={r}
                     fill="none"
                     stroke={mode === 'break' ? 'var(--highlight-primary)' : 'var(--accent-primary)'}
-                    strokeWidth="8"
+                    strokeWidth="7"
                     strokeDasharray={circumference}
                     strokeDashoffset={dashOffset}
                     transform="rotate(-90 140 140)"
@@ -534,40 +543,54 @@ export const FocusPage: React.FC = () => {
                   />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                  <span role="timer" aria-live="off" aria-label={`${mm}:${ss} remaining`} className="font-hud text-3xl sm:text-4xl font-bold tabular-nums tracking-tight text-[var(--ink-primary)]">
+                  <span className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-[var(--ink-muted)] mb-1">
+                    {mode === 'break' ? 'RECOVERY' : 'FOCUS BLOCK'}
+                  </span>
+                  <span role="timer" aria-live="off" aria-label={`${mm}:${ss} remaining`} className="font-display text-4xl sm:text-5xl font-bold tabular-nums tracking-tight text-[var(--ink-primary)] leading-none">
                     {mm}:{ss}
                   </span>
-                  <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)] mt-0.5">
+                  <span
+                    className={`mt-2 inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold tracking-[0.16em] uppercase ${
+                      running ? 'text-[var(--accent-strong)] dark:text-[var(--accent-primary)]' : 'text-[var(--ink-muted)]'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-1.5"
+                      style={{
+                        backgroundColor: running ? 'var(--accent-primary)' : 'var(--border-strong)',
+                      }}
+                    />
                     {running ? (progressRatio >= 0.95 ? 'COOLDOWN' : 'ENGAGED') : 'STANDBY'}
                   </span>
                 </div>
               </div>
               <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{timerAnnouncement}</span>
 
-              <div className="w-full max-w-md">
+              <div className="w-full max-w-lg">
                 <Input
                   aria-label="Focus intention"
-                  placeholder="Single intention for this block (e.g., Draft section 2)"
+                  placeholder="Single intention for this block (e.g., Draft architecture spec)"
                   value={intention}
                   onChange={(e) => setIntention(e.target.value)}
                 />
               </div>
 
-              <div className="flex flex-wrap items-center justify-center gap-2">
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
                 {!running ? (
-                  <Button size="md" onClick={handleStart}>
+                  <Button size="md" className="min-h-[38px] px-6" onClick={handleStart}>
                     <Play className="w-3.5 h-3.5" />
                     {secondsLeft < totalSeconds ? 'Resume Focus' : 'Start Focus'}
                   </Button>
                 ) : (
-                  <Button size="md" variant="secondary" onClick={() => setRunning(false)}>
+                  <Button size="md" variant="secondary" className="min-h-[38px] px-6" onClick={() => setRunning(false)}>
                     <Pause className="w-3.5 h-3.5" />
                     Pause
                   </Button>
                 )}
                 <Button
                   size="sm"
-                  variant="ghost"
+                  variant="secondary"
                   onClick={handleStopAndSave}
                   disabled={!running && secondsLeft === totalSeconds}
                 >
@@ -590,13 +613,14 @@ export const FocusPage: React.FC = () => {
           </HudPanel>
         </div>
 
-        {/* Unified Right Tabbed Command Console (5 cols): Audio & Stats | Boundaries | History */}
-        <aside className="lg:col-span-5 min-w-0 flex flex-col">
+        {/* Unified Right Tabbed Command Console (5/4 cols): Audio & Stats | Boundaries | History */}
+        <aside className="lg:col-span-5 xl:col-span-4 min-w-0 flex flex-col">
           <HudPanel
             code="FC-02"
-            title="Console"
-            compact
-            actions={
+            title="TELEMETRY CONSOLE"
+            surface="architectural"
+          >
+            <div className="mb-3.5">
               <SegmentedTabs<'stats' | 'boundaries' | 'history'>
                 ariaLabel="Focus console view"
                 active={consoleTab}
@@ -607,8 +631,7 @@ export const FocusPage: React.FC = () => {
                   { id: 'history', label: 'History' },
                 ]}
               />
-            }
-          >
+            </div>
             {consoleTab === 'stats' && (
               <div className="flex flex-1 flex-col justify-between gap-3">
                 <div className="space-y-3">

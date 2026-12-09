@@ -27,7 +27,7 @@ import {
   Select,
   TextArea,
 } from '../design-system/primitives';
-import { ChamferPanel, TelemetryRibbon } from '../design-system/hud';
+import { ChamferPanel, SegmentedGauge, TelemetryRibbon } from '../design-system/hud';
 import { HudPanel } from '../design-system/HudPanel';
 
 /* -------------------------------------------------------------------------- */
@@ -278,13 +278,14 @@ export const NutritionJournalPage: React.FC = () => {
         ]}
       />
 
-      {/* Clean 2-Bay Deck: Meals / Quick-Log Hero (8 cols) + Slots & AI Scanner (4 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+      {/* Split-Stage Fuel Telemetry Console: Meal Journal / Quick-Log (8 cols) + Rhythm Gauge & Slots (4 cols) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         <div className="lg:col-span-8 min-w-0 flex flex-col">
           <HudPanel
             code="NU-01"
             title={deckTab === 'meals' ? 'Meal Journal' : 'Quick-Log Starters'}
-            hero
+            surface="architectural"
+            watermark="NU"
             actions={
               <SegmentedTabs<'meals' | 'quick-log'>
                 ariaLabel="Nutrition deck view"
@@ -298,9 +299,9 @@ export const NutritionJournalPage: React.FC = () => {
             }
           >
             {deckTab === 'meals' && meals.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-                <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
-                  {filteredMeals.length} shown · {meals.length} total
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-2 border-b border-[var(--border-subtle)]/70">
+                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                  {filteredMeals.length} shown // {meals.length} total
                 </span>
                 <div className="flex flex-wrap gap-1">
                   {(['all', 'breakfast', 'lunch', 'dinner', 'snack'] as const).map((cat) => (
@@ -308,10 +309,10 @@ export const NutritionJournalPage: React.FC = () => {
                       key={cat}
                       type="button"
                       onClick={() => setCategoryFilter(cat)}
-                      className={`px-2 py-0.5 text-[11px] font-medium capitalize chamfer-xs border cursor-pointer transition-colors ${
+                      className={`px-2.5 py-1 text-[10.5px] font-mono uppercase tracking-[0.06em] border-b-2 cursor-pointer transition-colors ${
                         categoryFilter === cat
-                          ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
-                          : 'bg-[var(--surface-panel-quiet)] border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
+                          ? 'border-[var(--accent-primary)] text-[var(--ink-primary)] font-semibold'
+                          : 'border-transparent text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
                       }`}
                     >
                       {cat}
@@ -322,7 +323,7 @@ export const NutritionJournalPage: React.FC = () => {
             )}
 
             {deckTab === 'quick-log' || filteredMeals.length === 0 ? (
-              <div className="space-y-2.5">
+              <div className="space-y-3">
                 <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
                   {deckTab === 'quick-log'
                     ? 'ML-00 // ONE-CLICK BALANCED MEAL TEMPLATES'
@@ -330,81 +331,74 @@ export const NutritionJournalPage: React.FC = () => {
                       ? 'ML-00 // QUICK-LOG STARTERS'
                       : `NO ${categoryFilter.toUpperCase()} ENTRIES // QUICK-LOG STARTERS`}
                 </p>
-                <div className="grid sm:grid-cols-2 gap-2.5">
+                <div className="grid sm:grid-cols-2 gap-3">
                   {quickMealTemplates.map((tpl, idx) => (
                     <button
                       key={tpl.name}
                       type="button"
                       onClick={() => void handleQuickLogMeal(tpl)}
-                      className="group relative text-left chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] p-3 pl-4 hover:border-[var(--accent-primary)] transition-colors flex flex-col justify-between gap-1.5 cursor-pointer"
+                      className="group relative text-left border-t border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/45 p-3.5 pl-4 hover:border-[var(--accent-primary)]/60 hover:bg-[var(--surface-subtle)]/60 transition-colors flex flex-col justify-between gap-1.5 cursor-pointer"
                     >
                       <span
                         aria-hidden="true"
-                        className="pointer-events-none absolute left-0 top-1.5 bottom-1.5 w-[2.5px] bg-[var(--accent-strong)] opacity-70 group-hover:bg-[var(--accent-primary)] group-hover:opacity-100"
+                        className="pointer-events-none absolute left-0 top-2 bottom-2 w-[2px] bg-[var(--border-strong)] group-hover:bg-[var(--accent-primary)] transition-colors"
                       />
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.09em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                        <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
                           ML-0{idx + 1} · {tpl.category} · {tpl.time}
                         </span>
                         <span className="font-mono text-[10px] font-semibold uppercase text-[var(--signal-emerald)]">+ LOG</span>
                       </div>
-                      <p className="font-display text-[13px] font-semibold text-[var(--ink-primary)] truncate">{tpl.name}</p>
+                      <p className="font-display text-[13.5px] font-semibold text-[var(--ink-primary)] truncate">{tpl.name}</p>
                       <p className="text-[11px] text-[var(--ink-muted)] line-clamp-2 leading-relaxed">{tpl.summary}</p>
                     </button>
                   ))}
                 </div>
               </div>
             ) : (
-              <ul
-                className={`grid ${
-                  filteredMeals.length === 1 ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'
-                } gap-2.5`}
-              >
-                {filteredMeals.map((m) => {
-                  const isSingle = filteredMeals.length === 1;
-                  return (
-                    <li
-                      key={m.id}
-                      className="p-3 chamfer-xs bg-[var(--surface-panel)] border border-[var(--border-subtle)] flex items-start justify-between gap-2.5"
-                    >
-                      <div className="space-y-1 min-w-0 flex-1">
-                        <div className="flex flex-wrap items-baseline gap-2">
-                          <p className={`font-display ${isSingle ? 'text-base' : 'text-sm truncate'} font-semibold text-[var(--ink-primary)]`}>
-                            {m.name}
-                          </p>
-                          <span className="text-[10.5px] font-mono text-[var(--ink-muted)]">
-                            {m.date} · {m.time} · {m.category}
-                            {m.aiAnalyzed ? ` · AI (${m.uncertaintyLevel ?? 'medium'})` : ''}
-                          </span>
-                        </div>
-                        {m.description && (
-                          <p className={`text-xs text-[var(--ink-secondary)] ${isSingle ? 'line-clamp-2' : 'line-clamp-1'}`}>
-                            {m.description}
-                          </p>
-                        )}
-                        {m.ingredients.length > 0 && (
-                          <p className={`text-[11px] text-[var(--ink-muted)] ${isSingle ? '' : 'truncate'}`}>
-                            Ingredients: {m.ingredients.join(', ')}
-                          </p>
-                        )}
-                        {m.nutritionSummary && (
-                          <p className={`text-[11px] text-[var(--ink-secondary)] ${isSingle ? 'line-clamp-2' : 'line-clamp-1'}`}>
-                            {m.nutritionSummary}
-                          </p>
-                        )}
-                        {m.notes && <p className="text-[11px] text-[var(--ink-muted)] truncate">Note: {m.notes}</p>}
+              <ul className="divide-y divide-[var(--border-subtle)]/65">
+                {filteredMeals.map((m) => (
+                  <li
+                    key={m.id}
+                    className="group py-3 first:pt-1 last:pb-1 flex items-start justify-between gap-3 pl-3 border-l-2 border-l-transparent hover:border-l-[var(--accent-primary)] transition-colors"
+                  >
+                    <div className="grid sm:grid-cols-12 gap-2 sm:gap-4 flex-1 min-w-0 items-baseline">
+                      <div className="sm:col-span-3 shrink-0">
+                        <p className="font-mono text-[11px] font-semibold tabular-nums text-[var(--ink-primary)]">
+                          {m.time} <span className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)] uppercase">· {m.category}</span>
+                        </p>
+                        <p className="font-mono text-[9.5px] text-[var(--ink-muted)] tabular-nums">
+                          {m.date}
+                          {m.aiAnalyzed ? ` · AI (${m.uncertaintyLevel ?? 'medium'})` : ''}
+                        </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteMeal(m)}
-                        aria-label={`Delete meal ${m.name}`}
-                        className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer shrink-0"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </li>
-                  );
-                })}
+                      <div className="sm:col-span-9 space-y-1 min-w-0">
+                        <p className="font-display text-sm font-semibold text-[var(--ink-primary)] leading-snug">
+                          {m.name}
+                        </p>
+                        {m.ingredients.length > 0 && (
+                          <p className="font-mono text-[10.5px] text-[var(--ink-muted)]">
+                            {m.ingredients.join(' · ')}
+                          </p>
+                        )}
+                        {(m.nutritionSummary || m.description) && (
+                          <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                            {m.nutritionSummary || m.description}
+                          </p>
+                        )}
+                        {m.notes && <p className="text-[11px] text-[var(--ink-muted)] italic">Note: {m.notes}</p>}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteMeal(m)}
+                      aria-label={`Delete meal ${m.name}`}
+                      className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer shrink-0 opacity-70 group-hover:opacity-100 transition-opacity"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </li>
+                ))}
               </ul>
             )}
           </HudPanel>
@@ -413,48 +407,84 @@ export const NutritionJournalPage: React.FC = () => {
         <aside className="lg:col-span-4 min-w-0 flex flex-col">
           <HudPanel
             code="NU-02"
-            title="Today's Meal Slots"
-            subtitle={`${todayMeals.length}/4 slots logged`}
+            title="Daily Fuel Rhythm"
+            subtitle={`${todaySlotCount}/4 slots recorded`}
+            surface="architectural"
             compact
           >
-            <div className="flex flex-1 flex-col justify-between gap-3">
-              <div className="hud-row-list">
-                {mealSlots.map((slot) => {
-                  const matched = todayMeals.find((m) => m.category === slot.id);
-                  return (
-                    <div
-                      key={slot.id}
-                      className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-2"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                          {slot.label} · {matched ? matched.time : slot.defaultTime}
-                        </p>
-                        <p
-                          className={`text-xs font-medium truncate ${
-                            matched ? 'text-[var(--ink-primary)]' : 'text-[var(--ink-muted)]'
-                          }`}
-                        >
-                          {matched ? matched.name : 'Not logged'}
-                        </p>
-                      </div>
-                      {matched ? (
-                        <span className="font-mono text-[10.5px] uppercase text-[var(--signal-emerald)] shrink-0">Logged</span>
-                      ) : (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => openModalForSlot(slot.id, slot.defaultTime)}
-                        >
-                          + Add
-                        </Button>
-                      )}
+            <div className="flex flex-1 flex-col justify-between gap-4">
+              <div className="space-y-3.5">
+                <div className="space-y-2">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="font-display text-2xl font-bold tabular-nums text-[var(--ink-primary)]">
+                        {todaySlotCount}
+                      </span>
+                      <span className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+                        / 4 meal slots
+                      </span>
                     </div>
-                  );
-                })}
+                    <span className="font-mono text-xs font-semibold tabular-nums text-[var(--signal-emerald)]">
+                      {rhythmPct}%
+                    </span>
+                  </div>
+                  <SegmentedGauge
+                    percent={rhythmPct}
+                    segments={12}
+                    height={6}
+                    color={rhythmPct >= 75 ? 'var(--signal-emerald)' : 'var(--accent-primary)'}
+                    label="Daily meal rhythm coverage"
+                  />
+                </div>
+
+                <div className="divide-y divide-[var(--border-subtle)]/60 pt-1">
+                  {mealSlots.map((slot) => {
+                    const matched = todayMeals.find((m) => m.category === slot.id);
+                    return (
+                      <div
+                        key={slot.id}
+                        className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2"
+                      >
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <span
+                            aria-hidden="true"
+                            className="mt-1.5 h-[6px] w-[6px] shrink-0"
+                            style={{
+                              backgroundColor: matched ? 'var(--signal-emerald)' : 'var(--border-strong)',
+                            }}
+                          />
+                          <div className="min-w-0">
+                            <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+                              {slot.label} · {matched ? matched.time : slot.defaultTime}
+                            </p>
+                            <p
+                              className={`text-xs font-medium truncate ${
+                                matched ? 'text-[var(--ink-primary)]' : 'text-[var(--ink-muted)]'
+                              }`}
+                            >
+                              {matched ? matched.name : slot.hint}
+                            </p>
+                          </div>
+                        </div>
+                        {matched ? (
+                          <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--signal-emerald)] shrink-0">Logged</span>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => openModalForSlot(slot.id, slot.defaultTime)}
+                            className="shrink-0"
+                          >
+                            + Add
+                          </Button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
 
-              <div className="pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
+              <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
                 <p className="text-[11px] text-[var(--ink-muted)]">
                   Estimate meal ingredients from a photo (never saved).
                 </p>

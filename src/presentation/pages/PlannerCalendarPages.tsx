@@ -40,15 +40,18 @@ import {
   SectionHeader,
   SegmentedTabs,
   Select,
+  TactileRatingControl,
   TextArea,
 } from '../design-system/primitives';
 import { HudPanel } from '../design-system/HudPanel';
 import { ChamferPanel, TelemetryRibbon } from '../design-system/hud';
+import { emitMechaVfx } from '../design-system/MechaVfxLayer';
+import { playInterfaceSound } from '../design-system/sound';
 
-const BLOCKS: Array<{ id: DayBlock; code: string; label: string; accent: string }> = [
-  { id: 'morning', code: 'SLOT-01', label: 'Morning', accent: 'var(--accent-primary)' },
-  { id: 'afternoon', code: 'SLOT-02', label: 'Afternoon', accent: 'var(--accent-strong)' },
-  { id: 'evening', code: 'SLOT-03', label: 'Evening', accent: 'var(--signal-emerald)' },
+const BLOCKS: Array<{ id: DayBlock; index: string; code: string; label: string; window: string; accent: string }> = [
+  { id: 'morning', index: '01', code: 'WIN-01', label: 'Morning', window: '06:00 – 12:00', accent: 'var(--accent-primary)' },
+  { id: 'afternoon', index: '02', code: 'WIN-02', label: 'Afternoon', window: '12:00 – 18:00', accent: 'var(--highlight-primary)' },
+  { id: 'evening', index: '03', code: 'WIN-03', label: 'Evening', window: '18:00 – 23:00', accent: 'var(--signal-emerald)' },
 ];
 
 const PRIORITY_STRIPE: Record<PriorityLevel, string> = {
@@ -78,6 +81,7 @@ export const DailyPlannerPage: React.FC = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
+  const [dragOverBlock, setDragOverBlock] = useState<DayBlock | null>(null);
 
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
@@ -312,6 +316,7 @@ export const DailyPlannerPage: React.FC = () => {
 
     await bulkSaveTasks(updatedBlock.map((t, idx) => ({ ...t, order: idx })));
     setDraggedTaskId(null);
+    setDragOverBlock(null);
   };
 
   const handleGenerateAIPlan = async () => {
@@ -399,7 +404,7 @@ export const DailyPlannerPage: React.FC = () => {
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2.5">
       <PageHeader
         title="Daily Planner"
         subtitle={formatDisplayDate(selectedDate)}
@@ -503,330 +508,433 @@ export const DailyPlannerPage: React.FC = () => {
         }
       />
 
-      {/* Morning / Afternoon / Evening Armored Tactical Bays */}
-      <div className="grid grid-cols-1 gap-2.5 items-stretch lg:min-h-0 lg:flex-1 lg:grid-cols-3">
-        {BLOCKS.map((blk) => {
-          const items = dayTasks.filter((t) => t.block === blk.id);
-          const blockMins = items.reduce((sum, t) => sum + t.estimatedMinutes, 0);
-          return (
-            <ChamferPanel
-              key={blk.id}
-              chamfer="md"
-              accentTop
-              accentColor={blk.accent}
-              trackPointer
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={() => handleDropOnBlock(blk.id)}
-              className="p-2.5 flex flex-col lg:min-h-0 overflow-hidden"
-            >
-              <div className="hud-panel-header !mb-1.5 !pb-1.5">
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="hud-panel-code" data-signal="titanium">
-                    {blk.code}
-                  </span>
-                  <div className="flex items-baseline gap-2 min-w-0">
-                    <h2 className="font-display text-[12.5px] font-bold uppercase tracking-[0.06em] text-[var(--ink-primary)] truncate">
-                      {blk.label}
-                    </h2>
-                    <span className="font-mono text-[10px] tabular-nums text-[var(--ink-secondary)] shrink-0">
-                      {items.length} · {blockMins}m
-                    </span>
-                  </div>
-                </div>
-                {items.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => openNewTask(blk.id)}
-                    aria-label={`Add task to ${blk.label}`}
-                    className="mecha-keycap h-[24px] w-[24px] flex items-center justify-center cursor-pointer shrink-0"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-
-              <div className="mecha-recess-bay p-2.5 flex-1 flex flex-col">
-                {items.length === 0 ? (
-                  <div className="mecha-empty-bay flex-1 flex flex-col items-center justify-center gap-1.5 py-2 px-2 text-center">
-                    <span
-                      aria-hidden="true"
-                      className="inline-flex h-6 w-6 items-center justify-center chamfer-xs border border-[var(--border-strong)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
-                    >
-                      <Crosshair className="w-3.5 h-3.5" />
-                    </span>
-                    <div className="space-y-0">
-                      <p className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
-                        {blk.code} // STANDBY
-                      </p>
-                      <p className="text-[11px] text-[var(--ink-muted)] leading-tight">No tasks queued</p>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="sm:!min-h-[26px] !py-0.5 !px-2.5 !text-[11px]"
-                      onClick={() => openNewTask(blk.id)}
-                    >
-                      <Plus className="w-3 h-3" />
-                      Deploy Task
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="hud-row-list">
-                    {items.map((task) => (
-                      <div
-                        key={task.id}
-                        draggable
-                        onDragStart={() => setDraggedTaskId(task.id)}
-                        onDragOver={(e) => e.preventDefault()}
-                        onDrop={(e) => {
-                          e.stopPropagation();
-                          handleDropOnBlock(blk.id, task.id);
-                        }}
-                        className="group py-2.5 px-1.5 -mx-1.5 first:pt-1 last:pb-1 chamfer-xs transition-colors hover:bg-[var(--surface-panel)]/75"
-                      >
-                        <div className="flex items-start gap-2">
-                          <GripVertical className="w-3.5 h-3.5 text-[var(--ink-muted)] mt-0.5 shrink-0 cursor-grab opacity-50 group-hover:opacity-100" aria-hidden="true" />
-                          <button
-                            type="button"
-                            onClick={() => toggleTask(task)}
-                            aria-label={`${task.completed ? 'Undo' : 'Complete'} ${task.title}`}
-                            className="mt-0.5 shrink-0 cursor-pointer"
-                          >
-                            {task.completed ? (
-                              <CheckCircle2 className="w-4 h-4 text-[var(--signal-emerald)]" />
-                            ) : (
-                              <Circle
-                                className="w-4 h-4"
-                                style={{ color: PRIORITY_STRIPE[task.priority] }}
-                              />
-                            )}
-                          </button>
-                          <div className="min-w-0 flex-1">
-                            <button
-                              type="button"
-                              onClick={() => openEditTask(task)}
-                              className={`text-left text-[13px] font-medium block w-full cursor-pointer leading-snug hover:text-[var(--accent-primary)] transition-colors ${
-                                task.completed ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'
-                              }`}
-                            >
-                              {task.title}
-                            </button>
-                            <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">
-                              {task.category} · <span className="font-mono tabular-nums">{task.estimatedMinutes}m</span>
-                              {task.recurrence !== 'none' ? ` · ${task.recurrence}` : ''}
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteTask(task)}
-                            aria-label={`Delete task ${task.title}`}
-                            className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer opacity-60 group-hover:opacity-100"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </ChamferPanel>
-          );
-        })}
-      </div>
-
-      {/* Unified Tabbed Bottom Console: Reflection | Habits Due | Overdue */}
+      {/* Asymmetric Tactical Day Console: Chronological Runway (7/8) + Debrief & Readiness (5/4) */}
       {(() => {
+        const currentHour = new Date().getHours();
+        const activeWindow: DayBlock | null =
+          selectedDate === todayKey
+            ? currentHour < 12
+              ? 'morning'
+              : currentHour < 18
+                ? 'afternoon'
+                : 'evening'
+            : null;
         const overdueTasks = data.tasks.filter((t) => !t.completed && t.date < todayKey);
         const dayReflections = data.reflections.filter((r) => r.date === selectedDate);
         const scheduledHabits = data.habits.filter(
           (h) => !h.archived && isHabitScheduledOnDate(h, selectedDate),
         );
+
         return (
-          <div className="shrink-0">
-            <HudPanel
-              code="PL-04"
-              title={
-                bottomTab === 'reflection'
-                  ? 'Daily Reflection'
-                  : bottomTab === 'habits'
-                    ? 'Habits Scheduled'
-                    : 'Overdue Triage'
-              }
-              hero={false}
-              compact
-              status={overdueTasks.length > 0 && bottomTab === 'overdue' ? 'critical' : 'nominal'}
-              actions={
-                <SegmentedTabs<'reflection' | 'habits' | 'overdue'>
-                  ariaLabel="Planner bottom console"
-                  active={bottomTab}
-                  onChange={setBottomTab}
-                  items={[
-                    { id: 'reflection', label: `Reflection${dayReflections.length > 0 ? ` (${dayReflections.length})` : ''}` },
-                    { id: 'habits', label: `Habits Due (${scheduledHabits.length})` },
-                    { id: 'overdue', label: `Overdue (${overdueTasks.length})` },
-                  ]}
-                />
-              }
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            {/* Left Primary Stage: Height-Balanced Chronological Tactical Timeline Runway */}
+            <section
+              aria-label="Daily timeline runway"
+              data-testid="planner-timeline-runway"
+              className="lg:col-span-7 xl:col-span-8 flex flex-col gap-2.5 min-w-0"
             >
-              {bottomTab === 'reflection' && (
-                <div className="space-y-2.5">
-                  <form onSubmit={handleSaveReflection} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                    <div className="sm:col-span-4">
+              <div className="flex items-center justify-between gap-2 pb-1 border-b border-[var(--border-subtle)] shrink-0">
+                <span className="inline-flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-muted)]">
+                  <Clock className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                  TACTICAL TIMELINE RUNWAY
+                </span>
+                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
+                  {completedCount}/{dayTasks.length} EXECUTED · {totalMinutes}M LOAD
+                </span>
+              </div>
+
+              <div className="flex-1 flex flex-col gap-2.5">
+                {BLOCKS.map((blk) => {
+                  const items = dayTasks.filter((t) => t.block === blk.id);
+                  const doneInBlock = items.filter((t) => t.completed).length;
+                  const blockMins = items.reduce((sum, t) => sum + t.estimatedMinutes, 0);
+                  const isActiveWindow = activeWindow === blk.id;
+                  const isDropTarget = dragOverBlock === blk.id;
+
+                  return (
+                    <div
+                      key={blk.id}
+                      data-testid={`planner-window-${blk.id}`}
+                      data-active-window={isActiveWindow ? 'true' : undefined}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        if (dragOverBlock !== blk.id) setDragOverBlock(blk.id);
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverBlock === blk.id) setDragOverBlock(null);
+                      }}
+                      onDrop={() => handleDropOnBlock(blk.id)}
+                      className={`relative flex-1 flex flex-col justify-between transition-colors ${
+                        isActiveWindow ? 'mecha-active-window' : 'mecha-architectural'
+                      } ${isDropTarget ? 'ring-1 ring-[var(--accent-primary)]' : ''}`}
+                    >
+                      {/* Subtle machined left signal rail on inactive lanes */}
+                      {!isActiveWindow && (
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute left-[1.5px] top-3 bottom-3 w-[2px] opacity-75"
+                          style={{ backgroundColor: blk.accent }}
+                        />
+                      )}
+
+                      {/* Faint Oversized Editorial Index Watermark */}
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none select-none hidden sm:block absolute top-1 right-4 font-display text-[50px] font-black leading-none tracking-tighter text-[var(--ink-primary)] opacity-[0.035] dark:opacity-[0.045]"
+                      >
+                        {blk.index}
+                      </span>
+
+                      {/* Window Header Bar */}
+                      <div
+                        className={`relative z-10 flex items-center justify-between gap-3 px-4 ${
+                          items.length === 0 ? 'pt-3 pb-2' : 'pt-3 pb-2 border-b border-[var(--border-subtle)]'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+                          <span
+                            className={`font-mono text-[10px] font-semibold uppercase tracking-[0.12em] tabular-nums ${
+                              isActiveWindow ? 'text-[var(--accent-strong)] dark:text-[var(--accent-primary)]' : 'text-[var(--ink-muted)]'
+                            }`}
+                          >
+                            {blk.index} // {blk.window}
+                          </span>
+                          <h2 className="font-display text-sm sm:text-[15px] font-bold tracking-tight text-[var(--ink-primary)]">
+                            {blk.label}
+                          </h2>
+                          {isActiveWindow && (
+                            <span
+                              className="inline-flex items-center gap-1.5 bg-[var(--accent-soft)] border border-[var(--accent-primary)]/45 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]"
+                              style={{ clipPath: 'polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%)' }}
+                            >
+                              <span aria-hidden="true" className="h-1.5 w-1.5 bg-[var(--accent-primary)]" />
+                              ACTIVE WINDOW
+                            </span>
+                          )}
+                          {items.length > 0 && (
+                            <span className="font-mono text-[10px] tabular-nums text-[var(--ink-muted)]">
+                              {doneInBlock}/{items.length} · {blockMins}m
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          {items.length === 0 && (
+                            <span className="hidden sm:inline font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                              OPEN SLOT
+                            </span>
+                          )}
+                          <Button
+                            size="sm"
+                            variant={isActiveWindow && items.length === 0 ? 'primary' : 'secondary'}
+                            onClick={() => openNewTask(blk.id)}
+                            aria-label={`Add task to ${blk.label}`}
+                            className="!min-h-[28px] !py-0.5 !px-2.5 !text-[11px]"
+                          >
+                            <Plus className="w-3 h-3" />
+                            Deploy
+                          </Button>
+                        </div>
+                      </div>
+
+                      {/* Purposeful Balanced Lane Body */}
+                      {items.length === 0 ? (
+                        <div className="relative z-10 flex-1 px-4 pb-3 pt-1 flex items-end justify-between gap-3 text-xs text-[var(--ink-secondary)]">
+                          <span className="inline-flex items-center gap-2 leading-snug">
+                            <Crosshair
+                              className={`w-3.5 h-3.5 shrink-0 ${
+                                isActiveWindow ? 'text-[var(--accent-primary)]' : 'text-[var(--ink-muted)]'
+                              }`}
+                            />
+                            {isActiveWindow
+                              ? 'Current operational window is clear — deploy a priority block or drag a task here.'
+                              : 'Window clear — drop a task or deploy a focused block.'}
+                          </span>
+                          <span
+                            aria-hidden="true"
+                            className="hidden sm:inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--ink-muted)]/75 shrink-0"
+                          >
+                            <span>00M</span>
+                            <span className="inline-block w-8 h-[1px] bg-[var(--border-strong)]/45" />
+                            <span>RDY</span>
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="relative z-10 flex-1 divide-y divide-[var(--border-subtle)] px-4 py-1">
+                          {items.map((task) => (
+                            <div
+                              key={task.id}
+                              draggable
+                              onDragStart={() => setDraggedTaskId(task.id)}
+                              onDragEnd={() => {
+                                setDraggedTaskId(null);
+                                setDragOverBlock(null);
+                              }}
+                              onDragOver={(e) => e.preventDefault()}
+                              onDrop={(e) => {
+                                e.stopPropagation();
+                                void handleDropOnBlock(blk.id, task.id);
+                              }}
+                              className="group flex items-center gap-2.5 py-2 -mx-2 px-2 transition-colors hover:bg-[var(--surface-hover)]/45"
+                            >
+                              <GripVertical
+                                className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0 cursor-grab opacity-40 group-hover:opacity-100"
+                                aria-hidden="true"
+                              />
+                              <button
+                                type="button"
+                                onClick={(event) => {
+                                  playInterfaceSound(task.completed ? 'toggle' : 'complete');
+                                  if (!task.completed) {
+                                    const rect = event.currentTarget.getBoundingClientRect();
+                                    emitMechaVfx({
+                                      x: event.clientX > 0 ? event.clientX : rect.left + rect.width / 2,
+                                      y: event.clientY > 0 ? event.clientY : rect.top + rect.height / 2,
+                                      color: '#22FF9B',
+                                      xpLabel: '+15 XP',
+                                      sparkCount: 12,
+                                    });
+                                  }
+                                  void toggleTask(task);
+                                }}
+                                aria-label={`${task.completed ? 'Undo' : 'Complete'} ${task.title}`}
+                                className="shrink-0 cursor-pointer p-0.5"
+                              >
+                                {task.completed ? (
+                                  <CheckCircle2 className="w-[18px] h-[18px] text-[var(--signal-emerald)]" />
+                                ) : (
+                                  <Circle
+                                    className="w-[18px] h-[18px]"
+                                    style={{ color: PRIORITY_STRIPE[task.priority] }}
+                                  />
+                                )}
+                              </button>
+                              <div className="min-w-0 flex-1">
+                                <button
+                                  type="button"
+                                  onClick={() => openEditTask(task)}
+                                  className={`text-left text-[13.5px] font-medium block w-full cursor-pointer leading-snug hover:text-[var(--accent-primary)] transition-colors ${
+                                    task.completed ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'
+                                  }`}
+                                >
+                                  {task.title}
+                                </button>
+                                <div className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-[10px] text-[var(--ink-muted)]">
+                                  <span
+                                    className="inline-block w-1.5 h-1.5 shrink-0"
+                                    style={{ backgroundColor: PRIORITY_STRIPE[task.priority] }}
+                                    aria-hidden="true"
+                                  />
+                                  <span className="uppercase">{task.priority}</span>
+                                  <span>·</span>
+                                  <span>{task.category}</span>
+                                  <span>·</span>
+                                  <span className="tabular-nums text-[var(--ink-secondary)]">{task.estimatedMinutes}m</span>
+                                  {task.recurrence !== 'none' && (
+                                    <>
+                                      <span>·</span>
+                                      <span className="uppercase">{task.recurrence}</span>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteTask(task)}
+                                aria-label={`Delete task ${task.title}`}
+                                className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer opacity-55 group-hover:opacity-100 transition-opacity"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Right Command Stage: Debrief, Scheduled Habits & Overdue Triage */}
+            <aside data-testid="planner-debrief-column" className="lg:col-span-5 xl:col-span-4 min-w-0 flex flex-col">
+              <HudPanel
+                code="PL-04"
+                title={
+                  bottomTab === 'reflection'
+                    ? 'DAILY DEBRIEF'
+                    : bottomTab === 'habits'
+                      ? 'HABITS DUE'
+                      : 'OVERDUE TRIAGE'
+                }
+                hero={false}
+                compact
+                surface="architectural"
+                status={overdueTasks.length > 0 && bottomTab === 'overdue' ? 'critical' : 'nominal'}
+              >
+                <div className="mb-2.5">
+                  <SegmentedTabs<'reflection' | 'habits' | 'overdue'>
+                    ariaLabel="Planner debrief console"
+                    active={bottomTab}
+                    onChange={setBottomTab}
+                    items={[
+                      { id: 'reflection', label: `Debrief${dayReflections.length > 0 ? ` (${dayReflections.length})` : ''}` },
+                      { id: 'habits', label: `Habits (${scheduledHabits.length})` },
+                      { id: 'overdue', label: `Overdue (${overdueTasks.length})` },
+                    ]}
+                  />
+                </div>
+                {bottomTab === 'reflection' && (
+                  <div className="space-y-3">
+                    <form onSubmit={handleSaveReflection} className="space-y-2.5">
                       <Input
-                        aria-label="What stood out today?"
+                        label="Key Takeaway"
                         placeholder="What stood out today?"
                         value={reflContent}
                         onChange={(e) => setReflContent(e.target.value)}
+                        className="!min-h-[36px] sm:!min-h-[34px] !py-1.5"
                       />
-                    </div>
-                    <div className="sm:col-span-4">
                       <Input
-                        aria-label="One win or gratitude"
-                        placeholder="One win or gratitude"
+                        label="Win or Gratitude"
+                        placeholder="One meaningful win or moment"
                         value={reflWin}
                         onChange={(e) => setReflWin(e.target.value)}
+                        className="!min-h-[36px] sm:!min-h-[34px] !py-1.5"
                       />
-                    </div>
-                    <div className="sm:col-span-2">
-                      <Select
-                        aria-label="Energy level"
-                        value={String(reflEnergy)}
-                        onChange={(e) => setReflEnergy(Number(e.target.value) as 1 | 2 | 3 | 4 | 5)}
-                        options={[
-                          { value: '1', label: '1/5' },
-                          { value: '2', label: '2/5' },
-                          { value: '3', label: '3/5' },
-                          { value: '4', label: '4/5' },
-                          { value: '5', label: '5/5' },
-                        ]}
+                      <TactileRatingControl
+                        label="Energy Level"
+                        value={reflEnergy}
+                        onChange={(v) => setReflEnergy(v as 1 | 2 | 3 | 4 | 5)}
+                        testId="planner-energy-rating"
+                        compact
                       />
-                    </div>
-                    <div className="sm:col-span-2 flex justify-end">
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        type="submit"
-                        className="w-full"
-                        disabled={!reflContent.trim() || savingReflection}
-                        aria-label={savingReflection ? 'Saving reflection' : 'Save reflection'}
-                      >
-                        {savingReflection ? 'Saving...' : 'Save'}
-                      </Button>
-                    </div>
-                  </form>
+                      <div className="pt-0.5 flex justify-end">
+                        <Button
+                          size="sm"
+                          variant={reflContent.trim() ? 'primary' : 'secondary'}
+                          type="submit"
+                          data-testid="planner-save-debrief-btn"
+                          className="w-full"
+                          disabled={!reflContent.trim() || savingReflection}
+                          aria-label={savingReflection ? 'Saving reflection' : 'Save reflection'}
+                        >
+                          {savingReflection ? 'Saving...' : 'Log Daily Debrief'}
+                        </Button>
+                      </div>
+                    </form>
 
-                  {dayReflections.length > 0 && (
-                    <div className="hud-row-list pt-2 border-t border-[var(--border-subtle)]">
-                      {dayReflections.slice(0, 4).map((reflection) => (
-                        <div key={reflection.id} className="py-1.5 first:pt-0 last:pb-0 space-y-0.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="text-xs text-[var(--ink-primary)] leading-snug">{reflection.content}</p>
-                            <span className="shrink-0 font-mono text-[10.5px] tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                              Energy {reflection.energyLevel}/5
+                    {dayReflections.length > 0 && (
+                      <div className="divide-y divide-[var(--border-subtle)] pt-3 border-t border-[var(--border-subtle)]">
+                        {dayReflections.slice(0, 4).map((reflection) => (
+                          <div key={reflection.id} className="py-2.5 first:pt-0 last:pb-0 space-y-1">
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="text-xs text-[var(--ink-primary)] leading-relaxed">{reflection.content}</p>
+                              <span className="shrink-0 font-mono text-[10px] font-semibold tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                                {reflection.energyLevel}/5
+                              </span>
+                            </div>
+                            {reflection.gratitudeOrWin && (
+                              <p className="text-[11px] text-[var(--ink-muted)]">Win: {reflection.gratitudeOrWin}</p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {bottomTab === 'habits' && (
+                  scheduledHabits.length === 0 ? (
+                    <div className="border-l-2 border-[var(--border-strong)] bg-[var(--surface-subtle)]/50 px-3.5 py-3">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                        HAB-05 // STANDBY
+                      </p>
+                      <p className="text-xs text-[var(--ink-muted)] mt-0.5">No habits scheduled for this day.</p>
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-[var(--border-subtle)]">
+                      {scheduledHabits.slice(0, 9).map((habit) => {
+                        const done = data.habitLogs.some(
+                          (l) => l.habitId === habit.id && l.date === selectedDate && l.completed,
+                        );
+                        return (
+                          <div
+                            key={habit.id}
+                            className="flex items-center justify-between gap-2.5 py-2 first:pt-0 last:pb-0"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className="w-1.5 h-3.5 shrink-0"
+                                style={{ backgroundColor: habit.color }}
+                                aria-hidden="true"
+                              />
+                              <span
+                                className={`truncate text-xs font-medium ${
+                                  done ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'
+                                }`}
+                              >
+                                {habit.name}
+                              </span>
+                            </div>
+                            <span
+                              className={`shrink-0 font-mono text-[10px] uppercase tracking-[0.06em] tabular-nums ${
+                                done ? 'text-[var(--signal-emerald)] font-semibold' : 'text-[var(--ink-muted)]'
+                              }`}
+                            >
+                              {done ? 'DONE' : `${habit.targetValue} ${habit.unit}`}
                             </span>
                           </div>
-                          {reflection.gratitudeOrWin && (
-                            <p className="text-[11px] text-[var(--ink-muted)]">Win: {reflection.gratitudeOrWin}</p>
-                          )}
+                        );
+                      })}
+                    </div>
+                  )
+                )}
+
+                {bottomTab === 'overdue' && (
+                  overdueTasks.length === 0 ? (
+                    <div className="border-l-2 border-[var(--signal-emerald)] bg-[var(--surface-subtle)]/50 px-3.5 py-3">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--signal-emerald)]">
+                        TRIAGE // CLEAR
+                      </p>
+                      <p className="text-xs text-[var(--ink-muted)] mt-0.5">No overdue tasks pending.</p>
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-[var(--border-subtle)]">
+                      {overdueTasks.slice(0, 8).map((task) => (
+                        <div
+                          key={task.id}
+                          className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0"
+                        >
+                          <div className="flex items-center gap-2 min-w-0 flex-1">
+                            <button
+                              type="button"
+                              onClick={() => toggleTask(task)}
+                              aria-label={`Complete overdue task ${task.title}`}
+                              className="shrink-0 cursor-pointer text-[var(--ink-muted)] hover:text-[var(--signal-emerald)]"
+                            >
+                              <Circle className="h-4 w-4" />
+                            </button>
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-medium text-[var(--ink-primary)]">{task.title}</p>
+                              <p className="font-mono text-[10px] text-[var(--ink-muted)] tabular-nums">
+                                {formatShortDate(task.date)} · {task.estimatedMinutes}m
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleMoveOverdueToToday(task)}
+                            className="shrink-0 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer"
+                          >
+                            Move today
+                          </button>
                         </div>
                       ))}
                     </div>
-                  )}
-                </div>
-              )}
-
-              {bottomTab === 'habits' && (
-                scheduledHabits.length === 0 ? (
-                  <div className="mecha-empty-bay flex flex-col items-center justify-center gap-1 text-center py-3 px-3">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-                      HAB-05 // STANDBY
-                    </p>
-                    <p className="text-[11.5px] text-[var(--ink-muted)]">No habits scheduled for this day.</p>
-                  </div>
-                ) : (
-                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                    {scheduledHabits.slice(0, 9).map((habit) => {
-                      const done = data.habitLogs.some(
-                        (l) => l.habitId === habit.id && l.date === selectedDate && l.completed,
-                      );
-                      return (
-                        <div
-                          key={habit.id}
-                          className="flex items-center justify-between gap-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] px-2.5 py-1.5"
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span
-                              className="w-2 h-2 chamfer-xs shrink-0"
-                              style={{ backgroundColor: habit.color }}
-                              aria-hidden="true"
-                            />
-                            <span
-                              className={`truncate text-xs ${
-                                done ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'
-                              }`}
-                            >
-                              {habit.name}
-                            </span>
-                          </div>
-                          <span
-                            className={`shrink-0 font-mono text-[9.5px] uppercase tracking-[0.06em] ${
-                              done ? 'text-[var(--signal-emerald)]' : 'text-[var(--ink-muted)]'
-                            }`}
-                          >
-                            {done ? 'Done' : `${habit.targetValue} ${habit.unit}`}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )
-              )}
-
-              {bottomTab === 'overdue' && (
-                overdueTasks.length === 0 ? (
-                  <div className="mecha-empty-bay flex flex-col items-center justify-center gap-1 text-center py-3 px-3">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--signal-emerald)]">
-                      TRIAGE // CLEAR
-                    </p>
-                    <p className="text-[11.5px] text-[var(--ink-muted)]">No overdue tasks pending.</p>
-                  </div>
-                ) : (
-                  <div className="hud-row-list">
-                    {overdueTasks.slice(0, 8).map((task) => (
-                      <div
-                        key={task.id}
-                        className="flex items-center justify-between gap-2 py-1.5 first:pt-0 last:pb-0"
-                      >
-                        <div className="flex items-center gap-2 min-w-0 flex-1">
-                          <button
-                            type="button"
-                            onClick={() => toggleTask(task)}
-                            aria-label={`Complete overdue task ${task.title}`}
-                            className="shrink-0 cursor-pointer text-[var(--ink-muted)] hover:text-[var(--signal-emerald)]"
-                          >
-                            <Circle className="h-3.5 w-3.5" />
-                          </button>
-                          <div className="min-w-0">
-                            <p className="truncate text-xs font-medium text-[var(--ink-primary)]">{task.title}</p>
-                            <p className="text-[10.5px] text-[var(--ink-muted)]">
-                              {formatShortDate(task.date)} · {task.estimatedMinutes}m
-                            </p>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleMoveOverdueToToday(task)}
-                          className="shrink-0 text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer"
-                        >
-                          Move today
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )
-              )}
-            </HudPanel>
+                  )
+                )}
+              </HudPanel>
+            </aside>
           </div>
         );
       })()}

@@ -112,7 +112,7 @@ export const TelemetryChip: React.FC<TelemetryChipProps> = ({
 /* -------------------------------------------------------------------------- */
 export interface ChamferPanelProps extends React.HTMLAttributes<HTMLElement> {
   as?: 'section' | 'div' | 'article' | 'aside';
-  variant?: 'default' | 'hero' | 'quiet';
+  variant?: 'default' | 'hero' | 'quiet' | 'open';
   chamfer?: 'xs' | 'sm' | 'md' | 'lg';
   brackets?: boolean;
   snapBrackets?: boolean;
@@ -142,7 +142,7 @@ export const ChamferPanel: React.FC<ChamferPanelProps> = ({
   children,
   ...rest
 }) => {
-  const showClamps = clamps ?? chamfer !== 'xs';
+  const showClamps = clamps ?? (variant === 'hero' && chamfer !== 'xs');
   const Tag = as;
   const rafRef = useRef<number | null>(null);
   const cutClass =
@@ -193,6 +193,29 @@ export const ChamferPanel: React.FC<ChamferPanelProps> = ({
     [],
   );
 
+  if (variant === 'open') {
+    return (
+      <Tag
+        onPointerMove={onPointerMove}
+        onPointerLeave={onPointerLeave}
+        className={`mecha-architectural ${interactive ? 'group transition-colors hover:border-[var(--border-strong)]' : ''} ${className}`}
+        {...rest}
+      >
+        {accentTop && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 left-0 right-10 h-[1.5px] z-10"
+            style={{
+              background: `linear-gradient(90deg, ${accentColor} 0%, transparent 72%)`,
+              opacity: 0.72,
+            }}
+          />
+        )}
+        {children}
+      </Tag>
+    );
+  }
+
   return (
     <Tag
       onPointerMove={trackPointer ? handlePointerMove : onPointerMove}
@@ -209,7 +232,7 @@ export const ChamferPanel: React.FC<ChamferPanelProps> = ({
           accentColor={accentTop ? accentColor : undefined}
         />
       )}
-      {(interactive || trackPointer) && (
+      {interactive && (
         <span aria-hidden="true" className="mecha-facet-glint" />
       )}
       {(accentTop || variant === 'hero') && (
@@ -218,18 +241,11 @@ export const ChamferPanel: React.FC<ChamferPanelProps> = ({
           className="pointer-events-none absolute top-[1px] left-1 right-5 h-[1.5px] z-10"
           style={{
             background: `linear-gradient(90deg, ${variant === 'hero' ? 'var(--accent-strong)' : accentColor} 0%, transparent 72%)`,
-            opacity: variant === 'hero' ? 0.94 : 0.62,
+            opacity: variant === 'hero' ? 0.85 : 0.55,
           }}
         />
       )}
-      {variant === 'hero' && (
-        <>
-          <span aria-hidden="true" className="mecha-holo-sweep" />
-          <span aria-hidden="true" className="mecha-energy-seam" />
-          <span aria-hidden="true" className="mecha-panel-trace-packet" />
-        </>
-      )}
-      {!showClamps && (brackets || snapBrackets || variant === 'hero' || interactive) && (
+      {!showClamps && (brackets || snapBrackets || interactive) && (
         <CornerBrackets
           color={variant === 'hero' ? 'var(--accent-strong)' : accentColor}
           allFour={variant === 'hero' || snapBrackets || interactive}
@@ -676,15 +692,11 @@ export const TelemetryRibbon: React.FC<TelemetryRibbonProps> = ({
   className = '',
   testId,
 }) => (
-  <ChamferPanel
-    as="div"
-    chamfer="sm"
-    variant="quiet"
-    clamps={false}
+  <div
     data-testid={testId}
-    className={`min-h-[38px] px-3 py-1.5 flex flex-wrap items-center justify-start gap-x-3 gap-y-1.5 ${className}`}
+    className={`mecha-frame mecha-cut-xs mecha-frame-quiet min-h-[34px] px-3.5 py-1.5 flex flex-wrap items-center justify-start gap-x-3.5 gap-y-1.5 ${className}`}
   >
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 min-w-0">
       {items.map((item, idx) => {
         const accent = item.accentColor ?? 'var(--accent-primary)';
         const isLit = item.active ?? true;
@@ -693,7 +705,7 @@ export const TelemetryRibbon: React.FC<TelemetryRibbonProps> = ({
             {idx > 0 && (
               <span
                 aria-hidden="true"
-                className="hidden sm:inline-block h-3.5 w-[1px] bg-[var(--border-strong)]/50 select-none"
+                className="hidden sm:inline-block h-3.5 w-[1px] bg-[var(--border-strong)]/45 select-none"
               />
             )}
             <div className="inline-flex items-baseline gap-1.5 min-w-0">
@@ -726,13 +738,13 @@ export const TelemetryRibbon: React.FC<TelemetryRibbonProps> = ({
     ) : (
       <span
         aria-hidden="true"
-        className="hidden md:inline-flex ml-auto items-center gap-1.5 shrink-0 font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-secondary)] select-none"
+        className="hidden md:inline-flex ml-auto items-center gap-1.5 shrink-0 font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)] select-none"
       >
-        <span className="h-[5px] w-[5px] rounded-full bg-[#2CE8FF] shadow-[0_0_7px_#2CE8FF] mecha-tip-pulse" />
+        <span className="h-[5px] w-[5px] rounded-full bg-[var(--accent-primary)] dark:bg-[#2CF6FF]" />
         <span>{statusLabel}</span>
       </span>
     )}
-  </ChamferPanel>
+  </div>
 );
 
 /* -------------------------------------------------------------------------- */
@@ -744,7 +756,7 @@ export const HexReactorDial: React.FC<{
   focusPct: number;
   overallPct: number;
   goalsPct?: number;
-  size?: 'sm' | 'md';
+  size?: 'sm' | 'compact' | 'md';
   showLegend?: boolean;
   calibrationRequired?: boolean;
   intensityLevel?: 'minimal' | 'standard' | 'max';
@@ -774,7 +786,12 @@ export const HexReactorDial: React.FC<{
   const [shockwave, setShockwave] = useState(false);
   const [surgeActive, setSurgeActive] = useState(false);
   const previousPct = useRef(overallPct);
-  const dialSize = size === 'sm' ? 'w-[108px] h-[108px] xl:w-[116px] xl:h-[116px]' : 'h-[162px] w-[162px]';
+  const dialSize =
+    size === 'sm'
+      ? 'w-[108px] h-[108px] xl:w-[116px] xl:h-[116px]'
+      : size === 'compact'
+        ? 'h-[144px] w-[144px] xl:h-[154px] xl:w-[154px]'
+        : 'h-[162px] w-[162px]';
   const tracks: Array<{ id: 'habits' | 'tasks' | 'focus'; radius: number; value: number; color: string; width: number }> = [
     { id: 'habits', radius: 94, value: habitPct, color: '#2CF6FF', width: 5.5 },
     { id: 'tasks', radius: 82, value: taskPct, color: '#00D4FF', width: 4.5 },
@@ -1273,7 +1290,8 @@ export const StreakEnergyMeter: React.FC<{
 };
 
 /* -------------------------------------------------------------------------- */
-/* Ambient Operating Environment Backdrop (48px Coord Grid + PCB Data Stream) */
+/* Ambient Operating Environment Backdrop (Calm Endfield Drafting Grid)       */
+/* Zero idle continuous packet animations — dramatically reduces GPU/CPU load */
 /* -------------------------------------------------------------------------- */
 export const AmbientCommandBackdrop: React.FC<{
   pathname?: string;
@@ -1295,23 +1313,23 @@ export const AmbientCommandBackdrop: React.FC<{
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
     >
-      {/* Layer 1: Abyssal sapphire top-horizon volumetric bloom + bottom-center deep-ocean dock glow */}
+      {/* Layer 1: Calm matte atmospheric horizon lighting (static, zero GPU repaint) */}
       <div
-        className="absolute inset-0 opacity-24 dark:opacity-100"
+        className="absolute inset-0 opacity-35 dark:opacity-100"
         style={{
           background:
-            'radial-gradient(ellipse 64% 38% at 50% 0%, rgba(26, 107, 255, 0.14) 0%, rgba(44, 232, 255, 0.04) 44%, transparent 72%), radial-gradient(ellipse 44% 22% at 50% 100%, rgba(14, 232, 154, 0.06) 0%, transparent 70%)',
+            'radial-gradient(ellipse 58% 34% at 72% 12%, rgba(44, 246, 255, 0.06) 0%, rgba(26, 107, 255, 0.03) 42%, transparent 72%), radial-gradient(ellipse 46% 28% at 18% 8%, rgba(255, 107, 26, 0.035) 0%, transparent 66%)',
         }}
       />
 
-      {/* Layer 2: Clearly visible 48px ice-cobalt architectural coordinate grid + crisp 192px + crosshair intersections */}
-      <div className="absolute inset-0 mecha-coord-grid" />
-      <svg className="absolute inset-0 h-full w-full opacity-50 dark:opacity-95" aria-hidden="true">
+      {/* Layer 2: Subtle 48px architectural drafting grid + 192px registration crosshairs */}
+      <div className="absolute inset-0 mecha-coord-grid opacity-55 dark:opacity-65" />
+      <svg className="absolute inset-0 h-full w-full opacity-35 dark:opacity-55" aria-hidden="true">
         <defs>
           <pattern id="vossan-crosshair-192" width="192" height="192" patternUnits="userSpaceOnUse">
             <path
-              d="M 192 0 L 184 0 M 0 0 L 8 0 M 0 192 L 0 184 M 0 0 L 0 8 M 96 90 L 96 102 M 90 96 L 102 96"
-              stroke="rgba(140, 197, 255, 0.24)"
+              d="M 192 0 L 185 0 M 0 0 L 7 0 M 0 192 L 0 185 M 0 0 L 0 7 M 96 92 L 96 100 M 92 96 L 100 96"
+              stroke="rgba(148, 186, 232, 0.22)"
               strokeWidth="1"
               fill="none"
             />
@@ -1320,197 +1338,30 @@ export const AmbientCommandBackdrop: React.FC<{
         <rect width="100%" height="100%" fill="url(#vossan-crosshair-192)" />
       </svg>
 
-      {/* Layer 3A: Full-viewport static 45°-elbow PCB bus trunk lines & junction nodes (painted once) */}
-      <svg
-        viewBox="0 0 1440 900"
-        preserveAspectRatio="none"
-        className="absolute inset-0 h-full w-full opacity-45 dark:opacity-95"
-        aria-hidden="true"
-      >
-        {/* Main ice-cobalt avionics bus rails */}
-        <g fill="none" stroke="rgba(140, 197, 255, 0.20)" strokeWidth="1.2">
-          <path d="M 0 108 H 184 L 220 144 H 520 L 552 112 H 888 L 920 144 H 1244 L 1280 108 H 1440" />
-          <path d="M 0 792 H 210 L 246 756 H 612 L 642 786 H 800 L 830 756 H 1212 L 1248 792 H 1440" />
-          <path d="M 52 0 V 248 L 84 280 V 624 L 52 656 V 900" />
-          <path d="M 1388 0 V 214 L 1356 246 V 650 L 1388 682 V 900" />
-          <path d="M 288 0 V 92 L 320 124 H 460 L 492 92 H 680" />
-          <path d="M 1152 900 V 810 L 1120 778 H 960 L 928 810 H 760" />
-          <path d="M 0 450 H 76 L 108 418 H 168" />
-          <path d="M 1440 450 H 1364 L 1332 482 H 1272" />
-        </g>
-
-        {/* Secondary Aerospace Cobalt & Cyber-Jade live telemetry sub-rails */}
-        <g fill="none" stroke="rgba(46, 139, 255, 0.34)" strokeWidth="1.05">
-          <path d="M 1440 116 H 1286 L 1250 152 H 928" />
-          <path d="M 1380 900 V 688 L 1348 656 V 340" />
-        </g>
-        <g fill="none" stroke="rgba(16, 232, 154, 0.28)" strokeWidth="1">
-          <path d="M 0 116 H 178 L 214 152 H 516" />
-          <path d="M 1440 784 H 1252 L 1216 748 H 842" />
-          <path d="M 60 0 V 242 L 92 274 V 590" />
-        </g>
-
-        {/* Dual-ring machined PCB solder junction nodes */}
-        <g fill="none" stroke="rgba(140, 197, 255, 0.42)" strokeWidth="1">
-          <circle cx="184" cy="108" r="5" />
-          <circle cx="520" cy="144" r="5" />
-          <circle cx="920" cy="144" r="5" />
-          <circle cx="1280" cy="108" r="5" />
-          <circle cx="246" cy="756" r="5" />
-          <circle cx="830" cy="756" r="5" />
-          <circle cx="84" cy="280" r="5" />
-          <circle cx="1356" cy="246" r="5" />
-          <circle cx="108" cy="418" r="4.5" />
-          <circle cx="1332" cy="482" r="4.5" />
-        </g>
-        <g fill="rgba(191, 219, 254, 0.72)">
-          <circle cx="184" cy="108" r="2.2" />
-          <circle cx="520" cy="144" r="2.2" />
-          <circle cx="920" cy="144" r="2.2" />
-          <circle cx="1280" cy="108" r="2.2" />
-          <circle cx="246" cy="756" r="2.2" />
-          <circle cx="830" cy="756" r="2.2" />
-          <circle cx="84" cy="280" r="2.2" />
-          <circle cx="1356" cy="246" r="2.2" />
-        </g>
-        {/* Glowing electric ice-blue, cyber-jade & rare tactical orange active junction vias */}
-        <circle cx="214" cy="152" r="3" fill="#2CE8FF" className={reducedMotion ? undefined : 'mecha-via-pulse'} />
-        <circle cx="1216" cy="748" r="3" fill="#0EE89A" className={reducedMotion ? undefined : 'mecha-via-pulse'} />
-        <circle cx="1250" cy="152" r="3" fill="#2CE8FF" className={reducedMotion ? undefined : 'mecha-via-pulse'} />
-        <circle cx="1348" cy="656" r="2.8" fill="#FF4D1F" className={reducedMotion ? undefined : 'mecha-via-pulse'} />
-      </svg>
-
-      {/* Layer 3B: Pixel-exact 45°-elbow corner PCB bus clusters with offset-path luminous data packets */}
-      <div className="pointer-events-none absolute top-0 left-0 h-[240px] w-[460px] hidden sm:block opacity-55 dark:opacity-100">
-        <svg viewBox="0 0 460 240" width="460" height="240" className="absolute inset-0">
-          <path
-            d="M 12 68 H 144 L 184 108 H 380 L 420 68"
-            fill="none"
-            stroke="rgba(96, 165, 250, 0.42)"
-            strokeWidth="1.25"
-          />
-          <circle cx="144" cy="68" r="3" fill="#2CE8FF" />
-          <circle cx="380" cy="108" r="3" fill="#2CE8FF" />
-        </svg>
-        {!reducedMotion && (
-          <span
-            className="mecha-pcb-rail-packet h-[2.5px] w-[38px]"
-            style={{
-              offsetPath: "path('M 12 68 H 144 L 184 108 H 380 L 420 68')",
-              background: 'linear-gradient(90deg, transparent 0%, #2CE8FF 62%, #EFFBFF 100%)',
-              boxShadow: '0 0 10px rgba(44, 232, 255, 0.94)',
-              animationDuration: '5.6s',
-              animationDelay: '-2.1s',
-            }}
-          />
-        )}
-      </div>
-
-      <div className="pointer-events-none absolute bottom-0 right-0 h-[240px] w-[460px] hidden sm:block opacity-55 dark:opacity-100">
-        <svg viewBox="0 0 460 240" width="460" height="240" className="absolute inset-0">
-          <path
-            d="M 448 168 H 316 L 276 128 H 84 L 44 168"
-            fill="none"
-            stroke="rgba(16, 232, 154, 0.36)"
-            strokeWidth="1.25"
-          />
-          <circle cx="316" cy="168" r="3" fill="#0EE89A" />
-          <circle cx="84" cy="128" r="3" fill="#0EE89A" />
-        </svg>
-        {!reducedMotion && (
-          <span
-            className="mecha-pcb-rail-packet h-[2.5px] w-[34px]"
-            style={{
-              offsetPath: "path('M 448 168 H 316 L 276 128 H 84 L 44 168')",
-              background: 'linear-gradient(90deg, transparent 0%, #0EE89A 62%, #EFFBFF 100%)',
-              boxShadow: '0 0 10px rgba(14, 232, 154, 0.86)',
-              animationDuration: '6.4s',
-              animationDelay: '-3.0s',
-            }}
-          />
-        )}
-      </div>
-
-      {/* Layer 3C: Compositor-only GPU transform optical data packets gliding along trunk rails */}
-      {!reducedMotion && (
-        <div className="absolute inset-0 opacity-65 dark:opacity-100">
-          <span
-            className="mecha-pcb-packet-x absolute left-0 top-[12%] h-[2px] w-[96px]"
-            style={{
-              background: 'linear-gradient(90deg, transparent 0%, rgba(44, 232, 255, 0.92) 64%, #EFFBFF 95%, transparent 100%)',
-              boxShadow: '0 0 10px rgba(46, 139, 255, 0.72)',
-              animationDelay: '-2.2s',
-            }}
-          />
-          <span
-            className="mecha-pcb-packet-x-rev absolute left-0 top-[88%] h-[2px] w-[84px]"
-            style={{
-              background: 'linear-gradient(270deg, transparent 0%, rgba(16, 232, 154, 0.88) 62%, #EFFBFF 95%, transparent 100%)',
-              boxShadow: '0 0 9px rgba(16, 232, 154, 0.65)',
-              animationDelay: '-4.1s',
-            }}
-          />
-          <span
-            className="mecha-pcb-packet-x absolute left-0 top-[50%] h-[1.5px] w-[68px]"
-            style={{
-              background: 'linear-gradient(90deg, transparent 0%, rgba(255, 77, 31, 0.88) 68%, #EFFBFF 96%, transparent 100%)',
-              boxShadow: '0 0 8px rgba(255, 182, 46, 0.65)',
-              animationDuration: '10.6s',
-              animationDelay: '-5.8s',
-            }}
-          />
-          <span
-            className="mecha-pcb-packet-y absolute top-0 left-[3.61%] h-[82px] w-[2px]"
-            style={{
-              background: 'linear-gradient(180deg, transparent 0%, rgba(44, 232, 255, 0.94) 65%, #EFFBFF 95%, transparent 100%)',
-              boxShadow: '0 0 10px rgba(46, 139, 255, 0.72)',
-              animationDelay: '-2.9s',
-            }}
-          />
-          <span
-            className="mecha-pcb-packet-y-rev absolute top-0 left-[96.39%] h-[78px] w-[2px]"
-            style={{
-              background: 'linear-gradient(0deg, transparent 0%, rgba(16, 232, 154, 0.86) 65%, #EFFBFF 95%, transparent 100%)',
-              boxShadow: '0 0 9px rgba(16, 232, 154, 0.62)',
-              animationDelay: '-5.0s',
-            }}
-          />
-        </div>
-      )}
-
-      {/* Layer 4: Vertical outer-edge coordinate rulers (00..90) on >= xl viewports */}
-      <div className="hidden xl:flex fixed left-1.5 top-[48px] bottom-[84px] flex-col justify-between items-start select-none opacity-65 dark:opacity-80">
+      {/* Layer 3: Quiet outer-edge coordinate rulers (00..90) on >= 2xl wide screens */}
+      <div className="hidden 2xl:flex fixed left-2 top-[52px] bottom-[72px] flex-col justify-between items-start select-none opacity-45 dark:opacity-55">
         {edgeCoords.map((coord) => (
           <div key={`L-${coord}`} className="flex items-center gap-1">
-            <span className="h-[1px] w-2 bg-[var(--border-strong)]" />
-            <span className="font-mono text-[8.5px] leading-none tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
+            <span className="h-[1px] w-1.5 bg-[var(--border-strong)]" />
+            <span className="font-mono text-[8px] leading-none tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
               {coord}
             </span>
           </div>
         ))}
       </div>
-      <div className="hidden xl:flex fixed right-1.5 top-[48px] bottom-[84px] flex-col justify-between items-end select-none opacity-65 dark:opacity-80">
+      <div className="hidden 2xl:flex fixed right-2 top-[52px] bottom-[72px] flex-col justify-between items-end select-none opacity-45 dark:opacity-55">
         {edgeCoords.map((coord) => (
           <div key={`R-${coord}`} className="flex items-center gap-1">
-            <span className="font-mono text-[8.5px] leading-none tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
+            <span className="font-mono text-[8px] leading-none tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
               {coord}
             </span>
-            <span className="h-[1px] w-2 bg-[var(--border-strong)]" />
+            <span className="h-[1px] w-1.5 bg-[var(--border-strong)]" />
           </div>
         ))}
       </div>
 
       {/* Static ultra-subtle architectural side framing */}
       <SciFiSideEnvironments pathname={pathname} reducedMotion={reducedMotion} />
-
-      {/* Restrained perimeter vignette (keeps outer PCB rails & edge rulers clearly visible) */}
-      <div
-        className="absolute inset-0 opacity-0 dark:opacity-100"
-        style={{
-          background:
-            'radial-gradient(ellipse 92% 90% at 50% 48%, transparent 58%, rgba(2, 3, 5, 0.78) 100%)',
-        }}
-      />
     </div>
   );
 };
