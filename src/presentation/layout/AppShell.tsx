@@ -48,6 +48,7 @@ import { usePremium } from '../context/PremiumContext';
 import { useOnlineStatus, usePWAInstall, usePwaUpdate } from '../hooks/usePlatformHooks';
 import { Button, Dialog, SegmentedTabs } from '../design-system/primitives';
 import { AmbientCommandBackdrop, TelemetryChip } from '../design-system/hud';
+import { MechaVfxLayer } from '../design-system/MechaVfxLayer';
 import { Sheet } from '../design-system/Sheet';
 import {
   HudCommandDock,
@@ -581,6 +582,7 @@ export const AppShell: React.FC = () => {
         style={{ '--hud-dock-h': `${dockHeight}px` } as React.CSSProperties}
       >
       {/* Atmospheric Technical Environment (suppressed on serene Breathing module) */}
+      <MechaVfxLayer />
       {!isBreathingRoute && (
         <AmbientCommandBackdrop pathname={location.pathname} reducedMotion={reducedMotion} />
       )}
@@ -891,8 +893,8 @@ export const AppShell: React.FC = () => {
       <div
         className={`relative z-10 flex min-h-0 w-full flex-1 items-stretch ${
           isLegacyNav
-            ? 'px-1.5 pt-1 sm:px-3.5 sm:pt-1.5 lg:px-4 lg:pl-0 lg:justify-start pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-2'
-            : 'justify-center px-1.5 pt-1 sm:px-3 sm:pt-1.5 lg:px-3.5 xl:px-6 2xl:px-8'
+            ? 'px-1.5 pt-1.5 sm:px-3.5 sm:pt-2 lg:px-4 lg:pl-0 lg:justify-start pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-2'
+            : 'justify-center px-1.5 pt-1.5 sm:px-3 sm:pt-2 lg:px-3.5 xl:px-6 2xl:px-8'
         }`}
         style={isLegacyNav ? undefined : { paddingBottom: `calc(${dockHeight}px + 5px)` }}
       >
