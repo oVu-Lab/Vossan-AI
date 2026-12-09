@@ -11,6 +11,17 @@ const STATUS_COLORS: Record<HudPanelStatus, string> = {
   offline: 'var(--ink-muted)',
 };
 
+const FLAGSHIP_HERO_CODES = new Set([
+  'PRI-01',
+  'DC-00',
+  'PL-04',
+  'HB-01',
+  'GL-01',
+  'FC-01',
+  'WK-01',
+  'NU-01',
+]);
+
 export interface HudPanelProps {
   code: string;
   title: string;
@@ -49,19 +60,22 @@ const HudPanelComponent: React.FC<HudPanelProps> = ({
   className = '',
   testId,
 }) => {
-  const resolvedSurface: HudPanelSurface = surface ?? (hero ? 'framed' : 'architectural');
-  const codeSignal = status === 'critical' ? 'critical' : hero ? 'accent' : 'titanium';
-  const resolvedWatermark = watermark ?? (code === 'PRI-01' ? '01' : code === 'DC-00' ? 'DC' : undefined);
+  const isFlagshipHero = hero || (surface !== 'open' && FLAGSHIP_HERO_CODES.has(code));
+  const resolvedSurface: HudPanelSurface =
+    surface === 'open' ? 'open' : isFlagshipHero ? 'framed' : surface ?? 'architectural';
+  const codeSignal = status === 'critical' ? 'critical' : isFlagshipHero ? 'accent' : 'titanium';
+  const resolvedWatermark =
+    watermark ?? (code === 'PRI-01' ? '01' : code === 'DC-00' ? 'DC' : code === 'PL-04' ? '04' : undefined);
 
   const headerNode = (
     <div className="hud-panel-header flex items-center justify-between flex-wrap gap-x-3 gap-y-1.5">
       <div className="flex min-w-0 items-center gap-2.5">
-        <span className="hud-panel-code" data-signal={codeSignal}>
+        <span className="hud-panel-code font-mono text-[10px] font-black uppercase" data-signal={codeSignal}>
           {code}
         </span>
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 min-w-0">
-            <h2 className="font-display text-[13px] font-bold uppercase tracking-[0.06em] leading-tight text-[var(--ink-primary)]">
+            <h2 className="font-display text-[13px] font-extrabold uppercase tracking-[0.08em] leading-tight text-[var(--ink-primary)]">
               {title}
             </h2>
             <span className="sr-only">{`Status: ${status}`}</span>
@@ -70,10 +84,10 @@ const HudPanelComponent: React.FC<HudPanelProps> = ({
               className="hud-panel-status-led"
               style={{
                 backgroundColor: STATUS_COLORS[status],
-                boxShadow: status === 'offline' ? undefined : `0 0 7px ${STATUS_COLORS[status]}`,
+                boxShadow: status === 'offline' ? undefined : `0 0 8px ${STATUS_COLORS[status]}`,
               }}
             />
-            {hero && <LiveOperatingEq className="hidden sm:inline-flex shrink-0 whitespace-nowrap ml-1" />}
+            {isFlagshipHero && <LiveOperatingEq className="hidden sm:inline-flex shrink-0 whitespace-nowrap ml-1" />}
           </div>
           {subtitle && (
             <p className="text-[11.5px] leading-snug text-[var(--ink-secondary)]">
@@ -104,7 +118,7 @@ const HudPanelComponent: React.FC<HudPanelProps> = ({
       >
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-0 left-0 h-2.5 w-2.5 border-t border-l border-[var(--border-strong)] opacity-75"
+          className="pointer-events-none absolute top-0 left-0 h-2.5 w-2.5 border-t-2 border-l-2 border-[#2CF6FF]/75 dark:border-[#2CF6FF]/85"
         />
         {headerNode}
         <div className="relative flex flex-1 flex-col min-w-0">
@@ -122,7 +136,7 @@ const HudPanelComponent: React.FC<HudPanelProps> = ({
     );
   }
 
-  // Architectural Mecha Panel (crisp CNC chamfered corners + machined metallic bevel + calm 85/12/3 matte finish)
+  // Architectural Mecha Panel (crisp CNC chamfered corners + smoked glass depth + graphic corner ticks)
   if (resolvedSurface === 'architectural') {
     return (
       <ChamferPanel
@@ -137,16 +151,14 @@ const HudPanelComponent: React.FC<HudPanelProps> = ({
         data-testid={testId}
         style={boot ? { animationDelay: `${bootIndex * 45}ms` } : undefined}
       >
-        {/* Restrained machined top edge catchlight */}
         <span aria-hidden="true" className="hud-panel-highlight" />
-        {/* Crisp geometric corner armor registration ticks (top-left & bottom-right) */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-[5px] left-[5px] h-2 w-2 border-t border-l border-[var(--border-strong)]/80 z-10"
+          className="pointer-events-none absolute top-[5px] left-[5px] h-2.5 w-2.5 border-t-2 border-l-2 border-[#2CF6FF]/70 dark:border-[#2CF6FF]/75 z-10"
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-[5px] right-[5px] h-2 w-2 border-b border-r border-[var(--border-strong)]/70 z-10"
+          className="pointer-events-none absolute bottom-[5px] right-[5px] h-2.5 w-2.5 border-b-2 border-r-2 border-[var(--border-strong)] z-10"
         />
         {headerNode}
         <div className="relative flex flex-1 flex-col min-w-0">
@@ -164,39 +176,44 @@ const HudPanelComponent: React.FC<HudPanelProps> = ({
     );
   }
 
-  // Hero / Framed Focal Module (sculpted chamfer armor reserved strictly for live focal anchors)
+  // Hero / Framed Focal Module (sculpted chamfer armor + living holo sweep + gliding energy seam + schematic grid)
   return (
     <ChamferPanel
       as="section"
-      variant={hero ? 'hero' : 'default'}
+      variant={isFlagshipHero ? 'hero' : 'default'}
       chamfer="lg"
-      trackPointer={hero}
-      data-hero={hero ? 'true' : undefined}
+      trackPointer={isFlagshipHero}
+      data-hero={isFlagshipHero ? 'true' : undefined}
       className={`hud-panel group relative flex h-full flex-col min-w-0 overflow-hidden ${
         compact ? 'p-3.5' : 'p-4 sm:p-5'
       } ${editing ? 'hud-panel-editing' : ''} ${boot ? 'hud-panel-boot' : ''} ${className}`}
       data-testid={testId}
       style={boot ? { animationDelay: `${bootIndex * 45}ms` } : undefined}
     >
-      {/* Top horizontal specular rail */}
       <span aria-hidden="true" className="hud-panel-highlight" />
 
-      {/* Subtle diagonal intake vent hatch strictly on Hero panels */}
-      {hero && (
-        <span
-          aria-hidden="true"
-          className="mecha-vent-hatch pointer-events-none absolute top-[4px] right-[26px] h-[8px] w-20 z-10"
-        />
+      {isFlagshipHero && (
+        <>
+          <span aria-hidden="true" className="mecha-holo-sweep" />
+          <span aria-hidden="true" className="mecha-energy-seam" />
+          <span
+            aria-hidden="true"
+            className="mecha-vent-hatch pointer-events-none absolute top-[4px] right-[26px] h-[8px] w-24 z-10"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-0 mecha-schematic-grid opacity-35 dark:opacity-50"
+          />
+        </>
       )}
 
       {headerNode}
 
-      {/* Direct open content stage (no nested box-in-box mecha-recess-bay wrapper) */}
       <div className="relative flex flex-1 flex-col min-w-0">
         {resolvedWatermark && (
           <span
             aria-hidden="true"
-            className="mecha-watermark right-1 bottom-[-8px] text-[72px] sm:text-[88px]"
+            className="mecha-watermark right-1 bottom-[-8px] text-[76px] sm:text-[92px]"
           >
             {resolvedWatermark}
           </span>
