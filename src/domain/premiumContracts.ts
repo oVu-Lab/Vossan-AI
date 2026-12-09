@@ -360,6 +360,11 @@ export const COMMUNITY_REPORT_REASONS: ReadonlyArray<{ value: CommunityReportRea
   { value: 'other', label: 'Other' },
 ];
 
+export const COMMUNITY_SCREENING_NOTICE_STORAGE_KEY = 'vossan_community_screening_notice_v1' as const;
+
+export const COMMUNITY_SCREENING_DISCLOSURE_NOTICE =
+  'Every post and comment is checked by an automatic filter and by an AI safety model running on Cloudflare, our hosting provider. Only the text you write is checked; your name, nickname, email, age, and IP address are not sent.' as const;
+
 export type CommunityStrikeType = 'warning' | 'pause_24h' | 'suspend_7d' | 'permanent_ban';
 
 export interface CommunityStanding {
@@ -368,6 +373,7 @@ export interface CommunityStanding {
   readonly bannedReason: string | null;
   readonly pausedUntilIso: string | null;
   readonly guidelinesAcceptedAtIso: string | null;
+  readonly screeningNoticeShownAtIso?: string | null;
   readonly aiModerationConsentedAtIso: string | null;
   readonly aiModerationDeclinedAtIso: string | null;
   readonly strikes: ReadonlyArray<{
@@ -405,7 +411,7 @@ export interface CommunityPostRecord {
   readonly category: CommunityPostCategory;
   readonly title: string;
   readonly body: string;
-  readonly status: 'active' | 'hidden_by_moderation';
+  readonly status: 'active' | 'pending_review' | 'hidden_by_moderation';
   readonly commentCount: number;
   readonly isOwnPost: boolean;
   readonly edited: boolean;
@@ -418,7 +424,7 @@ export interface CommunityCommentRecord {
   readonly postId: string;
   readonly author: PublicCommunityProfile;
   readonly body: string;
-  readonly status: 'active' | 'hidden_by_moderation';
+  readonly status: 'active' | 'pending_review' | 'hidden_by_moderation';
   readonly isOwnComment: boolean;
   readonly edited: boolean;
   readonly createdAtIso: string;
@@ -467,7 +473,7 @@ const DISALLOWED_ABUSE_PATTERNS: readonly RegExp[] = [
 /**
  * Layer 1 deterministic content-safety filter (PR 3, Item 2). ALWAYS-ON and
  * authoritative: it runs on every Community post/comment create and update,
- * before any optional Layer 2 AI moderation, and a rejection here is final.
+ * before required Layer 2 AI screening (Cloudflare Workers AI / Llama Guard), and a rejection here is final.
  *
  * Normalization: NFKC + lowercase + collapse of whitespace and of common
  * leetspeak/homoglyph evasions, so `w3ight`, `w e i g h t`, and `ＷＥＩＧＨＴ`
@@ -488,6 +494,7 @@ export interface ContentSafetyCheckResult {
   readonly allowed: boolean;
   readonly reason?: string;
   readonly category?:
+    | 'csam'
     | 'contact_info'
     | 'url'
     | 'self_harm'
@@ -496,6 +503,10 @@ export interface ContentSafetyCheckResult {
     | 'teen_body_metric'
     | 'spam';
 }
+
+const CSAM_INDICATOR_PATTERNS: readonly RegExp[] = [
+  /\b(?:csam|child\s+porn(?:ography)?|cp\s+(?:links?|trade|videos?|pics?)|underage\s+(?:nudes|sex|porn)|minor\s+sexual\s+exploitation)\b/,
+];
 
 const CONTACT_INFO_PATTERNS: readonly RegExp[] = [
   /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/,
