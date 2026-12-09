@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import {
   isAdSuppressedForAgeBandAndRoute,
   isTeenAgeBand,
@@ -18,7 +18,7 @@ import {
   evaluateProviderEligibility,
 } from '../../domain/eligibility';
 import { LEGAL_POLICY_CATALOG } from '../../domain/legalConsent';
-import { PolicyCenterPage } from '../pages/LegalPolicyPages';
+import { LegalPolicyDetailPage, PolicyCenterPage } from '../pages/LegalPolicyPages';
 
 function collectUserFacingFiles(dir: string): string[] {
   const results: string[] = [];
@@ -160,5 +160,35 @@ describe('Launch Copy Consistency, Teen Ads, Teen Custom AI & Legal Hub', () => 
       LEGAL_POLICY_CATALOG.length,
       `Expected ${LEGAL_POLICY_CATALOG.length} policy cards with "Last updated: December 2026", found ${matches.length}`,
     );
+  });
+
+  it('5. Legal policies link to Cloudflare Workers AI Data Usage docs and omit "fail-closed until" in user-facing copy', () => {
+    const cfDocsUrl = 'https://developers.cloudflare.com/workers-ai/platform/data-usage/';
+    for (const slug of ['privacy', 'community-guidelines', 'third-party-services'] as const) {
+      const html = renderToStaticMarkup(
+        <MemoryRouter initialEntries={[`/legal/${slug}`]}>
+          <Routes>
+            <Route path="/legal/:slug" element={<LegalPolicyDetailPage />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+      assert.ok(
+        html.includes(`href="${cfDocsUrl}"`),
+        `Expected /legal/${slug} to render a clickable link to ${cfDocsUrl}`,
+      );
+    }
+
+    for (const policy of LEGAL_POLICY_CATALOG) {
+      const combined = [
+        policy.title,
+        policy.summary,
+        ...policy.sections.flatMap((s) => [s.heading, ...s.paragraphs, ...(s.bullets ?? [])]),
+      ].join(' ');
+      assert.doesNotMatch(
+        combined,
+        /fail-closed until/i,
+        `Policy "${policy.slug}" must not contain user-facing "fail-closed until" copy`,
+      );
+    }
   });
 });
