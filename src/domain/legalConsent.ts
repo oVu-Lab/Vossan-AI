@@ -155,7 +155,7 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
         heading: 'Feature-Level Eligibility, Minors (13+), and Third-Party Providers',
         paragraphs: [
           'Vossan AI is intended for users aged 13 and older and is not directed to children under 13. The minimum cloud account age is 13 years old, or the higher minimum age of digital consent required in your jurisdiction. Users under 13 may not create a cloud account or use Sync, Leaderboard, or Community features. Cloud signup asks for a neutral birth month and year. We discard your birth month and year immediately after signup and store only your age band (13–15, 16–17, or 18+) plus, for accounts under 18, the month you turn 18 (YYYY-MM, automatically cleared once you turn 18). Users aged 13–17 must confirm that a parent or legal guardian has reviewed and agreed to the Terms of Service and Privacy Policy on their behalf. EEA, UK, and Swiss cloud access is fail-closed blocked at launch, and the Cloudflare edge country is used only for launch region gating — it is not stored as your residence.',
-          'Third-party AI providers apply their own independent eligibility rules. Google Gemini API (labeled Advanced (18+)) requires API users to be 18 or older, is hidden for 13–17 cloud accounts, and is disabled in restricted regions. Custom OpenAI-compatible HTTPS endpoints remain fail-closed unless Vossan AI has reviewed and enabled that provider’s published rules.',
+          'Third-party AI providers apply their own independent eligibility rules. Google Gemini API (labeled Advanced (18+)) requires API users to be 18 or older, is hidden for 13–17 cloud accounts, and is disabled in restricted regions. Selecting Google Gemini triggers a region check using only the country Cloudflare detects and stores nothing. You can connect any custom OpenAI-compatible HTTPS provider once you confirm you meet your chosen provider’s terms (HTTPS-only, SSRF protection, and third-party transmission disclosure still apply).',
           'Once Paid Premium launches, checkout will separately ask for an age-of-majority self-declaration (or parent/guardian checkout where required by law). That declaration is not proof of age and does not replace verification required by Stripe or applicable law.',
         ],
       },
@@ -175,22 +175,22 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
           'Browser-direct BYOK by default: Your API key stays in your browser and is not sent to Vossan AI servers in default mode. Prompts, enabled workspace context, and optional meal/coach images are sent directly from your browser to your chosen provider endpoint under that provider’s privacy policy and billing terms.',
           'Optional server-proxy path (disabled in default browser-direct production mode): Source code includes an optional server-proxy transport for self-hosted deployments with temporary per-session encrypted key storage, 10-minute idempotency cache, essential session cookie, and 24-hour expiration.',
           'Google Gemini Unpaid/Free-Tier Warning: Outside the EEA, UK, and Switzerland, Google may use prompts and responses submitted on the unpaid/free Gemini tier to improve its products, and human reviewers may read them. Do not submit sensitive, confidential, or personal information to unpaid Gemini services (especially when using AI Coach or Nutrition Scanner).',
-          'Custom OpenAI-compatible HTTPS endpoints remain fail-closed until Vossan AI reviews and enables the provider’s terms.',
+          'Custom OpenAI-compatible HTTPS endpoints: you can connect any custom HTTPS provider once you confirm you meet your chosen provider’s terms.',
         ],
       },
       {
-        heading: 'Optional Cloud Sync, Community Data, and Layer 2 AI Moderation',
+        heading: 'Optional Cloud Sync, Community Data, and Required Layer 2 AI Safety Screening',
         paragraphs: [
           'Where optional cloud accounts and multi-device sync are enabled, Vossan AI processes account credentials, device metadata, and selected workspace entities on Cloudflare infrastructure. Sensitive categories (personal reflections and AI conversation history) are excluded from sync by default and require separate explicit opt-in plus client-side AES-256-GCM end-to-end encryption before upload.',
           'Community Data Collected: When you participate in the optional text-only Community, Vossan AI stores your posts, comments, nicknames and handles, reports, blocks, moderation strikes, appeals, edit history, and security rate-limit metadata (including hashed IP/rate-limit counters).',
-          'Layer 2 AI Moderation: Every post and comment passes an automatic deterministic safety check (Layer 1). Optional Layer 2 AI screening sends only the raw text of your post or comment (never your name, handle, email, age, or IP) to a non-Gemini OpenAI-compatible moderation service only with your explicit consent, which you can withdraw anytime in Profile > Account Standing.',
+          'Layer 2 AI Safety Screening (Required): Every Community post, comment, and edit is checked first by an automatic deterministic filter (Layer 1) and then by a required AI safety model (Cloudflare Workers AI Llama Guard) running on Cloudflare, our hosting provider. Only the text you write is checked; your name, nickname, email, age, and IP address are not sent. Per Cloudflare’s Workers AI documentation, standard stateless inference has zero data retention and Cloudflare does not use Customer Content processed by Workers AI to train AI models (processed by Cloudflare as our infrastructure provider under its terms).',
         ],
       },
       {
         heading: 'Google AdSense, Non-Personalized Ads, and Your Choices',
         paragraphs: [
           'Loading the application involves standard browser requests to Cloudflare hosting (and Turnstile anti-abuse checks on server endpoints) and Google Fonts for typography. Vossan AI integrates no third-party behavioral tracking or analytics SDK and never sells personal information.',
-          'When Free Premium ad units are active and you grant explicit advertising consent, Vossan AI requests Non-Personalized Ads only for eligible adult Free Premium users; Teen Community pages (13–17) display zero ads. Even for non-personalized ads, Google AdSense may set cookies or local identifiers for frequency capping, aggregated reporting, and fraud prevention. No AdSense script loads in Free Local-First mode or Paid Premium mode (Coming Soon).',
+          'When real Free Premium ad slot IDs are published and you grant explicit advertising consent, Vossan AI requests Non-Personalized Ads only (requestNonPersonalizedAds = 1) for eligible Free Premium users aged 13+. Ages 13–17 may see non-personalized ads outside Community, with zero ads on Teen Community pages and zero ads on Workouts, Nutrition, and Breathing/Wellbeing screens. Even for non-personalized ads, Google AdSense may set cookies or local identifiers for frequency capping, aggregated reporting, and fraud prevention. No AdSense script loads in Free Local-First mode, in Paid Premium mode (Coming Soon), or in blocked launch regions (EEA/UK/CH).',
         ],
         bullets: [
           'Turn off Free Premium Mode anytime in Settings/Profile to return to Free Local-First BYOK mode with zero ads.',
@@ -234,14 +234,14 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
         paragraphs: [
           `Vossan AI is operated by an individual operator (sole proprietor) based in the State of Texas, United States (${OFFICIAL_CONTACT_EMAIL}). The open-source client is licensed under the Apache License 2.0.`,
           'Vossan AI is designed for users aged 13 and older and is not directed to children under 13. The minimum cloud account age is 13 years old, or the higher minimum age of digital consent required in your jurisdiction. Users under 13 may not create a cloud account or use Sync, Leaderboard, or Community features. Cloud signup asks for a neutral birth month and year, discards it immediately after signup, and stores only your age band (13–15, 16–17, or 18+) plus, for accounts under 18, the month you turn 18 (YYYY-MM, automatically cleared at 18); your age tier is locked after signup. Users aged 13–17 must confirm that a parent or legal guardian has reviewed and agreed to the Terms of Service and Privacy Policy on their behalf. Parents or guardians may email vossan.contact@gmail.com with the subject [PARENT REQUEST] to review or delete a minor’s account. Community is split into two isolated text-only spaces — Teen (13–17) and Adult (18+) — governed by our Community Guidelines (/legal/community-guidelines), with zero cross-visibility, no images, links, or direct messages, teen body-metric filters, zero ads on Teen Community pages, and a block on teen access from Australia. US-first edge region gating applies at launch; EEA, UK, and Swiss cloud access is fail-closed blocked.',
-          'Third-party AI providers apply their own independent eligibility rules. Google Gemini API (Advanced (18+)) requires API users to be 18 or older, is hidden for 13–17 cloud accounts, and is disabled in restricted regions. Custom OpenAI-compatible endpoints remain fail-closed unless Vossan AI has verified the provider’s rules.',
+          'Third-party AI providers apply their own independent eligibility rules. Google Gemini API (Advanced (18+)) requires API users to be 18 or older, is hidden for 13–17 cloud accounts, and is disabled in restricted regions. You can connect any custom OpenAI-compatible HTTPS provider once you confirm you meet your chosen provider’s terms.',
         ],
       },
       {
         heading: 'Independent Product Identity and Plans',
         paragraphs: [
           'Vossan AI is an independent local-first productivity workspace — not an AI model provider or partner of Google or Gemini.',
-          'Free (Local-First BYOK) runs locally on your device with zero ads. Free Premium (Ad-Supported, 13+) unlocks hosted Sync, Leaderboard, and Community via non-personalized ads only after explicit consent (currently in zero-ad preview while ad slots are unpublished; Teen Community pages display zero ads). Paid Premium ($0.99/month, Coming Soon) will offer ad-free hosted Sync, Leaderboard, and Community once launched.',
+          'Free (Local-First BYOK) runs locally on your device with zero ads. Free Premium (Ad-Supported, 13+) unlocks hosted Sync, Leaderboard, and Community with non-personalized ads only after explicit advertising consent and once real ad slot IDs are published (zero ads for ages 13–17 on Teen Community, Workouts, Nutrition, and Breathing/Wellbeing screens; EEA/UK/CH blocked). Paid Premium ($0.99/month, Coming Soon) will offer ad-free hosted Sync, Leaderboard, and Community once launched.',
         ],
       },
       {
@@ -316,10 +316,11 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
         ],
       },
       {
-        heading: 'Non-Personalized Ads Only, Zero Ads on Teen Community Pages & Regional Blocks',
+        heading: 'Non-Personalized Ads Only, Teen Protections & Sensitive Category Blocks',
         paragraphs: [
-          'To protect users aged 13+ and avoid cross-site behavioral profiling, Vossan AI configures Google AdSense to request Non-Personalized Ads only. Non-personalized ads rely on contextual information rather than behavioral tracking.',
-          'Teen Community pages (ages 13–17) display zero ads. In addition, EEA, UK, and Switzerland cloud access and ad delivery are fail-closed blocked at launch.',
+          'To protect users aged 13+ and avoid cross-site behavioral profiling, Vossan AI configures Google AdSense to request Non-Personalized Ads only (requestNonPersonalizedAds = 1). Non-personalized ads rely on contextual information rather than behavioral tracking.',
+          'Ages 13–17 may see non-personalized ads outside Community only after explicit advertising consent and once real slot IDs are published. Ages 13–17 see zero ads on Teen Community pages and zero ads on Workouts, Nutrition, and Breathing/Wellbeing screens. In addition, EEA, UK, and Switzerland cloud access and ad delivery are fail-closed blocked at launch.',
+          'We block sensitive ad categories (such as dieting and weight loss, dating, alcohol, and gambling) for all users.',
           'Static site verification metadata (ads.txt and the site verification meta tag) emits no client JavaScript, sets no cookies, and transmits no user data.',
         ],
       },
@@ -329,7 +330,7 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
           'Strict product and consent boundaries govern advertising on Vossan AI:',
         ],
         bullets: [
-          'Advertising never appears in Free Local-First BYOK mode, on Teen Community pages (13–17), or in Paid Premium ($0.99/month, Coming Soon) once launched.',
+          'Advertising never appears in Free Local-First BYOK mode, in Paid Premium ($0.99/month, Coming Soon) once launched, or for ages 13–17 on Teen Community, Workouts, Nutrition, and Breathing/Wellbeing screens.',
           'Advertising appears only for eligible Free Premium users who grant explicit advertising consent after ad slots are published.',
           'Users who decline or withdraw consent will not have advertising scripts loaded and can switch back to Free Local-First mode anytime.',
           'EEA, UK, and Switzerland cloud and ad delivery remain fail-closed blocked at launch; if those regions open later, a Google-certified CMP will be required first.',
@@ -368,15 +369,21 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
           'meridian_premium_state_v1 — local Premium Mode toggle, explicit consent flags, and device sync preferences.',
           'vossan_legal_consent_v1 — local record of legal policy acceptance history and version metadata.',
           'vossan_pwa_install_dismissed_at_v1 — local record of the most recent PWA install-prompt dismissal timestamp, used to avoid repeating the install prompt.',
-          'vossan_eligibility_v1 — local cross-tab mirror of provider-specific AI eligibility declarations (for example, a Gemini 18+ acknowledgment or a custom provider declaration) and of third-party AI disclosure consent records (provider, purpose, and consent timestamp).',
+          'vossan_eligibility_v1 — local cross-tab mirror of provider-specific AI eligibility declarations (for example, a Gemini 18+ acknowledgment or a custom provider confirmation with host and timestamp) and of third-party AI disclosure consent records (provider, purpose, and consent timestamp).',
+          'vossan_signup_age_blocked — local flag set if an under-13 birth date is entered during cloud signup so cloud registration stays blocked on this device while the offline workspace remains usable.',
+          'vossan_last_backup_at_v1 — timestamp of your most recent local JSON backup export.',
+          'vossan_community_screening_notice_v1 — timestamp recording that the one-time Community automated safety screening disclosure notice was shown.',
+          'vossan_provider_guide_seen_v1 — timestamp recording whether you have opened the scripted Custom Provider Guide.',
           'meridian_ui_sound_enabled — local preference for optional UI sound effects.',
+          'vossan_ui_haptics_enabled — local preference for optional haptic feedback.',
+          'vossan.welcome.boot.v1 — local flag recording whether the welcome hero intro animation has already played.',
           'Legacy sync keys (such as meridian_premium_outbox_v1, meridian_premium_conflicts_v1, meridian_premium_entity_sync_state_v1, and meridian_e2ee_sync_key_v1) used only when optional Premium sync is enabled.',
         ],
       },
       {
         heading: 'Browser sessionStorage and PWA Caches',
         paragraphs: [
-          'Vossan AI stores a single session guard key in sessionStorage (meridian.chunk.reload.guard.v1) to prevent infinite reload loops after an application update.',
+          'Vossan AI uses sessionStorage for per-tab UI state only: meridian.chunk.reload.guard.v1 (prevents infinite reload loops after an app update), vossan:command-palette:recent (recent command palette actions), vossan:dashboard-booted and vossan:dashboard-sweep (dashboard intro animation state), and vossan:achievements-sheen (achievements sheen state).',
           'When installed or loaded as a Progressive Web App, the browser Cache API stores static application assets via Workbox precaching and cached Google Fonts stylesheets and font files for offline rendering.',
         ],
       },
@@ -388,7 +395,7 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
         bullets: [
           'meridian_auth_sid — HttpOnly session cookie issued only when you register or sign in to an optional cloud account.',
           'meridian_ai_sid — HttpOnly session cookie issued only when using the explicit server AI proxy transport.',
-          'Google AdSense cookies (e.g., __gads, __gpi, IDE when active) — third-party cookies managed by Google for frequency capping, aggregated reporting, and fraud prevention on Non-Personalized Ads (requestNonPersonalizedAds = 1); never set in Free Local-First mode, on Teen Community pages, or in Paid Premium mode.',
+          'Google AdSense cookies (e.g., __gads, __gpi, IDE when active) — third-party cookies managed by Google for frequency capping, aggregated reporting, and fraud prevention on Non-Personalized Ads (requestNonPersonalizedAds = 1), set only after explicit advertising consent and once real slot IDs are published; never set in Free Local-First mode, in Paid Premium mode, in EEA/UK/CH, or for ages 13–17 on Teen Community, Workouts, Nutrition, and Breathing/Wellbeing screens.',
         ],
       },
       {
@@ -424,6 +431,7 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
           'Cloudflare D1 and Durable Objects for optional Premium cloud accounts, sync storage, leaderboards, and community features.',
           'Cloudflare Turnstile for anti-abuse verification on protected server endpoints.',
           'Cloudflare DNS-over-HTTPS used server-side as part of the SSRF guard when validating custom AI endpoint hostnames.',
+          'Cloudflare Workers AI (Llama Guard) for required automated safety screening of Community text — only the text you write is checked (no name, nickname, email, age, or IP); processed by Cloudflare as our infrastructure provider under its terms (zero data retention and no training on standard stateless inference per Cloudflare Workers AI documentation).',
         ],
       },
       {
@@ -433,13 +441,13 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
         ],
         bullets: [
           'Google Gemini API (Advanced (18+)) — governed independently by Google’s Gemini API Additional Terms, which require API users to be 18 or older and exclude restricted regions. Hidden for 13–17 cloud accounts and disabled in restricted regions. Outside EEA/UK/CH, Google may use unpaid/free-tier prompts and responses to improve products and human reviewers may read them; do not submit sensitive or personal data on the free tier.',
-          'Custom OpenAI-compatible HTTPS endpoints — evaluated independently under each provider’s own terms. Unknown or unverified custom endpoints remain fail-closed until Vossan AI has reviewed and enabled that provider’s published rules.',
+          'Custom OpenAI-compatible HTTPS endpoints — evaluated independently under each provider’s own terms. You can connect any custom HTTPS provider once you confirm you meet your chosen provider’s terms (HTTPS-only, SSRF protection, and third-party transmission disclosure always apply).',
         ],
       },
       {
         heading: 'Fonts, Advertising, and Payments',
         paragraphs: [
-          'Google Fonts stylesheets load application typography. Google AdSense integration is enabled in source (configured for Non-Personalized Ads only, zero ads on Teen Community pages, and EEA/UK/CH blocked at launch) and remains fail-closed with zero ad requests until ad slot IDs are published and the user grants explicit advertising consent.',
+          'Google Fonts stylesheets load application typography. Google AdSense integration is enabled in source (configured for Non-Personalized Ads only, zero ads for ages 13–17 on Teen Community, Workouts, Nutrition, and Breathing/Wellbeing screens, and EEA/UK/CH blocked at launch) and remains fail-closed with zero ad requests until ad slot IDs are published and the user grants explicit advertising consent.',
           'Stripe will process Paid Premium ($0.99/month — Coming Soon) subscriptions via Stripe Checkout and the Stripe Billing Portal once Paid Premium launches. Vossan AI does not bind a transactional email provider by default and integrates no third-party behavioral analytics SDK.',
         ],
       },
@@ -554,7 +562,7 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
         ],
         bullets: [
           'Cloudflare (infrastructure storage and processing) — receives workout, nutrition, and wellbeing sync records only when an eligible 16+ user explicitly opts into cloud health-data sync.',
-          'Your Chosen BYOK AI Provider (for example, Google Gemini for eligible 18+ users in supported regions, or a verified OpenAI-compatible provider) — receives meal photos or enabled workout/wellbeing context ONLY when you explicitly trigger AI Coach or Nutrition Scanner.',
+          'Your Chosen BYOK AI Provider (for example, Google Gemini for eligible 18+ users in supported regions, or a custom OpenAI-compatible HTTPS provider once you confirm you meet your chosen provider’s terms) — receives meal photos or enabled workout/wellbeing context ONLY when you explicitly trigger AI Coach or Nutrition Scanner.',
         ],
       },
       {
@@ -658,8 +666,9 @@ export const LEGAL_POLICY_CATALOG: readonly LegalPolicyDefinition[] = [
       {
         heading: 'How Posts Are Screened',
         paragraphs: [
-          'Every post and comment passes an automatic deterministic safety check first (Layer 1). It blocks links, personal/contact information, sexual content, self-harm and eating-disorder promotion, and — in teen spaces — body weight, measurements, and calorie numbers.',
-          'Optional AI screening (Layer 2) may also review your post or comment ONLY if you agreed to it. It sends ONLY the raw text you wrote to a non-Gemini OpenAI-compatible moderation service — never your name, handle, email, age, or IP address. You can withdraw consent anytime in Profile > Account Standing; while AI screening is enabled and your consent is off, new posts and comments are paused while your local workspace and export keep working.',
+          'Every post, comment, and edit passes an automatic deterministic safety check first (Layer 1). It blocks links, personal/contact information, sexual content, self-harm and eating-disorder promotion, and — in teen spaces — body weight, measurements, and calorie numbers.',
+          'Required AI safety screening (Layer 2): After Layer 1, every post, comment, and edit is checked by an AI safety model (Llama Guard) running on Cloudflare Workers AI, our hosting provider. Only the text you write is checked — your name, nickname, email, age, and IP address are not sent. Per Cloudflare’s Workers AI documentation, standard stateless inference has zero data retention and Cloudflare does not train on Customer Content (processed by Cloudflare as our infrastructure provider under its terms).',
+          'If Layer 2 blocks a post or comment, you will see the Community Guidelines category and a short reason so you can edit, plus a "Request human review" action to appeal. If the screening model is temporarily unavailable or times out, your post is held as pending review (hidden from feeds) and retried automatically — unscreened content is never published.',
         ],
       },
       {
