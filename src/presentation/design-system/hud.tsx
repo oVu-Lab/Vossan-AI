@@ -756,7 +756,7 @@ export const HexReactorDial: React.FC<{
   focusPct: number;
   overallPct: number;
   goalsPct?: number;
-  size?: 'sm' | 'compact' | 'md';
+  size?: 'sm' | 'compact' | 'md' | 'hero';
   showLegend?: boolean;
   calibrationRequired?: boolean;
   intensityLevel?: 'minimal' | 'standard' | 'max';
@@ -791,7 +791,9 @@ export const HexReactorDial: React.FC<{
       ? 'w-[108px] h-[108px] xl:w-[116px] xl:h-[116px]'
       : size === 'compact'
         ? 'h-[144px] w-[144px] xl:h-[154px] xl:w-[154px]'
-        : 'h-[162px] w-[162px]';
+        : size === 'hero'
+          ? 'h-[236px] w-[236px] sm:h-[268px] sm:w-[268px]'
+          : 'h-[162px] w-[162px]';
   const tracks: Array<{ id: 'habits' | 'tasks' | 'focus'; radius: number; value: number; color: string; width: number }> = [
     { id: 'habits', radius: 94, value: habitPct, color: '#2CF6FF', width: 5.5 },
     { id: 'tasks', radius: 82, value: taskPct, color: '#00D4FF', width: 4.5 },
