@@ -27,7 +27,7 @@ import {
   Select,
   TextArea,
 } from '../design-system/primitives';
-import { ChamferPanel, SegmentedGauge, TelemetryRibbon , CommandHeader } from '../design-system/hud';
+import { ChamferPanel, CommandHeader, SegmentedGauge } from '../design-system/hud';
 import { emitMechaVfx } from '../design-system/MechaVfxLayer';
 import { playInterfaceSound } from '../design-system/sound';
 
@@ -357,7 +357,8 @@ export const WorkoutsDashboardPage: React.FC = () => {
           )}
 
           {deckTab === 'quick-log' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
               {quickMovePresets.map((preset) => (
                 <button
                   key={preset.id}
@@ -382,12 +383,13 @@ export const WorkoutsDashboardPage: React.FC = () => {
                   </p>
                 </button>
               ))}
+              </div>
             </div>
           )}
 
           {deckTab === 'exercises' && (
-            <div className="flex flex-col gap-2.5 flex-1 justify-between">
-              <div className="divide-y divide-[var(--border-subtle)]/60">
+            <div className="flex flex-col gap-2.5 flex-1 min-h-0 justify-between">
+              <div className="divide-y divide-[var(--border-subtle)]/60 flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1">
                 {data.exercises.slice(0, 6).map((ex, idx) => (
                   <div key={ex.id} className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
                     <div className="flex items-baseline gap-2.5 min-w-0">
@@ -409,7 +411,7 @@ export const WorkoutsDashboardPage: React.FC = () => {
                   </div>
                 ))}
               </div>
-              <div className="flex items-center justify-between pt-2.5 border-t border-[var(--border-subtle)] text-[11px] font-mono text-[var(--ink-muted)]">
+              <div className="shrink-0 flex items-center justify-between pt-2.5 border-t border-[var(--border-subtle)] text-[11px] font-mono text-[var(--ink-muted)]">
                 <span>{data.exercises.length} exercises indexed</span>
                 <Link
                   to="/workouts/library"
