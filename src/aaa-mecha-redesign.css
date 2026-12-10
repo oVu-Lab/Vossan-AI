@@ -1,85 +1,91 @@
 /* ==========================================================================
-   VOSSAN AI — FLAGSHIP SCI-FI MECHA GAME OS DESIGN SYSTEM
-   Sculptural Obsidian-Graphite & Aerospace Ceramic Materiality
-   Atmospheric Volumetric Depth · Tactile Interaction Physics · Restraint VFX
-   Zero Solid-White Highlight Slabs · Strict Reduced-Motion & Minimal-HUD Off
+   VOSSAN AI — PURE-CSS / SVG GAME-UI CRAFT SYSTEM
+   Neutral Obsidian & Tungsten Graphite (Dark) · Aerospace Ceramic (Light)
+   90/7/3 Color Discipline · 1px Specular Rim Depth · Tactile Restraint VFX
+   Zero Solid-White Dark-Mode Slabs · Strict Reduced-Motion & Minimal-HUD Off
    ========================================================================== */
 
 :root {
   --mecha-acid-lime: #3F6212;
-  --mecha-plate-invert-bg: rgba(15, 23, 42, 0.06);
-  --mecha-plate-invert-ink: #0F172A;
-  --endfield-hairline: rgba(15, 23, 42, 0.10);
-  --endfield-hairline-strong: rgba(15, 23, 42, 0.20);
-  --endfield-surface: rgba(255, 255, 255, 0.88);
+  --mecha-plate-invert-bg: rgba(17, 19, 24, 0.055);
+  --mecha-plate-invert-ink: #111318;
+  --endfield-hairline: rgba(17, 19, 24, 0.09);
+  --endfield-hairline-strong: rgba(17, 19, 24, 0.18);
+  --endfield-surface: rgba(255, 255, 255, 0.90);
   --endfield-surface-elevated: #FFFFFF;
-  --endfield-stage-glow: rgba(20, 86, 198, 0.075);
+  --endfield-stage-glow: rgba(20, 86, 198, 0.055);
   --endfield-accent: #1456C6;
-  --endfield-signal: #EA580C;
-  --vossan-bay-bg: linear-gradient(162deg, rgba(255, 255, 255, 0.96) 0%, rgba(246, 249, 254, 0.92) 100%);
-  --vossan-bay-shadow: 0 12px 32px -18px rgba(10, 16, 29, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.95);
-  --vossan-bay-border: rgba(15, 23, 42, 0.12);
+  --endfield-signal: #D94E0A;
+  --vossan-trough-bg: #EAEAE5;
+  --vossan-trough-shadow: inset 0 1px 3px rgba(17, 19, 24, 0.08), inset 0 -1px 0 rgba(255, 255, 255, 0.72);
+  --vossan-bay-bg: linear-gradient(168deg, #FFFFFF 0%, #F9F9F6 100%);
+  --vossan-bay-shadow: 0 14px 34px -22px rgba(17, 19, 24, 0.14), inset 0 1px 0 #FFFFFF;
+  --vossan-bay-border: rgba(17, 19, 24, 0.10);
+  --vossan-grain-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.025'/%3E%3C/svg%3E");
 }
 
 .dark {
-  --mecha-acid-lime: #A3FF12;
-  --mecha-plate-invert-bg: rgba(11, 20, 35, 0.88);
-  --mecha-plate-invert-ink: #A5F3FC;
-  --endfield-hairline: rgba(148, 197, 255, 0.10);
-  --endfield-hairline-strong: rgba(148, 197, 255, 0.22);
-  --endfield-surface: rgba(10, 16, 28, 0.72);
-  --endfield-surface-elevated: rgba(13, 21, 36, 0.92);
-  --endfield-stage-glow: rgba(44, 246, 255, 0.12);
-  --endfield-accent: #2CF6FF;
+  --mecha-acid-lime: #22D38A;
+  --mecha-plate-invert-bg: rgba(22, 25, 30, 0.92);
+  --mecha-plate-invert-ink: #D8E2EC;
+  --endfield-hairline: rgba(255, 255, 255, 0.075);
+  --endfield-hairline-strong: rgba(255, 255, 255, 0.16);
+  --endfield-surface: rgba(17, 19, 23, 0.86);
+  --endfield-surface-elevated: rgba(22, 25, 30, 0.96);
+  --endfield-stage-glow: rgba(44, 232, 245, 0.075);
+  --endfield-accent: #2CE8F5;
   --endfield-signal: #FF6B1A;
-  --vossan-bay-bg: linear-gradient(162deg, rgba(16, 25, 42, 0.82) 0%, rgba(9, 14, 25, 0.90) 60%, rgba(7, 11, 20, 0.94) 100%);
-  --vossan-bay-shadow: 0 20px 48px -24px rgba(0, 0, 0, 0.88), inset 0 1px 0 rgba(226, 242, 255, 0.10);
-  --vossan-bay-border: rgba(148, 197, 255, 0.14);
+  --vossan-trough-bg: #060708;
+  --vossan-trough-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.78), inset 0 -1px 0 rgba(255, 255, 255, 0.045);
+  --vossan-bay-bg: linear-gradient(168deg, rgba(24, 27, 32, 0.92) 0%, rgba(16, 18, 22, 0.95) 58%, rgba(12, 13, 16, 0.98) 100%);
+  --vossan-bay-shadow: 0 22px 52px -26px rgba(0, 0, 0, 0.92), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  --vossan-bay-border: rgba(255, 255, 255, 0.085);
 
   --mecha-border-grad: linear-gradient(
-    140deg,
-    rgba(210, 236, 255, 0.20) 0%,
-    rgba(44, 246, 255, 0.16) 36%,
-    rgba(92, 118, 152, 0.08) 70%,
-    rgba(255, 107, 26, 0.16) 100%
+    145deg,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(255, 255, 255, 0.07) 42%,
+    rgba(255, 255, 255, 0.03) 76%,
+    rgba(44, 232, 245, 0.14) 100%
   );
   --mecha-border-hero: linear-gradient(
-    136deg,
-    rgba(226, 244, 255, 0.36) 0%,
-    rgba(44, 246, 255, 0.30) 34%,
-    rgba(92, 118, 152, 0.10) 68%,
-    rgba(255, 107, 26, 0.32) 100%
+    142deg,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(44, 232, 245, 0.24) 36%,
+    rgba(255, 255, 255, 0.05) 72%,
+    rgba(255, 107, 26, 0.22) 100%
   );
   --mecha-plate-bg: linear-gradient(
-    160deg,
-    rgba(14, 21, 35, 0.86) 0%,
-    rgba(9, 14, 24, 0.92) 58%,
-    rgba(6, 10, 18, 0.96) 100%
+    166deg,
+    rgba(23, 26, 31, 0.94) 0%,
+    rgba(15, 17, 21, 0.96) 58%,
+    rgba(11, 12, 15, 0.98) 100%
   );
 }
 
 /* -------------------------------------------------------------------------- */
-/* 1. Seamless Atmospheric Cockpit Canvas (Zero Nested Cage, Zero Grid Noise) */
+/* 1. True Neutral Obsidian / Aerospace Ceramic Canvas + Subtle Matte Grain   */
 /* -------------------------------------------------------------------------- */
 .dark .hud-plate-fill,
 .dark .vossan-cockpit-stage {
-  background-color: #05080F;
+  background-color: #090A0C;
   background-image:
-    radial-gradient(900px circle at 24% 18%, rgba(44, 246, 255, 0.075) 0%, transparent 60%),
-    radial-gradient(720px circle at 84% 78%, rgba(255, 107, 26, 0.05) 0%, transparent 58%),
-    radial-gradient(640px circle at 52% 48%, rgba(20, 86, 198, 0.06) 0%, transparent 68%);
+    var(--vossan-grain-svg),
+    radial-gradient(960px circle at 50% -10%, rgba(255, 255, 255, 0.034) 0%, transparent 56%),
+    radial-gradient(640px circle at 22% 38%, rgba(44, 232, 245, 0.038) 0%, transparent 62%);
 }
 
 :root:not(.dark) .hud-plate-fill,
 :root:not(.dark) .vossan-cockpit-stage {
-  background-color: #F4F7FC;
+  background-color: #F4F4F1;
   background-image:
-    radial-gradient(860px circle at 24% 18%, rgba(20, 86, 198, 0.06) 0%, transparent 62%),
-    radial-gradient(680px circle at 84% 78%, rgba(234, 88, 12, 0.04) 0%, transparent 58%);
+    var(--vossan-grain-svg),
+    radial-gradient(880px circle at 50% -12%, rgba(255, 255, 255, 0.72) 0%, transparent 58%),
+    radial-gradient(640px circle at 20% 24%, rgba(20, 86, 198, 0.036) 0%, transparent 62%);
 }
 
 /* -------------------------------------------------------------------------- */
-/* 2. Refined Low-Glare Index Callouts (ZERO Solid White Slabs in Dark Mode)  */
+/* 2. Machined Index Tags (Zero Solid-White Dark-Mode Slabs)                  */
 /* -------------------------------------------------------------------------- */
 .endfield-invert-plate,
 .vossan-index-tag {
@@ -89,8 +95,8 @@
   padding: 2px 9px 2px 7px;
   background: var(--mecha-plate-invert-bg);
   color: var(--mecha-plate-invert-ink);
-  border: 1px solid rgba(15, 23, 42, 0.15);
-  border-left: 2.5px solid var(--endfield-accent);
+  border: 1px solid rgba(17, 19, 24, 0.13);
+  border-left: 2px solid var(--endfield-accent);
   font-family: var(--font-mono);
   font-size: 9.5px;
   font-weight: 700;
@@ -98,62 +104,162 @@
   text-transform: uppercase;
   line-height: 1.35;
   clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
 }
 
 .dark .endfield-invert-plate,
 .dark .vossan-index-tag {
-  background: linear-gradient(90deg, rgba(16, 30, 52, 0.92) 0%, rgba(10, 18, 32, 0.86) 100%);
-  color: #BAEFFF;
-  border: 1px solid rgba(44, 246, 255, 0.28);
-  border-left: 2.5px solid #2CF6FF;
-  box-shadow: inset 0 1px 0 rgba(200, 240, 255, 0.10), 0 0 12px -6px rgba(44, 246, 255, 0.45);
+  background: linear-gradient(90deg, rgba(28, 32, 38, 0.94) 0%, rgba(18, 20, 24, 0.90) 100%);
+  color: #D9E4EE;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-left: 2px solid var(--endfield-accent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 /* -------------------------------------------------------------------------- */
-/* 3. Sculptural Game-OS Materiality (Layered Glass/Alloy Bays & Surfaces)    */
+/* 3. Sculptural Pure-CSS Materiality (Specular Rim, Recessed Wells, Bays)    */
 /* -------------------------------------------------------------------------- */
+.vossan-trough {
+  background: var(--vossan-trough-bg);
+  border: 1px solid var(--endfield-hairline);
+  box-shadow: var(--vossan-trough-shadow);
+}
+
 .vossan-bay {
   position: relative;
   background: var(--vossan-bay-bg);
   border: 1px solid var(--vossan-bay-border);
   box-shadow: var(--vossan-bay-shadow);
-  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
 }
 
 .vossan-bay-hero,
 .endfield-strike-plate {
   position: relative;
-  background: linear-gradient(155deg, rgba(18, 29, 48, 0.90) 0%, rgba(10, 16, 28, 0.94) 58%, rgba(7, 11, 20, 0.98) 100%);
-  border: 1px solid rgba(148, 197, 255, 0.20);
-  border-top: 2px solid var(--endfield-accent);
-  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  background: linear-gradient(166deg, rgba(28, 31, 37, 0.95) 0%, rgba(18, 20, 24, 0.97) 58%, rgba(13, 14, 17, 0.99) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
   box-shadow:
-    0 24px 56px -24px rgba(0, 0, 0, 0.90),
-    inset 0 1px 0 rgba(226, 244, 255, 0.14),
-    inset 0 0 36px -22px rgba(44, 246, 255, 0.18);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+    0 26px 58px -26px rgba(0, 0, 0, 0.94),
+    inset 0 1px 0 rgba(255, 255, 255, 0.13);
 }
 
 :root:not(.dark) .vossan-bay-hero,
 :root:not(.dark) .endfield-strike-plate {
-  background: linear-gradient(155deg, #FFFFFF 0%, #F4F8FE 100%);
-  border: 1px solid rgba(15, 23, 42, 0.16);
-  border-top: 2px solid var(--endfield-accent);
-  box-shadow: 0 18px 40px -22px rgba(10, 16, 29, 0.18), inset 0 1px 0 #FFFFFF;
+  background: linear-gradient(166deg, #FFFFFF 0%, #F9F9F6 100%);
+  border: 1px solid rgba(17, 19, 24, 0.13);
+  border-top: 1px solid rgba(17, 19, 24, 0.18);
+  box-shadow:
+    0 18px 40px -24px rgba(17, 19, 24, 0.16),
+    inset 0 1px 0 #FFFFFF;
 }
 
-/* Tactile game-menu interaction physics: optical sweep + mechanical press */
+/* Precision Chrono-Phase Rail (Borderless Continuous Horizontal Bar) */
+.vossan-phase-rail {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--vossan-trough-bg);
+  border-top: 1px solid var(--endfield-hairline);
+  border-bottom: 1px solid var(--endfield-hairline-strong);
+  box-shadow: var(--vossan-trough-shadow);
+}
+
+.vossan-phase-segment {
+  position: relative;
+  text-align: left;
+  padding: 0.5rem 0.55rem 0.6rem;
+  transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms ease;
+}
+
+.vossan-phase-segment + .vossan-phase-segment::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 20%;
+  bottom: 20%;
+  width: 1px;
+  background: var(--endfield-hairline);
+}
+
+.vossan-phase-segment::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--endfield-accent);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
+  opacity: 0;
+}
+
+.vossan-phase-segment[data-active='true'] {
+  background: linear-gradient(180deg, rgba(44, 232, 245, 0.06) 0%, rgba(44, 232, 245, 0.015) 100%);
+}
+
+:root:not(.dark) .vossan-phase-segment[data-active='true'] {
+  background: linear-gradient(180deg, #FFFFFF 0%, rgba(20, 86, 198, 0.04) 100%);
+}
+
+.vossan-phase-segment[data-active='true']::after {
+  transform: scaleX(1);
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .vossan-phase-segment:hover:not([data-active='true']) {
+    background: rgba(255, 255, 255, 0.025);
+  }
+  :root:not(.dark) .vossan-phase-segment:hover:not([data-active='true']) {
+    background: rgba(17, 19, 24, 0.03);
+  }
+}
+
+/* Open Mission Runway Objective Row with Precision Lock-On Hover */
+.vossan-runway-row {
+  position: relative;
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vossan-runway-row::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  background: var(--endfield-accent);
+  transform: scaleY(0);
+  transform-origin: center;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) {
+  .vossan-runway-row:hover {
+    background: rgba(255, 255, 255, 0.032);
+  }
+  :root:not(.dark) .vossan-runway-row:hover {
+    background: rgba(17, 19, 24, 0.032);
+  }
+  .vossan-runway-row:hover::before,
+  .vossan-runway-row:focus-within::before {
+    transform: scaleY(1);
+  }
+}
+
+/* Tactile Game-Menu Interaction Physics: Optical Sweep + Corner Lock-On + Press Weight */
 .vossan-interactive {
   position: relative;
   overflow: hidden;
   transition:
-    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 160ms ease,
-    background-color 160ms ease,
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms ease,
+    background-color 150ms ease,
     box-shadow 180ms ease;
 }
 
@@ -163,22 +269,22 @@
   position: absolute;
   inset: 0;
   background: linear-gradient(
-    110deg,
-    transparent 20%,
-    rgba(44, 246, 255, 0.08) 48%,
-    rgba(255, 255, 255, 0.06) 52%,
-    transparent 80%
+    112deg,
+    transparent 24%,
+    rgba(255, 255, 255, 0.065) 49%,
+    rgba(44, 232, 245, 0.06) 53%,
+    transparent 78%
   );
   transform: translateX(-125%);
-  transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 380ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 :root:not(.dark) .vossan-interactive::before {
   background: linear-gradient(
-    110deg,
-    transparent 20%,
-    rgba(20, 86, 198, 0.06) 50%,
-    transparent 80%
+    112deg,
+    transparent 24%,
+    rgba(20, 86, 198, 0.055) 50%,
+    transparent 78%
   );
 }
 
@@ -187,25 +293,24 @@
     transform: translateX(125%);
   }
   .vossan-interactive:hover {
-    border-color: rgba(44, 246, 255, 0.42);
+    border-color: rgba(44, 232, 245, 0.36);
     transform: translateY(-1px);
   }
   :root:not(.dark) .vossan-interactive:hover {
-    border-color: rgba(20, 86, 198, 0.38);
+    border-color: rgba(20, 86, 198, 0.36);
   }
 }
 
 .vossan-interactive:active {
-  transform: translateY(0) scale(0.988);
+  transform: translateY(0.5px) scale(0.988);
 }
 
-/* Unboxed holographic stage — smooth atmospheric depth without grid clutter */
+/* Unboxed Holographic Stage — Surgical Focal Illumination on Neutral Canvas */
 .endfield-stage {
   position: relative;
-  background: radial-gradient(460px circle at 44% 48%, var(--endfield-stage-glow) 0%, transparent 72%);
+  background: radial-gradient(440px circle at 32% 50%, var(--endfield-stage-glow) 0%, transparent 72%);
 }
 
-/* Controlled volumetric glow strictly behind the Dashboard & Focus Reactors */
 .endfield-reactor-halo {
   position: relative;
 }
@@ -214,12 +319,12 @@
   content: '';
   pointer-events: none;
   position: absolute;
-  inset: -34px;
+  inset: -28px;
   border-radius: 9999px;
   background: radial-gradient(
     circle at 50% 50%,
-    rgba(44, 246, 255, 0.18) 0%,
-    rgba(20, 120, 255, 0.07) 42%,
+    rgba(44, 232, 245, 0.13) 0%,
+    rgba(255, 255, 255, 0.03) 44%,
     transparent 70%
   );
   z-index: 0;
@@ -228,13 +333,13 @@
 :root:not(.dark) .endfield-reactor-halo::before {
   background: radial-gradient(
     circle at 50% 50%,
-    rgba(20, 86, 198, 0.12) 0%,
-    rgba(20, 86, 198, 0.04) 46%,
-    transparent 70%
+    rgba(20, 86, 198, 0.09) 0%,
+    rgba(20, 86, 198, 0.025) 48%,
+    transparent 72%
   );
 }
 
-/* Crisp bordered micro-tag for READY / LIVE / LOCKED states */
+/* Crisp State Micro-Tag (Restrained Neutral by Default, Surgical Color When Live/Locked) */
 .endfield-state-tag {
   display: inline-flex;
   align-items: center;
@@ -246,30 +351,30 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
   border: 1px solid var(--endfield-hairline-strong);
-  color: var(--ink-secondary);
-  background: rgba(148, 197, 255, 0.05);
+  color: var(--ink-muted);
+  background: rgba(255, 255, 255, 0.03);
 }
 
 .endfield-state-tag[data-state='LIVE'] {
-  border-color: rgba(44, 246, 255, 0.45);
+  border-color: rgba(44, 232, 245, 0.38);
   color: var(--endfield-accent);
-  background: rgba(44, 246, 255, 0.10);
+  background: rgba(44, 232, 245, 0.08);
 }
 
 .endfield-state-tag[data-state='LOCKED'] {
-  border-color: rgba(34, 255, 155, 0.45);
+  border-color: rgba(34, 211, 138, 0.40);
   color: var(--signal-emerald);
-  background: rgba(34, 255, 155, 0.10);
+  background: rgba(34, 211, 138, 0.08);
 }
 
 :root:not(.dark) .endfield-state-tag {
-  background: rgba(10, 16, 29, 0.04);
+  background: rgba(17, 19, 24, 0.035);
 }
 
 :root:not(.dark) .endfield-state-tag[data-state='LIVE'] {
-  border-color: rgba(20, 86, 198, 0.44);
+  border-color: rgba(20, 86, 198, 0.38);
   color: #1456C6;
-  background: rgba(20, 86, 198, 0.08);
+  background: rgba(20, 86, 198, 0.07);
 }
 
 .endfield-datum-rail {
@@ -284,12 +389,18 @@
   gap: 0.25rem;
   padding: 0.6rem 0.75rem 0.6rem 0.9rem;
   border-left: 2px solid var(--endfield-hairline-strong);
-  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease;
 }
 
 .endfield-callout:hover,
 .endfield-callout:focus-visible {
-  background-color: var(--surface-hover);
+  background-color: rgba(255, 255, 255, 0.035);
+  border-left-color: var(--endfield-accent);
+}
+
+:root:not(.dark) .endfield-callout:hover,
+:root:not(.dark) .endfield-callout:focus-visible {
+  background-color: rgba(17, 19, 24, 0.035);
   border-left-color: var(--endfield-accent);
 }
 
@@ -301,6 +412,7 @@
   padding: 0.7rem 0.9rem;
   background: var(--vossan-bay-bg);
   border: 1px solid var(--vossan-bay-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
   clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
   transition: border-color 150ms ease, background-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
 }
@@ -315,7 +427,7 @@
   border-color: var(--endfield-accent);
   background: var(--endfield-surface-elevated);
   transform: translateY(-1px);
-  box-shadow: 0 12px 28px -18px rgba(44, 246, 255, 0.32);
+  box-shadow: 0 12px 26px -18px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 .endfield-strip {
@@ -325,48 +437,43 @@
 }
 
 .endfield-strip:hover {
-  background-color: rgba(44, 246, 255, 0.045);
+  background-color: rgba(255, 255, 255, 0.03);
 }
 
 :root:not(.dark) .endfield-strip:hover {
-  background-color: rgba(20, 86, 198, 0.045);
+  background-color: rgba(17, 19, 24, 0.035);
 }
 
-/* Tactical Mission Runway & Flight-Plan Sectors (Zero Graph-Paper Grid) */
 .endfield-sector {
   position: relative;
   background: var(--vossan-bay-bg);
   border: 1px solid var(--vossan-bay-border);
-  border-top: 2px solid var(--endfield-hairline-strong);
+  border-top: 1px solid var(--endfield-hairline-strong);
   box-shadow: var(--vossan-bay-shadow);
   transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
 }
 
 .endfield-sector-active {
-  border-color: rgba(44, 246, 255, 0.30);
-  border-top: 2px solid #2CF6FF;
-  background-color: rgba(11, 19, 34, 0.88);
-  background-image:
-    radial-gradient(520px circle at 22% 0%, rgba(44, 246, 255, 0.10) 0%, transparent 62%),
-    radial-gradient(380px circle at 88% 100%, rgba(255, 107, 26, 0.05) 0%, transparent 60%);
+  border-color: rgba(44, 232, 245, 0.28);
+  border-top: 2px solid var(--endfield-accent);
+  background-color: rgba(17, 19, 23, 0.94);
   box-shadow:
-    0 22px 54px -26px rgba(0, 0, 0, 0.88),
-    inset 0 1px 0 rgba(226, 244, 255, 0.14);
+    0 22px 54px -26px rgba(0, 0, 0, 0.92),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 :root:not(.dark) .endfield-sector-active {
-  border-color: rgba(20, 86, 198, 0.30);
+  border-color: rgba(20, 86, 198, 0.28);
   border-top: 2px solid #1456C6;
   background-color: #FFFFFF;
-  background-image: radial-gradient(460px circle at 22% 0%, rgba(20, 86, 198, 0.065) 0%, transparent 65%);
-  box-shadow: 0 18px 40px -24px rgba(10, 16, 29, 0.16);
+  box-shadow: 0 18px 40px -24px rgba(17, 19, 24, 0.14);
 }
 
-/* Docked Tactical Terminal Drawers + Smooth Slide-In */
+/* Docked Tactical Terminal Drawers + Crisp Slide-In */
 @keyframes endfield-drawer-slide-in {
   0% {
     opacity: 0;
-    transform: translate3d(28px, 0, 0);
+    transform: translate3d(20px, 0, 0);
   }
   100% {
     opacity: 1;
@@ -375,68 +482,64 @@
 }
 
 .endfield-drawer-slide {
-  animation: endfield-drawer-slide-in 210ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: endfield-drawer-slide-in 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .endfield-console-drawer {
   background: var(--endfield-surface-elevated);
   border: 1px solid var(--endfield-hairline-strong);
-  box-shadow: 0 28px 68px -20px rgba(0, 0, 0, 0.72);
-  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
-  backdrop-filter: blur(18px);
+  box-shadow: 0 28px 68px -20px rgba(0, 0, 0, 0.82), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
 }
 
 .endfield-docked-terminal {
   background: var(--endfield-surface-elevated);
-  border-left: 2px solid var(--endfield-accent);
-  box-shadow: -24px 0 64px -18px rgba(0, 0, 0, 0.78);
-  backdrop-filter: blur(18px);
+  border-left: 1px solid var(--endfield-hairline-strong);
+  box-shadow: -24px 0 64px -18px rgba(0, 0, 0, 0.86), inset 1px 0 0 rgba(255, 255, 255, 0.08);
 }
 
 :root:not(.dark) .endfield-console-drawer {
-  box-shadow: 0 20px 52px -18px rgba(10, 16, 29, 0.20);
+  box-shadow: 0 20px 52px -18px rgba(17, 19, 24, 0.18);
 }
 
 :root:not(.dark) .endfield-docked-terminal {
-  box-shadow: -18px 0 48px -18px rgba(10, 16, 29, 0.22);
+  box-shadow: -18px 0 48px -18px rgba(17, 19, 24, 0.18);
 }
 
 /* -------------------------------------------------------------------------- */
-/* 4. Restrained Hero Panel Depth                                             */
+/* 4. Restrained Neutral Hero Frame Depth                                     */
 /* -------------------------------------------------------------------------- */
 .dark .mecha-frame-hero {
-  box-shadow: 0 18px 40px -20px rgba(0, 0, 0, 0.84);
+  box-shadow: 0 20px 44px -22px rgba(0, 0, 0, 0.90);
 }
 
 .dark .mecha-frame-hero::after {
-  background:
-    radial-gradient(420px circle at 90% 10%, rgba(44, 246, 255, 0.08) 0%, transparent 62%),
-    linear-gradient(160deg, rgba(16, 24, 39, 0.92) 0%, rgba(10, 15, 26, 0.96) 58%, rgba(7, 11, 19, 0.98) 100%);
-  box-shadow: inset 0 1px 0 rgba(226, 244, 255, 0.14);
+  background: linear-gradient(166deg, rgba(24, 27, 32, 0.95) 0%, rgba(16, 18, 22, 0.97) 58%, rgba(11, 12, 15, 0.99) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 :root:not(.dark) .mecha-frame-hero {
-  box-shadow: 0 14px 32px -18px rgba(10, 16, 29, 0.14);
+  box-shadow: 0 14px 32px -18px rgba(17, 19, 24, 0.12);
 }
 
 :root:not(.dark) .mecha-frame-hero::after {
-  background: linear-gradient(160deg, #FFFFFF 0%, #F7FAFF 62%, #EFF4FC 100%);
+  background: linear-gradient(166deg, #FFFFFF 0%, #FAF9F6 64%, #F2F2EE 100%);
   box-shadow: inset 0 1px 0 #FFFFFF;
 }
 
 /* -------------------------------------------------------------------------- */
-/* 5. Precision Primary Execution Trigger (Reserved for 1 Focal CTA/Viewport) */
+/* 5. Precision Primary Execution Trigger (Sole Focal CTA per Viewport)       */
 /* -------------------------------------------------------------------------- */
 .dark .mecha-btn-primary {
-  background-image: linear-gradient(132deg, #B8F7FF 0%, #3EE8FF 45%, #0EB8E2 100%);
-  color: #040811;
+  background-image: linear-gradient(138deg, #98F4FA 0%, #2CE8F5 48%, #0FAEC2 100%);
+  color: #07090B;
   font-weight: 800;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  border: 1px solid rgba(186, 247, 255, 0.72);
+  border: 1px solid rgba(186, 247, 252, 0.65);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.78),
-    0 8px 22px -6px rgba(44, 246, 255, 0.42);
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 8px 22px -8px rgba(44, 232, 245, 0.36);
 }
 
 .dark .mecha-btn-primary > span[aria-hidden='true']:first-child {
@@ -445,146 +548,144 @@
 
 @media (hover: hover) {
   .dark .mecha-btn-primary:hover:not(:disabled) {
-    background-image: linear-gradient(132deg, #D9FBFF 0%, #6BF0FF 45%, #24D2F5 100%);
-    border-color: #E6FCFF;
+    background-image: linear-gradient(138deg, #C2FAFE 0%, #52EFFA 48%, #1EC6DB 100%);
+    border-color: #E0FCFF;
     box-shadow:
       inset 0 1px 0 #FFFFFF,
-      0 10px 26px -6px rgba(44, 246, 255, 0.58);
+      0 10px 26px -6px rgba(44, 232, 245, 0.48);
     transform: translateY(-1px);
   }
 }
 
 .dark .mecha-btn-primary:active:not(:disabled) {
-  transform: translateY(0) scale(0.985);
+  transform: translateY(0.5px) scale(0.985);
 }
 
 .dark .mecha-btn-primary:disabled {
-  opacity: 0.68;
-  background-image: linear-gradient(135deg, #162338 0%, #101A2C 100%);
-  color: #B4C8E0;
-  border-color: rgba(44, 246, 255, 0.30);
+  opacity: 0.62;
+  background-image: linear-gradient(135deg, #1E2127 0%, #16181D 100%);
+  color: #9AA2AE;
+  border-color: rgba(255, 255, 255, 0.14);
   box-shadow: none;
 }
 
 :root:not(.dark) .mecha-btn-primary {
-  background-image: linear-gradient(132deg, #0A101D 0%, #14223B 54%, #1456C6 100%);
-  color: #F5F8FC;
+  background-image: linear-gradient(135deg, #111318 0%, #1C2333 56%, #1456C6 100%);
+  color: #FFFFFF;
   font-weight: 800;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  border: 1px solid #0A101D;
+  border: 1px solid #111318;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    0 6px 18px -6px rgba(10, 16, 29, 0.34);
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 8px 20px -8px rgba(17, 19, 24, 0.36);
 }
 
 :root:not(.dark) .mecha-btn-primary > span[aria-hidden='true']:first-child {
-  background-color: #EA580C;
+  background-color: #D94E0A;
 }
 
 @media (hover: hover) {
   :root:not(.dark) .mecha-btn-primary:hover:not(:disabled) {
-    background-image: linear-gradient(132deg, #1456C6 0%, #0E68B8 64%, #0891B2 100%);
+    background-image: linear-gradient(135deg, #1456C6 0%, #1249A8 64%, #0E68B8 100%);
     border-color: #1456C6;
-    box-shadow: 0 8px 22px -6px rgba(20, 86, 198, 0.42);
+    box-shadow: 0 10px 24px -8px rgba(20, 86, 198, 0.40);
     transform: translateY(-1px);
   }
 }
 
 :root:not(.dark) .mecha-btn-primary:disabled {
-  opacity: 0.65;
-  background-image: linear-gradient(135deg, #334157 0%, #1E293B 100%);
-  color: #F5F8FC;
-  border-color: rgba(10, 16, 29, 0.30);
+  opacity: 0.60;
+  background-image: linear-gradient(135deg, #474D57 0%, #343942 100%);
+  color: #F4F4F1;
+  border-color: rgba(17, 19, 24, 0.24);
 }
 
 /* Sculpted Recessed Tactical Inputs */
 .dark .mecha-input {
-  background: linear-gradient(180deg, rgba(6, 10, 18, 0.94) 0%, rgba(11, 17, 29, 0.92) 100%);
-  border: 1px solid rgba(148, 197, 255, 0.20);
-  border-left: 2.5px solid rgba(44, 246, 255, 0.55);
-  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.55);
+  background: linear-gradient(180deg, #060708 0%, #0D0F12 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-left: 2px solid rgba(44, 232, 245, 0.50);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.72);
   transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
 .dark .mecha-input:focus {
-  border-color: #2CF6FF;
+  border-color: #2CE8F5;
   border-left-color: #FF6B1A;
-  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(44, 246, 255, 0.35);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(44, 232, 245, 0.30);
 }
 
 :root:not(.dark) .mecha-input {
   background: #FFFFFF;
-  border: 1px solid rgba(10, 16, 29, 0.20);
-  border-left: 2.5px solid #1456C6;
-  box-shadow: inset 0 1px 2px rgba(10, 16, 29, 0.05);
+  border: 1px solid rgba(17, 19, 24, 0.16);
+  border-left: 2px solid #1456C6;
+  box-shadow: inset 0 1px 2px rgba(17, 19, 24, 0.05);
 }
 
 :root:not(.dark) .mecha-input:focus {
   border-color: #1456C6;
-  border-left-color: #EA580C;
-  box-shadow: 0 0 0 2px rgba(20, 86, 198, 0.16);
+  border-left-color: #D94E0A;
+  box-shadow: 0 0 0 2px rgba(20, 86, 198, 0.14);
 }
 
-/* Tactile Mechanical Rating Nodes (Custom 5-Step Energy Switch) */
+/* Tactile Mechanical Rating Nodes */
 .dark .mecha-rating-node[aria-checked='true'] {
-  border-color: rgba(186, 247, 255, 0.85);
-  background: linear-gradient(135deg, #2CF6FF 0%, #0EA5E9 100%);
-  color: #05080F;
-  box-shadow: 0 0 14px -4px rgba(44, 246, 255, 0.45);
+  border-color: rgba(186, 247, 252, 0.80);
+  background: linear-gradient(135deg, #2CE8F5 0%, #0EA5C6 100%);
+  color: #07090B;
+  box-shadow: 0 0 14px -4px rgba(44, 232, 245, 0.40);
 }
 
 .dark .mecha-rating-node[aria-checked='true'] span {
-  color: #05080F;
+  color: #07090B;
 }
 
 /* -------------------------------------------------------------------------- */
 /* 6. Route-Specific Optical Signals                                          */
 /* -------------------------------------------------------------------------- */
 .dark .mecha-active-window::before {
-  background: linear-gradient(132deg, rgba(44, 246, 255, 0.68) 0%, rgba(0, 212, 255, 0.28) 48%, rgba(255, 107, 26, 0.50) 100%);
+  background: linear-gradient(132deg, rgba(44, 232, 245, 0.56) 0%, rgba(255, 255, 255, 0.12) 52%, rgba(255, 107, 26, 0.42) 100%);
 }
 
 .dark .mecha-active-window::after {
-  background:
-    radial-gradient(380px circle at 8% 18%, rgba(44, 246, 255, 0.10) 0%, transparent 65%),
-    linear-gradient(156deg, rgba(14, 24, 39, 0.94) 0%, rgba(8, 14, 24, 0.97) 100%);
-  box-shadow: inset 0 1px 0 rgba(226, 244, 255, 0.14), inset 3px 0 0 #2CF6FF;
+  background: linear-gradient(164deg, #171A1F 0%, #101215 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 2px 0 0 #2CE8F5;
 }
 
 [role='img'][aria-label*='91-day habit completion heatmap'] > span {
-  border: 1px solid rgba(148, 197, 255, 0.16);
-  transition: transform 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  transition: transform 120ms ease, border-color 120ms ease;
 }
 
 [role='img'][aria-label*='91-day habit completion heatmap'] > span:hover {
   transform: scale(1.22);
-  border-color: rgba(44, 246, 255, 0.65);
+  border-color: rgba(44, 232, 245, 0.65);
   z-index: 2;
 }
 
 :root:not(.dark) [role='img'][aria-label*='91-day habit completion heatmap'] > span {
-  border: 1px solid rgba(10, 16, 29, 0.12);
+  border: 1px solid rgba(17, 19, 24, 0.12);
 }
 
-/* Focus (/focus): Unboxed Chrono-Reactor Rings & Safari-Safe Rotation Origin */
+/* Focus (/focus): Unboxed Chrono-Reactor Rings */
 [data-testid='focus-timer-dial'] [role='timer'] {
   font-family: var(--font-hud);
   font-weight: 900;
 }
 
 .dark [data-testid='focus-timer-dial'] {
-  background: radial-gradient(circle at 50% 50%, rgba(44, 246, 255, 0.16) 0%, rgba(0, 180, 255, 0.05) 46%, transparent 72%);
+  background: radial-gradient(circle at 50% 50%, rgba(44, 232, 245, 0.12) 0%, rgba(255, 255, 255, 0.02) 48%, transparent 72%);
   border-radius: 9999px;
 }
 
 .dark [data-testid='focus-timer-dial'] [role='timer'] {
-  text-shadow: 0 0 22px rgba(44, 246, 255, 0.40);
+  text-shadow: 0 0 18px rgba(44, 232, 245, 0.30);
 }
 
 [data-testid='focus-timer-dial'] svg circle:nth-of-type(1) {
-  stroke: #2CF6FF;
-  stroke-opacity: 0.62;
+  stroke: #2CE8F5;
+  stroke-opacity: 0.56;
   transform-box: view-box;
   transform-origin: 140px 140px;
   animation: mecha-reactor-rotate-cw 34s linear infinite;
@@ -592,81 +693,59 @@
 
 [data-testid='focus-timer-dial'] svg polygon {
   stroke: #FF6B1A;
-  stroke-opacity: 0.50;
+  stroke-opacity: 0.45;
   transform-box: view-box;
   transform-origin: 140px 140px;
   animation: mecha-reactor-rotate-ccw 26s linear infinite;
 }
 
 /* -------------------------------------------------------------------------- */
-/* 7. Tactile Ambient Telemetry & Snappy Completion VFX                       */
+/* 7. Snappy Completion VFX (Serene at Rest, Crisp on Action)                 */
 /* -------------------------------------------------------------------------- */
-@keyframes mecha-holo-mote-drift {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(0.9); opacity: 0.12; }
-  50% { transform: translate3d(8px, -16px, 0) scale(1.12); opacity: 0.32; }
-}
-
-.mecha-holo-mote {
-  position: fixed;
-  width: 3px;
-  height: 3px;
-  pointer-events: none;
-  background: #2CF6FF;
-  box-shadow: 0 0 6px rgba(44, 246, 255, 0.42);
-  transform: rotate(45deg);
-  animation: mecha-holo-mote-drift 11s ease-in-out infinite;
-  will-change: transform, opacity;
-}
-
-:root:not(.dark) .mecha-holo-mote {
-  background: #1456C6;
-  box-shadow: none;
-  opacity: 0.14;
-}
-
 @keyframes mecha-vfx-slash-cut {
-  0% { transform: translate(-50%, -50%) rotate(-30deg) scaleX(0.15) scaleY(1.8); opacity: 1; }
-  45% { transform: translate(-50%, -50%) rotate(-30deg) scaleX(1.35) scaleY(0.85); opacity: 0.95; }
-  100% { transform: translate(-50%, -50%) rotate(-30deg) scaleX(1.9) scaleY(0.1); opacity: 0; }
+  0% { transform: translate(-50%, -50%) rotate(-28deg) scaleX(0.18) scaleY(1.6); opacity: 1; }
+  45% { transform: translate(-50%, -50%) rotate(-28deg) scaleX(1.28) scaleY(0.85); opacity: 0.92; }
+  100% { transform: translate(-50%, -50%) rotate(-28deg) scaleX(1.75) scaleY(0.1); opacity: 0; }
 }
 
 .mecha-vfx-slash {
   position: fixed;
-  width: 96px;
-  height: 3.5px;
+  width: 88px;
+  height: 3px;
   pointer-events: none;
-  background: linear-gradient(90deg, transparent 0%, #BAEFFF 30%, var(--vfx-color, #2CF6FF) 65%, transparent 100%);
-  box-shadow: 0 0 14px var(--vfx-color, #2CF6FF), 0 0 6px #BAEFFF;
-  animation: mecha-vfx-slash-cut 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  background: linear-gradient(90deg, transparent 0%, #D9FAFD 34%, var(--vfx-color, #2CE8F5) 68%, transparent 100%);
+  box-shadow: 0 0 12px var(--vfx-color, #2CE8F5);
+  animation: mecha-vfx-slash-cut 230ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: transform, opacity;
 }
 
-/* Dark anodized XP pop — zero bright-white slab */
 .mecha-vfx-xp-pop {
   padding: 3px 10px;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 800;
-  color: #A3FF12;
-  background: linear-gradient(135deg, rgba(10, 20, 34, 0.96) 0%, rgba(16, 32, 48, 0.96) 100%);
-  border: 1px solid rgba(163, 255, 18, 0.55);
-  border-left: 3px solid #2CF6FF;
+  color: #22D38A;
+  background: linear-gradient(135deg, rgba(16, 18, 22, 0.96) 0%, rgba(24, 27, 32, 0.96) 100%);
+  border: 1px solid rgba(34, 211, 138, 0.46);
+  border-left: 2.5px solid #2CE8F5;
   clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
-  box-shadow: 0 6px 18px -6px rgba(163, 255, 18, 0.45);
+  box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.85);
 }
 
 :root:not(.dark) .mecha-vfx-xp-pop {
   color: #FFFFFF;
-  background: linear-gradient(135deg, #0F172A 0%, #1456C6 100%);
-  border: 1px solid #0F172A;
-  border-left: 3px solid #EA580C;
-  box-shadow: 0 6px 16px -6px rgba(15, 23, 42, 0.35);
+  background: linear-gradient(135deg, #111318 0%, #1456C6 100%);
+  border: 1px solid #111318;
+  border-left: 2.5px solid #D94E0A;
+  box-shadow: 0 6px 16px -6px rgba(17, 19, 24, 0.32);
 }
 
 /* -------------------------------------------------------------------------- */
 /* 8. Strict Accessibility Off-Switches (Reduced Motion & Minimal HUD)        */
 /* -------------------------------------------------------------------------- */
-[data-hud-intensity='minimal'] .mecha-holo-mote,
-[data-hud-intensity='minimal'] .mecha-vfx-slash {
+[data-hud-intensity='minimal'] .mecha-vfx-slash,
+[data-hud-intensity='minimal'] .mecha-vfx-shockwave,
+[data-hud-intensity='minimal'] .mecha-vfx-spark,
+[data-hud-intensity='minimal'] .mecha-vfx-streak {
   display: none !important;
   animation: none !important;
 }
@@ -676,19 +755,19 @@
   animation: none !important;
 }
 
-[data-page-hidden='true'] .mecha-holo-mote {
-  animation-play-state: paused !important;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .mecha-holo-mote,
-  .mecha-vfx-slash {
+  .mecha-vfx-slash,
+  .mecha-vfx-shockwave,
+  .mecha-vfx-spark,
+  .mecha-vfx-streak {
     animation: none !important;
     transition: none !important;
     display: none !important;
   }
   .endfield-drawer-slide,
-  .vossan-interactive::before {
+  .vossan-interactive::before,
+  .vossan-phase-segment::after,
+  .vossan-runway-row::before {
     animation: none !important;
     transition: none !important;
   }
@@ -700,7 +779,7 @@
 }
 
 /* -------------------------------------------------------------------------- */
-/* 9. Unified Command Header, Optical Edge & /welcome Atmospheric Surface     */
+/* 9. Unified Command Header, Optical Edge & /welcome Launch Portal Surface   */
 /* -------------------------------------------------------------------------- */
 .endfield-command-header {
   position: relative;
@@ -720,52 +799,102 @@
   position: absolute;
   left: 0;
   bottom: -1px;
-  height: 2px;
-  width: 120px;
-  background: linear-gradient(90deg, var(--endfield-accent) 0%, var(--endfield-signal) 68%, transparent 100%);
+  height: 1.5px;
+  width: 96px;
+  background: linear-gradient(90deg, var(--endfield-accent) 0%, transparent 100%);
 }
 
-/* Crisp 2px optical status edge for PRI-01 Strike Plate */
+/* Crisp 1.5px optical status edge for PRI-01 Strike Plate */
 .endfield-optical-edge {
   display: block;
-  height: 2px;
+  height: 1.5px;
   width: 100%;
   background: linear-gradient(
     90deg,
     var(--endfield-signal) 0%,
-    var(--endfield-signal) 26%,
-    var(--endfield-accent) 56%,
-    transparent 100%
+    var(--endfield-signal) 18%,
+    var(--endfield-accent) 44%,
+    transparent 88%
   );
 }
 
-/* Unified /welcome Atmospheric Launch Surface (Zero Graph-Paper Grid) */
+/* Unified /welcome Neutral Obsidian & Aerospace Ceramic Surface */
 .endfield-welcome-page {
-  background-color: #F4F7FC;
+  background-color: #F4F4F1;
+  background-image: var(--vossan-grain-svg);
 }
 
 .dark .endfield-welcome-page {
-  background-color: #05080F;
+  background-color: #090A0C;
+  background-image: var(--vossan-grain-svg);
 }
 
 .endfield-welcome-grid {
-  background-image: radial-gradient(circle at 50% 0%, rgba(20, 86, 198, 0.045) 0%, transparent 55%);
+  background-image:
+    radial-gradient(900px circle at 50% 0%, rgba(255, 255, 255, 0.72) 0%, transparent 56%),
+    radial-gradient(640px circle at 76% 22%, rgba(20, 86, 198, 0.045) 0%, transparent 58%);
 }
 
 .dark .endfield-welcome-grid {
   background-image:
-    radial-gradient(920px circle at 22% 10%, rgba(44, 246, 255, 0.07) 0%, transparent 60%),
-    radial-gradient(760px circle at 82% 26%, rgba(255, 107, 26, 0.05) 0%, transparent 56%);
+    radial-gradient(980px circle at 50% -8%, rgba(255, 255, 255, 0.04) 0%, transparent 55%),
+    radial-gradient(680px circle at 76% 24%, rgba(44, 232, 245, 0.06) 0%, transparent 58%);
 }
 
 .endfield-welcome-hero-glow {
   background:
-    radial-gradient(640px circle at 24% 28%, rgba(20, 86, 198, 0.075) 0%, transparent 66%),
-    radial-gradient(480px circle at 82% 24%, rgba(234, 88, 12, 0.045) 0%, transparent 62%);
+    radial-gradient(560px circle at 74% 34%, rgba(20, 86, 198, 0.065) 0%, transparent 66%),
+    radial-gradient(420px circle at 24% 28%, rgba(217, 78, 10, 0.03) 0%, transparent 62%);
 }
 
 .dark .endfield-welcome-hero-glow {
   background:
-    radial-gradient(740px circle at 24% 28%, rgba(44, 246, 255, 0.10) 0%, transparent 62%),
-    radial-gradient(560px circle at 80% 24%, rgba(255, 107, 26, 0.07) 0%, transparent 58%);
+    radial-gradient(640px circle at 74% 34%, rgba(44, 232, 245, 0.085) 0%, transparent 64%),
+    radial-gradient(420px circle at 22% 28%, rgba(255, 107, 26, 0.04) 0%, transparent 60%);
+}
+
+@media (min-width: 640px) {
+  .vossan-phase-segment {
+    padding: 0.55rem 0.9rem 0.65rem;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* 10. Pass 2 Neutral Tungsten Purge for Legacy Keycaps & Secondary Buttons   */
+/* -------------------------------------------------------------------------- */
+.dark .mecha-keycap::before,
+.dark .mecha-btn-secondary::before {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.06) 55%, rgba(255, 255, 255, 0.09) 100%) !important;
+}
+
+.dark .mecha-keycap::after,
+.dark .mecha-btn-secondary::after {
+  background: linear-gradient(180deg, #1B1E23 0%, #121418 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+
+@media (hover: hover) {
+  .dark .mecha-keycap:hover:not(:disabled)::before,
+  .dark .mecha-btn-secondary:hover:not(:disabled)::before {
+    background: linear-gradient(145deg, rgba(44, 232, 245, 0.55) 0%, rgba(255, 255, 255, 0.14) 60%, rgba(44, 232, 245, 0.35) 100%) !important;
+  }
+  .dark .mecha-keycap:hover:not(:disabled)::after,
+  .dark .mecha-btn-secondary:hover:not(:disabled)::after {
+    background: linear-gradient(180deg, #22262C 0%, #171A1F 100%) !important;
+  }
+}
+
+.dark .mecha-keycap[data-active='true']::before {
+  background: linear-gradient(145deg, rgba(44, 232, 245, 0.72) 0%, rgba(44, 232, 245, 0.24) 100%) !important;
+}
+
+:root:not(.dark) .mecha-keycap::before,
+:root:not(.dark) .mecha-btn-secondary::before {
+  background: rgba(17, 19, 24, 0.15) !important;
+}
+
+:root:not(.dark) .mecha-keycap::after,
+:root:not(.dark) .mecha-btn-secondary::after {
+  background: linear-gradient(180deg, #FFFFFF 0%, #F4F4F0 100%) !important;
+  box-shadow: inset 0 1px 0 #FFFFFF !important;
 }

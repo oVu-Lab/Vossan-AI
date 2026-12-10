@@ -82,7 +82,7 @@ function resolveEnergyTargets(originX: number, originY: number): Array<{ dx: num
   return targets;
 }
 
-const SPARK_PALETTE = ['#2CF6FF', '#A3FF12', '#FF6B1A', '#F4FAFF', '#22FF9B'];
+const SPARK_PALETTE = ['#2CE8F5', '#E6F9FB', '#22D38A', '#8AEFF6'];
 
 /**
  * Zero-dependency, GPU-composited AAA Anime-Mecha VFX Feedback & Ambient Conduit Layer.
@@ -127,7 +127,7 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = ({ suppressAmbient = 
 
       const id = `vfx-${++counterRef.current}-${Date.now()}`;
       const baseColor = detail.color ?? '#2CF6FF';
-      const count = Math.max(12, Math.min(16, detail.sparkCount ?? 14));
+      const count = Math.max(8, Math.min(12, detail.sparkCount ?? 10));
       const sparks: SparkItem[] = Array.from({ length: count }, (_, idx) => {
         const angle = (360 / count) * idx + ((idx % 3) - 1) * 8;
         const dist = 52 + (idx % 4) * 20;
@@ -148,7 +148,7 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = ({ suppressAmbient = 
           dy: target.dy + (idx - 1) * 12,
           angleDeg: target.angleDeg,
           delayMs: idx * 40,
-          color: idx === 1 ? '#A3FF12' : idx === 2 ? '#FF6B1A' : baseColor,
+          color: idx === 1 ? '#22D38A' : baseColor,
         };
       });
 
@@ -173,7 +173,7 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = ({ suppressAmbient = 
       const cleanupTimer = window.setTimeout(() => {
         timersRef.current.delete(cleanupTimer);
         setBursts((prev) => prev.filter((item) => item.id !== id));
-      }, 740);
+      }, 680);
       timersRef.current.add(cleanupTimer);
     };
 
@@ -191,14 +191,7 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = ({ suppressAmbient = 
       data-testid="mecha-vfx-layer"
       className="pointer-events-none fixed inset-0 z-[90] overflow-hidden"
     >
-      {ambientEnabled && (
-        <>
-          <span className="mecha-holo-mote" style={{ left: '11%', top: '26%', animationDelay: '0s' }} />
-          <span className="mecha-holo-mote" style={{ left: '86%', top: '20%', animationDelay: '-3.1s' }} />
-          <span className="mecha-holo-mote" style={{ left: '70%', top: '66%', animationDelay: '-6.2s' }} />
-          <span className="mecha-holo-mote" style={{ left: '24%', top: '76%', animationDelay: '-1.7s' }} />
-        </>
-      )}
+      {ambientEnabled && null}
       {bursts.map((burst) => (
         <React.Fragment key={burst.id}>
           <span
