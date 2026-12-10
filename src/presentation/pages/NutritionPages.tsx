@@ -329,7 +329,7 @@ export const NutritionJournalPage: React.FC = () => {
                     key={tpl.name}
                     type="button"
                     onClick={() => void handleQuickLogMeal(tpl)}
-                    className="endfield-module-tile group relative text-left px-4 py-3.5 flex flex-col justify-between gap-1.5 cursor-pointer"
+                    className="vossan-bay vossan-interactive group relative text-left px-5 py-4 flex flex-col justify-between gap-2.5 cursor-pointer border-l-2 border-l-[var(--signal-emerald)]"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
@@ -342,13 +342,15 @@ export const NutritionJournalPage: React.FC = () => {
                   </button>
                 ))}
               </div>
+
+
             </div>
           ) : (
             <ul className="space-y-2">
               {filteredMeals.map((m) => (
                 <li
                   key={m.id}
-                  className="endfield-strip group px-4 py-3 flex items-start justify-between gap-3 transition-colors"
+                  className="vossan-bay vossan-interactive group px-4 py-3 flex items-start justify-between gap-3 border-l-2 border-l-[var(--endfield-accent)]"
                 >
                   <div className="grid sm:grid-cols-12 gap-2 sm:gap-4 flex-1 min-w-0 items-baseline">
                     <div className="sm:col-span-3 shrink-0">
@@ -392,7 +394,7 @@ export const NutritionJournalPage: React.FC = () => {
           </div>
         </section>
 
-        <aside className="lg:col-span-4 min-w-0 flex flex-col justify-between gap-3 border-t lg:border-t-0 lg:border-l border-[var(--border-subtle)] pt-3 lg:pt-0 lg:pl-5 lg:min-h-0 lg:overflow-y-auto overscroll-contain">
+        <aside className="vossan-bay lg:col-span-4 min-w-0 flex flex-col justify-between gap-3 p-4 lg:min-h-0 lg:overflow-y-auto overscroll-contain">
           <div className="space-y-4">
             <div className="flex items-baseline justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
               <div className="flex items-center gap-2">

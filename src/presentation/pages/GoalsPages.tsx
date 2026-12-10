@@ -406,41 +406,55 @@ export const GoalsPage: React.FC = () => {
           <div className="flex flex-col flex-1 min-h-0">
 
             {statusTab === 'blueprints' || (visibleGoals.length === 0 && statusTab !== 'completed') ? (
-              <div className="space-y-3 flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1">
-                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                  4 MISSION BLUEPRINTS // SELECT TO ARM TRACK
-                </p>
-                <div className="grid min-w-0 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                  {GOAL_STARTERS.map((starter) => (
-                    <div
+              <div className="flex flex-col gap-3.5 flex-1 min-h-0 overflow-y-auto overscroll-contain py-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+                  <div className="flex items-center gap-2">
+                    <span className="h-1.5 w-1.5 bg-[var(--endfield-accent)] shadow-[0_0_6px_var(--endfield-accent)]" aria-hidden="true" />
+                    <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)]">
+                      CAMPAIGN BLUEPRINTS // SELECT A HORIZON TRACK TO ARM
+                    </p>
+                  </div>
+                  <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                    4 PRE-CALIBRATED TRACKS
+                  </span>
+                </div>
+                <div className="grid min-w-0 grid-cols-1 md:grid-cols-2 gap-3.5 flex-1">
+                  {GOAL_STARTERS.map((starter, idx) => (
+                    <article
                       key={starter.title}
-                      className="endfield-module-tile min-w-0 gap-3"
+                      className="vossan-bay vossan-interactive relative overflow-hidden p-5 flex flex-col justify-between gap-4 border-l-2 border-l-[var(--endfield-accent)]"
                     >
-                      <div className="space-y-1.5 min-w-0">
-                        <div className="flex items-center justify-between gap-1.5">
-                          <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                            {starter.shortCategory}
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none select-none absolute right-4 -bottom-3 font-hud text-[84px] font-black leading-none text-[var(--ink-primary)] opacity-[0.035] dark:opacity-[0.055]"
+                      >
+                        0{idx + 1}
+                      </span>
+                      <div className="relative z-10 space-y-2.5 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="vossan-index-tag">
+                            {starter.code} · {starter.shortCategory}
                           </span>
-                          <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)] tabular-nums">
-                            T+{starter.offsetDays}D
+                          <span className="endfield-state-tag" data-state="LIVE">
+                            HORIZON T+{starter.offsetDays}D
                           </span>
                         </div>
-                        <h3 className="font-display text-sm font-bold text-[var(--ink-primary)] leading-snug">
+                        <h3 className="font-display text-lg font-bold tracking-tight text-[var(--ink-primary)] leading-snug">
                           {starter.title}
                         </h3>
-                        <p className="text-xs text-[var(--ink-secondary)] leading-relaxed line-clamp-2">
+                        <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed max-w-md">
                           {starter.description}
                         </p>
                       </div>
-                      <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
-                        <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-                          {starter.code}
+                      <div className="relative z-10 pt-3 border-t border-[var(--border-subtle)]/80 flex items-center justify-between gap-3">
+                        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                          READY TO DEPLOY · MILESTONES INCLUDED
                         </span>
-                        <Button size="sm" variant="secondary" className="!min-h-[28px] !py-0.5 !px-2.5" onClick={() => openStarterGoal(starter)}>
-                          Use Template
+                        <Button size="sm" variant="secondary" onClick={() => openStarterGoal(starter)}>
+                          Arm Blueprint
                         </Button>
                       </div>
-                    </div>
+                    </article>
                   ))}
                 </div>
               </div>
@@ -456,7 +470,7 @@ export const GoalsPage: React.FC = () => {
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch lg:flex-1 lg:min-h-0">
                 {/* Left Campaign Rail with Integrated Horizon Selector (4 cols) */}
-                <div className="lg:col-span-4 min-w-0 flex flex-col lg:min-h-0 border border-[var(--border-subtle)] bg-[var(--surface-panel)]/45">
+                <div className="vossan-bay lg:col-span-4 min-w-0 flex flex-col lg:min-h-0 overflow-hidden">
                   <div className="shrink-0 px-3 py-2 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
                     <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
                       CAMPAIGN RAIL
@@ -469,7 +483,7 @@ export const GoalsPage: React.FC = () => {
                           onClick={() => setHorizonFilter(h)}
                           className={`px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] cursor-pointer transition-colors ${
                             horizonFilter === h
-                              ? 'bg-[var(--mecha-plate-invert-bg)] text-[var(--mecha-plate-invert-ink)] font-bold'
+                              ? 'border border-[var(--endfield-accent)]/45 bg-[var(--endfield-accent)]/12 text-[var(--endfield-accent)] font-bold'
                               : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
                           }`}
                         >
@@ -492,7 +506,7 @@ export const GoalsPage: React.FC = () => {
                         type="button"
                         onClick={() => setSelectedGoalId(goal.id)}
                         aria-current={isSelected ? 'true' : undefined}
-                        className={`w-full text-left px-3 py-3 transition-colors cursor-pointer border-l-2 flex flex-col gap-1.5 ${
+                        className={`vossan-interactive w-full text-left px-3.5 py-3 transition-colors cursor-pointer border-l-2 flex flex-col gap-1.5 ${
                           isSelected
                             ? 'border-l-[var(--accent-primary)] bg-[var(--accent-soft)]/50'
                             : 'border-l-transparent hover:bg-[var(--surface-hover)]/45'

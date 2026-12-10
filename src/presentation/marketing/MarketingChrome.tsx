@@ -115,13 +115,13 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
 
   return (
     <header className="sticky top-0 z-40 pt-safe border-b border-[var(--border-subtle)] bg-[#F5F8FC]/95 dark:bg-[#05080F]/95 backdrop-blur-md">
-      {/* 1px top crisp ceramic/cryo-cyan industrial hairline */}
+      {/* 1px calm aerospace cryo-cyan optical hairline */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 inset-x-0 h-[1px] opacity-60"
+        className="pointer-events-none absolute top-0 inset-x-0 h-[1px] opacity-55"
         style={{
           background:
-            'linear-gradient(90deg, transparent 0%, rgba(255, 107, 26, 0.5) 22%, rgba(44, 246, 255, 0.85) 54%, transparent 100%)',
+            'linear-gradient(90deg, transparent 0%, rgba(186, 226, 255, 0.35) 26%, rgba(44, 246, 255, 0.72) 50%, rgba(186, 226, 255, 0.35) 74%, transparent 100%)',
         }}
       />
 
@@ -183,17 +183,18 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
         </div>
       </div>
 
-      {/* 2px Endfield optical scroll-progress rail (signal-orange -> cryo-cyan) */}
+      {/* Calm aerospace optical scroll-progress hairline */}
       <span
         aria-hidden="true"
-        className="pointer-events-none block h-[2px] w-full bg-[var(--border-subtle)]/60 overflow-hidden"
+        className="pointer-events-none block h-[1.5px] w-full bg-[var(--border-subtle)]/45 overflow-hidden"
       >
         <span
           ref={progressRef}
           className="block h-full w-full origin-left"
           style={{
             transform: 'scaleX(0)',
-            background: 'linear-gradient(90deg, #FF6B1A 0%, #2CF6FF 72%, #10B981 100%)',
+            background: 'linear-gradient(90deg, rgba(44, 246, 255, 0.28) 0%, #2CF6FF 86%, #BAEFFF 100%)',
+            boxShadow: '0 0 8px rgba(44, 246, 255, 0.45)',
           }}
         />
       </span>
@@ -257,7 +258,6 @@ export const MarketingBackdrop: React.FC<{ spotlight?: boolean }> = ({ spotlight
 
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-      <div className="endfield-welcome-grid absolute inset-0" />
       <div className="endfield-welcome-hero-glow absolute inset-0" />
       {spotlight && fine && !reducedMotion && <div ref={spotRef} className="hud-layer hud-spotlight opacity-45" />}
 

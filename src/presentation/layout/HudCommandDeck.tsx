@@ -646,44 +646,27 @@ export const HudViewport: React.FC<{
 
   return (
     <div className="hud-plate relative flex min-h-0 flex-1 flex-col">
-      {/* Clean chamfered workspace vessel */}
+      {/* Signature 45° chamfered octagonal cockpit silhouette — unified, zero filler stamps */}
       <div className="relative min-h-0 flex-1">
         <span aria-hidden="true" className="hud-plate-frame hud-octagon absolute" />
         <span aria-hidden="true" className="hud-plate-fill hud-octagon absolute" />
         <span aria-hidden="true" className="hud-plate-inset-line hud-octagon absolute" />
-
-        {/* Crisp titanium corner accents on top-left and bottom-right diagonals */}
         <span aria-hidden="true" className="hud-plate-notch n-tl opacity-90" />
         <span aria-hidden="true" className="hud-plate-notch n-br opacity-90" />
-
-        {/* Outer bezel coordinate stamps with clean clearance below top bar & bevel rail */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none hidden lg:inline-flex items-center gap-1.5 absolute top-[9px] left-7 z-[4] font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)] opacity-75 select-none leading-none"
-        >
-          <span className="h-1.5 w-1.5 bg-[#2CF6FF] shadow-[0_0_6px_#2CF6FF]" />
-          <span>SEC // VOSSAN-OS</span>
-        </span>
-        <span
-          aria-hidden="true"
-          className="pointer-events-none hidden lg:inline-flex items-center gap-1.5 absolute top-[9px] right-7 z-[4] font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)] opacity-75 select-none leading-none"
-        >
-          <span>MEM: LOCAL</span>
-          <span className="h-1.5 w-1.5 bg-[#22FF9B] shadow-[0_0_6px_#22FF9B]" />
-        </span>
 
         {/* Route-engage 2px glowing cryo-cyan horizontal optical scanline (380ms) */}
         {enableScanline && !reducedMotion && revealKey > 0 && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-30 overflow-hidden hud-octagon"
+            className="hud-octagon pointer-events-none absolute inset-[2px] z-30 overflow-hidden"
+            style={{ '--hud-cut': 'var(--hud-plate-cut)' } as React.CSSProperties}
           >
             <span key={`scan-${revealKey}`} className="mecha-route-scanline" />
           </span>
         )}
 
-        {/* Scrollable content layer inside the display plate */}
-        <div className="absolute inset-0 z-[1] px-1.5 py-1 sm:px-2 sm:py-1 lg:pt-6">
+        {/* Content layer with generous viewport headroom */}
+        <div className="absolute inset-0 z-[1] px-1.5 py-1 sm:px-2.5 sm:py-1.5">
           <div
             className={`hud-plate-content hud-workspace ${
               reducedMotion ? '' : 'hud-plate-content-engage'

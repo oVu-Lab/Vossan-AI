@@ -500,7 +500,7 @@ export const FocusPage: React.FC = () => {
         >
             <div className="relative z-10 w-full flex flex-1 min-h-0 flex-col items-center justify-center gap-3 py-1">
               {mode === 'custom' && !running && (
-                <div className="flex items-center gap-2.5 border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/55 px-3 py-1.5">
+                <div className="vossan-bay flex items-center gap-2.5 px-3.5 py-1.5">
                   <label htmlFor="custom-focus-min" className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
                     Duration (min)
                   </label>
@@ -648,7 +648,7 @@ export const FocusPage: React.FC = () => {
             </div>
 
           {/* Slim Bottom Telemetry Status Strip (Visible on Load) */}
-          <div className="relative z-10 shrink-0 w-full pt-2 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
+          <div className="vossan-bay relative z-10 shrink-0 w-full px-4 py-2 flex flex-wrap items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <span>QUOTA <strong className="text-[var(--ink-primary)]">{todayMinutes}/{dailyGoalMinutes}M</strong> ({dailyGoalPct}%)</span>
               <span>PULLS <strong className="text-[var(--ink-primary)]">{sessionDistractions}</strong></span>

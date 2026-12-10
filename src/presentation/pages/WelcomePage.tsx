@@ -7,7 +7,7 @@ import { LaunchCta, MarketingLayout } from '../marketing/MarketingChrome';
 import { POSITIONING } from '../marketing/marketingConfig';
 import { Seo } from '../seo/Seo';
 import { buildOrganizationJsonLd, buildSoftwareApplicationJsonLd, buildFaqJsonLd } from '../seo/structuredData';
-import { BootTerminal, useBootSequence, useMagnetic } from '../marketing/WelcomeHeroParts';
+import { useMagnetic } from '../marketing/WelcomeHeroParts';
 import { trackMarketingEvent } from '../marketing/analytics';
 import {
   FaqSection,
@@ -32,7 +32,6 @@ const HERO_SPEC_ITEMS = [
 /* -------------------------------------------------------------------------- */
 export const WelcomePage: React.FC = () => {
   const location = useLocation();
-  const [booting, skipBoot] = useBootSequence();
   const [showStickyCta, setShowStickyCta] = useState(false);
   const heroRef = useRef<HTMLElement>(null);
   const magneticRef = useMagnetic<HTMLButtonElement>(6);
@@ -173,7 +172,7 @@ export const WelcomePage: React.FC = () => {
                 'radial-gradient(ellipse 62% 58% at 50% 48%, rgba(44, 246, 255, 0.14) 0%, rgba(255, 107, 26, 0.06) 46%, transparent 74%)',
             }}
           />
-          {booting ? <BootTerminal onSkip={skipBoot} /> : <CommandCore poweredOn />}
+          <CommandCore poweredOn />
         </div>
       </section>
 
