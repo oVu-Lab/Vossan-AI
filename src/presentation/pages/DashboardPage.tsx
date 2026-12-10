@@ -1153,21 +1153,33 @@ export const DashboardPage: React.FC = () => {
                   />
                 ) : primaryAction.kind === 'start_setup' ? (
                   <>
-                    <Button size="md" variant="primary" className="min-h-[38px] px-4" onClick={() => navigate('/onboarding')}>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/onboarding')}
+                      className="vossan-focal-cta min-h-[40px] px-5 py-2 text-xs"
+                    >
                       <Sparkles className="w-4 h-4" />
-                      Start Calibration
-                    </Button>
-                    <Button size="md" variant="secondary" className="min-h-[38px] px-3" onClick={() => navigate('/habits')}>
-                      <Plus className="w-4 h-4" />
-                      Add Habit
-                    </Button>
+                      <span>Start Calibration</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/habits')}
+                      className="vossan-quiet-action min-h-[38px] px-3.5 py-1.5 chamfer-xs text-xs font-medium"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Or add a habit</span>
+                    </button>
                   </>
                 ) : (
                   <>
-                    <Button size="md" variant="primary" className="min-h-[38px] px-4" onClick={() => navigate(primaryAction.route)}>
-                      {primaryAction.ctaLabel}
+                    <button
+                      type="button"
+                      onClick={() => navigate(primaryAction.route)}
+                      className="vossan-focal-cta min-h-[40px] px-5 py-2 text-xs"
+                    >
+                      <span>{primaryAction.ctaLabel}</span>
                       <ArrowRight className="w-4 h-4" />
-                    </Button>
+                    </button>
                     {primaryAction.kind === 'all_clear' && (
                       <Button size="md" variant="secondary" className="min-h-[38px] px-3" onClick={() => navigate('/planner')}>
                         Plan Tomorrow
@@ -1189,14 +1201,14 @@ export const DashboardPage: React.FC = () => {
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="h-1.5 w-1.5 bg-[var(--accent-primary)] shadow-[0_0_6px_var(--accent-primary)] shrink-0" aria-hidden="true" />
                   <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)]">
-                    ACTIVE SORTIE QUEUE
+                    UP NEXT
                   </span>
                 </div>
                 <Link
                   to="/planner"
                   className="inline-flex items-center gap-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
                 >
-                  FLIGHT PLAN
+                  OPEN PLANNER
                   <ArrowRight className="w-3 h-3" />
                 </Link>
               </div>
@@ -1257,44 +1269,34 @@ export const DashboardPage: React.FC = () => {
                       Primary directive locked above · secondary queue clear
                     </p>
                   )}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <Link
                     to="/planner"
-                    className="vossan-switch vossan-interactive flex flex-col justify-between gap-2 p-3 border-l-[3px] border-l-[var(--accent-primary)]"
+                    className="vossan-quiet-action !justify-between p-2.5 chamfer-xs text-left"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                        {guidance.currentBlock} WINDOW
-                      </span>
-                      <ArrowRight className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                    </div>
-                    <div>
-                      <p className="font-display text-[13px] font-bold text-[var(--ink-primary)]">
-                        Deploy Today&apos;s Flight Plan
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-[var(--ink-primary)] truncate">
+                        Plan Today ({guidance.currentBlock})
                       </p>
-                      <p className="font-mono text-[9.5px] text-[var(--ink-muted)] mt-0.5">
-                        {dailySummary.tasksCompleted}/{dailySummary.tasksTotalToday} tasks executed
+                      <p className="font-mono text-[10px] vossan-tabular text-[var(--ink-muted)] mt-0.5">
+                        {dailySummary.tasksCompleted}/{dailySummary.tasksTotalToday} tasks done
                       </p>
                     </div>
+                    <ArrowRight className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
                   </Link>
                   <Link
                     to="/focus"
-                    className="vossan-switch vossan-interactive flex flex-col justify-between gap-2 p-3 border-l-[3px] border-l-[var(--endfield-signal)]"
+                    className="vossan-quiet-action !justify-between p-2.5 chamfer-xs text-left"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                        CHRONO-CORE
-                      </span>
-                      <Timer className="w-3.5 h-3.5 text-[var(--endfield-signal)]" />
-                    </div>
-                    <div>
-                      <p className="font-display text-[13px] font-bold text-[var(--ink-primary)]">
-                        Arm 25m Deep Focus
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-[var(--ink-primary)] truncate">
+                        Start 25m Focus
                       </p>
-                      <p className="font-mono text-[9.5px] text-[var(--ink-muted)] mt-0.5">
+                      <p className="font-mono text-[10px] vossan-tabular text-[var(--ink-muted)] mt-0.5">
                         {dailySummary.focusMinutesToday}/{dailySummary.focusGoalMinutes}m logged today
                       </p>
                     </div>
+                    <Timer className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
                   </Link>
                   </div>
                 </div>
@@ -2050,7 +2052,7 @@ export const DashboardPage: React.FC = () => {
               </aside>
             </div>
           );
-          return typeof document !== 'undefined' ? createPortal(overlay, document.body) : overlay;
+          return typeof document === 'undefined' ? overlay : createPortal(overlay, document.body);
         })()}
 
       {/* Customize Dashboard Layout Dialog */}
