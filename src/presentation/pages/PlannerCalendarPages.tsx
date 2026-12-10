@@ -775,7 +775,7 @@ export const DailyPlannerPage: React.FC = () => {
                       type="text"
                       value={quickDeployTitle}
                       onChange={(e) => setQuickDeployTitle(e.target.value)}
-                      placeholder={`Quick-deploy mission into ${blk.label.toLowerCase()} runway (press Enter)...`}
+                      placeholder={`Add mission to ${blk.label.toLowerCase()} runway (Enter)...`}
                       aria-label={`Quick deploy task to ${blk.label}`}
                       className="flex-1 min-w-0 bg-transparent text-xs sm:text-[13px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
                     />
@@ -791,97 +791,64 @@ export const DailyPlannerPage: React.FC = () => {
                   </form>
                 </div>
 
-                {/* Runway Body: Weighted Quest-Log Entries OR Atmospheric Holographic Standby Bay */}
+                {/* Runway Body: Weighted Quest-Log Entries OR Visual-First Open Standby Axis */}
                 {items.length === 0 ? (
-                  <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 py-3 flex flex-col justify-between gap-2.5">
-                    <div className="vossan-well relative overflow-hidden p-3.5 sm:p-4 flex-1 flex flex-col justify-between gap-3">
-                      {/* Precision Holographic Standby Readiness Header + Vector Reticle */}
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div className="space-y-1.5 max-w-md">
-                          <div className="inline-flex items-center gap-2">
-                            <span
-                              aria-hidden="true"
-                              className="h-2 w-2 rounded-[1px] bg-[var(--endfield-accent)] shadow-[0_0_8px_var(--endfield-accent)]"
-                            />
-                            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--endfield-accent)]">
-                              RUNWAY CLEAR // STANDBY TELEMETRY
-                            </p>
-                          </div>
-                          <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-                            Lock in 1–3 focused sorties for this flight window with a one-click starter below, type directly into the command trough above, or run AI Plan.
-                          </p>
-                        </div>
-
-                        {/* Crisp Pure-SVG Runway Lock-On Readiness Graphic (Zero Unreadable Micro-Text) */}
-                        <svg
-                          viewBox="0 0 120 72"
-                          className="hidden sm:block w-[104px] h-[60px] shrink-0 opacity-85"
-                          aria-hidden="true"
-                        >
-                          <line x1="6" y1="36" x2="114" y2="36" stroke="var(--border-strong)" strokeWidth="1" strokeDasharray="3 4" />
-                          <circle cx="60" cy="36" r="28" fill="none" stroke="var(--endfield-accent)" strokeOpacity="0.28" strokeWidth="1.2" />
-                          <circle cx="60" cy="36" r="18" fill="none" stroke="var(--endfield-accent)" strokeOpacity="0.55" strokeWidth="1.4" strokeDasharray="12 6" />
-                          <polygon points="60,24 70,36 60,48 50,36" fill="none" stroke="var(--endfield-signal)" strokeOpacity="0.78" strokeWidth="1.4" />
-                          <circle cx="60" cy="36" r="3" fill="var(--endfield-accent)" />
-                          <path d="M16 14 L24 14 L24 22 M104 14 L96 14 L96 22 M16 58 L24 58 L24 50 M104 58 L96 58 L96 50" fill="none" stroke="var(--border-strong)" strokeWidth="1.2" />
-                        </svg>
-                      </div>
-
-                      {/* Sleek Horizontal Tactile Quick-Deploy Hardware Chips */}
-                      <div className="space-y-2">
-                        <span className="block font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-muted)]">
-                          RAPID SORTIE PRESETS // ONE-CLICK DEPLOY
-                        </span>
-                        <div className="grid grid-cols-1 gap-2">
-                          {quickPresets.map((preset, presetIdx) => (
-                            <button
-                              key={preset.title}
-                              type="button"
-                              onClick={() => void handleQuickDeploy(blk.id, preset.title, preset.mins, preset.cat, preset.pri)}
-                              className="vossan-switch vossan-interactive w-full text-left px-3 py-2 flex items-center justify-between gap-2.5 cursor-pointer"
-                              style={{ borderLeftWidth: '3px', borderLeftColor: PRIORITY_STRIPE[preset.pri] }}
-                            >
-                              <div className="flex items-center gap-3 min-w-0">
-                                <span className="font-mono text-[10px] font-bold tabular-nums text-[var(--ink-muted)] shrink-0">
-                                  0{presetIdx + 1}
-                                </span>
-                                <span
-                                  aria-hidden="true"
-                                  className="h-2 w-2 shrink-0 rounded-[1px]"
-                                  style={{ backgroundColor: PRIORITY_STRIPE[preset.pri] }}
-                                />
-                                <span className="font-display text-[13px] font-semibold text-[var(--ink-primary)] truncate">
-                                  {preset.title}
-                                </span>
-                              </div>
-                              <div className="flex items-center gap-2.5 shrink-0 font-mono text-[9.5px] uppercase tracking-[0.12em]">
-                                <span className="hidden sm:inline text-[var(--ink-muted)]">{preset.cat}</span>
-                                <span className="px-1.5 py-0.5 border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/70 text-[var(--ink-secondary)] tabular-nums">
-                                  {preset.mins}M
-                                </span>
-                                <span className="inline-flex items-center gap-1 font-bold text-[var(--endfield-accent)]">
-                                  <Plus className="w-3 h-3" />
-                                  Deploy
-                                </span>
-                              </div>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
+                  <div className="flex-1 min-h-0 px-4 sm:px-5 py-3 flex flex-col justify-between gap-3">
+                    {/* Open Visual Chrono-Axis & Reticle Centerpiece (Zero Nested Box / Zero Prose Clutter) */}
+                    <div className="flex-1 min-h-[112px] flex flex-col items-center justify-center gap-2">
+                      <svg
+                        viewBox="0 0 420 96"
+                        className="w-full max-w-[420px] h-[84px] sm:h-[92px]"
+                        aria-hidden="true"
+                      >
+                        <line x1="16" y1="48" x2="162" y2="48" stroke="var(--border-strong)" strokeOpacity="0.6" strokeWidth="1" strokeDasharray="3 5" />
+                        <line x1="258" y1="48" x2="404" y2="48" stroke="var(--border-strong)" strokeOpacity="0.6" strokeWidth="1" strokeDasharray="3 5" />
+                        <circle cx="52" cy="48" r="3" fill="var(--endfield-accent)" fillOpacity="0.65" />
+                        <circle cx="368" cy="48" r="3" fill="var(--endfield-signal)" fillOpacity="0.65" />
+                        <text x="52" y="70" textAnchor="middle" fill="var(--ink-muted)" fontSize="10" fontFamily="var(--font-mono)" fontWeight="600">
+                          {SECTOR_TICKS[blk.id][0]}
+                        </text>
+                        <text x="210" y="90" textAnchor="middle" fill="var(--ink-secondary)" fontSize="10" fontFamily="var(--font-mono)" fontWeight="700">
+                          {SECTOR_TICKS[blk.id][1]}
+                        </text>
+                        <text x="368" y="70" textAnchor="middle" fill="var(--ink-muted)" fontSize="10" fontFamily="var(--font-mono)" fontWeight="600">
+                          {SECTOR_TICKS[blk.id][2]}
+                        </text>
+                        <circle cx="210" cy="44" r="32" fill="none" stroke="var(--endfield-accent)" strokeOpacity="0.28" strokeWidth="1.2" />
+                        <circle cx="210" cy="44" r="21" fill="none" stroke="var(--endfield-accent)" strokeOpacity="0.65" strokeWidth="1.4" strokeDasharray="14 7" />
+                        <polygon points="210,30 222,44 210,58 198,44" fill="none" stroke="var(--endfield-signal)" strokeOpacity="0.85" strokeWidth="1.5" />
+                        <circle cx="210" cy="44" r="3.5" fill="var(--endfield-accent)" />
+                        <path d="M168 16 L176 16 L176 24 M252 16 L244 16 L244 24 M168 72 L176 72 L176 64 M252 72 L244 72 L244 64" fill="none" stroke="var(--border-strong)" strokeOpacity="0.75" strokeWidth="1.2" />
+                      </svg>
+                      <span className="endfield-state-tag" data-state={isActiveWindow ? 'LIVE' : 'READY'}>
+                        {isActiveWindow ? 'RUNWAY CLEAR' : 'STANDBY'}
+                      </span>
                     </div>
 
-                    {/* Subtle Chrono Hour Ticks Footer */}
-                    <div className="pt-2 border-t border-[var(--border-subtle)]/70 flex items-center justify-between gap-2 font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)] shrink-0">
-                      <div className="flex items-center gap-4">
-                        {SECTOR_TICKS[blk.id].map((tick) => (
-                          <span key={tick} className="tabular-nums opacity-80">
-                            {tick}
-                          </span>
-                        ))}
-                      </div>
-                      <span className="endfield-state-tag" data-state={isActiveWindow ? 'LIVE' : 'READY'}>
-                        {isActiveWindow ? 'ACTIVE WINDOW' : 'STANDBY'}
-                      </span>
+                    {/* 3 Compact Horizontal One-Click Quick-Deploy Preset Strips (100% Visible at 1280×720) */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 shrink-0">
+                      {quickPresets.map((preset, presetIdx) => (
+                        <button
+                          key={preset.title}
+                          type="button"
+                          onClick={() => void handleQuickDeploy(blk.id, preset.title, preset.mins, preset.cat, preset.pri)}
+                          className="vossan-switch vossan-interactive text-left px-3 py-2.5 flex flex-col justify-between gap-2 cursor-pointer"
+                          style={{ borderLeftWidth: '3px', borderLeftColor: PRIORITY_STRIPE[preset.pri] }}
+                        >
+                          <div className="flex items-center justify-between gap-2 font-mono text-[9.5px] tabular-nums">
+                            <span className="font-bold text-[var(--ink-muted)]">0{presetIdx + 1}</span>
+                            <span className="px-1.5 py-0.5 border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/70 text-[var(--ink-secondary)]">
+                              {preset.mins}M
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-display text-[12.5px] font-semibold text-[var(--ink-primary)] leading-snug line-clamp-1">
+                              {preset.title}
+                            </span>
+                            <Plus className="w-3.5 h-3.5 text-[var(--endfield-accent)] shrink-0" aria-hidden="true" />
+                          </div>
+                        </button>
+                      ))}
                     </div>
                   </div>
                 ) : (
@@ -1054,39 +1021,37 @@ export const DailyPlannerPage: React.FC = () => {
                         )}
                       </ul>
                     ) : (
-                      <div className="vossan-well p-2.5 space-y-2">
-                        <p className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
-                          Standby · drag task or stage quick sortie
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void handleQuickDeploy(
-                              blk.id,
-                              blk.id === 'morning'
-                                ? 'Deep Focus Core Block'
-                                : blk.id === 'afternoon'
-                                  ? 'Primary Deliverable Sprint'
-                                  : 'Evening Shutdown & Review',
-                              blk.id === 'evening' ? 15 : 45,
-                              blk.id === 'evening' ? 'Planning' : 'Focus',
-                              'medium',
-                            )
-                          }
-                          className="vossan-switch vossan-interactive w-full text-left px-2.5 py-2 flex items-center justify-between gap-2 cursor-pointer"
-                        >
-                          <span className="text-xs font-medium text-[var(--ink-primary)] truncate">
-                            {blk.id === 'morning'
-                              ? '+ Stage Deep Focus Block'
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void handleQuickDeploy(
+                            blk.id,
+                            blk.id === 'morning'
+                              ? 'Deep Focus Core Block'
                               : blk.id === 'afternoon'
-                                ? '+ Stage Deliverable Sprint'
-                                : '+ Stage Evening Shutdown'}
+                                ? 'Primary Deliverable Sprint'
+                                : 'Evening Shutdown & Review',
+                            blk.id === 'evening' ? 15 : 45,
+                            blk.id === 'evening' ? 'Planning' : 'Focus',
+                            'medium',
+                          )
+                        }
+                        className="vossan-switch vossan-interactive w-full text-left px-3 py-2 flex items-center justify-between gap-2 cursor-pointer"
+                      >
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ink-primary)] truncate">
+                          <Plus className="w-3.5 h-3.5 text-[var(--endfield-accent)] shrink-0" aria-hidden="true" />
+                          <span className="truncate">
+                            {blk.id === 'morning'
+                              ? 'Stage Deep Focus'
+                              : blk.id === 'afternoon'
+                                ? 'Stage Deliverable Sprint'
+                                : 'Stage Evening Shutdown'}
                           </span>
-                          <span className="font-mono text-[9.5px] font-bold text-[var(--endfield-accent)] shrink-0">
-                            {blk.id === 'evening' ? '15M' : '45M'}
-                          </span>
-                        </button>
-                      </div>
+                        </span>
+                        <span className="font-mono text-[9.5px] font-bold text-[var(--endfield-accent)] shrink-0">
+                          {blk.id === 'evening' ? '15M' : '45M'}
+                        </span>
+                      </button>
                     )}
 
                     <div className="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)]/65 font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
