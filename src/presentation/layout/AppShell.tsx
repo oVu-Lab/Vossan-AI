@@ -155,15 +155,23 @@ const loadCommandPalette = () =>
 registerCommandPalettePreloader(loadCommandPalette);
 const LazyCommandPalette = lazy(loadCommandPalette);
 
-const WorkspaceHydrationSkeleton: React.FC = () => (
-  <div className="flex-1 min-h-0 flex flex-col gap-3 py-1" data-testid="workspace-hydration-skeleton">
-    <HudSkeleton bootText="SYNCING WORKSPACE…" className="h-11 w-full" />
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1 min-h-0">
-      <HudSkeleton bootText="HYDRATING STAGE…" className="lg:col-span-8 min-h-[220px]" />
-      <HudSkeleton bootText="LOADING SIGNALS…" className="lg:col-span-4 min-h-[220px]" />
+const WorkspaceHydrationSkeleton: React.FC<{ delayMs?: number }> = ({ delayMs = 160 }) => {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setVisible(true), delayMs);
+    return () => window.clearTimeout(id);
+  }, [delayMs]);
+  if (!visible) return null;
+  return (
+    <div className="flex-1 min-h-0 flex flex-col gap-3 py-1" data-testid="workspace-hydration-skeleton">
+      <HudSkeleton bootText="SYNCING WORKSPACE…" className="h-11 w-full" />
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1 min-h-0">
+        <HudSkeleton bootText="HYDRATING STAGE…" className="lg:col-span-8 min-h-[220px]" />
+        <HudSkeleton bootText="LOADING SIGNALS…" className="lg:col-span-4 min-h-[220px]" />
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 function formatLocalTime(date: Date): string {
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
