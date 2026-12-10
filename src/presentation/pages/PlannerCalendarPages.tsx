@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   CheckCircle2,
@@ -47,6 +47,7 @@ import {
   TextArea,
 } from '../design-system/primitives';
 import { HudPanel } from '../design-system/HudPanel';
+import { useModalFocus } from '../design-system/modalFocus';
 import { ChamferPanel, TelemetryRibbon } from '../design-system/hud';
 import { emitMechaVfx } from '../design-system/MechaVfxLayer';
 import { playInterfaceSound } from '../design-system/sound';
@@ -104,15 +105,9 @@ export const DailyPlannerPage: React.FC = () => {
   const [savingReflection, setSavingReflection] = useState(false);
   const [bottomTab, setBottomTab] = useState<'reflection' | 'habits' | 'overdue'>('reflection');
   const [debriefOpen, setDebriefOpen] = useState(false);
-
-  useEffect(() => {
-    if (!debriefOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setDebriefOpen(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [debriefOpen]);
+  const debriefPanelRef = useRef<HTMLElement>(null);
+  const closeDebrief = useCallback(() => setDebriefOpen(false), []);
+  useModalFocus(debriefOpen, debriefPanelRef, closeDebrief);
 
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [aiBrainDump, setAiBrainDump] = useState('');
@@ -794,18 +789,20 @@ export const DailyPlannerPage: React.FC = () => {
                 const overlay = (
               <div className="fixed inset-0 z-[70] flex items-stretch justify-end bg-black/50 backdrop-blur-[2px]" onClick={() => setDebriefOpen(false)}>
                 <aside
+                  ref={debriefPanelRef}
                   id="planner-debrief-console"
                   data-testid="planner-debrief-column"
                   role="dialog"
+                  aria-modal="true"
                   aria-label="Daily Debrief Console"
+                  tabIndex={-1}
                   onClick={(e) => e.stopPropagation()}
-                  className="endfield-docked-terminal endfield-drawer-slide w-full sm:w-[440px] h-full overflow-y-auto p-5 flex flex-col gap-3"
+                  className="endfield-docked-terminal endfield-drawer-slide w-full sm:w-[440px] h-full flex flex-col pt-safe pb-safe"
                 >
+                  <div className="flex-1 overflow-y-auto overscroll-contain p-5 flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
                     <div className="flex items-center gap-2">
-                      <span className="hud-panel-code font-mono text-[10px] font-black uppercase" data-signal="titanium">
-                        PL-04
-                      </span>
+                      <span className="endfield-invert-plate">PL-04</span>
                       <h2 className="font-display text-[13px] font-extrabold uppercase tracking-[0.08em] text-[var(--ink-primary)]">
                         {bottomTab === 'reflection'
                           ? 'DAILY DEBRIEF'
@@ -985,6 +982,7 @@ export const DailyPlannerPage: React.FC = () => {
                     </div>
                   )
                 )}
+                  </div>
                 </aside>
               </div>
                 );
