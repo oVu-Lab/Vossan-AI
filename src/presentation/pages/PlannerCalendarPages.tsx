@@ -543,7 +543,7 @@ export const DailyPlannerPage: React.FC = () => {
               aria-expanded={debriefOpen}
               aria-controls="planner-debrief-console"
               data-testid="planner-debrief-toggle"
-              className="!min-h-[28px] !py-0.5 !px-2.5 font-mono !text-[10.5px] uppercase tracking-[0.07em]"
+              className="hidden sm:inline-flex !min-h-[28px] !py-0.5 !px-2.5 font-mono !text-[10.5px] uppercase tracking-[0.07em]"
             >
               <FileText className="w-3 h-3 text-[var(--accent-primary)]" />
               <span>
@@ -576,101 +576,99 @@ export const DailyPlannerPage: React.FC = () => {
               <Sparkles className="w-3 h-3" />
               AI Plan
             </Button>
-            <Button size="sm" onClick={() => openNewTask('morning')} className="!min-h-[28px] !py-0.5 !px-2.5">
-              <Plus className="w-3 h-3" />
-              Add Task
-            </Button>
+            <button
+              type="button"
+              onClick={() => openNewTask(focusedWindow)}
+              className="vossan-focal-cta min-h-[28px] px-3 py-1 text-[11px]"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>New Task</span>
+            </button>
           </>
         }
       />
 
-      {/* Tactical Flight-Plan Deck: Chrono-Horizon Bar + Asymmetric Active Runway & Manifest Wing */}
+      {/* Full-Width Horizontal Flight-Deck Chrono-Rail (Unboxed, Zero Box-in-Box Nesting) */}
       <div className="relative flex flex-col flex-1 min-h-0 gap-3">
-        {/* Horizontal Chrono-Horizon Selector (06:00 — 23:00) */}
+        {/* Top Unboxed Flight-Deck Strip: Slanted Parallelogram Phase Chevrons */}
         <nav
-          aria-label="Flight windows timeline"
+          aria-label="Day time blocks"
           data-testid="planner-chrono-horizon"
-          className="grid grid-cols-3 gap-2 shrink-0"
+          className="vossan-flight-strip pb-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 shrink-0"
         >
-          {BLOCKS.map((blk) => {
-            const items = dayTasks.filter((t) => t.block === blk.id);
-            const doneCount = items.filter((t) => t.completed).length;
-            const mins = items.reduce((sum, t) => sum + t.estimatedMinutes, 0);
-            const loadPct = totalMinutes > 0 ? Math.min(100, Math.round((mins / totalMinutes) * 100)) : 0;
-            const isSelected = focusedWindow === blk.id;
-            const isLive = activeWindow === blk.id;
-            const isDropTarget = dragOverBlock === blk.id;
-            return (
-              <button
-                key={blk.id}
-                type="button"
-                onClick={() => {
-                  playInterfaceSound('toggle');
-                  setFocusedWindow(blk.id);
-                }}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  if (dragOverBlock !== blk.id) setDragOverBlock(blk.id);
-                }}
-                onDragLeave={() => {
-                  if (dragOverBlock === blk.id) setDragOverBlock(null);
-                }}
-                onDrop={() => void handleDropOnBlock(blk.id)}
-                className={`vossan-interactive text-left px-3.5 py-2.5 border transition-all cursor-pointer ${
-                  isSelected
-                    ? 'border-[var(--endfield-accent)]/60 bg-[var(--surface-elevated)]/90 shadow-[0_8px_24px_-14px_rgba(44,246,255,0.45)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--surface-panel)]/55 hover:bg-[var(--surface-elevated)]/70'
-                } ${isDropTarget ? 'ring-1 ring-[var(--accent-primary)]' : ''}`}
-                style={{ borderTopWidth: '2px', borderTopColor: isSelected ? 'var(--endfield-accent)' : blk.accent }}
-              >
-                <div className="flex items-center justify-between gap-1.5">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="hidden sm:inline font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                      {blk.index}
-                    </span>
-                    {isLive && (
-                      <span aria-hidden="true" className="sm:hidden h-1.5 w-1.5 rounded-full bg-[var(--endfield-accent)] shadow-[0_0_6px_var(--endfield-accent)] shrink-0" />
-                    )}
-                    <span className="font-display text-[11px] sm:text-[13px] font-bold uppercase tracking-[0.04em] sm:tracking-[0.06em] text-[var(--ink-primary)] truncate">
-                      {blk.label}
-                    </span>
-                  </div>
-                  <div className="hidden sm:flex items-center gap-1.5 shrink-0">
-                    {isLive && (
-                      <span className="endfield-state-tag" data-state="LIVE">
-                        LIVE
+          <div className="flex items-stretch gap-1.5 sm:gap-2 flex-1 min-w-0">
+            {BLOCKS.map((blk) => {
+              const items = dayTasks.filter((t) => t.block === blk.id);
+              const doneCount = items.filter((t) => t.completed).length;
+              const mins = items.reduce((sum, t) => sum + t.estimatedMinutes, 0);
+              const isSelected = focusedWindow === blk.id;
+              const isLive = activeWindow === blk.id;
+              const isDropTarget = dragOverBlock === blk.id;
+              return (
+                <button
+                  key={blk.id}
+                  type="button"
+                  data-active={isSelected ? 'true' : 'false'}
+                  onClick={() => {
+                    playInterfaceSound('toggle');
+                    setFocusedWindow(blk.id);
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (dragOverBlock !== blk.id) setDragOverBlock(blk.id);
+                  }}
+                  onDragLeave={() => {
+                    if (dragOverBlock === blk.id) setDragOverBlock(null);
+                  }}
+                  onDrop={() => void handleDropOnBlock(blk.id)}
+                  className={`vossan-phase-chevron flex-1 min-w-0 text-left px-2.5 sm:px-5 py-2 cursor-pointer ${
+                    isDropTarget ? 'ring-2 ring-[var(--endfield-accent)]' : ''
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        aria-hidden="true"
+                        className="h-1.5 w-1.5 shrink-0"
+                        style={{
+                          backgroundColor: isSelected ? 'var(--endfield-accent)' : blk.accent,
+                          boxShadow: isSelected ? '0 0 8px var(--endfield-accent)' : undefined,
+                          opacity: isSelected ? 1 : 0.6,
+                        }}
+                      />
+                      <span className="font-display text-[9.5px] sm:text-[13px] font-bold uppercase tracking-[0.02em] sm:tracking-[0.06em] whitespace-nowrap">
+                        {blk.label}
                       </span>
-                    )}
-                    <span className="font-mono text-[9.5px] tabular-nums text-[var(--ink-muted)]">
-                      {blk.window}
-                    </span>
+                    </div>
+                    <div className="hidden md:flex items-center gap-1.5 shrink-0">
+                      {isLive && (
+                        <span className="endfield-state-tag" data-state="LIVE">
+                          NOW
+                        </span>
+                      )}
+                      <span className="font-mono text-[9.5px] vossan-tabular text-[var(--ink-muted)]">
+                        {blk.window}
+                      </span>
+                    </div>
                   </div>
-                </div>
-                <div className="mt-2 flex items-center justify-between gap-2 font-mono text-[9.5px] tabular-nums text-[var(--ink-secondary)]">
-                  <span>{doneCount}/{items.length} SORTIES</span>
-                  <span>{mins}M</span>
-                </div>
-                <div className="mt-1 h-[2.5px] w-full bg-[var(--surface-subtle)] overflow-hidden">
-                  <div
-                    className="h-full transition-all duration-300"
-                    style={{
-                      width: `${loadPct}%`,
-                      backgroundColor: isSelected ? 'var(--endfield-accent)' : blk.accent,
-                    }}
-                  />
-                </div>
-              </button>
-            );
-          })}
+                  <div className="mt-1 flex items-center justify-between gap-2 font-mono text-[9.5px] vossan-tabular text-[var(--ink-secondary)]">
+                    <span>
+                      {items.length === 0 ? 'Open' : `${doneCount}/${items.length} done`}
+                    </span>
+                    <span className="font-semibold text-[var(--ink-primary)]">{mins}m</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </nav>
 
-        {/* Asymmetric 2-Zone Operational Stage */}
+        {/* Open-Canvas Chrono-Rail: Left Vertical Glowing Time-Axis Spine + Open Right Flight-Deck */}
         <section
-          aria-label="Daily timeline runway"
+          aria-label="Daily timeline"
           data-testid="planner-timeline-runway"
-          className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch"
+          className="flex-1 min-h-0 flex flex-col"
         >
-          {/* PRIMARY ACTIVE FLIGHT DECK (8 cols) */}
           {(() => {
             const blk = BLOCKS.find((b) => b.id === focusedWindow) ?? BLOCKS[0];
             const items = dayTasks.filter((t) => t.block === blk.id);
@@ -678,23 +676,24 @@ export const DailyPlannerPage: React.FC = () => {
             const blockMins = items.reduce((sum, t) => sum + t.estimatedMinutes, 0);
             const isActiveWindow = activeWindow === blk.id;
             const isDropTarget = dragOverBlock === blk.id;
+            const ticks = SECTOR_TICKS[blk.id];
             const quickPresets =
               blk.id === 'morning'
                 ? [
-                    { title: 'Deep Focus Core Block', mins: 45, cat: 'Focus', pri: 'high' as PriorityLevel },
-                    { title: 'Priority Inbox & Triage', mins: 20, cat: 'Admin', pri: 'medium' as PriorityLevel },
-                    { title: 'Hydration & Mobility Prime', mins: 15, cat: 'Health', pri: 'low' as PriorityLevel },
+                    { title: 'Deep Focus Block', mins: 45, cat: 'Focus', pri: 'high' as PriorityLevel },
+                    { title: 'Inbox & Daily Triage', mins: 20, cat: 'Admin', pri: 'medium' as PriorityLevel },
+                    { title: 'Hydration & Mobility', mins: 15, cat: 'Health', pri: 'low' as PriorityLevel },
                   ]
                 : blk.id === 'afternoon'
                   ? [
-                      { title: 'Primary Deliverable Sprint', mins: 50, cat: 'Focus', pri: 'high' as PriorityLevel },
+                      { title: 'Primary Work Sprint', mins: 50, cat: 'Focus', pri: 'high' as PriorityLevel },
                       { title: 'Midday Reset & Walk', mins: 20, cat: 'Health', pri: 'medium' as PriorityLevel },
-                      { title: 'Stakeholder Follow-ups', mins: 25, cat: 'Ops', pri: 'medium' as PriorityLevel },
+                      { title: 'Follow-ups & Messages', mins: 25, cat: 'Ops', pri: 'medium' as PriorityLevel },
                     ]
                   : [
                       { title: 'Evening Shutdown & Review', mins: 15, cat: 'Planning', pri: 'medium' as PriorityLevel },
-                      { title: 'Deliberate Reading Session', mins: 30, cat: 'Learning', pri: 'low' as PriorityLevel },
-                      { title: 'Stage Tomorrow Top 3', mins: 10, cat: 'Planning', pri: 'high' as PriorityLevel },
+                      { title: 'Focused Reading', mins: 30, cat: 'Learning', pri: 'low' as PriorityLevel },
+                      { title: 'Pick Tomorrow Top 3', mins: 10, cat: 'Planning', pri: 'high' as PriorityLevel },
                     ];
 
             return (
@@ -709,347 +708,269 @@ export const DailyPlannerPage: React.FC = () => {
                   if (dragOverBlock === blk.id) setDragOverBlock(null);
                 }}
                 onDrop={() => void handleDropOnBlock(blk.id)}
-                className={`vossan-bay-hero lg:col-span-8 relative overflow-hidden flex flex-col min-h-[320px] lg:min-h-0 lg:h-full ${
-                  isDropTarget ? 'ring-1 ring-[var(--accent-primary)]' : ''
+                className={`flex-1 min-h-[260px] lg:min-h-0 flex gap-3 sm:gap-5 ${
+                  isDropTarget ? 'ring-2 ring-[var(--endfield-accent)]' : ''
                 }`}
               >
-                <div aria-hidden="true" className="endfield-optical-edge" />
-
-                {/* Active Flight Deck Header */}
-                <div className="px-5 pt-4 pb-3 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3 shrink-0">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="vossan-index-tag">
-                        {blk.index} // {isActiveWindow ? 'LIVE WINDOW' : 'FLIGHT DECK'}
-                      </span>
-                      <span className="font-mono text-[10px] tabular-nums text-[var(--ink-muted)]">
-                        {blk.window}
-                      </span>
-                    </div>
-                    <h2 className="mt-1 font-display text-xl font-bold uppercase tracking-[0.04em] text-[var(--ink-primary)]">
-                      {blk.label} Mission Runway
-                    </h2>
-                  </div>
-
-                  <div className="flex items-center gap-3 shrink-0">
-                    <div className="text-right font-mono tabular-nums">
-                      <span className="block text-[9px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                        ALLOCATION
-                      </span>
-                      <span className="text-sm font-bold text-[var(--ink-primary)]">
-                        {doneInBlock}/{items.length} · {blockMins}M
-                      </span>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => openNewTask(blk.id)}
-                      aria-label={`Add task to ${blk.label}`}
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      Full Form
-                    </Button>
-                  </div>
-                </div>
-
-                {/* Inline Quick-Deploy Command Bar */}
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void handleQuickDeploy(blk.id);
-                  }}
-                  className="px-5 py-2.5 border-b border-[var(--border-subtle)]/70 bg-[var(--surface-canvas)]/35 flex items-center gap-2 shrink-0"
+                {/* LEFT VERTICAL TIME-AXIS SPINE (Unboxed telemetry ruler) */}
+                <aside
+                  aria-hidden="true"
+                  className="hidden sm:flex flex-col items-center justify-between py-2 w-14 shrink-0 select-none relative"
                 >
-                  <Crosshair className="w-3.5 h-3.5 text-[var(--endfield-accent)] shrink-0" aria-hidden="true" />
-                  <input
-                    type="text"
-                    value={quickDeployTitle}
-                    onChange={(e) => setQuickDeployTitle(e.target.value)}
-                    placeholder={`Quick-deploy mission into ${blk.label.toLowerCase()} runway (press Enter)...`}
-                    aria-label={`Quick deploy task to ${blk.label}`}
-                    className="flex-1 min-w-0 bg-transparent text-xs sm:text-[13px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
-                  />
-                  <Button
-                    type="submit"
-                    size="sm"
-                    variant="secondary"
-                    disabled={!quickDeployTitle.trim()}
-                    className="!min-h-[28px] !py-0.5 !px-3 shrink-0"
-                  >
-                    Deploy
-                  </Button>
-                </form>
-
-                {/* Runway Body: Live Tasks OR Tactical Mission Readiness Briefing */}
-                {items.length === 0 ? (
-                  <div className="flex-1 min-h-0 overflow-y-auto px-5 py-5 flex flex-col justify-between gap-4">
-                    <div className="space-y-4">
-                      <div>
-                        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--endfield-accent)]">
-                          RUNWAY CLEAR // READY FOR DEPLOYMENT
-                        </p>
-                        <p className="mt-1 text-sm text-[var(--ink-secondary)] max-w-lg">
-                          Lock in 1–3 focused sorties for this window using a one-click starter below, type above, or launch AI Plan.
-                        </p>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        {quickPresets.map((preset) => (
-                          <button
-                            key={preset.title}
-                            type="button"
-                            onClick={() => void handleQuickDeploy(blk.id, preset.title, preset.mins, preset.cat, preset.pri)}
-                            className="vossan-interactive text-left border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/60 p-3.5 flex flex-col justify-between gap-3 cursor-pointer"
-                            style={{ borderLeftWidth: '2.5px', borderLeftColor: PRIORITY_STRIPE[preset.pri] }}
-                          >
-                            <div className="flex items-center justify-between gap-2 font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                              <span>{preset.cat}</span>
-                              <span>{preset.mins}M</span>
-                            </div>
-                            <p className="font-display text-[13px] font-semibold text-[var(--ink-primary)] leading-snug">
-                              {preset.title}
-                            </p>
-                            <span className="inline-flex items-center gap-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--endfield-accent)]">
-                              <Plus className="w-3 h-3" />
-                              Deploy Sortie
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Subtle Chrono Hour Ticks Footer */}
-                    <div className="pt-3 border-t border-[var(--border-subtle)]/70 flex items-center justify-between gap-2 font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                      <div className="flex items-center gap-4">
-                        {SECTOR_TICKS[blk.id].map((tick) => (
-                          <span key={tick} className="tabular-nums opacity-75">
-                            {tick}
-                          </span>
-                        ))}
-                      </div>
-                      <span className="endfield-state-tag" data-state={isActiveWindow ? 'LIVE' : 'READY'}>
-                        {isActiveWindow ? 'ACTIVE WINDOW' : 'STANDBY'}
+                  <span className="font-mono text-[10px] font-semibold vossan-tabular text-[var(--endfield-accent)]">
+                    {ticks[0]}
+                  </span>
+                  <div className="relative flex-1 w-full flex flex-col items-center justify-center my-2">
+                    <div className="w-[1.5px] h-full bg-gradient-to-b from-[var(--endfield-accent)] via-[var(--border-strong)] to-[var(--endfield-signal)] opacity-75" />
+                    <div className="absolute top-1/2 -translate-y-1/2 flex flex-col items-center gap-1 bg-[var(--surface-canvas)] py-1.5">
+                      <span className="w-2.5 h-2.5 rotate-45 border border-[var(--endfield-accent)] bg-[var(--endfield-accent)]/25 shadow-[0_0_10px_var(--endfield-accent)]" />
+                      <span className="font-mono text-[9.5px] font-bold vossan-tabular text-[var(--ink-secondary)]">
+                        {ticks[1]}
                       </span>
                     </div>
                   </div>
-                ) : (
-                  <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-[var(--border-subtle)] px-5 py-2">
-                    {items.map((task, idx) => (
-                      <div
-                        key={task.id}
-                        draggable
-                        onDragStart={() => setDraggedTaskId(task.id)}
-                        onDragEnd={() => {
-                          setDraggedTaskId(null);
-                          setDragOverBlock(null);
-                        }}
-                        onDragOver={(e) => e.preventDefault()}
-                        onDrop={(e) => {
-                          e.stopPropagation();
-                          void handleDropOnBlock(blk.id, task.id);
-                        }}
-                        className="group vossan-interactive flex items-center gap-3 py-3 -mx-2 px-2.5 border-l-2 border-l-transparent hover:border-l-[var(--endfield-accent)] hover:bg-[var(--surface-hover)]/45"
-                      >
-                        <GripVertical
-                          className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0 cursor-grab opacity-40 group-hover:opacity-100"
-                          aria-hidden="true"
-                        />
-                        <span className="hidden sm:inline font-mono text-[10px] tabular-nums text-[var(--ink-muted)] w-6 shrink-0">
-                          {String(idx + 1).padStart(2, '0')}
+                  <span className="font-mono text-[10px] font-semibold vossan-tabular text-[var(--ink-muted)]">
+                    {ticks[2]}
+                  </span>
+                </aside>
+
+                {/* RIGHT OPEN FLIGHT-DECK CANVAS (No enclosing outer card box!) */}
+                <div className="flex-1 min-w-0 min-h-0 flex flex-col justify-between gap-3">
+                  {/* Inline Phase Title + Single Command Input Trough */}
+                  <div className="shrink-0 space-y-2.5">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <div className="flex items-baseline gap-2.5 flex-wrap">
+                        <h2 className="font-display text-lg sm:text-xl font-bold uppercase tracking-[0.05em] text-[var(--ink-primary)]">
+                          {blk.label}
+                        </h2>
+                        <span className="font-mono text-[10.5px] vossan-tabular text-[var(--ink-muted)]">
+                          {blk.window}
                         </span>
-                        <button
-                          type="button"
-                          onClick={(event) => {
-                            playInterfaceSound(task.completed ? 'toggle' : 'complete');
-                            if (!task.completed) {
-                              const rect = event.currentTarget.getBoundingClientRect();
-                              emitMechaVfx({
-                                x: event.clientX > 0 ? event.clientX : rect.left + rect.width / 2,
-                                y: event.clientY > 0 ? event.clientY : rect.top + rect.height / 2,
-                                color: '#22FF9B',
-                                xpLabel: '+15 XP',
-                                sparkCount: 14,
-                              });
-                            }
-                            void toggleTask(task);
-                          }}
-                          aria-label={`${task.completed ? 'Undo' : 'Complete'} ${task.title}`}
-                          className="shrink-0 cursor-pointer p-0.5"
+                        {isActiveWindow && (
+                          <span className="endfield-state-tag" data-state="LIVE">
+                            ACTIVE WINDOW
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2.5 font-mono text-[10.5px] vossan-tabular text-[var(--ink-secondary)]">
+                        <span><strong className="text-[var(--ink-primary)]">{doneInBlock}/{items.length}</strong> done</span>
+                        <span>·</span>
+                        <span><strong className="text-[var(--ink-primary)]">{blockMins}m</strong> planned</span>
+                        {dayTasks.length > 0 && (
+                          <>
+                            <span className="hidden sm:inline">·</span>
+                            <span className="hidden sm:inline text-[var(--endfield-accent)] font-semibold">{pct}% day</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void handleQuickDeploy(blk.id);
+                      }}
+                      className="vossan-well-concentric px-3.5 py-2 flex items-center gap-2.5 border-l-2 border-l-[var(--endfield-accent)]"
+                    >
+                      <Crosshair className="w-4 h-4 text-[var(--endfield-accent)] shrink-0" aria-hidden="true" />
+                      <input
+                        type="text"
+                        value={quickDeployTitle}
+                        onChange={(e) => setQuickDeployTitle(e.target.value)}
+                        placeholder={`Add a task to ${blk.label.toLowerCase()} and press Enter…`}
+                        aria-label={`Quick add task to ${blk.label}`}
+                        className="flex-1 min-w-0 bg-transparent text-xs sm:text-[13.5px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!quickDeployTitle.trim()}
+                        className="vossan-focal-cta min-h-[30px] px-4 py-1 text-[11px] shrink-0 disabled:opacity-45 disabled:cursor-not-allowed"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add</span>
+                      </button>
+                    </form>
+                  </div>
+
+                  {/* Chrono-Rail Stage Body: Open Runway Schematic OR Chronological Sortie Strips */}
+                  {items.length === 0 ? (
+                    <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col justify-between gap-4 py-1">
+                      {/* Wide Open-Canvas Flight-Deck Runway Vector Schematic (Zero box border) */}
+                      <div className="flex-1 min-h-[120px] flex flex-col items-center justify-center gap-2.5 px-2">
+                        <svg
+                          viewBox="0 0 760 116"
+                          className="w-full max-w-[720px] h-[96px] sm:h-[112px] select-none"
+                          aria-hidden="true"
                         >
-                          {task.completed ? (
-                            <CheckCircle2 className="w-[19px] h-[19px] text-[var(--signal-emerald)]" />
-                          ) : (
-                            <Circle
-                              className="w-[19px] h-[19px]"
-                              style={{ color: PRIORITY_STRIPE[task.priority] }}
+                          <defs>
+                            <linearGradient id="gzRunwayBeam" x1="0%" y1="0%" x2="100%" y2="0%">
+                              <stop offset="0%" stopColor="var(--endfield-accent)" stopOpacity="0.1" />
+                              <stop offset="50%" stopColor="var(--endfield-accent)" stopOpacity="0.95" />
+                              <stop offset="100%" stopColor="var(--endfield-signal)" stopOpacity="0.3" />
+                            </linearGradient>
+                          </defs>
+                          {/* Perspective runway rails */}
+                          <line x1="20" y1="58" x2="740" y2="58" stroke="url(#gzRunwayBeam)" strokeWidth="1.8" />
+                          <line x1="70" y1="30" x2="690" y2="30" stroke="currentColor" strokeOpacity="0.12" strokeDasharray="4 6" />
+                          <line x1="70" y1="86" x2="690" y2="86" stroke="currentColor" strokeOpacity="0.12" strokeDasharray="4 6" />
+                          {/* Runway graduation chevrons */}
+                          {[110, 190, 270, 490, 570, 650].map((rx) => (
+                            <path
+                              key={rx}
+                              d={`M ${rx - 5} 52 L ${rx + 3} 58 L ${rx - 5} 64`}
+                              fill="none"
+                              stroke="var(--endfield-accent)"
+                              strokeOpacity="0.45"
+                              strokeWidth="1.2"
                             />
-                          )}
-                        </button>
-                        <div className="min-w-0 flex-1">
+                          ))}
+                          {/* Center flight-lock reticle */}
+                          <polygon points="380,26 412,58 380,90 348,58" fill="none" stroke="var(--endfield-accent)" strokeOpacity="0.65" strokeWidth="1.4" />
+                          <polygon points="380,40 398,58 380,76 362,58" fill="none" stroke="var(--endfield-signal)" strokeOpacity="0.9" strokeWidth="1.4" />
+                          <circle cx="380" cy="58" r="4" fill="var(--endfield-accent)" />
+                          {/* Axis stamps */}
+                          <text x="48" y="106" fill="currentColor" fillOpacity="0.45" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
+                            {ticks[0]} // OPEN
+                          </text>
+                          <text x="380" y="108" textAnchor="middle" fill="var(--endfield-accent)" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="700">
+                            CLEAR AIRSPACE · {blk.label.toUpperCase()}
+                          </text>
+                          <text x="712" y="106" textAnchor="end" fill="currentColor" fillOpacity="0.45" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
+                            {ticks[2]}
+                          </text>
+                        </svg>
+                        <p className="text-xs text-[var(--ink-secondary)]">
+                          {blk.label} is clear — enter a task above or deploy a 1-click starter below.
+                        </p>
+                      </div>
+
+                      {/* Sleek 1-Row Quick-Launch Strip (Slanted inline bars, NOT a 3-box card grid) */}
+                      <div className="shrink-0 space-y-1.5 pt-2 border-t border-[var(--border-subtle)]/75">
+                        <span className="block font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                          QUICK-LAUNCH STARTERS
+                        </span>
+                        <div className="flex flex-col sm:flex-row items-stretch gap-2">
+                          {quickPresets.map((preset, presetIdx) => (
+                            <button
+                              key={preset.title}
+                              type="button"
+                              onClick={() => void handleQuickDeploy(blk.id, preset.title, preset.mins, preset.cat, preset.pri)}
+                              style={{ '--strip-accent': PRIORITY_STRIPE[preset.pri] } as React.CSSProperties}
+                              className="vossan-sortie-strip flex-1 text-left px-3.5 py-2 flex items-center justify-between gap-2.5 cursor-pointer"
+                            >
+                              <div className="min-w-0">
+                                <span className="block font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                                  0{presetIdx + 1} · {preset.cat} · {preset.mins}m
+                                </span>
+                                <span className="block font-display text-[13px] font-semibold text-[var(--ink-primary)] truncate">
+                                  {preset.title}
+                                </span>
+                              </div>
+                              <Plus className="w-3.5 h-3.5 text-[var(--endfield-accent)] shrink-0" aria-hidden="true" />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-2 pr-0.5">
+                      {items.map((task, idx) => (
+                        <div
+                          key={task.id}
+                          draggable
+                          onDragStart={() => setDraggedTaskId(task.id)}
+                          onDragEnd={() => {
+                            setDraggedTaskId(null);
+                            setDragOverBlock(null);
+                          }}
+                          onDragOver={(e) => e.preventDefault()}
+                          onDrop={(e) => {
+                            e.stopPropagation();
+                            void handleDropOnBlock(blk.id, task.id);
+                          }}
+                          style={{ '--strip-accent': PRIORITY_STRIPE[task.priority] } as React.CSSProperties}
+                          className="group vossan-sortie-strip flex items-center gap-3 px-3.5 py-2.5"
+                        >
+                          <GripVertical
+                            className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0 cursor-grab opacity-45 group-hover:opacity-100"
+                            aria-hidden="true"
+                          />
+                          <span className="hidden sm:inline font-mono text-[10px] font-bold vossan-tabular text-[var(--ink-muted)] w-6 shrink-0">
+                            {String(idx + 1).padStart(2, '0')}
+                          </span>
                           <button
                             type="button"
-                            onClick={() => openEditTask(task)}
-                            className={`text-left text-[14px] font-medium block w-full cursor-pointer leading-snug hover:text-[var(--accent-primary)] transition-colors ${
-                              task.completed ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'
-                            }`}
+                            onClick={(event) => {
+                              playInterfaceSound(task.completed ? 'toggle' : 'complete');
+                              if (!task.completed) {
+                                const rect = event.currentTarget.getBoundingClientRect();
+                                emitMechaVfx({
+                                  x: event.clientX > 0 ? event.clientX : rect.left + rect.width / 2,
+                                  y: event.clientY > 0 ? event.clientY : rect.top + rect.height / 2,
+                                  color: '#22FF9B',
+                                  xpLabel: '+15 XP',
+                                  sparkCount: 14,
+                                });
+                              }
+                              void toggleTask(task);
+                            }}
+                            aria-label={`${task.completed ? 'Undo' : 'Complete'} ${task.title}`}
+                            className="shrink-0 cursor-pointer p-0.5"
                           >
-                            {task.title}
-                          </button>
-                          <div className="mt-1 flex flex-wrap items-center gap-2.5 font-mono text-[10px] text-[var(--ink-muted)]">
-                            <span
-                              className="inline-block w-1.5 h-1.5 shrink-0"
-                              style={{ backgroundColor: PRIORITY_STRIPE[task.priority] }}
-                              aria-hidden="true"
-                            />
-                            <span className="uppercase">{task.priority}</span>
-                            <span>·</span>
-                            <span className="tabular-nums">{task.estimatedMinutes}m</span>
-                            {task.category && (
-                              <>
-                                <span>·</span>
-                                <span className="uppercase">{task.category}</span>
-                              </>
+                            {task.completed ? (
+                              <CheckCircle2 className="w-[19px] h-[19px] text-[var(--signal-emerald)]" />
+                            ) : (
+                              <Circle
+                                className="w-[19px] h-[19px]"
+                                style={{ color: PRIORITY_STRIPE[task.priority] }}
+                              />
                             )}
+                          </button>
+                          <div className="min-w-0 flex-1">
+                            <button
+                              type="button"
+                              onClick={() => openEditTask(task)}
+                              className={`text-left text-[14px] font-medium block w-full cursor-pointer leading-snug hover:text-[var(--accent-primary)] transition-colors ${
+                                task.completed ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'
+                              }`}
+                            >
+                              {task.title}
+                            </button>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-[10px] text-[var(--ink-muted)]">
+                              <span
+                                className="inline-block w-1.5 h-1.5 shrink-0"
+                                style={{ backgroundColor: PRIORITY_STRIPE[task.priority] }}
+                                aria-hidden="true"
+                              />
+                              <span className="uppercase">{task.priority}</span>
+                              <span>·</span>
+                              <span className="vossan-tabular text-[var(--ink-secondary)]">
+                                {task.estimatedMinutes}m
+                              </span>
+                              {task.category && (
+                                <>
+                                  <span>·</span>
+                                  <span className="uppercase">{task.category}</span>
+                                </>
+                              )}
+                            </div>
                           </div>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteTask(task)}
+                            aria-label={`Delete ${task.title}`}
+                            className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteTask(task)}
-                          aria-label={`Delete ${task.title}`}
-                          className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             );
           })()}
-
-          {/* RIGHT MANIFEST & TRIAGE WING (4 cols) */}
-          <aside className="lg:col-span-4 flex flex-col gap-3 min-h-0">
-            <div className="flex-1 min-h-0 flex flex-col gap-2.5">
-              {BLOCKS.filter((b) => b.id !== focusedWindow).map((blk) => {
-                const items = dayTasks.filter((t) => t.block === blk.id);
-                const doneInBlock = items.filter((t) => t.completed).length;
-                const blockMins = items.reduce((sum, t) => sum + t.estimatedMinutes, 0);
-                const isDropTarget = dragOverBlock === blk.id;
-
-                return (
-                  <div
-                    key={blk.id}
-                    data-testid={`planner-window-${blk.id}`}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      if (dragOverBlock !== blk.id) setDragOverBlock(blk.id);
-                    }}
-                    onDragLeave={() => {
-                      if (dragOverBlock === blk.id) setDragOverBlock(null);
-                    }}
-                    onDrop={() => void handleDropOnBlock(blk.id)}
-                    className={`vossan-bay flex-1 min-h-[120px] p-3.5 flex flex-col justify-between gap-2.5 ${
-                      isDropTarget ? 'ring-1 ring-[var(--accent-primary)]' : ''
-                    }`}
-                    style={{ borderLeftWidth: '2.5px', borderLeftColor: blk.accent }}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playInterfaceSound('toggle');
-                          setFocusedWindow(blk.id);
-                        }}
-                        className="text-left min-w-0 group cursor-pointer"
-                      >
-                        <span className="block font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                          {blk.index} // {blk.window}
-                        </span>
-                        <span className="block font-display text-sm font-bold uppercase tracking-[0.05em] text-[var(--ink-primary)] group-hover:text-[var(--endfield-accent)] transition-colors">
-                          {blk.label}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openNewTask(blk.id)}
-                        aria-label={`Add task to ${blk.label}`}
-                        className="mecha-keycap px-2 py-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-secondary)] hover:text-[var(--endfield-accent)] cursor-pointer shrink-0"
-                      >
-                        + Add
-                      </button>
-                    </div>
-
-                    {items.length > 0 ? (
-                      <ul className="space-y-1 min-w-0">
-                        {items.slice(0, 2).map((t) => (
-                          <li key={t.id} className="flex items-center justify-between gap-2 text-xs text-[var(--ink-secondary)]">
-                            <span className={`truncate ${t.completed ? 'line-through opacity-60' : ''}`}>
-                              {t.title}
-                            </span>
-                            <span className="font-mono text-[9.5px] text-[var(--ink-muted)] shrink-0">
-                              {t.estimatedMinutes}m
-                            </span>
-                          </li>
-                        ))}
-                        {items.length > 2 && (
-                          <li className="font-mono text-[9.5px] text-[var(--ink-muted)]">
-                            +{items.length - 2} more queued
-                          </li>
-                        )}
-                      </ul>
-                    ) : (
-                      <div className="space-y-2">
-                        <p className="font-mono text-[10px] text-[var(--ink-muted)]">
-                          Window clear — drag a task here or stage a quick sortie:
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void handleQuickDeploy(
-                              blk.id,
-                              blk.id === 'morning'
-                                ? 'Deep Focus Core Block'
-                                : blk.id === 'afternoon'
-                                  ? 'Primary Deliverable Sprint'
-                                  : 'Evening Shutdown & Review',
-                              blk.id === 'evening' ? 15 : 45,
-                              blk.id === 'evening' ? 'Planning' : 'Focus',
-                              'medium',
-                            )
-                          }
-                          className="vossan-interactive w-full text-left border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/55 px-2.5 py-2 flex items-center justify-between gap-2 cursor-pointer"
-                        >
-                          <span className="text-xs font-medium text-[var(--ink-primary)] truncate">
-                            {blk.id === 'morning'
-                              ? '+ Stage Deep Focus Block'
-                              : blk.id === 'afternoon'
-                                ? '+ Stage Deliverable Sprint'
-                                : '+ Stage Evening Shutdown'}
-                          </span>
-                          <span className="font-mono text-[9.5px] text-[var(--endfield-accent)] shrink-0">
-                            {blk.id === 'evening' ? '15M' : '45M'}
-                          </span>
-                        </button>
-                      </div>
-                    )}
-
-                    <div className="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)]/60 font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
-                      <span>{doneInBlock}/{items.length} DONE · {blockMins}M</span>
-                      <button
-                        type="button"
-                        onClick={() => setFocusedWindow(blk.id)}
-                        className="text-[var(--endfield-accent)] hover:underline cursor-pointer"
-                      >
-                        FOCUS →
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-          </aside>
         </section>
 
             {/* On-Demand Slide-In Docked Daily Debrief Tactical Terminal */}

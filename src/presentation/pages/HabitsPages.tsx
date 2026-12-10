@@ -77,7 +77,7 @@ const HABIT_BLUEPRINTS: Array<{
     name: 'Read & Take Notes',
     description: 'Deliberate reading from a book or technical paper.',
     category: 'Learning',
-    color: '#818CF8',
+    color: '#FF5A1F',
     frequencyType: 'daily',
     targetValue: 15,
     unit: 'pages',
@@ -100,6 +100,7 @@ export const HabitsPage: React.FC = () => {
   const { data, saveHabit, deleteHabit, logHabitProgress, pushToast } = useApp();
   const [filterTab, setFilterTab] = useState<'active' | 'archived' | 'blueprints'>('active');
   const [categoryFilter, setCategoryFilter] = useState('all');
+  const [frequencyFilter, setFrequencyFilter] = useState<'all' | 'daily' | 'weekly'>('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Habit | null>(null);
 
@@ -128,8 +129,13 @@ export const HabitsPage: React.FC = () => {
     if (!data) return [];
     return data.habits
       .filter((h) => (filterTab === 'archived' ? h.archived : !h.archived))
-      .filter((h) => categoryFilter === 'all' || h.category === categoryFilter);
-  }, [data, filterTab, categoryFilter]);
+      .filter((h) => categoryFilter === 'all' || h.category === categoryFilter)
+      .filter((h) => {
+        if (frequencyFilter === 'all') return true;
+        if (frequencyFilter === 'daily') return h.frequencyType === 'daily';
+        return h.frequencyType !== 'daily';
+      });
+  }, [data, filterTab, categoryFilter, frequencyFilter]);
 
   const openNew = useCallback(() => {
     setEditing(null);
@@ -412,15 +418,22 @@ export const HabitsPage: React.FC = () => {
           },
         ]}
         actions={
-          <Button size="sm" onClick={openNew} className="!min-h-[28px] !py-0.5 !px-2.5">
-            <Plus className="w-3.5 h-3.5" />
-            New Habit
-          </Button>
+          activeCount > 0 || filterTab !== 'active' ? (
+            <button
+              type="button"
+              onClick={openNew}
+              className="vossan-focal-cta min-h-[28px] px-3 py-1 text-[11px]"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>New Habit</span>
+            </button>
+          ) : undefined
         }
       />
 
-      {/* Compact Horizontal 91-Day Signal Telemetry Strip (HB-02) + Scrollable Protocol Roster (HB-01) */}
+      {/* Progressive Disclosure: Show 91-Day Signal Matrix only once habits or logs exist */}
       <div className="flex flex-col gap-3 flex-1 min-h-0 min-w-0">
+        {(activeCount > 0 || data.habitLogs.length > 0) && (
         <section
           aria-label="91-day signal telemetry"
           data-testid="habits-signal-inspector"
@@ -544,93 +557,264 @@ export const HabitsPage: React.FC = () => {
             );
           })()}
         </section>
+        )}
 
         <section
           aria-label="Operational habit protocols"
           data-testid="habits-protocol-console"
           className="w-full min-w-0 flex-1 min-h-0 flex flex-col gap-2"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[var(--border-subtle)]">
-            <div className="flex items-center gap-2.5">
-              <span className="endfield-invert-plate">HB-01</span>
-              <h2 className="font-display text-[13px] font-extrabold uppercase tracking-[0.1em] text-[var(--ink-primary)]">
-                {filterTab === 'blueprints' ? 'PROTOCOL BLUEPRINTS' : filterTab === 'archived' ? 'ARCHIVED PROTOCOLS' : 'PROTOCOL ROSTER'}
-              </h2>
+          {(activeCount > 0 || filterTab !== 'active') && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[var(--border-subtle)]">
+              <div className="flex items-center gap-2.5">
+                <span className="vossan-mecha-ribbon"><span>HB-01</span></span>
+                <h2 className="font-display text-[13px] font-extrabold uppercase tracking-[0.1em] text-[var(--ink-primary)]">
+                  {filterTab === 'blueprints' ? 'PROTOCOL BLUEPRINTS' : filterTab === 'archived' ? 'ARCHIVED PROTOCOLS' : 'PROTOCOL ROSTER'}
+                </h2>
+              </div>
+              <SegmentedTabs<'active' | 'archived' | 'blueprints'>
+                ariaLabel="Habit status filter"
+                active={filterTab}
+                onChange={setFilterTab}
+                items={[
+                  { id: 'active', label: `Active (${activeCount})` },
+                  { id: 'archived', label: `Archived (${archivedCount})` },
+                  { id: 'blueprints', label: 'Blueprints' },
+                ]}
+              />
             </div>
-            <SegmentedTabs<'active' | 'archived' | 'blueprints'>
-              ariaLabel="Habit status filter"
-              active={filterTab}
-              onChange={setFilterTab}
-              items={[
-                { id: 'active', label: `Active (${activeCount})` },
-                { id: 'archived', label: `Archived (${archivedCount})` },
-                { id: 'blueprints', label: 'Blueprints' },
-              ]}
-            />
-          </div>
-            {filterTab !== 'blueprints' && categories.length > 2 && (
-              <div className="flex flex-wrap items-center gap-1 mb-2.5" role="group" aria-label="Filter by category">
-                {categories.map((cat) => {
-                  const selected = categoryFilter === cat;
-                  return (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => setCategoryFilter(cat)}
-                      className={`px-2 py-0.5 chamfer-xs text-[11px] font-medium border transition-colors cursor-pointer ${
-                        selected
-                          ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
-                          : 'border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
-                      }`}
-                    >
-                      {cat === 'all' ? 'All' : cat}
-                    </button>
-                  );
-                })}
+          )}
+            {filterTab !== 'blueprints' && activeCount > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter by cadence">
+                  {(['all', 'daily', 'weekly'] as const).map((freq) => {
+                    const selected = frequencyFilter === freq;
+                    return (
+                      <button
+                        key={freq}
+                        type="button"
+                        onClick={() => setFrequencyFilter(freq)}
+                        className={`px-2 py-0.5 chamfer-xs text-[11px] font-medium border transition-colors cursor-pointer ${
+                          selected
+                            ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
+                            : 'border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
+                        }`}
+                      >
+                        {freq === 'all' ? 'All Cadences' : freq === 'daily' ? 'Daily' : 'Weekly / Custom'}
+                      </button>
+                    );
+                  })}
+                </div>
+                {categories.length > 2 && (
+                  <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter by category">
+                    {categories.map((cat) => {
+                      const selected = categoryFilter === cat;
+                      return (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setCategoryFilter(cat)}
+                          className={`px-2 py-0.5 chamfer-xs text-[11px] font-medium border transition-colors cursor-pointer ${
+                            selected
+                              ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
+                              : 'border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
+                          }`}
+                        >
+                          {cat === 'all' ? 'All' : cat}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
 
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-0.5">
-            {filterTab === 'blueprints' || (filteredHabits.length === 0 && filterTab === 'active') ? (
-              <div className="space-y-2">
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-                  {HABIT_BLUEPRINTS.length} STARTER PROTOCOLS // 1-CLICK ACTIVATE
-                </p>
+            {filterTab === 'active' && activeCount > 0 && filteredHabits.length === 0 ? (
+              <div className="vossan-bay p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div>
-                  <div className="grid sm:grid-cols-2 gap-2">
+                  <p className="font-display text-sm font-bold text-[var(--ink-primary)]">
+                    No habits match the current filter
+                  </p>
+                  <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
+                    Try clearing your cadence or category filter to see all {activeCount} active habits.
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setCategoryFilter('all');
+                    setFrequencyFilter('all');
+                  }}
+                >
+                  Reset filters
+                </Button>
+              </div>
+            ) : filterTab === 'blueprints' || (activeCount === 0 && filterTab === 'active') ? (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-0 lg:gap-4 h-full min-h-0 items-stretch">
+                {/* LEFT COLUMN (4 cols): Vertical Ignition Spine with Pure-SVG Rhythmic Cadence Scope */}
+                <aside
+                  aria-label="Habit ignition spine"
+                  className="vossan-ignition-spine lg:col-span-4 flex flex-col justify-between gap-4 p-4 sm:p-5"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="vossan-mecha-ribbon"><span>IGNITION // 01</span></span>
+                      <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                        CADENCE STANDBY
+                      </span>
+                    </div>
+
+                    {/* Bespoke Pure-SVG Kinetic Rhythm Oscilloscope (distinct from Dashboard dial) */}
+                    <div className="relative py-2 border-y border-[var(--border-subtle)]/70">
+                      <svg
+                        viewBox="0 0 320 92"
+                        className="w-full h-[84px] overflow-visible select-none"
+                        aria-hidden="true"
+                      >
+                        <defs>
+                          <linearGradient id="gzPulseWave" x1="0%" y1="0%" x2="100%" y2="0%">
+                            <stop offset="0%" stopColor="var(--endfield-accent)" stopOpacity="0.18" />
+                            <stop offset="42%" stopColor="var(--endfield-accent)" stopOpacity="1" />
+                            <stop offset="68%" stopColor="var(--endfield-signal)" stopOpacity="0.95" />
+                            <stop offset="100%" stopColor="var(--mecha-acid-lime)" stopOpacity="0.35" />
+                          </linearGradient>
+                        </defs>
+                        {/* Horizontal calibration grid */}
+                        <line x1="0" y1="22" x2="320" y2="22" stroke="currentColor" strokeOpacity="0.08" strokeDasharray="3 5" />
+                        <line x1="0" y1="46" x2="320" y2="46" stroke="currentColor" strokeOpacity="0.16" />
+                        <line x1="0" y1="70" x2="320" y2="70" stroke="currentColor" strokeOpacity="0.08" strokeDasharray="3 5" />
+                        {/* 7-day cadence vertical beat bars */}
+                        {[24, 68, 112, 156, 200, 244, 288].map((bx, i) => (
+                          <g key={bx}>
+                            <rect
+                              x={bx - 3}
+                              y={i === 3 ? 16 : i % 2 === 0 ? 34 : 26}
+                              width="6"
+                              height={i === 3 ? 60 : i % 2 === 0 ? 24 : 40}
+                              fill={i === 3 ? 'var(--endfield-accent)' : 'currentColor'}
+                              fillOpacity={i === 3 ? 0.24 : 0.08}
+                            />
+                            <text
+                              x={bx}
+                              y="88"
+                              textAnchor="middle"
+                              fontSize="8"
+                              fontFamily="JetBrains Mono, monospace"
+                              fill="currentColor"
+                              fillOpacity="0.48"
+                            >
+                              {['M', 'T', 'W', 'T', 'F', 'S', 'S'][i]}
+                            </text>
+                          </g>
+                        ))}
+                        {/* Sharp mecha pulse trace */}
+                        <polyline
+                          points="0,46 56,46 72,46 84,32 96,58 112,46 138,46 148,14 162,74 176,34 188,46 232,46 244,30 256,56 268,46 320,46"
+                          fill="none"
+                          stroke="url(#gzPulseWave)"
+                          strokeWidth="2.2"
+                          strokeLinejoin="miter"
+                        />
+                        <circle cx="148" cy="14" r="3.5" fill="var(--endfield-accent)" />
+                      </svg>
+                      <div className="mt-1 flex items-center justify-between font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                        <span>RHYTHM LOCK</span>
+                        <span className="text-[var(--endfield-accent)] font-semibold">91D MATRIX READY</span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <h3 className="font-display text-lg sm:text-xl font-bold tracking-tight text-[var(--ink-primary)] leading-snug">
+                        Build your first daily habit
+                      </h3>
+                      <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                        Start a custom routine here, or latch any 1-click starter protocol on the right to unlock your 91-day signal matrix.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={openNew}
+                      className="vossan-focal-cta min-h-[42px] px-4 py-2 text-xs w-full justify-center"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Create Custom Habit</span>
+                    </button>
+                    {archivedCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setFilterTab('archived')}
+                        className="w-full vossan-quiet-action px-2.5 py-1.5 chamfer-xs font-mono text-[10px] uppercase tracking-[0.12em]"
+                      >
+                        View Archived ({archivedCount})
+                      </button>
+                    )}
+                  </div>
+                </aside>
+
+                {/* RIGHT COLUMN (8 cols): Stacked Full-Width Horizontal Tactical Protocol Strips (NO 2x2 grid) */}
+                <div className="lg:col-span-8 flex flex-col justify-between gap-2.5 py-2 lg:py-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2 px-1">
+                    <div className="flex items-center gap-2">
+                      <span className="h-1.5 w-1.5 bg-[var(--endfield-accent)] shadow-[0_0_6px_var(--endfield-accent)]" aria-hidden="true" />
+                      <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[var(--ink-secondary)]">
+                        1-CLICK STARTER PROTOCOLS // HORIZONTAL RACK ({HABIT_BLUEPRINTS.length})
+                      </p>
+                    </div>
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)] hidden sm:inline">
+                      INSTANT ACTIVATE
+                    </span>
+                  </div>
+
+                  <div className="flex flex-col gap-3 flex-1 justify-between pt-0.5">
                     {HABIT_BLUEPRINTS.map((bp, idx) => (
                       <div
                         key={bp.name}
-                        className="vossan-bay vossan-interactive group relative p-3 flex flex-col justify-between gap-2"
+                        style={{ '--strip-accent': bp.color } as React.CSSProperties}
+                        className="vossan-protocol-strip group flex-1 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                       >
-                        <span
-                          aria-hidden="true"
-                          className="pointer-events-none absolute left-0 top-1.5 bottom-1.5 w-[2.5px]"
-                          style={{ backgroundColor: bp.color }}
-                        />
-                        <div className="space-y-1 min-w-0 pl-1.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.09em] text-[var(--ink-secondary)] truncate">
-                              {bp.category} · {bp.frequencyType}
+                        {/* Left Index + Human Title + Description */}
+                        <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
+                          <span className="shrink-0 font-mono text-[11px] font-bold uppercase tracking-[0.14em] px-2 py-1 border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/70 text-[var(--ink-secondary)]">
+                            PR-0{idx + 1}
+                          </span>
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h4 className="font-display text-sm sm:text-[15px] font-bold text-[var(--ink-primary)] truncate">
+                                {bp.name}
+                              </h4>
+                              <span className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+                                {bp.category} · {bp.frequencyType}
+                              </span>
+                            </div>
+                            <p className="text-[12px] text-[var(--ink-secondary)] truncate">
+                              {bp.description}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Right Cadence Target + Tactile Activate Latch */}
+                        <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pl-0 sm:pl-3 sm:border-l sm:border-[var(--border-subtle)]/70">
+                          <div className="flex flex-col items-start sm:items-end">
+                            <span className="font-mono text-[10px] font-semibold uppercase vossan-tabular text-[var(--ink-primary)]">
+                              {bp.targetValue} {bp.unit}
                             </span>
-                            <span className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--ink-muted)] shrink-0">
-                              HB-{String(idx + 1).padStart(2, '0')}
+                            <span className="font-mono text-[8.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                              TARGET
                             </span>
                           </div>
-                          <h3 className="font-display text-[13px] font-semibold text-[var(--ink-primary)] truncate">
-                            {bp.name}
-                          </h3>
-                          <p className="text-[11px] text-[var(--ink-secondary)] leading-snug line-clamp-2">
-                            {bp.description}
-                          </p>
-                        </div>
-                        <div className="flex items-center justify-between gap-2 pt-1.5 pl-1.5 border-t border-[var(--border-subtle)]">
-                          <span className="font-mono text-[10px] uppercase tabular-nums text-[var(--ink-secondary)]">
-                            TARGET {bp.targetValue} {bp.unit}
-                          </span>
-                          <Button size="sm" variant="secondary" className="sm:!min-h-[26px] !py-0.5 !px-2.5" onClick={() => void handleAddBlueprint(bp)}>
-                            <Plus className="w-3 h-3" />
-                            Add
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            className="sm:!min-h-[30px] !py-1 !px-3"
+                            onClick={() => void handleAddBlueprint(bp)}
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Add</span>
                           </Button>
                         </div>
                       </div>

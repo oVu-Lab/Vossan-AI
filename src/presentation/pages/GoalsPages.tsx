@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
+  ArrowRight,
   CheckCircle2,
   Circle,
   Flag,
@@ -105,6 +106,7 @@ const GOAL_STARTERS: Array<{
 export const GoalsPage: React.FC = () => {
   const { data, saveGoal, toggleMilestone, deleteGoal, pushToast } = useApp();
   const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
+  const [selectedBlueprintIdx, setSelectedBlueprintIdx] = useState<number>(0);
   const [statusTab, setStatusTab] = useState<'active' | 'completed' | 'all' | 'blueprints'>('active');
   const [horizonFilter, setHorizonFilter] = useState<'all' | GoalHorizon>('all');
   const [modalOpen, setModalOpen] = useState(false);
@@ -378,10 +380,18 @@ export const GoalsPage: React.FC = () => {
                 { id: 'blueprints', label: 'Blueprints' },
               ]}
             />
-            <Button size="sm" onClick={() => { setFormError(null); setModalOpen(true); }} className="!min-h-[28px] !py-0.5 !px-2.5">
+            <button
+              type="button"
+              onClick={() => { setFormError(null); setModalOpen(true); }}
+              className={
+                statusTab === 'blueprints' || (visibleGoals.length === 0 && statusTab !== 'completed')
+                  ? 'inline-flex items-center gap-1.5 min-h-[28px] px-3 py-1 text-[11px] font-mono uppercase tracking-[0.12em] border border-[var(--border-strong)] bg-[var(--surface-panel)]/70 text-[var(--ink-primary)] hover:border-[var(--endfield-accent)]/60 transition-colors cursor-pointer'
+                  : 'vossan-focal-cta min-h-[28px] px-3 py-1 text-[11px]'
+              }
+            >
               <Plus className="w-3.5 h-3.5" />
-              New Goal
-            </Button>
+              <span>New Goal</span>
+            </button>
           </>
         }
       />
@@ -405,60 +415,249 @@ export const GoalsPage: React.FC = () => {
         return (
           <div className="flex flex-col flex-1 min-h-0">
 
-            {statusTab === 'blueprints' || (visibleGoals.length === 0 && statusTab !== 'completed') ? (
-              <div className="flex flex-col gap-3.5 flex-1 min-h-0 overflow-y-auto overscroll-contain py-1">
-                <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-                  <div className="flex items-center gap-2">
-                    <span className="h-1.5 w-1.5 bg-[var(--endfield-accent)] shadow-[0_0_6px_var(--endfield-accent)]" aria-hidden="true" />
-                    <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)]">
-                      CAMPAIGN BLUEPRINTS // SELECT A HORIZON TRACK TO ARM
-                    </p>
-                  </div>
-                  <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                    4 PRE-CALIBRATED TRACKS
-                  </span>
-                </div>
-                <div className="grid min-w-0 grid-cols-1 md:grid-cols-2 gap-3.5 flex-1">
-                  {GOAL_STARTERS.map((starter, idx) => (
-                    <article
-                      key={starter.title}
-                      className="vossan-bay vossan-interactive relative overflow-hidden p-5 flex flex-col justify-between gap-4 border-l-2 border-l-[var(--endfield-accent)]"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none select-none absolute right-4 -bottom-3 font-hud text-[84px] font-black leading-none text-[var(--ink-primary)] opacity-[0.035] dark:opacity-[0.055]"
-                      >
-                        0{idx + 1}
-                      </span>
-                      <div className="relative z-10 space-y-2.5 min-w-0">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="vossan-index-tag">
-                            {starter.code} · {starter.shortCategory}
-                          </span>
-                          <span className="endfield-state-tag" data-state="LIVE">
-                            HORIZON T+{starter.offsetDays}D
-                          </span>
-                        </div>
-                        <h3 className="font-display text-lg font-bold tracking-tight text-[var(--ink-primary)] leading-snug">
-                          {starter.title}
-                        </h3>
-                        <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed max-w-md">
-                          {starter.description}
-                        </p>
-                      </div>
-                      <div className="relative z-10 pt-3 border-t border-[var(--border-subtle)]/80 flex items-center justify-between gap-3">
-                        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                          READY TO DEPLOY · MILESTONES INCLUDED
+            {statusTab === 'blueprints' || (visibleGoals.length === 0 && statusTab !== 'completed') ? (() => {
+              // Strictly Tri-Signal Anime-Mecha palette (Cryo-Cyan, Volt-Lime, Ignition Orange, Cool Titanium) — zero purple
+              const accentColors = [
+                'var(--endfield-accent)',
+                'var(--mecha-acid-lime)',
+                'var(--endfield-signal)',
+                'var(--ink-secondary)',
+              ];
+              const nodeCoords = [
+                { xPct: 16, yPct: 64, sx: 160, sy: 128 },
+                { xPct: 40, yPct: 46, sx: 400, sy: 92 },
+                { xPct: 64, yPct: 34, sx: 640, sy: 68 },
+                { xPct: 86, yPct: 20, sx: 860, sy: 40 },
+              ];
+              const blueprintMilestones: string[][] = [
+                ['Lock 90m focus window', 'Complete 10 deep sessions', 'Ship target milestone'],
+                ['3x weekly base runs', 'Reach continuous 3K', 'Run comfortable 5K'],
+                ['Complete core curriculum', 'Build 3 applied drills', 'Pass self-audit project'],
+                ['Daily 2m concise opener', '4 weekly practice drills', 'Lead live group briefing'],
+              ];
+              const safeIdx = selectedBlueprintIdx % GOAL_STARTERS.length;
+              const activeStarter = GOAL_STARTERS[safeIdx];
+              const activeAccent = accentColors[safeIdx];
+              const activeCoord = nodeCoords[safeIdx];
+              const activeMilestones = blueprintMilestones[safeIdx];
+
+              return (
+                <div className="flex flex-col gap-3 flex-1 min-h-0 overflow-y-auto overscroll-contain">
+                  {/* UPPER CANVAS: Interactive Pure-SVG Wide-Screen Horizon Trajectory Map */}
+                  <section
+                    aria-label="Campaign Horizon Trajectory Map"
+                    className="vossan-horizon-stage relative flex flex-col justify-between min-h-[195px] sm:min-h-[225px] flex-[1.05] px-4 py-3"
+                  >
+                    {/* Top Telemetry Coordinate Header */}
+                    <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="h-1.5 w-1.5"
+                          style={{ backgroundColor: activeAccent, boxShadow: `0 0 8px ${activeAccent}` }}
+                          aria-hidden="true"
+                        />
+                        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)]">
+                          HORIZON TRAJECTORY MAP // SELECT VECTOR NODE
                         </span>
-                        <Button size="sm" variant="secondary" onClick={() => openStarterGoal(starter)}>
-                          Arm Blueprint
-                        </Button>
                       </div>
-                    </article>
-                  ))}
+                      <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)] tabular-nums">
+                        LOCK: {activeStarter.code} · T+{activeStarter.offsetDays}D
+                      </span>
+                    </div>
+
+                    {/* Interactive SVG Field + Accessible Node Overlay */}
+                    <div className="relative flex-1 min-h-[135px] w-full my-1">
+                      <svg
+                        viewBox="0 0 1000 200"
+                        preserveAspectRatio="none"
+                        className="absolute inset-0 h-full w-full pointer-events-none select-none"
+                        aria-hidden="true"
+                      >
+                        <defs>
+                          <linearGradient id="gzHorizonSpline" x1="0%" y1="100%" x2="100%" y2="0%">
+                            <stop offset="0%" stopColor="var(--endfield-accent)" stopOpacity="0.25" />
+                            <stop offset="45%" stopColor="var(--endfield-accent)" stopOpacity="0.9" />
+                            <stop offset="100%" stopColor="var(--endfield-signal)" stopOpacity="0.95" />
+                          </linearGradient>
+                          <linearGradient id="gzHorizonFill" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stopColor="var(--endfield-accent)" stopOpacity="0.16" />
+                            <stop offset="100%" stopColor="var(--endfield-accent)" stopOpacity="0" />
+                          </linearGradient>
+                        </defs>
+
+                        {/* Horizon elevation reference lines */}
+                        <line x1="20" y1="44" x2="980" y2="44" stroke="currentColor" strokeOpacity="0.09" strokeDasharray="3 6" />
+                        <line x1="20" y1="96" x2="980" y2="96" stroke="currentColor" strokeOpacity="0.11" strokeDasharray="3 6" />
+                        <line x1="20" y1="148" x2="980" y2="148" stroke="currentColor" strokeOpacity="0.14" />
+
+                        {/* Baseline horizon ruler */}
+                        <line x1="20" y1="184" x2="980" y2="184" stroke="currentColor" strokeOpacity="0.28" strokeWidth="1.2" />
+                        {[60, 160, 280, 400, 520, 640, 750, 860, 950].map((tx) => (
+                          <line key={tx} x1={tx} y1="178" x2={tx} y2="188" stroke="currentColor" strokeOpacity="0.3" strokeWidth="1" />
+                        ))}
+
+                        {/* Sweeping parabolic ascent curve + area wash */}
+                        <path
+                          d="M 40 164 C 120 144, 140 132, 160 128 C 260 108, 320 104, 400 92 C 500 78, 560 76, 640 68 C 740 56, 790 48, 860 40 L 960 28 L 960 184 L 40 184 Z"
+                          fill="url(#gzHorizonFill)"
+                        />
+                        <path
+                          d="M 40 164 C 120 144, 140 132, 160 128 C 260 108, 320 104, 400 92 C 500 78, 560 76, 640 68 C 740 56, 790 48, 860 40 L 960 28"
+                          fill="none"
+                          stroke="url(#gzHorizonSpline)"
+                          strokeWidth="2.4"
+                        />
+
+                        {/* Active node vertical drop beam */}
+                        <line
+                          x1={activeCoord.sx}
+                          y1={activeCoord.sy}
+                          x2={activeCoord.sx}
+                          y2="184"
+                          stroke={activeAccent}
+                          strokeOpacity="0.72"
+                          strokeWidth="1.5"
+                          strokeDasharray="4 3"
+                        />
+                      </svg>
+
+                      {/* Clickable Diamond Vector Nodes (diamond mathematically centered on spline; label anchored cleanly below) */}
+                      {GOAL_STARTERS.map((starter, idx) => {
+                        const coord = nodeCoords[idx];
+                        const accent = accentColors[idx];
+                        const isSelected = idx === safeIdx;
+                        return (
+                          <button
+                            key={starter.code}
+                            type="button"
+                            onClick={() => setSelectedBlueprintIdx(idx)}
+                            style={{ left: `${coord.xPct}%`, top: `${coord.yPct}%` }}
+                            className="group absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center w-8 h-8 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--endfield-accent)] rounded-sm"
+                            aria-pressed={isSelected}
+                            aria-label={`${starter.code} ${starter.title} (T+${starter.offsetDays}D)`}
+                          >
+                            <span className="relative flex items-center justify-center">
+                              {isSelected && (
+                                <span
+                                  className="absolute -inset-2 border border-dashed rotate-45 pointer-events-none"
+                                  style={{ borderColor: accent }}
+                                  aria-hidden="true"
+                                />
+                              )}
+                              <span
+                                className="block w-3.5 h-3.5 rotate-45 border-2 transition-transform duration-150 group-hover:scale-125"
+                                style={{
+                                  borderColor: accent,
+                                  backgroundColor: isSelected ? accent : 'var(--surface-canvas)',
+                                  boxShadow: isSelected ? `0 0 14px ${accent}` : 'none',
+                                }}
+                              />
+                            </span>
+                            <span
+                              className={`pointer-events-none absolute top-full mt-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.12em] transition-colors ${
+                                isSelected
+                                  ? 'bg-[var(--surface-panel)]/95 text-[var(--ink-primary)] border border-[var(--endfield-accent)]/60 shadow-sm'
+                                  : 'bg-[var(--surface-canvas)]/80 text-[var(--ink-secondary)] group-hover:text-[var(--ink-primary)]'
+                              }`}
+                            >
+                              0{idx + 1} · T+{starter.offsetDays}D
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Horizon Axis Footer Labels */}
+                    <div className="relative z-10 flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                      <span>NOW // ORIGIN</span>
+                      <span>SHORT HORIZON</span>
+                      <span>MID HORIZON</span>
+                      <span>LONG HORIZON (T+120D)</span>
+                    </div>
+                  </section>
+
+                  {/* LOWER CANVAS: Single Wide Active Campaign Lock-On Dossier */}
+                  <article
+                    style={{ '--dossier-accent': activeAccent } as React.CSSProperties}
+                    className="vossan-dossier-deck relative p-4 sm:p-5 flex flex-col justify-between gap-4 shrink-0"
+                    aria-label="Selected Campaign Blueprint Dossier"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none select-none absolute right-6 -bottom-4 font-hud text-[96px] font-black leading-none text-[var(--ink-primary)] opacity-[0.045] dark:opacity-[0.065]"
+                    >
+                      0{safeIdx + 1}
+                    </span>
+
+                    {/* Quick-switch vector index tabs */}
+                    <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]/80">
+                      <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Campaign blueprint tracks">
+                        {GOAL_STARTERS.map((starter, idx) => {
+                          const selected = idx === safeIdx;
+                          return (
+                            <button
+                              key={starter.code}
+                              type="button"
+                              role="tab"
+                              aria-selected={selected}
+                              onClick={() => setSelectedBlueprintIdx(idx)}
+                              className={`px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] transition-colors cursor-pointer ${
+                                selected
+                                  ? 'bg-[var(--endfield-accent)]/15 text-[var(--endfield-accent)] border border-[var(--endfield-accent)]/55'
+                                  : 'text-[var(--ink-muted)] border border-transparent hover:border-[var(--border-subtle)] hover:text-[var(--ink-primary)]'
+                              }`}
+                            >
+                              0{idx + 1} · {starter.shortCategory}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <span className="endfield-state-tag" data-state="LIVE">
+                        {activeStarter.code} · T+{activeStarter.offsetDays}D
+                      </span>
+                    </div>
+
+                    {/* Asymmetric Dossier Body: Left Brief & Checkpoints + Right Single Focal Ignition */}
+                    <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+                      <div className="lg:col-span-8 space-y-2.5 min-w-0">
+                        <h3 className="font-display text-xl sm:text-[22px] font-bold tracking-tight text-[var(--ink-primary)] leading-tight">
+                          {activeStarter.title}
+                        </h3>
+                        <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed max-w-2xl">
+                          {activeStarter.description}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          {activeMilestones.map((ms, mIdx) => (
+                            <span
+                              key={ms}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/55 font-mono text-[10px] text-[var(--ink-secondary)]"
+                            >
+                              <span style={{ color: activeAccent }} className="font-bold">W{mIdx + 1}</span>
+                              <span>{ms}</span>
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openStarterGoal(activeStarter)}
+                          className="vossan-focal-cta px-5 py-2.5 text-[12px] w-full sm:w-auto lg:w-full justify-center"
+                        >
+                          <Target className="w-4 h-4" />
+                          <span>Arm Blueprint</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                        <span className="font-mono text-[9.5px] uppercase tracking-[0.13em] text-[var(--ink-muted)] text-right">
+                          {activeStarter.horizon.toUpperCase()} HORIZON · MILESTONES READY
+                        </span>
+                      </div>
+                    </div>
+                  </article>
                 </div>
-              </div>
-            ) : visibleGoals.length === 0 ? (
+              );
+            })() : visibleGoals.length === 0 ? (
               <div className="py-10 flex items-center justify-center">
                 <EmptyState
                   compact

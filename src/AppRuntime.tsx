@@ -7,10 +7,12 @@ import { PremiumProvider } from './presentation/context/PremiumContext';
 import { AppShell } from './presentation/layout/AppShell';
 import { Button } from './presentation/design-system/primitives';
 import { HudAlert, HudSkeleton } from './presentation/design-system/hud';
-import { lazyWithRecovery, preloadableLazyRoute } from './presentation/routing/lazyRoute';
+import { preloadableLazyRoute } from './presentation/routing/lazyRoute';
+import { DelayedFallback } from './presentation/routing/DelayedFallback';
+import { registerWorkspaceRoutePreloader } from './presentation/routing/workspacePreload';
 
-// Route-level code splitting: public marketing routes, onboarding and the dashboard each ship
-// in their own chunk so /welcome does not download the logged-in app.
+// Route-level code splitting: public marketing routes, onboarding and workspace pages each ship
+// in their own preloadable chunk so /welcome stays lean and workspace switches feel instant.
 const WelcomePage = preloadableLazyRoute(
   () => import('./presentation/pages/WelcomePage').then((m) => ({ default: m.WelcomePage })),
   'WelcomePage',
@@ -23,111 +25,111 @@ const NotFoundPage = preloadableLazyRoute(
   () => import('./presentation/pages/MarketingPages').then((m) => ({ default: m.NotFoundPage })),
   'NotFoundPage',
 );
-const DashboardPage = lazyWithRecovery(
+const DashboardPage = preloadableLazyRoute(
   () => import('./presentation/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })),
   'DashboardPage',
 );
-const OnboardingPage = lazyWithRecovery(
+const OnboardingPage = preloadableLazyRoute(
   () => import('./presentation/pages/OnboardingPages').then((m) => ({ default: m.OnboardingPage })),
   'OnboardingPage',
 );
-const AISetupPage = lazyWithRecovery(
+const AISetupPage = preloadableLazyRoute(
   () => import('./presentation/pages/OnboardingPages').then((m) => ({ default: m.AISetupPage })),
   'AISetupPage',
 );
-const AICoachPage = lazyWithRecovery(
+const AICoachPage = preloadableLazyRoute(
   () => import('./presentation/pages/AICoachPage').then((m) => ({ default: m.AICoachPage })),
   'AICoachPage',
 );
-const DailyPlannerPage = lazyWithRecovery(
+const DailyPlannerPage = preloadableLazyRoute(
   () => import('./presentation/pages/PlannerCalendarPages').then((m) => ({ default: m.DailyPlannerPage })),
   'DailyPlannerPage',
 );
-const CalendarPage = lazyWithRecovery(
+const CalendarPage = preloadableLazyRoute(
   () => import('./presentation/pages/PlannerCalendarPages').then((m) => ({ default: m.CalendarPage })),
   'CalendarPage',
 );
-const HabitsPage = lazyWithRecovery(
+const HabitsPage = preloadableLazyRoute(
   () => import('./presentation/pages/HabitsPages').then((m) => ({ default: m.HabitsPage })),
   'HabitsPage',
 );
-const HabitDetailPage = lazyWithRecovery(
+const HabitDetailPage = preloadableLazyRoute(
   () => import('./presentation/pages/HabitsPages').then((m) => ({ default: m.HabitDetailPage })),
   'HabitDetailPage',
 );
-const GoalsPage = lazyWithRecovery(
+const GoalsPage = preloadableLazyRoute(
   () => import('./presentation/pages/GoalsPages').then((m) => ({ default: m.GoalsPage })),
   'GoalsPage',
 );
-const GoalDetailPage = lazyWithRecovery(
+const GoalDetailPage = preloadableLazyRoute(
   () => import('./presentation/pages/GoalsPages').then((m) => ({ default: m.GoalDetailPage })),
   'GoalDetailPage',
 );
-const WorkoutsDashboardPage = lazyWithRecovery(
+const WorkoutsDashboardPage = preloadableLazyRoute(
   () => import('./presentation/pages/WorkoutsPages').then((m) => ({ default: m.WorkoutsDashboardPage })),
   'WorkoutsDashboardPage',
 );
-const WorkoutLibraryPage = lazyWithRecovery(
+const WorkoutLibraryPage = preloadableLazyRoute(
   () => import('./presentation/pages/WorkoutsPages').then((m) => ({ default: m.WorkoutLibraryPage })),
   'WorkoutLibraryPage',
 );
-const WorkoutSessionPage = lazyWithRecovery(
+const WorkoutSessionPage = preloadableLazyRoute(
   () => import('./presentation/pages/WorkoutsPages').then((m) => ({ default: m.WorkoutSessionPage })),
   'WorkoutSessionPage',
 );
-const NutritionJournalPage = lazyWithRecovery(
+const NutritionJournalPage = preloadableLazyRoute(
   () => import('./presentation/pages/NutritionPages').then((m) => ({ default: m.NutritionJournalPage })),
   'NutritionJournalPage',
 );
-const FoodScannerPage = lazyWithRecovery(
+const FoodScannerPage = preloadableLazyRoute(
   () => import('./presentation/pages/NutritionPages').then((m) => ({ default: m.FoodScannerPage })),
   'FoodScannerPage',
 );
-const FocusPage = lazyWithRecovery(
+const FocusPage = preloadableLazyRoute(
   () => import('./presentation/pages/FocusPage').then((m) => ({ default: m.FocusPage })),
   'FocusPage',
 );
-const SocialPracticePage = lazyWithRecovery(
+const SocialPracticePage = preloadableLazyRoute(
   () => import('./presentation/pages/SocialPracticePage').then((m) => ({ default: m.SocialPracticePage })),
   'SocialPracticePage',
 );
-const WellnessPage = lazyWithRecovery(
+const WellnessPage = preloadableLazyRoute(
   () => import('./presentation/pages/WellbeingPages').then((m) => ({ default: m.WellnessPage })),
   'WellnessPage',
 );
-const OutfitFeedbackPage = lazyWithRecovery(
+const OutfitFeedbackPage = preloadableLazyRoute(
   () => import('./presentation/pages/WellbeingPages').then((m) => ({ default: m.OutfitFeedbackPage })),
   'OutfitFeedbackPage',
 );
-const BreathingPage = lazyWithRecovery(
+const BreathingPage = preloadableLazyRoute(
   () => import('./presentation/pages/WellbeingPages').then((m) => ({ default: m.BreathingPage })),
   'BreathingPage',
 );
-const ChallengesPage = lazyWithRecovery(
+const ChallengesPage = preloadableLazyRoute(
   () => import('./presentation/pages/GamificationPages').then((m) => ({ default: m.ChallengesPage })),
   'ChallengesPage',
 );
-const AchievementsPage = lazyWithRecovery(
+const AchievementsPage = preloadableLazyRoute(
   () => import('./presentation/pages/GamificationPages').then((m) => ({ default: m.AchievementsPage })),
   'AchievementsPage',
 );
-const AnalyticsPage = lazyWithRecovery(
+const AnalyticsPage = preloadableLazyRoute(
   () => import('./presentation/pages/AnalyticsReportPages').then((m) => ({ default: m.AnalyticsPage })),
   'AnalyticsPage',
 );
-const WeeklyReportPage = lazyWithRecovery(
+const WeeklyReportPage = preloadableLazyRoute(
   () => import('./presentation/pages/AnalyticsReportPages').then((m) => ({ default: m.WeeklyReportPage })),
   'WeeklyReportPage',
 );
-const ProfilePage = lazyWithRecovery(
+const ProfilePage = preloadableLazyRoute(
   () => import('./presentation/pages/WorkspacePages').then((m) => ({ default: m.ProfilePage })),
   'ProfilePage',
 );
-const SettingsPage = lazyWithRecovery(
+const SettingsPage = preloadableLazyRoute(
   () => import('./presentation/pages/WorkspacePages').then((m) => ({ default: m.SettingsPage })),
   'SettingsPage',
 );
-const DataManagementPage = lazyWithRecovery(
+const DataManagementPage = preloadableLazyRoute(
   () => import('./presentation/pages/WorkspacePages').then((m) => ({ default: m.DataManagementPage })),
   'DataManagementPage',
 );
@@ -143,15 +145,15 @@ const PricingPage = preloadableLazyRoute(
   () => import('./presentation/pages/PublicPages').then((m) => ({ default: m.PricingPage })),
   'PricingPage',
 );
-const PrivacyPage = lazyWithRecovery(
+const PrivacyPage = preloadableLazyRoute(
   () => import('./presentation/pages/WorkspacePages').then((m) => ({ default: m.PrivacyPage })),
   'PrivacyPage',
 );
-const LeaderboardPage = lazyWithRecovery(
+const LeaderboardPage = preloadableLazyRoute(
   () => import('./presentation/pages/LeaderboardPage').then((m) => ({ default: m.LeaderboardPage })),
   'LeaderboardPage',
 );
-const CommunityPage = lazyWithRecovery(
+const CommunityPage = preloadableLazyRoute(
   () => import('./presentation/pages/CommunityPage').then((m) => ({ default: m.CommunityPage })),
   'CommunityPage',
 );
@@ -163,6 +165,33 @@ const LegalPolicyDetailPage = preloadableLazyRoute(
   () => import('./presentation/pages/LegalPolicyPages').then((m) => ({ default: m.LegalPolicyDetailPage })),
   'LegalPolicyDetailPage',
 );
+
+// Register workspace route preloaders for speculative hover/focus/idle warm-up.
+registerWorkspaceRoutePreloader('/', () => DashboardPage.preload());
+registerWorkspaceRoutePreloader('/planner', () => DailyPlannerPage.preload());
+registerWorkspaceRoutePreloader('/calendar', () => CalendarPage.preload());
+registerWorkspaceRoutePreloader('/habits', () => HabitsPage.preload());
+registerWorkspaceRoutePreloader('/goals', () => GoalsPage.preload());
+registerWorkspaceRoutePreloader('/focus', () => FocusPage.preload());
+registerWorkspaceRoutePreloader('/coach', () => AICoachPage.preload());
+registerWorkspaceRoutePreloader('/social', () => SocialPracticePage.preload());
+registerWorkspaceRoutePreloader('/workouts', () => WorkoutsDashboardPage.preload());
+registerWorkspaceRoutePreloader('/nutrition', () => NutritionJournalPage.preload());
+registerWorkspaceRoutePreloader('/wellness', () => WellnessPage.preload());
+registerWorkspaceRoutePreloader('/style', () => OutfitFeedbackPage.preload());
+registerWorkspaceRoutePreloader('/breathing', () => BreathingPage.preload());
+registerWorkspaceRoutePreloader('/challenges', () => ChallengesPage.preload());
+registerWorkspaceRoutePreloader('/achievements', () => AchievementsPage.preload());
+registerWorkspaceRoutePreloader('/analytics', () => AnalyticsPage.preload());
+registerWorkspaceRoutePreloader('/reports', () => WeeklyReportPage.preload());
+registerWorkspaceRoutePreloader('/profile', () => ProfilePage.preload());
+registerWorkspaceRoutePreloader('/settings', () => SettingsPage.preload());
+registerWorkspaceRoutePreloader('/data', () => DataManagementPage.preload());
+registerWorkspaceRoutePreloader('/privacy', () => PrivacyPage.preload());
+registerWorkspaceRoutePreloader('/leaderboard', () => LeaderboardPage.preload());
+registerWorkspaceRoutePreloader('/community', () => CommunityPage.preload());
+registerWorkspaceRoutePreloader('/ai-setup', () => AISetupPage.preload());
+registerWorkspaceRoutePreloader('/onboarding', () => OnboardingPage.preload());
 
 /**
  * Public marketing routes render without waiting for the local IndexedDB vault, so prerendered
@@ -231,26 +260,57 @@ class AppErrorBoundary extends React.Component<
 }
 
 const PageLoader: React.FC<{ intensityLevel?: 'minimal' | 'standard' | 'max' }> = ({ intensityLevel = 'standard' }) => (
-  <div className="space-y-4 py-4">
-    <HudSkeleton intensityLevel={intensityLevel} bootText="LINKING LOCAL VAULT…" className="h-14 w-2/3" />
-    <HudSkeleton intensityLevel={intensityLevel} bootText="COMPUTING DAILY CORE…" className="h-44 w-full" />
+  <div className="space-y-4 py-4" data-testid="route-page-loader">
+    <HudSkeleton intensityLevel={intensityLevel} bootText="LOADING WORKSPACE VIEW…" className="h-12 w-2/3" />
+    <HudSkeleton intensityLevel={intensityLevel} bootText="SYNCING MODULE…" className="h-44 w-full" />
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <HudSkeleton intensityLevel={intensityLevel} bootText="SYNCING HABIT SIGNAL…" className="h-32" />
-      <HudSkeleton intensityLevel={intensityLevel} bootText="LOADING MISSION DATA…" className="h-32" />
+      <HudSkeleton intensityLevel={intensityLevel} bootText="PREPARING CONTROLS…" className="h-32" />
+      <HudSkeleton intensityLevel={intensityLevel} bootText="HYDRATING DATA…" className="h-32" />
     </div>
   </div>
 );
 
-const FirstLaunchRedirectHandler: React.FC = () => {
+const WORKSPACE_SESSION_KEY = 'vossan:workspace-session-entered';
+
+function isWorkspaceSubroute(pathname: string): boolean {
+  return pathname !== '/' && pathname !== '/onboarding' && !isPublicMarketingPath(pathname);
+}
+
+function hasEnteredWorkspaceSession(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.sessionStorage.getItem(WORKSPACE_SESSION_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markWorkspaceSessionEntered(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(WORKSPACE_SESSION_KEY, '1');
+  } catch {
+    // Ignore restricted storage environments.
+  }
+}
+
+const FirstLaunchRedirectHandler: React.FC<{ workspaceEntered: boolean }> = ({ workspaceEntered }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const { data } = useApp();
 
   useEffect(() => {
+    if (isWorkspaceSubroute(location.pathname)) {
+      markWorkspaceSessionEntered();
+      return;
+    }
     if (!data) return;
 
-    // Guide true first-launch users (no existing data, not yet calibrated/paused) to onboarding entry
+    // Guide true first-launch users (no existing data, not yet calibrated/paused, and not
+    // navigating back to Dashboard from inside the workspace) to the /welcome landing portal.
     const isFreshFirstLaunch =
+      !workspaceEntered &&
+      !hasEnteredWorkspaceSession() &&
       !data.profile.onboardingCompleted &&
       !data.calibrationSession?.pausedAt &&
       data.habits.length === 0 &&
@@ -260,26 +320,15 @@ const FirstLaunchRedirectHandler: React.FC = () => {
     if (isFreshFirstLaunch && location.pathname === '/') {
       navigate('/welcome', { replace: true });
     }
-  }, [location.pathname, data, navigate]);
+  }, [location.pathname, data, navigate, workspaceEntered]);
 
   return null;
 };
 
-const VaultBootScreen: React.FC = () => (
-  <div className="min-h-screen bg-[var(--surface-canvas)] flex items-center justify-center p-8">
-    <div className="w-full max-w-md space-y-3">
-      <HudSkeleton bootText="LINKING LOCAL VAULT…" className="h-10 w-40 mx-auto" />
-      <HudSkeleton bootText="COMPUTING DAILY CORE…" className="h-24 w-full" />
-    </div>
-  </div>
-);
-
-const AppRoutes: React.FC = () => {
-  const { data, loading, error, refreshData } = useApp();
+const AppRoutes: React.FC<{ workspaceEntered: boolean }> = ({ workspaceEntered }) => {
+  const { data, error, refreshData } = useApp();
   const location = useLocation();
   const publicRoute = isPublicMarketingPath(location.pathname);
-
-  if (loading && !publicRoute) return <VaultBootScreen />;
 
   if (error && !publicRoute) {
     return (
@@ -293,6 +342,8 @@ const AppRoutes: React.FC = () => {
 
   const isFreshFirstLaunch = Boolean(
     data &&
+      !workspaceEntered &&
+      !hasEnteredWorkspaceSession() &&
       !data.profile.onboardingCompleted &&
       !data.calibrationSession?.pausedAt &&
       data.habits.length === 0 &&
@@ -300,8 +351,26 @@ const AppRoutes: React.FC = () => {
       data.tasks.length === 0,
   );
 
+  // Prevent flashing the workspace AppShell on `/` before IndexedDB resolves whether
+  // a brand-new visitor should be redirected to `/welcome`.
+  const awaitingFreshRootResolution =
+    location.pathname === '/' &&
+    !data &&
+    !workspaceEntered &&
+    !hasEnteredWorkspaceSession();
+
+  if (awaitingFreshRootResolution) {
+    return <div className="min-h-screen bg-[var(--surface-canvas)]" aria-busy="true" />;
+  }
+
   return (
-    <Suspense fallback={<PageLoader intensityLevel={data?.preferences.hudIntensity} />}>
+    <Suspense
+      fallback={
+        <DelayedFallback delayMs={200}>
+          <PageLoader intensityLevel={data?.preferences.hudIntensity} />
+        </DelayedFallback>
+      }
+    >
       <Routes>
         {/* Standalone Entry, Onboarding & Public Legal Flows */}
         <Route path="/welcome" element={<WelcomePage />} />
@@ -314,7 +383,7 @@ const AppRoutes: React.FC = () => {
         <Route path="/features/:slug" element={<FeaturePage />} />
         <Route path="*" element={<NotFoundPage />} />
 
-        {/* Main Application Shell */}
+        {/* Main Application Shell — mounts immediately on frame 1 while IndexedDB hydrates */}
         <Route element={<AppShell />}>
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route
@@ -355,12 +424,29 @@ const AppRoutes: React.FC = () => {
   );
 };
 
-const RootRouter: React.FC = () => (
-  <>
-    <FirstLaunchRedirectHandler />
-    <AppRoutes />
-  </>
-);
+const RootRouter: React.FC = () => {
+  const location = useLocation();
+  const [workspaceEntered, setWorkspaceEntered] = React.useState(() =>
+    isWorkspaceSubroute(location.pathname) || hasEnteredWorkspaceSession(),
+  );
+
+  useEffect(() => {
+    if (isWorkspaceSubroute(location.pathname)) {
+      markWorkspaceSessionEntered();
+      setWorkspaceEntered(true);
+    }
+  }, [location.pathname]);
+
+  const effectiveWorkspaceEntered =
+    workspaceEntered || isWorkspaceSubroute(location.pathname) || hasEnteredWorkspaceSession();
+
+  return (
+    <>
+      <FirstLaunchRedirectHandler workspaceEntered={effectiveWorkspaceEntered} />
+      <AppRoutes workspaceEntered={effectiveWorkspaceEntered} />
+    </>
+  );
+};
 
 export function App() {
   const services = getAppContainer();

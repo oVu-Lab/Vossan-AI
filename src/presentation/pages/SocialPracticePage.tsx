@@ -48,6 +48,9 @@ export const SocialPracticePage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
   const [micExplainerOpen, setMicExplainerOpen] = useState(false);
+  const [categoryFilter, setCategoryFilter] = useState<string>('All');
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [showAllScenarios, setShowAllScenarios] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
   useEffect(() => {
@@ -279,126 +282,257 @@ export const SocialPracticePage: React.FC = () => {
     }
   };
 
-  const activeScenarioMeta = SOCIAL_SCENARIOS.find((s) => s.id === (activeSession?.scenarioId ?? selectedScenarioId)) ?? scenario;
+  const scenarioCategories = ['All', ...Array.from(new Set(SOCIAL_SCENARIOS.map((s) => s.category)))];
+  const filteredScenarios =
+    categoryFilter === 'All'
+      ? SOCIAL_SCENARIOS
+      : SOCIAL_SCENARIOS.filter((s) => s.category === categoryFilter);
+  const activeScenarioMeta =
+    SOCIAL_SCENARIOS.find((s) => s.id === (activeSession?.scenarioId ?? selectedScenarioId)) ??
+    filteredScenarios[0] ??
+    scenario;
 
   return (
-    <div className="flex flex-col gap-3">
-      <PageHeader
-        title="Social Practice"
-      />
-
-      {/* 4-Column Scenario Selector */}
-      <section aria-label="Practice scenarios">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-          {SOCIAL_SCENARIOS.map((sc, idx) => {
-            const isCurrent = activeSession?.scenarioId === sc.id;
+    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <PageHeader title="Social Practice" />
+        <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto max-w-full pb-1 sm:pb-0 [scrollbar-width:none]" role="group" aria-label="Filter scenarios by category">
+          {scenarioCategories.map((cat) => {
+            const selected = categoryFilter === cat;
             return (
               <button
-                key={sc.id}
+                key={cat}
                 type="button"
-                onClick={() => startScenario(sc.id)}
-                aria-pressed={isCurrent}
-                className={`group relative w-full text-left pl-3.5 pr-2.5 py-2 chamfer-xs border transition-colors cursor-pointer flex flex-col justify-between gap-0.5 ${
-                  isCurrent
-                    ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--surface-panel)] hover:border-[var(--accent-strong)]'
+                onClick={() => {
+                  setCategoryFilter(cat);
+                  const nextList = cat === 'All' ? SOCIAL_SCENARIOS : SOCIAL_SCENARIOS.filter((s) => s.category === cat);
+                  if (nextList.length > 0 && !nextList.some((s) => s.id === selectedScenarioId)) {
+                    setSelectedScenarioId(nextList[0].id);
+                  }
+                }}
+                className={`shrink-0 whitespace-nowrap px-2.5 py-1 chamfer-xs text-[11px] font-medium border transition-colors cursor-pointer ${
+                  selected
+                    ? 'border-[var(--accent-primary)]/60 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
                 }`}
               >
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-0 top-1.5 bottom-1.5 w-[2.5px]"
-                  style={{
-                    backgroundColor: isCurrent ? 'var(--accent-primary)' : 'var(--border-strong)',
-                    boxShadow: isCurrent ? '0 0 8px var(--accent-primary)' : undefined,
-                  }}
-                />
-                <div className="flex items-center justify-between gap-1.5">
-                  <p className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.09em] text-[var(--ink-secondary)] truncate">
-                    SC-0{idx + 1} · {sc.category}
-                  </p>
-                  {isCurrent && (
-                    <span className="inline-flex items-center gap-1 font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--signal-emerald)] font-semibold shrink-0">
-                      <span aria-hidden="true" className="h-[5px] w-[5px] bg-[var(--signal-emerald)] shadow-[0_0_6px_var(--signal-emerald)]" />
-                      ACTIVE
-                    </span>
-                  )}
-                </div>
-                <p className="font-display text-[13px] font-semibold text-[var(--ink-primary)] truncate">
-                  {sc.title}
-                </p>
+                {cat}
               </button>
             );
           })}
+          {data.socialSessions.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setHistoryOpen((open) => !open)}
+              aria-expanded={historyOpen}
+              className="vossan-quiet-action px-2.5 py-1 chamfer-xs text-[11px] font-medium"
+            >
+              History ({data.socialSessions.length})
+            </button>
+          )}
         </div>
-      </section>
+      </div>
 
-      {/* 2-Column Workspace: Active Roleplay Stage (8 cols) + Scenario Brief & History (4 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch lg:min-h-0 lg:flex-1">
-        <section className="lg:col-span-8 min-w-0 flex flex-col lg:min-h-0">
-          <ChamferPanel chamfer="md" variant="hero" accentTop className="p-3 flex-1 flex flex-col justify-between gap-2 lg:min-h-0 overflow-hidden">
-            {!activeSession ? (
-              <div className="flex-1 flex flex-col justify-between gap-3">
-                <div className="flex items-center gap-2.5 pb-2.5 border-b border-[var(--border-subtle)]">
-                  <div className="w-8 h-8 chamfer-xs border border-[var(--accent-primary)]/35 bg-[var(--accent-soft)] flex items-center justify-center shrink-0">
-                    <MessageSquare className="w-4 h-4 text-[var(--accent-strong)] dark:text-[var(--accent-primary)]" />
-                  </div>
-                  <div>
-                    <h2 className="font-display text-sm sm:text-base font-semibold text-[var(--ink-primary)]">
-                      Pick a scenario to start rehearsing
-                    </h2>
-                    <p className="text-xs text-[var(--ink-secondary)]">
-                      Type or use voice, then get 6-point rubric feedback.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { step: '01', title: 'Choose Scenario' },
-                    { step: '02', title: 'Exchange Turns' },
-                    { step: '03', title: 'Rubric Feedback' },
-                  ].map((item) => (
-                    <div
-                      key={item.step}
-                      className="mecha-recess-bay p-2.5 space-y-0.5"
-                    >
-                      <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                        Step {item.step}
+      {/* Full-Bleed Tactical Comms Rehearsal Stage + Bottom Radio-Tuner Frequency Channel Bar */}
+      <section className="flex-1 min-h-0 flex flex-col gap-3">
+        <div className="flex-1 min-h-[280px] lg:min-h-0 flex flex-col justify-between gap-3 overflow-y-auto overscroll-contain">
+          {!activeSession ? (
+            <>
+              {/* UPPER FULL-BLEED COMMS STAGE (Unboxed atmospheric acoustic stage) */}
+              <div className="vossan-comms-stage flex-1 min-h-[220px] p-4 sm:p-6 flex flex-col justify-between gap-5">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center flex-1">
+                  {/* Left 7 cols: Partner Briefing + Single Focal Ignition */}
+                  <div className="lg:col-span-7 space-y-3.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="vossan-mecha-ribbon">
+                        <span>CH-0{Math.max(1, SOCIAL_SCENARIOS.findIndex((s) => s.id === activeScenarioMeta.id) + 1)} · {activeScenarioMeta.category}</span>
                       </span>
-                      <p className="font-display text-xs font-semibold text-[var(--ink-primary)]">{item.title}</p>
+                      <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--endfield-accent)]">
+                        COMMS LINK READY
+                      </span>
                     </div>
-                  ))}
-                </div>
 
-                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--border-subtle)]">
-                  <Button size="sm" onClick={() => startScenario(SOCIAL_SCENARIOS[0].id)}>
-                    Start: {SOCIAL_SCENARIOS[0].title}
-                  </Button>
-                  {SOCIAL_SCENARIOS[1] && (
-                    <Button size="sm" variant="secondary" onClick={() => startScenario(SOCIAL_SCENARIOS[1].id)}>
-                      Try: {SOCIAL_SCENARIOS[1].title}
-                    </Button>
-                  )}
+                    <h2 className="font-display text-2xl sm:text-[26px] font-bold tracking-tight text-[var(--ink-primary)] leading-tight">
+                      {activeScenarioMeta.title}
+                    </h2>
+
+                    <div className="border-l-2 border-[var(--endfield-accent)]/70 pl-3.5 py-0.5 space-y-1.5 max-w-xl">
+                      <p className="text-xs sm:text-[13px] text-[var(--ink-primary)] leading-relaxed">
+                        <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] mr-2">PARTNER</span>
+                        {activeScenarioMeta.partnerRole}
+                      </p>
+                      <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                        <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--endfield-signal)] mr-2">CUE</span>
+                        {activeScenarioMeta.tips}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-4 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => startScenario(activeScenarioMeta.id)}
+                        className="vossan-focal-cta min-h-[42px] px-5 py-2.5 text-xs shrink-0"
+                      >
+                        <MessageSquare className="w-4 h-4" />
+                        <span>Start Rehearsal</span>
+                      </button>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                        <span>TEXT / VOICE</span>
+                        <span aria-hidden="true">·</span>
+                        <span>6-PT RUBRIC</span>
+                        <span aria-hidden="true">·</span>
+                        <span>LOCAL VAULT</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Right 5 cols: Pure-SVG Live Acoustic Frequency Waveform & Signal Lock Reticle */}
+                  <div className="lg:col-span-5 hidden sm:flex flex-col justify-center gap-2.5 lg:border-l lg:border-[var(--border-subtle)]/70 lg:pl-6">
+                    <div className="flex items-center justify-between font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                      <span>ACOUSTIC CARRIER // VOICE-READY</span>
+                      <span className="text-[var(--endfield-accent)] tabular-nums">142.8 MHz</span>
+                    </div>
+                    <svg
+                      viewBox="0 0 360 128"
+                      className="w-full h-[116px] overflow-visible select-none"
+                      aria-hidden="true"
+                    >
+                      <defs>
+                        <linearGradient id="gzCommsWave" x1="0%" y1="0%" x2="100%" y2="0%">
+                          <stop offset="0%" stopColor="var(--endfield-accent)" stopOpacity="0.12" />
+                          <stop offset="50%" stopColor="var(--endfield-accent)" stopOpacity="0.95" />
+                          <stop offset="100%" stopColor="var(--endfield-signal)" stopOpacity="0.4" />
+                        </linearGradient>
+                      </defs>
+                      {/* Corner tactical brackets */}
+                      <path d="M 2 14 L 2 2 L 16 2 M 344 2 L 358 2 L 358 14 M 2 114 L 2 126 L 16 126 M 344 126 L 358 126 L 358 114" fill="none" stroke="var(--endfield-accent)" strokeOpacity="0.45" strokeWidth="1.2" />
+                      {/* Center axis */}
+                      <line x1="12" y1="64" x2="348" y2="64" stroke="currentColor" strokeOpacity="0.16" strokeDasharray="3 4" />
+                      {/* Equalizer spectrum bars */}
+                      {[
+                        14, 24, 38, 22, 52, 74, 46, 88, 64, 96, 54, 82, 42, 68, 92, 58, 76, 36, 48, 28, 20, 14,
+                      ].map((h, i) => {
+                        const x = 24 + i * 14.8;
+                        const y = 64 - h / 2;
+                        const isPeak = h >= 82;
+                        return (
+                          <rect
+                            key={i}
+                            x={x}
+                            y={y}
+                            width="6"
+                            height={h}
+                            fill={isPeak ? 'var(--endfield-signal)' : 'var(--endfield-accent)'}
+                            fillOpacity={isPeak ? 0.78 : 0.34 + (h / 180)}
+                          />
+                        );
+                      })}
+                      {/* Smooth carrier sine envelope */}
+                      <path
+                        d="M 12 64 Q 56 26, 100 64 T 188 64 T 276 64 T 348 64"
+                        fill="none"
+                        stroke="url(#gzCommsWave)"
+                        strokeWidth="1.8"
+                      />
+                    </svg>
+                    <div className="flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                      <span>SIGNAL LOCK: NOMINAL</span>
+                      <span>STANDBY FOR INPUT</span>
+                    </div>
+                  </div>
                 </div>
               </div>
-            ) : (
-              <>
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[var(--border-subtle)]">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                      Active Rehearsal · {activeScenarioMeta.category}
-                    </p>
-                    <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)] truncate">{activeSession.scenarioTitle}</h2>
-                    <p className="lg:hidden text-[11px] text-[var(--ink-secondary)] mt-0.5">
-                      Tip: {activeScenarioMeta.tips}
-                    </p>
+
+              {/* BOTTOM FREQUENCY TUNER RAIL (Slanted radio-tuner channels — NO 4-box card grid) */}
+              {(() => {
+                const isTruncated = categoryFilter === 'All' && !showAllScenarios && filteredScenarios.length > 4;
+                const displayedScenarios = isTruncated ? filteredScenarios.slice(0, 4) : filteredScenarios;
+                return (
+                  <div className="shrink-0 space-y-2 pt-0.5">
+                    <div className="flex items-center justify-between gap-2 px-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="h-1.5 w-1.5 bg-[var(--endfield-accent)] shadow-[0_0_6px_var(--endfield-accent)]" aria-hidden="true" />
+                        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[var(--ink-secondary)]">
+                          {isTruncated
+                            ? `FREQUENCY CHANNELS (${displayedScenarios.length} OF ${filteredScenarios.length})`
+                            : `ALL FREQUENCY CHANNELS (${filteredScenarios.length})`}
+                        </p>
+                      </div>
+                      {categoryFilter === 'All' && filteredScenarios.length > 4 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAllScenarios((prev) => !prev)}
+                          className="vossan-quiet-action px-2.5 py-1 chamfer-xs font-mono text-[10px] uppercase tracking-[0.1em]"
+                        >
+                          {showAllScenarios ? 'Show fewer' : `Show all (${filteredScenarios.length})`}
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap sm:flex-nowrap items-stretch gap-2 overflow-x-auto pb-0.5">
+                      {displayedScenarios.map((sc, idx) => {
+                        const isSelected = activeScenarioMeta.id === sc.id;
+                        return (
+                          <button
+                            key={sc.id}
+                            type="button"
+                            data-active={isSelected ? 'true' : 'false'}
+                            onClick={() => setSelectedScenarioId(sc.id)}
+                            className="vossan-freq-channel flex-1 min-w-[165px] text-left px-4 py-2.5 flex flex-col justify-between gap-1 cursor-pointer"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className={`font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] ${
+                                  isSelected ? 'text-[var(--endfield-accent)]' : 'text-[var(--ink-muted)]'
+                                }`}
+                              >
+                                CH-0{idx + 1} · {sc.category}
+                              </span>
+                              {/* Miniature signal-strength bars */}
+                              <span className="inline-flex items-end gap-[2px] h-2.5" aria-hidden="true">
+                                <span className={`w-[2px] h-1 ${isSelected ? 'bg-[var(--endfield-accent)]' : 'bg-[var(--ink-muted)]/40'}`} />
+                                <span className={`w-[2px] h-1.5 ${isSelected ? 'bg-[var(--endfield-accent)]' : 'bg-[var(--ink-muted)]/40'}`} />
+                                <span className={`w-[2px] h-2.5 ${isSelected ? 'bg-[var(--endfield-signal)]' : 'bg-[var(--ink-muted)]/30'}`} />
+                              </span>
+                            </div>
+                            <span className="font-display text-[12.5px] font-bold text-[var(--ink-primary)] truncate">
+                              {sc.title}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
+                );
+              })()}
+            </>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)] shrink-0">
+                <div className="min-w-0 flex-1">
+                  <p className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                    Active Rehearsal · {activeScenarioMeta.category}
+                  </p>
+                  <h2 className="font-display text-base font-bold text-[var(--ink-primary)] truncate">
+                    {activeSession.scenarioTitle}
+                  </h2>
+                  <p className="text-[11px] text-[var(--ink-secondary)] mt-0.5">
+                    Cue: {activeScenarioMeta.tips}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setActiveSession(null)}
+                  >
+                    Switch Scenario
+                  </Button>
                   <Button
                     size="sm"
                     variant="secondary"
                     onClick={requestFeedback}
                     disabled={feedbackLoading || activeSession.messages.length < 2}
-                    className="shrink-0"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                     {feedbackLoading
@@ -408,200 +542,176 @@ export const SocialPracticePage: React.FC = () => {
                         : 'End & Get Feedback'}
                   </Button>
                 </div>
+              </div>
 
-                <div className="space-y-2">
-                  {activeSession.messages.map((m, i) => (
-                    <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                      <div
-                        className={`relative overflow-hidden max-w-[84%] chamfer-xs px-3 py-2 text-xs sm:text-sm leading-snug ${
-                          m.role === 'user'
-                            ? 'chat-tx-enter bg-[var(--accent-primary)] text-[var(--accent-ink)] font-medium'
-                            : 'chat-rx-enter bg-[var(--surface-canvas)] border border-[var(--border-subtle)] text-[var(--ink-primary)]'
-                        }`}
-                      >
-                        {m.role === 'assistant' && (
-                          <span aria-hidden="true" className="ai-spectral-rail pointer-events-none absolute top-0 inset-x-0 h-[2px]" />
-                        )}
-                        {m.role === 'assistant' ? <MarkdownView content={m.content} compact /> : m.content}
-                      </div>
-                    </div>
-                  ))}
-                  {busy && !streamingReply && (
-                    <div className="flex justify-start">
-                      <NeuralThinkingCard
-                        channelLabel="ROLEPLAY // PARTNER"
-                        compact
-                        className="w-full max-w-[84%]"
-                      />
-                    </div>
-                  )}
-                  {busy && streamingReply && (
-                    <div className="flex justify-start">
-                      <div className="chat-rx-enter relative overflow-hidden max-w-[84%] chamfer-xs px-3 py-2 text-xs sm:text-sm bg-[var(--surface-canvas)] border border-[var(--accent-primary)]/50">
+              <div className="space-y-2 flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1">
+                {activeSession.messages.map((m, i) => (
+                  <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                    <div
+                      className={`relative overflow-hidden max-w-[84%] chamfer-xs px-3 py-2 text-xs sm:text-sm leading-snug ${
+                        m.role === 'user'
+                          ? 'chat-tx-enter bg-[var(--accent-primary)] text-[var(--accent-ink)] font-medium'
+                          : 'chat-rx-enter bg-[var(--surface-canvas)] border border-[var(--border-subtle)] text-[var(--ink-primary)]'
+                      }`}
+                    >
+                      {m.role === 'assistant' && (
                         <span aria-hidden="true" className="ai-spectral-rail pointer-events-none absolute top-0 inset-x-0 h-[2px]" />
-                        <MarkdownView content={streamingReply} compact streaming />
-                      </div>
+                      )}
+                      {m.role === 'assistant' ? <MarkdownView content={m.content} compact /> : m.content}
                     </div>
-                  )}
-                </div>
-
-                {error && <ErrorState message={error} />}
-
-                <form onSubmit={sendReply} className="relative flex gap-1.5 pt-1">
-                  {composerTxKey > 0 && (
-                    <span
-                      key={composerTxKey}
-                      aria-hidden="true"
-                      className="chat-composer-tx pointer-events-none absolute inset-x-0 top-0 h-[3px]"
+                  </div>
+                ))}
+                {busy && !streamingReply && (
+                  <div className="flex justify-start">
+                    <NeuralThinkingCard
+                      channelLabel="ROLEPLAY // PARTNER"
+                      compact
+                      className="w-full max-w-[84%]"
                     />
-                  )}
-                  <input
-                    value={replyInput}
-                    onChange={(e) => setReplyInput(e.target.value)}
-                    placeholder={listening ? 'Listening for your voice response...' : 'Type your natural response...'}
-                    aria-label="Roleplay response"
-                    className="flex-1 chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-1 text-xs sm:text-sm min-h-[34px] sm:min-h-[30px] text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
-                  />
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={listening ? 'primary' : 'secondary'}
-                    onClick={handleVoiceToggle}
-                    disabled={busy}
-                    aria-label={listening ? 'Stop voice dictation' : 'Dictate response with microphone'}
-                    title={listening ? 'Stop voice dictation' : 'Optional voice dictation'}
-                  >
-                    {listening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
-                  </Button>
-                  <Button type="submit" size="sm" disabled={busy || !replyInput.trim()}>
-                    <Send className="w-3.5 h-3.5" />
-                    Reply
-                  </Button>
-                </form>
-
-                <div className="pt-1.5 border-t border-[var(--border-subtle)]">
-                  <Input
-                    label="Quick self-reflection (optional)"
-                    placeholder="How comfortable did that exchange feel?"
-                    value={reflectionInput}
-                    onChange={(e) => setReflectionInput(e.target.value)}
-                  />
-                </div>
-
-                {activeSession.feedback && (
-                  <div className="pt-2 border-t border-[var(--border-subtle)] space-y-1.5">
-                    <div className="flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--signal-emerald)]">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Communication Rubric Feedback</span>
-                    </div>
-                    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-1.5 text-xs">
-                      {[
-                        { label: 'Clarity', value: activeSession.feedback.clarity },
-                        { label: 'Relevance', value: activeSession.feedback.relevance },
-                        { label: 'Active Listening', value: activeSession.feedback.listening },
-                        { label: 'Structure', value: activeSession.feedback.structure },
-                        { label: 'Confidence', value: activeSession.feedback.confidenceInLanguage },
-                        { label: 'Next Practice', value: activeSession.feedback.suggestedPractice },
-                      ].map((row) => (
-                        <div key={row.label} className="p-2 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]">
-                          <p className="font-mono text-[10px] uppercase text-[var(--ink-primary)] font-semibold">{row.label}</p>
-                          <MarkdownView content={row.value} compact className="text-[var(--ink-secondary)] mt-0.5" />
-                        </div>
-                      ))}
-                    </div>
-                    {activeSession.feedback.improvements.length > 0 && (
-                      <div className="text-xs text-[var(--ink-secondary)]">
-                        <p className="font-semibold text-[var(--ink-primary)] mb-0.5">Practical Refinements:</p>
-                        <ul className="list-disc pl-4 space-y-0.5">
-                          {activeSession.feedback.improvements.map((imp, idx) => (
-                            <li key={idx}><InlineMarkdown content={imp} /></li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
                   </div>
                 )}
-              </>
-            )}
-          </ChamferPanel>
-        </section>
+                {busy && streamingReply && (
+                  <div className="flex justify-start">
+                    <div className="chat-rx-enter relative overflow-hidden max-w-[84%] chamfer-xs px-3 py-2 text-xs sm:text-sm bg-[var(--surface-canvas)] border border-[var(--accent-primary)]/50">
+                      <span aria-hidden="true" className="ai-spectral-rail pointer-events-none absolute top-0 inset-x-0 h-[2px]" />
+                      <MarkdownView content={streamingReply} compact streaming />
+                    </div>
+                  </div>
+                )}
+              </div>
 
-        {/* Right 4-Col Stack: Scenario Brief + Practice History */}
-        <div className="lg:col-span-4 flex flex-col gap-2.5 min-w-0">
-          <ChamferPanel chamfer="md" variant="quiet" className="p-3.5 space-y-2">
-            <SectionHeader
-              title="Scenario Brief"
-              subtitle={activeScenarioMeta.category}
-            />
-            <div className="space-y-2">
-              <div>
-                <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                  Partner Role
-                </p>
-                <p className="text-xs leading-snug text-[var(--ink-primary)] mt-0.5">
-                  {activeScenarioMeta.partnerRole}
-                </p>
-              </div>
-              <div className="pt-2 border-t border-[var(--border-subtle)]">
-                <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                  Coaching Cue
-                </p>
-                <p className="text-xs leading-snug text-[var(--ink-secondary)] mt-0.5">
-                  {activeScenarioMeta.tips}
-                </p>
-              </div>
-            </div>
-          </ChamferPanel>
+              {error && <ErrorState message={error} />}
 
-          <ChamferPanel chamfer="md" variant="quiet" className="p-3.5 flex-1 flex flex-col gap-2">
-            <SectionHeader
-              title="Practice History"
-              subtitle={`${data.socialSessions.length} saved`}
-            />
-            {data.socialSessions.length === 0 ? (
-              <div className="flex-1 flex items-center justify-center text-center py-3">
-                <p className="text-xs text-[var(--ink-muted)]">
-                  No sessions yet.
-                </p>
+              <form onSubmit={sendReply} className="relative flex gap-1.5 pt-1 shrink-0">
+                {composerTxKey > 0 && (
+                  <span
+                    key={composerTxKey}
+                    aria-hidden="true"
+                    className="chat-composer-tx pointer-events-none absolute inset-x-0 top-0 h-[3px]"
+                  />
+                )}
+                <input
+                  value={replyInput}
+                  onChange={(e) => setReplyInput(e.target.value)}
+                  placeholder={listening ? 'Listening for your voice response...' : 'Type your natural response...'}
+                  aria-label="Roleplay response"
+                  className="flex-1 chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-1 text-xs sm:text-sm min-h-[34px] text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={listening ? 'primary' : 'secondary'}
+                  onClick={handleVoiceToggle}
+                  disabled={busy}
+                  aria-label={listening ? 'Stop voice dictation' : 'Dictate response with microphone'}
+                  title={listening ? 'Stop voice dictation' : 'Optional voice dictation'}
+                >
+                  {listening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
+                </Button>
+                <Button type="submit" size="sm" disabled={busy || !replyInput.trim()}>
+                  <Send className="w-3.5 h-3.5" />
+                  Reply
+                </Button>
+              </form>
+
+              <div className="pt-1.5 border-t border-[var(--border-subtle)] shrink-0">
+                <Input
+                  label="Quick self-reflection (optional)"
+                  placeholder="How comfortable did that exchange feel?"
+                  value={reflectionInput}
+                  onChange={(e) => setReflectionInput(e.target.value)}
+                />
               </div>
-            ) : (
-              <ul className="hud-row-list">
-                {data.socialSessions.slice(0, 8).map((session) => (
-                  <li
-                    key={session.id}
-                    className="flex items-start justify-between gap-2 py-1.5 first:pt-0 last:pb-0"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveSession(session);
-                        setReflectionInput(session.userReflection);
-                      }}
-                      className="min-w-0 flex-1 text-left cursor-pointer"
-                    >
-                      <p className="truncate text-xs font-medium text-[var(--ink-primary)] hover:text-[var(--accent-primary)] transition-colors">
-                        {session.scenarioTitle}
-                      </p>
-                      <p className="font-mono text-[10px] text-[var(--ink-muted)] mt-0.5">
-                        {session.createdAt.slice(0, 10)} · {session.messages.length} turns
-                        {session.feedback ? ' · Feedback' : ''}
-                      </p>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteSession(session)}
-                      aria-label={`Delete session ${session.scenarioTitle}`}
-                      className="shrink-0 p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </ChamferPanel>
+
+              {activeSession.feedback && (
+                <div className="pt-2 border-t border-[var(--border-subtle)] space-y-1.5 shrink-0">
+                  <div className="flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--signal-emerald)]">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Communication Rubric Feedback</span>
+                  </div>
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-1.5 text-xs">
+                    {[
+                      { label: 'Clarity', value: activeSession.feedback.clarity },
+                      { label: 'Relevance', value: activeSession.feedback.relevance },
+                      { label: 'Active Listening', value: activeSession.feedback.listening },
+                      { label: 'Structure', value: activeSession.feedback.structure },
+                      { label: 'Confidence', value: activeSession.feedback.confidenceInLanguage },
+                      { label: 'Next Practice', value: activeSession.feedback.suggestedPractice },
+                    ].map((row) => (
+                      <div key={row.label} className="p-2 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]">
+                        <p className="font-mono text-[10px] uppercase text-[var(--ink-primary)] font-semibold">{row.label}</p>
+                        <MarkdownView content={row.value} compact className="text-[var(--ink-secondary)] mt-0.5" />
+                      </div>
+                    ))}
+                  </div>
+                  {activeSession.feedback.improvements.length > 0 && (
+                    <div className="text-xs text-[var(--ink-secondary)]">
+                      <p className="font-semibold text-[var(--ink-primary)] mb-0.5">Practical Refinements:</p>
+                      <ul className="list-disc pl-4 space-y-0.5">
+                        {activeSession.feedback.improvements.map((imp, idx) => (
+                          <li key={idx}><InlineMarkdown content={imp} /></li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          )}
         </div>
-      </div>
+
+        {/* Collapsible Practice History (zero dead space when empty) */}
+        {historyOpen && data.socialSessions.length > 0 && (
+          <div className="vossan-bay p-3.5 shrink-0 max-h-[200px] overflow-y-auto overscroll-contain">
+            <div className="flex items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-[var(--border-subtle)]">
+              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                Saved Sessions ({data.socialSessions.length})
+              </span>
+              <button
+                type="button"
+                onClick={() => setHistoryOpen(false)}
+                className="text-xs text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+              >
+                Hide
+              </button>
+            </div>
+            <ul className="hud-row-list">
+              {data.socialSessions.slice(0, 8).map((session) => (
+                <li
+                  key={session.id}
+                  className="flex items-center justify-between gap-2 py-1.5 first:pt-0 last:pb-0"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveSession(session);
+                      setReflectionInput(session.userReflection);
+                      setHistoryOpen(false);
+                    }}
+                    className="min-w-0 flex-1 text-left cursor-pointer"
+                  >
+                    <p className="truncate text-xs font-medium text-[var(--ink-primary)] hover:text-[var(--accent-primary)] transition-colors">
+                      {session.scenarioTitle}
+                    </p>
+                    <p className="font-mono text-[10px] vossan-tabular text-[var(--ink-muted)]">
+                      {session.createdAt.slice(0, 10)} · {session.messages.length} turns
+                      {session.feedback ? ' · Feedback' : ''}
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteSession(session)}
+                    aria-label={`Delete session ${session.scenarioTitle}`}
+                    className="shrink-0 p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
 
       <PermissionExplainerDialog
         open={micExplainerOpen}
