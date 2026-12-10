@@ -44,7 +44,7 @@ import {
   Select,
   TextArea,
 } from '../design-system/primitives';
-import { ChamferPanel, TelemetryRibbon , CommandHeader } from '../design-system/hud';
+import { ChamferPanel, CommandHeader, TelemetryRibbon } from '../design-system/hud';
 import { HudPanel } from '../design-system/HudPanel';
 
 /* -------------------------------------------------------------------------- */
