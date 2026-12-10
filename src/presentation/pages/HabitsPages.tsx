@@ -40,8 +40,7 @@ import {
   Select,
   TextArea,
 } from '../design-system/primitives';
-import { ChamferPanel, CornerBrackets, SegmentedGauge, TelemetryMetric, TelemetryRibbon , CommandHeader } from '../design-system/hud';
-import { HudPanel } from '../design-system/HudPanel';
+import { ChamferPanel, CommandHeader, CornerBrackets, SegmentedGauge, TelemetryMetric } from '../design-system/hud';
 import { useHudIntensity } from '../design-system/useHudIntensity';
 
 const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
