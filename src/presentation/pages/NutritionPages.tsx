@@ -329,7 +329,7 @@ export const NutritionJournalPage: React.FC = () => {
                     key={tpl.name}
                     type="button"
                     onClick={() => void handleQuickLogMeal(tpl)}
-                    className="endfield-module-tile group relative text-left px-4 py-3.5 flex flex-col justify-between gap-1.5 cursor-pointer"
+                    className="vossan-bay vossan-interactive group relative text-left px-5 py-4 flex flex-col justify-between gap-2.5 cursor-pointer border-l-2 border-l-[var(--signal-emerald)]"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
@@ -340,6 +340,27 @@ export const NutritionJournalPage: React.FC = () => {
                     <p className="font-display text-[13.5px] font-semibold text-[var(--ink-primary)] truncate">{tpl.name}</p>
                     <p className="text-[11px] text-[var(--ink-muted)] line-clamp-2 leading-relaxed">{tpl.summary}</p>
                   </button>
+                ))}
+              </div>
+
+              {/* Bio-Fuel Readiness Cadence Strip */}
+              <div className="pt-3 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                {[
+                  { tag: 'HYDRATION', title: 'Anchor Morning Water', note: 'Start with 500ml water before first caffeine block.' },
+                  { tag: 'CADENCE', title: '4-Slot Energy Rhythm', note: 'Balanced spacing keeps afternoon focus sharp.' },
+                  { tag: 'PRIVACY', title: 'Local-Only Food Log', note: 'Entries and AI photo estimates stay on your device.' },
+                ].map((tip) => (
+                  <div key={tip.tag} className="vossan-bay p-3.5 space-y-1 border-t border-t-[var(--endfield-accent)]/35">
+                    <span className="block font-mono text-[9px] font-semibold uppercase tracking-[0.15em] text-[var(--endfield-accent)]">
+                      {tip.tag}
+                    </span>
+                    <p className="font-display text-xs font-semibold text-[var(--ink-primary)]">
+                      {tip.title}
+                    </p>
+                    <p className="text-[11px] text-[var(--ink-muted)] leading-relaxed">
+                      {tip.note}
+                    </p>
+                  </div>
                 ))}
               </div>
             </div>
