@@ -112,9 +112,10 @@ export function scheduleIdleWorkspacePreload(currentPathname: string): () => voi
     ),
   ];
 
+  // Warm CommandPalette immediately with zero contention from route prefetches
   let cmdkTimerId: number | null = window.setTimeout(() => {
     if (!cancelled) void preloadCommandPalette();
-  }, 60);
+  }, 0);
   let timerId: number | null = null;
   let idleId: number | null = null;
   const win = window as Window & {
@@ -129,22 +130,22 @@ export function scheduleIdleWorkspacePreload(currentPathname: string): () => voi
     void next().finally(() => {
       if (cancelled || queue.length === 0) return;
       if (typeof win.requestIdleCallback === 'function') {
-        idleId = win.requestIdleCallback(runNext, { timeout: 1800 });
+        idleId = win.requestIdleCallback(runNext, { timeout: 2400 });
       } else {
-        timerId = window.setTimeout(runNext, 160);
+        timerId = window.setTimeout(runNext, 240);
       }
     });
   };
 
-  // Start after initial paint settles so first frame stays completely uncontested.
+  // Defer secondary route prefetches until cold boot & Cmd+K warm-up settle.
   timerId = window.setTimeout(() => {
     if (cancelled) return;
     if (typeof win.requestIdleCallback === 'function') {
-      idleId = win.requestIdleCallback(runNext, { timeout: 1200 });
+      idleId = win.requestIdleCallback(runNext, { timeout: 2200 });
     } else {
       runNext();
     }
-  }, 180);
+  }, 1200);
 
   return () => {
     cancelled = true;

@@ -207,6 +207,38 @@ export default defineConfig(({ command, mode }) => {
           if (adsTxt) fs.writeFileSync(path.join(distDir, 'ads.txt'), adsTxt, 'utf8');
         },
       },
+      // Preload primary Latin self-hosted woff2 fonts from HTML so first paint
+      // doesn't wait for CSS download + parse before fetching typography.
+      {
+        name: 'preload-primary-fonts',
+        apply: 'build',
+        transformIndexHtml(html: string, ctx: { bundle?: Record<string, { fileName?: string }> }) {
+          if (!ctx?.bundle) return html;
+          const primaryFontPatterns = [
+            /plus-jakarta-sans-latin-wght-normal.*\.woff2$/,
+            /jetbrains-mono-latin-wght-normal.*\.woff2$/,
+            /orbitron-latin-700-normal.*\.woff2$/,
+          ];
+          const tags = Object.values(ctx.bundle)
+            .map((entry) => entry?.fileName)
+            .filter(
+              (fileName): fileName is string =>
+                typeof fileName === 'string' && primaryFontPatterns.some((re) => re.test(fileName)),
+            )
+            .map((fileName) => ({
+              tag: 'link',
+              attrs: {
+                rel: 'preload',
+                as: 'font',
+                type: 'font/woff2',
+                crossorigin: 'anonymous',
+                href: `/${fileName}`,
+              },
+              injectTo: 'head' as const,
+            }));
+          return tags.length > 0 ? { html, tags } : html;
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs still resolve in production builds.
       {
         name: 'copy-unbundled-src-assets',
