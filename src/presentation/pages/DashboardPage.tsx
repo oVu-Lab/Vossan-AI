@@ -258,6 +258,8 @@ export const DashboardPage: React.FC = () => {
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [deckConfigOpen, setDeckConfigOpen] = useState(false);
+  const deckConfigPopoverRef = useRef<HTMLDivElement>(null);
+  const deckConfigTriggerRef = useRef<HTMLSpanElement>(null);
   const [chartReady, setChartReady] = useState(false);
   const hudIntensity = useHudIntensity(data?.preferences.hudIntensity);
   const [dashboardBoot] = useState(() => {
@@ -295,6 +297,33 @@ export const DashboardPage: React.FC = () => {
     const timer = window.setTimeout(() => setChartReady(true), 0);
     return () => window.clearTimeout(timer);
   }, []);
+
+  useEffect(() => {
+    if (!deckConfigOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setDeckConfigOpen(false);
+        deckConfigTriggerRef.current?.querySelector('button')?.focus();
+      }
+    };
+    const onPointerDown = (event: MouseEvent | PointerEvent) => {
+      const target = event.target as Node | null;
+      if (
+        target &&
+        !deckConfigPopoverRef.current?.contains(target) &&
+        !deckConfigTriggerRef.current?.contains(target)
+      ) {
+        setDeckConfigOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [deckConfigOpen]);
 
   useEffect(() => {
     if (!hudIntensity.effects.scanSweep || hudIntensity.paused || typeof window === 'undefined') return;
@@ -827,23 +856,26 @@ export const DashboardPage: React.FC = () => {
               </span>
             </Link>
 
-            <Button
-              size="sm"
-              variant={deckConfigOpen || editMode ? 'secondary' : 'ghost'}
-              onClick={() => setDeckConfigOpen((open) => !open)}
-              aria-expanded={deckConfigOpen}
-              aria-controls="dashboard-deck-config-popover"
-              data-testid="dashboard-deck-config-btn"
-              className="min-h-[32px] !px-2.5 font-mono text-[10.5px] uppercase tracking-[0.09em]"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Deck Config</span>
-            </Button>
+            <span ref={deckConfigTriggerRef} className="inline-flex">
+              <Button
+                size="sm"
+                variant={deckConfigOpen || editMode ? 'secondary' : 'ghost'}
+                onClick={() => setDeckConfigOpen((open) => !open)}
+                aria-expanded={deckConfigOpen}
+                aria-controls="dashboard-deck-config-popover"
+                data-testid="dashboard-deck-config-btn"
+                className="min-h-[32px] !px-2.5 font-mono text-[10.5px] uppercase tracking-[0.09em]"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Deck Config</span>
+              </Button>
+            </span>
           </div>
 
           {/* Collapsible Deck Config Popover (keeps dashboardLayoutModel & density accessible, hidden on load) */}
           {deckConfigOpen && (
             <div
+              ref={deckConfigPopoverRef}
               id="dashboard-deck-config-popover"
               data-testid="dashboard-deck-config-popover"
               role="region"
@@ -881,7 +913,10 @@ export const DashboardPage: React.FC = () => {
                 <Button
                   size="sm"
                   variant={editMode ? 'primary' : 'secondary'}
-                  onClick={() => setEditMode((editing) => !editing)}
+                  onClick={() => {
+                    setEditMode((editing) => !editing);
+                    setDeckConfigOpen(false);
+                  }}
                   className="flex-1"
                 >
                   <ArrowUpDown className="w-3.5 h-3.5" />
