@@ -296,7 +296,7 @@ export const SocialPracticePage: React.FC = () => {
     <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
       <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
         <PageHeader title="Social Practice" />
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter scenarios by category">
+        <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto max-w-full pb-1 sm:pb-0 [scrollbar-width:none]" role="group" aria-label="Filter scenarios by category">
           {scenarioCategories.map((cat) => {
             const selected = categoryFilter === cat;
             return (
@@ -310,7 +310,7 @@ export const SocialPracticePage: React.FC = () => {
                     setSelectedScenarioId(nextList[0].id);
                   }
                 }}
-                className={`px-2.5 py-1 chamfer-xs text-[11px] font-medium border transition-colors cursor-pointer ${
+                className={`shrink-0 whitespace-nowrap px-2.5 py-1 chamfer-xs text-[11px] font-medium border transition-colors cursor-pointer ${
                   selected
                     ? 'border-[var(--accent-primary)]/60 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
                     : 'border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
@@ -333,70 +333,129 @@ export const SocialPracticePage: React.FC = () => {
         </div>
       </div>
 
-      {/* Single Focal Rehearsal Stage */}
+      {/* Full-Bleed Tactical Comms Rehearsal Stage + Bottom Radio-Tuner Frequency Channel Bar */}
       <section className="flex-1 min-h-0 flex flex-col gap-3">
-        <div className="vossan-bay-hero flex-1 min-h-[280px] lg:min-h-0 p-4 sm:p-6 flex flex-col gap-5 overflow-y-auto overscroll-contain">
+        <div className="flex-1 min-h-[280px] lg:min-h-0 flex flex-col justify-between gap-3 overflow-y-auto overscroll-contain">
           {!activeSession ? (
             <>
-              <div className="flex flex-col gap-4 pb-5 border-b border-[var(--border-subtle)]">
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                  <div className="space-y-2 max-w-2xl">
-                    <div className="flex items-center gap-2">
-                      <span className="vossan-index-tag">{activeScenarioMeta.category}</span>
-                      <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-                        Interactive Roleplay
+              {/* UPPER FULL-BLEED COMMS STAGE (Unboxed atmospheric acoustic stage) */}
+              <div className="vossan-comms-stage flex-1 min-h-[220px] p-4 sm:p-6 flex flex-col justify-between gap-5">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center flex-1">
+                  {/* Left 7 cols: Partner Briefing + Single Focal Ignition */}
+                  <div className="lg:col-span-7 space-y-3.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="vossan-mecha-ribbon">
+                        <span>CH-0{Math.max(1, SOCIAL_SCENARIOS.findIndex((s) => s.id === activeScenarioMeta.id) + 1)} · {activeScenarioMeta.category}</span>
+                      </span>
+                      <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--endfield-accent)]">
+                        COMMS LINK READY
                       </span>
                     </div>
-                    <h2 className="font-display text-xl sm:text-2xl font-bold text-[var(--ink-primary)]">
+
+                    <h2 className="font-display text-2xl sm:text-[26px] font-bold tracking-tight text-[var(--ink-primary)] leading-tight">
                       {activeScenarioMeta.title}
                     </h2>
-                    <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
-                      <strong className="text-[var(--ink-primary)] font-medium">Partner:</strong> {activeScenarioMeta.partnerRole}
-                    </p>
-                    <p className="text-xs text-[var(--ink-muted)] leading-relaxed">
-                      <strong className="text-[var(--ink-secondary)] font-medium">Coaching cue:</strong> {activeScenarioMeta.tips}
-                    </p>
+
+                    <div className="border-l-2 border-[var(--endfield-accent)]/70 pl-3.5 py-0.5 space-y-1.5 max-w-xl">
+                      <p className="text-xs sm:text-[13px] text-[var(--ink-primary)] leading-relaxed">
+                        <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] mr-2">PARTNER</span>
+                        {activeScenarioMeta.partnerRole}
+                      </p>
+                      <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                        <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--endfield-signal)] mr-2">CUE</span>
+                        {activeScenarioMeta.tips}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-4 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => startScenario(activeScenarioMeta.id)}
+                        className="vossan-focal-cta min-h-[42px] px-5 py-2.5 text-xs shrink-0"
+                      >
+                        <MessageSquare className="w-4 h-4" />
+                        <span>Start Rehearsal</span>
+                      </button>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                        <span>TEXT / VOICE</span>
+                        <span aria-hidden="true">·</span>
+                        <span>6-PT RUBRIC</span>
+                        <span aria-hidden="true">·</span>
+                        <span>LOCAL VAULT</span>
+                      </div>
+                    </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => startScenario(activeScenarioMeta.id)}
-                    className="vossan-focal-cta min-h-[42px] px-5 py-2.5 text-xs shrink-0 self-start"
-                  >
-                    <MessageSquare className="w-4 h-4" />
-                    <span>Start Rehearsal</span>
-                  </button>
-                </div>
-
-                <div className="vossan-well-concentric grid grid-cols-1 sm:grid-cols-3 gap-2 p-2.5">
-                  <div className="px-2.5 py-1.5">
-                    <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">Input Mode</p>
-                    <p className="text-xs font-medium text-[var(--ink-primary)] mt-0.5">Text or Live Voice</p>
-                  </div>
-                  <div className="px-2.5 py-1.5 sm:border-l border-[var(--border-subtle)]">
-                    <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">Evaluation</p>
-                    <p className="text-xs font-medium text-[var(--ink-primary)] mt-0.5">6-Point Coaching Rubric</p>
-                  </div>
-                  <div className="px-2.5 py-1.5 sm:border-l border-[var(--border-subtle)]">
-                    <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">Privacy</p>
-                    <p className="text-xs font-medium text-[var(--ink-primary)] mt-0.5">Saved locally in vault</p>
+                  {/* Right 5 cols: Pure-SVG Live Acoustic Frequency Waveform & Signal Lock Reticle */}
+                  <div className="lg:col-span-5 hidden sm:flex flex-col justify-center gap-2.5 lg:border-l lg:border-[var(--border-subtle)]/70 lg:pl-6">
+                    <div className="flex items-center justify-between font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                      <span>ACOUSTIC CARRIER // VOICE-READY</span>
+                      <span className="text-[var(--endfield-accent)] tabular-nums">142.8 MHz</span>
+                    </div>
+                    <svg
+                      viewBox="0 0 360 128"
+                      className="w-full h-[116px] overflow-visible select-none"
+                      aria-hidden="true"
+                    >
+                      <defs>
+                        <linearGradient id="gzCommsWave" x1="0%" y1="0%" x2="100%" y2="0%">
+                          <stop offset="0%" stopColor="var(--endfield-accent)" stopOpacity="0.12" />
+                          <stop offset="50%" stopColor="var(--endfield-accent)" stopOpacity="0.95" />
+                          <stop offset="100%" stopColor="var(--endfield-signal)" stopOpacity="0.4" />
+                        </linearGradient>
+                      </defs>
+                      {/* Corner tactical brackets */}
+                      <path d="M 2 14 L 2 2 L 16 2 M 344 2 L 358 2 L 358 14 M 2 114 L 2 126 L 16 126 M 344 126 L 358 126 L 358 114" fill="none" stroke="var(--endfield-accent)" strokeOpacity="0.45" strokeWidth="1.2" />
+                      {/* Center axis */}
+                      <line x1="12" y1="64" x2="348" y2="64" stroke="currentColor" strokeOpacity="0.16" strokeDasharray="3 4" />
+                      {/* Equalizer spectrum bars */}
+                      {[
+                        14, 24, 38, 22, 52, 74, 46, 88, 64, 96, 54, 82, 42, 68, 92, 58, 76, 36, 48, 28, 20, 14,
+                      ].map((h, i) => {
+                        const x = 24 + i * 14.8;
+                        const y = 64 - h / 2;
+                        const isPeak = h >= 82;
+                        return (
+                          <rect
+                            key={i}
+                            x={x}
+                            y={y}
+                            width="6"
+                            height={h}
+                            fill={isPeak ? 'var(--endfield-signal)' : 'var(--endfield-accent)'}
+                            fillOpacity={isPeak ? 0.78 : 0.34 + (h / 180)}
+                          />
+                        );
+                      })}
+                      {/* Smooth carrier sine envelope */}
+                      <path
+                        d="M 12 64 Q 56 26, 100 64 T 188 64 T 276 64 T 348 64"
+                        fill="none"
+                        stroke="url(#gzCommsWave)"
+                        strokeWidth="1.8"
+                      />
+                    </svg>
+                    <div className="flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                      <span>SIGNAL LOCK: NOMINAL</span>
+                      <span>STANDBY FOR INPUT</span>
+                    </div>
                   </div>
                 </div>
               </div>
 
-              {/* Curated Armored Scenario Cartridges (4 by default on All + progressive disclosure) */}
+              {/* BOTTOM FREQUENCY TUNER RAIL (Slanted radio-tuner channels — NO 4-box card grid) */}
               {(() => {
                 const isTruncated = categoryFilter === 'All' && !showAllScenarios && filteredScenarios.length > 4;
                 const displayedScenarios = isTruncated ? filteredScenarios.slice(0, 4) : filteredScenarios;
                 return (
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
+                  <div className="shrink-0 space-y-2 pt-0.5">
+                    <div className="flex items-center justify-between gap-2 px-0.5">
                       <div className="flex items-center gap-2">
                         <span className="h-1.5 w-1.5 bg-[var(--endfield-accent)] shadow-[0_0_6px_var(--endfield-accent)]" aria-hidden="true" />
-                        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+                        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[var(--ink-secondary)]">
                           {isTruncated
-                            ? `CURATED SCENARIOS (${displayedScenarios.length} OF ${filteredScenarios.length})`
-                            : `SCENARIO CARTRIDGES (${filteredScenarios.length})`}
+                            ? `FREQUENCY CHANNELS (${displayedScenarios.length} OF ${filteredScenarios.length})`
+                            : `ALL FREQUENCY CHANNELS (${filteredScenarios.length})`}
                         </p>
                       </div>
                       {categoryFilter === 'All' && filteredScenarios.length > 4 && (
@@ -409,7 +468,8 @@ export const SocialPracticePage: React.FC = () => {
                         </button>
                       )}
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+
+                    <div className="flex flex-wrap sm:flex-nowrap items-stretch gap-2 overflow-x-auto pb-0.5">
                       {displayedScenarios.map((sc, idx) => {
                         const isSelected = activeScenarioMeta.id === sc.id;
                         return (
@@ -418,11 +478,23 @@ export const SocialPracticePage: React.FC = () => {
                             type="button"
                             data-active={isSelected ? 'true' : 'false'}
                             onClick={() => setSelectedScenarioId(sc.id)}
-                            className="vossan-cartridge vossan-interactive text-left px-3 py-2.5 flex flex-col gap-1 cursor-pointer"
+                            className="vossan-freq-channel flex-1 min-w-[165px] text-left px-4 py-2.5 flex flex-col justify-between gap-1 cursor-pointer"
                           >
-                            <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)] truncate">
-                              SC-0{idx + 1} · {sc.category}
-                            </span>
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className={`font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] ${
+                                  isSelected ? 'text-[var(--endfield-accent)]' : 'text-[var(--ink-muted)]'
+                                }`}
+                              >
+                                CH-0{idx + 1} · {sc.category}
+                              </span>
+                              {/* Miniature signal-strength bars */}
+                              <span className="inline-flex items-end gap-[2px] h-2.5" aria-hidden="true">
+                                <span className={`w-[2px] h-1 ${isSelected ? 'bg-[var(--endfield-accent)]' : 'bg-[var(--ink-muted)]/40'}`} />
+                                <span className={`w-[2px] h-1.5 ${isSelected ? 'bg-[var(--endfield-accent)]' : 'bg-[var(--ink-muted)]/40'}`} />
+                                <span className={`w-[2px] h-2.5 ${isSelected ? 'bg-[var(--endfield-signal)]' : 'bg-[var(--ink-muted)]/30'}`} />
+                              </span>
+                            </div>
                             <span className="font-display text-[12.5px] font-bold text-[var(--ink-primary)] truncate">
                               {sc.title}
                             </span>
