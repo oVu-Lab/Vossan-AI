@@ -739,10 +739,10 @@ export const DashboardPage: React.FC = () => {
 
   const channelCallouts = calibrationRequired
     ? [
-        { ch: 'CH-01', sector: 'habits' as const, label: 'Habits', readout: 'STANDBY', pct: 0, state: 'READY', color: 'var(--accent-primary)', to: '/habits' },
-        { ch: 'CH-02', sector: 'tasks' as const, label: 'Tasks', readout: 'STANDBY', pct: 0, state: 'READY', color: 'var(--ink-primary)', to: '/planner' },
-        { ch: 'CH-03', sector: 'focus' as const, label: 'Focus', readout: '00m / 45m', pct: 0, state: 'READY', color: 'var(--signal-emerald)', to: '/focus' },
-        { ch: 'CH-04', sector: 'goals' as const, label: 'Goals', readout: 'STANDBY', pct: 0, state: 'READY', color: 'var(--highlight-primary)', to: '/goals' },
+        { ch: 'CH-01', sector: 'habits' as const, label: 'Habits', readout: 'STANDBY', pct: 0, state: 'READY', color: 'var(--endfield-accent)', to: '/habits' },
+        { ch: 'CH-02', sector: 'tasks' as const, label: 'Tasks', readout: 'STANDBY', pct: 0, state: 'READY', color: 'var(--endfield-accent)', to: '/planner' },
+        { ch: 'CH-03', sector: 'focus' as const, label: 'Focus', readout: '00m / 45m', pct: 0, state: 'READY', color: 'var(--endfield-accent)', to: '/focus' },
+        { ch: 'CH-04', sector: 'goals' as const, label: 'Goals', readout: 'STANDBY', pct: 0, state: 'READY', color: 'var(--endfield-accent)', to: '/goals' },
       ]
     : [
         {
@@ -752,7 +752,7 @@ export const DashboardPage: React.FC = () => {
           readout: `${dailySummary.habitsCompleted}/${dailySummary.habitsScheduled}`,
           pct: habitPct,
           state: habitPct >= 100 ? 'LOCKED' : habitPct > 0 ? 'LIVE' : 'READY',
-          color: 'var(--accent-primary)',
+          color: habitPct >= 100 ? 'var(--signal-emerald)' : 'var(--endfield-accent)',
           to: '/habits',
         },
         {
@@ -762,7 +762,7 @@ export const DashboardPage: React.FC = () => {
           readout: `${dailySummary.tasksCompleted}/${dailySummary.tasksTotalToday}`,
           pct: taskPct,
           state: taskPct >= 100 ? 'LOCKED' : taskPct > 0 ? 'LIVE' : 'READY',
-          color: 'var(--ink-primary)',
+          color: taskPct >= 100 ? 'var(--signal-emerald)' : 'var(--endfield-accent)',
           to: '/planner',
         },
         {
@@ -772,7 +772,7 @@ export const DashboardPage: React.FC = () => {
           readout: `${dailySummary.focusMinutesToday}/${dailySummary.focusGoalMinutes}m`,
           pct: focusPct,
           state: focusPct >= 100 ? 'LOCKED' : focusPct > 0 ? 'LIVE' : 'READY',
-          color: 'var(--signal-emerald)',
+          color: focusPct >= 100 ? 'var(--signal-emerald)' : 'var(--endfield-accent)',
           to: '/focus',
         },
         {
@@ -782,7 +782,7 @@ export const DashboardPage: React.FC = () => {
           readout: `${dailySummary.activeGoalsCount} active`,
           pct: dailySummary.averageGoalProgress,
           state: dailySummary.averageGoalProgress >= 100 ? 'LOCKED' : dailySummary.averageGoalProgress > 0 ? 'LIVE' : 'READY',
-          color: 'var(--highlight-primary)',
+          color: dailySummary.averageGoalProgress >= 100 ? 'var(--signal-emerald)' : 'var(--endfield-accent)',
           to: '/goals',
         },
       ];
@@ -798,7 +798,7 @@ export const DashboardPage: React.FC = () => {
           <div className="flex items-center gap-3 min-w-0">
             <Link
               to="/achievements"
-              className="relative shrink-0 mecha-hex-socket bg-[var(--surface-panel)] p-1 border border-[var(--border-strong)] dark:border-[#2CF6FF]/35 hover:border-[var(--accent-primary)] transition-colors"
+              className="relative shrink-0 mecha-hex-socket bg-[var(--surface-panel)] p-1 border border-[var(--border-strong)] dark:border-white/15 hover:border-[var(--accent-primary)] transition-colors"
               aria-label="View Profile Level Crest and Achievements"
             >
               <OrbitalSignalSigil
@@ -1015,7 +1015,7 @@ export const DashboardPage: React.FC = () => {
                     onMouseLeave={() => setHighlightedChannel(null)}
                     onFocus={() => setHighlightedChannel(row.sector)}
                     onBlur={() => setHighlightedChannel(null)}
-                    style={{ borderLeftColor: row.color }}
+                    style={{ borderLeftColor: row.pct > 0 ? row.color : undefined }}
                     className="endfield-callout group"
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -1179,15 +1179,15 @@ export const DashboardPage: React.FC = () => {
               </div>
             </section>
 
-            {/* Live Operational Queue & Flight-Window Readiness Bay (replaces redundant nav grid) */}
+            {/* Quiet Open Secondary Queue (unboxed below PRI-01 so the Strike Plate commands focal gravity) */}
             <section
               aria-label="Operational queue"
               data-testid="dashboard-module-cluster"
-              className="vossan-bay p-4 space-y-3"
+              className="pt-1 space-y-2.5"
             >
               <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="h-1.5 w-1.5 bg-[var(--accent-primary)] shadow-[0_0_6px_var(--accent-primary)] shrink-0" aria-hidden="true" />
+                  <span className="h-1.5 w-1.5 bg-[var(--endfield-accent)] shrink-0" aria-hidden="true" />
                   <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)]">
                     ACTIVE SORTIE QUEUE
                   </span>
@@ -1202,12 +1202,12 @@ export const DashboardPage: React.FC = () => {
               </div>
 
               {secondaryPriorityItems.length > 0 ? (
-                <ul className="space-y-1.5">
+                <ul className="divide-y divide-[var(--endfield-hairline)]">
                   {secondaryPriorityItems.slice(0, 3).map((item) => {
                     const matchedTask = item.task ?? data.tasks.find((t) => t.id === item.id);
                     return (
                       <li key={item.id}>
-                        <div className="vossan-interactive flex items-center justify-between gap-2.5 border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/55 px-3 py-2">
+                        <div className="vossan-runway-row flex items-center justify-between gap-2.5 pl-3 pr-1 py-2">
                           <div className="min-w-0">
                             <p className="text-[12.5px] font-medium text-[var(--ink-primary)] truncate">
                               {item.title}
