@@ -424,7 +424,7 @@ export const HabitsPage: React.FC = () => {
         <section
           aria-label="91-day signal telemetry"
           data-testid="habits-signal-inspector"
-          className="endfield-datum-rail shrink-0 py-2 px-3 sm:px-4 bg-[var(--surface-panel)]/45 flex flex-col gap-2 min-w-0"
+          className="vossan-bay shrink-0 py-2.5 px-3.5 sm:px-4 flex flex-col gap-2 min-w-0"
         >
           {(() => {
             const cells91 = Array.from({ length: 91 }, (_, index) => {
@@ -601,7 +601,7 @@ export const HabitsPage: React.FC = () => {
                     {HABIT_BLUEPRINTS.map((bp, idx) => (
                       <div
                         key={bp.name}
-                        className="group relative p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] hover:border-[var(--accent-primary)] transition-colors flex flex-col justify-between gap-2"
+                        className="vossan-bay vossan-interactive group relative p-3 flex flex-col justify-between gap-2"
                       >
                         <span
                           aria-hidden="true"
@@ -647,7 +647,7 @@ export const HabitsPage: React.FC = () => {
                 />
               </div>
             ) : (
-              <div className="divide-y divide-[var(--border-subtle)] -mx-1">
+              <div className="space-y-2.5">
                 {filteredHabits.map((habit, idx) => {
                   const stats = calculateHabitStats(habit, data.habitLogs, today);
                   const pct = Math.min(100, Math.round((stats.todayValue / Math.max(0.01, habit.targetValue)) * 100));
@@ -655,7 +655,7 @@ export const HabitsPage: React.FC = () => {
                   return (
                     <article
                       key={habit.id}
-                      className="endfield-strip group relative py-4 first:pt-2 last:pb-2 px-2 flex flex-col gap-3"
+                      className="vossan-bay vossan-interactive group relative py-3.5 px-4 flex flex-col gap-3"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                         {/* Left Editorial Streak Anchor + Habit Specification */}
