@@ -663,3 +663,88 @@
     transition: none !important;
   }
 }
+
+/* -------------------------------------------------------------------------- */
+/* 8. Phase 1 Unified Zero-Scroll Command Header, Optical Edge & /welcome     */
+/* -------------------------------------------------------------------------- */
+.endfield-command-header {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.875rem;
+  min-height: 42px;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--endfield-hairline);
+}
+
+.endfield-command-header::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  height: 2px;
+  width: 112px;
+  background: linear-gradient(90deg, var(--endfield-accent) 0%, var(--endfield-signal) 68%, transparent 100%);
+}
+
+/* Crisp 2px optical status edge for PRI-01 Strike Plate (replaces noisy hazard tape) */
+.endfield-optical-edge {
+  height: 2px;
+  width: 100%;
+  background: linear-gradient(
+    90deg,
+    var(--endfield-signal) 0%,
+    var(--endfield-signal) 26%,
+    var(--endfield-accent) 56%,
+    transparent 100%
+  );
+}
+
+/* Subtle aerospace hour-tick guide for open Planner sectors */
+.endfield-sector-rulers {
+  background-image: repeating-linear-gradient(
+    180deg,
+    transparent 0px,
+    transparent 35px,
+    var(--endfield-hairline) 35px,
+    var(--endfield-hairline) 36px
+  );
+}
+
+/* Unified Endfield x Mecha BREAK /welcome Marketing Surface */
+.endfield-welcome-page {
+  background-color: #F5F8FC;
+}
+
+.dark .endfield-welcome-page {
+  background-color: #05080F;
+}
+
+.endfield-welcome-grid {
+  background-image:
+    linear-gradient(rgba(10, 16, 29, 0.036) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(10, 16, 29, 0.036) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.dark .endfield-welcome-grid {
+  background-image:
+    linear-gradient(rgba(186, 222, 255, 0.026) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(186, 222, 255, 0.026) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.endfield-welcome-hero-glow {
+  background:
+    radial-gradient(620px circle at 24% 28%, rgba(20, 86, 198, 0.075) 0%, transparent 66%),
+    radial-gradient(480px circle at 82% 24%, rgba(234, 88, 12, 0.045) 0%, transparent 62%);
+}
+
+.dark .endfield-welcome-hero-glow {
+  background:
+    radial-gradient(680px circle at 26% 30%, rgba(44, 246, 255, 0.085) 0%, transparent 64%),
+    radial-gradient(520px circle at 84% 22%, rgba(255, 107, 26, 0.06) 0%, transparent 60%);
+}
