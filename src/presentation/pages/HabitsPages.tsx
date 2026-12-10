@@ -40,7 +40,7 @@ import {
   Select,
   TextArea,
 } from '../design-system/primitives';
-import { ChamferPanel, CornerBrackets, SegmentedGauge, TelemetryMetric, TelemetryRibbon } from '../design-system/hud';
+import { ChamferPanel, CornerBrackets, SegmentedGauge, TelemetryMetric, TelemetryRibbon , CommandHeader } from '../design-system/hud';
 import { HudPanel } from '../design-system/HudPanel';
 import { useHudIntensity } from '../design-system/useHudIntensity';
 
@@ -381,55 +381,51 @@ export const HabitsPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-3">
-      <PageHeader
+    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
+      <CommandHeader
+        code="HB-00"
         title="Habit Tracker"
+        telemetryTestId="habits-telemetry-ribbon"
+        telemetry={[
+          {
+            label: 'Active',
+            value: activeCount,
+            accentColor: 'var(--accent-primary)',
+            active: activeCount > 0,
+          },
+          {
+            label: 'Today',
+            value: `${doneTodayCount}/${activeCount}`,
+            accentColor: 'var(--signal-emerald)',
+            active: doneTodayCount > 0,
+          },
+          {
+            label: '30D',
+            value: `${avg30dRate}%`,
+            accentColor: 'var(--signal-teal)',
+            active: avg30dRate > 0,
+          },
+          {
+            label: 'Streak',
+            value: `${longestActiveStreak}d`,
+            accentColor: 'var(--highlight-primary)',
+            active: longestActiveStreak > 0,
+          },
+        ]}
         actions={
-          <Button size="sm" onClick={openNew}>
+          <Button size="sm" onClick={openNew} className="!min-h-[28px] !py-0.5 !px-2.5">
             <Plus className="w-3.5 h-3.5" />
             New Habit
           </Button>
         }
       />
 
-      <TelemetryRibbon
-        testId="habits-telemetry-ribbon"
-        items={[
-          {
-            label: 'Active',
-            value: activeCount,
-            note: archivedCount > 0 ? `${archivedCount} archived` : undefined,
-            accentColor: 'var(--accent-primary)',
-            active: activeCount > 0,
-          },
-          {
-            label: 'Done Today',
-            value: `${doneTodayCount}/${activeCount}`,
-            note: activeCount > 0 ? `${Math.round((doneTodayCount / activeCount) * 100)}%` : undefined,
-            accentColor: 'var(--signal-emerald)',
-            active: doneTodayCount > 0,
-          },
-          {
-            label: '30-Day Avg',
-            value: `${avg30dRate}%`,
-            accentColor: 'var(--signal-teal)',
-            active: avg30dRate > 0,
-          },
-          {
-            label: 'Top Streak',
-            value: `${longestActiveStreak}d`,
-            accentColor: 'var(--highlight-primary)',
-            active: longestActiveStreak > 0,
-          },
-        ]}
-      />
-
-      {/* Full-Width Horizontal 91-Day Signal Telemetry Strip (HB-02) Above Full-Width Protocol Roster (HB-01) */}
-      <div className="flex flex-col gap-5 min-w-0">
+      {/* Compact Horizontal 91-Day Signal Telemetry Strip (HB-02) + Scrollable Protocol Roster (HB-01) */}
+      <div className="flex flex-col gap-3 flex-1 min-h-0 min-w-0">
         <section
           aria-label="91-day signal telemetry"
           data-testid="habits-signal-inspector"
-          className="endfield-datum-rail py-3.5 px-3 sm:px-4 bg-[var(--surface-panel)]/45 flex flex-col gap-3 min-w-0"
+          className="endfield-datum-rail shrink-0 py-2 px-3 sm:px-4 bg-[var(--surface-panel)]/45 flex flex-col gap-2 min-w-0"
         >
           {(() => {
             const cells91 = Array.from({ length: 91 }, (_, index) => {
@@ -441,7 +437,7 @@ export const HabitsPage: React.FC = () => {
             const maxDayCount = Math.max(1, ...cells91.map((c) => c.count));
             return (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[var(--border-subtle)]">
                   <div className="flex items-center gap-2.5">
                     <span className="endfield-invert-plate">HB-02</span>
                     <h2 className="font-display text-[13px] font-extrabold uppercase tracking-[0.1em] text-[var(--ink-primary)]">
@@ -483,7 +479,7 @@ export const HabitsPage: React.FC = () => {
                           <span
                             key={cell.dateKey}
                             title={`${cell.dateKey}: ${cell.count} habit${cell.count === 1 ? '' : 's'} completed`}
-                            className="h-2.5 sm:h-3 block"
+                            className="h-2 sm:h-2.5 block"
                             style={{
                               backgroundColor: cell.count > 0 ? 'var(--accent-primary)' : 'var(--surface-subtle)',
                               opacity: cell.count > 0 ? intensity : 0.72,
@@ -553,9 +549,9 @@ export const HabitsPage: React.FC = () => {
         <section
           aria-label="Operational habit protocols"
           data-testid="habits-protocol-console"
-          className="w-full min-w-0 flex flex-col gap-3"
+          className="w-full min-w-0 flex-1 min-h-0 flex flex-col gap-2"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[var(--border-subtle)]">
             <div className="flex items-center gap-2.5">
               <span className="endfield-invert-plate">HB-01</span>
               <h2 className="font-display text-[13px] font-extrabold uppercase tracking-[0.1em] text-[var(--ink-primary)]">
@@ -595,8 +591,9 @@ export const HabitsPage: React.FC = () => {
               </div>
             )}
 
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-0.5">
             {filterTab === 'blueprints' || (filteredHabits.length === 0 && filterTab === 'active') ? (
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
                   {HABIT_BLUEPRINTS.length} STARTER PROTOCOLS // 1-CLICK ACTIVATE
                 </p>
@@ -805,9 +802,8 @@ export const HabitsPage: React.FC = () => {
                 })}
               </div>
             )}
+            </div>
         </section>
-
-
       </div>
 
       {/* Create/Edit Habit Dialog */}
