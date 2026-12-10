@@ -52,14 +52,14 @@ import { emitMechaVfx } from '../design-system/MechaVfxLayer';
 import { playInterfaceSound } from '../design-system/sound';
 
 const BLOCKS: Array<{ id: DayBlock; index: string; code: string; label: string; window: string; accent: string }> = [
-  { id: 'morning', index: '01', code: 'WIN-01', label: 'Morning', window: '06:00 – 12:00', accent: 'var(--accent-primary)' },
-  { id: 'afternoon', index: '02', code: 'WIN-02', label: 'Afternoon', window: '12:00 – 18:00', accent: 'var(--highlight-primary)' },
-  { id: 'evening', index: '03', code: 'WIN-03', label: 'Evening', window: '18:00 – 23:00', accent: 'var(--signal-emerald)' },
+  { id: 'morning', index: '01', code: 'WIN-01', label: 'Morning', window: '06:00 – 12:00', accent: 'var(--endfield-accent)' },
+  { id: 'afternoon', index: '02', code: 'WIN-02', label: 'Afternoon', window: '12:00 – 18:00', accent: 'var(--endfield-accent)' },
+  { id: 'evening', index: '03', code: 'WIN-03', label: 'Evening', window: '18:00 – 23:00', accent: 'var(--endfield-accent)' },
 ];
 
 const PRIORITY_STRIPE: Record<PriorityLevel, string> = {
-  high: 'var(--signal-coral)',
-  medium: 'var(--highlight-primary)',
+  high: 'var(--endfield-signal)',
+  medium: 'var(--ink-secondary)',
   low: 'var(--ink-muted)',
 };
 
@@ -566,7 +566,7 @@ export const DailyPlannerPage: React.FC = () => {
                 disabled={closingDay}
                 onClick={handleCloseDay}
                 data-testid="planner-close-day-btn"
-                className="hidden sm:inline-flex !min-h-[28px] !py-0.5 !px-2 !text-[10.5px]"
+                className="!hidden md:!inline-flex !min-h-[28px] !py-0.5 !px-2 !text-[10.5px]"
               >
                 <CheckCircle2 className="w-3 h-3" />
                 {closingDay ? 'Settling...' : 'Close Day'}
@@ -576,27 +576,26 @@ export const DailyPlannerPage: React.FC = () => {
               <Sparkles className="w-3 h-3" />
               AI Plan
             </Button>
-            <Button size="sm" onClick={() => openNewTask('morning')} className="!min-h-[28px] !py-0.5 !px-2.5">
+            <Button size="sm" aria-label="Add task" onClick={() => openNewTask('morning')} className="!min-h-[28px] !py-0.5 !px-2.5">
               <Plus className="w-3 h-3" />
-              Add Task
+              <span className="hidden sm:inline">Add Task</span>
             </Button>
           </>
         }
       />
 
-      {/* Tactical Flight-Plan Deck: Chrono-Horizon Bar + Asymmetric Active Runway & Manifest Wing */}
-      <div className="relative flex flex-col flex-1 min-h-0 gap-3">
-        {/* Horizontal Chrono-Horizon Selector (06:00 — 23:00) */}
+      {/* Calm Tactical Timeline Deck: Continuous Chrono-Phase Rail + Open Mission Runway & Hairline Secondary Rail */}
+      <div className="relative flex flex-col flex-1 min-h-0 gap-4">
+        {/* Continuous Recessed Horizontal Chrono-Phase Rail (Zero Boxed Tabs) */}
         <nav
           aria-label="Flight windows timeline"
           data-testid="planner-chrono-horizon"
-          className="grid grid-cols-3 gap-2 shrink-0"
+          className="vossan-phase-rail shrink-0"
         >
           {BLOCKS.map((blk) => {
             const items = dayTasks.filter((t) => t.block === blk.id);
             const doneCount = items.filter((t) => t.completed).length;
             const mins = items.reduce((sum, t) => sum + t.estimatedMinutes, 0);
-            const loadPct = totalMinutes > 0 ? Math.min(100, Math.round((mins / totalMinutes) * 100)) : 0;
             const isSelected = focusedWindow === blk.id;
             const isLive = activeWindow === blk.id;
             const isDropTarget = dragOverBlock === blk.id;
@@ -604,6 +603,7 @@ export const DailyPlannerPage: React.FC = () => {
               <button
                 key={blk.id}
                 type="button"
+                data-active={isSelected ? 'true' : 'false'}
                 onClick={() => {
                   playInterfaceSound('toggle');
                   setFocusedWindow(blk.id);
@@ -616,61 +616,49 @@ export const DailyPlannerPage: React.FC = () => {
                   if (dragOverBlock === blk.id) setDragOverBlock(null);
                 }}
                 onDrop={() => void handleDropOnBlock(blk.id)}
-                className={`vossan-interactive text-left px-3.5 py-2.5 border transition-all cursor-pointer ${
-                  isSelected
-                    ? 'border-[var(--endfield-accent)]/60 bg-[var(--surface-elevated)]/90 shadow-[0_8px_24px_-14px_rgba(44,246,255,0.45)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--surface-panel)]/55 hover:bg-[var(--surface-elevated)]/70'
-                } ${isDropTarget ? 'ring-1 ring-[var(--accent-primary)]' : ''}`}
-                style={{ borderTopWidth: '2px', borderTopColor: isSelected ? 'var(--endfield-accent)' : blk.accent }}
+                className={`vossan-phase-segment cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--endfield-accent)] ${
+                  isDropTarget ? 'ring-1 ring-[var(--endfield-accent)]' : ''
+                }`}
               >
-                <div className="flex items-center justify-between gap-1.5">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="hidden sm:inline font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="hidden sm:inline font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)] tabular-nums">
                       {blk.index}
                     </span>
-                    {isLive && (
-                      <span aria-hidden="true" className="sm:hidden h-1.5 w-1.5 rounded-full bg-[var(--endfield-accent)] shadow-[0_0_6px_var(--endfield-accent)] shrink-0" />
-                    )}
-                    <span className="font-display text-[11px] sm:text-[13px] font-bold uppercase tracking-[0.04em] sm:tracking-[0.06em] text-[var(--ink-primary)] truncate">
+                    <span
+                      className={`font-display text-[10.5px] sm:text-[13.5px] font-bold uppercase tracking-[0.02em] sm:tracking-[0.05em] whitespace-nowrap transition-colors ${
+                        isSelected ? 'text-[var(--ink-primary)]' : 'text-[var(--ink-secondary)]'
+                      }`}
+                    >
                       {blk.label}
                     </span>
-                  </div>
-                  <div className="hidden sm:flex items-center gap-1.5 shrink-0">
                     {isLive && (
-                      <span className="endfield-state-tag" data-state="LIVE">
-                        LIVE
+                      <span className="inline-flex items-center gap-1 font-mono text-[8.5px] font-bold uppercase tracking-[0.14em] text-[var(--endfield-accent)] shrink-0">
+                        <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--endfield-accent)]" />
+                        <span className="hidden sm:inline">LIVE</span>
                       </span>
                     )}
-                    <span className="font-mono text-[9.5px] tabular-nums text-[var(--ink-muted)]">
-                      {blk.window}
-                    </span>
                   </div>
+                  <span className="hidden md:inline font-mono text-[9.5px] tabular-nums text-[var(--ink-muted)] shrink-0">
+                    {blk.window}
+                  </span>
                 </div>
-                <div className="mt-2 flex items-center justify-between gap-2 font-mono text-[9.5px] tabular-nums text-[var(--ink-secondary)]">
-                  <span>{doneCount}/{items.length} SORTIES</span>
-                  <span>{mins}M</span>
-                </div>
-                <div className="mt-1 h-[2.5px] w-full bg-[var(--surface-subtle)] overflow-hidden">
-                  <div
-                    className="h-full transition-all duration-300"
-                    style={{
-                      width: `${loadPct}%`,
-                      backgroundColor: isSelected ? 'var(--endfield-accent)' : blk.accent,
-                    }}
-                  />
+                <div className="mt-1 flex items-center justify-between gap-2 font-mono text-[9.5px] tabular-nums text-[var(--ink-muted)]">
+                  <span>{doneCount}/{items.length} tasks</span>
+                  <span>{mins}m</span>
                 </div>
               </button>
             );
           })}
         </nav>
 
-        {/* Asymmetric 2-Zone Operational Stage */}
+        {/* Open 2-Zone Operational Runway (No Nested Boxes — Separated by Clean Hairline) */}
         <section
           aria-label="Daily timeline runway"
           data-testid="planner-timeline-runway"
-          className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch"
+          className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-0 items-stretch"
         >
-          {/* PRIMARY ACTIVE FLIGHT DECK (8 cols) */}
+          {/* PRIMARY OPEN MISSION RUNWAY (8 cols) */}
           {(() => {
             const blk = BLOCKS.find((b) => b.id === focusedWindow) ?? BLOCKS[0];
             const items = dayTasks.filter((t) => t.block === blk.id);
@@ -709,24 +697,21 @@ export const DailyPlannerPage: React.FC = () => {
                   if (dragOverBlock === blk.id) setDragOverBlock(null);
                 }}
                 onDrop={() => void handleDropOnBlock(blk.id)}
-                className={`vossan-bay-hero lg:col-span-8 relative overflow-hidden flex flex-col min-h-[320px] lg:min-h-0 lg:h-full ${
-                  isDropTarget ? 'ring-1 ring-[var(--accent-primary)]' : ''
+                className={`lg:col-span-8 lg:pr-7 lg:border-r lg:border-[var(--endfield-hairline)] flex flex-col min-h-[320px] lg:min-h-0 lg:h-full ${
+                  isDropTarget ? 'ring-1 ring-[var(--endfield-accent)]' : ''
                 }`}
               >
-                <div aria-hidden="true" className="endfield-optical-edge" />
-
-                {/* Active Flight Deck Header */}
-                <div className="px-5 pt-4 pb-3 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3 shrink-0">
+                {/* Open Runway Header */}
+                <div className="pb-3.5 flex flex-wrap items-end justify-between gap-3 shrink-0">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="vossan-index-tag">
-                        {blk.index} // {isActiveWindow ? 'LIVE WINDOW' : 'FLIGHT DECK'}
+                    <div className="flex items-center gap-2.5 font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--ink-muted)]">
+                      <span className="text-[var(--endfield-accent)] font-semibold">
+                        {blk.index} // {isActiveWindow ? 'ACTIVE PHASE' : 'SCHEDULED PHASE'}
                       </span>
-                      <span className="font-mono text-[10px] tabular-nums text-[var(--ink-muted)]">
-                        {blk.window}
-                      </span>
+                      <span aria-hidden="true" className="opacity-35">/</span>
+                      <span className="tabular-nums">{blk.window}</span>
                     </div>
-                    <h2 className="mt-1 font-display text-xl font-bold uppercase tracking-[0.04em] text-[var(--ink-primary)]">
+                    <h2 className="mt-1 font-display text-[22px] sm:text-2xl font-bold tracking-[-0.025em] text-[var(--ink-primary)] leading-tight">
                       {blk.label} Mission Runway
                     </h2>
                   </div>
@@ -737,7 +722,7 @@ export const DailyPlannerPage: React.FC = () => {
                         ALLOCATION
                       </span>
                       <span className="text-sm font-bold text-[var(--ink-primary)]">
-                        {doneInBlock}/{items.length} · {blockMins}M
+                        {doneInBlock}/{items.length} · {blockMins}m
                       </span>
                     </div>
                     <Button
@@ -752,22 +737,39 @@ export const DailyPlannerPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Inline Quick-Deploy Command Bar */}
+                {/* Precision Chrono-Scale Ruler (Tactical Instrument Anchor) */}
+                <div
+                  aria-hidden="true"
+                  className="mb-3 flex items-center justify-between gap-2 border-t border-[var(--endfield-hairline)] pt-1.5 font-mono text-[9px] tabular-nums tracking-[0.14em] text-[var(--ink-muted)] shrink-0"
+                >
+                  {SECTOR_TICKS[blk.id].map((tick, idx) => (
+                    <span key={tick} className="inline-flex items-center gap-1.5">
+                      <span className={`h-1.5 w-[1px] ${idx === 0 ? 'bg-[var(--endfield-accent)]' : 'bg-[var(--endfield-hairline-strong)]'}`} />
+                      <span>{tick}</span>
+                    </span>
+                  ))}
+                  <span className="hidden sm:inline-flex items-center gap-1.5 opacity-75">
+                    <span className="h-[1px] w-10 bg-[var(--endfield-hairline-strong)]" />
+                    <span>{blk.code}</span>
+                  </span>
+                </div>
+
+                {/* Recessed Inline Quick-Deploy Trough */}
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
                     void handleQuickDeploy(blk.id);
                   }}
-                  className="px-5 py-2.5 border-b border-[var(--border-subtle)]/70 bg-[var(--surface-canvas)]/35 flex items-center gap-2 shrink-0"
+                  className="vossan-trough px-3.5 py-2 flex items-center gap-2.5 shrink-0 focus-within:border-[var(--endfield-accent)]/60 transition-colors"
                 >
-                  <Crosshair className="w-3.5 h-3.5 text-[var(--endfield-accent)] shrink-0" aria-hidden="true" />
+                  <Crosshair className="w-3.5 h-3.5 text-[var(--endfield-accent)] shrink-0 opacity-85" aria-hidden="true" />
                   <input
                     type="text"
                     value={quickDeployTitle}
                     onChange={(e) => setQuickDeployTitle(e.target.value)}
-                    placeholder={`Quick-deploy mission into ${blk.label.toLowerCase()} runway (press Enter)...`}
+                    placeholder={`Deploy objective into ${blk.label.toLowerCase()} runway (press Enter)...`}
                     aria-label={`Quick deploy task to ${blk.label}`}
-                    className="flex-1 min-w-0 bg-transparent text-xs sm:text-[13px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+                    className="flex-1 min-w-0 bg-transparent text-[13px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
                   />
                   <Button
                     type="submit"
@@ -780,49 +782,45 @@ export const DailyPlannerPage: React.FC = () => {
                   </Button>
                 </form>
 
-                {/* Runway Body: Live Tasks OR Tactical Mission Readiness Briefing */}
+                {/* Runway Body: Objective Rows OR Calm Spacious Empty Runway */}
                 {items.length === 0 ? (
-                  <div className="flex-1 min-h-0 overflow-y-auto px-5 py-5 flex flex-col justify-between gap-4">
-                    <div className="space-y-4">
+                  <div className="flex-1 min-h-0 overflow-y-auto pt-8 pb-4 flex flex-col justify-between gap-6">
+                    <div className="space-y-5 max-w-xl">
                       <div>
-                        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--endfield-accent)]">
-                          RUNWAY CLEAR // READY FOR DEPLOYMENT
+                        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--ink-muted)]">
+                          RUNWAY CLEAR // STANDBY
                         </p>
-                        <p className="mt-1 text-sm text-[var(--ink-secondary)] max-w-lg">
-                          Lock in 1–3 focused sorties for this window using a one-click starter below, type above, or launch AI Plan.
+                        <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--ink-secondary)]">
+                          Type an objective above to stage it immediately, or drop in a quick preset below.
                         </p>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      {/* Understated Inline Quick-Stage Chips (Zero Giant Multi-Colored Starter Boxes) */}
+                      <div className="flex flex-wrap items-center gap-2">
                         {quickPresets.map((preset) => (
                           <button
                             key={preset.title}
                             type="button"
                             onClick={() => void handleQuickDeploy(blk.id, preset.title, preset.mins, preset.cat, preset.pri)}
-                            className="vossan-interactive text-left border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/60 p-3.5 flex flex-col justify-between gap-3 cursor-pointer"
-                            style={{ borderLeftWidth: '2.5px', borderLeftColor: PRIORITY_STRIPE[preset.pri] }}
+                            className="vossan-interactive inline-flex items-center gap-2 border border-[var(--endfield-hairline-strong)] bg-[var(--surface-panel)]/50 px-3 py-1.5 text-left cursor-pointer"
                           >
-                            <div className="flex items-center justify-between gap-2 font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                              <span>{preset.cat}</span>
-                              <span>{preset.mins}M</span>
-                            </div>
-                            <p className="font-display text-[13px] font-semibold text-[var(--ink-primary)] leading-snug">
+                            <Plus className="w-3 h-3 text-[var(--endfield-accent)] shrink-0" />
+                            <span className="text-[12.5px] font-medium text-[var(--ink-primary)]">
                               {preset.title}
-                            </p>
-                            <span className="inline-flex items-center gap-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--endfield-accent)]">
-                              <Plus className="w-3 h-3" />
-                              Deploy Sortie
+                            </span>
+                            <span className="font-mono text-[10px] tabular-nums text-[var(--ink-muted)]">
+                              {preset.mins}m
                             </span>
                           </button>
                         ))}
                       </div>
                     </div>
 
-                    {/* Subtle Chrono Hour Ticks Footer */}
-                    <div className="pt-3 border-t border-[var(--border-subtle)]/70 flex items-center justify-between gap-2 font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                      <div className="flex items-center gap-4">
+                    {/* Quiet Chrono Hour Ticks Footer */}
+                    <div className="pt-3 border-t border-[var(--endfield-hairline)] flex items-center justify-between gap-2 font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                      <div className="flex items-center gap-5">
                         {SECTOR_TICKS[blk.id].map((tick) => (
-                          <span key={tick} className="tabular-nums opacity-75">
+                          <span key={tick} className="tabular-nums opacity-70">
                             {tick}
                           </span>
                         ))}
@@ -833,7 +831,7 @@ export const DailyPlannerPage: React.FC = () => {
                     </div>
                   </div>
                 ) : (
-                  <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-[var(--border-subtle)] px-5 py-2">
+                  <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-[var(--endfield-hairline)] mt-3">
                     {items.map((task, idx) => (
                       <div
                         key={task.id}
@@ -848,13 +846,13 @@ export const DailyPlannerPage: React.FC = () => {
                           e.stopPropagation();
                           void handleDropOnBlock(blk.id, task.id);
                         }}
-                        className="group vossan-interactive flex items-center gap-3 py-3 -mx-2 px-2.5 border-l-2 border-l-transparent hover:border-l-[var(--endfield-accent)] hover:bg-[var(--surface-hover)]/45"
+                        className="group vossan-runway-row flex items-center gap-3 py-3 pl-3 pr-2"
                       >
                         <GripVertical
-                          className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0 cursor-grab opacity-40 group-hover:opacity-100"
+                          className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0 cursor-grab opacity-30 group-hover:opacity-90 transition-opacity"
                           aria-hidden="true"
                         />
-                        <span className="hidden sm:inline font-mono text-[10px] tabular-nums text-[var(--ink-muted)] w-6 shrink-0">
+                        <span className="hidden sm:inline font-mono text-[10px] tabular-nums text-[var(--ink-muted)] w-5 shrink-0">
                           {String(idx + 1).padStart(2, '0')}
                         </span>
                         <button
@@ -866,21 +864,21 @@ export const DailyPlannerPage: React.FC = () => {
                               emitMechaVfx({
                                 x: event.clientX > 0 ? event.clientX : rect.left + rect.width / 2,
                                 y: event.clientY > 0 ? event.clientY : rect.top + rect.height / 2,
-                                color: '#22FF9B',
+                                color: '#22D38A',
                                 xpLabel: '+15 XP',
-                                sparkCount: 14,
+                                sparkCount: 10,
                               });
                             }
                             void toggleTask(task);
                           }}
                           aria-label={`${task.completed ? 'Undo' : 'Complete'} ${task.title}`}
-                          className="shrink-0 cursor-pointer p-0.5"
+                          className="shrink-0 cursor-pointer p-0.5 transition-transform active:scale-90"
                         >
                           {task.completed ? (
-                            <CheckCircle2 className="w-[19px] h-[19px] text-[var(--signal-emerald)]" />
+                            <CheckCircle2 className="w-[18px] h-[18px] text-[var(--signal-emerald)]" />
                           ) : (
                             <Circle
-                              className="w-[19px] h-[19px]"
+                              className="w-[18px] h-[18px]"
                               style={{ color: PRIORITY_STRIPE[task.priority] }}
                             />
                           )}
@@ -889,24 +887,25 @@ export const DailyPlannerPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => openEditTask(task)}
-                            className={`text-left text-[14px] font-medium block w-full cursor-pointer leading-snug hover:text-[var(--accent-primary)] transition-colors ${
+                            className={`text-left text-[14px] font-medium block w-full cursor-pointer leading-snug hover:text-[var(--endfield-accent)] transition-colors ${
                               task.completed ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'
                             }`}
                           >
                             {task.title}
                           </button>
-                          <div className="mt-1 flex flex-wrap items-center gap-2.5 font-mono text-[10px] text-[var(--ink-muted)]">
-                            <span
-                              className="inline-block w-1.5 h-1.5 shrink-0"
-                              style={{ backgroundColor: PRIORITY_STRIPE[task.priority] }}
-                              aria-hidden="true"
-                            />
-                            <span className="uppercase">{task.priority}</span>
-                            <span>·</span>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-[10px] text-[var(--ink-muted)]">
+                            {task.priority === 'high' && (
+                              <span className="inline-flex items-center gap-1 text-[var(--endfield-signal)] font-semibold uppercase">
+                                <span className="h-1.5 w-1.5 bg-[var(--endfield-signal)]" aria-hidden="true" />
+                                HIGH
+                              </span>
+                            )}
+                            {task.priority !== 'high' && <span className="uppercase">{task.priority}</span>}
+                            <span aria-hidden="true" className="opacity-40">·</span>
                             <span className="tabular-nums">{task.estimatedMinutes}m</span>
                             {task.category && (
                               <>
-                                <span>·</span>
+                                <span aria-hidden="true" className="opacity-40">·</span>
                                 <span className="uppercase">{task.category}</span>
                               </>
                             )}
@@ -928,9 +927,14 @@ export const DailyPlannerPage: React.FC = () => {
             );
           })()}
 
-          {/* RIGHT MANIFEST & TRIAGE WING (4 cols) */}
-          <aside className="lg:col-span-4 flex flex-col gap-3 min-h-0">
-            <div className="flex-1 min-h-0 flex flex-col gap-2.5">
+          {/* QUIET OPEN SECONDARY WINDOWS RAIL (4 cols — Zero Heavy Stacked Boxes) */}
+          <aside className="lg:col-span-4 lg:pl-7 flex flex-col min-h-0">
+            <div className="pb-2 border-b border-[var(--endfield-hairline)] flex items-center justify-between font-mono text-[9.5px] uppercase tracking-[0.16em] text-[var(--ink-muted)] shrink-0">
+              <span>ADJACENT WINDOWS</span>
+              <span>DROP TO REASSIGN</span>
+            </div>
+
+            <div className="flex-1 min-h-0 flex flex-col divide-y divide-[var(--endfield-hairline)]">
               {BLOCKS.filter((b) => b.id !== focusedWindow).map((blk) => {
                 const items = dayTasks.filter((t) => t.block === blk.id);
                 const doneInBlock = items.filter((t) => t.completed).length;
@@ -949,10 +953,9 @@ export const DailyPlannerPage: React.FC = () => {
                       if (dragOverBlock === blk.id) setDragOverBlock(null);
                     }}
                     onDrop={() => void handleDropOnBlock(blk.id)}
-                    className={`vossan-bay flex-1 min-h-[120px] p-3.5 flex flex-col justify-between gap-2.5 ${
-                      isDropTarget ? 'ring-1 ring-[var(--accent-primary)]' : ''
+                    className={`flex-1 py-4 flex flex-col justify-between gap-3 transition-colors ${
+                      isDropTarget ? 'bg-[var(--endfield-accent)]/8 px-2 -mx-2' : ''
                     }`}
-                    style={{ borderLeftWidth: '2.5px', borderLeftColor: blk.accent }}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <button
@@ -963,10 +966,10 @@ export const DailyPlannerPage: React.FC = () => {
                         }}
                         className="text-left min-w-0 group cursor-pointer"
                       >
-                        <span className="block font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                        <span className="block font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)] tabular-nums">
                           {blk.index} // {blk.window}
                         </span>
-                        <span className="block font-display text-sm font-bold uppercase tracking-[0.05em] text-[var(--ink-primary)] group-hover:text-[var(--endfield-accent)] transition-colors">
+                        <span className="mt-0.5 block font-display text-[15px] font-bold tracking-[-0.01em] text-[var(--ink-primary)] group-hover:text-[var(--endfield-accent)] transition-colors">
                           {blk.label}
                         </span>
                       </button>
@@ -974,72 +977,50 @@ export const DailyPlannerPage: React.FC = () => {
                         type="button"
                         onClick={() => openNewTask(blk.id)}
                         aria-label={`Add task to ${blk.label}`}
-                        className="mecha-keycap px-2 py-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-secondary)] hover:text-[var(--endfield-accent)] cursor-pointer shrink-0"
+                        className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)] hover:text-[var(--endfield-accent)] transition-colors cursor-pointer shrink-0 py-1"
                       >
                         + Add
                       </button>
                     </div>
 
                     {items.length > 0 ? (
-                      <ul className="space-y-1 min-w-0">
-                        {items.slice(0, 2).map((t) => (
-                          <li key={t.id} className="flex items-center justify-between gap-2 text-xs text-[var(--ink-secondary)]">
-                            <span className={`truncate ${t.completed ? 'line-through opacity-60' : ''}`}>
+                      <ul className="space-y-1.5 min-w-0">
+                        {items.slice(0, 3).map((t) => (
+                          <li key={t.id} className="flex items-center justify-between gap-2 text-[12.5px] text-[var(--ink-secondary)]">
+                            <span className={`truncate ${t.completed ? 'line-through opacity-55' : ''}`}>
                               {t.title}
                             </span>
-                            <span className="font-mono text-[9.5px] text-[var(--ink-muted)] shrink-0">
+                            <span className="font-mono text-[10px] tabular-nums text-[var(--ink-muted)] shrink-0">
                               {t.estimatedMinutes}m
                             </span>
                           </li>
                         ))}
-                        {items.length > 2 && (
+                        {items.length > 3 && (
                           <li className="font-mono text-[9.5px] text-[var(--ink-muted)]">
-                            +{items.length - 2} more queued
+                            +{items.length - 3} more queued
                           </li>
                         )}
                       </ul>
                     ) : (
-                      <div className="space-y-2">
-                        <p className="font-mono text-[10px] text-[var(--ink-muted)]">
-                          Window clear — drag a task here or stage a quick sortie:
-                        </p>
+                      <p className="text-[12px] text-[var(--ink-muted)] leading-relaxed">
+                        Clear window. Drag an objective here or{' '}
                         <button
                           type="button"
-                          onClick={() =>
-                            void handleQuickDeploy(
-                              blk.id,
-                              blk.id === 'morning'
-                                ? 'Deep Focus Core Block'
-                                : blk.id === 'afternoon'
-                                  ? 'Primary Deliverable Sprint'
-                                  : 'Evening Shutdown & Review',
-                              blk.id === 'evening' ? 15 : 45,
-                              blk.id === 'evening' ? 'Planning' : 'Focus',
-                              'medium',
-                            )
-                          }
-                          className="vossan-interactive w-full text-left border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/55 px-2.5 py-2 flex items-center justify-between gap-2 cursor-pointer"
+                          onClick={() => setFocusedWindow(blk.id)}
+                          className="text-[var(--ink-secondary)] underline decoration-[var(--endfield-hairline-strong)] underline-offset-4 hover:text-[var(--endfield-accent)] cursor-pointer"
                         >
-                          <span className="text-xs font-medium text-[var(--ink-primary)] truncate">
-                            {blk.id === 'morning'
-                              ? '+ Stage Deep Focus Block'
-                              : blk.id === 'afternoon'
-                                ? '+ Stage Deliverable Sprint'
-                                : '+ Stage Evening Shutdown'}
-                          </span>
-                          <span className="font-mono text-[9.5px] text-[var(--endfield-accent)] shrink-0">
-                            {blk.id === 'evening' ? '15M' : '45M'}
-                          </span>
+                          focus to stage
                         </button>
-                      </div>
+                        .
+                      </p>
                     )}
 
-                    <div className="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)]/60 font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
+                    <div className="flex items-center justify-between font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
                       <span>{doneInBlock}/{items.length} DONE · {blockMins}M</span>
                       <button
                         type="button"
                         onClick={() => setFocusedWindow(blk.id)}
-                        className="text-[var(--endfield-accent)] hover:underline cursor-pointer"
+                        className="text-[var(--ink-secondary)] hover:text-[var(--endfield-accent)] transition-colors cursor-pointer"
                       >
                         FOCUS →
                       </button>
@@ -1048,7 +1029,6 @@ export const DailyPlannerPage: React.FC = () => {
                 );
               })}
             </div>
-
           </aside>
         </section>
 
