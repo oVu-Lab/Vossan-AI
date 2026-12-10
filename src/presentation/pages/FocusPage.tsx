@@ -614,7 +614,7 @@ export const FocusPage: React.FC = () => {
 
               <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
                 {!running ? (
-                  <Button size="md" className="min-h-[38px] px-6" onClick={handleStart}>
+                  <Button size="md" className="vossan-focal-cta min-h-[40px] px-6" onClick={handleStart}>
                     <Play className="w-3.5 h-3.5" />
                     {secondsLeft < totalSeconds ? 'Resume Focus' : 'Start Focus'}
                   </Button>
