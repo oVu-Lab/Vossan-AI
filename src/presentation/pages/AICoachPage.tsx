@@ -38,8 +38,8 @@ import { useRegisterContextualUtility } from '../context/ContextualUtilityContex
 import { CoachActionProposalsPanel } from '../components/CoachActionProposalsPanel';
 import { NeuralThinkingCard } from '../components/NeuralThinkingCard';
 import { ThirdPartyAIDisclosureDialog } from '../components/JustInTimeConsent';
-import { Button, ConfirmDialog, EmptyState, ErrorState, MarkdownView, PageHeader } from '../design-system/primitives';
-import { SegmentedGauge , CommandHeader } from '../design-system/hud';
+import { Button, ConfirmDialog, EmptyState, ErrorState, MarkdownView } from '../design-system/primitives';
+import { CommandHeader, SegmentedGauge } from '../design-system/hud';
 import { MOTION_TRANSITIONS, useReducedMotionSafe } from '../design-system/motion';
 import { playInterfaceSound } from '../design-system/sound';
 import { useHudIntensity, type HudIntensityLevel } from '../design-system/useHudIntensity';
