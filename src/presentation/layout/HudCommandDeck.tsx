@@ -660,6 +660,55 @@ export const HudViewport: React.FC<{
         <span aria-hidden="true" className="hud-plate-notch n-tl opacity-90" />
         <span aria-hidden="true" className="hud-plate-notch n-br opacity-90" />
 
+        {/* Diegetic Pure-SVG Mecha Visor / Hangar Blueprint Underlay (silent on /breathing & minimal HUD) */}
+        {routeKey !== '/breathing' && (
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 1440 820"
+            preserveAspectRatio="none"
+            className="vossan-mecha-visor-underlay hud-octagon pointer-events-none absolute inset-[2px] z-0 h-[calc(100%-4px)] w-[calc(100%-4px)]"
+          >
+            {/* Diagonal structural light-beam split & hangar drafting axes */}
+            <line x1="920" y1="0" x2="1440" y2="520" stroke="var(--endfield-accent)" strokeWidth="1" strokeOpacity="0.11" />
+            <line x1="968" y1="0" x2="1440" y2="472" stroke="var(--endfield-signal)" strokeWidth="1" strokeOpacity="0.10" />
+            <line x1="0" y1="620" x2="260" y2="820" stroke="var(--endfield-accent)" strokeWidth="1" strokeOpacity="0.09" />
+
+            {/* Corner technical concentric radar arcs */}
+            <path d="M 1220 0 A 220 220 0 0 0 1440 220" fill="none" stroke="var(--endfield-accent)" strokeWidth="1" strokeOpacity="0.14" strokeDasharray="6 6" />
+            <path d="M 1280 0 A 160 160 0 0 0 1440 160" fill="none" stroke="var(--endfield-signal)" strokeWidth="1.2" strokeOpacity="0.16" />
+            <path d="M 0 640 A 180 180 0 0 1 180 820" fill="none" stroke="var(--endfield-accent)" strokeWidth="1" strokeOpacity="0.12" strokeDasharray="4 6" />
+
+            {/* Left & Right Cockpit Pitch-Ladder Altitude Tick Rails */}
+            {[140, 185, 230, 275, 320, 365, 410, 455, 500, 545, 590, 635, 680].map((y, idx) => {
+              const isCenter = y === 410;
+              const isMajor = idx % 3 === 0;
+              const len = isCenter ? 14 : isMajor ? 9 : 5;
+              const color = isCenter ? 'var(--endfield-signal)' : 'var(--endfield-accent)';
+              const op = isCenter ? 0.55 : isMajor ? 0.28 : 0.16;
+              return (
+                <g key={y} stroke={color} strokeWidth={isCenter ? '1.5' : '1'} strokeOpacity={op}>
+                  <line x1="8" y1={y} x2={8 + len} y2={y} />
+                  <line x1={1432 - len} y1={y} x2="1432" y2={y} />
+                </g>
+              );
+            })}
+
+            {/* Precision Corner Registration Crosshairs (+) */}
+            <g stroke="var(--endfield-accent)" strokeWidth="1" strokeOpacity="0.32">
+              <line x1="28" y1="36" x2="38" y2="36" />
+              <line x1="33" y1="31" x2="33" y2="41" />
+              <line x1="1402" y1="784" x2="1412" y2="784" />
+              <line x1="1407" y1="779" x2="1407" y2="789" />
+            </g>
+            <g stroke="var(--endfield-signal)" strokeWidth="1" strokeOpacity="0.38">
+              <line x1="1402" y1="36" x2="1412" y2="36" />
+              <line x1="1407" y1="31" x2="1407" y2="41" />
+              <line x1="28" y1="784" x2="38" y2="784" />
+              <line x1="33" y1="779" x2="33" y2="789" />
+            </g>
+          </svg>
+        )}
+
         {/* Route-engage 2px glowing cryo-cyan horizontal optical scanline (380ms) */}
         {enableScanline && !reducedMotion && revealKey > 0 && (
           <span

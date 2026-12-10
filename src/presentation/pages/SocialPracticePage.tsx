@@ -50,6 +50,7 @@ export const SocialPracticePage: React.FC = () => {
   const [micExplainerOpen, setMicExplainerOpen] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [showAllScenarios, setShowAllScenarios] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
   useEffect(() => {
@@ -383,33 +384,55 @@ export const SocialPracticePage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Compact Scenario Switcher Strip */}
-              <div className="space-y-2">
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-                  Choose a scenario ({filteredScenarios.length})
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                  {filteredScenarios.map((sc) => {
-                    const isSelected = activeScenarioMeta.id === sc.id;
-                    return (
-                      <button
-                        key={sc.id}
-                        type="button"
-                        data-active={isSelected ? 'true' : 'false'}
-                        onClick={() => setSelectedScenarioId(sc.id)}
-                        className="vossan-switch vossan-interactive text-left px-3 py-2.5 flex flex-col gap-0.5 cursor-pointer"
-                      >
-                        <span className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--ink-muted)] truncate">
-                          {sc.category}
-                        </span>
-                        <span className="font-display text-[12.5px] font-semibold text-[var(--ink-primary)] truncate">
-                          {sc.title}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              {/* Curated Armored Scenario Cartridges (4 by default on All + progressive disclosure) */}
+              {(() => {
+                const isTruncated = categoryFilter === 'All' && !showAllScenarios && filteredScenarios.length > 4;
+                const displayedScenarios = isTruncated ? filteredScenarios.slice(0, 4) : filteredScenarios;
+                return (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="h-1.5 w-1.5 bg-[var(--endfield-accent)] shadow-[0_0_6px_var(--endfield-accent)]" aria-hidden="true" />
+                        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+                          {isTruncated
+                            ? `CURATED SCENARIOS (${displayedScenarios.length} OF ${filteredScenarios.length})`
+                            : `SCENARIO CARTRIDGES (${filteredScenarios.length})`}
+                        </p>
+                      </div>
+                      {categoryFilter === 'All' && filteredScenarios.length > 4 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAllScenarios((prev) => !prev)}
+                          className="vossan-quiet-action px-2.5 py-1 chamfer-xs font-mono text-[10px] uppercase tracking-[0.1em]"
+                        >
+                          {showAllScenarios ? 'Show fewer' : `Show all (${filteredScenarios.length})`}
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                      {displayedScenarios.map((sc, idx) => {
+                        const isSelected = activeScenarioMeta.id === sc.id;
+                        return (
+                          <button
+                            key={sc.id}
+                            type="button"
+                            data-active={isSelected ? 'true' : 'false'}
+                            onClick={() => setSelectedScenarioId(sc.id)}
+                            className="vossan-cartridge vossan-interactive text-left px-3 py-2.5 flex flex-col gap-1 cursor-pointer"
+                          >
+                            <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)] truncate">
+                              SC-0{idx + 1} · {sc.category}
+                            </span>
+                            <span className="font-display text-[12.5px] font-bold text-[var(--ink-primary)] truncate">
+                              {sc.title}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
             </>
           ) : (
             <>
