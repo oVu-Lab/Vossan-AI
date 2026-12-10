@@ -790,10 +790,10 @@ export const AICoachPage: React.FC = () => {
         }
       />
 
-      <div className="endfield-stage grid min-h-0 lg:flex-1 lg:grid-cols-12 gap-0 overflow-hidden">
+      <div className="endfield-stage grid min-h-0 lg:flex-1 lg:grid-cols-12 gap-3 p-2.5 overflow-hidden">
         {/* Collapsible Slim Thread Index Rail */}
         {threadsOpen && (
-          <aside className="lg:col-span-3 p-3.5 flex flex-col max-h-[180px] lg:max-h-full lg:h-full border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)] bg-[var(--surface-panel)]/25">
+          <aside className="vossan-bay lg:col-span-3 p-3.5 flex flex-col max-h-[180px] lg:max-h-full lg:h-full overflow-hidden">
             <div className="flex items-center justify-between pb-2.5 mb-2 border-b border-[var(--border-subtle)]">
               <p className="font-mono text-[10px] tracking-[0.14em] uppercase text-[var(--ink-muted)]">
                 Threads // {String(data.conversations.length).padStart(2, '0')}
@@ -898,7 +898,7 @@ export const AICoachPage: React.FC = () => {
         {/* Main Communication Workspace — Expansive Unboxed Holographic Neural Comm-Link */}
         <section
           data-testid="coach-comm-stream"
-          className={`relative flex flex-col min-h-[380px] sm:min-h-[420px] max-h-[68dvh] lg:h-full lg:max-h-full overflow-hidden ${
+          className={`vossan-bay relative flex flex-col min-h-[380px] sm:min-h-[420px] max-h-[68dvh] lg:h-full lg:max-h-full overflow-hidden ${
             threadsOpen ? 'lg:col-span-9' : 'lg:col-span-12'
           }`}
         >
