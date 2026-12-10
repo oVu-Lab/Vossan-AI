@@ -645,39 +645,28 @@ export const HudViewport: React.FC<{
   useEffect(() => setRevealKey((value) => value + 1), [triggerKey]);
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
-      {/* Seamless open atmospheric cockpit stage — zero nested outer box cage */}
-      <div className="vossan-cockpit-stage relative min-h-0 flex-1 overflow-hidden">
-        {/* Subtle optical corner reticles (pure hairline spatial framing, zero box clutter) */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none hidden lg:block absolute top-1.5 left-1.5 h-3 w-3 border-t border-l border-[var(--endfield-accent)]/40"
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none hidden lg:block absolute top-1.5 right-1.5 h-3 w-3 border-t border-r border-[var(--endfield-accent)]/25"
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none hidden lg:block absolute bottom-1.5 left-1.5 h-3 w-3 border-b border-l border-[var(--endfield-accent)]/25"
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none hidden lg:block absolute bottom-1.5 right-1.5 h-3 w-3 border-b border-r border-[var(--endfield-signal)]/40"
-        />
+    <div className="hud-plate relative flex min-h-0 flex-1 flex-col">
+      {/* Signature 45° chamfered octagonal cockpit silhouette — unified, zero filler stamps */}
+      <div className="relative min-h-0 flex-1">
+        <span aria-hidden="true" className="hud-plate-frame hud-octagon absolute" />
+        <span aria-hidden="true" className="hud-plate-fill hud-octagon absolute" />
+        <span aria-hidden="true" className="hud-plate-inset-line hud-octagon absolute" />
+        <span aria-hidden="true" className="hud-plate-notch n-tl opacity-90" />
+        <span aria-hidden="true" className="hud-plate-notch n-br opacity-90" />
 
         {/* Route-engage 2px glowing cryo-cyan horizontal optical scanline (380ms) */}
         {enableScanline && !reducedMotion && revealKey > 0 && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-30 overflow-hidden"
+            className="hud-octagon pointer-events-none absolute inset-[2px] z-30 overflow-hidden"
+            style={{ '--hud-cut': 'var(--hud-plate-cut)' } as React.CSSProperties}
           >
             <span key={`scan-${revealKey}`} className="mecha-route-scanline" />
           </span>
         )}
 
-        {/* Content layer with full viewport breathing room */}
-        <div className="absolute inset-0 z-[1]">
+        {/* Content layer with generous viewport headroom */}
+        <div className="absolute inset-0 z-[1] px-1.5 py-1 sm:px-2.5 sm:py-1.5">
           <div
             className={`hud-plate-content hud-workspace ${
               reducedMotion ? '' : 'hud-plate-content-engage'

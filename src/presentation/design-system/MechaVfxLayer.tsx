@@ -59,19 +59,21 @@ function resolveEnergyTargets(originX: number, originY: number): Array<{ dx: num
   if (typeof document === 'undefined') return [];
   const selectors = [
     '[data-testid="hex-momentum-reactor"]',
-    '[data-testid="dashboard-xp-header"]',
+    '[data-vfx-xp-target="true"]',
     '[data-testid="sidebar-xp-card"]',
   ];
   const targets: Array<{ dx: number; dy: number; angleDeg: number }> = [];
   for (const selector of selectors) {
-    const el = document.querySelector<HTMLElement>(selector);
-    if (!el) continue;
-    const rect = el.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) continue;
-    const dx = Math.round(rect.left + rect.width / 2 - originX);
-    const dy = Math.round(rect.top + rect.height / 2 - originY);
-    const angleDeg = Math.round((Math.atan2(dy, dx) * 180) / Math.PI);
-    targets.push({ dx, dy, angleDeg });
+    const nodes = document.querySelectorAll<HTMLElement>(selector);
+    for (const el of Array.from(nodes)) {
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) continue;
+      const dx = Math.round(rect.left + rect.width / 2 - originX);
+      const dy = Math.round(rect.top + rect.height / 2 - originY);
+      const angleDeg = Math.round((Math.atan2(dy, dx) * 180) / Math.PI);
+      targets.push({ dx, dy, angleDeg });
+      break;
+    }
     if (targets.length >= 2) break;
   }
   if (targets.length === 0) {
