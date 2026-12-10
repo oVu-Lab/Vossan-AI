@@ -472,9 +472,9 @@ export const HabitsPage: React.FC = () => {
                   <div className="lg:col-span-8 min-w-0 space-y-1.5">
                     <div
                       role="img"
+                      data-testid="habits-signal-matrix-grid"
                       aria-label={`91-day habit completion heatmap with ${totalCompletions91} total completions`}
-                      className="grid gap-[3px] p-2 bg-[var(--surface-canvas)]/75 border border-[var(--border-subtle)]"
-                      style={{ gridTemplateColumns: 'repeat(26, minmax(0, 1fr))' }}
+                      className="grid grid-rows-7 grid-flow-col auto-cols-fr gap-[3px] p-2 bg-[var(--surface-canvas)]/75 border border-[var(--border-subtle)]"
                     >
                       {cells91.map((cell) => {
                         const intensity = cell.count === 0 ? 0 : Math.min(1, 0.34 + (cell.count / maxDayCount) * 0.66);
@@ -483,7 +483,7 @@ export const HabitsPage: React.FC = () => {
                           <span
                             key={cell.dateKey}
                             title={`${cell.dateKey}: ${cell.count} habit${cell.count === 1 ? '' : 's'} completed`}
-                            className="h-3 block"
+                            className="h-2.5 sm:h-3 block"
                             style={{
                               backgroundColor: cell.count > 0 ? 'var(--accent-primary)' : 'var(--surface-subtle)',
                               opacity: cell.count > 0 ? intensity : 0.72,
