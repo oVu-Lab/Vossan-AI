@@ -150,10 +150,9 @@ const PREMIUM_NAV_GROUP: HudNavCluster = {
   ],
 };
 
-const loadCommandPalette = () =>
-  import('./CommandPalette').then((module) => ({ default: module.CommandPalette }));
-registerCommandPalettePreloader(loadCommandPalette);
-const LazyCommandPalette = lazy(loadCommandPalette);
+import { CommandPalette as StaticCommandPalette } from './CommandPalette';
+registerCommandPalettePreloader(() => Promise.resolve());
+const LazyCommandPalette = StaticCommandPalette;
 
 const WorkspaceHydrationSkeleton: React.FC<{ delayMs?: number }> = ({ delayMs = 160 }) => {
   const [visible, setVisible] = useState(false);
@@ -498,6 +497,10 @@ export const AppShell: React.FC = () => {
     const handleShortcut = (event: KeyboardEvent) => {
       if (shouldIgnoreKeyboardShortcut(event.target as ShortcutTargetLike | null)) return;
       const key = event.key.toLowerCase();
+      if (key === 'meta' || key === 'control') {
+        void preloadCommandPalette({ force: true });
+        return;
+      }
       if ((event.metaKey || event.ctrlKey) && key === 'k') {
         event.preventDefault();
         setCommandPaletteOpen(true);
