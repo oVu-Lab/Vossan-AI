@@ -1012,7 +1012,7 @@ export const BreathingPage: React.FC = () => {
 
           {/* Phase Cadence Rhythm Strip */}
           <div className="w-full max-w-md space-y-3">
-            <div className="flex items-center border border-[var(--border-subtle)] divide-x divide-[var(--border-subtle)] bg-[var(--surface-panel)]/45">
+            <div className="vossan-bay flex items-center divide-x divide-[var(--border-subtle)] overflow-hidden">
               {cfg.phases.map((ph, idx) => {
                 const isActive = running && phaseIdx % cfg.phases.length === idx;
                 return (
@@ -1079,7 +1079,7 @@ export const BreathingPage: React.FC = () => {
           </div>
         </section>
 
-        <aside className="lg:col-span-4 border-t lg:border-t-0 lg:border-l border-[var(--border-subtle)] pt-3 lg:pt-0 lg:pl-5 flex flex-col gap-2.5 min-w-0 lg:min-h-0 lg:overflow-y-auto overscroll-contain">
+        <aside className="vossan-bay lg:col-span-4 p-4 flex flex-col gap-3 min-w-0 lg:min-h-0 lg:overflow-y-auto overscroll-contain">
           <div className="space-y-2">
             <SectionHeader title="Reflection (optional)" />
             <TextArea
@@ -1116,7 +1116,7 @@ export const BreathingPage: React.FC = () => {
       </div>
 
       {/* Open Hairline Pattern Comparison Strip */}
-      <div className="shrink-0 border-t border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/25 grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]/70">
+      <div className="vossan-bay shrink-0 grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]/70 overflow-hidden">
         {(Object.keys(BREATH_PATTERNS) as Array<BreathingSession['pattern']>).map((key) => {
           const item = BREATH_PATTERNS[key];
           const isSelected = pattern === key;
