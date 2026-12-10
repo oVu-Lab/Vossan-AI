@@ -27,7 +27,7 @@ import {
   Select,
   TextArea,
 } from '../design-system/primitives';
-import { ChamferPanel, SegmentedGauge, TelemetryRibbon } from '../design-system/hud';
+import { ChamferPanel, SegmentedGauge, TelemetryRibbon , CommandHeader } from '../design-system/hud';
 
 /* -------------------------------------------------------------------------- */
 /* Screen 15: Nutrition & Food Journal                                        */
@@ -228,17 +228,39 @@ export const NutritionJournalPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-3">
-      <PageHeader
+    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
+      <CommandHeader
+        code="NU-00"
         title="Nutrition Journal"
         subtitle="Personal meal logging and optional AI estimates — not medical, mental health, or dietary advice."
+        telemetryTestId="nutrition-telemetry-ribbon"
+        telemetry={[
+          {
+            label: 'Rhythm',
+            value: `${todaySlotCount}/4`,
+            accentColor: 'var(--accent-primary)',
+            active: todaySlotCount > 0,
+          },
+          {
+            label: 'Meals',
+            value: meals.length,
+            accentColor: 'var(--highlight-primary)',
+            active: meals.length > 0,
+          },
+          {
+            label: 'Days',
+            value: summary.uniqueDays,
+            accentColor: 'var(--signal-teal)',
+            active: summary.uniqueDays > 0,
+          },
+        ]}
         actions={
           <>
-            <Button variant="secondary" size="sm" onClick={() => navigate('/nutrition/scanner')}>
+            <Button variant="secondary" size="sm" onClick={() => navigate('/nutrition/scanner')} className="!min-h-[28px] !py-0.5 !px-2.5">
               <Camera className="w-3.5 h-3.5" />
               AI Food Scanner
             </Button>
-            <Button size="sm" onClick={() => setModalOpen(true)}>
+            <Button size="sm" onClick={() => setModalOpen(true)} className="!min-h-[28px] !py-0.5 !px-2.5">
               <Plus className="w-3.5 h-3.5" />
               Log Meal
             </Button>
@@ -246,40 +268,9 @@ export const NutritionJournalPage: React.FC = () => {
         }
       />
 
-      <TelemetryRibbon
-        testId="nutrition-telemetry-ribbon"
-        items={[
-          {
-            label: "Today's Rhythm",
-            value: `${todaySlotCount}/4`,
-            note: `${rhythmPct}%`,
-            accentColor: 'var(--accent-primary)',
-            active: todaySlotCount > 0,
-          },
-          {
-            label: 'Meals Logged',
-            value: meals.length,
-            accentColor: 'var(--highlight-primary)',
-            active: meals.length > 0,
-          },
-          {
-            label: 'Ingredients',
-            value: summary.varietyCount,
-            accentColor: 'var(--signal-emerald)',
-            active: summary.varietyCount > 0,
-          },
-          {
-            label: 'Days Recorded',
-            value: summary.uniqueDays,
-            accentColor: 'var(--signal-teal)',
-            active: summary.uniqueDays > 0,
-          },
-        ]}
-      />
-
-      {/* Unboxed Bio-Fuel Telemetry HUD — Open Endfield Drafting Stage */}
-      <div className="endfield-stage grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch px-4 sm:px-6 py-4">
-        <section className="lg:col-span-8 min-w-0 flex flex-col gap-3">
+      {/* Zero-Scroll Bio-Fuel Telemetry HUD — Open Endfield Drafting Stage */}
+      <div className="endfield-stage grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch lg:min-h-0 lg:flex-1 px-3 sm:px-5 py-3">
+        <section className="lg:col-span-8 min-w-0 flex flex-col gap-2.5 lg:min-h-0">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="endfield-invert-plate">NU-01</span>
@@ -322,8 +313,9 @@ export const NutritionJournalPage: React.FC = () => {
             </div>
           )}
 
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1">
           {deckTab === 'quick-log' || filteredMeals.length === 0 ? (
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
                 {deckTab === 'quick-log'
                   ? 'ML-00 // ONE-CLICK BALANCED MEAL TEMPLATES'
@@ -397,9 +389,10 @@ export const NutritionJournalPage: React.FC = () => {
               ))}
             </ul>
           )}
+          </div>
         </section>
 
-        <aside className="lg:col-span-4 min-w-0 flex flex-col justify-between gap-4 border-t lg:border-t-0 lg:border-l border-[var(--border-subtle)] pt-4 lg:pt-0 lg:pl-6">
+        <aside className="lg:col-span-4 min-w-0 flex flex-col justify-between gap-3 border-t lg:border-t-0 lg:border-l border-[var(--border-subtle)] pt-3 lg:pt-0 lg:pl-5 lg:min-h-0 lg:overflow-y-auto overscroll-contain">
           <div className="space-y-4">
             <div className="flex items-baseline justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
               <div className="flex items-center gap-2">

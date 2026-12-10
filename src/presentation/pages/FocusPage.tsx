@@ -16,7 +16,7 @@ import type { FocusSession } from '../../domain/types';
 import { useApp } from '../context/AppContext';
 import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
 import { Button, Input, PageHeader, SectionHeader, SegmentedTabs } from '../design-system/primitives';
-import { SegmentedGauge } from '../design-system/hud';
+import { SegmentedGauge , CommandHeader } from '../design-system/hud';
 import { HudPanel } from '../design-system/HudPanel';
 import { useModalFocus } from '../design-system/modalFocus';
 import { playInterfaceSound } from '../design-system/sound';
@@ -433,60 +433,73 @@ export const FocusPage: React.FC = () => {
   const recentSessions = [...data.focusSessions].reverse().slice(0, 4);
 
   return (
-    <div className="flex flex-col gap-3">
-      <PageHeader
+    <div className="flex flex-col gap-2 lg:h-full lg:min-h-0">
+      <CommandHeader
+        code="FC-01"
         title="Focus Timer"
+        telemetry={[
+          {
+            label: 'State',
+            value: running ? 'ENGAGED' : 'STANDBY',
+            accentColor: running ? 'var(--accent-primary)' : 'var(--ink-muted)',
+            active: running,
+          },
+          {
+            label: 'Quota',
+            value: `${todayMinutes}/${dailyGoalMinutes}m`,
+            accentColor: 'var(--signal-emerald)',
+            active: todayMinutes > 0,
+          },
+        ]}
         actions={
-          <Button variant="secondary" size="sm" onClick={toggleSound} disabled={!caps.webAudioAvailable}>
-            {soundOn ? <Volume2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" /> : <VolumeX className="w-3.5 h-3.5" />}
-            {soundOn ? 'Brown Noise On' : 'Ambient Sound'}
-          </Button>
+          <>
+            <SegmentedTabs
+              ariaLabel="Focus timer mode"
+              active={mode}
+              onChange={(m) => {
+                if (!running) setMode(m);
+              }}
+              items={[
+                { id: 'short', label: `${preferredFocusMin}m` },
+                { id: 'deep', label: `${Math.max(50, preferredFocusMin * 2)}m` },
+                { id: 'custom', label: 'Custom' },
+                { id: 'break', label: `Break` },
+              ]}
+            />
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setTelemetryOpen((open) => !open)}
+              aria-expanded={telemetryOpen}
+              aria-controls="focus-telemetry-console"
+              data-testid="focus-telemetry-toggle"
+              className="!min-h-[28px] !py-0.5 !px-2.5 font-mono !text-[10px] uppercase tracking-[0.09em]"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+              <span>FC-02 Telemetry</span>
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={toggleSound}
+              disabled={!caps.webAudioAvailable}
+              className="!min-h-[28px] !py-0.5 !px-2.5"
+            >
+              {soundOn ? <Volume2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" /> : <VolumeX className="w-3.5 h-3.5" />}
+              <span className="hidden xl:inline">{soundOn ? 'Brown Noise On' : 'Ambient Sound'}</span>
+            </Button>
+          </>
         }
       />
 
-      {/* Centered Full-Stage Immersive Chrono Chamber (On-Demand FC-02 Telemetry Drawer) */}
-      <div className="relative flex flex-col gap-3 min-w-0">
+      {/* Centered Full-Stage Zero-Scroll Chrono Chamber (On-Demand FC-02 Telemetry Drawer) */}
+      <div className="relative flex flex-col flex-1 min-h-0 min-w-0">
         <section
           aria-label="Holographic chrono reactor"
           data-testid="focus-chrono-stage"
-          className="endfield-stage w-full min-h-[calc(100vh-225px)] flex flex-col items-center justify-between gap-5 py-4 px-3 sm:px-8"
+          className="endfield-stage w-full flex-1 min-h-0 flex flex-col items-center justify-between gap-2 py-2 px-3 sm:px-6"
         >
-          <div className="relative z-10 w-full flex flex-wrap items-center justify-between gap-3 pb-2.5 border-b border-[var(--border-subtle)]">
-            <div className="flex items-center gap-2.5">
-              <span className="endfield-invert-plate">FC-01</span>
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)]">
-                CHRONO CHAMBER // {running ? 'ENGAGED' : 'STANDBY'}
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <SegmentedTabs
-                ariaLabel="Focus timer mode"
-                active={mode}
-                onChange={(m) => {
-                  if (!running) setMode(m);
-                }}
-                items={[
-                  { id: 'short', label: `${preferredFocusMin}m` },
-                  { id: 'deep', label: `${Math.max(50, preferredFocusMin * 2)}m` },
-                  { id: 'custom', label: 'Custom' },
-                  { id: 'break', label: `Break` },
-                ]}
-              />
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => setTelemetryOpen((open) => !open)}
-                aria-expanded={telemetryOpen}
-                aria-controls="focus-telemetry-console"
-                data-testid="focus-telemetry-toggle"
-                className="min-h-[32px] !px-2.5 font-mono text-[10px] uppercase tracking-[0.09em]"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                <span>FC-02 Telemetry</span>
-              </Button>
-            </div>
-          </div>
-            <div className="relative z-10 w-full flex flex-1 flex-col items-center justify-center gap-5 py-3">
+            <div className="relative z-10 w-full flex flex-1 min-h-0 flex-col items-center justify-center gap-3 py-1">
               {mode === 'custom' && !running && (
                 <div className="flex items-center gap-2.5 border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/55 px-3 py-1.5">
                   <label htmlFor="custom-focus-min" className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
@@ -505,7 +518,7 @@ export const FocusPage: React.FC = () => {
               )}
 
               {/* Spacious Centerpiece 60-Tick Chronometer Stage with Subtle Volumetric Halo */}
-              <div ref={dialRef} className="endfield-reactor-halo relative flex items-center justify-center my-2" data-testid="focus-timer-dial">
+              <div ref={dialRef} className="endfield-reactor-halo relative flex items-center justify-center" data-testid="focus-timer-dial">
                 <svg className="w-[252px] h-[252px] sm:w-[280px] sm:h-[280px]" viewBox="0 0 280 280" aria-hidden="true">
                   <polygon
                     points={hexOuterPoints}
@@ -636,7 +649,7 @@ export const FocusPage: React.FC = () => {
             </div>
 
           {/* Slim Bottom Telemetry Status Strip (Visible on Load) */}
-          <div className="relative z-10 w-full pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
+          <div className="relative z-10 shrink-0 w-full pt-2 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <span>QUOTA <strong className="text-[var(--ink-primary)]">{todayMinutes}/{dailyGoalMinutes}M</strong> ({dailyGoalPct}%)</span>
               <span>PULLS <strong className="text-[var(--ink-primary)]">{sessionDistractions}</strong></span>
