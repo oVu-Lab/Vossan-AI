@@ -46,10 +46,8 @@ import {
   TactileRatingControl,
   TextArea,
 } from '../design-system/primitives';
-import { HudPanel } from '../design-system/HudPanel';
-import { CommandHeader } from '../design-system/hud';
+import { ChamferPanel, CommandHeader } from '../design-system/hud';
 import { useModalFocus } from '../design-system/modalFocus';
-import { ChamferPanel, TelemetryRibbon } from '../design-system/hud';
 import { emitMechaVfx } from '../design-system/MechaVfxLayer';
 import { playInterfaceSound } from '../design-system/sound';
 
