@@ -34,7 +34,7 @@ import {
   Select,
   TextArea,
 } from '../design-system/primitives';
-import { ChamferPanel, SegmentedGauge, TelemetryMetric, TelemetryRibbon } from '../design-system/hud';
+import { ChamferPanel, SegmentedGauge, TelemetryMetric, TelemetryRibbon , CommandHeader } from '../design-system/hud';
 import { HudPanel } from '../design-system/HudPanel';
 
 const GOAL_CATEGORIES = [
@@ -335,49 +335,59 @@ export const GoalsPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-3">
-      <PageHeader
+    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
+      <CommandHeader
+        code="GL-00"
         title="Goals & Milestones"
-        actions={
-          <Button size="sm" onClick={() => { setFormError(null); setModalOpen(true); }}>
-            <Plus className="w-3.5 h-3.5" />
-            New Goal
-          </Button>
-        }
-      />
-
-      <TelemetryRibbon
-        testId="goals-telemetry-ribbon"
-        items={[
+        telemetryTestId="goals-telemetry-ribbon"
+        telemetry={[
           {
-            label: 'Active Goals',
+            label: 'Active',
             value: activeGoalsCount,
-            note: data.goals.length > activeGoalsCount ? `${data.goals.length} total` : undefined,
             accentColor: 'var(--accent-primary)',
             active: activeGoalsCount > 0,
           },
           {
-            label: 'Avg Progress',
+            label: 'Avg',
             value: `${avgGoalProgress}%`,
             accentColor: 'var(--signal-emerald)',
             active: avgGoalProgress > 0,
           },
           {
-            label: 'Milestones',
+            label: 'Waypoints',
             value: `${completedMilestonesTotal}/${data.milestones.length}`,
             accentColor: 'var(--highlight-primary)',
             active: completedMilestonesTotal > 0,
           },
           {
-            label: 'Completed',
+            label: 'Done',
             value: completedGoalsCount,
             accentColor: 'var(--signal-teal)',
             active: completedGoalsCount > 0,
           },
         ]}
+        actions={
+          <>
+            <SegmentedTabs<'active' | 'completed' | 'all' | 'blueprints'>
+              ariaLabel="Goal status filter"
+              active={statusTab}
+              onChange={setStatusTab}
+              items={[
+                { id: 'active', label: `Active (${activeGoalsCount})` },
+                { id: 'completed', label: `Done (${completedGoalsCount})` },
+                { id: 'all', label: `All (${data.goals.length})` },
+                { id: 'blueprints', label: 'Blueprints' },
+              ]}
+            />
+            <Button size="sm" onClick={() => { setFormError(null); setModalOpen(true); }} className="!min-h-[28px] !py-0.5 !px-2.5">
+              <Plus className="w-3.5 h-3.5" />
+              New Goal
+            </Button>
+          </>
+        }
       />
 
-      {/* Endfield x Mecha BREAK Campaign Mission Dossier: Slim Campaign Index (4) + Asymmetric Unboxed Mission Stage (8) */}
+      {/* Endfield x Mecha BREAK Campaign Mission Dossier: Integrated Campaign Index (4) + Chamfered Active Mission Stage (8) */}
       {(() => {
         const activeSelectedGoal =
           visibleGoals.find((g) => g.id === selectedGoalId) ?? visibleGoals[0] ?? null;
@@ -394,41 +404,7 @@ export const GoalsPage: React.FC = () => {
           : [];
 
         return (
-          <div className="space-y-4">
-            {/* Clean Filter Header Rail */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
-              <div className="flex flex-wrap items-center gap-2">
-                <SegmentedTabs<'active' | 'completed' | 'all' | 'blueprints'>
-                  ariaLabel="Goal status filter"
-                  active={statusTab}
-                  onChange={setStatusTab}
-                  items={[
-                    { id: 'active', label: `Active (${activeGoalsCount})` },
-                    { id: 'completed', label: `Done (${completedGoalsCount})` },
-                    { id: 'all', label: `All (${data.goals.length})` },
-                    { id: 'blueprints', label: 'Blueprints' },
-                  ]}
-                />
-                {statusTab !== 'blueprints' && (
-                  <SegmentedTabs<'all' | GoalHorizon>
-                    ariaLabel="Goal horizon filter"
-                    active={horizonFilter}
-                    onChange={setHorizonFilter}
-                    items={[
-                      { id: 'all', label: 'All' },
-                      { id: 'short', label: 'Short' },
-                      { id: 'medium', label: 'Medium' },
-                      { id: 'long', label: 'Long' },
-                    ]}
-                  />
-                )}
-              </div>
-              <div className="flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
-                <span>S:{data.goals.filter((g) => g.horizon === 'short' && g.status === 'active').length}</span>
-                <span>M:{data.goals.filter((g) => g.horizon === 'medium' && g.status === 'active').length}</span>
-                <span>L:{data.goals.filter((g) => g.horizon === 'long' && g.status === 'active').length}</span>
-              </div>
-            </div>
+          <div className="flex flex-col flex-1 min-h-0">
 
             {statusTab === 'blueprints' || (visibleGoals.length === 0 && statusTab !== 'completed') ? (
               <div className="space-y-3">
@@ -479,13 +455,35 @@ export const GoalsPage: React.FC = () => {
                 />
               </div>
             ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                {/* Left Slim Campaign Index (4 cols) */}
-                <nav
-                  aria-label="Campaign index"
-                  data-testid="goals-campaign-index"
-                  className="lg:col-span-4 min-w-0 divide-y divide-[var(--border-subtle)] border-t border-b border-[var(--border-subtle)]"
-                >
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch lg:flex-1 lg:min-h-0">
+                {/* Left Campaign Rail with Integrated Horizon Selector (4 cols) */}
+                <div className="lg:col-span-4 min-w-0 flex flex-col lg:min-h-0 border border-[var(--border-subtle)] bg-[var(--surface-panel)]/45">
+                  <div className="shrink-0 px-3 py-2 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
+                    <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                      CAMPAIGN RAIL
+                    </span>
+                    <div className="inline-flex items-center gap-0.5" role="group" aria-label="Goal horizon filter">
+                      {(['all', 'short', 'medium', 'long'] as const).map((h) => (
+                        <button
+                          key={h}
+                          type="button"
+                          onClick={() => setHorizonFilter(h)}
+                          className={`px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] cursor-pointer transition-colors ${
+                            horizonFilter === h
+                              ? 'bg-[var(--mecha-plate-invert-bg)] text-[var(--mecha-plate-invert-ink)] font-bold'
+                              : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                          }`}
+                        >
+                          {h === 'all' ? 'ALL' : h[0].toUpperCase()}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <nav
+                    aria-label="Campaign index"
+                    data-testid="goals-campaign-index"
+                    className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-[var(--border-subtle)]"
+                  >
                   {visibleGoals.map((goal, idx) => {
                     const prog = calculateGoalProgress(goal, data.milestones, data.tasks, today);
                     const isSelected = activeSelectedGoal?.id === goal.id;
@@ -519,15 +517,18 @@ export const GoalsPage: React.FC = () => {
                       </button>
                     );
                   })}
-                </nav>
+                  </nav>
+                </div>
 
-                {/* Right Expansive Unboxed Active Mission Stage (8 cols) */}
+                {/* Right Chamfered Active Mission Stage (8 cols) */}
                 {activeSelectedGoal && selectedProg && (
                   <section
                     aria-label="Active mission dossier"
                     data-testid="goals-active-dossier"
-                    className="endfield-stage lg:col-span-8 min-w-0 px-4 py-4 sm:px-6 sm:py-5 border-t-2 border-t-[var(--accent-primary)] space-y-5"
+                    className="endfield-strike-plate endfield-stage lg:col-span-8 min-w-0 flex flex-col justify-between overflow-hidden lg:min-h-0"
                   >
+                    <div aria-hidden="true" className="endfield-optical-edge shrink-0" />
+                    <div className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col justify-between gap-4">
                     {/* Header Row: Mission Title + Oversized % Telemetry */}
                     <div className="relative z-10 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                       <div className="space-y-1.5 min-w-0 flex-1">
@@ -590,39 +591,55 @@ export const GoalsPage: React.FC = () => {
                       />
 
                       {selectedMilestones.length > 0 ? (
-                        <div className="relative grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-                          {selectedMilestones.map((ms, msIdx) => {
-                            const isNext = !ms.completed && selectedMilestones.find((m) => !m.completed)?.id === ms.id;
-                            return (
-                              <button
-                                key={ms.id}
-                                type="button"
-                                onClick={() => void toggleMilestone(ms)}
-                                className={`text-left p-3 border transition-colors cursor-pointer flex flex-col gap-1.5 ${
-                                  ms.completed
-                                    ? 'border-[var(--signal-emerald)]/50 bg-[var(--signal-emerald)]/10'
-                                    : isNext
-                                      ? 'border-[var(--accent-primary)]/55 bg-[var(--accent-soft)]/45'
-                                      : 'border-[var(--border-subtle)] bg-[var(--surface-panel)]/55 hover:border-[var(--border-strong)]'
-                                }`}
-                              >
-                                <div className="flex items-center justify-between gap-2 font-mono text-[9.5px] uppercase tracking-[0.12em]">
-                                  <span className={ms.completed ? 'text-[var(--signal-emerald)] font-bold' : isNext ? 'text-[var(--accent-strong)] dark:text-[var(--accent-primary)] font-bold' : 'text-[var(--ink-muted)]'}>
-                                    WP-{String(msIdx + 1).padStart(2, '0')}
+                        <div className="relative pt-2">
+                          <span
+                            aria-hidden="true"
+                            className="hidden sm:block pointer-events-none absolute top-[22px] left-4 right-4 h-[1px] bg-[var(--endfield-hairline-strong)]"
+                          />
+                          <div className="relative grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            {selectedMilestones.map((ms, msIdx) => {
+                              const isNext = !ms.completed && selectedMilestones.find((m) => !m.completed)?.id === ms.id;
+                              return (
+                                <button
+                                  key={ms.id}
+                                  type="button"
+                                  onClick={() => void toggleMilestone(ms)}
+                                  className={`relative z-10 text-left p-2.5 border transition-colors cursor-pointer flex flex-col gap-1.5 ${
+                                    ms.completed
+                                      ? 'border-[var(--signal-emerald)]/55 bg-[var(--signal-emerald)]/12'
+                                      : isNext
+                                        ? 'border-[var(--accent-primary)]/60 bg-[var(--accent-soft)]/50'
+                                        : 'border-[var(--border-subtle)] bg-[var(--surface-panel)]/75 hover:border-[var(--border-strong)]'
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-2 font-mono text-[9.5px] uppercase tracking-[0.12em]">
+                                    <span className={ms.completed ? 'text-[var(--signal-emerald)] font-bold' : isNext ? 'text-[var(--accent-strong)] dark:text-[var(--accent-primary)] font-bold' : 'text-[var(--ink-muted)]'}>
+                                      WP-{String(msIdx + 1).padStart(2, '0')}
+                                    </span>
+                                    <span aria-hidden="true" className={ms.completed ? 'text-[var(--signal-emerald)]' : isNext ? 'text-[var(--accent-primary)]' : 'text-[var(--ink-muted)]'}>
+                                      {ms.completed ? '◆' : '◇'}
+                                    </span>
+                                  </div>
+                                  <span className={`text-xs font-medium leading-snug ${ms.completed ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'}`}>
+                                    {ms.title}
                                   </span>
-                                  <span aria-hidden="true" className={ms.completed ? 'text-[var(--signal-emerald)]' : isNext ? 'text-[var(--accent-primary)]' : 'text-[var(--ink-muted)]'}>
-                                    {ms.completed ? '◆' : '◇'}
-                                  </span>
-                                </div>
-                                <span className={`text-xs font-medium leading-snug ${ms.completed ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'}`}>
-                                  {ms.title}
-                                </span>
-                              </button>
-                            );
-                          })}
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
                       ) : (
-                        <p className="text-xs text-[var(--ink-muted)]">No milestones logged yet — open the full dossier to add waypoints.</p>
+                        <div className="flex items-center justify-between gap-3 py-3 px-3.5 border border-dashed border-[var(--border-strong)] bg-[var(--surface-panel)]/45">
+                          <span className="text-xs text-[var(--ink-secondary)]">
+                            No vector waypoints locked yet. Add milestones to track campaign progress.
+                          </span>
+                          <Link
+                            to={`/goals/${activeSelectedGoal.id}`}
+                            className="shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                          >
+                            + Add Waypoint →
+                          </Link>
+                        </div>
                       )}
                     </div>
 
@@ -664,6 +681,7 @@ export const GoalsPage: React.FC = () => {
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
+                    </div>
                     </div>
                   </section>
                 )}
