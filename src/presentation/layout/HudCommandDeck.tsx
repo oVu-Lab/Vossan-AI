@@ -645,45 +645,39 @@ export const HudViewport: React.FC<{
   useEffect(() => setRevealKey((value) => value + 1), [triggerKey]);
 
   return (
-    <div className="hud-plate relative flex min-h-0 flex-1 flex-col">
-      {/* Clean chamfered workspace vessel */}
-      <div className="relative min-h-0 flex-1">
-        <span aria-hidden="true" className="hud-plate-frame hud-octagon absolute" />
-        <span aria-hidden="true" className="hud-plate-fill hud-octagon absolute" />
-        <span aria-hidden="true" className="hud-plate-inset-line hud-octagon absolute" />
-
-        {/* Crisp titanium corner accents on top-left and bottom-right diagonals */}
-        <span aria-hidden="true" className="hud-plate-notch n-tl opacity-90" />
-        <span aria-hidden="true" className="hud-plate-notch n-br opacity-90" />
-
-        {/* Outer bezel coordinate stamps with clean clearance below top bar & bevel rail */}
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      {/* Seamless open atmospheric cockpit stage — zero nested outer box cage */}
+      <div className="vossan-cockpit-stage relative min-h-0 flex-1 overflow-hidden">
+        {/* Subtle optical corner reticles (pure hairline spatial framing, zero box clutter) */}
         <span
           aria-hidden="true"
-          className="pointer-events-none hidden lg:inline-flex items-center gap-1.5 absolute top-[9px] left-7 z-[4] font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)] opacity-75 select-none leading-none"
-        >
-          <span className="h-1.5 w-1.5 bg-[#2CF6FF] shadow-[0_0_6px_#2CF6FF]" />
-          <span>SEC // VOSSAN-OS</span>
-        </span>
+          className="pointer-events-none hidden lg:block absolute top-1.5 left-1.5 h-3 w-3 border-t border-l border-[var(--endfield-accent)]/40"
+        />
         <span
           aria-hidden="true"
-          className="pointer-events-none hidden lg:inline-flex items-center gap-1.5 absolute top-[9px] right-7 z-[4] font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)] opacity-75 select-none leading-none"
-        >
-          <span>MEM: LOCAL</span>
-          <span className="h-1.5 w-1.5 bg-[#22FF9B] shadow-[0_0_6px_#22FF9B]" />
-        </span>
+          className="pointer-events-none hidden lg:block absolute top-1.5 right-1.5 h-3 w-3 border-t border-r border-[var(--endfield-accent)]/25"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none hidden lg:block absolute bottom-1.5 left-1.5 h-3 w-3 border-b border-l border-[var(--endfield-accent)]/25"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none hidden lg:block absolute bottom-1.5 right-1.5 h-3 w-3 border-b border-r border-[var(--endfield-signal)]/40"
+        />
 
         {/* Route-engage 2px glowing cryo-cyan horizontal optical scanline (380ms) */}
         {enableScanline && !reducedMotion && revealKey > 0 && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-30 overflow-hidden hud-octagon"
+            className="pointer-events-none absolute inset-0 z-30 overflow-hidden"
           >
             <span key={`scan-${revealKey}`} className="mecha-route-scanline" />
           </span>
         )}
 
-        {/* Scrollable content layer inside the display plate */}
-        <div className="absolute inset-0 z-[1] px-1.5 py-1 sm:px-2 sm:py-1 lg:pt-6">
+        {/* Content layer with full viewport breathing room */}
+        <div className="absolute inset-0 z-[1]">
           <div
             className={`hud-plate-content hud-workspace ${
               reducedMotion ? '' : 'hud-plate-content-engage'
