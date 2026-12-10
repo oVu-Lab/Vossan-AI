@@ -47,6 +47,7 @@ import {
   TextArea,
 } from '../design-system/primitives';
 import { HudPanel } from '../design-system/HudPanel';
+import { CommandHeader } from '../design-system/hud';
 import { useModalFocus } from '../design-system/modalFocus';
 import { ChamferPanel, TelemetryRibbon } from '../design-system/hud';
 import { emitMechaVfx } from '../design-system/MechaVfxLayer';
@@ -411,11 +412,69 @@ export const DailyPlannerPage: React.FC = () => {
     }
   }
 
+  const scheduledHabits = data.habits.filter(
+    (h) => !h.archived && isHabitScheduledOnDate(h, selectedDate),
+  );
+  const overdueTasks = data.tasks.filter((t) => !t.completed && t.date < todayKey);
+  const currentHour = new Date().getHours();
+  const activeWindow: DayBlock | null =
+    selectedDate === todayKey
+      ? currentHour < 12
+        ? 'morning'
+        : currentHour < 18
+          ? 'afternoon'
+          : 'evening'
+      : null;
+  const dayReflections = data.reflections.filter((r) => r.date === selectedDate);
+
+  const SECTOR_TICKS: Record<DayBlock, readonly string[]> = {
+    morning: ['06:00', '08:00', '10:00'],
+    afternoon: ['12:00', '14:00', '16:00'],
+    evening: ['18:00', '20:00', '22:00'],
+  };
+
   return (
-    <div className="flex flex-col gap-2.5">
-      <PageHeader
+    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
+      <CommandHeader
+        code="PL-00"
         title="Daily Planner"
         subtitle={formatDisplayDate(selectedDate)}
+        telemetryTestId="planner-summary-panel"
+        telemetry={[
+          {
+            label: 'Done',
+            value: `${completedCount}/${dayTasks.length}`,
+            accentColor: 'var(--accent-primary)',
+            active: completedCount > 0,
+          },
+          {
+            label: 'Load',
+            value: `${Math.floor(totalMinutes / 60)}h${totalMinutes % 60}m`,
+            accentColor: 'var(--signal-teal)',
+            active: totalMinutes > 0,
+          },
+          {
+            label: 'Due',
+            value: scheduledHabits.length,
+            accentColor: 'var(--signal-emerald)',
+            active: scheduledHabits.length > 0,
+          },
+          {
+            label: 'XP',
+            value: (
+              <span className="inline-flex items-baseline gap-1">
+                <span data-testid="planner-permanent-xp">{xpSummary.committedXp}</span>
+                {xpSummary.pendingXp > 0 && (
+                  <span data-testid="planner-pending-xp" className="text-[var(--highlight-primary)]">
+                    +{xpSummary.pendingXp}
+                  </span>
+                )}
+              </span>
+            ),
+            accentColor: 'var(--highlight-primary)',
+            active: xpSummary.committedXp > 0 || xpSummary.pendingXp > 0,
+          },
+        ]}
         actions={
           <>
             <div className="inline-flex items-center chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
@@ -423,14 +482,14 @@ export const DailyPlannerPage: React.FC = () => {
                 type="button"
                 aria-label="Previous day"
                 onClick={() => setSelectedDate(addDays(selectedDate, -1))}
-                className="px-2 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer min-h-[30px]"
+                className="px-1.5 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer min-h-[28px]"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
               <button
                 type="button"
                 onClick={() => setSelectedDate(todayKey)}
-                className="px-2.5 text-xs font-medium text-[var(--ink-primary)] cursor-pointer min-h-[30px]"
+                className="px-2 text-[11px] font-medium text-[var(--ink-primary)] cursor-pointer min-h-[28px]"
               >
                 Today
               </button>
@@ -438,140 +497,70 @@ export const DailyPlannerPage: React.FC = () => {
                 type="button"
                 aria-label="Next day"
                 onClick={() => setSelectedDate(addDays(selectedDate, 1))}
-                className="px-2 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer min-h-[30px]"
+                className="px-1.5 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer min-h-[28px]"
               >
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
-            <Button size="sm" variant="secondary" onClick={() => setAiModalOpen(true)}>
-              <Sparkles className="w-3.5 h-3.5" />
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setDebriefOpen((open) => !open)}
+              aria-expanded={debriefOpen}
+              aria-controls="planner-debrief-console"
+              data-testid="planner-debrief-toggle"
+              className="!min-h-[28px] !py-0.5 !px-2.5 font-mono !text-[10.5px] uppercase tracking-[0.07em]"
+            >
+              <FileText className="w-3 h-3 text-[var(--accent-primary)]" />
+              <span>
+                Debrief {reflEnergy}/5
+                {overdueTasks.length > 0 ? ` · ${overdueTasks.length}!` : ''}
+              </span>
+            </Button>
+            {xpSummary.activeDayClosed ? (
+              <span
+                data-testid="planner-day-settled-status"
+                className="hidden xl:inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--signal-emerald)]"
+              >
+                <Lock className="w-3 h-3" />
+                Settled
+              </span>
+            ) : (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={closingDay}
+                onClick={handleCloseDay}
+                data-testid="planner-close-day-btn"
+                className="hidden sm:inline-flex !min-h-[28px] !py-0.5 !px-2 !text-[10.5px]"
+              >
+                <CheckCircle2 className="w-3 h-3" />
+                {closingDay ? 'Settling...' : 'Close Day'}
+              </Button>
+            )}
+            <Button size="sm" variant="secondary" onClick={() => setAiModalOpen(true)} className="!min-h-[28px] !py-0.5 !px-2.5">
+              <Sparkles className="w-3 h-3" />
               AI Plan
             </Button>
-            <Button size="sm" onClick={() => openNewTask('morning')}>
-              <Plus className="w-3.5 h-3.5" />
+            <Button size="sm" onClick={() => openNewTask('morning')} className="!min-h-[28px] !py-0.5 !px-2.5">
+              <Plus className="w-3 h-3" />
               Add Task
             </Button>
           </>
         }
       />
 
-      {/* Unified Planner Telemetry Ribbon + Close Day Trigger */}
-      <TelemetryRibbon
-        testId="planner-summary-panel"
-        items={[
-          {
-            label: 'Tasks Done',
-            value: `${completedCount}/${dayTasks.length}`,
-            note: `${pct}%`,
-            accentColor: 'var(--accent-primary)',
-            active: completedCount > 0,
-          },
-          {
-            label: 'Workload',
-            value: `${Math.floor(totalMinutes / 60)}h ${totalMinutes % 60}m`,
-            accentColor: 'var(--signal-teal)',
-            active: totalMinutes > 0,
-          },
-          {
-            label: 'Habits Due',
-            value: data.habits.filter((h) => !h.archived && isHabitScheduledOnDate(h, selectedDate)).length,
-            accentColor: 'var(--signal-emerald)',
-            active: data.habits.some((h) => !h.archived && isHabitScheduledOnDate(h, selectedDate)),
-          },
-          {
-            label: 'Committed',
-            value: <span data-testid="planner-permanent-xp">{xpSummary.committedXp} XP</span>,
-            accentColor: 'var(--accent-hover)',
-            active: xpSummary.committedXp > 0,
-          },
-          {
-            label: 'Pending',
-            value: <span data-testid="planner-pending-xp">+{xpSummary.pendingXp}</span>,
-            accentColor: 'var(--highlight-primary)',
-            active: xpSummary.pendingXp > 0,
-          },
-        ]}
-        action={
-          xpSummary.activeDayClosed ? (
-            <span
-              data-testid="planner-day-settled-status"
-              className="inline-flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--signal-emerald)]"
-            >
-              <Lock className="w-3 h-3" />
-              Settled ({todayKey})
-            </span>
-          ) : (
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={closingDay}
-              onClick={handleCloseDay}
-              data-testid="planner-close-day-btn"
-              className="sm:!min-h-[26px] !py-0.5 !px-2.5 !text-[11px]"
-            >
-              <CheckCircle2 className="w-3 h-3" />
-              {closingDay ? 'Settling...' : 'Close Day'}
-            </Button>
-          )
-        }
-      />
-
-      {/* Asymmetric Tactical Day Console: Chronological Runway (7/8) + Debrief & Readiness (5/4) */}
-      {(() => {
-        const currentHour = new Date().getHours();
-        const activeWindow: DayBlock | null =
-          selectedDate === todayKey
-            ? currentHour < 12
-              ? 'morning'
-              : currentHour < 18
-                ? 'afternoon'
-                : 'evening'
-            : null;
-        const overdueTasks = data.tasks.filter((t) => !t.completed && t.date < todayKey);
-        const dayReflections = data.reflections.filter((r) => r.date === selectedDate);
-        const scheduledHabits = data.habits.filter(
-          (h) => !h.archived && isHabitScheduledOnDate(h, selectedDate),
-        );
-
-        return (
-          <div className="relative flex flex-col gap-3 min-w-0">
-            {/* Expansive Full-Stage Chronological Tactical Timeline Runway */}
-            <section
-              aria-label="Daily timeline runway"
-              data-testid="planner-timeline-runway"
-              className="flex flex-col gap-3 min-w-0"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-[var(--border-subtle)] shrink-0">
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="inline-flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-muted)]">
-                    <Clock className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                    TACTICAL TIMELINE RUNWAY
-                  </span>
-                  <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
-                    {completedCount}/{dayTasks.length} EXECUTED · {totalMinutes}M LOAD
-                  </span>
-                </div>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => setDebriefOpen((open) => !open)}
-                  aria-expanded={debriefOpen}
-                  aria-controls="planner-debrief-console"
-                  data-testid="planner-debrief-toggle"
-                  className="min-h-[32px] !px-3 font-mono text-[10.5px] uppercase tracking-[0.09em]"
-                >
-                  <FileText className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                  <span>
-                    Debrief · {reflEnergy}/5 · {scheduledHabits.length} Due
-                    {overdueTasks.length > 0 ? ` · ${overdueTasks.length} Overdue` : ''}
-                  </span>
-                </Button>
-              </div>
-
-              <div
-                data-testid="planner-sector-grid"
-                className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-stretch"
-              >
+      {/* Zero-Scroll 3-Sector Tactical Operations Board */}
+      <div className="relative flex flex-col flex-1 min-h-0">
+        <section
+          aria-label="Daily timeline runway"
+          data-testid="planner-timeline-runway"
+          className="flex flex-col flex-1 min-h-0"
+        >
+          <div
+            data-testid="planner-sector-grid"
+            className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-stretch lg:flex-1 lg:min-h-0"
+          >
                 {BLOCKS.map((blk) => {
                   const items = dayTasks.filter((t) => t.block === blk.id);
                   const doneInBlock = items.filter((t) => t.completed).length;
@@ -594,7 +583,7 @@ export const DailyPlannerPage: React.FC = () => {
                       }}
                       onDrop={() => handleDropOnBlock(blk.id)}
                       style={!isActiveWindow ? { borderTopColor: blk.accent } : undefined}
-                      className={`endfield-sector relative overflow-hidden min-h-[260px] lg:min-h-[410px] flex flex-col justify-between ${
+                      className={`endfield-sector relative overflow-hidden min-h-[240px] lg:min-h-0 lg:h-full flex flex-col ${
                         isActiveWindow ? 'endfield-sector-active' : ''
                       } ${isDropTarget ? 'ring-1 ring-[var(--accent-primary)]' : ''}`}
                     >
@@ -666,18 +655,25 @@ export const DailyPlannerPage: React.FC = () => {
 
                       {/* Vertical Sector Task Lane */}
                       {items.length === 0 ? (
-                        <div className="relative z-10 flex-1 px-4 py-5 flex flex-col items-start justify-between gap-4 text-xs text-[var(--ink-secondary)]">
-                          <div className="inline-flex items-start gap-2 leading-relaxed">
-                            <Crosshair
-                              className={`w-3.5 h-3.5 mt-0.5 shrink-0 ${
-                                isActiveWindow ? 'text-[var(--accent-primary)]' : 'text-[var(--ink-muted)]'
-                              }`}
-                            />
-                            <span>
-                              {isActiveWindow
-                                ? 'Current operational sector is open. Deploy a priority block or drag a task here.'
-                                : 'Sector clear. Drop a task here or deploy a focused block.'}
-                            </span>
+                        <div className="relative z-10 flex-1 min-h-0 px-4 py-3 flex flex-col justify-between gap-3 endfield-sector-rulers">
+                          <div className="space-y-4 py-1">
+                            {SECTOR_TICKS[blk.id].map((tick) => (
+                              <div key={tick} className="flex items-center gap-2.5 font-mono text-[9.5px] tracking-[0.14em] text-[var(--ink-muted)]/75 select-none">
+                                <span className="tabular-nums shrink-0">{tick}</span>
+                                <span className="h-[1px] flex-1 border-b border-dashed border-[var(--border-subtle)]" />
+                                <span className="text-[8.5px] uppercase tracking-[0.16em] opacity-60">OPEN</span>
+                              </div>
+                            ))}
+                          </div>
+                          <div className="flex flex-col items-center justify-center gap-2 py-1 text-center">
+                            <button
+                              type="button"
+                              onClick={() => openNewTask(blk.id)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-dashed border-[var(--border-strong)] hover:border-[var(--accent-primary)] bg-[var(--surface-panel)]/55 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-secondary)] hover:text-[var(--accent-primary)] transition-colors cursor-pointer"
+                            >
+                              <Crosshair className="w-3 h-3" />
+                              {isActiveWindow ? 'Deploy Active Block' : `Deploy to ${blk.label}`}
+                            </button>
                           </div>
                           <div className="w-full flex items-center justify-between pt-2 border-t border-[var(--border-subtle)]/60 font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
                             <span>00M ALLOCATED</span>
@@ -687,7 +683,7 @@ export const DailyPlannerPage: React.FC = () => {
                           </div>
                         </div>
                       ) : (
-                        <div className="relative z-10 flex-1 divide-y divide-[var(--border-subtle)] px-4 py-1">
+                        <div className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-[var(--border-subtle)] px-4 py-1">
                           {items.map((task) => (
                             <div
                               key={task.id}
@@ -988,9 +984,7 @@ export const DailyPlannerPage: React.FC = () => {
                 );
                 return typeof document === 'undefined' ? overlay : createPortal(overlay, document.body);
               })()}
-          </div>
-        );
-      })()}
+      </div>
 
       {/* Task Add/Edit Dialog */}
       <Dialog
