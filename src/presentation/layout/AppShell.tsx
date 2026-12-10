@@ -47,7 +47,13 @@ import { useApp } from '../context/AppContext';
 import { usePremium } from '../context/PremiumContext';
 import { useOnlineStatus, usePWAInstall, usePwaUpdate } from '../hooks/usePlatformHooks';
 import { Button, Dialog, SegmentedTabs } from '../design-system/primitives';
-import { AmbientCommandBackdrop, TelemetryChip } from '../design-system/hud';
+import { AmbientCommandBackdrop, HudSkeleton, TelemetryChip } from '../design-system/hud';
+import {
+  preloadCommandPalette,
+  preloadWorkspaceRoute,
+  registerCommandPalettePreloader,
+  scheduleIdleWorkspacePreload,
+} from '../routing/workspacePreload';
 import { MechaVfxLayer } from '../design-system/MechaVfxLayer';
 import { Sheet } from '../design-system/Sheet';
 import {
@@ -144,7 +150,20 @@ const PREMIUM_NAV_GROUP: HudNavCluster = {
   ],
 };
 
-const LazyCommandPalette = lazy(() => import('./CommandPalette').then((module) => ({ default: module.CommandPalette })));
+const loadCommandPalette = () =>
+  import('./CommandPalette').then((module) => ({ default: module.CommandPalette }));
+registerCommandPalettePreloader(loadCommandPalette);
+const LazyCommandPalette = lazy(loadCommandPalette);
+
+const WorkspaceHydrationSkeleton: React.FC = () => (
+  <div className="flex-1 min-h-0 flex flex-col gap-3 py-1" data-testid="workspace-hydration-skeleton">
+    <HudSkeleton bootText="SYNCING WORKSPACE…" className="h-11 w-full" />
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1 min-h-0">
+      <HudSkeleton bootText="HYDRATING STAGE…" className="lg:col-span-8 min-h-[220px]" />
+      <HudSkeleton bootText="LOADING SIGNALS…" className="lg:col-span-4 min-h-[220px]" />
+    </div>
+  </div>
+);
 
 function formatLocalTime(date: Date): string {
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
@@ -161,6 +180,7 @@ export const AppShell: React.FC = () => {
   const {
     services,
     data,
+    loading,
     levelInfo,
     xpSummary,
     logHabitProgress,
@@ -397,6 +417,8 @@ export const AppShell: React.FC = () => {
       active = false;
     };
   }, [services.aiService]);
+
+  useEffect(() => scheduleIdleWorkspacePreload(location.pathname), [location.pathname]);
 
   const previousIntensity = React.useRef(hudIntensity.level);
   useEffect(() => {
@@ -713,6 +735,9 @@ export const AppShell: React.FC = () => {
           <button
             type="button"
             onClick={() => setCommandPaletteOpen(true)}
+            onPointerEnter={() => void preloadCommandPalette()}
+            onFocus={() => void preloadCommandPalette()}
+            onTouchStart={() => void preloadCommandPalette()}
             aria-label="Search or command… ⌘K"
             className="mecha-keycap hidden h-[26px] min-h-0 items-center gap-1.5 px-2.5 text-[10px] sm:inline-flex cursor-pointer"
           >
@@ -723,6 +748,9 @@ export const AppShell: React.FC = () => {
           <button
             type="button"
             onClick={() => setCommandPaletteOpen(true)}
+            onPointerEnter={() => void preloadCommandPalette()}
+            onFocus={() => void preloadCommandPalette()}
+            onTouchStart={() => void preloadCommandPalette()}
             aria-label="Open command palette"
             className="mecha-keycap inline-flex min-h-[38px] min-w-[38px] items-center justify-center text-[var(--ink-primary)] sm:hidden cursor-pointer"
           >
@@ -735,7 +763,7 @@ export const AppShell: React.FC = () => {
             <button type="button" onClick={toggleTheme} aria-label={currentTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} className="mecha-keycap inline-flex h-[26px] min-h-0 w-[28px] items-center justify-center cursor-pointer">
               {currentTheme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
             </button>
-            <Link to="/coach" className="mecha-keycap inline-flex h-[26px] min-h-0 items-center gap-1.5 px-2.5 text-[10px] font-medium text-[var(--ink-primary)]">
+            <Link to="/coach" onPointerEnter={() => void preloadWorkspaceRoute('/coach')} onFocus={() => void preloadWorkspaceRoute('/coach')} onTouchStart={() => void preloadWorkspaceRoute('/coach')} className="mecha-keycap inline-flex h-[26px] min-h-0 items-center gap-1.5 px-2.5 text-[10px] font-medium text-[var(--ink-primary)]">
               <MessageSquare className="h-3 w-3 text-[var(--signal-emerald)]" />Ask Coach
             </Link>
             <button type="button" data-testid={isMobileControls ? undefined : 'navigation-mode-toggle'} onClick={() => { playInterfaceSound('toggle'); void updatePreferences({ navigationMode: isLegacyNav ? 'hud' : 'legacy' }); }} aria-pressed={isLegacyNav} aria-label={isLegacyNav ? 'Switch to HUD navigation' : 'Switch to legacy navigation'} className="mecha-keycap inline-flex h-[26px] min-h-0 items-center gap-1 px-2 font-mono text-[10px] uppercase tracking-wide cursor-pointer">
@@ -947,7 +975,7 @@ export const AppShell: React.FC = () => {
                         : 'flex-1 min-h-0 flex flex-col'
                     }
                   >
-                    <Outlet />
+                    {loading && !data ? <WorkspaceHydrationSkeleton /> : <Outlet />}
                   </motion.div>
                 </main>
               </HudViewport>
@@ -977,7 +1005,7 @@ export const AppShell: React.FC = () => {
                         : 'flex-1 min-h-0 flex flex-col'
                     }
                   >
-                    <Outlet />
+                    {loading && !data ? <WorkspaceHydrationSkeleton /> : <Outlet />}
                   </motion.div>
                 </main>
               </HudViewport>

@@ -5,6 +5,7 @@ import { motion } from 'motion/react';
 import type { Habit } from '../../domain/types';
 import { isHabitScheduledOnDate } from '../../domain/habits';
 import { Sheet } from '../design-system/Sheet';
+import { preloadWorkspaceRoute } from '../routing/workspacePreload';
 import {
   isDockSpaceActivationKey,
   isHudRouteActive,
@@ -358,6 +359,7 @@ export const HudCommandDock: React.FC<{
         onPointerEnter={() => {
           setHoveredTo(item.to);
           startTooltip(item.to);
+          void preloadWorkspaceRoute(item.to);
         }}
         onPointerLeave={() => {
           setHoveredTo((prev) => (prev === item.to ? null : prev));
@@ -366,6 +368,10 @@ export const HudCommandDock: React.FC<{
         onFocus={() => {
           setFocusedTo(item.to);
           startTooltip(item.to);
+          void preloadWorkspaceRoute(item.to);
+        }}
+        onTouchStart={() => {
+          void preloadWorkspaceRoute(item.to);
         }}
         onBlur={() => {
           setFocusedTo((prev) => (prev === item.to ? null : prev));
@@ -446,7 +452,7 @@ export const HudCommandDock: React.FC<{
               const pinned = effectivePins.includes(item.to);
               return (
                 <div key={item.to} className="mecha-keycap flex min-w-0 items-stretch">
-                  <NavLink to={item.to} onClick={() => setModulesOpen(false)} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2.5 p-2 text-left">
+                  <NavLink to={item.to} onPointerEnter={() => void preloadWorkspaceRoute(item.to)} onFocus={() => void preloadWorkspaceRoute(item.to)} onTouchStart={() => void preloadWorkspaceRoute(item.to)} onClick={() => setModulesOpen(false)} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2.5 p-2 text-left">
                     <Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--ink-secondary)]" />
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-medium leading-tight text-[var(--ink-primary)]">{item.label}</span>
