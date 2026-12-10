@@ -1,9 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Pause,
   Play,
   RotateCcw,
+  SlidersHorizontal,
   Square,
   Volume2,
   VolumeX,
@@ -16,6 +18,7 @@ import { useRegisterContextualUtility } from '../context/ContextualUtilityContex
 import { Button, Input, PageHeader, SectionHeader, SegmentedTabs } from '../design-system/primitives';
 import { SegmentedGauge } from '../design-system/hud';
 import { HudPanel } from '../design-system/HudPanel';
+import { useModalFocus } from '../design-system/modalFocus';
 import { playInterfaceSound } from '../design-system/sound';
 import { useHudIntensity } from '../design-system/useHudIntensity';
 import { triggerHudHaptic } from '../effects/triggerHudHaptic';
@@ -108,6 +111,10 @@ export const FocusPage: React.FC = () => {
   const [savingSite, setSavingSite] = useState(false);
   const [savingDistraction, setSavingDistraction] = useState(false);
   const [consoleTab, setConsoleTab] = useState<'stats' | 'boundaries' | 'history'>('stats');
+  const [telemetryOpen, setTelemetryOpen] = useState(false);
+  const telemetryPanelRef = useRef<HTMLElement>(null);
+  const closeTelemetry = useCallback(() => setTelemetryOpen(false), []);
+  useModalFocus(telemetryOpen, telemetryPanelRef, closeTelemetry);
 
   const activeSessionIdRef = useRef<string | null>(null);
   const completionDispatchedRef = useRef(false);
@@ -437,16 +444,21 @@ export const FocusPage: React.FC = () => {
         }
       />
 
-      {/* Spacious Centerpiece Kinetic Chrono Stage (7/8) + Architectural Telemetry Console (5/4) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-7 xl:col-span-8 min-w-0 flex flex-col">
-          <HudPanel
-            code="FC-01"
-            title="KINETIC CHRONOMETER"
-            hero
-            watermark="FC"
-            status={running ? 'attention' : 'nominal'}
-            actions={
+      {/* Centered Full-Stage Immersive Chrono Chamber (On-Demand FC-02 Telemetry Drawer) */}
+      <div className="relative flex flex-col gap-3 min-w-0">
+        <section
+          aria-label="Holographic chrono reactor"
+          data-testid="focus-chrono-stage"
+          className="endfield-stage w-full min-h-[calc(100vh-225px)] flex flex-col items-center justify-between gap-5 py-4 px-3 sm:px-8"
+        >
+          <div className="relative z-10 w-full flex flex-wrap items-center justify-between gap-3 pb-2.5 border-b border-[var(--border-subtle)]">
+            <div className="flex items-center gap-2.5">
+              <span className="endfield-invert-plate">FC-01</span>
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)]">
+                CHRONO CHAMBER // {running ? 'ENGAGED' : 'STANDBY'}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
               <SegmentedTabs
                 ariaLabel="Focus timer mode"
                 active={mode}
@@ -460,9 +472,21 @@ export const FocusPage: React.FC = () => {
                   { id: 'break', label: `Break` },
                 ]}
               />
-            }
-          >
-            <div className="flex flex-1 flex-col items-center justify-between gap-4 py-3">
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setTelemetryOpen((open) => !open)}
+                aria-expanded={telemetryOpen}
+                aria-controls="focus-telemetry-console"
+                data-testid="focus-telemetry-toggle"
+                className="min-h-[32px] !px-2.5 font-mono text-[10px] uppercase tracking-[0.09em]"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                <span>FC-02 Telemetry</span>
+              </Button>
+            </div>
+          </div>
+            <div className="relative z-10 w-full flex flex-1 flex-col items-center justify-center gap-5 py-3">
               {mode === 'custom' && !running && (
                 <div className="flex items-center gap-2.5 border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/55 px-3 py-1.5">
                   <label htmlFor="custom-focus-min" className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
@@ -480,9 +504,9 @@ export const FocusPage: React.FC = () => {
                 </div>
               )}
 
-              {/* Spacious Centerpiece 60-Tick Chronometer Stage (Idle-Static for Zero GPU Drain) */}
-              <div ref={dialRef} className="relative flex items-center justify-center my-2" data-testid="focus-timer-dial">
-                <svg className="w-[216px] h-[216px] sm:w-[244px] sm:h-[244px]" viewBox="0 0 280 280" aria-hidden="true">
+              {/* Spacious Centerpiece 60-Tick Chronometer Stage with Subtle Volumetric Halo */}
+              <div ref={dialRef} className="endfield-reactor-halo relative flex items-center justify-center my-2" data-testid="focus-timer-dial">
+                <svg className="w-[252px] h-[252px] sm:w-[280px] sm:h-[280px]" viewBox="0 0 280 280" aria-hidden="true">
                   <polygon
                     points={hexOuterPoints}
                     fill="none"
@@ -610,16 +634,62 @@ export const FocusPage: React.FC = () => {
                 </Button>
               </div>
             </div>
-          </HudPanel>
-        </div>
 
-        {/* Unified Right Tabbed Command Console (5/4 cols): Audio & Stats | Boundaries | History */}
-        <aside className="lg:col-span-5 xl:col-span-4 min-w-0 flex flex-col">
-          <HudPanel
-            code="FC-02"
-            title="TELEMETRY CONSOLE"
-            surface="architectural"
+          {/* Slim Bottom Telemetry Status Strip (Visible on Load) */}
+          <div className="relative z-10 w-full pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span>QUOTA <strong className="text-[var(--ink-primary)]">{todayMinutes}/{dailyGoalMinutes}M</strong> ({dailyGoalPct}%)</span>
+              <span>PULLS <strong className="text-[var(--ink-primary)]">{sessionDistractions}</strong></span>
+              <span>BLOCKED <strong className="text-[var(--ink-primary)]">{data.focusSettings.distractingSites.length}</strong></span>
+              <span>AUDIO <strong className={soundOn ? 'text-[var(--accent-primary)]' : 'text-[var(--ink-primary)]'}>{soundOn ? 'ON' : 'OFF'}</strong></span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTelemetryOpen(true)}
+              className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer"
+            >
+              Inspect Stats & Boundaries →
+            </button>
+          </div>
+        </section>
+
+        {/* On-Demand Docked FC-02 Telemetry Console Drawer */}
+        {telemetryOpen &&
+          (() => {
+            const overlay = (
+          <div
+            className="fixed inset-0 z-[70] flex items-stretch justify-end bg-black/50 backdrop-blur-[2px]"
+            onClick={() => setTelemetryOpen(false)}
           >
+        <aside
+          ref={telemetryPanelRef}
+          id="focus-telemetry-console"
+          data-testid="focus-telemetry-drawer"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Focus telemetry console"
+          tabIndex={-1}
+          onClick={(e) => e.stopPropagation()}
+          className="endfield-docked-terminal endfield-drawer-slide w-full sm:w-[420px] h-full flex flex-col pt-safe pb-safe"
+        >
+          <div className="flex-1 overflow-y-auto overscroll-contain p-5 flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
+            <div className="flex items-center gap-2">
+              <span className="endfield-invert-plate">FC-02</span>
+              <h2 className="font-display text-[13px] font-extrabold uppercase tracking-[0.1em] text-[var(--ink-primary)]">
+                TELEMETRY
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTelemetryOpen(false)}
+              aria-label="Close focus telemetry console"
+              data-testid="focus-telemetry-close"
+              className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
             <div className="mb-3.5">
               <SegmentedTabs<'stats' | 'boundaries' | 'history'>
                 ariaLabel="Focus console view"
@@ -864,8 +934,12 @@ export const FocusPage: React.FC = () => {
                 )}
               </div>
             )}
-          </HudPanel>
+          </div>
         </aside>
+          </div>
+            );
+            return typeof document === 'undefined' ? overlay : createPortal(overlay, document.body);
+          })()}
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CheckCircle2,
   ChevronLeft,
@@ -9,8 +10,10 @@ import {
   GripVertical,
   Lock,
   Plus,
+  FileText,
   Sparkles,
   Trash2,
+  X,
 } from 'lucide-react';
 import { PROMPT_TEMPLATES } from '../../domain/aiContracts';
 import { formatUserFacingAIError } from '../../domain/aiErrorPresentation';
@@ -44,6 +47,7 @@ import {
   TextArea,
 } from '../design-system/primitives';
 import { HudPanel } from '../design-system/HudPanel';
+import { useModalFocus } from '../design-system/modalFocus';
 import { ChamferPanel, TelemetryRibbon } from '../design-system/hud';
 import { emitMechaVfx } from '../design-system/MechaVfxLayer';
 import { playInterfaceSound } from '../design-system/sound';
@@ -100,6 +104,10 @@ export const DailyPlannerPage: React.FC = () => {
   const [reflEnergy, setReflEnergy] = useState<1 | 2 | 3 | 4 | 5>(4);
   const [savingReflection, setSavingReflection] = useState(false);
   const [bottomTab, setBottomTab] = useState<'reflection' | 'habits' | 'overdue'>('reflection');
+  const [debriefOpen, setDebriefOpen] = useState(false);
+  const debriefPanelRef = useRef<HTMLElement>(null);
+  const closeDebrief = useCallback(() => setDebriefOpen(false), []);
+  useModalFocus(debriefOpen, debriefPanelRef, closeDebrief);
 
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [aiBrainDump, setAiBrainDump] = useState('');
@@ -526,28 +534,49 @@ export const DailyPlannerPage: React.FC = () => {
         );
 
         return (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-            {/* Left Primary Stage: Height-Balanced Chronological Tactical Timeline Runway */}
+          <div className="relative flex flex-col gap-3 min-w-0">
+            {/* Expansive Full-Stage Chronological Tactical Timeline Runway */}
             <section
               aria-label="Daily timeline runway"
               data-testid="planner-timeline-runway"
-              className="lg:col-span-7 xl:col-span-8 flex flex-col gap-2.5 min-w-0"
+              className="flex flex-col gap-3 min-w-0"
             >
-              <div className="flex items-center justify-between gap-2 pb-1 border-b border-[var(--border-subtle)] shrink-0">
-                <span className="inline-flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-muted)]">
-                  <Clock className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                  TACTICAL TIMELINE RUNWAY
-                </span>
-                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
-                  {completedCount}/{dayTasks.length} EXECUTED · {totalMinutes}M LOAD
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-[var(--border-subtle)] shrink-0">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="inline-flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-muted)]">
+                    <Clock className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                    TACTICAL TIMELINE RUNWAY
+                  </span>
+                  <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
+                    {completedCount}/{dayTasks.length} EXECUTED · {totalMinutes}M LOAD
+                  </span>
+                </div>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setDebriefOpen((open) => !open)}
+                  aria-expanded={debriefOpen}
+                  aria-controls="planner-debrief-console"
+                  data-testid="planner-debrief-toggle"
+                  className="min-h-[32px] !px-3 font-mono text-[10.5px] uppercase tracking-[0.09em]"
+                >
+                  <FileText className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                  <span>
+                    Debrief · {reflEnergy}/5 · {scheduledHabits.length} Due
+                    {overdueTasks.length > 0 ? ` · ${overdueTasks.length} Overdue` : ''}
+                  </span>
+                </Button>
               </div>
 
-              <div className="flex-1 flex flex-col gap-2.5">
+              <div
+                data-testid="planner-sector-grid"
+                className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-stretch"
+              >
                 {BLOCKS.map((blk) => {
                   const items = dayTasks.filter((t) => t.block === blk.id);
                   const doneInBlock = items.filter((t) => t.completed).length;
                   const blockMins = items.reduce((sum, t) => sum + t.estimatedMinutes, 0);
+                  const loadPct = totalMinutes > 0 ? Math.min(100, Math.round((blockMins / totalMinutes) * 100)) : 0;
                   const isActiveWindow = activeWindow === blk.id;
                   const isDropTarget = dragOverBlock === blk.id;
 
@@ -564,100 +593,98 @@ export const DailyPlannerPage: React.FC = () => {
                         if (dragOverBlock === blk.id) setDragOverBlock(null);
                       }}
                       onDrop={() => handleDropOnBlock(blk.id)}
-                      className={`relative flex-1 flex flex-col justify-between transition-colors ${
-                        isActiveWindow ? 'mecha-active-window' : 'mecha-architectural'
+                      style={!isActiveWindow ? { borderTopColor: blk.accent } : undefined}
+                      className={`endfield-sector relative overflow-hidden min-h-[260px] lg:min-h-[410px] flex flex-col justify-between ${
+                        isActiveWindow ? 'endfield-sector-active' : ''
                       } ${isDropTarget ? 'ring-1 ring-[var(--accent-primary)]' : ''}`}
                     >
-                      {/* Subtle machined left signal rail on inactive lanes */}
-                      {!isActiveWindow && (
-                        <span
-                          aria-hidden="true"
-                          className="pointer-events-none absolute left-[1.5px] top-3 bottom-3 w-[2px] opacity-75"
-                          style={{ backgroundColor: blk.accent }}
-                        />
-                      )}
-
-                      {/* Faint Oversized Editorial Index Watermark */}
+                      {/* Oversized Translucent Sector Watermark */}
                       <span
                         aria-hidden="true"
-                        className="pointer-events-none select-none hidden sm:block absolute top-1 right-4 font-display text-[50px] font-black leading-none tracking-tighter text-[var(--ink-primary)] opacity-[0.035] dark:opacity-[0.045]"
+                        className="pointer-events-none select-none absolute -bottom-2 right-2 font-hud text-[88px] font-black leading-none tracking-tighter text-[var(--ink-primary)] opacity-[0.035] dark:opacity-[0.055]"
                       >
                         {blk.index}
                       </span>
 
-                      {/* Window Header Bar */}
-                      <div
-                        className={`relative z-10 flex items-center justify-between gap-3 px-4 ${
-                          items.length === 0 ? 'pt-3 pb-2' : 'pt-3 pb-2 border-b border-[var(--border-subtle)]'
-                        }`}
-                      >
-                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
-                          <span
-                            className={`font-mono text-[10px] font-semibold uppercase tracking-[0.12em] tabular-nums ${
-                              isActiveWindow ? 'text-[var(--accent-strong)] dark:text-[var(--accent-primary)]' : 'text-[var(--ink-muted)]'
-                            }`}
-                          >
-                            {blk.index} // {blk.window}
-                          </span>
-                          <h2 className="font-display text-sm sm:text-[15px] font-bold tracking-tight text-[var(--ink-primary)]">
-                            {blk.label}
-                          </h2>
-                          {isActiveWindow && (
-                            <span
-                              className="inline-flex items-center gap-1.5 bg-[var(--accent-soft)] border border-[var(--accent-primary)]/45 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]"
-                              style={{ clipPath: 'polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%)' }}
-                            >
-                              <span aria-hidden="true" className="h-1.5 w-1.5 bg-[var(--accent-primary)]" />
-                              ACTIVE WINDOW
-                            </span>
-                          )}
-                          {items.length > 0 && (
-                            <span className="font-mono text-[10px] tabular-nums text-[var(--ink-muted)]">
-                              {doneInBlock}/{items.length} · {blockMins}m
-                            </span>
-                          )}
-                        </div>
+                      {/* Sector Header + Proportional Workload Bar */}
+                      <div className="relative z-10 px-4 pt-3.5 pb-2.5 border-b border-[var(--border-subtle)] space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {isActiveWindow ? (
+                                <span className="endfield-invert-plate">
+                                  <span aria-hidden="true" className="h-1.5 w-1.5 bg-[var(--endfield-signal)]" />
+                                  {blk.index} // ACTIVE
+                                </span>
+                              ) : (
+                                <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)] tabular-nums">
+                                  {blk.index} // {blk.window}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-baseline gap-2">
+                              <h2 className="font-display text-base font-bold uppercase tracking-[0.04em] text-[var(--ink-primary)]">
+                                {blk.label}
+                              </h2>
+                              {isActiveWindow && (
+                                <span className="font-mono text-[9.5px] tabular-nums text-[var(--ink-muted)]">
+                                  {blk.window}
+                                </span>
+                              )}
+                            </div>
+                          </div>
 
-                        <div className="flex items-center gap-2 shrink-0">
-                          {items.length === 0 && (
-                            <span className="hidden sm:inline font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-                              OPEN SLOT
-                            </span>
-                          )}
                           <Button
                             size="sm"
-                            variant={isActiveWindow && items.length === 0 ? 'primary' : 'secondary'}
+                            variant="secondary"
                             onClick={() => openNewTask(blk.id)}
                             aria-label={`Add task to ${blk.label}`}
-                            className="!min-h-[28px] !py-0.5 !px-2.5 !text-[11px]"
+                            className="!min-h-[28px] !py-0.5 !px-2 !text-[10.5px] shrink-0"
                           >
                             <Plus className="w-3 h-3" />
                             Deploy
                           </Button>
                         </div>
+
+                        {/* Proportional Sector Workload Bar */}
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
+                            <span>{doneInBlock}/{items.length} TASKS</span>
+                            <span>{blockMins}M · {loadPct}% LOAD</span>
+                          </div>
+                          <div className="h-[3px] w-full bg-[var(--surface-subtle)] overflow-hidden">
+                            <div
+                              className="h-full transition-all duration-300"
+                              style={{
+                                width: `${loadPct}%`,
+                                backgroundColor: isActiveWindow ? 'var(--endfield-accent)' : blk.accent,
+                              }}
+                            />
+                          </div>
+                        </div>
                       </div>
 
-                      {/* Purposeful Balanced Lane Body */}
+                      {/* Vertical Sector Task Lane */}
                       {items.length === 0 ? (
-                        <div className="relative z-10 flex-1 px-4 pb-3 pt-1 flex items-end justify-between gap-3 text-xs text-[var(--ink-secondary)]">
-                          <span className="inline-flex items-center gap-2 leading-snug">
+                        <div className="relative z-10 flex-1 px-4 py-5 flex flex-col items-start justify-between gap-4 text-xs text-[var(--ink-secondary)]">
+                          <div className="inline-flex items-start gap-2 leading-relaxed">
                             <Crosshair
-                              className={`w-3.5 h-3.5 shrink-0 ${
+                              className={`w-3.5 h-3.5 mt-0.5 shrink-0 ${
                                 isActiveWindow ? 'text-[var(--accent-primary)]' : 'text-[var(--ink-muted)]'
                               }`}
                             />
-                            {isActiveWindow
-                              ? 'Current operational window is clear — deploy a priority block or drag a task here.'
-                              : 'Window clear — drop a task or deploy a focused block.'}
-                          </span>
-                          <span
-                            aria-hidden="true"
-                            className="hidden sm:inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--ink-muted)]/75 shrink-0"
-                          >
-                            <span>00M</span>
-                            <span className="inline-block w-8 h-[1px] bg-[var(--border-strong)]/45" />
-                            <span>RDY</span>
-                          </span>
+                            <span>
+                              {isActiveWindow
+                                ? 'Current operational sector is open. Deploy a priority block or drag a task here.'
+                                : 'Sector clear. Drop a task here or deploy a focused block.'}
+                            </span>
+                          </div>
+                          <div className="w-full flex items-center justify-between pt-2 border-t border-[var(--border-subtle)]/60 font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                            <span>00M ALLOCATED</span>
+                            <span className="endfield-state-tag" data-state={isActiveWindow ? 'LIVE' : 'READY'}>
+                              {isActiveWindow ? 'LIVE' : 'STANDBY'}
+                            </span>
+                          </div>
                         </div>
                       ) : (
                         <div className="relative z-10 flex-1 divide-y divide-[var(--border-subtle)] px-4 py-1">
@@ -756,22 +783,44 @@ export const DailyPlannerPage: React.FC = () => {
               </div>
             </section>
 
-            {/* Right Command Stage: Debrief, Scheduled Habits & Overdue Triage */}
-            <aside data-testid="planner-debrief-column" className="lg:col-span-5 xl:col-span-4 min-w-0 flex flex-col">
-              <HudPanel
-                code="PL-04"
-                title={
-                  bottomTab === 'reflection'
-                    ? 'DAILY DEBRIEF'
-                    : bottomTab === 'habits'
-                      ? 'HABITS DUE'
-                      : 'OVERDUE TRIAGE'
-                }
-                hero={false}
-                compact
-                surface="architectural"
-                status={overdueTasks.length > 0 && bottomTab === 'overdue' ? 'critical' : 'nominal'}
-              >
+            {/* On-Demand Slide-In Docked Daily Debrief Tactical Terminal */}
+            {debriefOpen &&
+              (() => {
+                const overlay = (
+              <div className="fixed inset-0 z-[70] flex items-stretch justify-end bg-black/50 backdrop-blur-[2px]" onClick={() => setDebriefOpen(false)}>
+                <aside
+                  ref={debriefPanelRef}
+                  id="planner-debrief-console"
+                  data-testid="planner-debrief-column"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Daily Debrief Console"
+                  tabIndex={-1}
+                  onClick={(e) => e.stopPropagation()}
+                  className="endfield-docked-terminal endfield-drawer-slide w-full sm:w-[440px] h-full flex flex-col pt-safe pb-safe"
+                >
+                  <div className="flex-1 overflow-y-auto overscroll-contain p-5 flex flex-col gap-3">
+                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
+                    <div className="flex items-center gap-2">
+                      <span className="endfield-invert-plate">PL-04</span>
+                      <h2 className="font-display text-[13px] font-extrabold uppercase tracking-[0.08em] text-[var(--ink-primary)]">
+                        {bottomTab === 'reflection'
+                          ? 'DAILY DEBRIEF'
+                          : bottomTab === 'habits'
+                            ? 'HABITS DUE'
+                            : 'OVERDUE TRIAGE'}
+                      </h2>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setDebriefOpen(false)}
+                      aria-label="Close daily debrief console"
+                      data-testid="planner-debrief-close"
+                      className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
                 <div className="mb-2.5">
                   <SegmentedTabs<'reflection' | 'habits' | 'overdue'>
                     ariaLabel="Planner debrief console"
@@ -933,8 +982,12 @@ export const DailyPlannerPage: React.FC = () => {
                     </div>
                   )
                 )}
-              </HudPanel>
-            </aside>
+                  </div>
+                </aside>
+              </div>
+                );
+                return typeof document === 'undefined' ? overlay : createPortal(overlay, document.body);
+              })()}
           </div>
         );
       })()}
