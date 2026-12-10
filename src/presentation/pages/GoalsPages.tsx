@@ -470,7 +470,7 @@ export const GoalsPage: React.FC = () => {
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch lg:flex-1 lg:min-h-0">
                 {/* Left Campaign Rail with Integrated Horizon Selector (4 cols) */}
-                <div className="lg:col-span-4 min-w-0 flex flex-col lg:min-h-0 border border-[var(--border-subtle)] bg-[var(--surface-panel)]/45">
+                <div className="vossan-bay lg:col-span-4 min-w-0 flex flex-col lg:min-h-0 overflow-hidden">
                   <div className="shrink-0 px-3 py-2 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
                     <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
                       CAMPAIGN RAIL
@@ -483,7 +483,7 @@ export const GoalsPage: React.FC = () => {
                           onClick={() => setHorizonFilter(h)}
                           className={`px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] cursor-pointer transition-colors ${
                             horizonFilter === h
-                              ? 'bg-[var(--mecha-plate-invert-bg)] text-[var(--mecha-plate-invert-ink)] font-bold'
+                              ? 'border border-[var(--endfield-accent)]/45 bg-[var(--endfield-accent)]/12 text-[var(--endfield-accent)] font-bold'
                               : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
                           }`}
                         >
@@ -506,7 +506,7 @@ export const GoalsPage: React.FC = () => {
                         type="button"
                         onClick={() => setSelectedGoalId(goal.id)}
                         aria-current={isSelected ? 'true' : undefined}
-                        className={`w-full text-left px-3 py-3 transition-colors cursor-pointer border-l-2 flex flex-col gap-1.5 ${
+                        className={`vossan-interactive w-full text-left px-3.5 py-3 transition-colors cursor-pointer border-l-2 flex flex-col gap-1.5 ${
                           isSelected
                             ? 'border-l-[var(--accent-primary)] bg-[var(--accent-soft)]/50'
                             : 'border-l-transparent hover:bg-[var(--surface-hover)]/45'
