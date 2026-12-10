@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { ArrowDown } from 'lucide-react';
-import { CornerBrackets } from '../design-system/CornerBrackets';
 import { CommandCore } from '../marketing/CommandCore';
 import { LaunchCta, MarketingLayout } from '../marketing/MarketingChrome';
 import { POSITIONING } from '../marketing/marketingConfig';
@@ -22,8 +21,8 @@ import {
 
 const HERO_SPEC_ITEMS = [
   { code: 'DB', label: 'Local IndexedDB', tone: 'var(--signal-emerald)' },
-  { code: 'ENC', label: 'AES-256-GCM', tone: '#2CF6FF' },
-  { code: 'AI', label: 'BYOK AI', tone: '#FF6B1A' },
+  { code: 'ENC', label: 'AES-256-GCM', tone: 'var(--vossan-core-cyan)' },
+  { code: 'AI', label: 'BYOK AI', tone: 'var(--vossan-core-signal)' },
   { code: 'COST', label: '$0 Forever', tone: 'var(--highlight-primary)' },
 ] as const;
 
@@ -86,11 +85,11 @@ export const WelcomePage: React.FC = () => {
           {/* Top Optical Conduit Edge */}
           <div aria-hidden="true" className="endfield-optical-edge absolute top-0 left-0 right-0" />
 
-          {/* Precision Visor Corner Brackets */}
-          <span aria-hidden="true" className="pointer-events-none absolute top-3 left-3 w-4 h-4 border-t-2 border-l-2 border-[#0284C7]/65 dark:border-[#2CF6FF]/65" />
-          <span aria-hidden="true" className="pointer-events-none absolute top-3 right-3 w-4 h-4 border-t-2 border-r-2 border-[#0284C7]/65 dark:border-[#2CF6FF]/65" />
-          <span aria-hidden="true" className="pointer-events-none absolute bottom-3 left-3 w-4 h-4 border-b-2 border-l-2 border-[#EA580C]/60 dark:border-[#FF6B1A]/60" />
-          <span aria-hidden="true" className="pointer-events-none absolute bottom-3 right-3 w-4 h-4 border-b-2 border-r-2 border-[#EA580C]/60 dark:border-[#FF6B1A]/60" />
+          {/* Precision Visor Corner Brackets (Sole Framing Layer) */}
+          <span aria-hidden="true" className="pointer-events-none absolute top-3 left-3 w-4 h-4 border-t-2 border-l-2 border-[var(--vossan-core-cyan)]/70" />
+          <span aria-hidden="true" className="pointer-events-none absolute top-3 right-3 w-4 h-4 border-t-2 border-r-2 border-[var(--vossan-core-cyan)]/70" />
+          <span aria-hidden="true" className="pointer-events-none absolute bottom-3 left-3 w-4 h-4 border-b-2 border-l-2 border-[var(--vossan-core-signal)]/65" />
+          <span aria-hidden="true" className="pointer-events-none absolute bottom-3 right-3 w-4 h-4 border-b-2 border-r-2 border-[var(--vossan-core-signal)]/65" />
 
           {/* Top Hangar Telemetry Horizon Bar */}
           <div className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 pb-4 mb-6 border-b border-[var(--border-subtle)]/80">
@@ -116,17 +115,18 @@ export const WelcomePage: React.FC = () => {
             <div className="lg:col-span-7 min-w-0 space-y-5 relative">
               <h1 id="hero-title" className="hud-display text-[var(--ink-primary)] hud-glitch-in">
                 {beforeHighlight}
-                <span className="relative inline">
-                  <span className="text-[#0284C7] dark:text-[#2CF6FF] dark:drop-shadow-[0_0_24px_rgba(44,246,255,0.28)]">
-                    heads-up{afterHighlight}
-                  </span>
+                <span className="relative inline-block pb-1.5 text-[var(--vossan-core-cyan)] dark:drop-shadow-[0_0_24px_rgba(44,246,255,0.32)]">
+                  heads-up
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute -bottom-1 left-0 right-0 h-[3px]"
+                    className="pointer-events-none absolute bottom-0 left-0 right-0 h-[3px]"
                     style={{
-                      background: 'linear-gradient(90deg, #FF6B1A 0%, #2CF6FF 72%, transparent 100%)',
+                      background: 'linear-gradient(90deg, var(--vossan-core-signal) 0%, var(--vossan-core-cyan) 76%, transparent 100%)',
                     }}
                   />
+                </span>
+                <span className="text-[var(--vossan-core-cyan)] dark:drop-shadow-[0_0_24px_rgba(44,246,255,0.28)]">
+                  {afterHighlight}
                 </span>
               </h1>
 
@@ -144,11 +144,10 @@ export const WelcomePage: React.FC = () => {
                 />
                 <a
                   href="#demo"
-                  className="vossan-switch vossan-interactive group mecha-btn mecha-btn-secondary inline-flex items-center justify-center gap-2 min-h-[48px] px-5 text-sm font-mono uppercase tracking-[0.1em] font-semibold cursor-pointer"
+                  className="vossan-switch vossan-interactive inline-flex items-center justify-center gap-2 min-h-[48px] px-5 text-sm font-mono uppercase tracking-[0.1em] font-semibold text-[var(--ink-primary)] cursor-pointer"
                 >
-                  <CornerBrackets color="#2CF6FF" size={5} snapOnHover inset={2} />
                   <span className="relative z-10 inline-flex items-center gap-2">
-                    Try the live demo <ArrowDown className="w-4 h-4 text-[#0284C7] dark:text-[#2CF6FF]" aria-hidden="true" />
+                    Try the live demo <ArrowDown className="w-4 h-4 text-[var(--vossan-core-cyan)]" aria-hidden="true" />
                   </span>
                 </a>
               </div>
@@ -179,14 +178,14 @@ export const WelcomePage: React.FC = () => {
             </div>
 
             <div className="lg:col-span-5 min-w-0 relative flex items-center justify-center">
-              {/* Controlled Cryo-Cyan / Signal-Orange Volumetric Halo behind 2.5D CommandCore */}
+              {/* Controlled Cryo-Cyan / Signal-Orange Volumetric Halo behind Open 2.5D CommandCore */}
               <div
                 aria-hidden="true"
                 data-testid="welcome-hero-optical-prism"
-                className="pointer-events-none absolute -inset-6 sm:-inset-8 -z-10 opacity-35 dark:opacity-90"
+                className="pointer-events-none absolute -inset-8 -z-10 opacity-45 dark:opacity-100"
                 style={{
                   background:
-                    'radial-gradient(ellipse 64% 60% at 50% 48%, rgba(44, 246, 255, 0.18) 0%, rgba(255, 107, 26, 0.08) 48%, transparent 74%)',
+                    'radial-gradient(ellipse 68% 62% at 50% 44%, rgba(44, 246, 255, 0.22) 0%, rgba(255, 107, 26, 0.09) 50%, transparent 74%)',
                 }}
               />
               <CommandCore poweredOn />

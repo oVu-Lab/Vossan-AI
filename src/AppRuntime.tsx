@@ -241,16 +241,47 @@ const PageLoader: React.FC<{ intensityLevel?: 'minimal' | 'standard' | 'max' }> 
   </div>
 );
 
-const FirstLaunchRedirectHandler: React.FC = () => {
+const WORKSPACE_SESSION_KEY = 'vossan:workspace-session-entered';
+
+function isWorkspaceSubroute(pathname: string): boolean {
+  return pathname !== '/' && pathname !== '/onboarding' && !isPublicMarketingPath(pathname);
+}
+
+function hasEnteredWorkspaceSession(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.sessionStorage.getItem(WORKSPACE_SESSION_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markWorkspaceSessionEntered(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(WORKSPACE_SESSION_KEY, '1');
+  } catch {
+    // Ignore restricted storage environments.
+  }
+}
+
+const FirstLaunchRedirectHandler: React.FC<{ workspaceEntered: boolean }> = ({ workspaceEntered }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const { data } = useApp();
 
   useEffect(() => {
+    if (isWorkspaceSubroute(location.pathname)) {
+      markWorkspaceSessionEntered();
+      return;
+    }
     if (!data) return;
 
-    // Guide true first-launch users (no existing data, not yet calibrated/paused) to onboarding entry
+    // Guide true first-launch users (no existing data, not yet calibrated/paused, and not
+    // navigating back to Dashboard from inside the workspace) to the /welcome landing portal.
     const isFreshFirstLaunch =
+      !workspaceEntered &&
+      !hasEnteredWorkspaceSession() &&
       !data.profile.onboardingCompleted &&
       !data.calibrationSession?.pausedAt &&
       data.habits.length === 0 &&
@@ -260,7 +291,7 @@ const FirstLaunchRedirectHandler: React.FC = () => {
     if (isFreshFirstLaunch && location.pathname === '/') {
       navigate('/welcome', { replace: true });
     }
-  }, [location.pathname, data, navigate]);
+  }, [location.pathname, data, navigate, workspaceEntered]);
 
   return null;
 };
@@ -274,7 +305,7 @@ const VaultBootScreen: React.FC = () => (
   </div>
 );
 
-const AppRoutes: React.FC = () => {
+const AppRoutes: React.FC<{ workspaceEntered: boolean }> = ({ workspaceEntered }) => {
   const { data, loading, error, refreshData } = useApp();
   const location = useLocation();
   const publicRoute = isPublicMarketingPath(location.pathname);
@@ -293,6 +324,8 @@ const AppRoutes: React.FC = () => {
 
   const isFreshFirstLaunch = Boolean(
     data &&
+      !workspaceEntered &&
+      !hasEnteredWorkspaceSession() &&
       !data.profile.onboardingCompleted &&
       !data.calibrationSession?.pausedAt &&
       data.habits.length === 0 &&
@@ -355,12 +388,29 @@ const AppRoutes: React.FC = () => {
   );
 };
 
-const RootRouter: React.FC = () => (
-  <>
-    <FirstLaunchRedirectHandler />
-    <AppRoutes />
-  </>
-);
+const RootRouter: React.FC = () => {
+  const location = useLocation();
+  const [workspaceEntered, setWorkspaceEntered] = React.useState(() =>
+    isWorkspaceSubroute(location.pathname) || hasEnteredWorkspaceSession(),
+  );
+
+  useEffect(() => {
+    if (isWorkspaceSubroute(location.pathname)) {
+      markWorkspaceSessionEntered();
+      setWorkspaceEntered(true);
+    }
+  }, [location.pathname]);
+
+  const effectiveWorkspaceEntered =
+    workspaceEntered || isWorkspaceSubroute(location.pathname) || hasEnteredWorkspaceSession();
+
+  return (
+    <>
+      <FirstLaunchRedirectHandler workspaceEntered={effectiveWorkspaceEntered} />
+      <AppRoutes workspaceEntered={effectiveWorkspaceEntered} />
+    </>
+  );
+};
 
 export function App() {
   const services = getAppContainer();
