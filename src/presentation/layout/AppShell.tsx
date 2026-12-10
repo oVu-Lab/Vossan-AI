@@ -674,14 +674,27 @@ export const AppShell: React.FC = () => {
             <TelemetryChip compact label="Local Time" value={localTime} tone="neutral" animateChange={hudIntensity.level !== 'minimal'} />
           </div>
           <span className="hidden font-mono text-[9.5px] text-[var(--border-strong)] opacity-60 select-none xl:inline" aria-hidden="true">//</span>
-          <div className="hidden xl:block">
-            <TelemetryChip
-              compact
-              label="Sync"
-              value={syncState}
-              tone={syncState === 'Offline' ? 'amber' : 'emerald'}
-              animateChange={hudIntensity.level !== 'minimal'}
-            />
+          <div className="hidden xl:flex items-center gap-1.5">
+            {!isOnline ? (
+              <div
+                role="status"
+                aria-live="polite"
+                data-testid="pwa-offline-banner"
+                className="inline-flex h-[22px] items-center gap-1.5 border border-[var(--state-warning)]/50 bg-[var(--state-warning)]/10 px-2 font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--state-warning)]"
+                title="Offline mode: local workspace data works normally; cloud sync, billing, and AI require a connection."
+              >
+                <WifiOff className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span className="font-semibold">Offline · Local Vault</span>
+              </div>
+            ) : (
+              <TelemetryChip
+                compact
+                label="Sync"
+                value={syncState}
+                tone="emerald"
+                animateChange={hudIntensity.level !== 'minimal'}
+              />
+            )}
           </div>
           <span className="hidden font-mono text-[9.5px] text-[var(--border-strong)] opacity-60 select-none 2xl:inline" aria-hidden="true">//</span>
           <div className="hidden 2xl:block">
@@ -936,12 +949,7 @@ export const AppShell: React.FC = () => {
             </div>
           </>
         ) : (
-          <div className="flex h-full w-full min-w-0 lg:max-w-[1360px] xl:max-w-[1440px] 2xl:max-w-[1560px] mx-auto items-stretch justify-center gap-2 lg:gap-2.5">
-            <ContextualLeftUtility
-              dockHeight={dockHeight}
-              reducedMotion={reducedMotion}
-              effectsPanelBoot={hudIntensity.effects.panelBoot}
-            />
+          <div className="flex h-full w-full min-w-0 lg:max-w-[1420px] xl:max-w-[1500px] 2xl:max-w-[1600px] mx-auto items-stretch justify-center">
             <div className="flex flex-1 min-w-0 h-full max-h-full flex-col min-h-0">
               <HudViewport sectionLabel={routeLabel} routeKey={location.pathname} reducedMotion={reducedMotion} enableScanline={!reducedMotion && hudIntensity.level !== 'minimal'}>
                 <main
@@ -1026,23 +1034,7 @@ export const AppShell: React.FC = () => {
         </div>
       )}
 
-      {/* Offline Connectivity Banner */}
-      {!isOnline && (
-        <div
-          role="status"
-          aria-live="polite"
-          data-testid="pwa-offline-banner"
-          style={{
-            bottom: isLegacyNav
-              ? `calc(${updateState.needRefresh ? '8.5rem' : '4.5rem'} + env(safe-area-inset-bottom))`
-              : `calc(${dockHeight}px + ${updateState.needRefresh ? '5.5rem' : '1.25rem'})`,
-          }}
-          className="fixed left-4 right-4 sm:right-auto sm:max-w-md z-40 flex items-center gap-2 chamfer-sm border border-[var(--state-warning)] bg-[var(--surface-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] shadow-[var(--shadow-elevated)]"
-        >
-          <WifiOff className="w-3.5 h-3.5 text-[var(--state-warning)] shrink-0" />
-          <span>Offline mode: local workspace data works normally; cloud sync, billing, and AI require a connection.</span>
-        </div>
-      )}
+
 
       {/* Animated Toast Notifications */}
       <div
