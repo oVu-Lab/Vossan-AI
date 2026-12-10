@@ -404,7 +404,7 @@ export const WorkoutsDashboardPage: React.FC = () => {
                   key={preset.id}
                   type="button"
                   onClick={(e) => void handleQuickLogPreset(preset, e)}
-                  className="endfield-module-tile group relative text-left px-3.5 py-3 flex flex-col justify-between gap-1.5 cursor-pointer"
+                  className="vossan-bay vossan-interactive group relative text-left px-4 py-3.5 flex flex-col justify-between gap-1.5 cursor-pointer border-l-2 border-l-[var(--signal-emerald)]"
                 >
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="font-display text-lg font-bold tabular-nums text-[var(--ink-primary)]">
