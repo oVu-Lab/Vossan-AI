@@ -100,6 +100,7 @@ export const HabitsPage: React.FC = () => {
   const { data, saveHabit, deleteHabit, logHabitProgress, pushToast } = useApp();
   const [filterTab, setFilterTab] = useState<'active' | 'archived' | 'blueprints'>('active');
   const [categoryFilter, setCategoryFilter] = useState('all');
+  const [frequencyFilter, setFrequencyFilter] = useState<'all' | 'daily' | 'weekly'>('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Habit | null>(null);
 
@@ -128,8 +129,13 @@ export const HabitsPage: React.FC = () => {
     if (!data) return [];
     return data.habits
       .filter((h) => (filterTab === 'archived' ? h.archived : !h.archived))
-      .filter((h) => categoryFilter === 'all' || h.category === categoryFilter);
-  }, [data, filterTab, categoryFilter]);
+      .filter((h) => categoryFilter === 'all' || h.category === categoryFilter)
+      .filter((h) => {
+        if (frequencyFilter === 'all') return true;
+        if (frequencyFilter === 'daily') return h.frequencyType === 'daily';
+        return h.frequencyType !== 'daily';
+      });
+  }, [data, filterTab, categoryFilter, frequencyFilter]);
 
   const openNew = useCallback(() => {
     setEditing(null);
@@ -412,15 +418,22 @@ export const HabitsPage: React.FC = () => {
           },
         ]}
         actions={
-          <Button size="sm" onClick={openNew} className="!min-h-[28px] !py-0.5 !px-2.5">
-            <Plus className="w-3.5 h-3.5" />
-            New Habit
-          </Button>
+          activeCount > 0 || filterTab !== 'active' ? (
+            <button
+              type="button"
+              onClick={openNew}
+              className="vossan-focal-cta min-h-[28px] px-3 py-1 text-[11px]"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>New Habit</span>
+            </button>
+          ) : undefined
         }
       />
 
-      {/* Compact Horizontal 91-Day Signal Telemetry Strip (HB-02) + Scrollable Protocol Roster (HB-01) */}
+      {/* Progressive Disclosure: Show 91-Day Signal Matrix only once habits or logs exist */}
       <div className="flex flex-col gap-3 flex-1 min-h-0 min-w-0">
+        {(activeCount > 0 || data.habitLogs.length > 0) && (
         <section
           aria-label="91-day signal telemetry"
           data-testid="habits-signal-inspector"
@@ -544,6 +557,7 @@ export const HabitsPage: React.FC = () => {
             );
           })()}
         </section>
+        )}
 
         <section
           aria-label="Operational habit protocols"
@@ -568,33 +582,98 @@ export const HabitsPage: React.FC = () => {
               ]}
             />
           </div>
-            {filterTab !== 'blueprints' && categories.length > 2 && (
-              <div className="flex flex-wrap items-center gap-1 mb-2.5" role="group" aria-label="Filter by category">
-                {categories.map((cat) => {
-                  const selected = categoryFilter === cat;
-                  return (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => setCategoryFilter(cat)}
-                      className={`px-2 py-0.5 chamfer-xs text-[11px] font-medium border transition-colors cursor-pointer ${
-                        selected
-                          ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
-                          : 'border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
-                      }`}
-                    >
-                      {cat === 'all' ? 'All' : cat}
-                    </button>
-                  );
-                })}
+            {filterTab !== 'blueprints' && activeCount > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter by cadence">
+                  {(['all', 'daily', 'weekly'] as const).map((freq) => {
+                    const selected = frequencyFilter === freq;
+                    return (
+                      <button
+                        key={freq}
+                        type="button"
+                        onClick={() => setFrequencyFilter(freq)}
+                        className={`px-2 py-0.5 chamfer-xs text-[11px] font-medium border transition-colors cursor-pointer ${
+                          selected
+                            ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
+                            : 'border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
+                        }`}
+                      >
+                        {freq === 'all' ? 'All Cadences' : freq === 'daily' ? 'Daily' : 'Weekly / Custom'}
+                      </button>
+                    );
+                  })}
+                </div>
+                {categories.length > 2 && (
+                  <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter by category">
+                    {categories.map((cat) => {
+                      const selected = categoryFilter === cat;
+                      return (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setCategoryFilter(cat)}
+                          className={`px-2 py-0.5 chamfer-xs text-[11px] font-medium border transition-colors cursor-pointer ${
+                            selected
+                              ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
+                              : 'border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
+                          }`}
+                        >
+                          {cat === 'all' ? 'All' : cat}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
 
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-0.5">
-            {filterTab === 'blueprints' || (filteredHabits.length === 0 && filterTab === 'active') ? (
-              <div className="space-y-2">
+            {filterTab === 'active' && activeCount > 0 && filteredHabits.length === 0 ? (
+              <div className="vossan-bay p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div>
+                  <p className="font-display text-sm font-bold text-[var(--ink-primary)]">
+                    No habits match the current filter
+                  </p>
+                  <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
+                    Try clearing your cadence or category filter to see all {activeCount} active habits.
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setCategoryFilter('all');
+                    setFrequencyFilter('all');
+                  }}
+                >
+                  Reset filters
+                </Button>
+              </div>
+            ) : filterTab === 'blueprints' || (activeCount === 0 && filterTab === 'active') ? (
+              <div className="space-y-3">
+                {activeCount === 0 && filterTab === 'active' && (
+                  <div className="vossan-bay-hero p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1 max-w-xl">
+                      <span className="vossan-index-tag">START HERE</span>
+                      <h3 className="font-display text-lg sm:text-xl font-bold text-[var(--ink-primary)]">
+                        Build your first daily habit
+                      </h3>
+                      <p className="text-xs sm:text-sm text-[var(--ink-secondary)]">
+                        Your 91-day consistency matrix appears automatically once you track your first habit.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={openNew}
+                      className="vossan-focal-cta min-h-[38px] px-4 py-2 text-xs shrink-0"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Create Custom Habit</span>
+                    </button>
+                  </div>
+                )}
                 <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-                  {HABIT_BLUEPRINTS.length} STARTER PROTOCOLS // 1-CLICK ACTIVATE
+                  OR ACTIVATE A 1-CLICK STARTER ({HABIT_BLUEPRINTS.length})
                 </p>
                 <div>
                   <div className="grid sm:grid-cols-2 gap-2">

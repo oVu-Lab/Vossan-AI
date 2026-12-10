@@ -378,10 +378,14 @@ export const GoalsPage: React.FC = () => {
                 { id: 'blueprints', label: 'Blueprints' },
               ]}
             />
-            <Button size="sm" onClick={() => { setFormError(null); setModalOpen(true); }} className="!min-h-[28px] !py-0.5 !px-2.5">
+            <button
+              type="button"
+              onClick={() => { setFormError(null); setModalOpen(true); }}
+              className="vossan-focal-cta min-h-[28px] px-3 py-1 text-[11px]"
+            >
               <Plus className="w-3.5 h-3.5" />
-              New Goal
-            </Button>
+              <span>New Goal</span>
+            </button>
           </>
         }
       />
