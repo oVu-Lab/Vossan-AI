@@ -1049,30 +1049,6 @@ export const DailyPlannerPage: React.FC = () => {
               })}
             </div>
 
-            {/* Daily Debrief & Readiness Status Card */}
-            <div className="vossan-bay p-3.5 space-y-2.5 shrink-0 border-t-2 border-t-[var(--endfield-signal)]/75">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.15em] text-[var(--ink-secondary)]">
-                  DAILY DEBRIEF &amp; TRIAGE
-                </span>
-                <span className="font-mono text-[10px] font-bold tabular-nums text-[var(--endfield-accent)]">
-                  ENERGY {reflEnergy}/5
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-[var(--ink-muted)] tabular-nums">
-                <span>DAY COMPLETION: <strong className="text-[var(--ink-primary)]">{pct}%</strong></span>
-                <span>OVERDUE: <strong className={overdueTasks.length > 0 ? 'text-[var(--endfield-signal)]' : 'text-[var(--ink-primary)]'}>{overdueTasks.length}</strong></span>
-              </div>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => setDebriefOpen(true)}
-                className="w-full justify-center"
-              >
-                <FileText className="w-3.5 h-3.5" />
-                Open Debrief &amp; Habits Terminal
-              </Button>
-            </div>
           </aside>
         </section>
 
