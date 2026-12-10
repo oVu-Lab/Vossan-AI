@@ -410,10 +410,10 @@ export const GoalsPage: React.FC = () => {
           <div className="flex flex-col flex-1 min-h-0">
 
             {statusTab === 'blueprints' || (visibleGoals.length === 0 && statusTab !== 'completed') ? (
-              <div className="flex flex-col gap-3.5 flex-1 min-h-0 overflow-y-auto overscroll-contain py-1">
+              <div className="flex flex-col gap-3 flex-1 min-h-0 overflow-y-auto overscroll-contain py-0.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
                   <div className="flex items-center gap-2">
-                    <span className="h-1.5 w-1.5 bg-[var(--endfield-accent)] shadow-[0_0_6px_var(--endfield-accent)]" aria-hidden="true" />
+                    <span className="h-1.5 w-1.5 bg-[var(--endfield-signal)] shadow-[0_0_8px_var(--endfield-signal)]" aria-hidden="true" />
                     <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)]">
                       CAMPAIGN BLUEPRINTS // SELECT A HORIZON TRACK TO ARM
                     </p>
@@ -422,44 +422,49 @@ export const GoalsPage: React.FC = () => {
                     4 PRE-CALIBRATED TRACKS
                   </span>
                 </div>
-                <div className="grid min-w-0 grid-cols-1 md:grid-cols-2 gap-3.5 flex-1">
-                  {GOAL_STARTERS.map((starter, idx) => (
-                    <article
-                      key={starter.title}
-                      className="vossan-bay vossan-interactive relative overflow-hidden p-5 flex flex-col justify-between gap-4 border-l-2 border-l-[var(--endfield-accent)]"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none select-none absolute right-4 -bottom-3 font-hud text-[84px] font-black leading-none text-[var(--ink-primary)] opacity-[0.035] dark:opacity-[0.055]"
+                <div className="grid min-w-0 grid-cols-1 md:grid-cols-2 gap-3 flex-1">
+                  {GOAL_STARTERS.map((starter, idx) => {
+                    const accentColors = ['var(--endfield-accent)', 'var(--mecha-acid-lime)', 'var(--endfield-signal)', '#A78BFA'];
+                    const accent = accentColors[idx % accentColors.length];
+                    return (
+                      <article
+                        key={starter.title}
+                        style={{ '--cartridge-accent': accent } as React.CSSProperties}
+                        className="vossan-cartridge vossan-interactive relative overflow-hidden p-4 sm:p-4.5 flex flex-col justify-between gap-3"
                       >
-                        0{idx + 1}
-                      </span>
-                      <div className="relative z-10 space-y-2.5 min-w-0">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="vossan-index-tag">
-                            {starter.code} · {starter.shortCategory}
-                          </span>
-                          <span className="endfield-state-tag" data-state="LIVE">
-                            HORIZON T+{starter.offsetDays}D
-                          </span>
-                        </div>
-                        <h3 className="font-display text-lg font-bold tracking-tight text-[var(--ink-primary)] leading-snug">
-                          {starter.title}
-                        </h3>
-                        <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed max-w-md">
-                          {starter.description}
-                        </p>
-                      </div>
-                      <div className="relative z-10 pt-3 border-t border-[var(--border-subtle)]/80 flex items-center justify-between gap-3">
-                        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                          READY TO DEPLOY · MILESTONES INCLUDED
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none select-none absolute right-4 -bottom-3 font-hud text-[76px] font-black leading-none text-[var(--ink-primary)] opacity-[0.04] dark:opacity-[0.06]"
+                        >
+                          0{idx + 1}
                         </span>
-                        <Button size="sm" variant="secondary" onClick={() => openStarterGoal(starter)}>
-                          Arm Blueprint
-                        </Button>
-                      </div>
-                    </article>
-                  ))}
+                        <div className="relative z-10 space-y-2 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="vossan-mecha-ribbon">
+                              <span>{starter.code} · {starter.shortCategory}</span>
+                            </span>
+                            <span className="endfield-state-tag" data-state="LIVE">
+                              T+{starter.offsetDays}D
+                            </span>
+                          </div>
+                          <h3 className="font-display text-base sm:text-[17px] font-bold tracking-tight text-[var(--ink-primary)] leading-snug">
+                            {starter.title}
+                          </h3>
+                          <p className="text-[12.5px] text-[var(--ink-secondary)] leading-relaxed max-w-md line-clamp-2">
+                            {starter.description}
+                          </p>
+                        </div>
+                        <div className="relative z-10 pt-2.5 border-t border-[var(--border-subtle)]/80 flex items-center justify-between gap-3">
+                          <span className="font-mono text-[9.5px] uppercase tracking-[0.13em] text-[var(--ink-muted)]">
+                            MILESTONES INCLUDED
+                          </span>
+                          <Button size="sm" variant="secondary" onClick={() => openStarterGoal(starter)}>
+                            Arm Blueprint
+                          </Button>
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
               </div>
             ) : visibleGoals.length === 0 ? (
