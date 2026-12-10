@@ -107,21 +107,21 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
   }, [reducedMotion]);
 
   const linkCls = ({ isActive }: { isActive: boolean }) =>
-    `relative inline-flex items-center gap-1.5 min-h-[36px] px-2.5 font-mono text-xs uppercase tracking-[0.14em] whitespace-nowrap transition-colors after:content-[''] after:absolute after:left-2.5 after:right-2.5 after:bottom-0 after:h-[2px] after:bg-[#2CF6FF] after:transition-transform after:duration-150 ${
+    `relative inline-flex items-center gap-1.5 min-h-[36px] px-2.5 font-mono text-xs uppercase tracking-[0.14em] whitespace-nowrap transition-colors after:content-[''] after:absolute after:left-2.5 after:right-2.5 after:bottom-0 after:h-[2px] after:bg-[var(--endfield-accent)] after:transition-transform after:duration-150 ${
       isActive
         ? 'text-[var(--ink-primary)] after:scale-x-100'
         : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] after:scale-x-0 hover:after:scale-x-100'
     }`;
 
   return (
-    <header className="sticky top-0 z-40 pt-safe border-b border-[var(--border-subtle)] bg-[#F5F8FC]/95 dark:bg-[#05080F]/95 backdrop-blur-md">
+    <header className="sticky top-0 z-40 pt-safe border-b border-[var(--border-subtle)] bg-[#F4F4F1]/95 dark:bg-[#090A0C]/95 backdrop-blur-md">
       {/* 1px calm aerospace cryo-cyan optical hairline */}
       <span
         aria-hidden="true"
         className="pointer-events-none absolute top-0 inset-x-0 h-[1px] opacity-55"
         style={{
           background:
-            'linear-gradient(90deg, transparent 0%, rgba(186, 226, 255, 0.35) 26%, rgba(44, 246, 255, 0.72) 50%, rgba(186, 226, 255, 0.35) 74%, transparent 100%)',
+            'linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.14) 26%, rgba(44, 232, 245, 0.45) 50%, rgba(255, 255, 255, 0.14) 74%, transparent 100%)',
         }}
       />
 
@@ -193,7 +193,7 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
           className="block h-full w-full origin-left"
           style={{
             transform: 'scaleX(0)',
-            background: 'linear-gradient(90deg, rgba(44, 246, 255, 0.28) 0%, #2CF6FF 86%, #BAEFFF 100%)',
+            background: 'linear-gradient(90deg, rgba(44, 232, 245, 0.22) 0%, var(--endfield-accent) 88%, #D9FAFD 100%)',
             boxShadow: '0 0 8px rgba(44, 246, 255, 0.45)',
           }}
         />
