@@ -8,6 +8,7 @@ import type { HudIntensityLevel } from '../design-system/useHudIntensity';
 import type { HudNavCluster } from './HudCommandDeck';
 import {
   buildPaletteNavigationItems,
+  getZeroResultsRescue,
   NAVIGATION_CHORDS,
   PALETTE_ACTIONS,
 } from './commandPaletteModel';
@@ -64,6 +65,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 }) => {
   const navigate = useNavigate();
   const [recentIds, setRecentIds] = useState(readRecentItems);
+  const [search, setSearch] = useState('');
   const navigationItems = useMemo(
     () => buildPaletteNavigationItems(navigationGroups),
     [navigationGroups],
@@ -158,6 +160,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   });
   const recentItems = [...recentRoutes, ...recentActions, ...recentHabits].slice(0, RECENT_LIMIT);
 
+  const activeNavItem = navigationItems.find((item) =>
+    item.to === '/' ? pathname === '/' : pathname.startsWith(item.to),
+  );
+  const rescue = useMemo(
+    () => (search.trim() ? getZeroResultsRescue(navigationItems, search) : null),
+    [navigationItems, search],
+  );
+
   return (
     <Dialog
       open={open}
@@ -172,6 +182,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             <span aria-hidden="true" className="hud-caret text-lg text-[var(--accent-primary)]">›</span>
             <Cmdk.Input
               autoFocus
+              value={search}
+              onValueChange={setSearch}
               aria-label="Command palette search"
               placeholder="Search routes, actions, habits…"
               className="min-h-12 w-full bg-transparent text-sm text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)]"
@@ -179,8 +191,73 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             <kbd className="shrink-0 font-mono text-[11px] text-[var(--ink-secondary)]">ESC</kbd>
           </div>
           <Cmdk.List aria-label="Command suggestions" className="max-h-[min(60vh,480px)] overflow-y-auto p-2">
-            <Cmdk.Empty className="px-3 py-6 text-center text-sm text-[var(--ink-secondary)]">
-              No matching commands.
+            <Cmdk.Empty className="px-3 py-4 text-left text-sm text-[var(--ink-secondary)]">
+              <div className="space-y-3" data-testid="cmdk-zero-results-rescue">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs text-[var(--ink-secondary)]">
+                    No exact match for <strong className="text-[var(--ink-primary)]">“{search}”</strong>
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setSearch('')}
+                    className="vossan-quiet-action px-2 py-0.5 chamfer-xs text-[11px] font-medium"
+                  >
+                    Clear search
+                  </button>
+                </div>
+
+                {rescue && rescue.fuzzyMatches.length > 0 && (
+                  <div className="space-y-1">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                      Closest Matches
+                    </p>
+                    <div className="space-y-1">
+                      {rescue.fuzzyMatches.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            if (item.kind === 'route' && item.route) {
+                              visit(item.id, item.route);
+                            } else if (item.actionId) {
+                              selectAction(item.actionId);
+                            }
+                          }}
+                          className="w-full flex items-center justify-between gap-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] px-3 py-2 text-left hover:border-[var(--accent-primary)] cursor-pointer transition-colors"
+                        >
+                          <span className="min-w-0">
+                            <span className="block text-xs font-semibold text-[var(--ink-primary)] truncate">{item.label}</span>
+                            <span className="block text-[11px] text-[var(--ink-secondary)] truncate">{item.description}</span>
+                          </span>
+                          <span className="font-mono text-[10px] uppercase text-[var(--accent-primary)] shrink-0">Open →</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {rescue && rescue.suggestedActions.length > 0 && (
+                  <div className="space-y-1">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                      Quick Actions
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                      {rescue.suggestedActions.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            if (item.actionId) selectAction(item.actionId);
+                          }}
+                          className="vossan-switch px-2.5 py-2 text-left cursor-pointer"
+                        >
+                          <span className="block text-xs font-medium text-[var(--ink-primary)] truncate">{item.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             </Cmdk.Empty>
 
             {recentItems.length > 0 && (
@@ -246,6 +323,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               </Cmdk.Group>
             )}
           </Cmdk.List>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-3 py-2 font-mono text-[10px] text-[var(--ink-muted)]">
+            <span>
+              Current: <strong className="text-[var(--ink-primary)]">{activeNavItem?.label ?? 'Workspace'}</strong>
+            </span>
+            <span className="hidden sm:inline">↑↓ Move · ↵ Select · ESC Close</span>
+          </div>
         </Cmdk>
       </div>
     </Dialog>
