@@ -685,6 +685,94 @@ export interface TelemetryRibbonProps {
   testId?: string;
 }
 
+/* -------------------------------------------------------------------------- */
+/* Single-Row Integrated Endfield Command Header (~42-46px on desktop)        */
+/* -------------------------------------------------------------------------- */
+export interface CommandHeaderProps {
+  code: string;
+  title: string;
+  subtitle?: string;
+  telemetry?: TelemetryRibbonItem[];
+  telemetryTestId?: string;
+  actions?: React.ReactNode;
+  className?: string;
+}
+
+export const CommandHeader: React.FC<CommandHeaderProps> = ({
+  code,
+  title,
+  subtitle,
+  telemetry,
+  telemetryTestId,
+  actions,
+  className = '',
+}) => (
+  <header className={`endfield-command-header shrink-0 ${className}`}>
+    <div className="flex items-center gap-2.5 min-w-0">
+      <span className="endfield-invert-plate shrink-0">{code}</span>
+      <div className="min-w-0">
+        <h1 className="font-display text-base sm:text-[18px] font-bold tracking-tight text-[var(--ink-primary)] leading-tight truncate">
+          {title}
+        </h1>
+        {subtitle && (
+          <p className="text-[11px] text-[var(--ink-muted)] leading-tight truncate max-w-xl">
+            {subtitle}
+          </p>
+        )}
+      </div>
+    </div>
+
+    {telemetry && telemetry.length > 0 && (
+      <div
+        data-testid={telemetryTestId}
+        className="hidden md:flex items-center gap-x-3 gap-y-1 min-w-0"
+      >
+        {telemetry.map((item, idx) => {
+          const accent = item.accentColor ?? 'var(--accent-primary)';
+          const isLit = item.active ?? true;
+          return (
+            <React.Fragment key={item.label}>
+              {idx > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="h-3 w-[1px] bg-[var(--border-strong)]/45 select-none shrink-0"
+                />
+              )}
+              <div className="inline-flex items-baseline gap-1.5 min-w-0">
+                <span
+                  aria-hidden="true"
+                  className="self-center h-[5px] w-[5px] shrink-0"
+                  style={{
+                    backgroundColor: isLit ? accent : 'var(--border-strong)',
+                    boxShadow: isLit ? `0 0 6px ${accent}` : undefined,
+                  }}
+                />
+                <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.11em] text-[var(--ink-muted)] whitespace-nowrap">
+                  {item.label}
+                </span>
+                <span className="font-mono text-[11.5px] font-bold tabular-nums text-[var(--ink-primary)] whitespace-nowrap">
+                  {item.value}
+                </span>
+                {item.note && (
+                  <span className="hidden xl:inline font-mono text-[9.5px] text-[var(--ink-muted)] whitespace-nowrap">
+                    {item.note}
+                  </span>
+                )}
+              </div>
+            </React.Fragment>
+          );
+        })}
+      </div>
+    )}
+
+    {actions && (
+      <div className="flex items-center gap-1.5 flex-wrap shrink-0 ml-auto">
+        {actions}
+      </div>
+    )}
+  </header>
+);
+
 export const TelemetryRibbon: React.FC<TelemetryRibbonProps> = ({
   items,
   statusLabel = 'SYS.OP',
