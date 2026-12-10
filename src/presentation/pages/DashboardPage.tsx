@@ -740,7 +740,7 @@ export const DashboardPage: React.FC = () => {
   const channelCallouts = calibrationRequired
     ? [
         { ch: 'CH-01', sector: 'habits' as const, label: 'Habits', readout: 'STANDBY', pct: 0, state: 'READY', color: 'var(--accent-primary)', to: '/habits' },
-        { ch: 'CH-02', sector: 'tasks' as const, label: 'Tasks', readout: 'STANDBY', pct: 0, state: 'READY', color: 'var(--ink-primary)', to: '/planner' },
+        { ch: 'CH-02', sector: 'tasks' as const, label: 'Tasks', readout: 'STANDBY', pct: 0, state: 'READY', color: 'var(--signal-teal)', to: '/planner' },
         { ch: 'CH-03', sector: 'focus' as const, label: 'Focus', readout: '00m / 45m', pct: 0, state: 'READY', color: 'var(--signal-emerald)', to: '/focus' },
         { ch: 'CH-04', sector: 'goals' as const, label: 'Goals', readout: 'STANDBY', pct: 0, state: 'READY', color: 'var(--highlight-primary)', to: '/goals' },
       ]
@@ -762,7 +762,7 @@ export const DashboardPage: React.FC = () => {
           readout: `${dailySummary.tasksCompleted}/${dailySummary.tasksTotalToday}`,
           pct: taskPct,
           state: taskPct >= 100 ? 'LOCKED' : taskPct > 0 ? 'LIVE' : 'READY',
-          color: 'var(--ink-primary)',
+          color: 'var(--signal-teal)',
           to: '/planner',
         },
         {
@@ -1006,7 +1006,7 @@ export const DashboardPage: React.FC = () => {
                 <span>CHANNEL TELEMETRY</span>
                 <span>VECTOR LINK</span>
               </div>
-              <div className="divide-y divide-[var(--border-subtle)]">
+              <div className="space-y-1.5">
                 {channelCallouts.map((row) => (
                   <Link
                     key={row.ch}
@@ -1033,7 +1033,7 @@ export const DashboardPage: React.FC = () => {
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-2.5">
-                      <ChannelLedBar percent={row.pct} color={row.color} segments={10} standby={calibrationRequired} />
+                      <span className="vossan-well inline-flex items-center px-1.5 py-1"><ChannelLedBar percent={row.pct} color={row.color} segments={10} standby={calibrationRequired} /></span>
                       <span className="endfield-state-tag shrink-0" data-state={row.state}>
                         {row.state}
                       </span>
@@ -1073,11 +1073,11 @@ export const DashboardPage: React.FC = () => {
                     {primaryAction.title}
                   </h2>
                 </div>
-                <div className="text-right shrink-0 pl-3 border-l border-[var(--border-subtle)]">
+                <div className="vossan-well px-3 py-2 text-right shrink-0">
                   <span className="block font-mono text-[8.5px] uppercase tracking-[0.16em] text-[var(--ink-muted)]">
                     {telemetryHeroLabel}
                   </span>
-                  <span className="font-hud text-[28px] font-black tracking-tight tabular-nums text-[var(--ink-primary)] leading-none">
+                  <span className="font-hud text-[26px] font-black tracking-tight tabular-nums text-[var(--ink-primary)] leading-none">
                     {telemetryHeroValue}
                   </span>
                 </div>
@@ -1207,7 +1207,7 @@ export const DashboardPage: React.FC = () => {
                     const matchedTask = item.task ?? data.tasks.find((t) => t.id === item.id);
                     return (
                       <li key={item.id}>
-                        <div className="vossan-interactive flex items-center justify-between gap-2.5 border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/55 px-3 py-2">
+                        <div className="vossan-quest-row vossan-interactive flex items-center justify-between gap-2.5 px-3 py-2">
                           <div className="min-w-0">
                             <p className="text-[12.5px] font-medium text-[var(--ink-primary)] truncate">
                               {item.title}
@@ -1260,7 +1260,7 @@ export const DashboardPage: React.FC = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <Link
                     to="/planner"
-                    className="vossan-interactive flex flex-col justify-between gap-2 border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/55 p-3 border-l-2 border-l-[var(--accent-primary)]"
+                    className="vossan-switch vossan-interactive flex flex-col justify-between gap-2 p-3 border-l-[3px] border-l-[var(--accent-primary)]"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
@@ -1279,7 +1279,7 @@ export const DashboardPage: React.FC = () => {
                   </Link>
                   <Link
                     to="/focus"
-                    className="vossan-interactive flex flex-col justify-between gap-2 border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/55 p-3 border-l-2 border-l-[var(--endfield-signal)]"
+                    className="vossan-switch vossan-interactive flex flex-col justify-between gap-2 p-3 border-l-[3px] border-l-[var(--endfield-signal)]"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
