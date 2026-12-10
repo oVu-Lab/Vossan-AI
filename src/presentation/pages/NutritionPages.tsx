@@ -27,7 +27,7 @@ import {
   Select,
   TextArea,
 } from '../design-system/primitives';
-import { ChamferPanel, SegmentedGauge, TelemetryRibbon , CommandHeader } from '../design-system/hud';
+import { ChamferPanel, CommandHeader, SegmentedGauge } from '../design-system/hud';
 
 /* -------------------------------------------------------------------------- */
 /* Screen 15: Nutrition & Food Journal                                        */
