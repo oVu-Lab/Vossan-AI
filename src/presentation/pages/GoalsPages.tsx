@@ -34,8 +34,7 @@ import {
   Select,
   TextArea,
 } from '../design-system/primitives';
-import { ChamferPanel, SegmentedGauge, TelemetryMetric, TelemetryRibbon , CommandHeader } from '../design-system/hud';
-import { HudPanel } from '../design-system/HudPanel';
+import { ChamferPanel, CommandHeader, SegmentedGauge, TelemetryMetric } from '../design-system/hud';
 
 const GOAL_CATEGORIES = [
   'Personal development',
@@ -407,7 +406,7 @@ export const GoalsPage: React.FC = () => {
           <div className="flex flex-col flex-1 min-h-0">
 
             {statusTab === 'blueprints' || (visibleGoals.length === 0 && statusTab !== 'completed') ? (
-              <div className="space-y-3">
+              <div className="space-y-3 flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1">
                 <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
                   4 MISSION BLUEPRINTS // SELECT TO ARM TRACK
                 </p>
@@ -592,11 +591,22 @@ export const GoalsPage: React.FC = () => {
 
                       {selectedMilestones.length > 0 ? (
                         <div className="relative pt-2">
-                          <span
-                            aria-hidden="true"
-                            className="hidden sm:block pointer-events-none absolute top-[22px] left-4 right-4 h-[1px] bg-[var(--endfield-hairline-strong)]"
-                          />
-                          <div className="relative grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                          {selectedMilestones.length > 1 && (
+                            <span
+                              aria-hidden="true"
+                              data-testid="goals-waypoint-connector"
+                              className="hidden sm:block pointer-events-none absolute top-[22px] left-4 right-4 h-[1px] bg-[var(--endfield-hairline-strong)]"
+                            />
+                          )}
+                          <div
+                            className={`relative grid grid-cols-1 gap-2.5 ${
+                              selectedMilestones.length === 1
+                                ? 'sm:grid-cols-1 max-w-md'
+                                : selectedMilestones.length === 2
+                                  ? 'sm:grid-cols-2'
+                                  : 'sm:grid-cols-3'
+                            }`}
+                          >
                             {selectedMilestones.map((ms, msIdx) => {
                               const isNext = !ms.completed && selectedMilestones.find((m) => !m.completed)?.id === ms.id;
                               return (
