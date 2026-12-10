@@ -85,6 +85,19 @@ export const WelcomePage: React.FC = () => {
           {/* Top Optical Conduit Edge */}
           <div aria-hidden="true" className="endfield-optical-edge absolute top-0 left-0 right-0" />
 
+          {/* Pure-SVG Hangar Blueprint Framing Underlay */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 1200 560"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute inset-0 h-full w-full opacity-70 dark:opacity-90"
+          >
+            <line x1="680" y1="0" x2="1200" y2="520" stroke="var(--endfield-accent)" strokeWidth="1" strokeOpacity="0.12" />
+            <line x1="728" y1="0" x2="1200" y2="472" stroke="var(--endfield-signal)" strokeWidth="1" strokeOpacity="0.12" />
+            <path d="M 980 0 A 220 220 0 0 0 1200 220" fill="none" stroke="var(--endfield-accent)" strokeWidth="1" strokeOpacity="0.16" strokeDasharray="6 6" />
+            <path d="M 0 380 A 180 180 0 0 1 180 560" fill="none" stroke="var(--endfield-signal)" strokeWidth="1" strokeOpacity="0.14" strokeDasharray="4 6" />
+          </svg>
+
           {/* Precision Visor Corner Brackets (Sole Framing Layer) */}
           <span aria-hidden="true" className="pointer-events-none absolute top-3 left-3 w-4 h-4 border-t-2 border-l-2 border-[var(--vossan-core-cyan)]/70" />
           <span aria-hidden="true" className="pointer-events-none absolute top-3 right-3 w-4 h-4 border-t-2 border-r-2 border-[var(--vossan-core-cyan)]/70" />
@@ -94,7 +107,7 @@ export const WelcomePage: React.FC = () => {
           {/* Top Hangar Telemetry Horizon Bar */}
           <div className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 pb-4 mb-6 border-b border-[var(--border-subtle)]/80">
             <div className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-              <span className="endfield-invert-plate">OS-00 // LOCAL-FIRST</span>
+              <span className="vossan-mecha-ribbon"><span>OS-00 // LOCAL-FIRST</span></span>
               <span className="inline-flex items-center gap-2 font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
                 <span
                   aria-hidden="true"

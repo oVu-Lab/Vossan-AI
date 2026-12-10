@@ -351,6 +351,18 @@ const AppRoutes: React.FC<{ workspaceEntered: boolean }> = ({ workspaceEntered }
       data.tasks.length === 0,
   );
 
+  // Prevent flashing the workspace AppShell on `/` before IndexedDB resolves whether
+  // a brand-new visitor should be redirected to `/welcome`.
+  const awaitingFreshRootResolution =
+    location.pathname === '/' &&
+    !data &&
+    !workspaceEntered &&
+    !hasEnteredWorkspaceSession();
+
+  if (awaitingFreshRootResolution) {
+    return <div className="min-h-screen bg-[var(--surface-canvas)]" aria-busy="true" />;
+  }
+
   return (
     <Suspense
       fallback={
