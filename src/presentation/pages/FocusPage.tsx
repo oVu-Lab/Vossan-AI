@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -18,6 +18,7 @@ import { useRegisterContextualUtility } from '../context/ContextualUtilityContex
 import { Button, Input, PageHeader, SectionHeader, SegmentedTabs } from '../design-system/primitives';
 import { SegmentedGauge } from '../design-system/hud';
 import { HudPanel } from '../design-system/HudPanel';
+import { useModalFocus } from '../design-system/modalFocus';
 import { playInterfaceSound } from '../design-system/sound';
 import { useHudIntensity } from '../design-system/useHudIntensity';
 import { triggerHudHaptic } from '../effects/triggerHudHaptic';
@@ -111,15 +112,9 @@ export const FocusPage: React.FC = () => {
   const [savingDistraction, setSavingDistraction] = useState(false);
   const [consoleTab, setConsoleTab] = useState<'stats' | 'boundaries' | 'history'>('stats');
   const [telemetryOpen, setTelemetryOpen] = useState(false);
-
-  useEffect(() => {
-    if (!telemetryOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setTelemetryOpen(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [telemetryOpen]);
+  const telemetryPanelRef = useRef<HTMLElement>(null);
+  const closeTelemetry = useCallback(() => setTelemetryOpen(false), []);
+  useModalFocus(telemetryOpen, telemetryPanelRef, closeTelemetry);
 
   const activeSessionIdRef = useRef<string | null>(null);
   const completionDispatchedRef = useRef(false);
@@ -667,13 +662,17 @@ export const FocusPage: React.FC = () => {
             onClick={() => setTelemetryOpen(false)}
           >
         <aside
+          ref={telemetryPanelRef}
           id="focus-telemetry-console"
           data-testid="focus-telemetry-drawer"
           role="dialog"
+          aria-modal="true"
           aria-label="Focus telemetry console"
+          tabIndex={-1}
           onClick={(e) => e.stopPropagation()}
-          className="endfield-docked-terminal endfield-drawer-slide w-full sm:w-[420px] h-full overflow-y-auto p-5 flex flex-col gap-3"
+          className="endfield-docked-terminal endfield-drawer-slide w-full sm:w-[420px] h-full flex flex-col pt-safe pb-safe"
         >
+          <div className="flex-1 overflow-y-auto overscroll-contain p-5 flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
             <div className="flex items-center gap-2">
               <span className="endfield-invert-plate">FC-02</span>
@@ -935,6 +934,7 @@ export const FocusPage: React.FC = () => {
                 )}
               </div>
             )}
+          </div>
         </aside>
           </div>
             );

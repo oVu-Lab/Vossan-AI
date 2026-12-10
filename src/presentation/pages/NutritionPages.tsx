@@ -281,10 +281,8 @@ export const NutritionJournalPage: React.FC = () => {
       <div className="endfield-stage grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch px-4 sm:px-6 py-4">
         <section className="lg:col-span-8 min-w-0 flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
-            <div className="flex items-baseline gap-2.5 min-w-0">
-              <span className="font-mono text-[10px] font-semibold tracking-[0.14em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                NU-01
-              </span>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="endfield-invert-plate">NU-01</span>
               <h2 className="font-display text-sm font-semibold uppercase tracking-[0.06em] text-[var(--ink-primary)]">
                 {deckTab === 'meals' ? 'Bio-Fuel Log' : 'Quick-Deploy Starters'}
               </h2>
@@ -404,10 +402,8 @@ export const NutritionJournalPage: React.FC = () => {
         <aside className="lg:col-span-4 min-w-0 flex flex-col justify-between gap-4 border-t lg:border-t-0 lg:border-l border-[var(--border-subtle)] pt-4 lg:pt-0 lg:pl-6">
           <div className="space-y-4">
             <div className="flex items-baseline justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
-              <div className="flex items-baseline gap-2">
-                <span className="font-mono text-[10px] font-semibold tracking-[0.14em] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                  NU-02
-                </span>
+              <div className="flex items-center gap-2">
+                <span className="endfield-invert-plate">NU-02</span>
                 <h2 className="font-display text-sm font-semibold uppercase tracking-[0.06em] text-[var(--ink-primary)]">
                   Optical Fuel Rhythm
                 </h2>
