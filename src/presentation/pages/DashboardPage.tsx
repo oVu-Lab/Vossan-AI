@@ -1201,9 +1201,9 @@ export const DashboardPage: React.FC = () => {
                 </Link>
               </div>
 
-              {guidance.topTodayItems.length > 0 ? (
+              {secondaryPriorityItems.length > 0 ? (
                 <ul className="space-y-1.5">
-                  {guidance.topTodayItems.slice(0, 3).map((item) => {
+                  {secondaryPriorityItems.slice(0, 3).map((item) => {
                     const matchedTask = item.task ?? data.tasks.find((t) => t.id === item.id);
                     return (
                       <li key={item.id}>
@@ -1251,7 +1251,13 @@ export const DashboardPage: React.FC = () => {
                   })}
                 </ul>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="space-y-2.5">
+                  {guidance.topTodayItems.length > 0 && (
+                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                      Primary directive locked above · secondary queue clear
+                    </p>
+                  )}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <Link
                     to="/planner"
                     className="vossan-interactive flex flex-col justify-between gap-2 border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/55 p-3 border-l-2 border-l-[var(--accent-primary)]"
@@ -1290,6 +1296,7 @@ export const DashboardPage: React.FC = () => {
                       </p>
                     </div>
                   </Link>
+                  </div>
                 </div>
               )}
             </section>
@@ -2043,7 +2050,7 @@ export const DashboardPage: React.FC = () => {
               </aside>
             </div>
           );
-          return typeof document === 'undefined' ? overlay : createPortal(overlay, document.body);
+          return typeof document !== 'undefined' ? createPortal(overlay, document.body) : overlay;
         })()}
 
       {/* Customize Dashboard Layout Dialog */}
