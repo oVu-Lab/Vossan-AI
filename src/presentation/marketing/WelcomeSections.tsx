@@ -61,14 +61,14 @@ export const FEATURE_ICONS: Record<FeatureIconKey, React.ComponentType<{ classNa
 
 /** Module-Specific Dominant Spectral Accents (Google AI-Era + Obsidian Mecha) */
 const MODULE_ACCENTS: Record<FeatureIconKey, { color: string; spectral?: boolean }> = {
-  habits: { color: '#0EE89A' },
-  coach: { color: '#7C6CFF', spectral: true },
-  goals: { color: '#7C6CFF' },
-  planner: { color: '#FF6B1A' },
-  focus: { color: '#2CF6FF' },
-  workouts: { color: '#FF6B1A' },
-  nutrition: { color: '#0EE89A' },
-  breathing: { color: '#67D9FF' },
+  habits: { color: 'var(--endfield-accent)' },
+  coach: { color: 'var(--endfield-accent)', spectral: true },
+  goals: { color: 'var(--endfield-accent)' },
+  planner: { color: 'var(--endfield-signal)' },
+  focus: { color: 'var(--endfield-accent)' },
+  workouts: { color: 'var(--endfield-signal)' },
+  nutrition: { color: 'var(--signal-emerald)' },
+  breathing: { color: 'var(--endfield-accent)' },
 };
 
 // Precomputed 60-tick chronometer ring for Focus tab
@@ -1107,7 +1107,7 @@ export const ModulesSection: React.FC = () => (
                 <div className={isFlagship ? 'sm:col-span-7 space-y-2' : 'space-y-2.5'}>
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className="w-8 h-8 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/70 dark:bg-[#0D1422] inline-flex items-center justify-center"
+                      className="w-8 h-8 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/70 dark:bg-[#16191E] inline-flex items-center justify-center"
                       style={{ color: accent.color }}
                     >
                       <Icon className="w-4 h-4" />
@@ -1122,7 +1122,7 @@ export const ModulesSection: React.FC = () => (
                   <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">{m.tagline}</p>
                 </div>
                 <div className={isFlagship ? 'sm:col-span-5' : ''}>
-                  <div className="chamfer-xs border border-[var(--border-subtle)]/80 bg-[var(--surface-subtle)]/50 dark:bg-[#05080F]/85 p-3">
+                  <div className="chamfer-xs border border-[var(--border-subtle)]/80 bg-[var(--surface-subtle)]/50 dark:bg-[#090A0C]/85 p-3">
                     <MicroInstrument icon={m.icon} accent={accent.color} />
                   </div>
                 </div>
@@ -1175,7 +1175,7 @@ export const PrivacySection: React.FC = () => {
         sub="Inspect the live data-routing schematic below. Local-only is the permanent default; encrypted sync is opt-in."
       />
       <div className="mt-8 grid gap-8 lg:grid-cols-[1.45fr_1fr] items-center">
-        <div className="chamfer-md border border-[var(--border-subtle)] dark:border-[rgba(205,224,248,0.16)] bg-[var(--surface-panel)] dark:bg-[#090F1A] p-4 sm:p-6 space-y-4">
+        <div className="chamfer-md border border-[var(--border-subtle)] dark:border-[rgba(205,224,248,0.16)] bg-[var(--surface-panel)] dark:bg-[#111316] p-4 sm:p-6 space-y-4">
           {/* Recessed .mecha-trough mode switch */}
           <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
             <div className="mecha-trough inline-flex gap-1 p-1" role="group" aria-label="Privacy architecture mode">
@@ -1374,7 +1374,7 @@ export const PrivacySection: React.FC = () => {
                 style={{ backgroundColor: color, opacity: 0.85 }}
               />
               <span
-                className="w-8 h-8 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] dark:bg-[#0D1422] shrink-0 inline-flex items-center justify-center mt-0.5"
+                className="w-8 h-8 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] dark:bg-[#16191E] shrink-0 inline-flex items-center justify-center mt-0.5"
                 style={{ color }}
               >
                 <Icon className="w-4 h-4" aria-hidden="true" />
@@ -1459,7 +1459,7 @@ export const TESTIMONIALS: readonly Testimonial[] = [];
 export const SocialProofSection: React.FC = () => (
   <section id="proof" aria-labelledby="proof-title" className={sectionWrap}>
     <SectionTitle code="05" kicker="VERIFIED OPEN SOURCE" id="proof-title" title="Built in the open, verified by automated tests" />
-    <div className="mt-8 chamfer-md border border-[var(--border-subtle)] dark:border-[rgba(205,224,248,0.14)] bg-[var(--surface-panel)] dark:bg-[#090F1A] grid sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
+    <div className="mt-8 chamfer-md border border-[var(--border-subtle)] dark:border-[rgba(205,224,248,0.14)] bg-[var(--surface-panel)] dark:bg-[#111316] grid sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
       <div className="p-6 space-y-1.5">
         <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">Automated Verification</p>
         <p className="font-display text-4xl font-bold tabular-nums text-[var(--ink-primary)]">
@@ -1492,7 +1492,7 @@ export const SocialProofSection: React.FC = () => (
       {['CSP: STRICT', 'E2EE: AES-256-GCM', 'CSRF: ENFORCED', 'TURNSTILE: BOT SHIELD'].map((c) => (
         <li
           key={c}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)]/80 dark:bg-[#0D1422] font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--signal-emerald)]"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)]/80 dark:bg-[#16191E] font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--signal-emerald)]"
         >
           <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--signal-emerald)]" />
           <span>{c}</span>
@@ -1556,8 +1556,8 @@ export const PricingTeaserSection: React.FC = () => (
             key={p.id}
             className={`relative chamfer-md p-5 sm:p-6 flex flex-col justify-between gap-5 overflow-hidden border ${
               isFlagship
-                ? 'border-[#2CF6FF]/55 bg-[var(--surface-elevated)] dark:bg-[#0D1422] shadow-[0_20px_48px_-18px_rgba(44,246,255,0.18)]'
-                : 'border-[var(--border-subtle)] dark:border-[rgba(205,224,248,0.12)] bg-[var(--surface-panel)] dark:bg-[#090F1A]'
+                ? 'border-[#2CF6FF]/55 bg-[var(--surface-elevated)] dark:bg-[#16191E] shadow-[0_20px_48px_-18px_rgba(44,246,255,0.18)]'
+                : 'border-[var(--border-subtle)] dark:border-[rgba(205,224,248,0.12)] bg-[var(--surface-panel)] dark:bg-[#111316]'
             }`}
           >
             {isFlagship && (
