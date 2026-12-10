@@ -532,8 +532,9 @@ export const GoalsPage: React.FC = () => {
                     <div className="relative z-10 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                       <div className="space-y-1.5 min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2 font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                          <span className="endfield-invert-plate">GL-01</span>
                           <span className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                            GL-01 // {activeSelectedGoal.category}
+                            {activeSelectedGoal.category}
                           </span>
                           <span>·</span>
                           <span>{activeSelectedGoal.horizon}-TERM</span>
