@@ -343,33 +343,14 @@ export const NutritionJournalPage: React.FC = () => {
                 ))}
               </div>
 
-              {/* Bio-Fuel Readiness Cadence Strip */}
-              <div className="pt-3 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                {[
-                  { tag: 'HYDRATION', title: 'Anchor Morning Water', note: 'Start with 500ml water before first caffeine block.' },
-                  { tag: 'CADENCE', title: '4-Slot Energy Rhythm', note: 'Balanced spacing keeps afternoon focus sharp.' },
-                  { tag: 'PRIVACY', title: 'Local-Only Food Log', note: 'Entries and AI photo estimates stay on your device.' },
-                ].map((tip) => (
-                  <div key={tip.tag} className="vossan-bay p-3.5 space-y-1 border-t border-t-[var(--endfield-accent)]/35">
-                    <span className="block font-mono text-[9px] font-semibold uppercase tracking-[0.15em] text-[var(--endfield-accent)]">
-                      {tip.tag}
-                    </span>
-                    <p className="font-display text-xs font-semibold text-[var(--ink-primary)]">
-                      {tip.title}
-                    </p>
-                    <p className="text-[11px] text-[var(--ink-muted)] leading-relaxed">
-                      {tip.note}
-                    </p>
-                  </div>
-                ))}
-              </div>
+
             </div>
           ) : (
             <ul className="space-y-2">
               {filteredMeals.map((m) => (
                 <li
                   key={m.id}
-                  className="endfield-strip group px-4 py-3 flex items-start justify-between gap-3 transition-colors"
+                  className="vossan-bay vossan-interactive group px-4 py-3 flex items-start justify-between gap-3 border-l-2 border-l-[var(--endfield-accent)]"
                 >
                   <div className="grid sm:grid-cols-12 gap-2 sm:gap-4 flex-1 min-w-0 items-baseline">
                     <div className="sm:col-span-3 shrink-0">
@@ -413,7 +394,7 @@ export const NutritionJournalPage: React.FC = () => {
           </div>
         </section>
 
-        <aside className="lg:col-span-4 min-w-0 flex flex-col justify-between gap-3 border-t lg:border-t-0 lg:border-l border-[var(--border-subtle)] pt-3 lg:pt-0 lg:pl-5 lg:min-h-0 lg:overflow-y-auto overscroll-contain">
+        <aside className="vossan-bay lg:col-span-4 min-w-0 flex flex-col justify-between gap-3 p-4 lg:min-h-0 lg:overflow-y-auto overscroll-contain">
           <div className="space-y-4">
             <div className="flex items-baseline justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
               <div className="flex items-center gap-2">

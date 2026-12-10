@@ -642,29 +642,32 @@ export const AppShell: React.FC = () => {
             ariaLabel={`Current streak ${streak}`}
             animateChange={hudIntensity.level !== 'minimal'}
           />
-          <TelemetryChip
-            to="/achievements"
-            testId={isCompact ? 'sidebar-xp-card' : undefined}
-            compact
-            className="sm:hidden"
-            label="LV"
-            value={`${String(levelInfo.level).padStart(2, '0')} · ${xpSummary.displayedXp} XP`}
-            ariaLabel={`Operator rank clearance: ${levelInfo.title}, level ${levelInfo.level}, ${xpSummary.displayedXp} XP`}
-            animateChange={hudIntensity.level !== 'minimal'}
-          />
+          <span data-vfx-xp-target="true" className="inline-flex sm:hidden">
+            <TelemetryChip
+              to="/achievements"
+              testId={isCompact ? 'sidebar-xp-card' : undefined}
+              compact
+              label="LV"
+              value={`${String(levelInfo.level).padStart(2, '0')} · ${xpSummary.displayedXp} XP`}
+              ariaLabel={`Operator rank clearance: ${levelInfo.title}, level ${levelInfo.level}, ${xpSummary.displayedXp} XP`}
+              animateChange={hudIntensity.level !== 'minimal'}
+            />
+          </span>
         </div>
 
         <div className="hidden min-w-0 flex-1 items-center justify-center gap-1.5 overflow-hidden px-1 sm:flex">
-          <TelemetryChip
-            to="/achievements"
-            testId={isCompact ? undefined : 'sidebar-xp-card'}
-            compact
-            label="RANK"
-            tone="accent"
-            value={`LV ${String(levelInfo.level).padStart(2, '0')} · ${xpSummary.displayedXp} XP`}
-            ariaLabel={`Operator rank clearance: ${levelInfo.title}, level ${levelInfo.level}, ${xpSummary.displayedXp} XP`}
-            animateChange={hudIntensity.level !== 'minimal'}
-          />
+          <span data-vfx-xp-target="true" className="inline-flex">
+            <TelemetryChip
+              to="/achievements"
+              testId={isCompact ? undefined : 'sidebar-xp-card'}
+              compact
+              label="RANK"
+              tone="accent"
+              value={`LV ${String(levelInfo.level).padStart(2, '0')} · ${xpSummary.displayedXp} XP`}
+              ariaLabel={`Operator rank clearance: ${levelInfo.title}, level ${levelInfo.level}, ${xpSummary.displayedXp} XP`}
+              animateChange={hudIntensity.level !== 'minimal'}
+            />
+          </span>
           <span className="hidden font-mono text-[9.5px] text-[var(--border-strong)] opacity-60 select-none md:inline" aria-hidden="true">//</span>
           <div className="hidden md:block">
             <TelemetryChip compact label="Streak" value={streak} tone="amber" ariaLabel={`Current streak ${streak}`} animateChange={hudIntensity.level !== 'minimal'} />
@@ -675,26 +678,13 @@ export const AppShell: React.FC = () => {
           </div>
           <span className="hidden font-mono text-[9.5px] text-[var(--border-strong)] opacity-60 select-none xl:inline" aria-hidden="true">//</span>
           <div className="hidden xl:flex items-center gap-1.5">
-            {!isOnline ? (
-              <div
-                role="status"
-                aria-live="polite"
-                data-testid="pwa-offline-banner"
-                className="inline-flex h-[22px] items-center gap-1.5 border border-[var(--state-warning)]/50 bg-[var(--state-warning)]/10 px-2 font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--state-warning)]"
-                title="Offline mode: local workspace data works normally; cloud sync, billing, and AI require a connection."
-              >
-                <WifiOff className="w-3 h-3 shrink-0" aria-hidden="true" />
-                <span className="font-semibold">Offline · Local Vault</span>
-              </div>
-            ) : (
-              <TelemetryChip
-                compact
-                label="Sync"
-                value={syncState}
-                tone="emerald"
-                animateChange={hudIntensity.level !== 'minimal'}
-              />
-            )}
+            <TelemetryChip
+              compact
+              label="Sync"
+              value={isOnline ? syncState : 'Offline'}
+              tone={isOnline ? 'emerald' : 'amber'}
+              animateChange={hudIntensity.level !== 'minimal'}
+            />
           </div>
           <span className="hidden font-mono text-[9.5px] text-[var(--border-strong)] opacity-60 select-none 2xl:inline" aria-hidden="true">//</span>
           <div className="hidden 2xl:block">
@@ -809,6 +799,21 @@ export const AppShell: React.FC = () => {
           </button>
         </div>
       </header>
+      {!isOnline && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="pwa-offline-banner"
+          className="relative z-20 flex shrink-0 items-center justify-center gap-2 border-b border-[var(--state-warning)]/40 bg-[var(--state-warning)]/10 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--state-warning)]"
+          title="Offline mode: local workspace data works normally; cloud sync, billing, and AI require a connection."
+        >
+          <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span className="font-semibold">Offline · Local Vault Active</span>
+          <span className="hidden sm:inline text-[var(--ink-secondary)]">
+            — workspace data saves locally; sync &amp; AI resume on reconnect
+          </span>
+        </div>
+      )}
       <Sheet open={mobileOverflowOpen} onClose={() => setMobileOverflowOpen(false)} title="System Controls">
         <div className="space-y-4 p-1">
           <div className="flex gap-2">
