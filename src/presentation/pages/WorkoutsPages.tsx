@@ -290,7 +290,7 @@ export const WorkoutsDashboardPage: React.FC = () => {
                   return (
                     <article
                       key={tpl.id}
-                      className="endfield-strip group relative px-4 py-3.5 transition-colors"
+                      className="vossan-bay vossan-interactive group relative px-5 py-4 border-l-2 border-l-[var(--endfield-accent)]"
                     >
                       <div className="grid sm:grid-cols-12 gap-4 items-center">
                         <div className="sm:col-span-5 flex items-start gap-3 min-w-0">
@@ -343,6 +343,46 @@ export const WorkoutsDashboardPage: React.FC = () => {
                     </article>
                   );
                 })}
+              </div>
+              {/* Rapid Conditioning 1-Click Micro-Sessions */}
+              <div className="pt-2 space-y-2 shrink-0">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.15em] text-[var(--ink-muted)]">
+                    RAPID CONDITIONING // 1-CLICK QUICK LOG
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setDeckTab('quick-log')}
+                    className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--endfield-accent)] hover:underline cursor-pointer"
+                  >
+                    ALL PRESETS →
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {quickMovePresets.slice(0, 3).map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={(e) => void handleQuickLogPreset(preset, e)}
+                      className="vossan-bay vossan-interactive text-left p-3 flex flex-col justify-between gap-1.5 cursor-pointer border-l-2 border-l-[var(--signal-emerald)]"
+                    >
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="font-hud text-base font-bold tabular-nums text-[var(--ink-primary)]">
+                          {preset.minutes}<span className="font-mono text-[9px] font-normal text-[var(--ink-muted)] ml-0.5">M</span>
+                        </span>
+                        <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] text-[var(--signal-emerald)]">
+                          + LOG
+                        </span>
+                      </div>
+                      <p className="font-display text-xs font-semibold text-[var(--ink-primary)] truncate">
+                        {preset.title}
+                      </p>
+                      <p className="font-mono text-[9.5px] text-[var(--ink-muted)] truncate">
+                        {preset.type}
+                      </p>
+                    </button>
+                  ))}
+                </div>
               </div>
               <div className="flex items-center justify-between pt-2.5 border-t border-[var(--border-subtle)] text-[11px] font-mono text-[var(--ink-muted)]">
                 <span>{data.workoutTemplates.length} templates ready</span>
