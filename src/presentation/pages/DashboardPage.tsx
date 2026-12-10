@@ -52,6 +52,7 @@ import { summarizeHudChart } from '../design-system/hudChartModel';
 import { triggerHudBurst } from '../effects/triggerHudBurst';
 import { triggerHudHaptic } from '../effects/triggerHudHaptic';
 import { emitMechaVfx, MECHA_REACTOR_SURGE_EVENT } from '../design-system/MechaVfxLayer';
+import { emitCockpitFocus, type CockpitFocusChannel } from '../design-system/CockpitCanvas3D';
 import { OrbitalSignalSigil } from '../design-system/OrbitalSignalSigil';
 import { mapLevelToSigilTier, ORBITAL_SIGIL_SPECS } from '../design-system/orbitalSigilSpec';
 import { playInterfaceSound } from '../design-system/sound';
@@ -1011,10 +1012,34 @@ export const DashboardPage: React.FC = () => {
                   <Link
                     key={row.ch}
                     to={row.to}
-                    onMouseEnter={() => setHighlightedChannel(row.sector)}
-                    onMouseLeave={() => setHighlightedChannel(null)}
-                    onFocus={() => setHighlightedChannel(row.sector)}
-                    onBlur={() => setHighlightedChannel(null)}
+                    onMouseEnter={() => {
+                      setHighlightedChannel(row.sector);
+                      const chMap: Record<string, CockpitFocusChannel> = {
+                        habits: 'habits',
+                        tasks: 'planner',
+                        focus: 'focus',
+                        goals: 'goals',
+                      };
+                      emitCockpitFocus(chMap[row.sector] ?? 'overview');
+                    }}
+                    onMouseLeave={() => {
+                      setHighlightedChannel(null);
+                      emitCockpitFocus('overview');
+                    }}
+                    onFocus={() => {
+                      setHighlightedChannel(row.sector);
+                      const chMap: Record<string, CockpitFocusChannel> = {
+                        habits: 'habits',
+                        tasks: 'planner',
+                        focus: 'focus',
+                        goals: 'goals',
+                      };
+                      emitCockpitFocus(chMap[row.sector] ?? 'overview');
+                    }}
+                    onBlur={() => {
+                      setHighlightedChannel(null);
+                      emitCockpitFocus('overview');
+                    }}
                     style={{ borderLeftColor: row.color }}
                     className="endfield-callout group"
                   >
@@ -1179,13 +1204,13 @@ export const DashboardPage: React.FC = () => {
               </div>
             </section>
 
-            {/* Live Operational Queue & Flight-Window Readiness Bay (replaces redundant nav grid) */}
+            {/* Open Floating Operational Queue (Zero Nested Boxes) */}
             <section
               aria-label="Operational queue"
               data-testid="dashboard-module-cluster"
-              className="vossan-bay p-4 space-y-3"
+              className="pt-2 space-y-2.5"
             >
-              <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
+              <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--border-subtle)]">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="h-1.5 w-1.5 bg-[var(--accent-primary)] shadow-[0_0_6px_var(--accent-primary)] shrink-0" aria-hidden="true" />
                   <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)]">
@@ -1202,14 +1227,14 @@ export const DashboardPage: React.FC = () => {
               </div>
 
               {secondaryPriorityItems.length > 0 ? (
-                <ul className="space-y-1.5">
+                <ul className="divide-y divide-[var(--border-subtle)]">
                   {secondaryPriorityItems.slice(0, 3).map((item) => {
                     const matchedTask = item.task ?? data.tasks.find((t) => t.id === item.id);
                     return (
                       <li key={item.id}>
-                        <div className="vossan-interactive flex items-center justify-between gap-2.5 border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/55 px-3 py-2">
+                        <div className="endfield-strip flex items-center justify-between gap-2.5 py-2 px-1.5 border-l-2 border-l-[var(--accent-primary)]/50 pl-3">
                           <div className="min-w-0">
-                            <p className="text-[12.5px] font-medium text-[var(--ink-primary)] truncate">
+                            <p className="text-[13px] font-medium text-[var(--ink-primary)] truncate">
                               {item.title}
                             </p>
                             <p className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
@@ -1251,51 +1276,49 @@ export const DashboardPage: React.FC = () => {
                   })}
                 </ul>
               ) : (
-                <div className="space-y-2.5">
+                <div className="space-y-2">
                   {guidance.topTodayItems.length > 0 && (
                     <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
                       Primary directive locked above · secondary queue clear
                     </p>
                   )}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <Link
-                    to="/planner"
-                    className="vossan-interactive flex flex-col justify-between gap-2 border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/55 p-3 border-l-2 border-l-[var(--accent-primary)]"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                        {guidance.currentBlock} WINDOW
+                  <div className="divide-y divide-[var(--border-subtle)]">
+                    <Link
+                      to="/planner"
+                      className="endfield-callout group"
+                      style={{ borderLeftColor: 'var(--endfield-accent)' }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-display text-[13px] font-semibold text-[var(--ink-primary)] group-hover:text-[var(--endfield-accent)] transition-colors">
+                          Deploy Today&apos;s Flight Plan
+                        </span>
+                        <span className="inline-flex items-center gap-1 font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                          {dailySummary.tasksCompleted}/{dailySummary.tasksTotalToday} DONE
+                          <ArrowRight className="w-3 h-3 text-[var(--endfield-accent)]" />
+                        </span>
+                      </div>
+                      <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                        {guidance.currentBlock} WINDOW READY
                       </span>
-                      <ArrowRight className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                    </div>
-                    <div>
-                      <p className="font-display text-[13px] font-bold text-[var(--ink-primary)]">
-                        Deploy Today&apos;s Flight Plan
-                      </p>
-                      <p className="font-mono text-[9.5px] text-[var(--ink-muted)] mt-0.5">
-                        {dailySummary.tasksCompleted}/{dailySummary.tasksTotalToday} tasks executed
-                      </p>
-                    </div>
-                  </Link>
-                  <Link
-                    to="/focus"
-                    className="vossan-interactive flex flex-col justify-between gap-2 border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/55 p-3 border-l-2 border-l-[var(--endfield-signal)]"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                        CHRONO-CORE
+                    </Link>
+                    <Link
+                      to="/focus"
+                      className="endfield-callout group"
+                      style={{ borderLeftColor: 'var(--endfield-signal)' }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-display text-[13px] font-semibold text-[var(--ink-primary)] group-hover:text-[var(--endfield-signal)] transition-colors">
+                          Arm 25m Deep Focus
+                        </span>
+                        <span className="inline-flex items-center gap-1 font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                          {dailySummary.focusMinutesToday}/{dailySummary.focusGoalMinutes}M
+                          <Timer className="w-3 h-3 text-[var(--endfield-signal)]" />
+                        </span>
+                      </div>
+                      <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                        CHRONO-CORE STANDBY
                       </span>
-                      <Timer className="w-3.5 h-3.5 text-[var(--endfield-signal)]" />
-                    </div>
-                    <div>
-                      <p className="font-display text-[13px] font-bold text-[var(--ink-primary)]">
-                        Arm 25m Deep Focus
-                      </p>
-                      <p className="font-mono text-[9.5px] text-[var(--ink-muted)] mt-0.5">
-                        {dailySummary.focusMinutesToday}/{dailySummary.focusGoalMinutes}m logged today
-                      </p>
-                    </div>
-                  </Link>
+                    </Link>
                   </div>
                 </div>
               )}
