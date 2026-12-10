@@ -27,7 +27,7 @@ import {
   Select,
   TextArea,
 } from '../design-system/primitives';
-import { ChamferPanel, SegmentedGauge, TelemetryRibbon } from '../design-system/hud';
+import { ChamferPanel, SegmentedGauge, TelemetryRibbon , CommandHeader } from '../design-system/hud';
 import { emitMechaVfx } from '../design-system/MechaVfxLayer';
 import { playInterfaceSound } from '../design-system/sound';
 
@@ -213,41 +213,22 @@ export const WorkoutsDashboardPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-3">
-      <PageHeader
+    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
+      <CommandHeader
+        code="WK-00"
         title="Workouts & Activity"
-        subtitle="Personal movement logging and routine templates — general fitness tracking only, not medical or physical therapy advice."
-        actions={
-          <>
-            <Button size="sm" variant="secondary" onClick={() => navigate('/workouts/library')}>
-              Library
-            </Button>
-            <Button size="sm" variant="secondary" onClick={() => setActivityModal(true)}>
-              <Activity className="w-3.5 h-3.5" />
-              Log Movement
-            </Button>
-            <Button size="sm" onClick={() => navigate('/workouts/session')}>
-              <Play className="w-3.5 h-3.5" />
-              Start Session
-            </Button>
-          </>
-        }
-      />
-
-      <TelemetryRibbon
-        testId="workouts-telemetry-ribbon"
-        items={[
+        subtitle="General fitness tracking only — not medical or physical therapy advice."
+        telemetryTestId="workouts-telemetry-ribbon"
+        telemetry={[
           {
-            label: 'This Week',
+            label: 'Week',
             value: `${last7Count}/${weeklyGoalSessions}`,
-            note: `${weeklyProgressPct}%`,
             accentColor: 'var(--accent-primary)',
             active: last7Count > 0,
           },
           {
-            label: 'Total Movement',
+            label: 'Total',
             value: `${totalMinutes}m`,
-            note: `${sessions.length} sessions`,
             accentColor: 'var(--signal-emerald)',
             active: totalMinutes > 0,
           },
@@ -257,18 +238,27 @@ export const WorkoutsDashboardPage: React.FC = () => {
             accentColor: 'var(--highlight-primary)',
             active: data.workoutTemplates.length > 0,
           },
-          {
-            label: 'Avg Session',
-            value: avgMinutes > 0 ? `${avgMinutes}m` : '15–25m',
-            accentColor: 'var(--signal-teal)',
-            active: avgMinutes > 0,
-          },
         ]}
+        actions={
+          <>
+            <Button size="sm" variant="secondary" onClick={() => navigate('/workouts/library')} className="!min-h-[28px] !py-0.5 !px-2.5">
+              Library
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => setActivityModal(true)} className="!min-h-[28px] !py-0.5 !px-2.5">
+              <Activity className="w-3.5 h-3.5" />
+              Log Movement
+            </Button>
+            <Button size="sm" onClick={() => navigate('/workouts/session')} className="!min-h-[28px] !py-0.5 !px-2.5">
+              <Play className="w-3.5 h-3.5" />
+              Start Session
+            </Button>
+          </>
+        }
       />
 
-      {/* Unboxed Pilot Conditioning Loadout — Open Endfield Drafting Stage */}
-      <div className="endfield-stage grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch lg:min-h-0 lg:flex-1 px-4 sm:px-6 py-4">
-        <section className="lg:col-span-8 min-w-0 flex flex-col gap-3">
+      {/* Zero-Scroll Pilot Conditioning Loadout — Open Endfield Drafting Stage */}
+      <div className="endfield-stage grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch lg:min-h-0 lg:flex-1 px-3 sm:px-5 py-3">
+        <section className="lg:col-span-8 min-w-0 flex flex-col gap-2.5 lg:min-h-0">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="endfield-invert-plate">WK-01</span>
@@ -293,8 +283,8 @@ export const WorkoutsDashboardPage: React.FC = () => {
           </div>
 
           {deckTab === 'routines' && (
-            <div className="flex flex-col gap-3 flex-1 justify-between">
-              <div className="space-y-2.5">
+            <div className="flex flex-col gap-2 flex-1 min-h-0 justify-between">
+              <div className="space-y-2 flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1">
                 {data.workoutTemplates.map((tpl, idx) => {
                   const totalSets = tpl.exercises.reduce((sum, ex) => sum + ex.sets, 0);
                   return (
@@ -432,7 +422,7 @@ export const WorkoutsDashboardPage: React.FC = () => {
           )}
         </section>
 
-        <aside className="lg:col-span-4 min-w-0 flex flex-col justify-between gap-4 border-t lg:border-t-0 lg:border-l border-[var(--border-subtle)] pt-4 lg:pt-0 lg:pl-6">
+        <aside className="lg:col-span-4 min-w-0 flex flex-col justify-between gap-3 border-t lg:border-t-0 lg:border-l border-[var(--border-subtle)] pt-3 lg:pt-0 lg:pl-5 lg:min-h-0 lg:overflow-y-auto overscroll-contain">
           <div className="space-y-4">
             <div className="flex items-baseline justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
               <div className="flex items-center gap-2">
