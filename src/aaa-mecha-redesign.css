@@ -171,8 +171,6 @@
   border: 1px solid var(--vossan-bay-border);
   box-shadow: var(--vossan-bay-shadow);
   clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 
 /* Subtle machined top-right chamfer highlight notch */
@@ -210,8 +208,6 @@
     inset 0 1px 0 rgba(226, 246, 255, 0.22),
     inset 1px 0 0 rgba(210, 238, 255, 0.10),
     inset 0 0 42px -20px rgba(44, 246, 255, 0.22);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
 }
 
 :root:not(.dark) .vossan-bay-hero,
@@ -1061,4 +1057,185 @@
   background:
     radial-gradient(780px circle at 24% 28%, rgba(44, 246, 255, 0.13) 0%, transparent 62%),
     radial-gradient(580px circle at 80% 24%, rgba(255, 107, 26, 0.085) 0%, transparent 58%);
+}
+
+/* ==========================================================================
+   PILLAR 2 — PERCEPTUAL OKLCH, MICRO-GRAIN MATERIALITY & OPTICAL TYPOGRAPHY
+   ========================================================================== */
+
+:root {
+  --vossan-cut-outer: 16px;
+  --vossan-cut-inner: 8px;
+  --vossan-cut-chip: 6px;
+  --vossan-micro-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E");
+}
+
+.dark {
+  --vossan-micro-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.042'/%3E%3C/svg%3E");
+}
+
+/* Perceptually uniform OKLCH surface & signal calibration (sRGB fallbacks preserved in index.css) */
+@supports (color: oklch(0.5 0.1 200)) {
+  :root {
+    --vossan-l0-void: oklch(0.948 0.010 248);
+    --vossan-l1-well: oklch(0.916 0.015 248);
+    --vossan-l2-chassis: oklch(0.988 0.004 248);
+    --vossan-l3-focal: oklch(0.475 0.178 256);
+    --vossan-l3-focal-hi: oklch(0.545 0.172 252);
+    --vossan-bay-border: oklch(0.24 0.028 255 / 0.16);
+    --vossan-well-border: oklch(0.24 0.028 255 / 0.13);
+    --endfield-accent: oklch(0.475 0.178 256);
+    --endfield-signal: oklch(0.62 0.195 44);
+  }
+
+  .dark {
+    --vossan-l0-void: oklch(0.142 0.020 255);
+    --vossan-l1-well: oklch(0.118 0.018 256);
+    --vossan-l2-chassis: oklch(0.198 0.025 250);
+    --vossan-l3-focal: oklch(0.845 0.142 204);
+    --vossan-l3-focal-hi: oklch(0.905 0.112 202);
+    --vossan-bay-border: oklch(0.80 0.065 235 / 0.22);
+    --vossan-well-border: oklch(0.76 0.055 235 / 0.15);
+    --endfield-accent: oklch(0.845 0.142 204);
+    --endfield-signal: oklch(0.71 0.192 44);
+  }
+}
+
+/* Bead-blasted anodized hardware micro-grain overlay (zero extra DOM nodes) */
+.vossan-bay::before,
+.vossan-bay-hero::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background-image: var(--vossan-micro-grain);
+  background-repeat: repeat;
+  z-index: 0;
+  mix-blend-mode: overlay;
+}
+
+.vossan-bay > *,
+.vossan-bay-hero > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Concentric inner chamfer well (innerCut = max(4px, outerCut - pad)) */
+.vossan-well-concentric {
+  position: relative;
+  background: var(--vossan-well-bg);
+  border: 1px solid var(--vossan-well-border);
+  box-shadow: var(--vossan-well-shadow);
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--vossan-cut-inner)) 0,
+    100% var(--vossan-cut-inner),
+    100% 100%,
+    0 100%
+  );
+}
+
+/* Isolation Effect (Von Restorff): ONE highest-luminance focal primary CTA per viewport */
+.vossan-focal-cta {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #F8FCFF;
+  background: linear-gradient(180deg, #1E6BE6 0%, #1456C6 100%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+  box-shadow:
+    0 10px 26px -8px rgba(20, 86, 198, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.36);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, filter 160ms ease;
+  cursor: pointer;
+}
+
+.vossan-focal-cta:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow:
+    0 14px 32px -8px rgba(20, 86, 198, 0.68),
+    inset 0 1px 0 rgba(255, 255, 255, 0.48);
+}
+
+.vossan-focal-cta:active {
+  transform: translateY(1px);
+}
+
+.dark .vossan-focal-cta {
+  color: #041320;
+  background: linear-gradient(180deg, #6DF9FF 0%, #2CF6FF 58%, #0FD8EA 100%);
+  border: 1px solid rgba(235, 253, 255, 0.72);
+  box-shadow:
+    0 12px 30px -8px rgba(44, 246, 255, 0.52),
+    0 0 18px -4px rgba(44, 246, 255, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.dark .vossan-focal-cta:hover {
+  filter: brightness(1.05);
+  box-shadow:
+    0 16px 36px -8px rgba(44, 246, 255, 0.68),
+    0 0 24px -4px rgba(44, 246, 255, 0.50),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+/* Visibly quiet secondary hardware control (never competes with focal CTA) */
+.vossan-quiet-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--ink-secondary);
+  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
+  cursor: pointer;
+}
+
+.vossan-quiet-action:hover {
+  border-color: var(--border-strong);
+  color: var(--ink-primary);
+  background: var(--surface-subtle);
+}
+
+/* Print-Grade Optical Micro-Typography */
+body {
+  font-optical-sizing: auto;
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3, .font-display {
+  text-wrap: balance;
+  font-optical-sizing: auto;
+}
+
+p {
+  text-wrap: pretty;
+  hanging-punctuation: first last;
+}
+
+.vossan-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Offscreen rendering optimization for below-the-fold marketing bands */
+.vossan-cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 560px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vossan-focal-cta:hover,
+  .vossan-focal-cta:active {
+    transform: none;
+  }
 }

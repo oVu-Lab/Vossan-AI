@@ -194,14 +194,14 @@ export const WelcomePage: React.FC = () => {
         </div>
       </section>
 
-      <LiveDemoSection onLaunch={handleLaunch} />
-      <ModulesSection />
-      <PrivacySection />
-      <HowItWorksSection />
-      <SocialProofSection />
-      <PricingTeaserSection />
-      <FaqSection />
-      <FinalCtaSection onLaunch={handleLaunch} />
+      <div className="vossan-cv-auto"><LiveDemoSection onLaunch={handleLaunch} /></div>
+      <div className="vossan-cv-auto"><ModulesSection /></div>
+      <div className="vossan-cv-auto"><PrivacySection /></div>
+      <div className="vossan-cv-auto"><HowItWorksSection /></div>
+      <div className="vossan-cv-auto"><SocialProofSection /></div>
+      <div className="vossan-cv-auto"><PricingTeaserSection /></div>
+      <div className="vossan-cv-auto"><FaqSection /></div>
+      <div className="vossan-cv-auto"><FinalCtaSection onLaunch={handleLaunch} /></div>
 
       {/* Sticky bottom CTA (mobile only, after the hero) */}
       <div
