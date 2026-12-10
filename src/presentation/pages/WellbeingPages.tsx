@@ -44,7 +44,7 @@ import {
   Select,
   TextArea,
 } from '../design-system/primitives';
-import { ChamferPanel, TelemetryRibbon } from '../design-system/hud';
+import { ChamferPanel, TelemetryRibbon , CommandHeader } from '../design-system/hud';
 import { HudPanel } from '../design-system/HudPanel';
 
 /* -------------------------------------------------------------------------- */
@@ -911,21 +911,36 @@ export const BreathingPage: React.FC = () => {
   const scale = running ? currentPhase.scale : 1;
 
   return (
-    <div className="flex flex-col gap-4">
-      <PageHeader
+    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
+      <CommandHeader
+        code="BR-00"
         title="Breathing"
         subtitle="Quiet guided breathing rhythms — take a gentle pause anytime."
+        telemetry={[
+          {
+            label: 'Pattern',
+            value: cfg.name.split(' ')[0].toUpperCase(),
+            accentColor: 'var(--signal-teal)',
+            active: true,
+          },
+          {
+            label: 'Sessions',
+            value: data.breathingSessions.length,
+            accentColor: 'var(--signal-emerald)',
+            active: data.breathingSessions.length > 0,
+          },
+        ]}
         actions={
-          <Button variant="secondary" size="sm" onClick={() => setChimeOn((v) => !v)}>
+          <Button variant="secondary" size="sm" onClick={() => setChimeOn((v) => !v)} className="!min-h-[28px] !py-0.5 !px-2.5">
             {chimeOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
             {chimeOn ? 'Chime On' : 'Chime Muted'}
           </Button>
         }
       />
 
-      <div className="endfield-stage grid lg:grid-cols-12 gap-6 items-stretch lg:min-h-0 lg:flex-1 px-4 sm:px-6 py-5">
+      <div className="endfield-stage grid lg:grid-cols-12 gap-5 items-stretch lg:min-h-0 lg:flex-1 px-3 sm:px-5 py-2.5">
         <section
-          className="relative overflow-hidden lg:col-span-8 px-3 py-4 sm:py-6 flex flex-col items-center justify-between gap-5"
+          className="relative overflow-hidden lg:col-span-8 px-2 py-2 flex flex-col items-center justify-between gap-2.5 lg:min-h-0"
           style={{
             backgroundImage:
               'radial-gradient(circle at 50% 46%, rgba(45, 212, 191, 0.09) 0%, transparent 58%)',
@@ -945,7 +960,7 @@ export const BreathingPage: React.FC = () => {
             <p className="text-xs text-[var(--ink-muted)] mt-1">{cfg.subtitle}</p>
           </div>
 
-          <div className="relative w-44 h-44 sm:w-52 sm:h-52 flex items-center justify-center my-2" data-testid="breathing-visualizer">
+          <div className="relative w-36 h-36 sm:w-40 sm:h-40 flex items-center justify-center" data-testid="breathing-visualizer">
             <svg
               viewBox="0 0 240 240"
               className="w-full h-full transition-transform duration-1000 ease-in-out"
@@ -1064,7 +1079,7 @@ export const BreathingPage: React.FC = () => {
           </div>
         </section>
 
-        <aside className="lg:col-span-4 border-t lg:border-t-0 lg:border-l border-[var(--border-subtle)] pt-4 lg:pt-0 lg:pl-6 flex flex-col gap-4 min-w-0">
+        <aside className="lg:col-span-4 border-t lg:border-t-0 lg:border-l border-[var(--border-subtle)] pt-3 lg:pt-0 lg:pl-5 flex flex-col gap-2.5 min-w-0 lg:min-h-0 lg:overflow-y-auto overscroll-contain">
           <div className="space-y-2">
             <SectionHeader title="Reflection (optional)" />
             <TextArea
@@ -1101,7 +1116,7 @@ export const BreathingPage: React.FC = () => {
       </div>
 
       {/* Open Hairline Pattern Comparison Strip */}
-      <div className="border-t border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/25 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]/70">
+      <div className="shrink-0 border-t border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/25 grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]/70">
         {(Object.keys(BREATH_PATTERNS) as Array<BreathingSession['pattern']>).map((key) => {
           const item = BREATH_PATTERNS[key];
           const isSelected = pattern === key;
@@ -1112,7 +1127,7 @@ export const BreathingPage: React.FC = () => {
               type="button"
               disabled={running}
               onClick={() => setPattern(key)}
-              className={`relative text-left p-3.5 transition-colors cursor-pointer disabled:opacity-60 flex flex-col justify-between gap-1.5 ${
+              className={`relative text-left px-3 py-2 transition-colors cursor-pointer disabled:opacity-60 flex flex-col justify-between gap-0.5 ${
                 isSelected
                   ? 'bg-[var(--signal-teal)]/10'
                   : 'hover:bg-[var(--surface-subtle)]/40'
