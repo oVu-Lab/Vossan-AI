@@ -47,7 +47,8 @@ import { useApp } from '../context/AppContext';
 import { usePremium } from '../context/PremiumContext';
 import { useOnlineStatus, usePWAInstall, usePwaUpdate } from '../hooks/usePlatformHooks';
 import { Button, Dialog, SegmentedTabs } from '../design-system/primitives';
-import { AmbientCommandBackdrop, TelemetryChip } from '../design-system/hud';
+import { TelemetryChip } from '../design-system/hud';
+import { CockpitCanvas3D, type CockpitFocusChannel } from '../design-system/CockpitCanvas3D';
 import { MechaVfxLayer } from '../design-system/MechaVfxLayer';
 import { Sheet } from '../design-system/Sheet';
 import {
@@ -156,6 +157,17 @@ const ShortcutRow: React.FC<{ keys: string; label: string }> = ({ keys, label })
     <dd>{label}</dd>
   </div>
 );
+
+function routeToCockpitChannel(pathname: string): CockpitFocusChannel {
+  if (pathname.startsWith('/planner') || pathname.startsWith('/calendar')) return 'planner';
+  if (pathname.startsWith('/habits')) return 'habits';
+  if (pathname.startsWith('/focus')) return 'focus';
+  if (pathname.startsWith('/goals')) return 'goals';
+  if (pathname.startsWith('/workouts')) return 'workouts';
+  if (pathname.startsWith('/nutrition')) return 'nutrition';
+  if (pathname.startsWith('/coach')) return 'coach';
+  return 'overview';
+}
 
 export const AppShell: React.FC = () => {
   const {
@@ -590,16 +602,20 @@ export const AppShell: React.FC = () => {
         className="relative h-[100dvh] overflow-hidden flex flex-col bg-[var(--surface-canvas)] text-[var(--ink-primary)]"
         style={{ '--hud-dock-h': `${dockHeight}px` } as React.CSSProperties}
       >
-      {/* Atmospheric Technical Environment (suppressed on serene Breathing module) */}
+      {/* Real-Time 3D Spatial Cockpit Backdrop (static serene frame on Breathing, Minimal HUD, or Reduced Motion) */}
+      <CockpitCanvas3D
+        mode="cockpit"
+        theme={currentTheme === 'light' ? 'light' : 'dark'}
+        focusChannel={routeToCockpitChannel(location.pathname)}
+        staticFrame={reducedMotion || hudIntensity.level === 'minimal' || isBreathingRoute}
+        className="fixed inset-0 z-0"
+      />
       <MechaVfxLayer suppressAmbient={isBreathingRoute} />
-      {!isBreathingRoute && (
-        <AmbientCommandBackdrop pathname={location.pathname} reducedMotion={reducedMotion} />
-      )}
 
       {/* HUD Status Strip */}
       <header
         aria-label="HUD status strip"
-        className="relative z-20 flex min-h-[44px] shrink-0 items-center justify-between gap-1 border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)]/95 pl-safe pr-safe pt-safe sm:h-[34px] sm:min-h-0 overflow-x-clip"
+        className="relative z-20 flex min-h-[44px] shrink-0 items-center justify-between gap-1 border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)]/78 backdrop-blur-md pl-safe pr-safe pt-safe sm:h-[34px] sm:min-h-0 overflow-x-clip"
       >
         {/* Subtle machined top specular hairline */}
         <span
