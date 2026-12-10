@@ -827,41 +827,6 @@ export const DashboardPage: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <Link
-              to="/achievements"
-              data-testid="dashboard-xp-header"
-              className={`group mecha-btn mecha-btn-secondary inline-flex min-h-[32px] items-center gap-2 pl-1.5 pr-2.5 py-0.5 shrink-0 ${xpSurge ? 'mecha-xp-surge' : ''}`}
-            >
-              <span
-                className="inline-flex h-[20px] items-center justify-center px-1.5 font-hud text-[9.5px] font-bold tracking-[0.08em] text-[var(--surface-canvas)] bg-[var(--ink-primary)] shrink-0"
-                style={{ clipPath: 'polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%)' }}
-              >
-                LV {String(levelInfo.level).padStart(2, '0')}
-              </span>
-              <span className="inline-flex flex-col justify-center gap-0.5 min-w-[70px]">
-                <span className="inline-flex items-baseline gap-1 leading-none">
-                  <span className="font-mono text-[10px] font-semibold tabular-nums text-[var(--ink-primary)]">
-                    {xpSummary.displayedXp} XP
-                  </span>
-                  {xpSummary.pendingXp > 0 && (
-                    <span className="font-mono text-[9px] font-semibold tabular-nums text-[var(--highlight-primary)]">
-                      +{xpSummary.pendingXp}
-                    </span>
-                  )}
-                </span>
-                <SegmentedGauge
-                  percent={levelInfo.progressPercent}
-                  segments={8}
-                  height={3}
-                  color="var(--accent-primary)"
-                  label={`Level ${levelInfo.level} XP progress ${levelInfo.progressPercent}%`}
-                />
-              </span>
-              <span className="sr-only">
-                Level {levelInfo.level}, {xpSummary.displayedXp} displayed XP, {xpSummary.pendingXp} pending XP.
-              </span>
-            </Link>
-
             <Button
               size="sm"
               variant={modulesOpen ? 'secondary' : 'ghost'}
@@ -1214,63 +1179,120 @@ export const DashboardPage: React.FC = () => {
               </div>
             </section>
 
-            {/* Asymmetric Staggered Command Cluster (Featured PL-01 Launch Bar + 3 Angled Satellites) */}
-            <nav aria-label="Quick module access" data-testid="dashboard-module-cluster" className="flex flex-col gap-2">
-              <Link
-                to="/planner"
-                className="endfield-module-tile endfield-tile-row group relative overflow-hidden justify-between gap-3 py-3 px-3.5 border-l-2 border-l-[var(--accent-primary)]"
-              >
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none select-none absolute right-9 -bottom-2 font-hud text-[42px] font-black leading-none text-[var(--ink-primary)] opacity-[0.045] dark:opacity-[0.06]"
-                >
-                  01
-                </span>
-                <div className="relative z-10 flex items-center gap-3 min-w-0">
-                  <span className="endfield-invert-plate shrink-0">PL-01</span>
-                  <div className="min-w-0">
-                    <span className="block font-display text-[13.5px] font-bold uppercase tracking-[0.05em] text-[var(--ink-primary)] group-hover:text-[var(--accent-primary)] transition-colors truncate">
-                      Daily Planner
-                    </span>
-                    <span className="font-mono text-[10px] text-[var(--ink-muted)] tabular-nums">
-                      {dailySummary.tasksCompleted}/{dailySummary.tasksTotalToday} tasks executed · {guidance.currentBlock} window
-                    </span>
-                  </div>
+            {/* Live Operational Queue & Flight-Window Readiness Bay (replaces redundant nav grid) */}
+            <section
+              aria-label="Operational queue"
+              data-testid="dashboard-module-cluster"
+              className="vossan-bay p-4 space-y-3"
+            >
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="h-1.5 w-1.5 bg-[var(--accent-primary)] shadow-[0_0_6px_var(--accent-primary)] shrink-0" aria-hidden="true" />
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)]">
+                    ACTIVE SORTIE QUEUE
+                  </span>
                 </div>
-                <span className="relative z-10 inline-flex items-center gap-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] shrink-0">
-                  OPEN
-                  <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
-                </span>
-              </Link>
-
-              <div className="grid grid-cols-3 gap-2">
-                {[
-                  { code: 'HB-02', label: 'Habits', meta: `${dailySummary.habitsCompleted}/${dailySummary.habitsScheduled} due`, to: '/habits', icon: Repeat },
-                  { code: 'FC-03', label: 'Focus', meta: `${dailySummary.focusMinutesToday}m`, to: '/focus', icon: Timer },
-                  { code: 'GL-04', label: 'Goals', meta: `${dailySummary.activeGoalsCount} active`, to: '/goals', icon: Target },
-                ].map((tile) => {
-                  const Icon = tile.icon;
-                  return (
-                    <Link key={tile.code} to={tile.to} className="endfield-module-tile group !p-2.5">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                          {tile.code}
-                        </span>
-                        <Icon className="w-3 h-3 text-[var(--ink-muted)] group-hover:text-[var(--accent-primary)] transition-colors shrink-0" />
-                      </div>
-                      <div className="mt-1.5 min-w-0">
-                        <span className="block font-display text-[12.5px] font-semibold text-[var(--ink-primary)] group-hover:text-[var(--accent-primary)] transition-colors truncate">
-                          {tile.label}
-                        </span>
-                        <span className="font-mono text-[9.5px] text-[var(--ink-muted)] tabular-nums truncate block">
-                          {tile.meta}
-                        </span>
-                      </div>
-                    </Link>
-                  );
-                })}
+                <Link
+                  to="/planner"
+                  className="inline-flex items-center gap-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                >
+                  FLIGHT PLAN
+                  <ArrowRight className="w-3 h-3" />
+                </Link>
               </div>
-            </nav>
+
+              {guidance.topTodayItems.length > 0 ? (
+                <ul className="space-y-1.5">
+                  {guidance.topTodayItems.slice(0, 3).map((item) => {
+                    const matchedTask = item.task ?? data.tasks.find((t) => t.id === item.id);
+                    return (
+                      <li key={item.id}>
+                        <div className="vossan-interactive flex items-center justify-between gap-2.5 border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/55 px-3 py-2">
+                          <div className="min-w-0">
+                            <p className="text-[12.5px] font-medium text-[var(--ink-primary)] truncate">
+                              {item.title}
+                            </p>
+                            <p className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+                              {item.kind.replace('_', ' ')} · {item.subtitle}
+                            </p>
+                          </div>
+                          {matchedTask ? (
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                playInterfaceSound('complete');
+                                if (!matchedTask.completed && hudIntensity.level !== 'minimal') {
+                                  const rect = event.currentTarget.getBoundingClientRect();
+                                  emitMechaVfx({
+                                    x: rect.left + rect.width / 2,
+                                    y: rect.top + rect.height / 2,
+                                    color: '#2CF6FF',
+                                    xpLabel: '+25 XP',
+                                    sparkCount: 12,
+                                  });
+                                }
+                                void toggleTask(matchedTask);
+                              }}
+                              className="mecha-keycap shrink-0 px-2.5 py-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-primary)] cursor-pointer"
+                            >
+                              Execute
+                            </button>
+                          ) : (
+                            <Link
+                              to={item.kind === 'habit' ? '/habits' : item.kind === 'event' ? '/calendar' : '/planner'}
+                              className="mecha-keycap shrink-0 px-2.5 py-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-secondary)]"
+                            >
+                              Open
+                            </Link>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <Link
+                    to="/planner"
+                    className="vossan-interactive flex flex-col justify-between gap-2 border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/55 p-3 border-l-2 border-l-[var(--accent-primary)]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                        {guidance.currentBlock} WINDOW
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                    </div>
+                    <div>
+                      <p className="font-display text-[13px] font-bold text-[var(--ink-primary)]">
+                        Deploy Today&apos;s Flight Plan
+                      </p>
+                      <p className="font-mono text-[9.5px] text-[var(--ink-muted)] mt-0.5">
+                        {dailySummary.tasksCompleted}/{dailySummary.tasksTotalToday} tasks executed
+                      </p>
+                    </div>
+                  </Link>
+                  <Link
+                    to="/focus"
+                    className="vossan-interactive flex flex-col justify-between gap-2 border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/55 p-3 border-l-2 border-l-[var(--endfield-signal)]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                        CHRONO-CORE
+                      </span>
+                      <Timer className="w-3.5 h-3.5 text-[var(--endfield-signal)]" />
+                    </div>
+                    <div>
+                      <p className="font-display text-[13px] font-bold text-[var(--ink-primary)]">
+                        Arm 25m Deep Focus
+                      </p>
+                      <p className="font-mono text-[9.5px] text-[var(--ink-muted)] mt-0.5">
+                        {dailySummary.focusMinutesToday}/{dailySummary.focusGoalMinutes}m logged today
+                      </p>
+                    </div>
+                  </Link>
+                </div>
+              )}
+            </section>
           </div>
         </section>
 
@@ -2021,7 +2043,7 @@ export const DashboardPage: React.FC = () => {
               </aside>
             </div>
           );
-          return typeof document !== 'undefined' ? createPortal(overlay, document.body) : overlay;
+          return typeof document === 'undefined' ? overlay : createPortal(overlay, document.body);
         })()}
 
       {/* Customize Dashboard Layout Dialog */}
