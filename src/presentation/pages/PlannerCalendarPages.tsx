@@ -834,8 +834,8 @@ export const DailyPlannerPage: React.FC = () => {
                           key={preset.title}
                           type="button"
                           onClick={() => void handleQuickDeploy(blk.id, preset.title, preset.mins, preset.cat, preset.pri)}
-                          className="vossan-switch vossan-interactive text-left px-3.5 py-2.5 flex flex-col justify-between gap-2 cursor-pointer"
-                          style={{ borderLeftWidth: '3px', borderLeftColor: PRIORITY_STRIPE[preset.pri] }}
+                          className="vossan-cartridge vossan-interactive text-left px-3.5 py-2.5 flex flex-col justify-between gap-2 cursor-pointer"
+                          style={{ '--cartridge-accent': PRIORITY_STRIPE[preset.pri] } as React.CSSProperties}
                         >
                           <div className="flex items-center justify-between gap-2 font-mono text-[9.5px] vossan-tabular">
                             <span className="font-bold text-[var(--ink-muted)]">0{presetIdx + 1} · {preset.cat.toUpperCase()}</span>
