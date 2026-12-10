@@ -692,6 +692,7 @@
 
 /* Crisp 2px optical status edge for PRI-01 Strike Plate (replaces noisy hazard tape) */
 .endfield-optical-edge {
+  display: block;
   height: 2px;
   width: 100%;
   background: linear-gradient(
