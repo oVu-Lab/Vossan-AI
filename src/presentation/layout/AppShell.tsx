@@ -549,7 +549,16 @@ export const AppShell: React.FC = () => {
   };
 
   const isBreathingRoute = location.pathname.startsWith('/breathing');
-  const isViewportLockedRoute = location.pathname === '/coach';
+  const isViewportLockedRoute =
+    location.pathname === '/' ||
+    location.pathname === '/planner' ||
+    location.pathname === '/habits' ||
+    location.pathname === '/goals' ||
+    location.pathname === '/focus' ||
+    location.pathname === '/workouts' ||
+    location.pathname === '/nutrition' ||
+    location.pathname === '/coach' ||
+    location.pathname === '/breathing';
   const isInstallableNative = !isInstalled && offer.kind === 'native_prompt';
   const isInstallableIOS = !isInstalled && isIOS;
   const intensitySelector = (
@@ -903,7 +912,7 @@ export const AppShell: React.FC = () => {
                 <main
                   className={
                     isViewportLockedRoute
-                      ? 'flex min-h-full shrink-0 flex-col px-3 py-1.5 sm:px-4 sm:py-2 lg:h-full lg:min-h-0 lg:flex-1 lg:px-5 lg:py-2'
+                      ? 'flex min-h-full shrink-0 flex-col px-3 py-1.5 sm:px-4 sm:py-2 lg:h-full lg:min-h-0 lg:flex-1 lg:px-5 lg:py-1.5'
                       : location.pathname === '/'
                         ? 'flex min-h-full shrink-0 flex-col px-3 pb-4 pt-1.5 sm:px-4 sm:pb-5 sm:pt-2 lg:px-5 lg:pt-1.5'
                         : 'flex min-h-full shrink-0 flex-col px-3 pb-4 pt-1.5 sm:px-4 sm:pb-5 sm:pt-2 lg:px-5 lg:pt-2'
@@ -916,7 +925,7 @@ export const AppShell: React.FC = () => {
                     animate={reducedMotion ? undefined : 'animate'}
                     className={
                       isViewportLockedRoute
-                        ? 'flex-1 min-h-0 flex flex-col lg:overflow-y-auto lg:overscroll-contain lg:pb-1.5'
+                        ? 'flex-1 min-h-0 flex flex-col lg:h-full'
                         : 'flex-1 min-h-0 flex flex-col'
                     }
                   >
@@ -938,7 +947,7 @@ export const AppShell: React.FC = () => {
                 <main
                   className={
                     isViewportLockedRoute
-                      ? 'flex min-h-full shrink-0 flex-col px-3 py-1.5 sm:px-4 sm:py-2 lg:h-full lg:min-h-0 lg:flex-1 lg:px-5 lg:py-2'
+                      ? 'flex min-h-full shrink-0 flex-col px-3 py-1.5 sm:px-4 sm:py-2 lg:h-full lg:min-h-0 lg:flex-1 lg:px-5 lg:py-1.5'
                       : location.pathname === '/'
                         ? 'flex min-h-full shrink-0 flex-col px-3 pb-4 pt-1.5 sm:px-4 sm:pb-5 sm:pt-2 lg:px-5 lg:pt-1.5'
                         : 'flex min-h-full shrink-0 flex-col px-3 pb-4 pt-1.5 sm:px-4 sm:pb-5 sm:pt-2 lg:px-5 lg:pt-2'
@@ -951,7 +960,7 @@ export const AppShell: React.FC = () => {
                     animate={reducedMotion ? undefined : 'animate'}
                     className={
                       isViewportLockedRoute
-                        ? 'flex-1 min-h-0 flex flex-col lg:overflow-y-auto lg:overscroll-contain lg:pb-1.5'
+                        ? 'flex-1 min-h-0 flex flex-col lg:h-full'
                         : 'flex-1 min-h-0 flex flex-col'
                     }
                   >

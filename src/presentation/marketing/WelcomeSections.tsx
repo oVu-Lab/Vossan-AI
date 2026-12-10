@@ -64,9 +64,9 @@ const MODULE_ACCENTS: Record<FeatureIconKey, { color: string; spectral?: boolean
   habits: { color: '#0EE89A' },
   coach: { color: '#7C6CFF', spectral: true },
   goals: { color: '#7C6CFF' },
-  planner: { color: '#2575FF' },
-  focus: { color: '#2CE8FF' },
-  workouts: { color: '#FF4D1F' },
+  planner: { color: '#FF6B1A' },
+  focus: { color: '#2CF6FF' },
+  workouts: { color: '#FF6B1A' },
   nutrition: { color: '#0EE89A' },
   breathing: { color: '#67D9FF' },
 };
@@ -335,7 +335,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
             className={reducedMotion ? 'block h-full w-24' : 'hud-photon-packet block h-full w-24'}
             style={{
               background:
-                'linear-gradient(90deg, transparent 0%, #2575FF 32%, #2CE8FF 68%, var(--signal-emerald) 88%, transparent 100%)',
+                'linear-gradient(90deg, transparent 0%, #FF6B1A 28%, #2CF6FF 72%, #10B981 90%, transparent 100%)',
             }}
           />
         </span>
@@ -432,21 +432,21 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                   <defs>
                     <linearGradient id="demoCoreArc" x1="0%" y1="0%" x2="100%" y2="100%">
                       <stop offset="0%" stopColor="#EFFBFF" />
-                      <stop offset="45%" stopColor="#2CE8FF" />
+                      <stop offset="45%" stopColor="#2CF6FF" />
                       <stop offset="100%" stopColor="#0EE89A" />
                     </linearGradient>
                   </defs>
                   <polygon
                     points="60,6 108,33 108,87 60,114 12,87 12,33"
                     fill="var(--surface-panel)"
-                    stroke="#2575FF"
+                    stroke="#FF6B1A"
                     strokeOpacity="0.72"
                     strokeWidth="1.5"
                   />
                   <polygon
                     points="60,14 101,37 101,83 60,106 19,83 19,37"
                     fill="none"
-                    stroke="#2CE8FF"
+                    stroke="#2CF6FF"
                     strokeOpacity="0.35"
                     strokeWidth="0.9"
                   />
@@ -668,8 +668,8 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                                 : isToday
                                   ? 'var(--signal-emerald)'
                                   : v >= 4
-                                    ? '#2CE8FF'
-                                    : '#2575FF',
+                                    ? '#2CF6FF'
+                                    : '#FF6B1A',
                             opacity: v === 0 ? 0.65 : 0.28 + v * 0.18,
                             boxShadow: v >= 4 ? '0 0 8px rgba(44, 232, 255, 0.55)' : undefined,
                           }}
@@ -707,7 +707,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                           y1={t.y1}
                           x2={t.x2}
                           y2={t.y2}
-                          stroke={t.major ? '#2CE8FF' : 'var(--border-strong)'}
+                          stroke={t.major ? '#2CF6FF' : 'var(--border-strong)'}
                           strokeWidth={t.major ? '1.3' : '0.75'}
                           strokeOpacity={t.major ? '0.8' : '0.42'}
                         />
@@ -731,7 +731,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                       cy="80"
                       r="68"
                       fill="none"
-                      stroke={sandbox.focusRunning ? 'var(--signal-emerald)' : '#2CE8FF'}
+                      stroke={sandbox.focusRunning ? 'var(--signal-emerald)' : '#2CF6FF'}
                       strokeWidth="6.5"
                       strokeDasharray={focusCirc}
                       strokeDashoffset={focusCirc * (1 - focusProgress)}
@@ -757,7 +757,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                       fontFamily="var(--font-mono)"
                       fontSize="9.5"
                       letterSpacing="2"
-                      fill={sandbox.focusRunning ? 'var(--signal-emerald)' : '#2CE8FF'}
+                      fill={sandbox.focusRunning ? 'var(--signal-emerald)' : '#2CF6FF'}
                       data-testid="demo-focus-status"
                     >
                       {sandbox.focusRunning ? 'ENGAGED' : 'STANDBY'}
@@ -955,7 +955,7 @@ const MicroInstrument: React.FC<{ icon: FeatureIconKey; accent: string }> = ({ i
             key={i}
             className="h-2"
             style={{
-              backgroundColor: v >= 4 ? '#0EE89A' : '#2CE8FF',
+              backgroundColor: v >= 4 ? '#0EE89A' : '#2CF6FF',
               opacity: 0.24 + v * 0.19,
             }}
           />
@@ -972,7 +972,7 @@ const MicroInstrument: React.FC<{ icon: FeatureIconKey; accent: string }> = ({ i
             className="flex-1"
             style={{
               height: `${h}%`,
-              backgroundColor: i % 3 === 0 ? '#2CE8FF' : i % 3 === 1 ? '#7C6CFF' : '#0EE89A',
+              backgroundColor: i % 3 === 0 ? '#2CF6FF' : i % 3 === 1 ? '#7C6CFF' : '#0EE89A',
               opacity: 0.55 + h / 220,
             }}
           />
@@ -999,19 +999,19 @@ const MicroInstrument: React.FC<{ icon: FeatureIconKey; accent: string }> = ({ i
   if (icon === 'planner') {
     return (
       <div aria-hidden="true" className="grid grid-cols-12 gap-1 h-2.5">
-        <span className="col-span-4 bg-[#2575FF]/90" />
+        <span className="col-span-4 bg-[#FF6B1A]/90" />
         <span className="col-span-2 bg-[var(--surface-subtle)]" />
-        <span className="col-span-5 bg-[#2CE8FF]/85" />
-        <span className="col-span-1 bg-[#FF4D1F]" />
+        <span className="col-span-5 bg-[#2CF6FF]/85" />
+        <span className="col-span-1 bg-[#FF6B1A]" />
       </div>
     );
   }
   if (icon === 'focus') {
     return (
-      <div aria-hidden="true" className="flex items-center gap-2 font-mono text-[10px] text-[#2CE8FF]">
+      <div aria-hidden="true" className="flex items-center gap-2 font-mono text-[10px] text-[#2CF6FF]">
         <span className="h-2 w-2 bg-[#0EE89A] shadow-[0_0_6px_#0EE89A]" />
         <span className="h-[3px] flex-1 bg-[var(--surface-subtle)] overflow-hidden">
-          <span className="block h-full w-3/4 bg-gradient-to-r from-[#2CE8FF] to-[#0EE89A]" />
+          <span className="block h-full w-3/4 bg-gradient-to-r from-[#2CF6FF] to-[#0EE89A]" />
         </span>
         <span>25:00</span>
       </div>
@@ -1026,7 +1026,7 @@ const MicroInstrument: React.FC<{ icon: FeatureIconKey; accent: string }> = ({ i
             className="flex-1"
             style={{
               height: `${h}%`,
-              backgroundColor: i >= 4 ? '#FF4D1F' : 'var(--highlight-primary)',
+              backgroundColor: i >= 4 ? '#FF6B1A' : 'var(--highlight-primary)',
               opacity: 0.45 + i * 0.1,
             }}
           />
@@ -1038,7 +1038,7 @@ const MicroInstrument: React.FC<{ icon: FeatureIconKey; accent: string }> = ({ i
     return (
       <div aria-hidden="true" className="flex gap-1 h-2.5">
         <span className="w-[42%] bg-[#0EE89A]" />
-        <span className="w-[34%] bg-[#2CE8FF]" />
+        <span className="w-[34%] bg-[#2CF6FF]" />
         <span className="w-[24%] bg-[var(--highlight-primary)]" />
       </div>
     );
@@ -1047,7 +1047,7 @@ const MicroInstrument: React.FC<{ icon: FeatureIconKey; accent: string }> = ({ i
     <div aria-hidden="true" className="flex items-center gap-1">
       <span className="h-2 w-1/4 bg-[#67D9FF]/85" />
       <span className="h-2 w-1/4 bg-[var(--border-strong)]" />
-      <span className="h-2 w-1/4 bg-[#2CE8FF]/80" />
+      <span className="h-2 w-1/4 bg-[#2CF6FF]/80" />
       <span className="h-2 w-1/4 bg-[var(--surface-subtle)]" />
     </div>
   );
@@ -1070,7 +1070,7 @@ export const ModulesSection: React.FC = () => (
           <RevealItem as="li" key={m.slug}>
             <Link
               to={`/features/${m.slug}`}
-              className="group relative h-full chamfer-sm border border-[var(--border-subtle)] dark:border-[rgba(205,224,248,0.12)] bg-[var(--surface-panel)] dark:bg-[#070A10] hover:border-[var(--border-strong)] dark:hover:border-[rgba(205,224,248,0.28)] p-4 flex flex-col justify-between gap-4 overflow-hidden transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
+              className="group relative h-full chamfer-sm border border-[var(--border-subtle)] dark:border-[rgba(205,224,248,0.12)] bg-[var(--surface-panel)] dark:bg-[#090F1A] hover:border-[var(--border-strong)] dark:hover:border-[rgba(205,224,248,0.28)] p-4 flex flex-col justify-between gap-4 overflow-hidden transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
             >
               {/* 2px Module-Colored Top Optical Accent Bar */}
               {accent.spectral ? (
@@ -1085,7 +1085,7 @@ export const ModulesSection: React.FC = () => (
               <div className="space-y-2.5 relative z-10">
                 <div className="flex items-center justify-between gap-2">
                   <span
-                    className="w-8 h-8 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/70 dark:bg-[#0C111B] inline-flex items-center justify-center"
+                    className="w-8 h-8 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/70 dark:bg-[#0D1422] inline-flex items-center justify-center"
                     style={{ color: accent.color }}
                   >
                     <Icon className="w-4 h-4" />
@@ -1098,7 +1098,7 @@ export const ModulesSection: React.FC = () => (
                 <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">{m.tagline}</p>
               </div>
               <div className="space-y-3 relative z-10">
-                <div className="chamfer-xs border border-[var(--border-subtle)]/80 bg-[var(--surface-subtle)]/50 dark:bg-[#04060A] p-2.5">
+                <div className="chamfer-xs border border-[var(--border-subtle)]/80 bg-[var(--surface-subtle)]/50 dark:bg-[#05080F] p-2.5">
                   <MicroInstrument icon={m.icon} accent={accent.color} />
                 </div>
                 <span
@@ -1145,7 +1145,7 @@ export const PrivacySection: React.FC = () => {
         sub="Inspect the live data-routing schematic below. Local-only is the permanent default; encrypted sync is opt-in."
       />
       <div className="mt-8 grid gap-8 lg:grid-cols-[1.45fr_1fr] items-center">
-        <div className="chamfer-md border border-[var(--border-subtle)] dark:border-[rgba(205,224,248,0.16)] bg-[var(--surface-panel)] dark:bg-[#06090F] p-4 sm:p-6 space-y-4">
+        <div className="chamfer-md border border-[var(--border-subtle)] dark:border-[rgba(205,224,248,0.16)] bg-[var(--surface-panel)] dark:bg-[#090F1A] p-4 sm:p-6 space-y-4">
           {/* Recessed .mecha-trough mode switch */}
           <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
             <div className="mecha-trough inline-flex gap-1 p-1" role="group" aria-label="Privacy architecture mode">
@@ -1215,7 +1215,7 @@ export const PrivacySection: React.FC = () => {
               <path
                 d="M210 132 L110 132 L110 92"
                 fill="none"
-                stroke="#2CE8FF"
+                stroke="#2CF6FF"
                 strokeWidth="2.4"
                 strokeDasharray="18 140"
                 className={reducedMotion ? undefined : 'mecha-packet-flow'}
@@ -1245,13 +1245,13 @@ export const PrivacySection: React.FC = () => {
                 <polygon
                   points="210,104 378,104 390,116 390,186 222,186 210,174"
                   fill="var(--surface-panel)"
-                  stroke="#2CE8FF"
+                  stroke="#2CF6FF"
                   strokeWidth="1.8"
                 />
                 <text x="300" y="138" textAnchor="middle" fill="var(--ink-primary)" fontWeight="700">
                   YOUR DEVICE
                 </text>
-                <text x="300" y="158" textAnchor="middle" fill="#2CE8FF" fontSize="10.5">
+                <text x="300" y="158" textAnchor="middle" fill="#2CF6FF" fontSize="10.5">
                   LOCAL INDEXEDDB VAULT
                 </text>
 
@@ -1318,7 +1318,7 @@ export const PrivacySection: React.FC = () => {
             {
               icon: Lock,
               code: 'VLT-01',
-              color: '#2CE8FF',
+              color: '#2CF6FF',
               title: 'Local vault',
               text: 'Everything is stored in IndexedDB on your device. No account required.',
             },
@@ -1344,7 +1344,7 @@ export const PrivacySection: React.FC = () => {
                 style={{ backgroundColor: color, opacity: 0.85 }}
               />
               <span
-                className="w-8 h-8 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] dark:bg-[#090D16] shrink-0 inline-flex items-center justify-center mt-0.5"
+                className="w-8 h-8 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] dark:bg-[#0D1422] shrink-0 inline-flex items-center justify-center mt-0.5"
                 style={{ color }}
               >
                 <Icon className="w-4 h-4" aria-hidden="true" />
@@ -1385,7 +1385,7 @@ export const HowItWorksSection: React.FC = () => (
         <span
           className="block h-full w-full"
           style={{
-            background: 'linear-gradient(90deg, #1858E8 0%, #2CE8FF 50%, #0EE89A 100%)',
+            background: 'linear-gradient(90deg, #FF6B1A 0%, #2CF6FF 50%, #0EE89A 100%)',
             opacity: 0.72,
           }}
         />
@@ -1394,12 +1394,12 @@ export const HowItWorksSection: React.FC = () => (
         {STEPS.map((s) => (
           <RevealItem as="li" key={s.n} className="flex flex-col gap-4">
             <div className="relative z-10 flex items-center gap-3">
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center chamfer-xs border border-[#2CE8FF]/60 bg-[var(--surface-panel)] dark:bg-[#08101E] font-display text-sm font-bold tabular-nums text-[var(--accent-strong)] dark:text-[#2CE8FF] shadow-[0_0_14px_rgba(44,232,255,0.22)]">
+              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center chamfer-xs border border-[#2CF6FF]/60 bg-[var(--surface-panel)] dark:bg-[#0D1422] font-display text-sm font-bold tabular-nums text-[var(--accent-strong)] dark:text-[#2CF6FF] shadow-[0_0_14px_rgba(44,232,255,0.22)]">
                 {s.n}
               </span>
               <span className="h-[1px] flex-1 bg-[var(--border-subtle)] md:hidden" aria-hidden="true" />
             </div>
-            <div className="flex-1 chamfer-sm border border-[var(--border-subtle)] dark:border-[rgba(205,224,248,0.12)] bg-[var(--surface-panel)] dark:bg-[#070A10] p-5 space-y-2">
+            <div className="flex-1 chamfer-sm border border-[var(--border-subtle)] dark:border-[rgba(205,224,248,0.12)] bg-[var(--surface-panel)] dark:bg-[#090F1A] p-5 space-y-2">
               <h3 className="font-display text-lg font-bold text-[var(--ink-primary)]">{s.title}</h3>
               <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">{s.text}</p>
             </div>
@@ -1423,7 +1423,7 @@ export const TESTIMONIALS: readonly Testimonial[] = [];
 export const SocialProofSection: React.FC = () => (
   <section id="proof" aria-labelledby="proof-title" className={sectionWrap}>
     <SectionTitle code="05" kicker="VERIFIED OPEN SOURCE" id="proof-title" title="Built in the open, verified by automated tests" />
-    <div className="mt-8 chamfer-md border border-[var(--border-subtle)] dark:border-[rgba(205,224,248,0.14)] bg-[var(--surface-panel)] dark:bg-[#06090F] grid sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
+    <div className="mt-8 chamfer-md border border-[var(--border-subtle)] dark:border-[rgba(205,224,248,0.14)] bg-[var(--surface-panel)] dark:bg-[#090F1A] grid sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
       <div className="p-6 space-y-1.5">
         <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">Automated Verification</p>
         <p className="font-display text-4xl font-bold tabular-nums text-[var(--ink-primary)]">
@@ -1456,7 +1456,7 @@ export const SocialProofSection: React.FC = () => (
       {['CSP: STRICT', 'E2EE: AES-256-GCM', 'CSRF: ENFORCED', 'TURNSTILE: BOT SHIELD'].map((c) => (
         <li
           key={c}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)]/80 dark:bg-[#080C14] font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--signal-emerald)]"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)]/80 dark:bg-[#0D1422] font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--signal-emerald)]"
         >
           <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--signal-emerald)]" />
           <span>{c}</span>
@@ -1520,8 +1520,8 @@ export const PricingTeaserSection: React.FC = () => (
             key={p.id}
             className={`relative chamfer-md p-5 sm:p-6 flex flex-col justify-between gap-5 overflow-hidden border ${
               isFlagship
-                ? 'border-[#2CE8FF]/55 bg-[var(--surface-elevated)] dark:bg-[#0A101B] shadow-[0_20px_48px_-16px_rgba(37,117,255,0.28)]'
-                : 'border-[var(--border-subtle)] dark:border-[rgba(205,224,248,0.12)] bg-[var(--surface-panel)] dark:bg-[#070A10]'
+                ? 'border-[#2CF6FF]/55 bg-[var(--surface-elevated)] dark:bg-[#0D1422] shadow-[0_20px_48px_-18px_rgba(44,246,255,0.18)]'
+                : 'border-[var(--border-subtle)] dark:border-[rgba(205,224,248,0.12)] bg-[var(--surface-panel)] dark:bg-[#090F1A]'
             }`}
           >
             {isFlagship && (
@@ -1529,7 +1529,7 @@ export const PricingTeaserSection: React.FC = () => (
                 aria-hidden="true"
                 className="pointer-events-none absolute top-0 inset-x-0 h-[2px]"
                 style={{
-                  background: 'linear-gradient(90deg, #1858E8 0%, #2575FF 42%, #2CE8FF 84%, transparent 100%)',
+                  background: 'linear-gradient(90deg, #FF6B1A 0%, #FF6B1A 42%, #2CF6FF 84%, transparent 100%)',
                 }}
               />
             )}
@@ -1537,13 +1537,13 @@ export const PricingTeaserSection: React.FC = () => (
               <div className="flex items-center justify-between gap-2">
                 <span
                   className={`font-mono text-[10px] font-semibold uppercase tracking-[0.14em] ${
-                    isFlagship ? 'text-[var(--accent-strong)] dark:text-[#2CE8FF]' : 'text-[var(--ink-muted)]'
+                    isFlagship ? 'text-[var(--accent-strong)] dark:text-[#2CF6FF]' : 'text-[var(--ink-muted)]'
                   }`}
                 >
                   {p.tag}
                 </span>
                 {isFlagship && (
-                  <span className="px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.12em] bg-[#2CE8FF]/15 text-[var(--accent-strong)] dark:text-[#2CE8FF] border border-[#2CE8FF]/35">
+                  <span className="px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.12em] bg-[#2CF6FF]/15 text-[var(--accent-strong)] dark:text-[#2CF6FF] border border-[#2CF6FF]/35">
                     DEFAULT
                   </span>
                 )}
@@ -1558,7 +1558,7 @@ export const PricingTeaserSection: React.FC = () => (
                   <li key={b} className="flex items-start gap-2 text-xs text-[var(--ink-secondary)]">
                     <Check
                       className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
-                        isFlagship ? 'text-[#2CE8FF]' : 'text-[var(--signal-emerald)]'
+                        isFlagship ? 'text-[#2CF6FF]' : 'text-[var(--signal-emerald)]'
                       }`}
                       aria-hidden="true"
                     />
@@ -1574,7 +1574,7 @@ export const PricingTeaserSection: React.FC = () => (
     <div className="mt-5">
       <Link
         to="/pricing"
-        className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.12em] font-semibold text-[var(--accent-strong)] dark:text-[#2CE8FF] hover:underline"
+        className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.12em] font-semibold text-[var(--accent-strong)] dark:text-[#2CF6FF] hover:underline"
       >
         <span>Compare all plans in detail</span>
         <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1708,7 +1708,7 @@ export const FinalCtaSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
     <ChamferPanel variant="hero" chamfer="lg" vents className="p-5 sm:p-8 relative">
       <div className="mecha-recess-bay relative z-10 p-6 sm:p-10 text-center space-y-5">
         <div className="flex justify-center">
-          <span className="hud-panel-code" data-signal="accent">
+          <span className="endfield-invert-plate">
             LAUNCH // READY
           </span>
         </div>
@@ -1719,7 +1719,7 @@ export const FinalCtaSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
           Free, private, and yours. No account needed to start.
         </p>
         <div className="flex justify-center">
-          <LaunchCta onLaunch={onLaunch} label="Launch Vossan — free" size="lg" />
+          <LaunchCta onLaunch={onLaunch} label="LAUNCH VOSSAN" size="lg" />
         </div>
         {MARKETING_FLAGS.waitlist && (
           <div className="flex justify-center pt-2">

@@ -85,24 +85,30 @@ export const BootTerminal: React.FC<{ onSkip: () => void }> = ({ onSkip }) => {
   }, [full.length]);
 
   return (
-    <div className="mecha-frame mecha-cut-md mecha-frame-hero p-4 sm:p-5 w-full max-w-[420px] mx-auto" data-testid="welcome-boot-sequence">
-      <div className="flex items-center justify-between gap-2 pb-2 mb-3 border-b border-[var(--border-subtle)]">
-        <span className="hud-micro text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">VOSSAN://BOOT</span>
-        <button
-          type="button"
-          onClick={onSkip}
-          className="min-h-[44px] sm:min-h-[36px] px-3 chamfer-xs border border-[var(--border-subtle)] font-mono text-xs uppercase tracking-[0.14em] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] cursor-pointer"
-        >
-          Skip intro
-        </button>
+    <div
+      className="endfield-strike-plate overflow-hidden w-full max-w-[410px] mx-auto bg-white dark:bg-[#090F1A]"
+      data-testid="welcome-boot-sequence"
+    >
+      <div aria-hidden="true" className="endfield-optical-edge" />
+      <div className="p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-2 pb-2 mb-3 border-b border-[var(--border-subtle)]">
+          <span className="endfield-invert-plate">VOSSAN // BOOT</span>
+          <button
+            type="button"
+            onClick={onSkip}
+            className="min-h-[44px] sm:min-h-[34px] px-3 chamfer-xs border border-[var(--border-subtle)] font-mono text-xs uppercase tracking-[0.14em] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[#2CF6FF] cursor-pointer"
+          >
+            Skip intro
+          </button>
+        </div>
+        <pre aria-hidden="true" className="font-mono text-[13px] leading-relaxed text-[var(--ink-primary)] whitespace-pre-wrap min-h-[7.5em]">
+          {full.slice(0, chars)}
+          <span className="hud-caret text-[#FF6B1A]">▍</span>
+        </pre>
+        <p className="sr-only" aria-live="polite">
+          {BOOT_LINES.join('. ')}
+        </p>
       </div>
-      <pre aria-hidden="true" className="font-mono text-[13px] leading-relaxed text-[var(--ink-primary)] whitespace-pre-wrap min-h-[7.5em]">
-        {full.slice(0, chars)}
-        <span className="hud-caret text-[var(--accent-primary)]">▍</span>
-      </pre>
-      <p className="sr-only" aria-live="polite">
-        {BOOT_LINES.join('. ')}
-      </p>
     </div>
   );
 };

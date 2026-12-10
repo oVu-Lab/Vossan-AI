@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -10,6 +11,7 @@ import {
   CheckSquare,
   Circle,
   Clock,
+  LayoutGrid,
   MessageSquare,
   Plus,
   Repeat,
@@ -44,6 +46,7 @@ import {
   SegmentedGauge,
 } from '../design-system/hud';
 import { HudPanel } from '../design-system/HudPanel';
+import { useModalFocus } from '../design-system/modalFocus';
 import { HudChartFrame } from '../design-system/HudChartFrame';
 import { summarizeHudChart } from '../design-system/hudChartModel';
 import { triggerHudBurst } from '../effects/triggerHudBurst';
@@ -258,6 +261,9 @@ export const DashboardPage: React.FC = () => {
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [deckConfigOpen, setDeckConfigOpen] = useState(false);
+  const [modulesOpen, setModulesOpen] = useState(false);
+  const modulesPanelRef = useRef<HTMLElement>(null);
+  useModalFocus(modulesOpen, modulesPanelRef, () => setModulesOpen(false));
   const deckConfigPopoverRef = useRef<HTMLDivElement>(null);
   const deckConfigTriggerRef = useRef<HTMLSpanElement>(null);
   const [chartReady, setChartReady] = useState(false);
@@ -782,13 +788,13 @@ export const DashboardPage: React.FC = () => {
       ];
 
   return (
-    <div className={`space-y-8 ${data.preferences.dashboardDensity === 'compact' ? 'dashboard-density-compact' : ''}`}>
+    <div className={`flex flex-col lg:h-full lg:min-h-0 ${data.preferences.dashboardDensity === 'compact' ? 'dashboard-density-compact' : ''}`}>
       {/* ================================================================== */}
-      {/* COMMAND BRIDGE: Minimal Telemetry Rail + Unboxed Holographic Stage */}
+      {/* COMMAND BRIDGE: Zero-Scroll Single-Screen Hangar Lobby             */}
       {/* ================================================================== */}
-      <div className="min-h-[calc(100vh-176px)] flex flex-col justify-between gap-5">
-        {/* Razor-Thin Cockpit Telemetry Header (Deck Config tucked into popover) */}
-        <header className="relative flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-2.5">
+      <div className="flex-1 min-h-0 flex flex-col justify-between gap-3">
+        {/* Razor-Thin Cockpit Telemetry Header (Modules + Deck Config) */}
+        <header className="relative shrink-0 flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-subtle)] pb-2">
           <div className="flex items-center gap-3 min-w-0">
             <Link
               to="/achievements"
@@ -856,6 +862,19 @@ export const DashboardPage: React.FC = () => {
               </span>
             </Link>
 
+            <Button
+              size="sm"
+              variant={modulesOpen ? 'secondary' : 'ghost'}
+              onClick={() => setModulesOpen((open) => !open)}
+              aria-expanded={modulesOpen}
+              aria-controls="dashboard-tactical-modules"
+              data-testid="dashboard-modules-toggle"
+              className="min-h-[32px] !px-2.5 font-mono text-[10.5px] uppercase tracking-[0.09em]"
+            >
+              <LayoutGrid className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+              <span className="hidden sm:inline">Tactical Modules</span>
+            </Button>
+
             <span ref={deckConfigTriggerRef} className="inline-flex">
               <Button
                 size="sm"
@@ -914,7 +933,11 @@ export const DashboardPage: React.FC = () => {
                   size="sm"
                   variant={editMode ? 'primary' : 'secondary'}
                   onClick={() => {
-                    setEditMode((editing) => !editing);
+                    setEditMode((editing) => {
+                      const next = !editing;
+                      if (next) setModulesOpen(true);
+                      return next;
+                    });
                     setDeckConfigOpen(false);
                   }}
                   className="flex-1"
@@ -958,12 +981,12 @@ export const DashboardPage: React.FC = () => {
         {/* Asymmetric Unboxed Holographic Command Bridge (Centerpiece 7 + Primary Objective & Modules 5) */}
         <section
           aria-label="Holographic command bridge"
-          className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center py-2"
+          className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-center py-1"
         >
-          {/* LEFT / CENTER STAGE (7 cols): Unboxed Holographic Orbital Core + Vector Drafting Callouts */}
+          {/* LEFT / CENTER STAGE (7 cols): Unboxed Holographic Orbital Core + Channel Telemetry */}
           <div
             data-testid="dashboard-holographic-stage"
-            className="endfield-stage lg:col-span-7 relative flex flex-col md:flex-row items-center justify-between gap-6 py-4 px-2 sm:px-4 min-w-0"
+            className="endfield-stage lg:col-span-7 relative flex flex-col md:flex-row items-center justify-between gap-6 lg:gap-8 py-2 px-2 sm:px-4 min-w-0"
           >
             {/* Subtle oversized translucent drafting index watermark */}
             <span
@@ -1011,45 +1034,6 @@ export const DashboardPage: React.FC = () => {
                 </span>
               </div>
             </div>
-
-            {/* Inline SVG Vector Drafting Connector Rail (Reactor -> CH-01..04) */}
-            <svg
-              aria-hidden="true"
-              data-testid="dashboard-vector-connector"
-              viewBox="0 0 46 228"
-              className="hidden md:block w-[46px] h-[228px] shrink-0 overflow-visible -mx-2 relative z-10"
-            >
-              <line x1="20" y1="24" x2="20" y2="204" stroke="var(--endfield-hairline-strong)" strokeWidth="1" strokeDasharray="3 3" />
-              {channelCallouts.map((row, idx) => {
-                const targetY = 30 + idx * 56;
-                const originY = 74 + idx * 26;
-                const active = highlightedChannel === row.sector;
-                return (
-                  <g key={row.ch}>
-                    <polyline
-                      points={`2,${originY} 14,${originY} 24,${targetY} 44,${targetY}`}
-                      fill="none"
-                      stroke={active ? row.color : 'var(--endfield-hairline-strong)'}
-                      strokeWidth={active ? '1.8' : '1'}
-                      strokeOpacity={active ? '0.95' : '0.72'}
-                    />
-                    <rect
-                      x="0"
-                      y={originY - 2}
-                      width="4"
-                      height="4"
-                      fill={active ? row.color : 'var(--ink-muted)'}
-                    />
-                    <circle
-                      cx="43"
-                      cy={targetY}
-                      r={active ? '3' : '2'}
-                      fill={active ? row.color : 'var(--endfield-hairline-strong)'}
-                    />
-                  </g>
-                );
-              })}
-            </svg>
 
             {/* Vector Drafting Callouts for CH-01 through CH-04 */}
             <div className="relative z-10 flex-1 w-full min-w-0 space-y-2">
@@ -1103,8 +1087,8 @@ export const DashboardPage: React.FC = () => {
               data-testid="dashboard-next-action"
               className="endfield-strike-plate overflow-hidden"
             >
-              {isArmed && <div aria-hidden="true" className="endfield-hazard-stripe" />}
-              <div className="px-4 py-4 space-y-3.5">
+              <div aria-hidden="true" className="endfield-optical-edge" />
+              <div className="px-4 py-3.5 space-y-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
@@ -1307,8 +1291,64 @@ export const DashboardPage: React.FC = () => {
       </div>
 
       {/* ================================================================== */}
-      {/* CALM SUPPORTING BENTO GRID (Zero competing primary CTAs)           */}
+      {/* ON-DEMAND PORTALED TACTICAL MODULES DRAWER (Zero-Scroll Lobby)     */}
       {/* ================================================================== */}
+      {modulesOpen &&
+        (() => {
+          const overlay = (
+            <div
+              className="fixed inset-0 z-[70] flex items-stretch justify-end bg-black/55 backdrop-blur-[2px]"
+              onClick={() => setModulesOpen(false)}
+            >
+              <aside
+                ref={modulesPanelRef}
+                id="dashboard-tactical-modules"
+                data-testid="dashboard-modules-drawer"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Tactical Modules"
+                tabIndex={-1}
+                onClick={(e) => e.stopPropagation()}
+                className="endfield-docked-terminal endfield-drawer-slide w-full lg:w-[min(92vw,960px)] h-full flex flex-col pt-safe pb-safe"
+              >
+                <div className="shrink-0 px-5 py-3.5 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="endfield-invert-plate">DC-02</span>
+                    <h2 className="font-display text-sm font-extrabold uppercase tracking-[0.1em] text-[var(--ink-primary)] truncate">
+                      TACTICAL MODULES
+                    </h2>
+                    <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
+                      {allVisibleWidgets.length} ACTIVE
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      size="sm"
+                      variant={editMode ? 'primary' : 'secondary'}
+                      onClick={() => setEditMode((editing) => !editing)}
+                    >
+                      <ArrowUpDown className="w-3.5 h-3.5" />
+                      {editMode ? 'Done Editing' : 'Edit layout'}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setCustomizeOpen(true)}
+                    >
+                      Customize
+                    </Button>
+                    <button
+                      type="button"
+                      onClick={() => setModulesOpen(false)}
+                      aria-label="Close tactical modules"
+                      data-testid="dashboard-modules-close"
+                      className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+                <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 space-y-5">
       {(allVisibleWidgets.length > 0 || editMode || calibrationRequired) && (
         <section aria-label="Workspace modules" className="relative overflow-hidden">
           {scanSweep && hudIntensity.effects.scanSweep && !hudIntensity.paused && <Suspense fallback={null}><ScanSweep /></Suspense>}
@@ -1973,10 +2013,16 @@ export const DashboardPage: React.FC = () => {
         </section>
       )}
 
-      <DailyAffirmationCard />
+                  <DailyAffirmationCard />
 
-      {/* Premium-Only Responsive AdSense Slot (renders nothing in Free Mode) */}
-      <AdSenseSlot placementId="dashboard_footer" />
+                  {/* Premium-Only Responsive AdSense Slot (renders nothing in Free Mode) */}
+                  <AdSenseSlot placementId="dashboard_footer" />
+                </div>
+              </aside>
+            </div>
+          );
+          return typeof document !== 'undefined' ? createPortal(overlay, document.body) : overlay;
+        })()}
 
       {/* Customize Dashboard Layout Dialog */}
       <Dialog

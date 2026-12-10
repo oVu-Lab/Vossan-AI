@@ -38,8 +38,8 @@ import { useRegisterContextualUtility } from '../context/ContextualUtilityContex
 import { CoachActionProposalsPanel } from '../components/CoachActionProposalsPanel';
 import { NeuralThinkingCard } from '../components/NeuralThinkingCard';
 import { ThirdPartyAIDisclosureDialog } from '../components/JustInTimeConsent';
-import { Button, ConfirmDialog, EmptyState, ErrorState, MarkdownView, PageHeader } from '../design-system/primitives';
-import { SegmentedGauge } from '../design-system/hud';
+import { Button, ConfirmDialog, EmptyState, ErrorState, MarkdownView } from '../design-system/primitives';
+import { CommandHeader, SegmentedGauge } from '../design-system/hud';
 import { MOTION_TRANSITIONS, useReducedMotionSafe } from '../design-system/motion';
 import { playInterfaceSound } from '../design-system/sound';
 import { useHudIntensity, type HudIntensityLevel } from '../design-system/useHudIntensity';
@@ -763,12 +763,27 @@ export const AICoachPage: React.FC = () => {
     : 0;
 
   return (
-    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
-      <PageHeader
+    <div className="flex flex-col gap-2 lg:h-full lg:min-h-0">
+      <CommandHeader
+        code="AI-00"
         title="AI Personal Coach"
         subtitle="General productivity guidance only — not medical, mental health, or dietary advice."
+        telemetry={[
+          {
+            label: 'Threads',
+            value: data.conversations.length,
+            accentColor: 'var(--accent-primary)',
+            active: data.conversations.length > 0,
+          },
+          {
+            label: 'Tone',
+            value: data.preferences.coachingTone.toUpperCase(),
+            accentColor: 'var(--signal-teal)',
+            active: true,
+          },
+        ]}
         actions={
-          <Button size="sm" onClick={startNewConversation}>
+          <Button size="sm" onClick={startNewConversation} className="!min-h-[28px] !py-0.5 !px-2.5">
             <MessageSquarePlus className="w-3.5 h-3.5" />
             New Thread
           </Button>
