@@ -26,6 +26,8 @@ import type { Habit, HabitFrequencyType } from '../../domain/types';
 import { HabitProgressControl } from '../components/HabitProgressControl';
 import { useApp } from '../context/AppContext';
 import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
+import { useScrollRestoration } from '../design-system/interactionCraft';
+import { useSyncedQueryParam } from '../hooks/useUrlSyncedState';
 import {
   Button,
   ConfirmDialog,
@@ -98,8 +100,14 @@ const HABIT_BLUEPRINTS: Array<{
 /* -------------------------------------------------------------------------- */
 export const HabitsPage: React.FC = () => {
   const { data, saveHabit, deleteHabit, logHabitProgress, pushToast } = useApp();
-  const [filterTab, setFilterTab] = useState<'active' | 'archived' | 'blueprints'>('active');
-  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [filterTab, setFilterTab] = useSyncedQueryParam<'active' | 'archived' | 'blueprints'>(
+    'tab',
+    ['active', 'archived', 'blueprints'] as const,
+    'active',
+  );
+  const [categoryFilter, setCategoryFilter] = useSyncedQueryParam<string>('cat', null, 'all');
+  const rosterScrollRef = React.useRef<HTMLDivElement | null>(null);
+  useScrollRestoration('habits-roster', rosterScrollRef);
   const [frequencyFilter, setFrequencyFilter] = useState<'all' | 'daily' | 'weekly'>('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Habit | null>(null);
@@ -629,7 +637,7 @@ export const HabitsPage: React.FC = () => {
               </div>
             )}
 
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-0.5">
+            <div ref={rosterScrollRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain mecha-anchor-stream pr-0.5">
             {filterTab === 'active' && activeCount > 0 && filteredHabits.length === 0 ? (
               <div className="vossan-bay p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div>
@@ -660,7 +668,7 @@ export const HabitsPage: React.FC = () => {
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="vossan-mecha-ribbon"><span>IGNITION // 01</span></span>
+                      <span className="vossan-mecha-ribbon"><span>DAILY RITUALS</span></span>
                       <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
                         CADENCE STANDBY
                       </span>
@@ -762,7 +770,7 @@ export const HabitsPage: React.FC = () => {
                     <div className="flex items-center gap-2">
                       <span className="h-1.5 w-1.5 bg-[var(--endfield-accent)] shadow-[0_0_6px_var(--endfield-accent)]" aria-hidden="true" />
                       <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[var(--ink-secondary)]">
-                        1-CLICK STARTER PROTOCOLS // HORIZONTAL RACK ({HABIT_BLUEPRINTS.length})
+                        Starter Routines ({HABIT_BLUEPRINTS.length})
                       </p>
                     </div>
                     <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)] hidden sm:inline">
@@ -863,7 +871,7 @@ export const HabitsPage: React.FC = () => {
                           <div className="min-w-0 flex-1 space-y-1">
                             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
                               <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
-                                {String(idx + 1).padStart(2, '0')} // {habit.category}
+                                {String(idx + 1).padStart(2, '0')} · {habit.category}
                               </span>
                               <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
                                 {habit.frequencyType.replace('_', ' ')}
