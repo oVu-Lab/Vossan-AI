@@ -163,17 +163,10 @@ export const AICoachPage: React.FC = () => {
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
   const [respondingConvId, setRespondingConvId] = useState<string | null>(null);
   const [draftInput, setDraftInput] = useSessionDraft<string>('vossan-coach-draft', '');
-  const [input, setInputState] = useState(() => navState?.initialPrompt || draftInput);
-  const setInput = useCallback(
-    (next: string | ((prev: string) => string)) => {
-      setInputState((prev) => {
-        const resolved = typeof next === 'function' ? next(prev) : next;
-        setDraftInput(resolved);
-        return resolved;
-      });
-    },
-    [setDraftInput],
-  );
+  const [input, setInput] = useState(() => navState?.initialPrompt || draftInput);
+  useEffect(() => {
+    setDraftInput(input);
+  }, [input, setDraftInput]);
   const [isResponding, setIsResponding] = useState(false);
   const [streamingText, setStreamingText] = useState('');
   const [turnPhase, setTurnPhase] = useState<CoachTurnPhase | null>(null);
