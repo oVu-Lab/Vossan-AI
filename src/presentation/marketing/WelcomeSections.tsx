@@ -28,7 +28,7 @@ import {
   MechaGauge as SegmentedGauge,
 } from './MechaSurface';
 import { useReducedMotionSafe } from '../design-system/motion';
-import { triggerMicroHaptic, useHorizontalSwipeGesture } from '../design-system/interactionCraft';
+import { triggerMicroHaptic, useHorizontalSwipeGesture } from '../design-system/touchSwipeCraft';
 import {
   DEMO_COACH_PROMPTS,
   DEMO_DASHBOARD,
@@ -576,7 +576,8 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch: 
                     />
                     <circle cx="68" cy="68" r="46" fill="none" stroke="var(--surface-subtle)" strokeWidth="7" />
                     <circle
-                      cx="68" cy="68"
+                      cx="68"
+                      cy="68"
                       r="46"
                       fill="none"
                       stroke={metrics.dailyCorePct >= 75 ? 'var(--signal-emerald)' : 'url(#demoCoreArc)'}
