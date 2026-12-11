@@ -42,16 +42,17 @@ import {
   SectionHeader,
   SegmentedTabs,
   Select,
+  TactileRatingControl,
   TextArea,
 } from '../design-system/primitives';
-import { ChamferPanel, CommandHeader, TelemetryRibbon } from '../design-system/hud';
-import { HudPanel } from '../design-system/HudPanel';
+import { CommandHeader } from '../design-system/hud';
+import { triggerMicroHaptic } from '../design-system/interactionCraft';
 
 /* -------------------------------------------------------------------------- */
 /* Screen 19: Posture & Ergonomics Wellness (Clean, Clutter-Free Analysis)    */
 /* -------------------------------------------------------------------------- */
 export const WellnessPage: React.FC = () => {
-  const { data, services, saveWellnessEntry, deleteWellnessEntry } = useApp();
+  const { data, services, saveWellnessEntry, deleteWellnessEntry, pushToast } = useApp();
   const [confirmDeleteEntry, setConfirmDeleteEntry] = useState<WellnessEntry | null>(null);
   const [checklist, setChecklist] = useState({
     screenAtEyeLevel: true,
@@ -62,6 +63,7 @@ export const WellnessPage: React.FC = () => {
   });
   const [notes, setNotes] = useState('');
   const [completedDrills, setCompletedDrills] = useState<string[]>([]);
+  const [energyRating, setEnergyRating] = useState<number>(4);
   const [leftTab, setLeftTab] = useState<'checkin' | 'drills'>('checkin');
   const [rightTab, setRightTab] = useState<'mirror' | 'history'>('mirror');
   const [cameraExplainerOpen, setCameraExplainerOpen] = useState(false);
@@ -150,19 +152,29 @@ export const WellnessPage: React.FC = () => {
     return obs;
   };
 
+  const energyLabels = ['Drained', 'Low', 'Steady', 'Sharp', 'Peak'] as const;
+
   const handleSaveCheckin = async (e: React.FormEvent) => {
     e.preventDefault();
+    const vitalityTag = `Vitality: ${energyRating}/5 (${energyLabels[energyRating - 1]})`;
     await saveWellnessEntry({
       id: `well-${Date.now()}`,
       date: toDateKey(),
       method: cameraActive ? 'camera-snapshot' : 'manual',
       checklist,
-      observations: computeObservations(),
+      observations: [vitalityTag, ...computeObservations()],
       notes: notes.trim(),
       createdAt: new Date().toISOString(),
     });
     setNotes('');
-    stopCamera();
+    pushToast({
+      title: 'Posture & vitality check-in saved',
+      description: vitalityTag,
+      tone: 'success',
+    });
+    if (!cameraActive) {
+      setRightTab('history');
+    }
   };
 
   const checkedCount = Object.values(checklist).filter(Boolean).length;
@@ -187,266 +199,286 @@ export const WellnessPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-3">
-      <PageHeader
-        title="Posture & Wellness"
+    <div className="flex flex-col gap-4">
+      <CommandHeader
+        code="WL-01"
+        title="Vitality & Ergonomics"
+        subtitle="Non-medical posture check-in & quick desk resets"
+        actions={
+          <SegmentedTabs<'checkin' | 'drills'>
+            ariaLabel="Ergonomic check-in view"
+            active={leftTab}
+            onChange={setLeftTab}
+            items={[
+              { id: 'checkin', label: 'Check-In' },
+              { id: 'drills', label: `Resets (${completedDrills.length}/4)` },
+            ]}
+          />
+        }
       />
 
-      <TelemetryRibbon
-        testId="wellness-telemetry-ribbon"
-        items={[
-          {
-            label: 'Ergonomic Readiness',
-            value: `${ergonomicScore}%`,
-            note: `${checkedCount}/5`,
-            accentColor: 'var(--accent-primary)',
-            active: checkedCount > 0,
-          },
-          {
-            label: 'Check-Ins',
-            value: data.wellnessEntries.length,
-            accentColor: 'var(--signal-emerald)',
-            active: data.wellnessEntries.length > 0,
-          },
-          {
-            label: 'Reset Drills',
-            value: `${completedDrills.length}/4`,
-            accentColor: 'var(--highlight-primary)',
-            active: completedDrills.length > 0,
-          },
-          {
-            label: 'Local Mirror',
-            value: cameraActive ? 'LIVE' : 'STANDBY',
-            accentColor: 'var(--signal-teal)',
-            active: cameraActive,
-          },
-        ]}
-      />
+      {/* Unboxed Baseline-Aligned Telemetry Strip */}
+      <div
+        data-testid="wellness-telemetry-ribbon"
+        className="grid grid-cols-2 sm:grid-cols-4 gap-4 pb-3 border-b border-[var(--endfield-hairline)]"
+      >
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">Readiness</p>
+          <p className="font-display text-2xl font-bold tabular-nums text-[var(--endfield-accent)] mt-0.5">
+            {ergonomicScore}%
+            <span className="ml-1.5 font-mono text-[11px] font-normal text-[var(--ink-muted)]">{checkedCount}/5</span>
+          </p>
+        </div>
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">Energy Detent</p>
+          <p className="font-display text-2xl font-bold tabular-nums text-[var(--ink-primary)] mt-0.5">
+            {energyRating}/5
+            <span className="ml-1.5 font-mono text-[11px] font-normal text-[var(--ink-secondary)]">
+              {energyLabels[energyRating - 1]}
+            </span>
+          </p>
+        </div>
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">Check-Ins</p>
+          <p className="font-display text-2xl font-bold tabular-nums text-[var(--signal-emerald)] mt-0.5">
+            {data.wellnessEntries.length}
+          </p>
+        </div>
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">Desk Resets</p>
+          <p className="font-display text-2xl font-bold tabular-nums text-[var(--ink-primary)] mt-0.5">
+            {completedDrills.length}/4
+          </p>
+        </div>
+      </div>
 
-      {/* Clean 2-Bay Operating Split: Ergonomic Check-In / Resets Hero (6 cols) + Camera Mirror / History (6 cols) */}
-      <div className="grid lg:grid-cols-12 gap-3 items-stretch lg:min-h-0 lg:flex-1">
-        <div className="lg:col-span-6 min-w-0 flex flex-col">
-          <HudPanel
-            code="WL-01"
-            title={leftTab === 'checkin' ? 'Ergonomic Check-In' : '2-Minute Desk Resets'}
-            hero
-            watermark="WL"
-            actions={
-              <SegmentedTabs<'checkin' | 'drills'>
-                ariaLabel="Ergonomic check-in view"
-                active={leftTab}
-                onChange={setLeftTab}
-                items={[
-                  { id: 'checkin', label: 'Checklist' },
-                  { id: 'drills', label: `Resets (${completedDrills.length}/4)` },
+      {/* Open 2-Zone Operating Split (Zero Box Walls) */}
+      <div className="grid lg:grid-cols-12 gap-6 items-start">
+        <section className="lg:col-span-6 min-w-0 flex flex-col gap-4">
+          {leftTab === 'checkin' ? (
+            <form onSubmit={handleSaveCheckin} className="flex flex-col gap-4">
+              {/* Tactile 1–5 Magnetic Detent Energy Selector (Pointer-Captured Scrub + Roving Tabindex) */}
+              <TactileRatingControl
+                label="Current Vitality"
+                value={energyRating}
+                onChange={setEnergyRating}
+                testId="wellness-energy-rating"
+                options={[
+                  { value: 1, label: 'Drained', shortLabel: '01' },
+                  { value: 2, label: 'Low', shortLabel: '02' },
+                  { value: 3, label: 'Steady', shortLabel: '03' },
+                  { value: 4, label: 'Sharp', shortLabel: '04' },
+                  { value: 5, label: 'Peak', shortLabel: '05' },
                 ]}
               />
-            }
-          >
-            {leftTab === 'checkin' ? (
-              <form onSubmit={handleSaveCheckin} className="flex flex-1 flex-col justify-between gap-3">
-                <div className="space-y-2.5">
-                  <div className="hud-row-list">
-                    {(
-                      [
-                        { key: 'screenAtEyeLevel', label: 'Screen top near eye level' },
-                        { key: 'shouldersRelaxed', label: 'Shoulders relaxed, elbows near 90°' },
-                        { key: 'feetSupported', label: 'Feet flat and supported' },
-                        { key: 'tookMovementBreak', label: 'Movement break in the past hour' },
-                        { key: 'lightingComfortable', label: 'Balanced lighting, low glare' },
-                      ] as const
-                    ).map((item) => (
-                      <label
-                        key={item.key}
-                        className="flex items-center justify-between gap-2 py-1.5 px-2 border border-transparent hover:border-[var(--border-subtle)] hover:bg-[var(--surface-panel-quiet)] text-xs text-[var(--ink-primary)] cursor-pointer transition-colors"
-                      >
-                        <span className="flex items-center gap-2 min-w-0">
-                          <input
-                            type="checkbox"
-                            checked={checklist[item.key]}
-                            onChange={() => setChecklist((c) => ({ ...c, [item.key]: !c[item.key] }))}
-                            className="h-3.5 w-3.5 accent-[var(--accent-primary)] shrink-0"
-                          />
-                          <span className="leading-snug truncate">{item.label}</span>
+
+              {/* Ergonomic Checklist */}
+              <div className="space-y-1 border-t border-[var(--endfield-hairline)] pt-3">
+                <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[var(--ink-secondary)] mb-1.5">
+                  Posture &amp; Setup
+                </p>
+                {(
+                  [
+                    { key: 'screenAtEyeLevel', label: 'Screen top near eye level' },
+                    { key: 'shouldersRelaxed', label: 'Shoulders relaxed, elbows near 90°' },
+                    { key: 'feetSupported', label: 'Feet flat and supported' },
+                    { key: 'tookMovementBreak', label: 'Movement break in the past hour' },
+                    { key: 'lightingComfortable', label: 'Balanced lighting, low glare' },
+                  ] as const
+                ).map((item) => (
+                  <label
+                    key={item.key}
+                    className="flex items-center justify-between gap-2 py-2 px-2 border-b border-[var(--endfield-hairline)]/60 hover:bg-[var(--vossan-l1-well)]/45 text-xs text-[var(--ink-primary)] cursor-pointer transition-colors"
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={checklist[item.key]}
+                        onChange={() => {
+                          triggerMicroHaptic('tap');
+                          setChecklist((c) => ({ ...c, [item.key]: !c[item.key] }));
+                        }}
+                        className="mecha-hit-expand h-4 w-4 accent-[var(--endfield-accent)] shrink-0 cursor-pointer"
+                      />
+                      <span className="leading-snug truncate">{item.label}</span>
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-1.5 shrink-0"
+                      style={{
+                        backgroundColor: checklist[item.key] ? 'var(--signal-emerald)' : 'var(--border-strong)',
+                        boxShadow: checklist[item.key] ? '0 0 6px var(--signal-emerald)' : undefined,
+                      }}
+                    />
+                  </label>
+                ))}
+              </div>
+
+              <div className="space-y-1">
+                <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+                  Recommendation
+                </p>
+                {computeObservations().slice(0, 1).map((o, idx) => (
+                  <p key={idx} className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                    {o}
+                  </p>
+                ))}
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
+                <div className="flex-1">
+                  <Input
+                    aria-label="Notes (optional)"
+                    placeholder="Notes (optional, e.g., Raised laptop stand)"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                  />
+                </div>
+                <Button type="submit" size="sm" className="shrink-0">
+                  <Activity className="w-3.5 h-3.5" />
+                  Save Check-In
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <div className="space-y-3">
+              <p className="font-mono text-[10.5px] uppercase tracking-[0.11em] text-[var(--ink-muted)]">
+                Quick Desk Resets · Tap each drill when complete
+              </p>
+              <div className="grid sm:grid-cols-2 gap-2.5">
+                {deskDrills.map((drill) => {
+                  const done = completedDrills.includes(drill.id);
+                  return (
+                    <button
+                      key={drill.id}
+                      type="button"
+                      onClick={() => {
+                        triggerMicroHaptic('detent');
+                        toggleDrill(drill.id);
+                      }}
+                      className={`mecha-detent-node text-left p-3 chamfer-xs border transition-colors cursor-pointer flex flex-col justify-between gap-1.5 ${
+                        done
+                          ? 'border-[var(--signal-emerald)]/60 bg-[var(--signal-emerald)]/10'
+                          : 'border-[var(--endfield-hairline)] bg-[var(--vossan-l1-well)]/50 hover:border-[var(--endfield-accent)]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[10px] uppercase text-[var(--endfield-accent)]">
+                          {drill.duration}
                         </span>
                         <span
-                          aria-hidden="true"
-                          className="h-[5px] w-[5px] shrink-0"
-                          style={{
-                            backgroundColor: checklist[item.key] ? 'var(--signal-emerald)' : 'var(--border-strong)',
-                            boxShadow: checklist[item.key] ? '0 0 6px var(--signal-emerald)' : undefined,
-                          }}
-                        />
-                      </label>
-                    ))}
-                  </div>
-
-                  <div className="pt-2 border-t border-[var(--border-subtle)] space-y-0.5">
-                    <p className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)] font-semibold">
-                      Observation
-                    </p>
-                    {computeObservations().slice(0, 1).map((o, idx) => (
-                      <p key={idx} className="text-[11.5px] text-[var(--ink-secondary)] leading-snug">
-                        {o}
-                      </p>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                  <div className="flex-1">
-                    <Input
-                      aria-label="Notes (optional)"
-                      placeholder="Notes (optional, e.g., Adjusted laptop stand height)"
-                      value={notes}
-                      onChange={(e) => setNotes(e.target.value)}
-                    />
-                  </div>
-                  <Button type="submit" size="sm" className="shrink-0">
-                    <Activity className="w-3.5 h-3.5" />
-                    Save Check-In
-                  </Button>
-                </div>
-              </form>
-            ) : (
-              <div className="space-y-2.5">
-                <p className="font-mono text-[10px] uppercase tracking-[0.11em] text-[var(--ink-muted)]">
-                  Non-medical · Tap when done
-                </p>
-                <div className="grid sm:grid-cols-2 gap-2.5">
-                  {deskDrills.map((drill) => {
-                    const done = completedDrills.includes(drill.id);
-                    return (
-                      <button
-                        key={drill.id}
-                        type="button"
-                        onClick={() => toggleDrill(drill.id)}
-                        className={`text-left p-3 chamfer-xs border transition-colors cursor-pointer flex flex-col justify-between gap-1.5 ${
-                          done
-                            ? 'border-[var(--signal-emerald)]/60 bg-[var(--signal-emerald)]/10'
-                            : 'border-[var(--border-subtle)] bg-[var(--surface-panel)] hover:border-[var(--accent-primary)]'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-[10px] uppercase text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                            {drill.duration}
-                          </span>
-                          <span
-                            className={`font-mono text-[10px] uppercase ${
-                              done ? 'text-[var(--signal-emerald)] font-semibold' : 'text-[var(--ink-muted)]'
-                            }`}
-                          >
-                            {done ? 'Done ✓' : 'Tap'}
-                          </span>
-                        </div>
-                        <p className="font-display text-xs font-semibold text-[var(--ink-primary)]">{drill.title}</p>
-                        <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">{drill.cue}</p>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </HudPanel>
-        </div>
-
-        <aside className="lg:col-span-6 min-w-0 flex flex-col">
-          <HudPanel
-            code="WL-02"
-            title={rightTab === 'mirror' ? 'Camera Mirror' : 'Check-In History'}
-            compact
-            actions={
-              <SegmentedTabs<'mirror' | 'history'>
-                ariaLabel="Wellness console view"
-                active={rightTab}
-                onChange={setRightTab}
-                items={[
-                  { id: 'mirror', label: 'Camera Mirror' },
-                  { id: 'history', label: `History (${data.wellnessEntries.length})` },
-                ]}
-              />
-            }
-          >
-            {rightTab === 'mirror' ? (
-              <div className="flex flex-1 flex-col justify-center gap-2.5">
-                {!caps.cameraAvailable ? (
-                  <p className="text-xs text-[var(--ink-muted)]">
-                    Camera unavailable in this browser.
-                  </p>
-                ) : !cameraActive ? (
-                  <div className="mecha-empty-bay p-4 flex flex-col items-center justify-center text-center gap-2.5 flex-1">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
-                      OPTICAL MIRROR // STANDBY
-                    </p>
-                    <p className="text-xs text-[var(--ink-muted)] max-w-xs">
-                      On-device video only. Never uploaded or saved.
-                    </p>
-                    <Button size="sm" variant="secondary" onClick={handleRequestCamera}>
-                      <Camera className="w-3.5 h-3.5" />
-                      Enable Camera Mirror
-                    </Button>
-                    {cameraError && <div className="w-full"><ErrorState message={cameraError} /></div>}
-                  </div>
-                ) : (
-                  <div className="space-y-2.5">
-                    <div className="relative overflow-hidden bg-black aspect-video max-h-56 image-frame-inset">
-                      <video ref={videoRef} muted playsInline className="w-full h-full object-cover scale-x-[-1]" />
-                      <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                        <div className="w-full border-t border-dashed border-white/55" />
-                        <div className="h-full border-l border-dashed border-white/35 absolute" />
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
-                      <span>Align shoulders with the guide.</span>
-                      <Button size="sm" variant="secondary" onClick={stopCamera}>
-                        Stop Camera
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="flex flex-1 flex-col gap-2">
-                {data.wellnessEntries.length === 0 ? (
-                  <div className="mecha-empty-bay flex-1 flex flex-col items-center justify-center text-center py-6">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
-                      WL-00 // STANDBY
-                    </p>
-                    <p className="text-xs text-[var(--ink-muted)] mt-1">No check-ins yet.</p>
-                  </div>
-                ) : (
-                  <ul className="hud-row-list">
-                    {data.wellnessEntries.slice(0, 8).map((entry) => (
-                      <li
-                        key={entry.id}
-                        className="flex items-start justify-between gap-2 py-1.5 first:pt-0 last:pb-0"
-                      >
-                        <div className="min-w-0 space-y-0.5">
-                          <p className="font-mono text-[10px] text-[var(--ink-primary)]">
-                            {entry.date} · {entry.method === 'camera-snapshot' ? 'mirror check' : 'manual'}
-                          </p>
-                          <p className="text-[11px] text-[var(--ink-secondary)] leading-snug line-clamp-1">
-                            {entry.observations[0]}
-                          </p>
-                          {entry.notes && (
-                            <p className="text-[10.5px] italic text-[var(--ink-muted)] truncate">Note: {entry.notes}</p>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteEntry(entry)}
-                          aria-label={`Delete wellness entry ${entry.date}`}
-                          className="shrink-0 p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                          className={`font-mono text-[10px] uppercase ${
+                            done ? 'text-[var(--signal-emerald)] font-semibold' : 'text-[var(--ink-muted)]'
+                          }`}
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                          {done ? 'Done ✓' : 'Start'}
+                        </span>
+                      </div>
+                      <p className="font-display text-xs font-semibold text-[var(--ink-primary)]">{drill.title}</p>
+                      <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">{drill.cue}</p>
+                    </button>
+                  );
+                })}
               </div>
-            )}
-          </HudPanel>
+            </div>
+          )}
+        </section>
+
+        <aside className="lg:col-span-6 lg:border-l lg:border-[var(--endfield-hairline)] lg:pl-6 min-w-0 flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--endfield-hairline)]">
+            <h2 className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+              {rightTab === 'mirror' ? 'Camera Mirror' : 'Check-In History'}
+            </h2>
+            <SegmentedTabs<'mirror' | 'history'>
+              ariaLabel="Wellness console view"
+              active={rightTab}
+              onChange={setRightTab}
+              items={[
+                { id: 'mirror', label: 'Mirror' },
+                { id: 'history', label: `History (${data.wellnessEntries.length})` },
+              ]}
+            />
+          </div>
+
+          {rightTab === 'mirror' ? (
+            <div className="flex flex-col justify-center gap-3">
+              {!caps.cameraAvailable ? (
+                <p className="text-xs text-[var(--ink-muted)]">
+                  Camera unavailable in this browser.
+                </p>
+              ) : !cameraActive ? (
+                <div className="vossan-well p-6 flex flex-col items-center justify-center text-center gap-2.5 min-h-[210px]">
+                  <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                    Local Posture Mirror
+                  </p>
+                  <p className="text-xs text-[var(--ink-muted)] max-w-xs">
+                    On-device video only. Never uploaded or saved.
+                  </p>
+                  <Button size="sm" variant="secondary" onClick={handleRequestCamera}>
+                    <Camera className="w-3.5 h-3.5" />
+                    Enable Camera Mirror
+                  </Button>
+                  {cameraError && <div className="w-full"><ErrorState message={cameraError} /></div>}
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  <div className="relative overflow-hidden bg-black aspect-video max-h-60 image-frame-inset">
+                    <video ref={videoRef} muted playsInline className="w-full h-full object-cover scale-x-[-1]" />
+                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                      <div className="w-full border-t border-dashed border-white/55" />
+                      <div className="h-full border-l border-dashed border-white/35 absolute" />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
+                    <span>Align shoulders with the guide.</span>
+                    <Button size="sm" variant="secondary" onClick={stopCamera}>
+                      Stop Camera
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="mecha-anchor-stream max-h-[340px] overflow-y-auto pr-1">
+              {data.wellnessEntries.length === 0 ? (
+                <div className="py-10 text-center">
+                  <p className="text-xs font-medium text-[var(--ink-secondary)]">No check-ins recorded yet</p>
+                  <p className="text-[11px] text-[var(--ink-muted)] mt-1">
+                    Save your first posture check-in on the left to track ergonomics over time.
+                  </p>
+                </div>
+              ) : (
+                <ul className="divide-y divide-[var(--endfield-hairline)]">
+                  {data.wellnessEntries.slice(0, 12).map((entry) => (
+                    <li
+                      key={entry.id}
+                      className="flex items-start justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="font-mono text-[10.5px] text-[var(--ink-primary)]">
+                          {entry.date} · {entry.method === 'camera-snapshot' ? 'mirror check' : 'manual'}
+                        </p>
+                        <p className="text-xs text-[var(--ink-secondary)] leading-snug line-clamp-1">
+                          {entry.observations[0]}
+                        </p>
+                        {entry.notes && (
+                          <p className="text-[11px] italic text-[var(--ink-muted)] truncate">Note: {entry.notes}</p>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteEntry(entry)}
+                        aria-label={`Delete wellness entry ${entry.date}`}
+                        className="mecha-hit-expand shrink-0 p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </aside>
       </div>
 
@@ -573,141 +605,152 @@ export const OutfitFeedbackPage: React.FC = () => {
     await executeAnalyze();
   };
 
+  const occasionOptions = [
+    'Smart Casual / Office',
+    'Interview / Presentation',
+    'Relaxed Weekend',
+    'Evening Dinner / Event',
+    'Travel & Comfort',
+  ];
+
   return (
-    <div className="flex flex-col gap-3">
-      <PageHeader
+    <div className="flex flex-col gap-4">
+      <CommandHeader
+        code="ST-01"
         title="Style & Outfit Feedback"
+        subtitle="Clothing-only critique · Photos stay private and are never saved"
       />
 
-      <div className="grid lg:grid-cols-12 gap-3 items-stretch lg:min-h-0 lg:flex-1">
-        <ChamferPanel chamfer="md" variant="hero" accentTop className="lg:col-span-5 p-3.5 flex flex-col justify-between gap-2.5">
-          <div className="space-y-2">
-            <SectionHeader title="Upload Photo" subtitle="Photos are never saved" />
-            <Select
-              label="Target Occasion"
-              value={occasion}
-              onChange={(e) => setOccasion(e.target.value)}
-              options={[
-                { value: 'Smart Casual / Office', label: 'Smart Casual / Office' },
-                { value: 'Interview / Presentation', label: 'Interview / Presentation' },
-                { value: 'Relaxed Weekend', label: 'Relaxed Weekend' },
-                { value: 'Evening Dinner / Event', label: 'Evening Dinner / Event' },
-                { value: 'Travel & Comfort', label: 'Travel & Comfort' },
-              ]}
-            />
-            <Input
-              label="Context note (optional)"
-              placeholder="e.g., Cooler weather, outdoor lunch"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-            <label className="flex flex-col items-center justify-center py-4 px-3 chamfer-sm border border-dashed border-[var(--border-strong)] bg-[var(--surface-canvas)] hover:border-[var(--accent-primary)] cursor-pointer text-center transition-colors">
-              <Upload className="w-4 h-4 text-[var(--accent-primary)] mb-1" />
-              <span className="text-xs font-semibold text-[var(--ink-primary)]">Choose outfit photo</span>
-              <span className="text-[10.5px] text-[var(--ink-muted)] mt-0.5">JPEG, PNG, WebP · Max 5 MB</span>
-              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFile} className="sr-only" />
-            </label>
-            {previewUrl && (
-              <img src={previewUrl} alt="Selected outfit preview" className="w-full max-h-32 object-cover image-frame-inset" />
-            )}
-            {error && <ErrorState message={error} onRetry={imagePayload ? handleAnalyze : undefined} />}
+      <div className="grid lg:grid-cols-12 gap-6 items-start">
+        <section className="lg:col-span-5 flex flex-col gap-3.5 min-w-0">
+          <div className="flex items-center justify-between pb-1.5 border-b border-[var(--endfield-hairline)]">
+            <h2 className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+              Outfit Loadout
+            </h2>
+            <span className="font-mono text-[10px] text-[var(--ink-muted)]">JPEG · PNG · WebP</span>
           </div>
+
+          <div className="space-y-1.5">
+            <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+              Occasion
+            </p>
+            <div className="mecha-snap-x flex items-center gap-1.5 pb-1 md:flex-wrap md:overflow-visible">
+              {occasionOptions.map((occ) => (
+                <button
+                  key={occ}
+                  type="button"
+                  onClick={() => {
+                    triggerMicroHaptic('tap');
+                    setOccasion(occ);
+                  }}
+                  className={`mecha-snap-item mecha-detent-node px-2.5 py-1.5 chamfer-xs text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 border ${
+                    occasion === occ
+                      ? 'bg-[var(--accent-soft)] border-[var(--endfield-accent)] text-[var(--ink-primary)]'
+                      : 'bg-[var(--vossan-l1-well)]/50 border-[var(--endfield-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                  }`}
+                >
+                  {occ}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <Input
+            label="Context note (optional)"
+            placeholder="e.g., Cooler weather, outdoor lunch"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+
+          <label className="vossan-well flex flex-col items-center justify-center py-6 px-4 border border-dashed border-[var(--endfield-hairline-strong)] hover:border-[var(--endfield-accent)] cursor-pointer text-center transition-colors">
+            <Upload className="w-4 h-4 text-[var(--endfield-accent)] mb-1.5" />
+            <span className="text-xs font-semibold text-[var(--ink-primary)]">Choose outfit photo</span>
+            <span className="text-[11px] text-[var(--ink-muted)] mt-0.5">Max 5 MB · Processed on demand</span>
+            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFile} className="sr-only" />
+          </label>
+
+          {previewUrl && (
+            <img src={previewUrl} alt="Selected outfit preview" className="w-full max-h-40 object-cover image-frame-inset" />
+          )}
+          {error && <ErrorState message={error} onRetry={imagePayload ? handleAnalyze : undefined} />}
+
           <Button size="sm" onClick={handleAnalyze} disabled={!imagePayload || loading} className="w-full">
             <Palette className="w-3.5 h-3.5" />
             {loading ? 'Analyzing...' : 'Get Clothing Feedback'}
           </Button>
-        </ChamferPanel>
+        </section>
 
-        <ChamferPanel chamfer="md" variant="quiet" className="lg:col-span-7 p-3.5 flex flex-col gap-2.5 min-w-0">
-          <SectionHeader title="Saved Style Notes" subtitle={`${data.outfitEntries.length} saved`} />
+        <section className="lg:col-span-7 lg:border-l lg:border-[var(--endfield-hairline)] lg:pl-6 flex flex-col gap-3 min-w-0">
+          <div className="flex items-center justify-between pb-1.5 border-b border-[var(--endfield-hairline)]">
+            <h2 className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+              Saved Style Notes
+            </h2>
+            <span className="font-mono text-[10px] text-[var(--ink-muted)]">{data.outfitEntries.length} saved</span>
+          </div>
+
           {data.outfitEntries.length === 0 ? (
-            <div className="flex-1 flex flex-col justify-between gap-3">
-              <div className="space-y-2.5">
-                <p className="text-xs text-[var(--ink-secondary)]">
-                  Upload a photo on the left for clothing-only feedback on:
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  {['01 · Color Harmony', '02 · Layering & Pairing', '03 · Occasion Fit', '04 · Practical Swaps'].map(
-                    (pillar) => (
-                      <div
-                        key={pillar}
-                        className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] px-2.5 py-2 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]"
-                      >
-                        {pillar}
-                      </div>
-                    ),
-                  )}
-                </div>
-              </div>
-
-              <div className="pt-2 border-t border-[var(--border-subtle)] space-y-1.5">
-                <p className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
-                  Occasion
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {[
-                    'Smart Casual / Office',
-                    'Interview / Presentation',
-                    'Relaxed Weekend',
-                    'Evening Dinner / Event',
-                    'Travel & Comfort',
-                  ].map((occ) => (
-                    <button
-                      key={occ}
-                      type="button"
-                      onClick={() => setOccasion(occ)}
-                      className={`px-2 py-1 chamfer-xs text-[10.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                        occasion === occ
-                          ? 'bg-[var(--accent-soft)] border border-[var(--accent-primary)] text-[var(--ink-primary)]'
-                          : 'bg-[var(--surface-panel)] border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                      }`}
+            <div className="py-6 space-y-4">
+              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                Upload an outfit photo to receive structured, clothing-only feedback across four dimensions:
+              </p>
+              <div className="grid grid-cols-2 gap-2.5">
+                {['01 · Color Harmony', '02 · Layering & Pairing', '03 · Occasion Fit', '04 · Practical Swaps'].map(
+                  (pillar) => (
+                    <div
+                      key={pillar}
+                      className="border-l-2 border-[var(--endfield-accent)]/60 pl-3 py-1 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--ink-primary)]"
                     >
-                      {occ}
-                    </button>
-                  ))}
-                </div>
+                      {pillar}
+                    </div>
+                  ),
+                )}
               </div>
             </div>
           ) : (
-            <div className="space-y-2">
+            <div className="mecha-anchor-stream space-y-4">
               {data.outfitEntries.map((entry) => (
-                <ChamferPanel as="article" key={entry.id} chamfer="sm" className="p-3 space-y-2.5">
+                <article
+                  key={entry.id}
+                  className="pb-4 border-b border-[var(--endfield-hairline)] last:border-b-0 space-y-2.5"
+                >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-[11px] font-mono text-[var(--ink-muted)]">
                         {entry.date} · {entry.occasion}
                       </p>
-                      <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)] mt-0.5 truncate">{entry.description}</h3>
+                      <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)] mt-0.5 truncate">
+                        {entry.description}
+                      </h3>
                     </div>
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteOutfit(entry)}
                       aria-label="Delete style feedback"
-                      className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer shrink-0"
+                      className="mecha-hit-expand p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer shrink-0"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
-                  <div className="grid sm:grid-cols-2 gap-2 text-xs">
-                    <div className="p-2.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]">
+                  <div className="grid sm:grid-cols-2 gap-3 text-xs">
+                    <div className="border-l-2 border-[var(--endfield-accent)]/50 pl-2.5">
                       <p className="font-mono text-[10px] uppercase text-[var(--ink-primary)] font-semibold">Color Coordination</p>
                       <MarkdownView content={entry.feedback.colorCoordination} compact className="text-[var(--ink-secondary)] mt-0.5" />
                     </div>
-                    <div className="p-2.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]">
+                    <div className="border-l-2 border-[var(--endfield-accent)]/50 pl-2.5">
                       <p className="font-mono text-[10px] uppercase text-[var(--ink-primary)] font-semibold">Clothing Combinations</p>
                       <MarkdownView content={entry.feedback.combinations} compact className="text-[var(--ink-secondary)] mt-0.5" />
                     </div>
-                    <div className="p-2.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]">
+                    <div className="border-l-2 border-[var(--endfield-hairline-strong)] pl-2.5">
                       <p className="font-mono text-[10px] uppercase text-[var(--ink-primary)] font-semibold">Context Suitability</p>
                       <MarkdownView content={entry.feedback.contextSuitability} compact className="text-[var(--ink-secondary)] mt-0.5" />
                     </div>
-                    <div className="p-2.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)]">
+                    <div className="border-l-2 border-[var(--endfield-hairline-strong)] pl-2.5">
                       <p className="font-mono text-[10px] uppercase text-[var(--ink-primary)] font-semibold">Styling Consistency</p>
                       <MarkdownView content={entry.feedback.consistency} compact className="text-[var(--ink-secondary)] mt-0.5" />
                     </div>
                   </div>
                   {entry.feedback.alternatives.length > 0 && (
-                    <div className="text-xs text-[var(--ink-secondary)]">
+                    <div className="text-xs text-[var(--ink-secondary)] pt-1">
                       <p className="font-semibold text-[var(--ink-primary)] mb-0.5">Practical Alternatives:</p>
                       <ul className="list-disc pl-4 space-y-0.5">
                         {entry.feedback.alternatives.map((alt, i) => (
@@ -716,11 +759,11 @@ export const OutfitFeedbackPage: React.FC = () => {
                       </ul>
                     </div>
                   )}
-                </ChamferPanel>
+                </article>
               ))}
             </div>
           )}
-        </ChamferPanel>
+        </section>
       </div>
 
       <ThirdPartyAIDisclosureDialog

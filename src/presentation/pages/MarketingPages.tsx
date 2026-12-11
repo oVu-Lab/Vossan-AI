@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 
 const CustomProviderGuideModal = lazy(() => import('../components/CustomProviderGuideModal'));
 import { ArrowLeft, ArrowRight, Check, Lock, Radar } from 'lucide-react';
-import { GlassPanel, HudChip } from '../design-system/hud';
+import { HudChip } from '../design-system/hud';
 import { FEATURE_MODULES, getFeatureBySlug } from '../marketing/featuresData';
 import { LaunchCta, MarketingLayout } from '../marketing/MarketingChrome';
 import { FEATURE_ICONS } from '../marketing/WelcomeSections';
@@ -61,7 +61,7 @@ export const FeaturePage: React.FC = () => {
         <header className="grid gap-8 lg:grid-cols-[1.3fr_1fr] items-center">
           <div className="space-y-5">
             <p className="hud-micro text-[var(--accent-strong)]">
-              <span className="font-hud font-semibold">{feature.code}</span> {'//'} MODULE
+              <span className="font-hud font-semibold">{feature.code}</span> · Module
             </p>
             <h1 className="hud-display text-[var(--ink-primary)]" style={{ fontSize: 'clamp(2.25rem, 5vw, 3.75rem)' }}>
               {feature.name}
@@ -83,28 +83,29 @@ export const FeaturePage: React.FC = () => {
               )}
             </div>
           </div>
-          <GlassPanel chamfer="lg" className="p-8 flex flex-col items-center justify-center gap-4 min-h-[260px]">
-            <span className="w-24 h-24 inline-flex items-center justify-center chamfer-md bg-[var(--accent-soft)] text-[var(--accent-strong)]">
+          <div className="py-8 px-6 border-t-2 border-t-[var(--endfield-accent)] border-b border-b-[var(--endfield-hairline)] flex flex-col items-center justify-center gap-4 min-h-[240px]">
+            <span className="w-24 h-24 inline-flex items-center justify-center chamfer-md border border-[var(--endfield-accent)]/50 bg-[var(--accent-soft)] text-[var(--endfield-accent)]">
               <Icon className="w-12 h-12" />
             </span>
-            <HudChip tone="emerald">SYSTEM ONLINE</HudChip>
-          </GlassPanel>
+            <HudChip tone="emerald">Ready</HudChip>
+          </div>
         </header>
 
         <section aria-labelledby="feature-highlights" className="space-y-4">
           <h2 id="feature-highlights" className="hud-h2 text-[var(--ink-primary)]">
             What it does
           </h2>
-          <ul className="grid gap-3 md:grid-cols-3">
-            {feature.highlights.map((h) => (
-              <li key={h}>
-                <GlassPanel chamfer="md" className="h-full p-5 flex gap-3">
-                  <Check className="w-5 h-5 shrink-0 text-[var(--signal-emerald)]" aria-hidden="true" />
-                  <p className="text-base leading-relaxed text-[var(--ink-primary)]">{h}</p>
-                </GlassPanel>
+          <ol className="divide-y divide-[var(--endfield-hairline)] border-y border-[var(--endfield-hairline)]">
+            {feature.highlights.map((h, idx) => (
+              <li key={h} className="py-4 flex items-baseline gap-4">
+                <span className="font-mono text-xs font-semibold text-[var(--endfield-accent)] shrink-0">
+                  0{idx + 1}
+                </span>
+                <Check className="w-4 h-4 shrink-0 text-[var(--signal-emerald)] self-center" aria-hidden="true" />
+                <p className="text-base leading-relaxed text-[var(--ink-primary)]">{h}</p>
               </li>
             ))}
-          </ul>
+          </ol>
           <p className="flex items-center gap-2 text-sm text-[var(--ink-secondary)]">
             <Lock className="w-4 h-4 text-[var(--accent-strong)]" aria-hidden="true" />
             {feature.privacyNote}

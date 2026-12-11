@@ -31,13 +31,14 @@ import {
 import { AdBlockPremiumGate, AdSenseSlot } from '../components/AdSenseSlot';
 import { useApp } from '../context/AppContext';
 import { usePremium } from '../context/PremiumContext';
-import { ChamferPanel } from '../design-system/hud';
+import { CommandHeader } from '../design-system/hud';
+import { useSessionDraft } from '../design-system/interactionCraft';
+import { useSyncedQueryParam } from '../hooks/useUrlSyncedState';
 import {
   Button,
   Dialog,
   ErrorState,
   Input,
-  PageHeader,
   Select,
   SkeletonBlock,
   TextArea,
@@ -68,7 +69,11 @@ export const CommunityPage: React.FC = () => {
   const { services, pushToast } = useApp();
   const { experience, account } = usePremium();
 
-  const [categoryFilter, setCategoryFilter] = useState<string>('');
+  const [categoryFilter, setCategoryFilter] = useSyncedQueryParam<string>(
+    'category',
+    ['', 'milestone', 'habit_tip', 'reflection_prompt', 'accountability', 'question'],
+    '',
+  );
   const [page, setPage] = useState(1);
   const [feed, setFeed] = useState<CommunityFeedResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -77,8 +82,8 @@ export const CommunityPage: React.FC = () => {
   // Composer
   const [composerOpen, setComposerOpen] = useState(false);
   const [newCategory, setNewCategory] = useState<CommunityPostCategory>('milestone');
-  const [newTitle, setNewTitle] = useState('');
-  const [newBody, setNewBody] = useState('');
+  const [newTitle, setNewTitle] = useSessionDraft('community:new-post:title', '');
+  const [newBody, setNewBody] = useSessionDraft('community:new-post:body', '');
   const [submittingPost, setSubmittingPost] = useState(false);
   const [submittingPostEdit, setSubmittingPostEdit] = useState(false);
   const [submittingCommentEdit, setSubmittingCommentEdit] = useState(false);
@@ -522,25 +527,25 @@ export const CommunityPage: React.FC = () => {
   };
 
   const renderCommunityPreviewDeck = () => (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch lg:min-h-0 lg:flex-1">
-      <ChamferPanel chamfer="md" accentTop className="lg:col-span-7 p-3.5 space-y-2.5">
-        <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start pt-3 border-t border-[var(--border-subtle)]">
+      <section className="lg:col-span-7 space-y-2.5">
+        <h2 className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--ink-muted)]">
           Discussion Channels
         </h2>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {['Milestone', 'Habit Tip', 'Reflection Prompt', 'Accountability', 'Question'].map((name) => (
             <div
               key={name}
-              className="px-2.5 py-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]"
+              className="px-3 py-2 border-l-2 border-l-[var(--accent-primary)] border-y border-r border-[var(--border-subtle)] bg-[var(--surface-panel)]/45 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--ink-primary)]"
             >
               {name}
             </div>
           ))}
         </div>
-      </ChamferPanel>
+      </section>
 
-      <ChamferPanel chamfer="md" accentTop accentColor="var(--signal-emerald)" className="lg:col-span-5 p-3.5 space-y-2">
-        <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
+      <section className="lg:col-span-5 lg:border-l lg:border-[var(--border-subtle)] lg:pl-4 space-y-2">
+        <h2 className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--signal-emerald)]">
           Privacy &amp; Safety
         </h2>
         <ul className="space-y-1.5 text-xs text-[var(--ink-secondary)]">
@@ -548,22 +553,22 @@ export const CommunityPage: React.FC = () => {
           <li>• Edit or delete your posts and comments anytime.</li>
           <li>• One-click reporting with automatic safety holds.</li>
         </ul>
-      </ChamferPanel>
+      </section>
     </div>
   );
 
   if (!experience.showPremiumFeatures) {
     return (
       <div className="flex flex-col gap-3">
-        <PageHeader title="Community" />
-        <ChamferPanel chamfer="lg" accentTop className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <CommandHeader code="COM-01" title="Community" subtitle="Peer milestones, habit systems, and reflection prompts" />
+        <div className="py-3 px-4 border-l-2 border-l-[var(--accent-primary)] border-y border-r border-[var(--border-subtle)] bg-[var(--surface-panel)]/55 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p className="text-xs sm:text-sm text-[var(--ink-secondary)]">
             Enable Premium Mode in Profile to join Community discussions.
           </p>
           <Link to="/profile" className="shrink-0">
-            <Button size="sm">Go to Profile</Button>
+            <Button size="sm" className="vossan-focal-cta">Go to Profile</Button>
           </Link>
-        </ChamferPanel>
+        </div>
         {renderCommunityPreviewDeck()}
       </div>
     );
@@ -571,8 +576,10 @@ export const CommunityPage: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-3" data-testid="community-page">
-      <PageHeader
+      <CommandHeader
+        code="COM-01"
         title="Community"
+        subtitle="Milestones, habit tips, and accountability threads"
         actions={
           account ? (
             <div className="flex flex-wrap items-center gap-2">
@@ -592,7 +599,7 @@ export const CommunityPage: React.FC = () => {
                   </option>
                 ))}
               </select>
-              <Button size="sm" onClick={() => setComposerOpen(true)} data-testid="new-post-button">
+              <Button size="sm" className="vossan-focal-cta" onClick={() => setComposerOpen(true)} data-testid="new-post-button">
                 <Plus className="w-3.5 h-3.5" />
                 New Post
               </Button>
@@ -604,23 +611,22 @@ export const CommunityPage: React.FC = () => {
       <AdBlockPremiumGate featureName="Community">
         {!account ? (
           <div className="flex flex-col gap-3 lg:min-h-0 lg:flex-1">
-            <ChamferPanel chamfer="lg" accentTop className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="py-3 px-4 border-l-2 border-l-[var(--accent-primary)] border-y border-r border-[var(--border-subtle)] bg-[var(--surface-panel)]/55 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <p className="text-xs sm:text-sm text-[var(--ink-secondary)]">
                 Sign in on Profile to view the feed and join discussions.
               </p>
               <Link to="/profile" className="shrink-0">
-                <Button size="sm">Sign In on Profile</Button>
+                <Button size="sm" className="vossan-focal-cta">Sign In on Profile</Button>
               </Link>
-            </ChamferPanel>
+            </div>
             {renderCommunityPreviewDeck()}
           </div>
         ) : (
           <div className="flex flex-col gap-3 lg:min-h-0 lg:flex-1">
             {/* Standing banner (PR 3): banned / paused state */}
             {(isBanned || isPaused) && (
-              <ChamferPanel
-                chamfer="md"
-                className="p-3.5 border-l-2 border-l-[var(--state-danger)]"
+              <div
+                className="px-3.5 py-2.5 border-l-2 border-l-[var(--state-danger)] border-y border-r border-[var(--border-subtle)] bg-[var(--surface-panel)]/65"
                 data-testid="community-standing-banner"
               >
                 <p className="text-xs text-[var(--ink-primary)]">
@@ -628,7 +634,7 @@ export const CommunityPage: React.FC = () => {
                     ? `Your community access is suspended${standing?.bannedReason ? `: ${standing.bannedReason}` : '.'}`
                     : `Your community access is paused until ${standing?.pausedUntilIso ? new Date(standing.pausedUntilIso).toLocaleString() : 'further notice'}.`}
                 </p>
-              </ChamferPanel>
+              </div>
             )}
 
             {/* Feed */}
@@ -637,31 +643,49 @@ export const CommunityPage: React.FC = () => {
             ) : error ? (
               <ErrorState title="Could not load community feed" message={error} onRetry={loadFeed} />
             ) : !feed || feed.posts.length === 0 ? (
-              <ChamferPanel chamfer="lg" className="p-3 lg:flex-1 flex flex-col">
-                <div className="mecha-empty-bay flex-1 flex flex-col items-center justify-center p-4 text-center gap-1.5">
-                  <span className="inline-flex h-7 w-7 items-center justify-center chamfer-xs border border-[var(--border-strong)] bg-[var(--accent-soft)] text-[var(--accent-strong)]">
-                    <MessageSquare className="w-4 h-4" />
-                  </span>
-                  <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                    FEED // STANDBY
-                  </span>
-                  <h2 className="font-display text-sm font-bold text-[var(--ink-primary)]">
-                    No posts yet
-                  </h2>
-                  <p className="text-xs text-[var(--ink-secondary)]">
-                    Start the conversation by sharing a milestone, habit tip, or reflection prompt.
-                  </p>
+              <div className="py-10 px-4 border-y border-[var(--border-subtle)] flex flex-col items-center justify-center text-center gap-2.5">
+                <span className="inline-flex h-8 w-8 items-center justify-center chamfer-xs border border-[var(--border-strong)] bg-[var(--accent-soft)] text-[var(--accent-strong)]">
+                  <MessageSquare className="w-4 h-4" />
+                </span>
+                <h2 className="font-display text-sm font-bold text-[var(--ink-primary)]">
+                  {categoryFilter ? 'No posts in this category yet' : 'No posts yet'}
+                </h2>
+                <p className="text-xs text-[var(--ink-secondary)] max-w-md">
+                  {categoryFilter
+                    ? 'Try clearing the category filter or publish the first thread here.'
+                    : 'Start the conversation by sharing a milestone, habit tip, or reflection prompt.'}
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  {categoryFilter && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setCategoryFilter('');
+                        setPage(1);
+                      }}
+                    >
+                      Show all categories
+                    </Button>
+                  )}
+                  <Button size="sm" onClick={() => setComposerOpen(true)}>
+                    <Plus className="w-3.5 h-3.5" />
+                    New Post
+                  </Button>
                 </div>
-              </ChamferPanel>
+              </div>
             ) : (
               <div className="flex min-h-0 flex-1 flex-col gap-3">
                 <div
-                  className={`grid ${
+                  className={`mecha-anchor-stream grid ${
                     feed.posts.length === 1 ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-2'
-                  } gap-2.5 items-stretch`}
+                  } gap-3 items-stretch`}
                 >
                   {feed.posts.map((post) => (
-                    <ChamferPanel key={post.id} chamfer="md" className="p-3 flex flex-col justify-between gap-2">
+                    <article
+                      key={post.id}
+                      className="p-3.5 border-t-2 border-t-[var(--border-strong)] hover:border-t-[var(--accent-primary)] border-x border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/50 transition-colors flex flex-col justify-between gap-2.5"
+                    >
                       <div className="space-y-1.5">
                         <div className="flex items-start justify-between gap-2">
                           <div className="space-y-1 min-w-0">
@@ -752,7 +776,7 @@ export const CommunityPage: React.FC = () => {
                           {post.commentCount} {post.commentCount === 1 ? 'Comment' : 'Comments'}
                         </Button>
                       </div>
-                    </ChamferPanel>
+                    </article>
                   ))}
                 </div>
 
@@ -782,7 +806,7 @@ export const CommunityPage: React.FC = () => {
             )}
 
             {/* Blocked Users (PR 3) */}
-            <ChamferPanel chamfer="md" className="p-3.5 space-y-2" data-testid="community-blocked-users">
+            <section className="pt-3 border-t border-[var(--border-subtle)] space-y-2" data-testid="community-blocked-users">
               <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
                 Blocked Users
               </h2>
@@ -819,7 +843,7 @@ export const CommunityPage: React.FC = () => {
                   ))}
                 </div>
               )}
-            </ChamferPanel>
+            </section>
           </div>
         )}
       </AdBlockPremiumGate>

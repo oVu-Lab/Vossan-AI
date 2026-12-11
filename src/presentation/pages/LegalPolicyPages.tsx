@@ -17,7 +17,6 @@ import {
   OFFICIAL_CONTACT_EMAIL,
 } from '../../domain/legalConsent';
 import { LegalFooter } from '../components/LegalFooter';
-import { ChamferPanel } from '../design-system/hud';
 import { Button, PageHeader } from '../design-system/primitives';
 import { PUBLIC_ROUTE_META, Seo } from '../seo/Seo';
 
@@ -96,12 +95,12 @@ export const PolicyCenterPage: React.FC = () => {
         subtitle="Plain-language technical disclosures describing how Vossan AI stores local data, handles optional AI and cloud features, and manages consent."
       />
 
-      <ChamferPanel chamfer="sm" className="px-3.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div className="py-3 border-t-2 border-t-[var(--endfield-accent)] border-b border-b-[var(--endfield-hairline)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <p className="text-xs text-[var(--ink-secondary)] leading-snug">
           Questions about privacy, data handling, or these disclosures? Contact Vossan AI at{' '}
           <a
             href={`mailto:${OFFICIAL_CONTACT_EMAIL}`}
-            className="inline-flex min-h-[44px] sm:min-h-0 items-center font-semibold text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+            className="inline-flex min-h-[44px] sm:min-h-0 items-center font-semibold text-[var(--endfield-accent)] hover:underline"
           >
             {OFFICIAL_CONTACT_EMAIL}
           </a>
@@ -113,53 +112,46 @@ export const PolicyCenterPage: React.FC = () => {
             <span>Contact Page</span>
           </Button>
         </Link>
-      </ChamferPanel>
+      </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
-        {LEGAL_POLICY_CATALOG.map((policy) => (
-          <ChamferPanel
+      {/* Open Hairline Policy Ledger Directory (Zero 3x3 Box Wall) */}
+      <ol className="divide-y divide-[var(--endfield-hairline)]">
+        {LEGAL_POLICY_CATALOG.map((policy, idx) => (
+          <li
             key={policy.id}
-            as="article"
-            chamfer="md"
-            interactive
-            className="p-3.5 flex flex-col justify-between gap-2.5"
+            className="py-3.5 grid grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)_auto] gap-2 md:gap-6 items-baseline"
           >
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                  <FileText className="w-3.5 h-3.5 shrink-0" />
-                  <span>v{policy.version}</span>
-                </span>
-                {policy.publicationStatus === 'finalized' && (
-                  <span className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)]">
-                    Finalized
-                  </span>
-                )}
-              </div>
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="font-mono text-[11px] font-semibold text-[var(--endfield-accent)] shrink-0">
+                {String(idx + 1).padStart(2, '0')}
+              </span>
+              <FileText className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
+              <h2 className="font-display text-sm font-semibold tracking-tight text-[var(--ink-primary)] truncate">
+                {policy.title}
+              </h2>
+            </div>
 
-              <div className="space-y-1">
-                <h2 className="font-display text-sm font-semibold tracking-tight text-[var(--ink-primary)]">
-                  {policy.title}
-                </h2>
-                <p className="text-xs text-[var(--ink-secondary)] leading-snug">{policy.summary}</p>
+            <div className="space-y-1 min-w-0">
+              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{policy.summary}</p>
+              <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] text-[var(--ink-muted)]">
+                <span>v{policy.version}</span>
+                {policy.publicationStatus === 'finalized' && <span>· Finalized</span>}
+                <span>· Last updated: {policy.effectiveDate ?? 'December 2026'}</span>
               </div>
             </div>
 
-            <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
-              <span className="text-[11px] font-mono text-[var(--ink-muted)]">
-                Last updated: {policy.effectiveDate ?? 'December 2026'}
-              </span>
+            <div className="shrink-0">
               <Link
                 to={policy.route}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline min-h-[44px] sm:min-h-[24px]"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--endfield-accent)] hover:underline min-h-[44px] sm:min-h-[24px]"
               >
                 <span>Read policy</span>
-                <ArrowRight className="w-3 h-3" />
+                <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
-          </ChamferPanel>
+          </li>
         ))}
-      </div>
+      </ol>
 
       <LegalFooter />
     </main>
@@ -173,7 +165,7 @@ export const LegalPolicyDetailPage: React.FC = () => {
   if (!policy) {
     return (
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-4 space-y-3">
-        <ChamferPanel chamfer="md" className="p-4 space-y-3">
+        <section className="p-5 border-l-2 border-l-[var(--state-warning)] border-y border-r border-[var(--border-subtle)] bg-[var(--surface-panel)]/60 space-y-3">
           <div className="flex items-center gap-2 text-[var(--state-warning)]">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <h1 className="font-display text-base font-semibold text-[var(--ink-primary)]">
@@ -192,7 +184,7 @@ export const LegalPolicyDetailPage: React.FC = () => {
               </Button>
             </Link>
           </div>
-        </ChamferPanel>
+        </section>
 
         <LegalFooter />
       </main>
@@ -240,7 +232,7 @@ export const LegalPolicyDetailPage: React.FC = () => {
 
       <PageHeader kicker="Public Policy Disclosure" title={policy.title} subtitle={policy.summary} />
 
-      <ChamferPanel as="article" chamfer="md" className="p-4 sm:p-5 space-y-4">
+      <article className="py-2 sm:py-3 border-t-2 border-t-[var(--accent-primary)]/60 space-y-5">
         {policy.sections.map((section, idx) => (
           <section
             key={section.heading}
@@ -263,9 +255,9 @@ export const LegalPolicyDetailPage: React.FC = () => {
             )}
           </section>
         ))}
-      </ChamferPanel>
+      </article>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--border-subtle)]">
         <Link to="/legal">
           <Button variant="ghost" size="sm">
             <ArrowLeft className="w-3.5 h-3.5" />

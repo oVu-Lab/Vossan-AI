@@ -651,7 +651,7 @@ export const TelemetryMetric: React.FC<{
 export const LiveOperatingEq: React.FC<{
   label?: string;
   className?: string;
-}> = ({ label = 'OP // LIVE', className = '' }) => (
+}> = ({ label = 'LIVE', className = '' }) => (
   <span
     aria-hidden="true"
     className={`inline-flex items-center gap-1.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-hover)] select-none ${className}`}
@@ -1396,7 +1396,39 @@ export const AmbientCommandBackdrop: React.FC<{
     return () => document.removeEventListener('visibilitychange', syncVisibility);
   }, []);
 
-  const edgeCoords = ['00', '10', '20', '30', '40', '50', '60', '70', '80', '90'];
+  const isSereneRoute = Boolean(pathname?.startsWith('/breathing'));
+  const showOpticalStreams = !reducedMotion && !isSereneRoute;
+
+  const opticalLanes: Array<{
+    left: string;
+    signal?: boolean;
+    packets: Array<{ h: number; dur: string; delay: string }>;
+  }> = [
+    // Left flanking canyon (crisp outer rails)
+    { left: '2.8%', packets: [{ h: 68, dur: '5.2s', delay: '-0.8s' }, { h: 32, dur: '7.6s', delay: '-4.2s' }] },
+    { left: '6.4%', signal: true, packets: [{ h: 52, dur: '6.3s', delay: '-2.1s' }, { h: 26, dur: '8.9s', delay: '-6.0s' }] },
+    { left: '10.6%', packets: [{ h: 74, dur: '4.7s', delay: '-2.9s' }, { h: 36, dur: '8.1s', delay: '-0.5s' }] },
+    // Continuous mid-viewport depth conduits (softly visible through translucent cockpit)
+    { left: '19.5%', signal: true, packets: [{ h: 44, dur: '6.9s', delay: '-1.4s' }] },
+    { left: '30.0%', packets: [{ h: 60, dur: '5.8s', delay: '-3.5s' }] },
+    { left: '42.5%', signal: true, packets: [{ h: 46, dur: '7.4s', delay: '-4.8s' }] },
+    { left: '57.5%', packets: [{ h: 58, dur: '6.1s', delay: '-1.9s' }] },
+    { left: '70.0%', signal: true, packets: [{ h: 48, dur: '7.1s', delay: '-3.1s' }] },
+    { left: '80.5%', packets: [{ h: 62, dur: '5.5s', delay: '-0.6s' }] },
+    // Right flanking canyon (crisp outer rails)
+    { left: '89.4%', packets: [{ h: 72, dur: '4.6s', delay: '-2.2s' }, { h: 34, dur: '8.4s', delay: '-6.5s' }] },
+    { left: '93.6%', signal: true, packets: [{ h: 50, dur: '6.0s', delay: '-3.3s' }, { h: 28, dur: '9.2s', delay: '-0.9s' }] },
+    { left: '97.2%', packets: [{ h: 66, dur: '5.4s', delay: '-1.7s' }, { h: 30, dur: '7.8s', delay: '-5.1s' }] },
+  ];
+
+  const pulseNodes: Array<{ left: string; top: string; signal?: boolean; dur: string; delay: string }> = [
+    { left: '6.4%', top: '22%', dur: '4.8s', delay: '-0.6s' },
+    { left: '10.6%', top: '68%', signal: true, dur: '5.6s', delay: '-2.4s' },
+    { left: '30.0%', top: '34%', dur: '6.2s', delay: '-1.2s' },
+    { left: '57.5%', top: '74%', signal: true, dur: '5.9s', delay: '-3.7s' },
+    { left: '89.4%', top: '28%', signal: true, dur: '5.1s', delay: '-1.8s' },
+    { left: '93.6%', top: '76%', dur: '4.6s', delay: '-2.9s' },
+  ];
 
   return (
     <div
@@ -1408,7 +1440,7 @@ export const AmbientCommandBackdrop: React.FC<{
         className="absolute inset-0 opacity-35 dark:opacity-100"
         style={{
           background:
-            'radial-gradient(ellipse 58% 34% at 72% 12%, rgba(44, 246, 255, 0.06) 0%, rgba(26, 107, 255, 0.03) 42%, transparent 72%), radial-gradient(ellipse 46% 28% at 18% 8%, rgba(255, 107, 26, 0.035) 0%, transparent 66%)',
+            'radial-gradient(ellipse 58% 34% at 72% 12%, rgba(44, 246, 255, 0.08) 0%, rgba(26, 107, 255, 0.04) 42%, transparent 72%), radial-gradient(ellipse 46% 28% at 18% 8%, rgba(255, 107, 26, 0.05) 0%, transparent 66%)',
         }}
       />
 
@@ -1428,27 +1460,76 @@ export const AmbientCommandBackdrop: React.FC<{
         <rect width="100%" height="100%" fill="url(#vossan-crosshair-192)" />
       </svg>
 
-      {/* Layer 3: Quiet outer-edge coordinate rulers (00..90) on >= 2xl wide screens */}
-      <div className="hidden 2xl:flex fixed left-2 top-[52px] bottom-[72px] flex-col justify-between items-start select-none opacity-45 dark:opacity-55">
-        {edgeCoords.map((coord) => (
-          <div key={`L-${coord}`} className="flex items-center gap-1">
-            <span className="h-[1px] w-1.5 bg-[var(--border-strong)]" />
-            <span className="font-mono text-[8px] leading-none tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
-              {coord}
-            </span>
+      {/* Layer 3: Full-Viewport Pure-Optical Continuous Data-Stream Field (ZERO Text) */}
+      {showOpticalStreams && (
+        <div
+          data-testid="optical-data-stream-field"
+          className="vossan-optical-field"
+        >
+          {/* Seamless outer optical altitude tick rails (100px loop period, multiple of 20px) */}
+          <div className="vossan-stream-tick-rail left-1.5" />
+          <div className="vossan-stream-tick-rail right-1.5" />
+
+          {/* Subtle 45-degree diagonal aerospace data vectors */}
+          <div className="vossan-diag-vector vossan-diag-vector-a">
+            <span
+              className="vossan-diag-pulse"
+              style={{ '--stream-dur': '7.2s', '--stream-delay': '-1.4s' } as React.CSSProperties}
+            />
           </div>
-        ))}
-      </div>
-      <div className="hidden 2xl:flex fixed right-2 top-[52px] bottom-[72px] flex-col justify-between items-end select-none opacity-45 dark:opacity-55">
-        {edgeCoords.map((coord) => (
-          <div key={`R-${coord}`} className="flex items-center gap-1">
-            <span className="font-mono text-[8px] leading-none tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
-              {coord}
-            </span>
-            <span className="h-[1px] w-1.5 bg-[var(--border-strong)]" />
+          <div className="vossan-diag-vector vossan-diag-vector-b">
+            <span
+              className="vossan-diag-pulse vossan-diag-pulse-signal"
+              style={{ '--stream-dur': '8.6s', '--stream-delay': '-4.1s' } as React.CSSProperties}
+            />
           </div>
-        ))}
-      </div>
+          <div className="vossan-diag-vector vossan-diag-vector-c">
+            <span
+              className="vossan-diag-pulse"
+              style={{ '--stream-dur': '6.8s', '--stream-delay': '-2.7s' } as React.CSSProperties}
+            />
+          </div>
+
+          {/* Continuous full-viewport vertical optical conduits & opposing luminous comet packets */}
+          {opticalLanes.map((lane, laneIdx) => (
+            <div
+              key={`lane-${laneIdx}`}
+              className={`vossan-stream-conduit${lane.signal ? ' vossan-stream-conduit-signal' : ''}`}
+              style={{ left: lane.left }}
+            >
+              {lane.packets.map((pkt, pktIdx) => (
+                <span
+                  key={`pkt-${laneIdx}-${pktIdx}`}
+                  className={`vossan-stream-packet${lane.signal ? ' vossan-stream-packet-signal' : ''}`}
+                  style={
+                    {
+                      height: `${pkt.h}px`,
+                      '--stream-dur': pkt.dur,
+                      '--stream-delay': pkt.delay,
+                    } as React.CSSProperties
+                  }
+                />
+              ))}
+            </div>
+          ))}
+
+          {/* Geometric dot-matrix optical pulse nodes */}
+          {pulseNodes.map((node, idx) => (
+            <span
+              key={`node-${idx}`}
+              className={`vossan-optical-node${node.signal ? ' vossan-optical-node-signal' : ''}`}
+              style={
+                {
+                  left: node.left,
+                  top: node.top,
+                  '--node-dur': node.dur,
+                  '--node-delay': node.delay,
+                } as React.CSSProperties
+              }
+            />
+          ))}
+        </div>
+      )}
 
       {/* Static ultra-subtle architectural side framing */}
       <SciFiSideEnvironments pathname={pathname} reducedMotion={reducedMotion} />

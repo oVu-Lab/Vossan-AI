@@ -61,6 +61,8 @@ import {
   HudViewport,
   type HudNavCluster,
 } from './HudCommandDeck';
+import { resolveDesktopDockItems } from './hudDockModel';
+import { resolveRouteDirection, useDelegatedHardwareSurface } from '../design-system/interactionCraft';
 import { LegacyNavigation } from './LegacyNavigation';
 import { ContextualUtilityProvider } from '../context/ContextualUtilityContext';
 import {
@@ -377,9 +379,34 @@ export const AppShell: React.FC = () => {
   }, [intensityPopoverOpen]);
   const navigationMode: 'hud' | 'legacy' = data?.preferences.navigationMode ?? 'hud';
   const isLegacyNav = navigationMode === 'legacy';
-  const activeRoute = visibleNavGroups.flatMap((group, groupIndex) =>
+  const routeCatalogGroups = visibleNavGroups.some((g) => g.label === PREMIUM_NAV_GROUP.label)
+    ? visibleNavGroups
+    : [...visibleNavGroups, PREMIUM_NAV_GROUP];
+  const flatCatalogRoutes = routeCatalogGroups.flatMap((group, groupIndex) =>
     group.items.map((item, itemIndex) => ({ ...item, groupIndex, itemIndex, groupLabel: group.label })),
-  ).find((item) => item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to));
+  );
+  const activeRoute = flatCatalogRoutes.find((item) => item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to));
+
+  // Directional spatial continuity: track dock/catalog index delta across route transitions
+  const dockOrderRoutes = resolveDesktopDockItems(visibleNavGroups, data?.preferences.dockPins).map((item) => item.to);
+  const orderedRoutePaths = [
+    ...dockOrderRoutes,
+    ...flatCatalogRoutes.map((item) => item.to).filter((to) => !dockOrderRoutes.includes(to)),
+  ];
+  const activeRouteOrderIndex = orderedRoutePaths.findIndex((to) =>
+    to === '/' ? location.pathname === '/' : location.pathname.startsWith(to),
+  );
+  const prevRoutePathRef = useRef(location.pathname);
+  const prevRouteIdxRef = useRef(activeRouteOrderIndex);
+  const routeDirectionRef = useRef<-1 | 0 | 1>(0);
+  if (prevRoutePathRef.current !== location.pathname) {
+    routeDirectionRef.current = resolveRouteDirection(prevRouteIdxRef.current, activeRouteOrderIndex);
+    prevRoutePathRef.current = location.pathname;
+    prevRouteIdxRef.current = activeRouteOrderIndex;
+  }
+  const routeDirection = routeDirectionRef.current;
+
+  useDelegatedHardwareSurface(!reducedMotion && hudIntensity.level !== 'minimal');
   const routeLabel = activeRoute?.label ?? APP_CONFIG.name;
   const routeCode = activeRoute
     ? `${['DC', 'PW', 'GR', 'WS', 'PR'][activeRoute.groupIndex] ?? 'WS'}-${String(activeRoute.itemIndex + 1).padStart(2, '0')}`
@@ -581,8 +608,10 @@ export const AppShell: React.FC = () => {
   const isViewportLockedRoute =
     location.pathname === '/' ||
     location.pathname === '/planner' ||
+    location.pathname === '/calendar' ||
     location.pathname === '/habits' ||
     location.pathname === '/goals' ||
+    location.pathname === '/social' ||
     location.pathname === '/focus' ||
     location.pathname === '/workouts' ||
     location.pathname === '/nutrition' ||
@@ -645,7 +674,7 @@ export const AppShell: React.FC = () => {
               {APP_CONFIG.name}
             </span>
           </Link>
-          <span className="hidden font-mono text-[10px] text-[var(--border-strong)] select-none sm:inline" aria-hidden="true">//</span>
+          <span className="hidden h-3 w-px bg-[var(--border-strong)]/55 select-none sm:inline-block" aria-hidden="true" />
           <span
             key={location.pathname}
             className={`hidden min-w-0 items-center gap-1.5 truncate font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)] sm:inline-flex ${
@@ -697,15 +726,15 @@ export const AppShell: React.FC = () => {
               animateChange={hudIntensity.level !== 'minimal'}
             />
           </span>
-          <span className="hidden font-mono text-[9.5px] text-[var(--border-strong)] opacity-60 select-none md:inline" aria-hidden="true">//</span>
+          <span className="hidden h-2.5 w-px bg-[var(--border-strong)]/45 select-none md:inline-block" aria-hidden="true" />
           <div className="hidden md:block">
             <TelemetryChip compact label="Streak" value={streak} tone="amber" ariaLabel={`Current streak ${streak}`} animateChange={hudIntensity.level !== 'minimal'} />
           </div>
-          <span className="hidden font-mono text-[9.5px] text-[var(--border-strong)] opacity-60 select-none xl:inline" aria-hidden="true">//</span>
+          <span className="hidden h-2.5 w-px bg-[var(--border-strong)]/45 select-none xl:inline-block" aria-hidden="true" />
           <div className="hidden xl:block">
             <TelemetryChip compact label="Local Time" value={localTime} tone="neutral" animateChange={hudIntensity.level !== 'minimal'} />
           </div>
-          <span className="hidden font-mono text-[9.5px] text-[var(--border-strong)] opacity-60 select-none xl:inline" aria-hidden="true">//</span>
+          <span className="hidden h-2.5 w-px bg-[var(--border-strong)]/45 select-none xl:inline-block" aria-hidden="true" />
           <div className="hidden xl:flex items-center gap-1.5">
             <TelemetryChip
               compact
@@ -715,7 +744,7 @@ export const AppShell: React.FC = () => {
               animateChange={hudIntensity.level !== 'minimal'}
             />
           </div>
-          <span className="hidden font-mono text-[9.5px] text-[var(--border-strong)] opacity-60 select-none 2xl:inline" aria-hidden="true">//</span>
+          <span className="hidden h-2.5 w-px bg-[var(--border-strong)]/45 select-none 2xl:inline-block" aria-hidden="true" />
           <div className="hidden 2xl:block">
             <TelemetryChip
               compact
@@ -896,7 +925,7 @@ export const AppShell: React.FC = () => {
         <div className="space-y-3 p-1">
           <div className="mecha-recess-bay p-3 space-y-1">
             <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-              LOCAL-FIRST GOVERNANCE // ZERO TELEMETRY
+              Local-First Privacy · Zero Telemetry
             </p>
             <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">
               Review official policies, manage privacy and consent settings, or contact Vossan directly.
@@ -961,7 +990,7 @@ export const AppShell: React.FC = () => {
           <>
             <LegacyNavigation />
             <div className="flex flex-1 min-w-0 h-full max-h-full flex-col min-h-0">
-              <HudViewport sectionLabel={routeLabel} routeKey={location.pathname} reducedMotion={reducedMotion} enableScanline={!reducedMotion && hudIntensity.level !== 'minimal'}>
+              <HudViewport sectionLabel={routeLabel} routeKey={location.pathname} direction={routeDirection} reducedMotion={reducedMotion} enableScanline={!reducedMotion && hudIntensity.level !== 'minimal'}>
                 <main
                   className={
                     isViewportLockedRoute
@@ -989,9 +1018,9 @@ export const AppShell: React.FC = () => {
             </div>
           </>
         ) : (
-          <div className="flex h-full w-full min-w-0 lg:max-w-[1420px] xl:max-w-[1500px] 2xl:max-w-[1600px] mx-auto items-stretch justify-center">
+          <div className="flex h-full w-full min-w-0 min-[1120px]:max-w-[calc(100vw-136px)] min-[1280px]:max-w-[1060px] min-[1440px]:max-w-[1120px] 2xl:max-w-[1180px] mx-auto items-stretch justify-center">
             <div className="flex flex-1 min-w-0 h-full max-h-full flex-col min-h-0">
-              <HudViewport sectionLabel={routeLabel} routeKey={location.pathname} reducedMotion={reducedMotion} enableScanline={!reducedMotion && hudIntensity.level !== 'minimal'}>
+              <HudViewport sectionLabel={routeLabel} routeKey={location.pathname} direction={routeDirection} reducedMotion={reducedMotion} enableScanline={!reducedMotion && hudIntensity.level !== 'minimal'}>
                 <main
                   className={
                     isViewportLockedRoute

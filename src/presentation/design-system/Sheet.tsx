@@ -1,9 +1,10 @@
 import React, { useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useDragControls, type PanInfo } from 'motion/react';
 import { useModalFocus } from './modalFocus';
 import { MOTION_TRANSITIONS, useReducedMotionSafe } from './motion';
+import { MECHA_SPRING_DRAWER } from './interactionCraft';
 
 export interface SheetProps {
   open: boolean;
@@ -15,14 +16,24 @@ export interface SheetProps {
   children: React.ReactNode;
 }
 
-/** Glass side/bottom sheet: focus-trapped, Esc closes, focus restored on close. */
+/** Glass side/bottom sheet: focus-trapped, Esc closes, rubber-band drag resistance, focus restored on close. */
 export const Sheet: React.FC<SheetProps> = ({ open, onClose, title, side = 'right', fullScreen = false, maxWidthClass, children }) => {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const reducedMotion = useReducedMotionSafe();
+  const dragControls = useDragControls();
   useModalFocus(open, panelRef, onClose);
 
+  const handleDragEnd = (_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+    if (side === 'bottom') {
+      if (info.offset.y > 72 || info.velocity.y > 420) onClose();
+    } else {
+      if (info.offset.x > 72 || info.velocity.x > 420) onClose();
+    }
+  };
+
   const offscreen = side === 'right' ? { x: '100%' } : { y: '100%' };
+  const dragEnabled = !reducedMotion && !fullScreen;
   const overlay = (
     <AnimatePresence>
       {open && (
@@ -46,7 +57,14 @@ export const Sheet: React.FC<SheetProps> = ({ open, onClose, title, side = 'righ
             initial={reducedMotion ? { opacity: 0 } : offscreen}
             animate={reducedMotion ? { opacity: 1 } : { x: 0, y: 0 }}
             exit={reducedMotion ? { opacity: 0 } : offscreen}
-            transition={reducedMotion ? { duration: 0.12 } : { duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+            transition={reducedMotion ? { duration: 0.12 } : MECHA_SPRING_DRAWER}
+            drag={dragEnabled ? (side === 'bottom' ? 'y' : 'x') : false}
+            dragControls={dragControls}
+            dragListener={false}
+            dragConstraints={side === 'bottom' ? { top: 0, bottom: 0 } : { left: 0, right: 0 }}
+            dragElastic={side === 'bottom' ? { top: 0.08, bottom: 0.42 } : { left: 0.08, right: 0.42 }}
+            dragMomentum={false}
+            onDragEnd={dragEnabled ? handleDragEnd : undefined}
             className={`pointer-events-auto absolute flex flex-col p-4 gap-3 border-[var(--border-strong)] shadow-[var(--shadow-elevated)] ${
               fullScreen
                 ? 'inset-0 h-full w-full pt-safe pb-safe'
@@ -61,7 +79,18 @@ export const Sheet: React.FC<SheetProps> = ({ open, onClose, title, side = 'righ
               className="pointer-events-none absolute top-0 left-0 right-0 h-[2px]"
               style={{ background: 'linear-gradient(90deg, var(--accent-primary) 0%, transparent 78%)' }}
             />
-            <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
+            <div
+              onPointerDown={(e) => {
+                if (!dragEnabled || e.pointerType === 'mouse') return;
+                if ((e.target as HTMLElement).closest('button, a, input, select, textarea')) return;
+                dragControls.start(e);
+              }}
+              className={dragEnabled ? 'touch-none' : undefined}
+            >
+              {side === 'bottom' && !fullScreen && (
+                <div aria-hidden="true" className="mx-auto -mt-1.5 mb-2 h-1 w-10 bg-[var(--border-strong)]/70" />
+              )}
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
               <div className="flex items-center gap-2">
                 <span aria-hidden="true" className="h-1.5 w-1.5 bg-[var(--accent-primary)]" />
                 <h2 id={titleId} className="hud-micro text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
@@ -76,6 +105,7 @@ export const Sheet: React.FC<SheetProps> = ({ open, onClose, title, side = 'righ
               >
                 <X className="w-5 h-5" />
               </button>
+              </div>
             </div>
             <div className="flex-1 overflow-y-auto overscroll-contain">{children}</div>
           </motion.div>

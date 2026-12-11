@@ -41,7 +41,8 @@ import {
   SegmentedTabs,
   SkeletonBlock,
 } from '../design-system/primitives';
-import { ChamferPanel, SegmentedGauge, TelemetryRibbon } from '../design-system/hud';
+import { CommandHeader, SegmentedGauge } from '../design-system/hud';
+import { useSyncedQueryParam } from '../hooks/useUrlSyncedState';
 import {
   getChartAnimationProps,
   HUD_CHART_AXIS_PROPS,
@@ -52,7 +53,8 @@ import {
 import { HudChartDefs, HudChartFrame, HudTooltip } from '../design-system/HudChartFrame';
 import { useHudIntensity } from '../design-system/useHudIntensity';
 
-type RangePreset = '7d' | '30d' | '90d' | 'custom';
+const RANGE_PRESETS = ['7d', '30d', '90d', 'custom'] as const;
+type RangePreset = (typeof RANGE_PRESETS)[number];
 
 /* -------------------------------------------------------------------------- */
 /* Screen 24: Progress Analytics                                              */
@@ -62,7 +64,7 @@ export const AnalyticsPage: React.FC = () => {
   const hudIntensity = useHudIntensity(data?.preferences.hudIntensity);
   const today = toDateKey();
 
-  const [preset, setPreset] = useState<RangePreset>('30d');
+  const [preset, setPreset] = useSyncedQueryParam<RangePreset>('range', RANGE_PRESETS, '30d');
   const [customStart, setCustomStart] = useState(() => addDays(today, -13));
   const [customEnd, setCustomEnd] = useState(() => today);
 
@@ -175,10 +177,11 @@ export const AnalyticsPage: React.FC = () => {
     overview.reflectionsCount > 0;
 
   return (
-    <div className="flex flex-col gap-3">
-      <PageHeader
+    <div className="flex flex-col gap-4">
+      <CommandHeader
+        code="AN-01"
         title="Progress Analytics"
-        subtitle={`${overview.startDate} to ${overview.endDate} (${overview.daysCount} days)`}
+        subtitle={`${overview.startDate} → ${overview.endDate} · ${overview.daysCount} days`}
         actions={
           <div className="flex items-center gap-2 flex-wrap">
             <SegmentedTabs<RangePreset>
@@ -203,9 +206,9 @@ export const AnalyticsPage: React.FC = () => {
       />
 
       {preset === 'custom' && (
-        <ChamferPanel chamfer="sm" variant="quiet" className="px-3 py-2 flex flex-wrap items-center gap-3">
-          <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-            Custom Window
+        <div className="pb-2.5 border-b border-[var(--endfield-hairline)] flex flex-wrap items-center gap-3">
+          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+            Custom Range
           </span>
           <label className="inline-flex items-center gap-2 text-xs text-[var(--ink-secondary)]">
             <span className="font-mono text-[10px] uppercase">Start</span>
@@ -227,78 +230,46 @@ export const AnalyticsPage: React.FC = () => {
               className="mecha-input px-2 py-1 font-mono text-xs text-[var(--ink-primary)]"
             />
           </label>
-        </ChamferPanel>
+        </div>
       )}
 
-      {/* Compact Telemetry Ribbon (replaces 6-box KPI wall) */}
-      <TelemetryRibbon
-        testId="analytics-telemetry-ribbon"
-        items={[
-          {
-            label: 'Habit Rate',
-            value: `${overview.avgHabitConsistency}%`,
-            note: `${overview.totalHabitsCompleted} check-ins`,
-            accentColor: 'var(--accent-primary)',
-            active: overview.avgHabitConsistency > 0,
-          },
-          {
-            label: 'Tasks Done',
-            value: overview.tasksCompleted,
-            note: `${overview.taskCompletionRate}%`,
-            accentColor: 'var(--highlight-primary)',
-            active: overview.tasksCompleted > 0,
-          },
-          {
-            label: 'Deep Focus',
-            value: `${overview.totalFocusMinutes}m`,
-            note: `${overview.focusSessionsCompleted} sess`,
-            accentColor: 'var(--signal-emerald)',
-            active: overview.totalFocusMinutes > 0,
-          },
-          {
-            label: 'Movement',
-            value: `${overview.workoutTotalMinutes}m`,
-            note: `${overview.workoutsCount} sess`,
-            accentColor: 'var(--signal-teal)',
-            active: overview.workoutTotalMinutes > 0,
-          },
-          {
-            label: 'Goals',
-            value: `${overview.avgGoalProgress}%`,
-            note: `${overview.activeGoalsCount} active`,
-            accentColor: 'var(--signal-cobalt)',
-            active: overview.activeGoalsCount > 0,
-          },
-          {
-            label: 'Reflections',
-            value: overview.reflectionsCount,
-            note: `${overview.challengesCompleted} won`,
-            accentColor: 'var(--accent-primary)',
-            active: overview.reflectionsCount > 0,
-          },
-        ]}
-      />
+      {/* Unboxed Baseline-Aligned KPI Telemetry Strip */}
+      <div
+        data-testid="analytics-telemetry-ribbon"
+        className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 pb-3 border-b border-[var(--endfield-hairline)]"
+      >
+        {[
+          { label: 'Habit Rate', value: `${overview.avgHabitConsistency}%`, note: `${overview.totalHabitsCompleted} logs`, tone: 'text-[var(--endfield-accent)]' },
+          { label: 'Tasks Done', value: String(overview.tasksCompleted), note: `${overview.taskCompletionRate}%`, tone: 'text-[var(--ink-primary)]' },
+          { label: 'Deep Focus', value: `${overview.totalFocusMinutes}m`, note: `${overview.focusSessionsCompleted} sess`, tone: 'text-[var(--signal-emerald)]' },
+          { label: 'Movement', value: `${overview.workoutTotalMinutes}m`, note: `${overview.workoutsCount} sess`, tone: 'text-[var(--ink-primary)]' },
+          { label: 'Goals', value: `${overview.avgGoalProgress}%`, note: `${overview.activeGoalsCount} active`, tone: 'text-[var(--ink-primary)]' },
+          { label: 'Reflections', value: String(overview.reflectionsCount), note: `${overview.challengesCompleted} won`, tone: 'text-[var(--ink-primary)]' },
+        ].map((kpi) => (
+          <div key={kpi.label} className="min-w-0">
+            <p className="font-mono text-[10px] uppercase tracking-[0.11em] text-[var(--ink-muted)] truncate">{kpi.label}</p>
+            <p className={`font-display text-xl sm:text-2xl font-bold tabular-nums mt-0.5 ${kpi.tone}`}>
+              {kpi.value}
+            </p>
+            <p className="font-mono text-[10px] text-[var(--ink-muted)] tabular-nums">{kpi.note}</p>
+          </div>
+        ))}
+      </div>
 
       {!hasAnyActivity && (
-        <ChamferPanel chamfer="sm" variant="quiet" className="px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Calendar className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+        <div className="pb-2.5 border-b border-[var(--endfield-hairline)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Calendar className="w-3.5 h-3.5 text-[var(--endfield-accent)] shrink-0" />
             <p className="text-xs text-[var(--ink-secondary)] truncate">
-              Log habits, focus, or tasks to populate charts.
+              Log habits, focus, or tasks to populate these charts.
             </p>
           </div>
           <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
-            <Link to="/habits">
-              <Button variant="secondary" size="sm">Log Habits</Button>
-            </Link>
-            <Link to="/focus">
-              <Button variant="secondary" size="sm">Start Focus</Button>
-            </Link>
-            <Link to="/planner">
-              <Button variant="ghost" size="sm">Plan Today</Button>
-            </Link>
+            <Link to="/habits"><Button variant="secondary" size="sm">Log Habits</Button></Link>
+            <Link to="/focus"><Button variant="secondary" size="sm">Start Focus</Button></Link>
+            <Link to="/planner"><Button variant="ghost" size="sm">Plan Today</Button></Link>
           </div>
-        </ChamferPanel>
+        </div>
       )}
 
       {/* Primary Charts Grid */}
@@ -310,7 +281,7 @@ export const AnalyticsPage: React.FC = () => {
           rows={overview.dailySeries.map((point) => ({ label: point.label, habitRate: `${point.habitRate}%` }))}
         >
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={overview.dailySeries} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+              <AreaChart data={overview.dailySeries} margin={{ top: 8, right: 24, left: -16, bottom: 0 }}>
                 <HudChartDefs idPrefix="analytics-habits" />
                 <CartesianGrid {...HUD_CHART_GRID_PROPS} />
                 <XAxis
@@ -380,12 +351,14 @@ export const AnalyticsPage: React.FC = () => {
         </HudChartFrame>
       </div>
 
-      {/* Category Breakdown + Goal Progress Ring */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-stretch">
-        <ChamferPanel chamfer="md" variant="quiet" className="lg:col-span-2 p-3.5 flex flex-col justify-between gap-2">
-          <SectionHeader title="Completions by Category" />
+      {/* Unboxed Category Breakdown + Goal Progress Band */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-3 border-t border-[var(--endfield-hairline)] items-start">
+        <section className="lg:col-span-8 space-y-2.5">
+          <h2 className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+            Completions by Category
+          </h2>
           {overview.categoryBreakdown.length === 0 ? (
-            <div className="grid sm:grid-cols-2 gap-x-5 gap-y-2 flex-1">
+            <div className="grid sm:grid-cols-2 gap-x-6 gap-y-2.5">
               {['Focus & Deep Work', 'Daily Habits', 'Movement & Health', 'Planning & Clarity'].map((name) => (
                 <div key={name} className="space-y-1">
                   <div className="flex items-center justify-between text-xs gap-2">
@@ -397,7 +370,7 @@ export const AnalyticsPage: React.FC = () => {
               ))}
             </div>
           ) : (
-            <div className="grid sm:grid-cols-2 gap-x-5 gap-y-2">
+            <div className="grid sm:grid-cols-2 gap-x-6 gap-y-2.5">
               {overview.categoryBreakdown.map((item) => {
                 const widthPct = Math.round((item.completed / maxCategoryCount) * 100);
                 return (
@@ -419,28 +392,28 @@ export const AnalyticsPage: React.FC = () => {
               })}
             </div>
           )}
-        </ChamferPanel>
+        </section>
 
-        <ChamferPanel chamfer="md" variant="quiet" className="p-3.5 flex flex-col justify-between gap-2">
-          <SectionHeader title="Goal Progress" />
-          <div className="flex items-center gap-3">
-            <ProgressRing percent={overview.avgGoalProgress} size={54} strokeWidth={4.5} />
+        <section className="lg:col-span-4 lg:border-l lg:border-[var(--endfield-hairline)] lg:pl-5 flex flex-col justify-between gap-3">
+          <h2 className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+            Goal Progress
+          </h2>
+          <div className="flex items-center gap-3.5">
+            <ProgressRing percent={overview.avgGoalProgress} size={56} strokeWidth={4.5} />
             <div className="min-w-0">
               <p className="font-display text-sm font-semibold text-[var(--ink-primary)]">
                 {overview.activeGoalsCount} active {overview.activeGoalsCount === 1 ? 'goal' : 'goals'}
               </p>
+              <Link
+                to="/reports/weekly"
+                className="mt-1 inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--endfield-accent)] hover:underline"
+              >
+                Open Weekly Report
+                <ArrowRight className="w-3 h-3" />
+              </Link>
             </div>
           </div>
-          <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-end text-xs">
-            <Link
-              to="/reports/weekly"
-              className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
-            >
-              Weekly Report
-              <ArrowRight className="w-3 h-3" />
-            </Link>
-          </div>
-        </ChamferPanel>
+        </section>
       </div>
 
       <AdSenseSlot placementId="analytics_sidebar" />
@@ -622,8 +595,9 @@ export const WeeklyReportPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-3">
-      <PageHeader
+    <div className="flex flex-col gap-4">
+      <CommandHeader
+        code="RP-01"
         title="Weekly Report"
         subtitle={`${formatDisplayDate(weekStart)} — ${formatDisplayDate(weekEnd)}`}
         actions={
@@ -650,37 +624,37 @@ export const WeeklyReportPage: React.FC = () => {
 
       {aiError && <ErrorState title="Could not generate AI Weekly Review" message={aiError} onRetry={handleGenerateReview} />}
 
-      {/* Part 1: Verified Recorded Facts + Compact 7-Day Cadence */}
-      <ChamferPanel chamfer="md" brackets accentTop className="p-3 space-y-2">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 pb-1.5 border-b border-[var(--border-subtle)]">
-          <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
-            Recorded Facts
-          </h2>
-          <span className="font-mono text-[10px] text-[var(--ink-muted)]">{weekStart} → {weekEnd}</span>
+      {/* Part 1: Unboxed Recorded Facts Strip + 7-Day Cadence */}
+      <section className="space-y-3 pb-4 border-b border-[var(--endfield-hairline)]">
+        <div
+          data-testid="weekly-report-telemetry-ribbon"
+          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4"
+        >
+          {[
+            { label: 'Habits Done', value: String(currentFacts.habitsCompleted), tone: 'text-[var(--endfield-accent)]' },
+            { label: 'Tasks Done', value: String(currentFacts.tasksCompleted), tone: 'text-[var(--ink-primary)]' },
+            { label: 'Focus Time', value: `${currentFacts.focusMinutes}m`, tone: 'text-[var(--signal-emerald)]' },
+            { label: 'Movement', value: String(currentFacts.workoutsLogged), tone: 'text-[var(--ink-primary)]' },
+            { label: 'Reflections', value: String(currentFacts.reflectionsWritten), tone: 'text-[var(--ink-primary)]' },
+            { label: 'Goals Met', value: String(currentFacts.goalsCompleted), tone: 'text-[var(--ink-primary)]' },
+          ].map((item) => (
+            <div key={item.label}>
+              <p className="font-mono text-[10px] uppercase tracking-[0.11em] text-[var(--ink-muted)]">{item.label}</p>
+              <p className={`font-display text-xl sm:text-2xl font-bold tabular-nums mt-0.5 ${item.tone}`}>{item.value}</p>
+            </div>
+          ))}
         </div>
 
-        <TelemetryRibbon
-          testId="weekly-report-telemetry-ribbon"
-          items={[
-            { label: 'Habits Done', value: currentFacts.habitsCompleted, accentColor: 'var(--accent-primary)', active: currentFacts.habitsCompleted > 0 },
-            { label: 'Tasks Done', value: currentFacts.tasksCompleted, accentColor: 'var(--highlight-primary)', active: currentFacts.tasksCompleted > 0 },
-            { label: 'Focus Time', value: `${currentFacts.focusMinutes}m`, accentColor: 'var(--signal-emerald)', active: currentFacts.focusMinutes > 0 },
-            { label: 'Movement', value: currentFacts.workoutsLogged, accentColor: 'var(--signal-teal)', active: currentFacts.workoutsLogged > 0 },
-            { label: 'Reflections', value: currentFacts.reflectionsWritten, accentColor: 'var(--signal-cobalt)', active: currentFacts.reflectionsWritten > 0 },
-            { label: 'Goals Met', value: currentFacts.goalsCompleted, accentColor: 'var(--highlight-primary)', active: currentFacts.goalsCompleted > 0 },
-          ]}
-        />
-
-        <div className="pt-1.5 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center gap-2.5">
-          <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-secondary)] shrink-0">
+        <div className="pt-2 flex flex-col sm:flex-row sm:items-center gap-3">
+          <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)] shrink-0">
             7-Day Habit Cadence
           </p>
-          <div className="flex-1 grid grid-cols-7 gap-2 items-end h-9">
+          <div className="flex-1 grid grid-cols-7 gap-2 items-end h-10">
             {weeklyStats.dailySeries.map((day) => (
-              <div key={day.date} className="flex flex-col items-center gap-0.5 h-full justify-end">
-                <div className="w-full max-w-[32px] flex-1 bg-[var(--surface-subtle)] border border-[var(--border-subtle)] flex items-end overflow-hidden">
+              <div key={day.date} className="flex flex-col items-center gap-1 h-full justify-end">
+                <div className="w-full max-w-[36px] flex-1 bg-[var(--vossan-l1-well)] border border-[var(--endfield-hairline)] flex items-end overflow-hidden">
                   <div
-                    className="w-full bg-[var(--accent-primary)] transition-all duration-300"
+                    className="w-full bg-[var(--endfield-accent)] transition-all duration-300"
                     style={{ height: `${Math.max(8, day.habitRate)}%`, opacity: day.habitRate === 0 ? 0.18 : 0.92 }}
                     title={`${day.label}: ${day.habitRate}% (${day.habitsCompleted}/${day.habitsScheduled})`}
                   />
@@ -690,11 +664,11 @@ export const WeeklyReportPage: React.FC = () => {
             ))}
           </div>
         </div>
-      </ChamferPanel>
+      </section>
 
-      {/* Part 2: AI Weekly Interpretation & Saved Snapshots */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch lg:min-h-0 lg:flex-1">
-        <ChamferPanel chamfer="md" accentTop accentColor="var(--highlight-primary)" className="lg:col-span-8 p-3 flex flex-col justify-between gap-2">
+      {/* Part 2: Open AI Weekly Review & Saved Snapshots */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <section className="lg:col-span-8 flex flex-col gap-3 min-w-0">
           <div>
             <div className="pb-1.5 border-b border-[var(--border-subtle)] flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
@@ -767,10 +741,10 @@ export const WeeklyReportPage: React.FC = () => {
               </div>
             )}
           </div>
-        </ChamferPanel>
+        </section>
 
         {/* Saved Snapshots Archive */}
-        <ChamferPanel chamfer="md" className="lg:col-span-4 p-3 flex flex-col justify-between gap-2">
+        <aside className="lg:col-span-4 lg:border-l lg:border-[var(--endfield-hairline)] lg:pl-5 flex flex-col justify-between gap-3 min-w-0">
           <div className="space-y-2 flex-1 flex flex-col">
             <SectionHeader title="Saved Snapshots" subtitle={`${sortedSnapshots.length} saved`} />
             {sortedSnapshots.length === 0 ? (
@@ -813,7 +787,7 @@ export const WeeklyReportPage: React.FC = () => {
               Analytics →
             </Link>
           </div>
-        </ChamferPanel>
+        </aside>
       </div>
     </div>
   );

@@ -376,7 +376,7 @@ export const SectionTitle: React.FC<{ code: string; title: string; id?: string; 
   <div className="space-y-2.5 max-w-3xl">
     <div className="flex items-center gap-3">
       <span className="endfield-invert-plate">
-        {kicker ? `${code} // ${kicker}` : code}
+        {kicker ? `${code} · ${kicker}` : code}
       </span>
       <span
         aria-hidden="true"
@@ -409,7 +409,7 @@ export const MarketingFooter: React.FC = () => (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-7 space-y-4">
       <div className="grid gap-4 sm:grid-cols-[1fr_auto] items-start">
         <nav aria-label="Feature pages">
-          <p className="hud-micro text-[var(--ink-muted)] mb-1.5">MODULES // FEATURES</p>
+          <p className="hud-micro text-[var(--ink-muted)] mb-1.5">Modules</p>
           <ul className="flex flex-wrap gap-x-1 gap-y-0.5">
             {FEATURE_MODULES.map((m) => (
               <li key={m.slug}>

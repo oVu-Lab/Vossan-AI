@@ -265,7 +265,7 @@ export const WorkoutsDashboardPage: React.FC = () => {
         <div className="flex items-center gap-4 min-w-0">
           <div>
             <span className="block font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-[var(--endfield-accent)]">
-              KINETIC OUTPUT // 7D
+              Weekly Output
             </span>
             <div className="flex items-baseline gap-2 mt-0.5">
               <span className="font-display text-2xl font-bold vossan-tabular text-[var(--ink-primary)] leading-none">
@@ -410,7 +410,7 @@ export const WorkoutsDashboardPage: React.FC = () => {
               <div className="pt-2 space-y-2 shrink-0">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.15em] text-[var(--ink-muted)]">
-                    RAPID CONDITIONING // 1-CLICK QUICK LOG
+                    Quick Log
                   </span>
                   <button
                     type="button"
@@ -577,7 +577,7 @@ export const WorkoutsDashboardPage: React.FC = () => {
               {sessions.length === 0 ? (
                 <div className="py-3 border-l-2 border-[var(--border-strong)] pl-3 space-y-2">
                   <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-                    LOG-00 // READY
+                    No workouts yet
                   </p>
                   <p className="text-xs text-[var(--ink-muted)] leading-relaxed">
                     Launch a conditioning routine on the left, tap a 1-click quick preset, or log a custom session.

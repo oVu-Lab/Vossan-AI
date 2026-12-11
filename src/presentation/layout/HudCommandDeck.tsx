@@ -1,10 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { Boxes, Check, LayoutDashboard, MessageSquare, Pin, PinOff, Plus, Repeat, Timer } from 'lucide-react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import type { Habit } from '../../domain/types';
 import { isHabitScheduledOnDate } from '../../domain/habits';
 import { Sheet } from '../design-system/Sheet';
+import {
+  isPointInHoverTriangle,
+  MECHA_SPRING_SNAPPY,
+  useHoverIntent,
+  useScrollRestoration,
+} from '../design-system/interactionCraft';
 import { preloadWorkspaceRoute } from '../routing/workspacePreload';
 import {
   isDockSpaceActivationKey,
@@ -153,6 +159,21 @@ export const HudCommandDock: React.FC<{
   const [hoveredTo, setHoveredTo] = useState<string | null>(null);
   const [focusedTo, setFocusedTo] = useState<string | null>(null);
   const [tooltipTo, setTooltipTo] = useState<string | null>(null);
+  const hoverIntent = useHoverIntent<string>({
+    enterDelayMs: 90,
+    exitDelayMs: 120,
+    onIntentEnter: (target) => {
+      if (target.startsWith('/')) {
+        setHoveredTo(target);
+        void preloadWorkspaceRoute(target);
+      }
+      setTooltipTo(target);
+    },
+    onIntentLeave: (target) => {
+      setHoveredTo((prev) => (prev === target ? null : prev));
+      setTooltipTo((prev) => (prev === target ? null : prev));
+    },
+  });
   const [routePulse, setRoutePulse] = useState(0);
   const [modulesOpen, setModulesOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
@@ -188,6 +209,7 @@ export const HudCommandDock: React.FC<{
 
   // Clear stale hover preview and trigger brief transition scan on section change
   useEffect(() => {
+    hoverIntent.cancelAll();
     setHoveredTo(null);
     setFocusedTo(null);
     setTooltipTo(null);
@@ -357,13 +379,23 @@ export const HudCommandDock: React.FC<{
         data-testid={`hud-dock-key${isActive ? '-active' : ''}`}
         aria-describedby={showTooltip ? tooltipId : undefined}
         onPointerEnter={() => {
-          setHoveredTo(item.to);
-          startTooltip(item.to);
-          void preloadWorkspaceRoute(item.to);
+          hoverIntent.scheduleEnter(item.to);
         }}
-        onPointerLeave={() => {
-          setHoveredTo((prev) => (prev === item.to ? null : prev));
-          clearTooltip(item.to);
+        onPointerLeave={(event) => {
+          const rect = event.currentTarget.getBoundingClientRect();
+          const inTooltipCorridor = isPointInHoverTriangle(
+            { x: event.clientX, y: event.clientY },
+            { x: rect.left + rect.width / 2, y: rect.bottom },
+            {
+              left: rect.left - 72,
+              right: rect.right + 72,
+              top: rect.top - 72,
+              bottom: rect.top,
+            },
+          );
+          // Never hard-cancel horizontal traversal across adjacent dock buttons;
+          // use normal 120ms exit hysteresis, extending to 220ms when moving diagonally toward tooltip.
+          hoverIntent.scheduleLeave(item.to, inTooltipCorridor ? 220 : undefined);
         }}
         onFocus={() => {
           setFocusedTo(item.to);
@@ -381,18 +413,29 @@ export const HudCommandDock: React.FC<{
       >
         <Icon aria-hidden="true" className="h-[14px] w-[14px] shrink-0" />
         <span className="sr-only">{item.label}</span>
-        {showTooltip && (
-          <span id={tooltipId} role="tooltip" className="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-50 hidden w-48 -translate-x-1/2 flex-col gap-0.5 border border-[var(--border-strong)] bg-[var(--surface-scrim)] p-2 text-left shadow-[var(--shadow-elevated)] lg:flex">
-            <span className="text-xs font-semibold text-[var(--ink-primary)]">{item.label}</span>
-            <span className="text-xs text-[var(--ink-secondary)]">{item.description}</span>
-          </span>
-        )}
+        <AnimatePresence>
+          {showTooltip && (
+            <motion.span
+              key={tooltipId}
+              id={tooltipId}
+              role="tooltip"
+              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.96 }}
+              animate={reducedMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.96 }}
+              transition={reducedMotion ? { duration: 0.08 } : MECHA_SPRING_SNAPPY}
+              className="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-50 hidden w-48 -translate-x-1/2 flex-col gap-0.5 border border-[var(--border-strong)] bg-[var(--surface-scrim)] p-2 text-left shadow-[var(--shadow-elevated)] lg:flex"
+            >
+              <span className="text-xs font-semibold text-[var(--ink-primary)]">{item.label}</span>
+              <span className="text-xs text-[var(--ink-secondary)]">{item.description}</span>
+            </motion.span>
+          )}
+        </AnimatePresence>
         {isActive && (
           <>
             <span aria-hidden="true" className="hud-icon-key-beacon" />
             <motion.span
               layoutId={`hud-active-under-glow-${layoutGroup}`}
-              transition={reducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              transition={reducedMotion ? { duration: 0 } : MECHA_SPRING_SNAPPY}
               aria-hidden="true"
               className="hud-icon-key-pip"
             />
@@ -419,8 +462,8 @@ export const HudCommandDock: React.FC<{
       aria-label={`${label} — ${description}`}
       title={undefined}
       onClick={onClick}
-      onPointerEnter={() => startTooltip(label)}
-      onPointerLeave={() => clearTooltip(label)}
+      onPointerEnter={() => hoverIntent.scheduleEnter(label)}
+      onPointerLeave={() => hoverIntent.scheduleLeave(label)}
       onFocus={() => startTooltip(label)}
       onBlur={() => clearTooltip(label)}
       className={`hud-icon-key hud-octagon-sm relative flex shrink-0 items-center justify-center gap-1.5 ${className}`}
@@ -429,13 +472,23 @@ export const HudCommandDock: React.FC<{
       {label !== 'Quick Add' && <span className="sr-only">{label}</span>}
       {label === 'Modules' && <span className="hidden text-xs font-medium lg:inline">{label}</span>}
       {label === 'Quick Add' && <span className="sr-only">{label}</span>}
-      {tooltipTo === label && (
-        <span role="tooltip" className="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-50 hidden w-48 -translate-x-1/2 flex-col gap-0.5 border border-[var(--border-strong)] bg-[var(--surface-scrim)] p-2 text-left shadow-[var(--shadow-elevated)] lg:flex">
-          <span className="text-xs font-semibold text-[var(--ink-primary)]">{label}</span>
-          <span className="text-xs text-[var(--ink-secondary)]">{description}</span>
-        </span>
-      )}
-      {active && <motion.span layoutId={`hud-active-under-glow-${layoutGroup}`} transition={reducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }} aria-hidden="true" className="hud-icon-key-pip" />}
+      <AnimatePresence>
+        {tooltipTo === label && (
+          <motion.span
+            key={`dock-action-tip-${label}`}
+            role="tooltip"
+            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.96 }}
+            animate={reducedMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
+            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.96 }}
+            transition={reducedMotion ? { duration: 0.08 } : MECHA_SPRING_SNAPPY}
+            className="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-50 hidden w-48 -translate-x-1/2 flex-col gap-0.5 border border-[var(--border-strong)] bg-[var(--surface-scrim)] p-2 text-left shadow-[var(--shadow-elevated)] lg:flex"
+          >
+            <span className="text-xs font-semibold text-[var(--ink-primary)]">{label}</span>
+            <span className="text-xs text-[var(--ink-secondary)]">{description}</span>
+          </motion.span>
+        )}
+      </AnimatePresence>
+      {active && <motion.span layoutId={`hud-active-under-glow-${layoutGroup}`} transition={reducedMotion ? { duration: 0 } : MECHA_SPRING_SNAPPY} aria-hidden="true" className="hud-icon-key-pip" />}
     </button>
   );
 
@@ -537,8 +590,7 @@ export const HudCommandDock: React.FC<{
       aria-label="Section navigation dock"
       data-testid="hud-command-dock"
       onPointerLeave={() => {
-        setHoveredTo(null);
-        setTooltipTo(null);
+        hoverIntent.scheduleLeave();
         if (tooltipTimerRef.current !== null) window.clearTimeout(tooltipTimerRef.current);
         tooltipTimerRef.current = null;
       }}
@@ -642,13 +694,14 @@ export const HudCommandDock: React.FC<{
 export const HudViewport: React.FC<{
   sectionLabel: string;
   routeKey?: string;
+  direction?: -1 | 0 | 1;
   reducedMotion: boolean;
   enableScanline?: boolean;
   children: React.ReactNode;
-}> = ({ sectionLabel, routeKey, reducedMotion, enableScanline = false, children }) => {
-  const [revealKey, setRevealKey] = useState(0);
+}> = ({ sectionLabel, routeKey, direction = 0, reducedMotion, enableScanline = false, children }) => {
   const triggerKey = routeKey ?? sectionLabel;
-  useEffect(() => setRevealKey((value) => value + 1), [triggerKey]);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  useScrollRestoration(triggerKey, scrollContainerRef);
 
   return (
     <div className="hud-plate relative flex min-h-0 flex-1 flex-col">
@@ -710,25 +763,33 @@ export const HudViewport: React.FC<{
         )}
 
         {/* Route-engage 2px glowing cryo-cyan horizontal optical scanline (380ms) */}
-        {enableScanline && !reducedMotion && revealKey > 0 && (
+        {enableScanline && !reducedMotion && (
           <span
             aria-hidden="true"
             className="hud-octagon pointer-events-none absolute inset-[2px] z-30 overflow-hidden"
             style={{ '--hud-cut': 'var(--hud-plate-cut)' } as React.CSSProperties}
           >
-            <span key={`scan-${revealKey}`} className="mecha-route-scanline" />
+            <span key={`scan-${triggerKey}`} className="mecha-route-scanline" />
           </span>
         )}
 
-        {/* Content layer with generous viewport headroom */}
+        {/* Content layer with generous viewport headroom (keep scrollContainerRef mounted across route changes) */}
         <div className="absolute inset-0 z-[1] px-1.5 py-1 sm:px-2.5 sm:py-1.5">
           <div
-            className={`hud-plate-content hud-workspace ${
-              reducedMotion ? '' : 'hud-plate-content-engage'
-            } flex h-full min-h-0 flex-col`}
-            key={`content-${revealKey}`}
+            ref={scrollContainerRef}
+            data-testid="hud-viewport-scroll"
+            className="hud-plate-content hud-workspace flex h-full min-h-0 flex-col"
           >
-            {children}
+            <motion.div
+              key={reducedMotion ? 'static' : `reveal-${triggerKey}`}
+              data-route-direction={direction}
+              initial={reducedMotion ? false : { opacity: 0, x: direction * 26 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={reducedMotion ? { duration: 0 } : MECHA_SPRING_SNAPPY}
+              className="flex min-h-full flex-1 flex-col"
+            >
+              {children}
+            </motion.div>
           </div>
         </div>
       </div>

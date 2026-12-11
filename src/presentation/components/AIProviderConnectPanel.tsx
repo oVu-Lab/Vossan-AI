@@ -235,7 +235,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
   const isMinorCloudAccount = account?.ageBand === '13_15' || account?.ageBand === '16_17';
 
   const [config, setConfig] = useState<AIConfigSnapshot | null>(null);
-  const [selectedProvider, setSelectedProvider] = useState<AIProviderType | null>(null);
+  const [selectedProvider, setSelectedProvider] = useState<AIProviderType | null>(() => (mode === 'onboarding' && !isMinorCloudAccount ? 'gemini' : null));
   const [showCustomPath, setShowCustomPath] = useState(false);
   // Region gate for Gemini (fail closed, with distinct states for loading,
   // network/server error, unknown/VPN region, and blocked region). Never caches
@@ -435,8 +435,13 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
         // key configured; for 13-17 accounts, never restore a stale 'gemini'
         // selection (fall back to null without deleting or renaming the key).
         const restored = resolveRestoredAIProvider(snap, account?.ageBand);
-        setSelectedProvider(restored);
-        setShowCustomPath(snap.provider === 'custom');
+        const initialProvider =
+          restored ??
+          (mode === 'onboarding' && !isMinorCloudAccount && snap.provider !== 'custom'
+            ? 'gemini'
+            : null);
+        setSelectedProvider(initialProvider);
+        setShowCustomPath(initialProvider === 'custom' || snap.provider === 'custom');
         setCustomBaseUrl(snap.custom.baseUrl);
         setCustomModels(snap.custom.discoveredModels);
         setSelectedCustomModel(snap.custom.selectedModel);
@@ -451,7 +456,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
     return () => {
       active = false;
     };
-  }, [services, account?.ageBand]);
+  }, [services, account?.ageBand, mode, isMinorCloudAccount]);
 
   // If account metadata resolves asynchronously as 13-17, clear any stale
   // in-memory 'gemini' selection without touching stored keys.
@@ -2052,6 +2057,17 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
             open={guideOpen}
             onClose={() => setGuideOpen(false)}
             onReadyToConnect={(prefillBaseUrl) => {
+              if (
+                prefillBaseUrl &&
+                (prefillBaseUrl === 'native:gemini' ||
+                  prefillBaseUrl.includes('generativelanguage.googleapis.com')) &&
+                !isMinorCloudAccount
+              ) {
+                setSelectedProvider('gemini');
+                setShowCustomPath(false);
+                setFormError(null);
+                return;
+              }
               setSelectedProvider('custom');
               setShowCustomPath(true);
               setFormError(null);

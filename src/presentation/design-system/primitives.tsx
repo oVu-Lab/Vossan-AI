@@ -6,6 +6,7 @@ import type { AdPlacementId, AdProviderAdapter } from '../../domain/adContracts'
 import { CornerBrackets } from './CornerBrackets';
 import { DIALOG_VARIANTS, MOTION_TRANSITIONS, useReducedMotionSafe } from './motion';
 import { playInterfaceSound } from './sound';
+import { createPointerClickDeduper, MECHA_SPRING_DETENT, MECHA_SPRING_SNAPPY, triggerMicroHaptic, usePointerScrub, useRovingTabindex } from './interactionCraft';
 import { triggerHudBurst } from '../effects/triggerHudBurst';
 
 /* -------------------------------------------------------------------------- */
@@ -307,40 +308,48 @@ export const TactileRatingControl: React.FC<TactileRatingControlProps> = ({
   className = '',
 }) => {
   const labelId = useId();
-  const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const activeOption = options.find((opt) => opt.value === value) ?? options[Math.min(2, options.length - 1)];
+  const activeIdx = Math.max(0, options.findIndex((opt) => opt.value === value));
+  const activeOption = options[activeIdx] ?? options[Math.min(2, options.length - 1)];
 
-  const selectIndex = (index: number) => {
+  const commitIndex = (index: number) => {
     const clamped = Math.max(0, Math.min(options.length - 1, index));
     const next = options[clamped];
     if (!next) return;
     playInterfaceSound('toggle');
+    triggerMicroHaptic('detent');
     onChange(next.value);
-    buttonRefs.current[clamped]?.focus();
   };
 
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
-    if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
-      event.preventDefault();
-      selectIndex((currentIndex + 1) % options.length);
-    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
-      event.preventDefault();
-      selectIndex((currentIndex - 1 + options.length) % options.length);
-    } else if (event.key === 'Home') {
-      event.preventDefault();
-      selectIndex(0);
-    } else if (event.key === 'End') {
-      event.preventDefault();
-      selectIndex(options.length - 1);
-    } else if (/^[1-9]$/.test(event.key)) {
-      const numeric = Number(event.key);
-      const matchIdx = options.findIndex((opt) => opt.value === numeric);
-      if (matchIdx !== -1) {
-        event.preventDefault();
-        selectIndex(matchIdx);
+  const { getItemProps } = useRovingTabindex({
+    count: options.length,
+    activeIndex: activeIdx,
+    orientation: 'both',
+    onSelect: commitIndex,
+  });
+
+  const reducedMotion = useReducedMotionSafe();
+  const clickDeduperRef = useRef(createPointerClickDeduper());
+  const deduperResetTimerRef = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (deduperResetTimerRef.current !== null) {
+        window.clearTimeout(deduperResetTimerRef.current);
       }
-    }
-  };
+    },
+    [],
+  );
+
+  const { scrubbing, scrubProps } = usePointerScrub({
+    count: options.length,
+    activeIndex: activeIdx,
+    onSelect: (idx) => {
+      const next = options[idx];
+      if (!next) return;
+      playInterfaceSound('toggle');
+      onChange(next.value);
+    },
+  });
 
   return (
     <div className={`${compact ? 'space-y-1' : 'space-y-1.5'} ${className}`} data-testid={testId}>
@@ -355,34 +364,84 @@ export const TactileRatingControl: React.FC<TactileRatingControlProps> = ({
       <div
         role="radiogroup"
         aria-labelledby={labelId}
-        className="grid grid-cols-5 gap-1.5"
+        data-scrubbing={scrubbing ? 'true' : undefined}
+        {...scrubProps}
+        onPointerDown={(e) => {
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          if (deduperResetTimerRef.current !== null) {
+            window.clearTimeout(deduperResetTimerRef.current);
+            deduperResetTimerRef.current = null;
+          }
+          clickDeduperRef.current.markPointerHandled();
+          scrubProps.onPointerDown(e);
+        }}
+        onPointerUp={(e) => {
+          scrubProps.onPointerUp(e);
+          if (deduperResetTimerRef.current !== null) {
+            window.clearTimeout(deduperResetTimerRef.current);
+          }
+          deduperResetTimerRef.current = window.setTimeout(() => {
+            deduperResetTimerRef.current = null;
+            clickDeduperRef.current.reset();
+          }, 0);
+        }}
+        onPointerCancel={(e) => {
+          if (deduperResetTimerRef.current !== null) {
+            window.clearTimeout(deduperResetTimerRef.current);
+            deduperResetTimerRef.current = null;
+          }
+          clickDeduperRef.current.reset();
+          scrubProps.onPointerCancel(e);
+        }}
+        className="grid grid-cols-5 gap-1.5 touch-none select-none transition-shadow"
       >
         {options.map((opt, idx) => {
           const isSelected = opt.value === value;
           const isFilled = opt.value <= value;
+          const roving = getItemProps(idx);
           return (
             <button
               key={opt.value}
-              ref={(el) => {
-                buttonRefs.current[idx] = el;
-              }}
+              ref={roving.ref}
               type="button"
               role="radio"
               aria-checked={isSelected}
               aria-label={`${opt.value} out of ${options.length} — ${opt.label}`}
-              tabIndex={isSelected ? 0 : -1}
+              tabIndex={roving.tabIndex}
               data-filled={isFilled ? 'true' : 'false'}
               data-rating-value={opt.value}
-              onClick={() => selectIndex(idx)}
-              onKeyDown={(e) => handleKeyDown(e, idx)}
-              className={`mecha-rating-node flex flex-col items-center justify-center min-h-[44px] ${
+              onClick={() => {
+                if (!clickDeduperRef.current.consumeClick()) return;
+                commitIndex(idx);
+              }}
+              onKeyDown={(e) => {
+                if (/^[1-9]$/.test(e.key)) {
+                  const numeric = Number(e.key);
+                  const matchIdx = options.findIndex((o) => o.value === numeric);
+                  if (matchIdx !== -1) {
+                    e.preventDefault();
+                    commitIndex(matchIdx);
+                    return;
+                  }
+                }
+                roving.onKeyDown(e);
+              }}
+              className={`mecha-rating-node mecha-detent-node relative overflow-hidden flex flex-col items-center justify-center min-h-[44px] ${
                 compact ? 'sm:min-h-[34px] py-0.5' : 'sm:min-h-[38px] py-1'
               } px-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)] focus-visible:outline-offset-1`}
             >
-              <span className="font-hud text-xs font-bold tabular-nums leading-none">
+              {isSelected && (
+                <motion.span
+                  layoutId={`tactile-rating-detent-${labelId}`}
+                  transition={reducedMotion ? { duration: 0 } : MECHA_SPRING_DETENT}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 border border-[var(--accent-primary)] bg-[var(--accent-primary)]/14 shadow-[inset_0_0_12px_rgba(0,240,255,0.2)]"
+                />
+              )}
+              <span className="relative z-10 font-hud text-xs font-bold tabular-nums leading-none">
                 {opt.shortLabel ?? opt.value}
               </span>
-              <span className="mt-0.5 font-mono text-[8.5px] uppercase tracking-[0.06em] leading-none opacity-80 truncate max-w-full">
+              <span className="relative z-10 mt-0.5 font-mono text-[8.5px] uppercase tracking-[0.06em] leading-none opacity-80 truncate max-w-full">
                 {opt.label}
               </span>
             </button>
@@ -616,7 +675,7 @@ export const Dialog: React.FC<DialogProps> = ({
                 type="button"
                 onClick={onClose}
                 aria-label="Close dialog"
-                className="min-h-[32px] min-w-[32px] flex items-center justify-center mecha-keycap cursor-pointer shrink-0"
+                className="mecha-hit-expand min-h-[32px] min-w-[32px] flex items-center justify-center mecha-keycap cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -700,26 +759,44 @@ export function SegmentedTabs<T extends string>({
 }) {
   const groupId = useId();
   const reducedMotion = useReducedMotionSafe();
+  const activeIndex = Math.max(0, items.findIndex((item) => item.id === active));
+  const { getItemProps } = useRovingTabindex({
+    count: items.length,
+    activeIndex,
+    orientation: 'horizontal',
+    onSelect: (nextIdx) => {
+      const target = items[nextIdx];
+      if (!target || target.id === active) return;
+      playInterfaceSound('toggle');
+      triggerMicroHaptic('tap', { reducedMotion });
+      onChange(target.id);
+    },
+  });
 
   return (
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className="mecha-trough relative inline-flex items-center gap-0.5 p-1 max-w-full overflow-x-auto"
+      className="mecha-trough mecha-snap-x relative inline-flex items-center gap-0.5 p-1 max-w-full"
     >
-      {items.map((item) => {
+      {items.map((item, idx) => {
         const isSelected = item.id === active;
+        const rovingProps = getItemProps(idx);
         return (
           <button
             key={item.id}
             role="tab"
             type="button"
             aria-selected={isSelected}
+            {...rovingProps}
             onClick={() => {
-              if (!isSelected) playInterfaceSound('toggle');
+              if (!isSelected) {
+                playInterfaceSound('toggle');
+                triggerMicroHaptic('tap', { reducedMotion });
+              }
               onChange(item.id);
             }}
-            className={`relative px-3 py-1 font-mono text-[10.5px] uppercase tracking-[0.09em] transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px] sm:min-h-[26px] ${
+            className={`mecha-snap-item relative px-3 py-1 font-mono text-[10.5px] uppercase tracking-[0.09em] transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px] sm:min-h-[26px] ${
               isSelected
                 ? 'text-[var(--ink-primary)] font-semibold'
                 : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
@@ -728,7 +805,7 @@ export function SegmentedTabs<T extends string>({
             {isSelected && (
               <motion.span
                 layoutId={`seg-tab-${groupId}`}
-                transition={reducedMotion ? { duration: 0 } : MOTION_TRANSITIONS.fast}
+                transition={reducedMotion ? { duration: 0 } : MECHA_SPRING_SNAPPY}
                 className="mecha-trough-slider absolute inset-0"
                 aria-hidden="true"
               >
@@ -928,7 +1005,7 @@ export const EmptyState: React.FC<{
       </div>
       <div className="min-w-0">
         <span className="block font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-          {kicker ?? 'STANDBY // READY'}
+          {kicker ?? 'Ready'}
         </span>
         <h3 className="mt-0.5 font-display text-[13.5px] font-bold tracking-tight text-[var(--ink-primary)] leading-snug">
           {title}

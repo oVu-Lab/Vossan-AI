@@ -27,7 +27,7 @@ export const LegalFooter: React.FC<LegalFooterProps> = ({
         <nav aria-label="Secondary site links" className="space-y-3">
           <div className="space-y-1.5">
             <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--ink-muted)]">
-              POLICIES // GOVERNANCE
+              Policies
             </p>
             <div className="grid gap-1.5">
               <Link
@@ -62,7 +62,7 @@ export const LegalFooter: React.FC<LegalFooterProps> = ({
 
           <div className="space-y-1.5 pt-2 border-t border-[var(--border-subtle)]">
             <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--ink-muted)]">
-              PROJECT // INFO
+              Project
             </p>
             <div className="grid grid-cols-3 gap-1.5">
               <Link
@@ -92,7 +92,7 @@ export const LegalFooter: React.FC<LegalFooterProps> = ({
 
         <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
           <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--ink-muted)]">
-            CONSENT // CONTACT
+            Contact
           </p>
           <Link
             to="/settings#privacy-consent"
@@ -154,7 +154,7 @@ export const LegalFooter: React.FC<LegalFooterProps> = ({
             Contact
           </Link>
           <span className="px-1 font-mono text-[10px] text-[var(--border-strong)] select-none" aria-hidden="true">
-            //
+            ·
           </span>
           <Link
             to="/legal"

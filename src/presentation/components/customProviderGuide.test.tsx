@@ -16,7 +16,7 @@ import {
   PROVIDER_GUIDE_NODES,
   type ProviderGuideNodeId,
 } from '../content/providerGuideScript';
-import { CustomProviderGuideModal } from './CustomProviderGuideModal';
+import { CustomProviderGuideModal, NATIVE_GEMINI_SELECTION } from './CustomProviderGuideModal';
 
 describe('Scripted Custom Provider Guide (Zero-AI, Zero-Network)', () => {
   it('1. Makes zero network calls (fetch) when rendering the modal and inspecting provider data', () => {
@@ -36,7 +36,7 @@ describe('Scripted Custom Provider Guide (Zero-AI, Zero-Network)', () => {
         />,
       );
       assert.equal(fetchCalls, 0, 'Scripted guide must make zero network calls');
-      assert.ok(html.includes(PROVIDER_GUIDE_NOT_AI_BANNER), 'Permanent non-AI banner must be rendered');
+      assert.equal(html.includes(PROVIDER_GUIDE_NOT_AI_BANNER), false, 'Scripted-guide notice banner should be removed');
       assert.ok(html.includes('Vossan Guide'), 'Sender name must be Vossan Guide');
       assert.ok(html.includes(PROVIDER_GUIDE_DISCLAIMER), 'Affiliation disclaimer must be rendered');
       assert.doesNotMatch(html, /<input\b/i, 'Guide must have zero free-text inputs');
@@ -98,14 +98,17 @@ describe('Scripted Custom Provider Guide (Zero-AI, Zero-Network)', () => {
     assert.equal(teenAll.some((p) => p.id === 'cloudflare_workers_ai'), false, '18+/non-CORS Cloudflare Workers AI must be hidden');
 
     const adultFree = getEligibleGuideProviders('18_plus', true);
+    assert.equal(adultFree[0]?.id, 'gemini', 'Google Gemini must be the first 18+ ongoing free-tier option');
     assert.ok(adultFree.some((p) => p.id === 'openrouter'));
     assert.ok(adultFree.some((p) => p.id === 'groq'));
     assert.ok(adultFree.some((p) => p.id === 'cohere'));
+    assert.equal(teenAll.some((p) => p.id === 'gemini'), false, '18+ Gemini must be hidden for 13–17');
     assert.equal(adultFree.some((p) => p.id === 'cerebras'), false, 'One-time starter credits must not appear in ongoing free tier');
     assert.equal(adultFree.some((p) => p.id === 'fireworks'), false, 'One-time starter credits must not appear in ongoing free tier');
 
     const fallbackText = PROVIDER_GUIDE_NODES.results_teen_free.message;
     assert.match(fallbackText, /none of the verified 13\+ OpenAI-compatible providers/i);
+    assert.match(fallbackText, /parent or legal guardian/i);
     assert.match(fallbackText, /December 2026/);
 
     // Verify fallback switches off automatically if a 13+ ongoing free provider becomes eligible
@@ -115,7 +118,9 @@ describe('Scripted Custom Provider Guide (Zero-AI, Zero-Network)', () => {
     // Verified baseUrls: browser-direct providers return HTTPS baseUrl; non-CORS/local return null.
     for (const provider of PROVIDER_GUIDE_PROVIDERS) {
       const url = getVerifiedGuideBaseUrl(provider.id);
-      if (provider.browserDirect === 'yes') {
+      if (provider.id === 'gemini') {
+        assert.equal(url, null, 'Native Gemini uses built-in Gemini integration rather than a custom baseUrl');
+      } else if (provider.browserDirect === 'yes') {
         assert.ok(url && url.startsWith('https://'), `Expected HTTPS baseUrl for ${provider.id}`);
       } else {
         assert.equal(url, null, `Non-browser-direct provider ${provider.id} must not pre-fill a baseUrl`);
@@ -146,5 +151,13 @@ describe('Scripted Custom Provider Guide (Zero-AI, Zero-Network)', () => {
     assert.equal(cohere.ageGroup, '18_plus');
     assert.equal(cohere.hasFreeTier, true);
     assert.equal(cohere.browserDirect, 'yes');
+  });
+
+  it('5. Exposes explicit native Gemini selection sentinel for 18+ eligible accounts without breaking DSM null baseUrl', () => {
+    assert.equal(NATIVE_GEMINI_SELECTION, 'native:gemini');
+    const gemini = PROVIDER_GUIDE_PROVIDERS.find((p) => p.id === 'gemini');
+    assert.ok(gemini, 'Gemini guide entry must exist');
+    assert.equal(gemini.browserDirect, 'yes');
+    assert.equal(gemini.baseUrl, '');
   });
 });

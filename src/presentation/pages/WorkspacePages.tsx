@@ -1,5 +1,6 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { motion } from 'motion/react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import {
   PanelLeft,
   Award,
@@ -12,6 +13,7 @@ import {
   Lock,
   Mail,
   Moon,
+  Palette,
   RefreshCw,
   Shield,
   Sliders,
@@ -19,7 +21,6 @@ import {
   Sun,
   Trash2,
   Upload,
-  Users,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -58,19 +59,18 @@ import {
   Dialog,
   ErrorState,
   Input,
-  PageHeader,
-  SectionHeader,
   SegmentedTabs,
   Select,
   SkeletonBlock,
-  TextArea,
 } from '../design-system/primitives';
-import { ChamferPanel, DualXpGauge } from '../design-system/hud';
+import { CommandHeader, DualXpGauge } from '../design-system/hud';
+import { useSyncedQueryParam } from '../hooks/useUrlSyncedState';
 import { OrbitalSignalSigil } from '../design-system/OrbitalSignalSigil';
 import { mapLevelToSigilTier, ORBITAL_SIGIL_SPECS } from '../design-system/orbitalSigilSpec';
 import { playInterfaceSound, useSoundSettings } from '../design-system/sound';
 import { useHudIntensity } from '../design-system/useHudIntensity';
 import { useHapticsSettings } from '../effects/haptics';
+import { triggerMicroHaptic, MECHA_SPRING_SNAPPY } from '../design-system/interactionCraft';
 
 const FOCUS_AREA_OPTIONS = [
   'Deep Focus',
@@ -85,22 +85,20 @@ const FOCUS_AREA_OPTIONS = [
 
 const PALETTE_SWATCHES: Array<{ id: AccentPalette; label: string; color: string; unlockHint: string }> = [
   { id: 'pine', label: 'Aerospace Cobalt', color: '#2E8BFF', unlockHint: 'Default abyssal cobalt avionics palette' },
-  { id: 'cobalt', label: 'Indigo Vector', color: '#818CF8', unlockHint: 'Unlock at Level 3 or 60m Focus' },
+  { id: 'cobalt', label: 'Cryo Vector', color: '#2CE8FF', unlockHint: 'Unlock at Level 3 or 60m Focus' },
   { id: 'sage', label: 'Bio-Jade Signal', color: '#10E89A', unlockHint: 'Unlock at Level 5 or 10 Habits' },
   { id: 'slate', label: 'Titanium White', color: '#F0F6FF', unlockHint: 'Unlock at Level 7 or 1 Goal' },
 ];
 
 /* -------------------------------------------------------------------------- */
-/* Screen 26: User Profile                                                    */
+/* Screen 26: User Profile — Asymmetric Pilot Dossier & Cloud Sync Console    */
 /* -------------------------------------------------------------------------- */
 export const ProfilePage: React.FC = () => {
-  const { data, levelInfo, xpSummary, ascensionTriggerId, services, updateProfile, pushToast } = useApp();
+  const { data, levelInfo, xpSummary, ascensionTriggerId, updateProfile, pushToast } = useApp();
   const [displayName, setDisplayName] = useState(data?.profile.displayName ?? '');
   const [bio, setBio] = useState(data?.profile.bio ?? '');
   const [focusAreas, setFocusAreas] = useState<string[]>(data?.profile.focusAreas ?? []);
   const [saving, setSaving] = useState(false);
-
-  const syncStatus = useMemo(() => services.sync.getStatus(), [services]);
 
   const profileUtilityConfig = useMemo(
     () =>
@@ -142,6 +140,7 @@ export const ProfilePage: React.FC = () => {
 
   const toggleFocusArea = (area: string) => {
     playInterfaceSound('toggle');
+    triggerMicroHaptic('tap');
     setFocusAreas((prev) => (prev.includes(area) ? prev.filter((a) => a !== area) : [...prev, area]));
   };
 
@@ -161,115 +160,123 @@ export const ProfilePage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-3">
-      <PageHeader
+    <div className="flex flex-col gap-5">
+      <CommandHeader
+        code="PRF-01"
         title="Profile"
+        subtitle="Local identity, rank clearance & optional hosted sync"
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-        <div className="lg:col-span-5 flex flex-col gap-3">
-          {/* Identity Summary Card with 52px Crest */}
-          <ChamferPanel chamfer="md" variant="hero" accentTop className={`sigil-tier-${liveSigil.tier} p-3.5 flex flex-col justify-between gap-2.5 shrink-0`}>
-          <div className="flex items-center gap-3">
-            <OrbitalSignalSigil
-              size={52}
-              tier={liveSigil.tier}
-              subTier={liveSigil.subTier}
-              progressPercent={levelInfo.progressPercent}
-              ascensionTriggerId={ascensionTriggerId}
-            />
-            <div className="min-w-0 flex-1">
-              <h2 className="font-display text-base sm:text-lg font-bold tracking-tight text-[var(--ink-primary)] truncate">
-                {data.profile.displayName}
-              </h2>
-              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--sigil-primary)] truncate">
-                Lvl {String(levelInfo.level).padStart(2, '0')} · {levelInfo.title} · {liveSpec.code}
-              </p>
-              {equippedBadge && (
-                <p className="text-[11px] font-medium text-[var(--highlight-primary)] mt-0.5 inline-flex items-center gap-1 truncate">
-                  <Award className="w-3 h-3 shrink-0" />
-                  <span className="truncate">{equippedBadge.title}</span>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left: Open Pilot Dossier (Focal Anchor + Unboxed Hairline Details) */}
+        <div className="lg:col-span-5 flex flex-col gap-5">
+          <section className={`sigil-tier-${liveSigil.tier} pt-3 border-t-2 border-t-[var(--endfield-accent)] space-y-4`}>
+            <div className="flex items-center gap-3.5">
+              <OrbitalSignalSigil
+                size={52}
+                tier={liveSigil.tier}
+                subTier={liveSigil.subTier}
+                progressPercent={levelInfo.progressPercent}
+                ascensionTriggerId={ascensionTriggerId}
+              />
+              <div className="min-w-0 flex-1">
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--sigil-primary)]">
+                  LVL {String(levelInfo.level).padStart(2, '0')} · {levelInfo.title} · {liveSpec.code}
                 </p>
+                <h2 className="font-display text-xl font-bold tracking-tight text-[var(--ink-primary)] truncate">
+                  {data.profile.displayName}
+                </h2>
+                {equippedBadge && (
+                  <p className="text-xs font-medium text-[var(--highlight-primary)] mt-0.5 inline-flex items-center gap-1 truncate">
+                    <Award className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{equippedBadge.title}</span>
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-baseline justify-between text-xs">
+                <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">Experience</span>
+                <span className="font-mono vossan-tabular text-[var(--ink-primary)] font-semibold">
+                  {xpSummary.displayedXp} XP
+                  {xpSummary.pendingXp > 0 && (
+                    <span className="text-[var(--highlight-primary)] ml-1">(+{xpSummary.pendingXp})</span>
+                  )}
+                </span>
+              </div>
+              <DualXpGauge
+                committedPercent={levelInfo.progressPercent}
+                pendingPercent={xpSummary.pendingBarPercent}
+                segments={18}
+                height={6}
+                committedColor="var(--sigil-primary)"
+                pendingColor="var(--highlight-primary)"
+                label={`Profile XP progression: ${xpSummary.committedXp} permanent, ${xpSummary.pendingXp} pending`}
+              />
+              <div className="flex items-center justify-between text-[11px] text-[var(--ink-muted)] vossan-tabular pt-0.5">
+                <span>
+                  {xpSummary.committedXp} perm. XP · {data.profile.streakShields}{' '}
+                  {data.profile.streakShields === 1 ? 'shield' : 'shields'}
+                </span>
+                <span>
+                  {unlockedAchievements.length}/{ACHIEVEMENT_CATALOG.length} badges
+                </span>
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-[var(--endfield-hairline)] space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+                  Equipped Badge
+                </span>
+                <Link
+                  to="/achievements"
+                  className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--endfield-accent)] hover:underline"
+                >
+                  Gallery →
+                </Link>
+              </div>
+              {unlockedAchievements.length === 0 ? (
+                <p className="text-xs text-[var(--ink-muted)]">
+                  Unlock badges via habits, focus sessions, or goals.
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {unlockedAchievements.slice(0, 6).map((ach) => {
+                    const selected = data.profile.equippedBadgeId === ach.id;
+                    return (
+                      <button
+                        key={ach.id}
+                        type="button"
+                        onClick={() => {
+                          playInterfaceSound('toggle');
+                          triggerMicroHaptic('detent');
+                          void updateProfile({ equippedBadgeId: selected ? null : ach.id });
+                        }}
+                        className={`mecha-detent-node inline-flex items-center gap-1 px-2.5 py-1 text-[11px] chamfer-xs border transition-colors cursor-pointer ${
+                          selected
+                            ? 'border-[var(--endfield-accent)] bg-[var(--accent-soft)] text-[var(--ink-primary)]'
+                            : 'border-[var(--endfield-hairline)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]'
+                        }`}
+                      >
+                        <span className="truncate max-w-[140px]">{ach.title}</span>
+                        {selected && <Check className="h-3 w-3 shrink-0 text-[var(--endfield-accent)]" />}
+                      </button>
+                    );
+                  })}
+                </div>
               )}
             </div>
-          </div>
+          </section>
 
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">Experience</span>
-              <span className="font-mono tabular-nums text-[var(--ink-primary)]">
-                {xpSummary.displayedXp} XP
-                {xpSummary.pendingXp > 0 && (
-                  <span className="text-[var(--highlight-primary)] ml-1">(+{xpSummary.pendingXp})</span>
-                )}
-              </span>
-            </div>
-            <DualXpGauge
-              committedPercent={levelInfo.progressPercent}
-              pendingPercent={xpSummary.pendingBarPercent}
-              segments={16}
-              height={5}
-              committedColor="var(--sigil-primary)"
-              pendingColor="var(--highlight-primary)"
-              label={`Profile XP progression: ${xpSummary.committedXp} permanent, ${xpSummary.pendingXp} pending`}
-            />
-            <p className="text-[11px] text-[var(--ink-muted)] tabular-nums">
-              {xpSummary.committedXp} perm. XP · {data.profile.streakShields}{' '}
-              {data.profile.streakShields === 1 ? 'shield' : 'shields'} · {unlockedAchievements.length}/
-              {ACHIEVEMENT_CATALOG.length} badges
-            </p>
-          </div>
-
-          <div className="pt-2 border-t border-[var(--border-subtle)] space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
-                Equipped Badge
-              </span>
-              <Link
-                to="/achievements"
-                className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
-              >
-                Gallery →
-              </Link>
-            </div>
-            {unlockedAchievements.length === 0 ? (
-              <p className="text-[11px] text-[var(--ink-muted)]">
-                Unlock badges via habits or focus.
-              </p>
-            ) : (
-              <div className="flex flex-wrap gap-1">
-                {unlockedAchievements.slice(0, 6).map((ach) => {
-                  const selected = data.profile.equippedBadgeId === ach.id;
-                  return (
-                    <button
-                      key={ach.id}
-                      type="button"
-                      onClick={() => {
-                        playInterfaceSound('toggle');
-                        void updateProfile({ equippedBadgeId: selected ? null : ach.id });
-                      }}
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] chamfer-xs border transition-colors cursor-pointer ${
-                        selected
-                          ? 'border-[var(--accent-primary)]/60 bg-[var(--accent-soft)] text-[var(--ink-primary)]'
-                          : 'border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]'
-                      }`}
-                    >
-                      <span className="truncate max-w-[140px]">{ach.title}</span>
-                      {selected && <Check className="h-3 w-3 shrink-0 text-[var(--accent-primary)]" />}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </ChamferPanel>
-
-          {/* Editable Profile Form */}
-          <ChamferPanel chamfer="md" className="p-3.5 flex flex-col justify-between shrink-0">
-          <div>
-            <SectionHeader title="Profile Details" />
+          {/* Unboxed Editable Profile Details */}
+          <section className="pt-3.5 border-t border-[var(--endfield-hairline)] space-y-2.5">
+            <h3 className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+              Profile Details
+            </h3>
             <form onSubmit={handleSave} className="space-y-2.5">
-              <div className="grid sm:grid-cols-2 gap-2.5">
+              <div className="grid sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3">
                 <Input
                   label="Display Name"
                   value={displayName}
@@ -285,44 +292,43 @@ export const ProfilePage: React.FC = () => {
                   maxLength={240}
                 />
               </div>
-              <div className="flex flex-wrap items-end justify-between gap-2.5">
-                <div className="flex-1 min-w-[240px]">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)] mb-1.5">
-                    Focus Pillars
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {FOCUS_AREA_OPTIONS.map((area) => {
-                      const active = focusAreas.includes(area);
-                      return (
-                        <button
-                          key={area}
-                          type="button"
-                          onClick={() => toggleFocusArea(area)}
-                          aria-pressed={active}
-                          className={`px-2.5 py-1 chamfer-xs text-xs font-medium border transition-colors cursor-pointer min-h-[28px] ${
-                            active
-                              ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
-                              : 'border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
-                          }`}
-                        >
-                          {active && <Check className="w-3 h-3 inline mr-1" />}
-                          {area}
-                        </button>
-                      );
-                    })}
-                  </div>
+              <div className="space-y-2">
+                <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
+                  Focus Pillars
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {FOCUS_AREA_OPTIONS.map((area) => {
+                    const active = focusAreas.includes(area);
+                    return (
+                      <button
+                        key={area}
+                        type="button"
+                        onClick={() => toggleFocusArea(area)}
+                        aria-pressed={active}
+                        className={`mecha-detent-node px-2.5 py-1 chamfer-xs text-xs font-medium border transition-colors cursor-pointer min-h-[30px] ${
+                          active
+                            ? 'border-[var(--endfield-accent)] bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
+                            : 'border-[var(--endfield-hairline)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
+                        }`}
+                      >
+                        {active && <Check className="w-3 h-3 inline mr-1" />}
+                        {area}
+                      </button>
+                    );
+                  })}
                 </div>
-                <Button type="submit" size="sm" disabled={saving} className="shrink-0">
+              </div>
+              <div className="pt-1 flex justify-end">
+                <Button type="submit" size="sm" disabled={saving}>
                   {saving ? 'Saving...' : 'Save Profile'}
                 </Button>
               </div>
             </form>
-          </div>
-          </ChamferPanel>
+          </section>
         </div>
 
-        {/* Full Premium Mode Controls, Subscription Placeholder, Sync, Devices, Conflicts & Account Lifecycle */}
-        <div className="lg:col-span-7 flex flex-col gap-3">
+        {/* Right: Cloud Sync, Premium Mode, Devices & Account Lifecycle */}
+        <div className="lg:col-span-7 lg:border-l lg:border-[var(--endfield-hairline)] lg:pl-6 flex flex-col gap-3">
           <ProfilePremiumSection />
         </div>
       </div>
@@ -331,11 +337,19 @@ export const ProfilePage: React.FC = () => {
 };
 
 /* -------------------------------------------------------------------------- */
-/* Screen 27: Settings                                                        */
+/* Screen 27: Settings — Two-Pane Cockpit System Console (Zero Box Walls)     */
 /* -------------------------------------------------------------------------- */
+const SETTINGS_SECTIONS = [
+  { id: 'appearance' as const, label: 'Appearance & AI', hint: 'Theme, sound, palettes & timezone', icon: Palette },
+  { id: 'navigation' as const, label: 'Navigation', hint: 'HUD dock vs. classic sidebar', icon: PanelLeft },
+  { id: 'reminders' as const, label: 'Reminders & App', hint: 'Quiet hours & offline updates', icon: Bell },
+  { id: 'consent' as const, label: 'Consent & Legal', hint: 'Privacy permissions & policies', icon: Shield },
+];
+
 export const SettingsPage: React.FC = () => {
   const { data, levelInfo, xpSummary, setTheme, setAccent, updatePreferences, pushToast } = useApp();
   const { account } = usePremium();
+  const location = useLocation();
   const { soundEnabled, toggleSound } = useSoundSettings();
   const { hapticsEnabled, toggleHaptics } = useHapticsSettings();
   const hudIntensity = useHudIntensity(data?.preferences.hudIntensity);
@@ -356,10 +370,17 @@ export const SettingsPage: React.FC = () => {
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
   );
   const [notifExplainerOpen, setNotifExplainerOpen] = useState(false);
-  const [settingsSection, setSettingsSection] = useState<
+  const [settingsSection, setSettingsSection] = useSyncedQueryParam<
     'appearance' | 'navigation' | 'reminders' | 'consent'
-  >('appearance');
+  >('section', ['appearance', 'navigation', 'reminders', 'consent'], 'appearance');
   const navigationMode: 'hud' | 'legacy' = data?.preferences.navigationMode ?? 'hud';
+
+  // Preserve deep-links to /settings#privacy-consent
+  useEffect(() => {
+    if (location.hash === '#privacy-consent' && settingsSection !== 'consent') {
+      setSettingsSection('consent');
+    }
+  }, [location.hash, settingsSection, setSettingsSection]);
 
   const settingsUtilityConfig = useMemo(
     () =>
@@ -419,7 +440,7 @@ export const SettingsPage: React.FC = () => {
             ],
           }
         : null,
-    [data, settingsSection],
+    [data, settingsSection, setSettingsSection],
   );
   useRegisterContextualUtility(settingsUtilityConfig);
 
@@ -486,6 +507,7 @@ export const SettingsPage: React.FC = () => {
 
   const toggleNotifField = async (key: 'habits' | 'tasks' | 'focus' | 'reflections' | 'weeklyReviews' | 'challenges') => {
     playInterfaceSound('toggle');
+    triggerMicroHaptic('tap');
     await updatePreferences({
       notifications: {
         ...notif,
@@ -497,6 +519,7 @@ export const SettingsPage: React.FC = () => {
   const handleToggleSound = () => {
     const next = !soundEnabled;
     toggleSound();
+    triggerMicroHaptic('detent');
     if (next) {
       playInterfaceSound('confirm');
     }
@@ -518,33 +541,75 @@ export const SettingsPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-3">
-      <PageHeader
+    <div className="flex flex-col gap-4">
+      <CommandHeader
+        code="SET-01"
         title="Settings"
+        subtitle="System console for display, audio, navigation & privacy controls"
       />
 
-      <SegmentedTabs<'appearance' | 'navigation' | 'reminders' | 'consent'>
-        ariaLabel="Settings section"
-        active={settingsSection}
-        onChange={setSettingsSection}
-        items={[
-          { id: 'appearance', label: 'Appearance & AI' },
-          { id: 'navigation', label: 'Navigation' },
-          { id: 'reminders', label: 'Reminders & App' },
-          { id: 'consent', label: 'Consent & Legal' },
-        ]}
-      />
+      {/* Two-Pane Cockpit System Console */}
+      <div className="grid grid-cols-1 lg:grid-cols-[216px_minmax(0,1fr)] gap-5 lg:gap-7 items-start">
+        {/* Left Compact Rail (horizontal strip on mobile, vertical rail on desktop) */}
+        <nav aria-label="Settings section" className="grid grid-cols-2 lg:flex lg:flex-col gap-1 pb-2.5 lg:pb-0 border-b lg:border-b-0 border-[var(--endfield-hairline)]">
+          {SETTINGS_SECTIONS.map((sec, idx) => {
+            const Icon = sec.icon;
+            const active = settingsSection === sec.id;
+            return (
+              <button
+                key={sec.id}
+                type="button"
+                aria-current={active ? 'page' : undefined}
+                onClick={() => {
+                  playInterfaceSound('toggle');
+                  triggerMicroHaptic('tap');
+                  setSettingsSection(sec.id);
+                }}
+                className={`mecha-detent-node relative overflow-hidden shrink-0 lg:w-full text-left px-3 py-2.5 transition-colors cursor-pointer flex items-start gap-2.5 ${
+                  active
+                    ? 'bg-[var(--accent-soft)]/70 text-[var(--ink-primary)]'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-panel)]/40'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="settings-section-rail"
+                    transition={MECHA_SPRING_SNAPPY}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-0 top-0 bottom-0 w-[2.5px] bg-[var(--endfield-accent)] shadow-[0_0_10px_var(--endfield-accent)]"
+                  />
+                )}
+                <Icon className={`relative z-10 w-4 h-4 shrink-0 mt-0.5 ${active ? 'text-[var(--endfield-accent)]' : 'text-[var(--ink-muted)]'}`} aria-hidden="true" />
+                <span className="min-w-0">
+                  <span className="flex items-center gap-1.5 font-display text-xs font-semibold leading-tight">
+                    <span className="font-mono text-[9.5px] text-[var(--ink-muted)]">0{idx + 1}</span>
+                    <span className="truncate">{sec.label}</span>
+                  </span>
+                  <span className="hidden lg:block text-[11px] text-[var(--ink-muted)] leading-snug mt-0.5 truncate">
+                    {sec.hint}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </nav>
 
-      {/* Balanced 2-Column Bento Settings Layouts */}
-      {settingsSection === 'appearance' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-stretch lg:min-h-0 lg:flex-1">
-          {/* Left Column: Appearance, Audio & Signal Palettes */}
-          <ChamferPanel id="settings-appearance" chamfer="md" accentTop className="p-3.5 sm:p-4 flex flex-col justify-between gap-3 scroll-mt-2">
-            <div className="space-y-3">
-              <SectionHeader title="Appearance & Audio" />
-
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs sm:text-sm font-medium text-[var(--ink-primary)]">Color Mode</p>
+        {/* Right Open Unboxed Preference Rows */}
+        <motion.div
+          key={settingsSection}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={MECHA_SPRING_SNAPPY}
+          className="min-w-0 lg:border-l lg:border-[var(--endfield-hairline)] lg:pl-7"
+        >
+          {settingsSection === 'appearance' && (
+            <div className="divide-y divide-[var(--endfield-hairline)]" id="settings-appearance">
+              {/* Row 1: Color Mode */}
+              <div className="pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">Color Mode</h2>
+                  <p className="text-xs text-[var(--ink-secondary)]">Switch between Obsidian Dark, Aerospace Ceramic Light, or system preference.</p>
+                </div>
                 <SegmentedTabs<ThemeMode>
                   ariaLabel="Theme mode"
                   active={data.preferences.theme}
@@ -557,40 +622,40 @@ export const SettingsPage: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-1 gap-2 border-t border-[var(--border-subtle)] pt-2.5 sm:grid-cols-3">
-                <div className="flex flex-col gap-1">
-                  <p className="flex items-center gap-1.5 text-xs font-medium text-[var(--ink-primary)]">
-                    {soundEnabled ? (
-                      <Volume2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
-                    ) : (
-                      <VolumeX className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]" />
-                    )}
-                    Sound
-                  </p>
-                  <Button
-                    variant={soundEnabled ? 'primary' : 'secondary'}
-                    size="sm"
-                    onClick={handleToggleSound}
-                    aria-pressed={soundEnabled}
-                  >
+              {/* Row 2: Sound, Haptics & HUD Intensity */}
+              <div className="py-4 grid grid-cols-1 sm:grid-cols-3 gap-4 items-start">
+                <div className="flex items-center justify-between sm:flex-col sm:items-start gap-2">
+                  <div>
+                    <p className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-primary)]">
+                      {soundEnabled ? (
+                        <Volume2 className="h-3.5 w-3.5 text-[var(--endfield-accent)]" />
+                      ) : (
+                        <VolumeX className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
+                      )}
+                      Interface Sound
+                    </p>
+                    <p className="text-[11px] text-[var(--ink-muted)]">Synthesized tactile cues</p>
+                  </div>
+                  <Button variant={soundEnabled ? 'primary' : 'secondary'} size="sm" onClick={handleToggleSound} aria-pressed={soundEnabled}>
                     {soundEnabled ? 'On' : 'Off'}
                   </Button>
                 </div>
 
-                <div className="flex flex-col gap-1">
-                  <p className="text-xs font-medium text-[var(--ink-primary)]">Haptics</p>
-                  <Button
-                    variant={hapticsEnabled ? 'primary' : 'secondary'}
-                    size="sm"
-                    onClick={handleToggleHaptics}
-                    aria-pressed={hapticsEnabled}
-                  >
+                <div className="flex items-center justify-between sm:flex-col sm:items-start gap-2">
+                  <div>
+                    <p className="text-xs font-semibold text-[var(--ink-primary)]">Touch Haptics</p>
+                    <p className="text-[11px] text-[var(--ink-muted)]">Detent vibration feedback</p>
+                  </div>
+                  <Button variant={hapticsEnabled ? 'primary' : 'secondary'} size="sm" onClick={handleToggleHaptics} aria-pressed={hapticsEnabled}>
                     {hapticsEnabled ? 'On' : 'Off'}
                   </Button>
                 </div>
 
-                <div className="flex flex-col gap-1">
-                  <p className="text-xs font-medium text-[var(--ink-primary)]">HUD Intensity</p>
+                <div className="space-y-1.5">
+                  <div>
+                    <p className="text-xs font-semibold text-[var(--ink-primary)]">HUD Intensity</p>
+                    <p className="text-[11px] text-[var(--ink-muted)]">Flanking streams &amp; motion</p>
+                  </div>
                   <SegmentedTabs
                     ariaLabel="HUD Intensity"
                     active={data.preferences.hudIntensity ?? 'standard'}
@@ -608,101 +673,97 @@ export const SettingsPage: React.FC = () => {
                   )}
                 </div>
               </div>
-            </div>
 
-            {/* Signal Palettes */}
-            <div className="pt-2.5 border-t border-[var(--border-subtle)] space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs sm:text-sm font-medium text-[var(--ink-primary)]">Signal Palettes</p>
-                <Link
-                  to="/achievements"
-                  className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline shrink-0"
-                >
-                  All Palettes →
-                </Link>
-              </div>
-              <div className="grid grid-cols-2 gap-1.5">
-                {PALETTE_SWATCHES.map((swatch) => {
-                  const unlocked = getUnlockedPalettes(data.userAchievements, levelInfo.level).includes(swatch.id);
-                  const active = data.preferences.accent === swatch.id;
-                  return (
-                    <button
-                      key={swatch.id}
-                      type="button"
-                      disabled={!unlocked}
-                      onClick={() => {
-                        playInterfaceSound('toggle');
-                        setAccent(swatch.id);
-                      }}
-                      title={`${swatch.label}${unlocked ? '' : ` · ${swatch.unlockHint}`}`}
-                      className={`flex items-center gap-2 px-2.5 py-2 border chamfer-xs text-left transition-colors ${
-                        active
-                          ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--ink-primary)]'
-                          : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)]'
-                      } ${unlocked ? 'cursor-pointer hover:border-[var(--border-strong)]' : 'opacity-45 cursor-not-allowed'}`}
-                    >
-                      <span
-                        className="h-3.5 w-3.5 chamfer-xs border border-white/15 shrink-0"
-                        style={{ backgroundColor: swatch.color }}
-                      />
-                      <div className="min-w-0">
-                        <span className="block truncate text-[11px] font-medium">{swatch.label}</span>
-                        <span className="block truncate font-mono text-[9px] text-[var(--ink-muted)]">
-                          {unlocked ? (active ? 'Active' : 'Unlocked') : swatch.unlockHint}
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </ChamferPanel>
-
-          {/* Right Column: AI Provider & Coaching Voice + Session Timezone */}
-          <div className="flex flex-col gap-3 min-w-0">
-            <ChamferPanel id="settings-ai" chamfer="md" accentTop accentColor="var(--signal-emerald)" className="p-3.5 sm:p-4 space-y-3 scroll-mt-2">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2 min-w-0">
-                  <Sliders className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-                  <h3 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)] truncate">
-                    AI Provider &amp; Setup
-                  </h3>
-                </div>
-                <Link to="/ai-setup" className="shrink-0">
-                  <Button variant="secondary" size="sm">
-                    AI Setup
-                  </Button>
-                </Link>
-              </div>
-              <div className="pt-2.5 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-medium text-[var(--ink-primary)]">Coaching Voice</p>
-                <SegmentedTabs
-                  ariaLabel="Coaching voice"
-                  active={data.preferences.coachingTone}
-                  onChange={(tone) => updatePreferences({ coachingTone: tone })}
-                  items={[
-                    { id: 'direct', label: 'Direct' },
-                    { id: 'warm', label: 'Warm' },
-                    { id: 'analytical', label: 'Analytical' },
-                  ]}
-                />
-              </div>
-            </ChamferPanel>
-
-            <ChamferPanel id="settings-timezone" chamfer="md" className="p-3.5 sm:p-4 flex-1 flex flex-col justify-between gap-3 scroll-mt-2">
-              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
-                <div className="flex items-start gap-2 min-w-0">
-                  <Globe className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
-                  <div className="min-w-0">
-                    <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
-                      Session Day &amp; Timezone
-                    </h2>
-                    <p className="text-[11px] text-[var(--ink-secondary)] mt-0.5">
-                      Active day: <span className="font-mono text-[var(--ink-primary)]">{xpSummary.activeDayId}</span>
-                    </p>
+              {/* Row 3: Signal Palettes */}
+              <div className="py-4 space-y-2.5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <div>
+                    <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">Signal Palettes</h2>
+                    <p className="text-xs text-[var(--ink-secondary)]">Unlock additional cockpit accent signals through levels and milestones.</p>
                   </div>
+                  <Link to="/achievements" className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--endfield-accent)] hover:underline shrink-0">
+                    All Palettes →
+                  </Link>
                 </div>
-                <div className="sm:w-56 shrink-0">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {PALETTE_SWATCHES.map((swatch) => {
+                    const unlocked = getUnlockedPalettes(data.userAchievements, levelInfo.level).includes(swatch.id);
+                    const active = data.preferences.accent === swatch.id;
+                    return (
+                      <button
+                        key={swatch.id}
+                        type="button"
+                        disabled={!unlocked}
+                        onClick={() => {
+                          playInterfaceSound('toggle');
+                          triggerMicroHaptic('detent');
+                          setAccent(swatch.id);
+                        }}
+                        title={`${swatch.label}${unlocked ? '' : ` · ${swatch.unlockHint}`}`}
+                        className={`mecha-detent-node flex items-center gap-2 px-2.5 py-2 border-b-2 text-left transition-colors ${
+                          active
+                            ? 'border-b-[var(--endfield-accent)] bg-[var(--accent-soft)] text-[var(--ink-primary)]'
+                            : 'border-b-[var(--endfield-hairline)] bg-transparent text-[var(--ink-secondary)]'
+                        } ${unlocked ? 'cursor-pointer hover:bg-[var(--surface-panel)]/45' : 'opacity-45 cursor-not-allowed'}`}
+                      >
+                        <span className="h-3.5 w-3.5 border border-black/20 dark:border-white/20 shrink-0" style={{ backgroundColor: swatch.color }} />
+                        <div className="min-w-0">
+                          <span className="block truncate text-xs font-medium">{swatch.label}</span>
+                          <span className="block truncate font-mono text-[9px] text-[var(--ink-muted)]">
+                            {unlocked ? (active ? 'Active' : 'Unlocked') : swatch.unlockHint}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Row 4: AI Provider & Coaching Voice */}
+              <div className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3" id="settings-ai">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Sliders className="w-4 h-4 text-[var(--endfield-accent)] shrink-0" />
+                    <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">AI Provider &amp; Coaching Voice</h2>
+                  </div>
+                  <p className="text-xs text-[var(--ink-secondary)]">
+                    Configure your BYOK provider in{' '}
+                    <Link to="/ai-setup" className="text-[var(--endfield-accent)] hover:underline font-medium">
+                      AI Setup
+                    </Link>{' '}
+                    and pick how AI Coach responds.
+                  </p>
+                </div>
+                <div className="flex flex-wrap sm:flex-nowrap items-center justify-end gap-2 shrink-0">
+                  <SegmentedTabs
+                    ariaLabel="Coaching voice"
+                    active={data.preferences.coachingTone}
+                    onChange={(tone) => updatePreferences({ coachingTone: tone })}
+                    items={[
+                      { id: 'direct', label: 'Direct' },
+                      { id: 'warm', label: 'Warm' },
+                      { id: 'analytical', label: 'Analytical' },
+                    ]}
+                  />
+                  <Link to="/ai-setup">
+                    <Button variant="secondary" size="sm">AI Setup</Button>
+                  </Link>
+                </div>
+              </div>
+
+              {/* Row 5: Session Day & Timezone */}
+              <div className="pt-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3" id="settings-timezone">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Globe className="w-4 h-4 text-[var(--endfield-accent)] shrink-0" />
+                    <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">Session Day &amp; Timezone</h2>
+                  </div>
+                  <p className="text-xs text-[var(--ink-secondary)]">
+                    Active day <span className="font-mono text-[var(--ink-primary)]">{xpSummary.activeDayId}</span> · Detected local{' '}
+                    <span className="font-mono text-[var(--ink-primary)]">{detectedTz}</span> · Daily XP settlement at 00:00.
+                  </p>
+                </div>
+                <div className="sm:w-64 shrink-0">
                   <Select
                     label="Timezone"
                     value={currentTz}
@@ -719,32 +780,16 @@ export const SettingsPage: React.FC = () => {
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-2 pt-2.5 border-t border-[var(--border-subtle)] text-[11px]">
-                <div className="px-2.5 py-1.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
-                  <span className="block font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">Detected Local</span>
-                  <span className="font-mono text-[11px] text-[var(--ink-primary)] truncate block">{detectedTz}</span>
-                </div>
-                <div className="px-2.5 py-1.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
-                  <span className="block font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">XP Settlement</span>
-                  <span className="font-mono text-[11px] text-[var(--ink-primary)]">Daily at 00:00</span>
-                </div>
-              </div>
-            </ChamferPanel>
-          </div>
-        </div>
-      )}
+            </div>
+          )}
 
-      {settingsSection === 'navigation' && (
-        <div className="flex flex-col gap-3 lg:min-h-0 lg:flex-1">
-          <ChamferPanel id="settings-navigation" chamfer="md" accentTop className="p-3.5 sm:p-4 scroll-mt-2">
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2 min-w-0">
-                <PanelLeft className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-                <h3 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
-                  Navigation Interface
-                </h3>
-              </div>
-              <div className="shrink-0">
+          {settingsSection === 'navigation' && (
+            <div className="space-y-5" id="settings-navigation">
+              <div className="pb-4 border-b border-[var(--endfield-hairline)] flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">Navigation Interface</h2>
+                  <p className="text-xs text-[var(--ink-secondary)]">Choose between the floating bottom HUD dock or a persistent left sidebar.</p>
+                </div>
                 <SegmentedTabs<'hud' | 'legacy'>
                   ariaLabel="Navigation mode"
                   active={navigationMode}
@@ -758,294 +803,255 @@ export const SettingsPage: React.FC = () => {
                   ]}
                 />
               </div>
-            </div>
-          </ChamferPanel>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-stretch">
-            {(
-              [
-                {
-                  id: 'hud' as const,
-                  title: 'Floating HUD Command Dock',
-                  tag: 'Default · Max Canvas',
-                  description: 'Full-width canvas with a slim contextual left rail and floating bottom dock.',
-                },
-                {
-                  id: 'legacy' as const,
-                  title: 'Classic Left Sidebar',
-                  tag: 'Traditional · Always Visible',
-                  description: 'Persistent vertical sidebar with labeled route links and top utility bar.',
-                },
-              ]
-            ).map((opt) => {
-              const active = navigationMode === opt.id;
-              return (
-                <ChamferPanel
-                  key={opt.id}
-                  chamfer="md"
-                  accentTop={active}
-                  className={`p-4 flex flex-col justify-between gap-3 transition-colors ${
-                    active ? 'border-[var(--accent-primary)]' : ''
-                  }`}
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                          {opt.tag}
-                        </p>
-                        <h4 className="font-display text-sm font-semibold text-[var(--ink-primary)] mt-0.5">
-                          {opt.title}
-                        </h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:divide-x md:divide-[var(--endfield-hairline)]">
+                {(
+                  [
+                    {
+                      id: 'hud' as const,
+                      title: 'Floating HUD Command Dock',
+                      tag: 'Default · Max Canvas',
+                      description: 'Centered cockpit frame with flanking telemetry gutters and a floating bottom command dock.',
+                    },
+                    {
+                      id: 'legacy' as const,
+                      title: 'Classic Left Sidebar',
+                      tag: 'Traditional · Always Visible',
+                      description: 'Persistent vertical sidebar with labeled route links and top utility bar.',
+                    },
+                  ]
+                ).map((opt, idx) => {
+                  const active = navigationMode === opt.id;
+                  return (
+                    <div key={opt.id} className={`flex flex-col justify-between gap-3 ${idx === 1 ? 'md:pl-6' : ''}`}>
+                      <div className="space-y-2.5">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <div>
+                            <p className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--endfield-accent)]">{opt.tag}</p>
+                            <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)] mt-0.5">{opt.title}</h3>
+                          </div>
+                          {active && (
+                            <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--signal-emerald)] font-semibold">
+                              Active
+                            </span>
+                          )}
+                        </div>
+                        <div className="border-y border-[var(--endfield-hairline)] py-2.5">
+                          <svg viewBox="0 0 280 96" className="w-full h-24" aria-hidden="true">
+                            <rect x="2" y="2" width="276" height="92" rx="3" fill="none" stroke="var(--border-strong)" strokeWidth="1" />
+                            {opt.id === 'hud' ? (
+                              <>
+                                <rect x="8" y="24" width="12" height="44" rx="1.5" fill="var(--accent-soft)" stroke="var(--accent-primary)" strokeWidth="1" />
+                                <rect x="28" y="10" width="242" height="60" rx="2" fill="var(--surface-subtle)" stroke="var(--border-subtle)" strokeWidth="1" />
+                                <rect x="36" y="18" width="70" height="18" rx="1" fill="var(--surface-elevated)" stroke="var(--border-subtle)" strokeWidth="0.75" />
+                                <rect x="112" y="18" width="70" height="18" rx="1" fill="var(--surface-elevated)" stroke="var(--border-subtle)" strokeWidth="0.75" />
+                                <rect x="188" y="18" width="74" height="18" rx="1" fill="var(--surface-elevated)" stroke="var(--border-subtle)" strokeWidth="0.75" />
+                                <rect x="36" y="42" width="146" height="22" rx="1" fill="var(--surface-elevated)" stroke="var(--border-subtle)" strokeWidth="0.75" />
+                                <rect x="188" y="42" width="74" height="22" rx="1" fill="var(--surface-elevated)" stroke="var(--border-subtle)" strokeWidth="0.75" />
+                                <rect x="64" y="76" width="152" height="12" rx="2" fill="var(--accent-soft)" stroke="var(--accent-primary)" strokeWidth="1.2" />
+                                <rect x="118" y="79" width="44" height="6" rx="1" fill="var(--accent-primary)" fillOpacity="0.6" />
+                              </>
+                            ) : (
+                              <>
+                                <rect x="8" y="8" width="52" height="80" rx="1.5" fill="var(--accent-soft)" stroke="var(--accent-primary)" strokeWidth="1.2" />
+                                <rect x="14" y="16" width="36" height="5" rx="1" fill="var(--accent-primary)" fillOpacity="0.65" />
+                                <rect x="14" y="27" width="30" height="4" rx="1" fill="var(--border-strong)" />
+                                <rect x="14" y="36" width="38" height="4" rx="1" fill="var(--border-strong)" />
+                                <rect x="14" y="45" width="26" height="4" rx="1" fill="var(--border-strong)" />
+                                <rect x="14" y="54" width="34" height="4" rx="1" fill="var(--border-strong)" />
+                                <rect x="66" y="8" width="206" height="80" rx="2" fill="var(--surface-subtle)" stroke="var(--border-subtle)" strokeWidth="1" />
+                                <rect x="74" y="16" width="90" height="22" rx="1" fill="var(--surface-elevated)" stroke="var(--border-subtle)" strokeWidth="0.75" />
+                                <rect x="170" y="16" width="94" height="22" rx="1" fill="var(--surface-elevated)" stroke="var(--border-subtle)" strokeWidth="0.75" />
+                                <rect x="74" y="44" width="190" height="36" rx="1" fill="var(--surface-elevated)" stroke="var(--border-subtle)" strokeWidth="0.75" />
+                              </>
+                            )}
+                          </svg>
+                        </div>
+                        <p className="text-xs text-[var(--ink-secondary)] leading-snug">{opt.description}</p>
                       </div>
-                      {active && (
-                        <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--signal-emerald)] font-semibold shrink-0">
-                          Active
-                        </span>
-                      )}
+                      <div className="pt-1">
+                        <Button
+                          size="sm"
+                          variant={active ? 'secondary' : 'primary'}
+                          disabled={active}
+                          onClick={() => {
+                            playInterfaceSound('toggle');
+                            void updatePreferences({ navigationMode: opt.id });
+                          }}
+                        >
+                          {active ? 'Currently Active' : `Switch to ${opt.id === 'hud' ? 'HUD Dock' : 'Legacy Sidebar'}`}
+                        </Button>
+                      </div>
                     </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
-                    {/* Lightweight Static Wireframe Schematic (Zero GPU cost) */}
-                    <div className="chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-2.5">
-                      <svg viewBox="0 0 280 96" className="w-full h-24" aria-hidden="true">
-                        <rect x="2" y="2" width="276" height="92" rx="3" fill="none" stroke="var(--border-strong)" strokeWidth="1" />
-                        {opt.id === 'hud' ? (
-                          <>
-                            <rect x="8" y="24" width="12" height="44" rx="1.5" fill="var(--accent-soft)" stroke="var(--accent-primary)" strokeWidth="1" />
-                            <rect x="28" y="10" width="242" height="60" rx="2" fill="var(--surface-subtle)" stroke="var(--border-subtle)" strokeWidth="1" />
-                            <rect x="36" y="18" width="70" height="18" rx="1" fill="var(--surface-elevated)" stroke="var(--border-subtle)" strokeWidth="0.75" />
-                            <rect x="112" y="18" width="70" height="18" rx="1" fill="var(--surface-elevated)" stroke="var(--border-subtle)" strokeWidth="0.75" />
-                            <rect x="188" y="18" width="74" height="18" rx="1" fill="var(--surface-elevated)" stroke="var(--border-subtle)" strokeWidth="0.75" />
-                            <rect x="36" y="42" width="146" height="22" rx="1" fill="var(--surface-elevated)" stroke="var(--border-subtle)" strokeWidth="0.75" />
-                            <rect x="188" y="42" width="74" height="22" rx="1" fill="var(--surface-elevated)" stroke="var(--border-subtle)" strokeWidth="0.75" />
-                            <rect x="64" y="76" width="152" height="12" rx="2" fill="var(--accent-soft)" stroke="var(--accent-primary)" strokeWidth="1.2" />
-                            <rect x="118" y="79" width="44" height="6" rx="1" fill="var(--accent-primary)" fillOpacity="0.6" />
-                          </>
-                        ) : (
-                          <>
-                            <rect x="8" y="8" width="52" height="80" rx="1.5" fill="var(--accent-soft)" stroke="var(--accent-primary)" strokeWidth="1.2" />
-                            <rect x="14" y="16" width="36" height="5" rx="1" fill="var(--accent-primary)" fillOpacity="0.65" />
-                            <rect x="14" y="27" width="30" height="4" rx="1" fill="var(--border-strong)" />
-                            <rect x="14" y="36" width="38" height="4" rx="1" fill="var(--border-strong)" />
-                            <rect x="14" y="45" width="26" height="4" rx="1" fill="var(--border-strong)" />
-                            <rect x="14" y="54" width="34" height="4" rx="1" fill="var(--border-strong)" />
-                            <rect x="66" y="8" width="206" height="80" rx="2" fill="var(--surface-subtle)" stroke="var(--border-subtle)" strokeWidth="1" />
-                            <rect x="74" y="16" width="90" height="22" rx="1" fill="var(--surface-elevated)" stroke="var(--border-subtle)" strokeWidth="0.75" />
-                            <rect x="170" y="16" width="94" height="22" rx="1" fill="var(--surface-elevated)" stroke="var(--border-subtle)" strokeWidth="0.75" />
-                            <rect x="74" y="44" width="190" height="36" rx="1" fill="var(--surface-elevated)" stroke="var(--border-subtle)" strokeWidth="0.75" />
-                          </>
-                        )}
-                      </svg>
-                    </div>
-
-                    <p className="text-xs text-[var(--ink-secondary)] leading-snug">{opt.description}</p>
-                  </div>
-
-                  <div className="pt-2.5 border-t border-[var(--border-subtle)] flex justify-end">
-                    <Button
-                      size="sm"
-                      variant={active ? 'secondary' : 'primary'}
-                      disabled={active}
-                      onClick={() => {
-                        playInterfaceSound('toggle');
-                        void updatePreferences({ navigationMode: opt.id });
-                      }}
-                    >
-                      {active ? 'Currently Active' : `Switch to ${opt.id === 'hud' ? 'HUD Dock' : 'Legacy Sidebar'}`}
-                    </Button>
-                  </div>
-                </ChamferPanel>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {settingsSection === 'reminders' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-stretch lg:min-h-0 lg:flex-1">
-          <ChamferPanel id="settings-reminders" chamfer="md" accentTop className="p-3.5 sm:p-4 flex flex-col justify-between gap-3 scroll-mt-2">
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-start gap-2 min-w-0">
-                  <Bell className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
-                  <div className="min-w-0">
-                    <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
-                      Local Reminders &amp; Quiet Hours
-                    </h2>
-                    <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
+          {settingsSection === 'reminders' && (
+            <div className="divide-y divide-[var(--endfield-hairline)]" id="settings-reminders">
+              {/* Local Browser Reminders */}
+              <div className="pb-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">Local Reminders &amp; Quiet Hours</h2>
+                    <p className="text-xs text-[var(--ink-secondary)]">
                       Permission: <span className="font-mono text-[var(--ink-primary)]">{notifStatus}</span> · Active while app is open (iOS 16.4+ requires Home Screen).
                     </p>
                   </div>
+                  {notifStatus !== 'granted' && notifStatus !== 'unsupported' && (
+                    <Button variant="secondary" size="sm" onClick={requestNotificationPermission}>
+                      Enable Reminders
+                    </Button>
+                  )}
                 </div>
-                {notifStatus !== 'granted' && notifStatus !== 'unsupported' && (
-                  <Button variant="secondary" size="sm" onClick={requestNotificationPermission}>
-                    Enable
-                  </Button>
-                )}
-              </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-                {(
-                  [
-                    ['habits', 'Habits'],
-                    ['tasks', 'Tasks'],
-                    ['focus', 'Focus'],
-                    ['reflections', 'Reflections'],
-                    ['weeklyReviews', 'Weekly'],
-                    ['challenges', 'Challenges'],
-                  ] as const
-                ).map(([key, label]) => (
-                  <label
-                    key={key}
-                    className="flex items-center justify-between gap-2 px-2.5 py-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
-                  >
-                    <span className="text-xs text-[var(--ink-primary)] truncate">{label}</span>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1">
+                  {(
+                    [
+                      ['habits', 'Habits'],
+                      ['tasks', 'Tasks'],
+                      ['focus', 'Focus'],
+                      ['reflections', 'Reflections'],
+                      ['weeklyReviews', 'Weekly'],
+                      ['challenges', 'Challenges'],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <label
+                      key={key}
+                      className="flex items-center justify-between gap-2 py-2 border-b border-[var(--endfield-hairline)]/60 cursor-pointer"
+                    >
+                      <span className="text-xs text-[var(--ink-primary)]">{label}</span>
+                      <input
+                        type="checkbox"
+                        checked={notif[key]}
+                        onChange={() => toggleNotifField(key)}
+                        className="w-3.5 h-3.5 accent-[var(--accent-primary)] cursor-pointer shrink-0"
+                      />
+                    </label>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-4 pt-1">
+                  <div className="flex items-center gap-2">
+                    <Moon className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+                    <label htmlFor="quiet-start" className="text-xs font-medium text-[var(--ink-secondary)]">
+                      Quiet Start
+                    </label>
                     <input
-                      type="checkbox"
-                      checked={notif[key]}
-                      onChange={() => toggleNotifField(key)}
-                      className="w-3.5 h-3.5 accent-[var(--accent-primary)] cursor-pointer shrink-0"
+                      id="quiet-start"
+                      type="time"
+                      value={notif.quietHoursStart}
+                      onChange={(e) =>
+                        updatePreferences({ notifications: { ...notif, quietHoursStart: e.target.value } })
+                      }
+                      className="chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2 py-1 text-xs font-mono text-[var(--ink-primary)]"
                     />
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3 pt-2.5 border-t border-[var(--border-subtle)]">
-              <div className="flex items-center gap-1.5">
-                <Moon className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
-                <label htmlFor="quiet-start" className="text-[11px] font-medium text-[var(--ink-secondary)]">
-                  Quiet Start
-                </label>
-                <input
-                  id="quiet-start"
-                  type="time"
-                  value={notif.quietHoursStart}
-                  onChange={(e) =>
-                    updatePreferences({ notifications: { ...notif, quietHoursStart: e.target.value } })
-                  }
-                  className="chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2 py-1 text-xs font-mono text-[var(--ink-primary)]"
-                />
-              </div>
-              <div className="flex items-center gap-1.5">
-                <Sun className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
-                <label htmlFor="quiet-end" className="text-[11px] font-medium text-[var(--ink-secondary)]">
-                  Quiet End
-                </label>
-                <input
-                  id="quiet-end"
-                  type="time"
-                  value={notif.quietHoursEnd}
-                  onChange={(e) =>
-                    updatePreferences({ notifications: { ...notif, quietHoursEnd: e.target.value } })
-                  }
-                  className="chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2 py-1 text-xs font-mono text-[var(--ink-primary)]"
-                />
-              </div>
-              {(account?.ageBand === '13_15' || account?.ageBand === '16_17') && (
-                <p data-testid="teen-quiet-hours-note" className="w-full text-[11px] text-[var(--ink-secondary)] leading-snug">
-                  Teen accounts never receive local reminders during quiet hours ({notif.quietHoursStart} –{' '}
-                  {notif.quietHoursEnd}).
-                </p>
-              )}
-            </div>
-          </ChamferPanel>
-
-          <ChamferPanel id="settings-updates" chamfer="md" accentTop accentColor="var(--signal-emerald)" className="p-3.5 sm:p-4 flex flex-col justify-between gap-3 scroll-mt-2">
-            <div className="space-y-3">
-              <div className="flex items-center gap-2 min-w-0">
-                <Smartphone className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-                <h3 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
-                  App &amp; Offline Updates
-                </h3>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                {[
-                  { label: 'Install Mode', value: isInstalled ? 'Installed App' : 'Browser Tab' },
-                  {
-                    label: 'Offline Cache',
-                    value: updateState.registered ? 'Ready' : updateState.swSupported ? 'Initializing' : 'Unavailable',
-                  },
-                  { label: 'Primary Store', value: 'Local IndexedDB' },
-                  { label: 'Quiet Window', value: `${notif.quietHoursStart} – ${notif.quietHoursEnd}` },
-                ].map((stat) => (
-                  <div
-                    key={stat.label}
-                    className="px-2.5 py-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]"
-                  >
-                    <span className="block font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                      {stat.label}
-                    </span>
-                    <span className="font-mono text-xs font-medium text-[var(--ink-primary)] mt-0.5 block truncate">
-                      {stat.value}
-                    </span>
                   </div>
-                ))}
+                  <div className="flex items-center gap-2">
+                    <Sun className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+                    <label htmlFor="quiet-end" className="text-xs font-medium text-[var(--ink-secondary)]">
+                      Quiet End
+                    </label>
+                    <input
+                      id="quiet-end"
+                      type="time"
+                      value={notif.quietHoursEnd}
+                      onChange={(e) =>
+                        updatePreferences({ notifications: { ...notif, quietHoursEnd: e.target.value } })
+                      }
+                      className="chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2 py-1 text-xs font-mono text-[var(--ink-primary)]"
+                    />
+                  </div>
+                  {(account?.ageBand === '13_15' || account?.ageBand === '16_17') && (
+                    <p data-testid="teen-quiet-hours-note" className="w-full text-[11px] text-[var(--ink-secondary)]">
+                      Teen accounts never receive local reminders during quiet hours ({notif.quietHoursStart} – {notif.quietHoursEnd}).
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* App & Offline Updates */}
+              <div className="pt-4 space-y-3" id="settings-updates">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Smartphone className="w-4 h-4 text-[var(--endfield-accent)] shrink-0" />
+                    <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">App &amp; Offline Updates</h2>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {!isInstalled && offer.kind === 'native_prompt' && (
+                      <Button variant="primary" size="sm" onClick={() => void promptInstall()}>
+                        <Download className="w-3.5 h-3.5" />
+                        Install
+                      </Button>
+                    )}
+                    {!isInstalled && isIOS && (
+                      <Button variant="secondary" size="sm" onClick={openGuide}>
+                        <Download className="w-3.5 h-3.5" />
+                        iOS Guide
+                      </Button>
+                    )}
+                    {updateState.needRefresh ? (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={updateState.applyingUpdate}
+                        onClick={() => void applyUpdate()}
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        {updateState.applyingUpdate ? 'Updating...' : 'Apply Update'}
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={checkingUpdate || !updateState.swSupported}
+                        onClick={async () => {
+                          setCheckingUpdate(true);
+                          try {
+                            const found = await checkForUpdate();
+                            pushToast({
+                              title: found ? 'Update ready to apply' : 'Vossan AI is up to date',
+                              description: found
+                                ? 'Use Apply Update when you are ready to reload safely.'
+                                : 'No newer application bundle was found.',
+                              tone: found ? 'success' : 'info',
+                            });
+                          } finally {
+                            setCheckingUpdate(false);
+                          }
+                        }}
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        {checkingUpdate ? 'Checking...' : 'Check Updates'}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+                  {[
+                    { label: 'Install Mode', value: isInstalled ? 'Installed App' : 'Browser Tab' },
+                    { label: 'Offline Cache', value: updateState.registered ? 'Ready' : updateState.swSupported ? 'Initializing' : 'Unavailable' },
+                    { label: 'Primary Store', value: 'Local IndexedDB' },
+                    { label: 'Quiet Window', value: `${notif.quietHoursStart} – ${notif.quietHoursEnd}` },
+                  ].map((stat) => (
+                    <div key={stat.label} className="border-l border-[var(--endfield-hairline)] pl-2.5">
+                      <span className="block font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">{stat.label}</span>
+                      <span className="font-mono text-xs font-medium text-[var(--ink-primary)] mt-0.5 block truncate">{stat.value}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
+          )}
 
-            <div className="flex flex-wrap items-center justify-end gap-1.5 pt-2.5 border-t border-[var(--border-subtle)]">
-              {!isInstalled && offer.kind === 'native_prompt' && (
-                <Button variant="primary" size="sm" onClick={() => void promptInstall()}>
-                  <Download className="w-3.5 h-3.5" />
-                  Install
-                </Button>
-              )}
-              {!isInstalled && isIOS && (
-                <Button variant="secondary" size="sm" onClick={openGuide}>
-                  <Download className="w-3.5 h-3.5" />
-                  iOS Guide
-                </Button>
-              )}
-              {updateState.needRefresh ? (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  disabled={updateState.applyingUpdate}
-                  onClick={() => void applyUpdate()}
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  {updateState.applyingUpdate ? 'Updating...' : 'Apply Update'}
-                </Button>
-              ) : (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={checkingUpdate || !updateState.swSupported}
-                  onClick={async () => {
-                    setCheckingUpdate(true);
-                    try {
-                      const found = await checkForUpdate();
-                      pushToast({
-                        title: found ? 'Update ready to apply' : 'Vossan AI is up to date',
-                        description: found
-                          ? 'Use Apply Update when you are ready to reload safely.'
-                          : 'No newer application bundle was found.',
-                        tone: found ? 'success' : 'info',
-                      });
-                    } finally {
-                      setCheckingUpdate(false);
-                    }
-                  }}
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  {checkingUpdate ? 'Checking...' : 'Check Updates'}
-                </Button>
-              )}
-            </div>
-          </ChamferPanel>
-        </div>
-      )}
+          {settingsSection === 'consent' && <ConsentManagementSection />}
+        </motion.div>
+      </div>
 
-      {settingsSection === 'consent' && <ConsentManagementSection />}
-
-      <PwaInstallGuideDialog
-        open={guideOpen}
-        platform={platform}
-        browser={browser}
-        onClose={closeGuide}
-      />
+      <PwaInstallGuideDialog open={guideOpen} platform={platform} browser={browser} onClose={closeGuide} />
 
       <PermissionExplainerDialog
         open={notifExplainerOpen}
@@ -1061,7 +1067,7 @@ export const SettingsPage: React.FC = () => {
 };
 
 /* -------------------------------------------------------------------------- */
-/* Screen 28: Data Management (Export, Import, Reset)                         */
+/* Screen 28: Data Management — Local Vault Control Deck (Zero Box Walls)     */
 /* -------------------------------------------------------------------------- */
 export const DataManagementPage: React.FC = () => {
   const { data, importSnapshot, clearAIHistory, resetAllData, pushToast } = useApp();
@@ -1091,7 +1097,6 @@ export const DataManagementPage: React.FC = () => {
     link.remove();
     URL.revokeObjectURL(url);
     pushToast({ title: 'JSON backup exported', description: 'Zero secrets included.', tone: 'success' });
-    // Persist the last-backup timestamp for the Local Backup Safety Net panel.
     recordBackupTimestamp();
     setLastBackupAt(readLastBackupAt());
   }, [data, pushToast]);
@@ -1182,7 +1187,7 @@ export const DataManagementPage: React.FC = () => {
 
   const inventory = [
     { label: 'Habits', count: data.habits.length },
-    { label: 'Habit Logs', count: data.habitLogs.length },
+    { label: 'Logs', count: data.habitLogs.length },
     { label: 'Goals', count: data.goals.length },
     { label: 'Tasks', count: data.tasks.length },
     { label: 'Workouts', count: data.workoutSessions.length },
@@ -1193,156 +1198,129 @@ export const DataManagementPage: React.FC = () => {
     { label: 'XP Ledger', count: data.xpLedger?.length ?? 0 },
   ];
 
+  const totalRecords = inventory.reduce((sum, item) => sum + item.count, 0);
+  const persistenceLabel = storageInfo
+    ? storageInfo.persisted === true
+      ? 'Persistent'
+      : storageInfo.persisted === false
+        ? 'Best-effort'
+        : 'Unknown'
+    : 'Unknown';
+
   return (
-    <div className="flex flex-col gap-3">
-      <PageHeader
+    <div className="flex flex-col gap-5">
+      <CommandHeader
+        code="DAT-01"
         title="Data Management"
+        subtitle="Local IndexedDB vault status, JSON portability & reset controls"
       />
 
-      {/* Local Storage Inventory */}
-      <ChamferPanel chamfer="md" accentTop className="p-3.5 space-y-2.5">
-        <SectionHeader title="Local Storage Inventory" />
-        <div className="grid grid-cols-2 sm:grid-cols-5 xl:grid-cols-10 gap-1.5">
-          {inventory.map((item) => (
-            <div
-              key={item.label}
-              className="px-2 py-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-center"
-            >
-              <p className="font-display text-base font-bold tabular-nums text-[var(--ink-primary)]">{item.count}</p>
-              <p className="font-mono text-[9px] uppercase tracking-[0.06em] text-[var(--ink-muted)] mt-0.5 truncate">
-                {item.label}
-              </p>
-            </div>
-          ))}
-        </div>
-
-        {storageInfo && (
-          <div className="pt-2.5 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="space-y-0.5 min-w-0">
-              <p className="text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--ink-muted)]">
-                Persistence:{' '}
-                <span className="text-[var(--ink-primary)]">
-                  {storageInfo.persisted === true
-                    ? 'Persistent'
-                    : storageInfo.persisted === false
-                      ? 'Best-effort'
-                      : 'Unknown'}
-                </span>
-                {storageInfo.usageBytes !== null && (
-                  <>
-                    {' · '}
-                    Used: <span className="text-[var(--ink-primary)]">{(storageInfo.usageBytes / (1024 * 1024)).toFixed(2)} MB</span>
-                  </>
-                )}
-              </p>
-              <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
-                {storageInfo.evictionRiskNote}
-              </p>
-            </div>
-            {storageInfo.supported && storageInfo.persisted === false && (
-              <Button
-                variant="secondary"
-                size="sm"
-                className="shrink-0"
-                onClick={async () => {
-                  const granted = await requestPersistence();
-                  pushToast({
-                    title: granted ? 'Persistent local storage granted' : 'Browser kept best-effort storage',
-                    description: granted
-                      ? 'Routine cache eviction is now disabled for Vossan on this browser.'
-                      : 'Export a JSON backup periodically or use Premium Cloud Backup for guaranteed recovery.',
-                    tone: granted ? 'success' : 'info',
-                  });
-                }}
-              >
-                Request Persistent Storage
-              </Button>
-            )}
-          </div>
-        )}
-      </ChamferPanel>
-
-      {/* Local Backup Safety Net */}
-      <ChamferPanel chamfer="md" accentTop className="p-3.5 space-y-2.5">
-        <SectionHeader title="Local Backup Safety Net" />
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="space-y-0.5 min-w-0">
-            <p className="text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--ink-muted)]">
-              Storage:{' '}
-              <span className="text-[var(--ink-primary)]">
-                {storageInfo
-                  ? storageInfo.persisted === true
-                    ? 'Persistent'
-                    : storageInfo.persisted === false
-                      ? 'Best-effort'
-                      : 'Unknown'
-                  : 'Unknown'}
-              </span>
-              {' · '}
-              Last backup:{' '}
-              <span className="text-[var(--ink-primary)]">{formatLastBackupLabel(lastBackupAt)}</span>
-            </p>
-            <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
-              {backupReminder.reminderDue
-                ? lastBackupAt === null
-                  ? `No JSON backup recorded yet. Export one now — a backup is recommended at least every ${BACKUP_REMINDER_INTERVAL_DAYS} days.`
-                  : `Last backup was ${backupReminder.daysSinceBackup} days ago. A backup is recommended at least every ${BACKUP_REMINDER_INTERVAL_DAYS} days.`
-                : `Next backup reminder in ${backupReminder.daysUntilReminder} day${backupReminder.daysUntilReminder === 1 ? '' : 's'}.`}
-            </p>
-            {backupSafetyWarning && (
-              <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">{backupSafetyWarning}</p>
-            )}
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
+      {/* Focal Center: Local Backup Safety Net & Primary Action */}
+      <section className="pt-3.5 pb-4 border-t-2 border-t-[var(--endfield-accent)] border-b border-b-[var(--endfield-hairline)] flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="space-y-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--endfield-accent)]">
+              Local Backup Safety Net
+            </span>
             {backupReminder.reminderDue && (
-              <span className="inline-flex items-center gap-1 px-2 py-1 chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--ink-primary)]">
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--highlight-primary)] border border-[var(--highlight-primary)]/45">
                 <Bell className="w-3 h-3" />
                 Backup due
               </span>
             )}
-            <Button size="sm" onClick={handleExport}>
-              <Download className="w-3.5 h-3.5" />
-              Export Backup Now
-            </Button>
           </div>
+          <h2 className="font-display text-lg font-bold text-[var(--ink-primary)]">
+            {totalRecords} local records · Last backup: {formatLastBackupLabel(lastBackupAt)}
+          </h2>
+          <p className="text-xs text-[var(--ink-secondary)] leading-snug max-w-2xl">
+            {backupReminder.reminderDue
+              ? lastBackupAt === null
+                ? `No JSON backup recorded yet. Export one now — a backup is recommended at least every ${BACKUP_REMINDER_INTERVAL_DAYS} days.`
+                : `Last backup was ${backupReminder.daysSinceBackup} days ago. A backup is recommended at least every ${BACKUP_REMINDER_INTERVAL_DAYS} days.`
+              : `Next backup reminder in ${backupReminder.daysUntilReminder} day${backupReminder.daysUntilReminder === 1 ? '' : 's'}.`}
+            {backupSafetyWarning ? ` ${backupSafetyWarning}` : ''}
+          </p>
         </div>
-      </ChamferPanel>
 
-      {/* Single-Row 3-Column Operations: Export, Import, Deletion */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-stretch">
-        <ChamferPanel chamfer="md" className="p-3.5 flex flex-col justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-1.5 text-[var(--accent-primary)] mb-1">
-              <Download className="w-4 h-4" />
-              <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
-                Export JSON Backup
-              </h2>
-            </div>
-            <p className="text-xs text-[var(--ink-secondary)] leading-snug">
-              Download all local workspace records as JSON. API keys are excluded.
-            </p>
-          </div>
-          <div>
-            <Button size="sm" onClick={handleExport}>
-              <Download className="w-3.5 h-3.5" />
-              Download Backup (.json)
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Button size="sm" onClick={handleExport}>
+            <Download className="w-3.5 h-3.5" />
+            Export Backup Now
+          </Button>
+          {storageInfo?.supported && storageInfo.persisted === false && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={async () => {
+                const granted = await requestPersistence();
+                pushToast({
+                  title: granted ? 'Persistent local storage granted' : 'Browser kept best-effort storage',
+                  description: granted
+                    ? 'Routine cache eviction is now disabled for Vossan on this browser.'
+                    : 'Export a JSON backup periodically or use Premium Cloud Backup for guaranteed recovery.',
+                  tone: granted ? 'success' : 'info',
+                });
+              }}
+            >
+              Request Persistent Storage
             </Button>
-          </div>
-        </ChamferPanel>
+          )}
+        </div>
+      </section>
 
-        <ChamferPanel chamfer="md" className="p-3.5 flex flex-col justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-1.5 text-[var(--accent-primary)] mb-1">
-              <Upload className="w-4 h-4" />
-              <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
-                Import JSON Backup
-              </h2>
+      {/* Unboxed Tabular Vault Telemetry Strip */}
+      <section className="space-y-2.5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+            Local Storage Inventory
+          </span>
+          <span className="font-mono text-[10.5px] vossan-tabular text-[var(--ink-secondary)]">
+            Persistence: <strong className="text-[var(--ink-primary)]">{persistenceLabel}</strong>
+            {storageInfo?.usageBytes !== null && storageInfo?.usageBytes !== undefined && (
+              <> · Used: <strong className="text-[var(--ink-primary)]">{(storageInfo.usageBytes / (1024 * 1024)).toFixed(2)} MB</strong></>
+            )}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2 py-2 border-y border-[var(--endfield-hairline)]/80">
+          {inventory.map((item) => (
+            <div key={item.label} className="flex items-baseline gap-1.5">
+              <span className="font-display text-base font-bold vossan-tabular text-[var(--ink-primary)]">{item.count}</span>
+              <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">{item.label}</span>
             </div>
-            <p className="text-xs text-[var(--ink-secondary)] leading-snug">
-              Preview and merge or replace from a saved backup file.
-            </p>
+          ))}
+        </div>
+
+        {storageInfo?.evictionRiskNote && (
+          <p className="text-[11px] text-[var(--ink-muted)] leading-snug">{storageInfo.evictionRiskNote}</p>
+        )}
+      </section>
+
+      {/* Open Hairline Horizontal Operations Ledger (Zero 3-Column Box Wall) */}
+      <section className="divide-y divide-[var(--endfield-hairline)] border-t border-[var(--endfield-hairline)]">
+        <div className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="font-mono text-[11px] font-semibold text-[var(--endfield-accent)] pt-0.5 shrink-0">01</span>
+            <div className="min-w-0">
+              <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)]">Export JSON Backup</h3>
+              <p className="text-xs text-[var(--ink-secondary)]">Download all local workspace records as portable JSON. API keys and secrets are excluded.</p>
+            </div>
           </div>
-          <div>
+          <Button size="sm" variant="secondary" onClick={handleExport} className="shrink-0">
+            <Download className="w-3.5 h-3.5" />
+            Download Backup (.json)
+          </Button>
+        </div>
+
+        <div className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="font-mono text-[11px] font-semibold text-[var(--endfield-accent)] pt-0.5 shrink-0">02</span>
+            <div className="min-w-0">
+              <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)]">Import JSON Backup</h3>
+              <p className="text-xs text-[var(--ink-secondary)]">Preview overlapping IDs and choose merge or full-replace before writing to IndexedDB.</p>
+            </div>
+          </div>
+          <div className="shrink-0">
             <input
               ref={fileInputRef}
               type="file"
@@ -1355,132 +1333,107 @@ export const DataManagementPage: React.FC = () => {
               Choose Backup File
             </Button>
           </div>
-        </ChamferPanel>
+        </div>
 
-        <ChamferPanel chamfer="md" className="p-3.5 flex flex-col justify-between gap-3 border-l-2 border-l-[var(--state-danger)]">
-          <div>
-            <div className="flex items-center gap-1.5 text-[var(--state-danger)] mb-1">
-              <Trash2 className="w-4 h-4" />
-              <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
-                Deletion Controls
-              </h2>
+        {/* Inline Import Preview when a file is chosen */}
+        {importPreview && (
+          <div className="py-4 pl-6 border-l-2 border-l-[var(--endfield-accent)] space-y-3">
+            <div className="flex items-center justify-between">
+              <h4 className="font-display text-sm font-semibold text-[var(--ink-primary)]">Backup Import Preview</h4>
+              <Button variant="ghost" size="sm" onClick={() => setImportPreview(null)}>Cancel</Button>
             </div>
-            <p className="text-xs text-[var(--ink-secondary)] leading-snug">
-              Clear AI chats or permanently wipe local data.
-            </p>
+            {!importPreview.valid ? (
+              <ErrorState title="Invalid Backup File" message={importPreview.error ?? 'Could not parse backup.'} />
+            ) : (
+              <>
+                <p className="text-xs text-[var(--ink-secondary)]">
+                  Backup v{importPreview.schemaVersion} · Exported{' '}
+                  {importPreview.exportedAt ? new Date(importPreview.exportedAt).toLocaleString() : 'Unknown'} ·{' '}
+                  <span className="font-mono text-[var(--ink-primary)]">{importPreview.duplicateIdsCount ?? 0}</span> overlapping IDs detected.
+                </p>
+                {importPreview.counts && (
+                  <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs font-mono text-[var(--ink-primary)]">
+                    <span>Habits: {importPreview.counts.habits}</span>
+                    <span>Logs: {importPreview.counts.habitLogs}</span>
+                    <span>Goals: {importPreview.counts.goals}</span>
+                    <span>Tasks: {importPreview.counts.tasks}</span>
+                    <span>Workouts: {importPreview.counts.workouts}</span>
+                  </div>
+                )}
+                {importPreview.warnings && importPreview.warnings.length > 0 && (
+                  <div role="status" className="pl-3 border-l-2 border-l-[var(--state-warning)] text-xs text-[var(--ink-secondary)] space-y-0.5">
+                    <p className="font-semibold text-[var(--ink-primary)]">Integrity warnings</p>
+                    {importPreview.warnings.map((warning) => (
+                      <p key={warning}>{warning}</p>
+                    ))}
+                  </div>
+                )}
+                {conflictStrategy === 'replace_all' && (
+                  <p role="alert" className="pl-3 border-l-2 border-l-[var(--state-danger)] text-xs text-[var(--ink-secondary)]">
+                    Replace Entire Local Database clears all current local records before importing this backup.
+                    The replace runs in one IndexedDB transaction; if it fails, your existing data is rolled back.
+                  </p>
+                )}
+                <div className="space-y-1.5">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
+                    Conflict Resolution Strategy
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {(
+                      [
+                        ['merge_keep_existing', 'Merge (Keep Existing on Conflict)'],
+                        ['merge_prefer_imported', 'Merge (Prefer Imported)'],
+                        ['replace_all', 'Replace Entire Local Database'],
+                      ] as const
+                    ).map(([value, label]) => (
+                      <label
+                        key={value}
+                        className={`flex items-center gap-2 py-2 px-2.5 border-b-2 text-xs cursor-pointer transition-colors ${
+                          conflictStrategy === value
+                            ? 'border-b-[var(--endfield-accent)] bg-[var(--accent-soft)]/50 font-medium text-[var(--ink-primary)]'
+                            : 'border-b-[var(--endfield-hairline)] text-[var(--ink-secondary)]'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="import-strategy"
+                          checked={conflictStrategy === value}
+                          onChange={() => setConflictStrategy(value)}
+                          className="accent-[var(--accent-primary)]"
+                        />
+                        <span>{label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2">
+                  <Button size="sm" variant="secondary" onClick={() => setImportPreview(null)}>Cancel</Button>
+                  <Button size="sm" onClick={handleConfirmImport} disabled={busy}>
+                    {busy ? 'Importing...' : 'Apply Import'}
+                  </Button>
+                </div>
+              </>
+            )}
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" size="sm" onClick={() => setConfirmClearAI(true)}>
-              Clear AI Chat
-            </Button>
-            <Button variant="danger" size="sm" onClick={() => setConfirmResetAll(true)}>
-              Reset All Data
-            </Button>
-          </div>
-        </ChamferPanel>
-      </div>
+        )}
 
-      {/* Import Preview Panel */}
-      {importPreview && (
-        <ChamferPanel chamfer="md" brackets accentTop className="p-3.5 space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)]">Backup Import Preview</h3>
-            <Button variant="ghost" size="sm" onClick={() => setImportPreview(null)}>
-              Cancel
-            </Button>
+        <div className="py-3.5 pl-3 border-l-2 border-l-[var(--state-danger)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="font-mono text-[11px] font-semibold text-[var(--state-danger)] pt-0.5 shrink-0">03</span>
+            <div className="min-w-0">
+              <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)] flex items-center gap-1.5">
+                <Trash2 className="w-3.5 h-3.5 text-[var(--state-danger)]" />
+                Deletion Controls
+              </h3>
+              <p className="text-xs text-[var(--ink-secondary)]">Clear AI conversation history or permanently erase all local workspace data on this browser.</p>
+            </div>
           </div>
-          {!importPreview.valid ? (
-            <ErrorState title="Invalid Backup File" message={importPreview.error ?? 'Could not parse backup.'} />
-          ) : (
-            <>
-              <p className="text-xs text-[var(--ink-secondary)]">
-                Backup v{importPreview.schemaVersion} · Exported{' '}
-                {importPreview.exportedAt ? new Date(importPreview.exportedAt).toLocaleString() : 'Unknown'} ·{' '}
-                <span className="font-mono text-[var(--ink-primary)]">{importPreview.duplicateIdsCount ?? 0}</span> overlapping IDs detected.
-              </p>
-              {importPreview.counts && (
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-xs font-mono">
-                  <div className="p-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
-                    Habits: {importPreview.counts.habits}
-                  </div>
-                  <div className="p-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
-                    Logs: {importPreview.counts.habitLogs}
-                  </div>
-                  <div className="p-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
-                    Goals: {importPreview.counts.goals}
-                  </div>
-                  <div className="p-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
-                    Tasks: {importPreview.counts.tasks}
-                  </div>
-                  <div className="p-2 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
-                    Workouts: {importPreview.counts.workouts}
-                  </div>
-                </div>
-              )}
-              {importPreview.warnings && importPreview.warnings.length > 0 && (
-                <div
-                  role="status"
-                  className="p-2.5 chamfer-xs border border-[var(--state-warning)] bg-[var(--surface-canvas)] text-xs text-[var(--ink-secondary)] space-y-0.5"
-                >
-                  <p className="font-semibold text-[var(--ink-primary)]">Integrity warnings</p>
-                  {importPreview.warnings.map((warning) => (
-                    <p key={warning}>{warning}</p>
-                  ))}
-                </div>
-              )}
-              {conflictStrategy === 'replace_all' && (
-                <p
-                  role="alert"
-                  className="p-2.5 chamfer-xs border border-[var(--state-danger)] bg-[var(--surface-canvas)] text-xs text-[var(--ink-secondary)]"
-                >
-                  Replace Entire Local Database clears all current local records before importing this backup.
-                  The replace runs in one IndexedDB transaction; if it fails, your existing data is rolled back.
-                </p>
-              )}
-              <div className="space-y-1.5">
-                <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
-                  Conflict Resolution Strategy
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  {(
-                    [
-                      ['merge_keep_existing', 'Merge (Keep Existing on Conflict)'],
-                      ['merge_prefer_imported', 'Merge (Prefer Imported)'],
-                      ['replace_all', 'Replace Entire Local Database'],
-                    ] as const
-                  ).map(([value, label]) => (
-                    <label
-                      key={value}
-                      className={`flex items-center gap-2 p-2 chamfer-xs border text-xs cursor-pointer transition-colors ${
-                        conflictStrategy === value
-                          ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] font-medium text-[var(--ink-primary)]'
-                          : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)]'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="import-strategy"
-                        checked={conflictStrategy === value}
-                        onChange={() => setConflictStrategy(value)}
-                        className="accent-[var(--accent-primary)]"
-                      />
-                      <span>{label}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-              <div className="flex justify-end gap-2">
-                <Button size="sm" variant="secondary" onClick={() => setImportPreview(null)}>
-                  Cancel
-                </Button>
-                <Button size="sm" onClick={handleConfirmImport} disabled={busy}>
-                  {busy ? 'Importing...' : 'Apply Import'}
-                </Button>
-              </div>
-            </>
-          )}
-        </ChamferPanel>
-      )}
+          <div className="flex flex-wrap gap-2 shrink-0">
+            <Button variant="secondary" size="sm" onClick={() => setConfirmClearAI(true)}>Clear AI Chat</Button>
+            <Button variant="danger" size="sm" onClick={() => setConfirmResetAll(true)}>Reset All Data</Button>
+          </div>
+        </div>
+      </section>
 
       {/* Accessible Confirmation Dialogs */}
       <Dialog
@@ -1491,9 +1444,7 @@ export const DataManagementPage: React.FC = () => {
         maxWidthClass="max-w-md"
       >
         <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={() => setConfirmClearAI(false)}>
-            Cancel
-          </Button>
+          <Button variant="secondary" onClick={() => setConfirmClearAI(false)}>Cancel</Button>
           <Button
             variant="danger"
             onClick={async () => {
@@ -1514,9 +1465,7 @@ export const DataManagementPage: React.FC = () => {
         maxWidthClass="max-w-md"
       >
         <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={() => setConfirmResetAll(false)}>
-            Cancel
-          </Button>
+          <Button variant="secondary" onClick={() => setConfirmResetAll(false)}>Cancel</Button>
           <Button
             variant="danger"
             onClick={async () => {
@@ -1538,14 +1487,11 @@ export const DataManagementPage: React.FC = () => {
 export { AboutPage } from './PublicPages';
 
 /* -------------------------------------------------------------------------- */
-/* Screen 30: Privacy Information                                             */
+/* Screen 30: Privacy — Privacy & Data-Flow Architecture Ledger               */
 /* -------------------------------------------------------------------------- */
 export const PrivacyPage: React.FC = () => {
   const { data, updatePreferences, pushToast, services } = useApp();
   const { localState, setAdConsentGranted } = usePremium();
-  // Report the actual build state instead of a hardcoded claim: the AdSense integration can be
-  // enabled for site verification while zero ad units are published, which is a fail-closed
-  // no-ads state rather than a disabled-integration state.
   const publishedAdSlotCount = Object.keys(
     services.adAvailability.getConfig(localState.adConsentGranted).slots ?? {},
   ).length;
@@ -1556,6 +1502,8 @@ export const PrivacyPage: React.FC = () => {
       : localState.adConsentGranted
         ? 'ad units published, consent granted'
         : 'ad units published, consent not granted';
+
+  const aiDisclosureCount = Object.keys(data?.preferences.aiDisclosures ?? {}).length;
 
   const privacyUtilityConfig = useMemo(
     () => ({
@@ -1580,110 +1528,107 @@ export const PrivacyPage: React.FC = () => {
   useRegisterContextualUtility(privacyUtilityConfig);
 
   return (
-    <div className="flex flex-col gap-3" data-testid="privacy-page">
-      <PageHeader
+    <div className="flex flex-col gap-5" data-testid="privacy-page">
+      <CommandHeader
+        code="PRV-01"
         title="Privacy & Data Flows"
+        subtitle="Exact on-device storage, BYOK transmission paths & instant consent revocation"
       />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 items-stretch">
-        <ChamferPanel chamfer="sm" className="p-2.5 space-y-1">
-          <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
-            <Database className="w-3.5 h-3.5 shrink-0" />
-            <h2 className="font-display text-xs font-semibold text-[var(--ink-primary)]">
-              1. Local-First Storage (IndexedDB)
-            </h2>
-          </div>
-          <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
-            Your workspace — habits, goals, tasks, reflections, workouts, meals, focus sessions, and local AI
-            conversation history — is stored on your device in IndexedDB (
-            <code className="font-mono text-[10.5px] text-[var(--ink-primary)]">{APP_CONFIG.dbName}</code>).
+      {/* Top Unboxed 3-Signal Live Status Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-3 border-y-2 border-t-[var(--endfield-accent)] border-b-[var(--endfield-hairline)]">
+        <div className="space-y-0.5">
+          <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">Primary Storage</span>
+          <p className="font-display text-sm font-semibold text-[var(--ink-primary)]">
+            Local IndexedDB (<code className="font-mono text-xs">{APP_CONFIG.dbName}</code>)
           </p>
-          <p className="text-[10.5px] text-[var(--ink-muted)] leading-snug">
-            Free Plan requires no account and performs zero background cloud sync.
+        </div>
+        <div className="sm:border-l sm:border-[var(--endfield-hairline)] sm:pl-4 space-y-0.5">
+          <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">Active AI Disclosures</span>
+          <p className="font-display text-sm font-semibold vossan-tabular text-[var(--ink-primary)]">
+            {aiDisclosureCount} saved {aiDisclosureCount === 1 ? 'approval' : 'approvals'}
           </p>
-        </ChamferPanel>
+        </div>
+        <div className="sm:border-l sm:border-[var(--endfield-hairline)] sm:pl-4 space-y-0.5">
+          <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">Advertising State</span>
+          <p className="text-xs font-medium text-[var(--ink-primary)] leading-snug">
+            {advertisingStatusLabel} ({localState.adConsentState ?? (localState.adConsentGranted ? 'granted' : 'unknown')})
+          </p>
+        </div>
+      </div>
 
-        <ChamferPanel chamfer="sm" className="p-2.5 space-y-1">
-          <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
-            <Sliders className="w-3.5 h-3.5 shrink-0" />
-            <h2 className="font-display text-xs font-semibold text-[var(--ink-primary)]">
-              2. AI Request Modes: Direct BYOK vs. Proxy
-            </h2>
+      {/* Scannable Numbered Architecture Ledger (01-06) — Zero 3x2 Box Wall */}
+      <ol className="divide-y divide-[var(--endfield-hairline)]">
+        <li className="py-3.5 grid grid-cols-1 md:grid-cols-[200px_minmax(0,1fr)] gap-2 md:gap-6 items-baseline">
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-[11px] font-semibold text-[var(--endfield-accent)]">01</span>
+            <Database className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
+            <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">Local-First Storage</h2>
           </div>
-          <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
-            <strong className="text-[var(--ink-primary)]">Direct BYOK:</strong> prompts, context, images, and key go
-            browser → provider. <strong className="text-[var(--ink-primary)]">Server proxy:</strong> temporary
-            per-session AES-256-GCM storage, idempotency cache, HttpOnly <code className="font-mono text-[10px]">meridian_ai_sid</code> cookie,
-            24h expiry.
+          <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+            Your workspace — habits, goals, tasks, reflections, workouts, meals, focus sessions, and local AI conversation history — lives on your device in IndexedDB (<code className="font-mono text-[11px] text-[var(--ink-primary)]">{APP_CONFIG.dbName}</code>). The Free Plan requires no account and performs zero background cloud sync.
           </p>
-          <p className="text-[10.5px] text-[var(--ink-muted)]">
-            Explicit disclosure approval required.{' '}
-            <Link to="/ai-setup" className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline">
-              Manage AI Setup
-            </Link>
-          </p>
-        </ChamferPanel>
+        </li>
 
-        <ChamferPanel chamfer="sm" className="p-2.5 space-y-1">
-          <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
-            <Globe className="w-3.5 h-3.5 shrink-0" />
-            <h2 className="font-display text-xs font-semibold text-[var(--ink-primary)]">
-              3. External Services &amp; On-Device Media
-            </h2>
+        <li className="py-3.5 grid grid-cols-1 md:grid-cols-[200px_minmax(0,1fr)] gap-2 md:gap-6 items-baseline">
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-[11px] font-semibold text-[var(--endfield-accent)]">02</span>
+            <Sliders className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
+            <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">AI Request Modes</h2>
           </div>
-          <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
-            Loading the web app involves standard hosting/asset requests (Cloudflare infrastructure, Turnstile where
-            applicable, Google Fonts). External AI providers process requests under their own terms.
-          </p>
-          <p className="text-[10.5px] text-[var(--ink-muted)] leading-snug">
-            Posture camera mirror stays strictly on-device. Food/Outfit photos send only on Analyze. No analytics SDK or
-            live ad scripts load in this build.
-          </p>
-        </ChamferPanel>
-
-        <ChamferPanel chamfer="sm" className="p-2.5 space-y-1 flex flex-col justify-between">
-          <div className="space-y-1">
-            <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
-              <Lock className="w-3.5 h-3.5 shrink-0" />
-              <h2 className="font-display text-xs font-semibold text-[var(--ink-primary)]">
-                4. Optional Cloud Sync &amp; Portability
-              </h2>
-            </div>
-            <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
-              IndexedDB remains primary. Optional sync is selective; reflections and AI chat history stay local by
-              default and require separate opt-in plus client-side AES-256-GCM end-to-end encryption.
+          <div className="space-y-1.5">
+            <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+              <strong className="text-[var(--ink-primary)]">Direct BYOK:</strong> prompts, selected context, images, and your key go directly browser → provider. <strong className="text-[var(--ink-primary)]">Server proxy:</strong> temporary per-session AES-256-GCM storage, idempotency cache, HttpOnly <code className="font-mono text-[11px]">meridian_ai_sid</code> cookie, 24h expiry. Explicit disclosure approval is required before any request leaves your browser.
             </p>
-          </div>
-          <div className="pt-1 flex flex-wrap gap-1.5">
-            <Link to="/data">
-              <Button variant="secondary" size="sm">
-                Data Management
-              </Button>
-            </Link>
-            <Link to="/pricing">
-              <Button variant="ghost" size="sm">
-                Compare Plans
-              </Button>
+            <Link to="/ai-setup" className="inline-block font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--endfield-accent)] hover:underline">
+              Manage AI Setup →
             </Link>
           </div>
-        </ChamferPanel>
+        </li>
 
-        <ChamferPanel chamfer="sm" className="p-2.5 space-y-1 flex flex-col justify-between">
-          <div className="space-y-1">
-            <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
-              <Shield className="w-3.5 h-3.5 shrink-0" />
-              <h2 className="font-display text-xs font-semibold text-[var(--ink-primary)]">
-                5. Consent Withdrawal Controls
-              </h2>
+        <li className="py-3.5 grid grid-cols-1 md:grid-cols-[200px_minmax(0,1fr)] gap-2 md:gap-6 items-baseline">
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-[11px] font-semibold text-[var(--endfield-accent)]">03</span>
+            <Globe className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
+            <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">External Services &amp; Media</h2>
+          </div>
+          <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+            Loading the web app uses standard hosting/asset requests (Cloudflare infrastructure, Turnstile where applicable, Google Fonts). External AI providers process requests under their own terms. Posture camera mirror stays strictly on-device; Food/Outfit photos transmit only when you click Analyze. No analytics SDK or live ad scripts load in this build.
+          </p>
+        </li>
+
+        <li className="py-3.5 grid grid-cols-1 md:grid-cols-[200px_minmax(0,1fr)] gap-2 md:gap-6 items-baseline">
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-[11px] font-semibold text-[var(--endfield-accent)]">04</span>
+            <Lock className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
+            <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">Optional Sync &amp; Portability</h2>
+          </div>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+              IndexedDB remains primary. Optional cloud sync is selective; reflections and AI chat history stay local by default and require separate opt-in plus client-side AES-256-GCM end-to-end encryption.
+            </p>
+            <div className="flex items-center gap-2 shrink-0">
+              <Link to="/data"><Button variant="secondary" size="sm">Data Management</Button></Link>
+              <Link to="/pricing"><Button variant="ghost" size="sm">Compare Plans</Button></Link>
             </div>
-            <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
+          </div>
+        </li>
+
+        <li className="py-3.5 grid grid-cols-1 md:grid-cols-[200px_minmax(0,1fr)] gap-2 md:gap-6 items-baseline">
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-[11px] font-semibold text-[var(--endfield-accent)]">05</span>
+            <Shield className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
+            <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">Consent Withdrawal</h2>
+          </div>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
               Withdrawing AI consent immediately blocks future transmissions. Advertising is disabled globally in this build.
             </p>
-            <div className="flex flex-wrap gap-1.5 pt-0.5">
+            <div className="flex flex-wrap gap-2 shrink-0">
               <Button
                 variant="secondary"
                 size="sm"
-                disabled={Object.keys(data?.preferences.aiDisclosures ?? {}).length === 0}
+                disabled={aiDisclosureCount === 0}
                 onClick={async () => {
                   const current = data?.preferences.aiDisclosures ?? {};
                   let next = current;
@@ -1708,8 +1653,7 @@ export const PrivacyPage: React.FC = () => {
                   await updatePreferences({ aiDisclosures: next });
                   pushToast({
                     title: 'AI data-sharing consent withdrawn',
-                    description:
-                      'Every saved provider and purpose approval now requires explicit disclosure consent again.',
+                    description: 'Every saved provider and purpose approval now requires explicit disclosure consent again.',
                     tone: 'info',
                   });
                 }}
@@ -1729,116 +1673,56 @@ export const PrivacyPage: React.FC = () => {
               </Button>
             </div>
           </div>
-          <p className="text-[10.5px] text-[var(--ink-muted)] leading-snug">
-            AI records: {Object.keys(data?.preferences.aiDisclosures ?? {}).length} · Ads: {advertisingStatusLabel} (
-            {localState.adConsentState ?? (localState.adConsentGranted ? 'granted' : 'unknown')}).
-          </p>
-        </ChamferPanel>
+        </li>
 
-        <ChamferPanel chamfer="sm" className="p-2.5 space-y-1">
-          <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
-            <Shield className="w-3.5 h-3.5 shrink-0" />
-            <h2 className="font-display text-xs font-semibold text-[var(--ink-primary)]">
-              6. AI Provider Eligibility
-            </h2>
+        <li className="py-3.5 grid grid-cols-1 md:grid-cols-[200px_minmax(0,1fr)] gap-2 md:gap-6 items-baseline">
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-[11px] font-semibold text-[var(--endfield-accent)]">06</span>
+            <Shield className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
+            <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">AI Provider Eligibility</h2>
           </div>
-          <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
-            No global country or age declaration is required for the local workspace. Each third-party AI provider is
-            evaluated independently when connected. Google Gemini enforces its own 18+ and regional terms; Vossan never
-            collects DOB or infers jurisdiction from IP.
-          </p>
-          <p className="text-[10.5px] text-[var(--ink-muted)] leading-snug" data-testid="privacy-eligibility-status">
-            Provider declarations are stored only for connected providers. No global eligibility declaration is collected.
-          </p>
-        </ChamferPanel>
+          <div className="space-y-1">
+            <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+              No global country or age declaration is required for the local workspace. Each third-party AI provider is evaluated independently when connected. Google Gemini enforces its own 18+ and regional terms; Vossan never collects DOB or infers jurisdiction from IP.
+            </p>
+            <p className="text-[11px] text-[var(--ink-muted)]" data-testid="privacy-eligibility-status">
+              Provider declarations are stored only for connected providers. No global eligibility declaration is collected.
+            </p>
+          </div>
+        </li>
+      </ol>
 
-        <ChamferPanel chamfer="sm" className="p-2.5 space-y-1 md:col-span-2 lg:col-span-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
-              <FileText className="w-3.5 h-3.5 shrink-0" />
-              <h2 className="font-display text-xs font-semibold text-[var(--ink-primary)]">
-                7. Public Policy Center & Privacy Contact
-              </h2>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Link to="/legal">
-                <Button variant="primary" size="sm">
-                  Policy Center
-                </Button>
-              </Link>
-              <Link
-                to="/settings#privacy-consent"
-                className="inline-flex items-center min-h-[28px] px-2.5 text-[11px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
-              >
-                Consent Settings
-              </Link>
-              <a
-                href={`mailto:${OFFICIAL_CONTACT_EMAIL}`}
-                className="inline-flex items-center gap-1 min-h-[28px] px-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[11px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--border-strong)] transition-colors"
-              >
-                <Mail className="w-3 h-3 text-[var(--accent-primary)] shrink-0" />
-                <span>{OFFICIAL_CONTACT_EMAIL}</span>
-              </a>
-            </div>
+      {/* Open Footer Policy Directory */}
+      <section className="pt-4 border-t border-[var(--endfield-hairline)] space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <FileText className="w-4 h-4 text-[var(--endfield-accent)] shrink-0" />
+            <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">Public Policy Center &amp; Privacy Contact</h2>
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            <Link
-              to="/legal/privacy"
-              className="inline-flex items-center min-h-[24px] px-2 text-[10.5px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to="/legal"><Button variant="primary" size="sm">Policy Center</Button></Link>
+            <Link to="/settings#privacy-consent"><Button variant="secondary" size="sm">Consent Settings</Button></Link>
+            <a
+              href={`mailto:${OFFICIAL_CONTACT_EMAIL}`}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--endfield-accent)] hover:underline px-1"
             >
-              Privacy Policy
-            </Link>
-            <Link
-              to="/legal/terms"
-              className="inline-flex items-center min-h-[24px] px-2 text-[10.5px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
-            >
-              Terms of Service
-            </Link>
-            <Link
-              to="/legal/cookies"
-              className="inline-flex items-center min-h-[24px] px-2 text-[10.5px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
-            >
-              Cookie Notice
-            </Link>
-            <Link
-              to="/legal/advertising"
-              className="inline-flex items-center min-h-[24px] px-2 text-[10.5px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
-            >
-              Advertising
-            </Link>
-            <Link
-              to="/legal/third-party-services"
-              className="inline-flex items-center min-h-[24px] px-2 text-[10.5px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
-            >
-              Third-Party Services
-            </Link>
-            <Link
-              to="/legal/data-retention"
-              className="inline-flex items-center min-h-[24px] px-2 text-[10.5px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
-            >
-              Data Retention
-            </Link>
-            <Link
-              to="/legal/health-data"
-              className="inline-flex items-center min-h-[24px] px-2 text-[10.5px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
-            >
-              Health Data
-            </Link>
-            <Link
-              to="/legal/copyright"
-              className="inline-flex items-center min-h-[24px] px-2 text-[10.5px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
-            >
-              Copyright / DMCA
-            </Link>
-            <Link
-              to="/legal/community-guidelines"
-              className="inline-flex items-center min-h-[24px] px-2 text-[10.5px] font-medium chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
-            >
-              Community Guidelines
-            </Link>
+              <Mail className="w-3.5 h-3.5 shrink-0" />
+              <span>{OFFICIAL_CONTACT_EMAIL}</span>
+            </a>
           </div>
-        </ChamferPanel>
-      </div>
+        </div>
+        <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-[var(--ink-secondary)]">
+          <Link to="/legal/privacy" className="hover:text-[var(--ink-primary)] hover:underline">Privacy Policy</Link>
+          <Link to="/legal/terms" className="hover:text-[var(--ink-primary)] hover:underline">Terms of Service</Link>
+          <Link to="/legal/cookies" className="hover:text-[var(--ink-primary)] hover:underline">Cookie Notice</Link>
+          <Link to="/legal/advertising" className="hover:text-[var(--ink-primary)] hover:underline">Advertising</Link>
+          <Link to="/legal/third-party-services" className="hover:text-[var(--ink-primary)] hover:underline">Third-Party Services</Link>
+          <Link to="/legal/data-retention" className="hover:text-[var(--ink-primary)] hover:underline">Data Retention</Link>
+          <Link to="/legal/health-data" className="hover:text-[var(--ink-primary)] hover:underline">Health Data</Link>
+          <Link to="/legal/copyright" className="hover:text-[var(--ink-primary)] hover:underline">Copyright / DMCA</Link>
+          <Link to="/legal/community-guidelines" className="hover:text-[var(--ink-primary)] hover:underline">Community Guidelines</Link>
+        </div>
+      </section>
     </div>
   );
 };

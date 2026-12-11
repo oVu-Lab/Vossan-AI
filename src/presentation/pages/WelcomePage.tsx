@@ -107,7 +107,7 @@ export const WelcomePage: React.FC = () => {
           {/* Top Hangar Telemetry Horizon Bar */}
           <div className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 pb-4 mb-6 border-b border-[var(--border-subtle)]/80">
             <div className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-              <span className="vossan-mecha-ribbon"><span>OS-00 // LOCAL-FIRST</span></span>
+              <span className="vossan-mecha-ribbon"><span>LOCAL-FIRST OS</span></span>
               <span className="inline-flex items-center gap-2 font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
                 <span
                   aria-hidden="true"
@@ -119,7 +119,7 @@ export const WelcomePage: React.FC = () => {
               </span>
             </div>
             <div className="hidden md:flex items-center gap-2.5 font-mono text-[10px] uppercase tracking-[0.15em] text-[var(--ink-muted)]">
-              <span>HANGAR PORTAL // 01</span>
+              <span>PORTAL 01</span>
               <span className="endfield-state-tag" data-state="LIVE">ONLINE</span>
             </div>
           </div>

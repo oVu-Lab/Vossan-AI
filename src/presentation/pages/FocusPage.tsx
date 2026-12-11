@@ -1,3 +1,4 @@
+import { motion } from 'motion/react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -15,6 +16,7 @@ import { getLastNDays, toDateKey } from '../../domain/dates';
 import type { FocusSession } from '../../domain/types';
 import { useApp } from '../context/AppContext';
 import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
+import { triggerMicroHaptic, MECHA_SPRING_SNAPPY } from '../design-system/interactionCraft';
 import { Button, Input, SectionHeader, SegmentedTabs } from '../design-system/primitives';
 import { CommandHeader, SegmentedGauge } from '../design-system/hud';
 import { useModalFocus } from '../design-system/modalFocus';
@@ -503,12 +505,23 @@ export const FocusPage: React.FC = () => {
                   data-active={mode === id ? 'true' : 'false'}
                   aria-pressed={mode === id}
                   onClick={() => {
-                    if (!running) setMode(id);
+                    if (!running) {
+                      triggerMicroHaptic('detent');
+                      setMode(id);
+                    }
                   }}
-                  className="vossan-cockpit-switch inline-flex items-center gap-2 min-h-[34px] px-3.5 text-[11px] disabled:opacity-45 disabled:cursor-not-allowed"
+                  className="vossan-cockpit-switch mecha-detent-node relative overflow-hidden inline-flex items-center gap-2 min-h-[34px] px-3.5 text-[11px] disabled:opacity-45 disabled:cursor-not-allowed"
                 >
-                  <span className="text-[9.5px] opacity-65">{code}</span>
-                  <span>{label}</span>
+                  {mode === id && (
+                    <motion.span
+                      layoutId="focus-mode-blade"
+                      transition={MECHA_SPRING_SNAPPY}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[var(--endfield-accent)] shadow-[0_0_8px_var(--endfield-accent)]"
+                    />
+                  )}
+                  <span className="relative z-10 text-[9.5px] opacity-65">{code}</span>
+                  <span className="relative z-10">{label}</span>
                 </button>
               ))}
               {mode === 'custom' && !running && (
@@ -634,15 +647,23 @@ export const FocusPage: React.FC = () => {
 
               <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
                 {!running ? (
-                  <button type="button" className="vossan-focal-cta min-h-[42px] px-7 text-xs" onClick={handleStart}>
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.955, y: 1 }}
+                    transition={MECHA_SPRING_SNAPPY}
+                    className="vossan-focal-cta min-h-[42px] px-7 text-xs"
+                    onClick={handleStart}
+                  >
                     <Play className="w-3.5 h-3.5" />
                     <span>{secondsLeft < totalSeconds ? 'Resume Focus' : 'Start Focus'}</span>
-                  </button>
+                  </motion.button>
                 ) : (
-                  <Button size="md" variant="secondary" className="min-h-[40px] px-6" onClick={() => setRunning(false)}>
-                    <Pause className="w-3.5 h-3.5" />
-                    Pause
-                  </Button>
+                  <motion.div whileTap={{ scale: 0.96, y: 1 }} transition={MECHA_SPRING_SNAPPY}>
+                    <Button size="md" variant="secondary" className="min-h-[40px] px-6" onClick={() => setRunning(false)}>
+                      <Pause className="w-3.5 h-3.5" />
+                      Pause
+                    </Button>
+                  </motion.div>
                 )}
                 <Button
                   size="sm"
@@ -956,7 +977,7 @@ export const FocusPage: React.FC = () => {
                 {recentSessions.length === 0 ? (
                   <div className="mecha-empty-bay flex-1 flex flex-col items-center justify-center text-center gap-0.5 py-6 px-2">
                     <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
-                      FS-00 // STANDBY
+                      No sessions yet
                     </span>
                     <p className="text-[11px] text-[var(--ink-muted)]">No sessions yet.</p>
                   </div>

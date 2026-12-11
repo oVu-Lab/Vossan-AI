@@ -92,7 +92,7 @@ export const BootTerminal: React.FC<{ onSkip: () => void }> = ({ onSkip }) => {
       <div aria-hidden="true" className="endfield-optical-edge" />
       <div className="p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2 pb-2 mb-3 border-b border-[var(--border-subtle)]">
-          <span className="endfield-invert-plate">VOSSAN // BOOT</span>
+          <span className="endfield-invert-plate">VOSSAN OS</span>
           <button
             type="button"
             onClick={onSkip}

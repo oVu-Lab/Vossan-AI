@@ -185,22 +185,49 @@
 /* -------------------------------------------------------------------------- */
 /* 1. Atmospheric Volumetric Cockpit Canvas (Jet-Obsidian / Aerospace Ceramic)*/
 /* -------------------------------------------------------------------------- */
+/* Hollow out .hud-plate-frame interior so translucent .hud-plate-fill cleanly reveals optical data-stream */
+.hud-plate-frame.hud-octagon {
+  --_w: var(--hud-frame-w, 1px);
+  --_ci: calc(var(--hud-plate-cut) + var(--_w) * 0.4142);
+  clip-path: polygon(
+    evenodd,
+    var(--hud-plate-cut) 0,
+    calc(100% - var(--hud-plate-cut)) 0,
+    100% var(--hud-plate-cut),
+    100% calc(100% - var(--hud-plate-cut)),
+    calc(100% - var(--hud-plate-cut)) 100%,
+    var(--hud-plate-cut) 100%,
+    0 calc(100% - var(--hud-plate-cut)),
+    0 var(--hud-plate-cut),
+    var(--hud-plate-cut) 0,
+    var(--_ci) var(--_w),
+    var(--_w) var(--_ci),
+    var(--_w) calc(100% - var(--_ci)),
+    var(--_ci) calc(100% - var(--_w)),
+    calc(100% - var(--_ci)) calc(100% - var(--_w)),
+    calc(100% - var(--_w)) calc(100% - var(--_ci)),
+    calc(100% - var(--_w)) var(--_ci),
+    calc(100% - var(--_ci)) var(--_w),
+    var(--_ci) var(--_w)
+  );
+}
+
 .dark .hud-plate-fill,
 .dark .vossan-cockpit-stage {
-  background-color: var(--vossan-l0-void);
+  background-color: rgba(7, 10, 17, 0.80);
   background-image:
     radial-gradient(940px ellipse at 16% 12%, rgba(0, 240, 255, 0.105) 0%, rgba(0, 160, 220, 0.035) 40%, transparent 66%),
     radial-gradient(760px ellipse at 88% 84%, rgba(255, 90, 31, 0.085) 0%, transparent 56%),
-    linear-gradient(158deg, rgba(28, 34, 48, 0.42) 0%, var(--vossan-l0-void) 54%, #05060A 100%);
+    linear-gradient(158deg, rgba(20, 27, 42, 0.62) 0%, rgba(7, 10, 17, 0.78) 54%, rgba(5, 6, 10, 0.84) 100%);
 }
 
 :root:not(.dark) .hud-plate-fill,
 :root:not(.dark) .vossan-cockpit-stage {
-  background-color: var(--vossan-l0-void);
+  background-color: rgba(246, 249, 253, 0.84);
   background-image:
     radial-gradient(920px ellipse at 18% 12%, rgba(20, 86, 198, 0.075) 0%, transparent 60%),
     radial-gradient(720px ellipse at 86% 84%, rgba(234, 88, 12, 0.055) 0%, transparent 56%),
-    linear-gradient(160deg, #F6F8FC 0%, var(--vossan-l0-void) 100%);
+    linear-gradient(160deg, rgba(248, 250, 254, 0.86) 0%, rgba(242, 246, 252, 0.80) 100%);
 }
 
 .vossan-mecha-visor-underlay {
@@ -2041,4 +2068,458 @@ p {
     transition: none !important;
     transform: none !important;
   }
+}
+
+
+/* ==========================================================================
+   WAVE 2A — FULL-VIEWPORT PURE-OPTICAL DATA-STREAM FIELD & INTERACTION CRAFT
+   Zero text. Continuous across full viewport (crisp outer canyons, soft cockpit
+   depth underlay). Strictly GPU compositor-only (transform: translate3d + opacity).
+   Auto-pauses on document.hidden, prefers-reduced-motion, and minimal HUD.
+   ========================================================================== */
+
+@keyframes vossan-packet-fall {
+  0% {
+    transform: translate3d(0, -14vh, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.94;
+  }
+  84% {
+    opacity: 0.74;
+  }
+  100% {
+    transform: translate3d(0, 108vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes vossan-packet-rise {
+  0% {
+    transform: translate3d(0, 106vh, 0);
+    opacity: 0;
+  }
+  14% {
+    opacity: 0.84;
+  }
+  84% {
+    opacity: 0.62;
+  }
+  100% {
+    transform: translate3d(0, -14vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes vossan-tick-drift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 100px, 0);
+  }
+}
+
+@keyframes vossan-diag-sweep {
+  0% {
+    transform: translate3d(-16vw, 0, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.85;
+  }
+  85% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate3d(120vw, 0, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes vossan-node-pulse {
+  0%, 100% {
+    transform: translate3d(-50%, -50%, 0) rotate(45deg) scale3d(0.85, 0.85, 1);
+    opacity: 0.25;
+  }
+  50% {
+    transform: translate3d(-50%, -50%, 0) rotate(45deg) scale3d(1.25, 1.25, 1);
+    opacity: 0.92;
+  }
+}
+
+.vossan-optical-field {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+  z-index: 1;
+  /* Crispest in outer flanking canyons (0.95-1.0), softly perceptible (~0.32) behind cockpit */
+  mask-image: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.96) 11%,
+    rgba(0, 0, 0, 0.36) 22%,
+    rgba(0, 0, 0, 0.30) 50%,
+    rgba(0, 0, 0, 0.36) 78%,
+    rgba(0, 0, 0, 0.96) 89%,
+    rgba(0, 0, 0, 1) 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.96) 11%,
+    rgba(0, 0, 0, 0.36) 22%,
+    rgba(0, 0, 0, 0.30) 50%,
+    rgba(0, 0, 0, 0.36) 78%,
+    rgba(0, 0, 0, 0.96) 89%,
+    rgba(0, 0, 0, 1) 100%
+  );
+}
+
+.vossan-stream-conduit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(20, 86, 198, 0.28) 10%,
+    rgba(20, 86, 198, 0.42) 50%,
+    rgba(20, 86, 198, 0.26) 90%,
+    transparent 100%
+  );
+}
+
+.dark .vossan-stream-conduit {
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(0, 240, 255, 0.28) 10%,
+    rgba(0, 240, 255, 0.44) 50%,
+    rgba(0, 240, 255, 0.26) 90%,
+    transparent 100%
+  );
+}
+
+.vossan-stream-conduit-signal {
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(234, 88, 12, 0.26) 12%,
+    rgba(234, 88, 12, 0.40) 50%,
+    rgba(234, 88, 12, 0.22) 88%,
+    transparent 100%
+  );
+}
+
+.dark .vossan-stream-conduit-signal {
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(255, 90, 31, 0.28) 12%,
+    rgba(255, 90, 31, 0.44) 50%,
+    rgba(255, 90, 31, 0.24) 88%,
+    transparent 100%
+  );
+}
+
+.vossan-stream-packet {
+  position: absolute;
+  left: -1px;
+  top: 0;
+  width: 3.5px;
+  border-radius: 1px;
+  background: linear-gradient(180deg, transparent 0%, rgba(20, 86, 198, 0.92) 55%, #0284C7 92%, #FFFFFF 100%);
+  box-shadow: 0 0 12px rgba(20, 86, 198, 0.55), 0 0 4px rgba(2, 132, 199, 0.85);
+  will-change: transform, opacity;
+  animation: vossan-packet-fall var(--stream-dur, 6s) linear var(--stream-delay, 0s) infinite;
+}
+
+.dark .vossan-stream-packet {
+  background: linear-gradient(180deg, transparent 0%, rgba(0, 240, 255, 0.90) 52%, #7DF9FF 88%, #FFFFFF 100%);
+  box-shadow: 0 0 14px rgba(0, 240, 255, 0.85), 0 0 5px rgba(255, 255, 255, 0.78);
+}
+
+.vossan-stream-packet-signal {
+  background: linear-gradient(0deg, transparent 0%, rgba(234, 88, 12, 0.92) 52%, #F97316 88%, #FFF7ED 100%);
+  box-shadow: 0 0 12px rgba(234, 88, 12, 0.55), 0 0 4px rgba(249, 115, 22, 0.82);
+  animation-name: vossan-packet-rise;
+}
+
+.dark .vossan-stream-packet-signal {
+  background: linear-gradient(0deg, transparent 0%, rgba(255, 90, 31, 0.94) 52%, #FF8A4C 88%, #FFF1E6 100%);
+  box-shadow: 0 0 14px rgba(255, 90, 31, 0.84), 0 0 5px rgba(255, 210, 184, 0.82);
+  animation-name: vossan-packet-rise;
+}
+
+/* Seamless optical altitude tick rails (top: -100px matches 100px = 5 * 20px loop) */
+.vossan-stream-tick-rail {
+  position: absolute;
+  top: -100px;
+  bottom: 0;
+  width: 12px;
+  opacity: 0.62;
+  background-image: repeating-linear-gradient(
+    180deg,
+    rgba(20, 86, 198, 0.45) 0px,
+    rgba(20, 86, 198, 0.45) 1.5px,
+    transparent 1.5px,
+    transparent 20px
+  );
+  will-change: transform;
+  animation: vossan-tick-drift 12s linear infinite;
+}
+
+.dark .vossan-stream-tick-rail {
+  opacity: 0.68;
+  background-image: repeating-linear-gradient(
+    180deg,
+    rgba(0, 240, 255, 0.48) 0px,
+    rgba(0, 240, 255, 0.48) 1.5px,
+    transparent 1.5px,
+    transparent 20px
+  );
+}
+
+/* Subtle 45-degree diagonal aerospace optical vectors */
+.vossan-diag-vector {
+  position: absolute;
+  left: -20vw;
+  width: 150vw;
+  height: 1px;
+  transform-origin: left center;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(20, 86, 198, 0.22) 25%,
+    rgba(20, 86, 198, 0.28) 50%,
+    rgba(20, 86, 198, 0.22) 75%,
+    transparent 100%
+  );
+}
+
+.dark .vossan-diag-vector {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 240, 255, 0.20) 25%,
+    rgba(0, 240, 255, 0.30) 50%,
+    rgba(0, 240, 255, 0.20) 75%,
+    transparent 100%
+  );
+}
+
+.vossan-diag-vector-a {
+  top: 16%;
+  transform: rotate(32deg);
+}
+
+.vossan-diag-vector-b {
+  top: 72%;
+  transform: rotate(-32deg);
+}
+
+.vossan-diag-vector-c {
+  top: 46%;
+  transform: rotate(45deg);
+}
+
+.vossan-diag-pulse {
+  position: absolute;
+  top: -1px;
+  left: 0;
+  width: 110px;
+  height: 2.5px;
+  background: linear-gradient(90deg, transparent 0%, rgba(20, 86, 198, 0.85) 60%, #FFFFFF 100%);
+  box-shadow: 0 0 10px rgba(20, 86, 198, 0.55);
+  will-change: transform, opacity;
+  animation: vossan-diag-sweep var(--stream-dur, 7.5s) linear var(--stream-delay, 0s) infinite;
+}
+
+.dark .vossan-diag-pulse {
+  background: linear-gradient(90deg, transparent 0%, rgba(0, 240, 255, 0.90) 60%, #FFFFFF 100%);
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.82);
+}
+
+.vossan-diag-pulse-signal {
+  background: linear-gradient(90deg, transparent 0%, rgba(234, 88, 12, 0.85) 60%, #FFF7ED 100%);
+  box-shadow: 0 0 10px rgba(234, 88, 12, 0.55);
+}
+
+.dark .vossan-diag-pulse-signal {
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 90, 31, 0.92) 60%, #FFF1E6 100%);
+  box-shadow: 0 0 12px rgba(255, 90, 31, 0.82);
+}
+
+/* Geometric diamond optical pulse nodes */
+.vossan-optical-node {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border: 1px solid rgba(20, 86, 198, 0.75);
+  background: rgba(20, 86, 198, 0.22);
+  box-shadow: 0 0 8px rgba(20, 86, 198, 0.45);
+  will-change: transform, opacity;
+  animation: vossan-node-pulse var(--node-dur, 5s) ease-in-out var(--node-delay, 0s) infinite;
+}
+
+.dark .vossan-optical-node {
+  border-color: rgba(0, 240, 255, 0.85);
+  background: rgba(0, 240, 255, 0.25);
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.72);
+}
+
+.vossan-optical-node-signal {
+  border-color: rgba(234, 88, 12, 0.82);
+  background: rgba(234, 88, 12, 0.24);
+  box-shadow: 0 0 8px rgba(234, 88, 12, 0.45);
+}
+
+.dark .vossan-optical-node-signal {
+  border-color: rgba(255, 90, 31, 0.88);
+  background: rgba(255, 90, 31, 0.28);
+  box-shadow: 0 0 10px rgba(255, 90, 31, 0.74);
+}
+
+/* Strict silence switches: hidden tab, reduced motion, minimal HUD intensity */
+html[data-page-hidden="true"] .vossan-stream-packet,
+html[data-page-hidden="true"] .vossan-stream-tick-rail,
+html[data-page-hidden="true"] .vossan-diag-pulse,
+html[data-page-hidden="true"] .vossan-optical-node {
+  animation-play-state: paused !important;
+}
+
+html[data-hud-intensity="minimal"] .vossan-optical-field {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vossan-optical-field {
+    display: none !important;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Pillar 2: Pointer-Reactive Hardware Specular Sheen & Tactile Press Recoil  */
+/* Updated via zero-rerender DOM CSS variables (--mx, --my) in AppShell       */
+/* -------------------------------------------------------------------------- */
+@media (hover: hover) and (pointer: fine) {
+  .vossan-bay-hero,
+  .vossan-cartridge,
+  .vossan-focal-cta,
+  .vossan-sortie-strip,
+  .vossan-protocol-strip {
+    --mx: -999px;
+    --my: -999px;
+    position: relative;
+  }
+
+  .vossan-bay-hero::before,
+  .vossan-cartridge::before,
+  .vossan-sortie-strip::before,
+  .vossan-protocol-strip::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0;
+    transform: none !important;
+    transition: opacity 180ms ease;
+    background: radial-gradient(
+      260px circle at var(--mx) var(--my),
+      rgba(20, 86, 198, 0.14) 0%,
+      rgba(20, 86, 198, 0.04) 42%,
+      transparent 72%
+    );
+  }
+
+  .dark .vossan-bay-hero::before,
+  .dark .vossan-cartridge::before,
+  .dark .vossan-sortie-strip::before,
+  .dark .vossan-protocol-strip::before {
+    background: radial-gradient(
+      260px circle at var(--mx) var(--my),
+      rgba(0, 240, 255, 0.18) 0%,
+      rgba(0, 240, 255, 0.05) 44%,
+      transparent 72%
+    );
+  }
+
+  .vossan-bay-hero[data-pointer-lit="true"]::before,
+  .vossan-cartridge[data-pointer-lit="true"]::before,
+  .vossan-sortie-strip[data-pointer-lit="true"]::before,
+  .vossan-protocol-strip[data-pointer-lit="true"]::before {
+    opacity: 1;
+  }
+}
+
+/* Tactile press recoil with safe pointer-cancel bailout */
+.vossan-cartridge[data-pressed="true"],
+.vossan-focal-cta[data-pressed="true"],
+.vossan-sortie-strip[data-pressed="true"],
+.vossan-protocol-strip[data-pressed="true"] {
+  transform: scale(0.978) translateY(1px) !important;
+  transition: transform 90ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+/* Visible scrub-rail highlight during TactileRatingControl pointer drag */
+[role="radiogroup"][data-scrubbing="true"] {
+  outline: 1.5px solid var(--accent-primary);
+  outline-offset: 3px;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent-primary) 28%, transparent);
+}
+
+/* Hit-Target Expansion (>= 36px desktop, >= 44px touch) without visual bloat */
+.mecha-hit-expand {
+  position: relative;
+}
+
+.mecha-hit-expand::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  pointer-events: auto;
+}
+
+@media (pointer: coarse) {
+  .mecha-hit-expand::after {
+    inset: -11px;
+  }
+}
+
+/* Horizontal Inertial Scroll Strip with Proximity Snapping */
+.mecha-snap-x {
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.mecha-snap-x::-webkit-scrollbar {
+  display: none;
+}
+
+.mecha-snap-item {
+  scroll-snap-align: start;
+}
+
+/* Scroll Anchoring & Containment for Dynamic Lists & Streams */
+.mecha-anchor-stream {
+  overflow-anchor: auto;
+  overscroll-behavior-y: contain;
+}
+
+/* Magnetic Detent Node (discrete step / rating tactile press) */
+.mecha-detent-node {
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.mecha-detent-node:active {
+  transform: scale(0.94);
 }

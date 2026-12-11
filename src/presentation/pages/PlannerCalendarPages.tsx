@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from 'motion/react';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -30,6 +31,8 @@ import { AIDailyPlanResponseSchema, TaskCreateSchema } from '../../domain/schema
 import type { CalendarEvent, DayBlock, PriorityLevel, RecurrenceRule, Task } from '../../domain/types';
 import { useApp } from '../context/AppContext';
 import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
+import { triggerMicroHaptic, useRovingTabindex, useSessionDraft, MECHA_SPRING_SNAPPY, MECHA_SPRING_DRAWER } from '../design-system/interactionCraft';
+import { useSyncedQueryParam } from '../hooks/useUrlSyncedState';
 import {
   Button,
   ConfirmDialog,
@@ -104,11 +107,25 @@ export const DailyPlannerPage: React.FC = () => {
   const [savingReflection, setSavingReflection] = useState(false);
   const [bottomTab, setBottomTab] = useState<'reflection' | 'habits' | 'overdue'>('reflection');
   const [debriefOpen, setDebriefOpen] = useState(false);
-  const [focusedWindow, setFocusedWindow] = useState<DayBlock>(() => {
+  const defaultWindow: DayBlock = (() => {
     const h = new Date().getHours();
     return h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening';
+  })();
+  const [focusedWindow, setFocusedWindow] = useSessionDraft<DayBlock>('vossan-planner-window', defaultWindow);
+  const [quickDeployTitle, setQuickDeployTitle] = useSessionDraft<string>('vossan-planner-quick-draft', '');
+  const phaseIndex = Math.max(0, BLOCKS.findIndex((b) => b.id === focusedWindow));
+  const { getItemProps: getPhaseItemProps } = useRovingTabindex({
+    count: BLOCKS.length,
+    activeIndex: phaseIndex,
+    onSelect: (idx) => {
+      const next = BLOCKS[idx];
+      if (next) {
+        playInterfaceSound('toggle');
+        triggerMicroHaptic('detent');
+        setFocusedWindow(next.id);
+      }
+    },
   });
-  const [quickDeployTitle, setQuickDeployTitle] = useState('');
   const debriefPanelRef = useRef<HTMLElement>(null);
   const closeDebrief = useCallback(() => setDebriefOpen(false), []);
   useModalFocus(debriefOpen, debriefPanelRef, closeDebrief);
@@ -612,9 +629,11 @@ export const DailyPlannerPage: React.FC = () => {
                 <button
                   key={blk.id}
                   type="button"
+                  {...getPhaseItemProps(BLOCKS.findIndex((b) => b.id === blk.id))}
                   data-active={isSelected ? 'true' : 'false'}
                   onClick={() => {
                     playInterfaceSound('toggle');
+                    triggerMicroHaptic('detent');
                     setFocusedWindow(blk.id);
                   }}
                   onDragOver={(e) => {
@@ -625,11 +644,19 @@ export const DailyPlannerPage: React.FC = () => {
                     if (dragOverBlock === blk.id) setDragOverBlock(null);
                   }}
                   onDrop={() => void handleDropOnBlock(blk.id)}
-                  className={`vossan-phase-chevron flex-1 min-w-0 text-left px-2.5 sm:px-5 py-2 cursor-pointer ${
+                  className={`vossan-phase-chevron relative overflow-hidden flex-1 min-w-0 text-left px-2.5 sm:px-5 py-2 cursor-pointer ${
                     isDropTarget ? 'ring-2 ring-[var(--endfield-accent)]' : ''
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1.5">
+                  {isSelected && (
+                    <motion.span
+                      layoutId="planner-phase-blade"
+                      transition={MECHA_SPRING_SNAPPY}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-[2.5px] bg-[var(--endfield-accent)] shadow-[0_0_10px_var(--endfield-accent)]"
+                    />
+                  )}
+                  <div className="relative z-10 flex items-center justify-between gap-1.5">
                     <div className="flex items-center gap-2 min-w-0">
                       <span
                         aria-hidden="true"
@@ -838,7 +865,7 @@ export const DailyPlannerPage: React.FC = () => {
                           <circle cx="380" cy="58" r="4" fill="var(--endfield-accent)" />
                           {/* Axis stamps */}
                           <text x="48" y="106" fill="currentColor" fillOpacity="0.45" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
-                            {ticks[0]} // OPEN
+                            {ticks[0]} · Open
                           </text>
                           <text x="380" y="108" textAnchor="middle" fill="var(--endfield-accent)" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="700">
                             CLEAR AIRSPACE · {blk.label.toUpperCase()}
@@ -881,10 +908,16 @@ export const DailyPlannerPage: React.FC = () => {
                       </div>
                     </div>
                   ) : (
-                    <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-2 pr-0.5">
+                    <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain mecha-anchor-stream space-y-2 pr-0.5">
+                      <AnimatePresence initial={false}>
                       {items.map((task, idx) => (
-                        <div
+                        <motion.div
                           key={task.id}
+                          layout
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, x: -18, transition: { duration: 0.14 } }}
+                          transition={MECHA_SPRING_SNAPPY}
                           draggable
                           onDragStart={() => setDraggedTaskId(task.id)}
                           onDragEnd={() => {
@@ -923,7 +956,7 @@ export const DailyPlannerPage: React.FC = () => {
                               void toggleTask(task);
                             }}
                             aria-label={`${task.completed ? 'Undo' : 'Complete'} ${task.title}`}
-                            className="shrink-0 cursor-pointer p-0.5"
+                            className="mecha-hit-expand shrink-0 cursor-pointer p-0.5"
                           >
                             {task.completed ? (
                               <CheckCircle2 className="w-[19px] h-[19px] text-[var(--signal-emerald)]" />
@@ -971,8 +1004,9 @@ export const DailyPlannerPage: React.FC = () => {
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
-                        </div>
+                        </motion.div>
                       ))}
+                      </AnimatePresence>
                     </div>
                   )}
                 </div>
@@ -982,21 +1016,35 @@ export const DailyPlannerPage: React.FC = () => {
         </section>
 
             {/* On-Demand Slide-In Docked Daily Debrief Tactical Terminal */}
-            {debriefOpen &&
-              (() => {
+            {(() => {
                 const overlay = (
-              <div className="fixed inset-0 z-[70] flex items-stretch justify-end bg-black/50 backdrop-blur-[2px]" onClick={() => setDebriefOpen(false)}>
-                <aside
-                  ref={debriefPanelRef}
-                  id="planner-debrief-console"
-                  data-testid="planner-debrief-column"
-                  role="dialog"
-                  aria-modal="true"
-                  aria-label="Daily Debrief Console"
-                  tabIndex={-1}
-                  onClick={(e) => e.stopPropagation()}
-                  className="endfield-docked-terminal endfield-drawer-slide w-full sm:w-[440px] h-full flex flex-col pt-safe pb-safe"
-                >
+              <AnimatePresence>
+                {debriefOpen && (
+                  <motion.div
+                    key="planner-debrief-backdrop"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.16 }}
+                    className="fixed inset-0 z-[70] flex items-stretch justify-end bg-black/50 backdrop-blur-[2px]"
+                    onClick={() => setDebriefOpen(false)}
+                  >
+                    <motion.aside
+                      key="planner-debrief-aside"
+                      ref={debriefPanelRef}
+                      id="planner-debrief-console"
+                      data-testid="planner-debrief-column"
+                      role="dialog"
+                      aria-modal="true"
+                      aria-label="Daily Debrief Console"
+                      tabIndex={-1}
+                      initial={{ x: '100%' }}
+                      animate={{ x: 0 }}
+                      exit={{ x: '100%' }}
+                      transition={MECHA_SPRING_DRAWER}
+                      onClick={(e) => e.stopPropagation()}
+                      className="endfield-docked-terminal overscroll-contain w-full sm:w-[440px] h-full flex flex-col pt-safe pb-safe"
+                    >
                   <div className="flex-1 overflow-y-auto overscroll-contain p-5 flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
                     <div className="flex items-center gap-2">
@@ -1014,7 +1062,7 @@ export const DailyPlannerPage: React.FC = () => {
                       onClick={() => setDebriefOpen(false)}
                       aria-label="Close daily debrief console"
                       data-testid="planner-debrief-close"
-                      className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+                      className="mecha-hit-expand p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -1094,7 +1142,7 @@ export const DailyPlannerPage: React.FC = () => {
                   scheduledHabits.length === 0 ? (
                     <div className="border-l-2 border-[var(--border-strong)] bg-[var(--surface-subtle)]/50 px-3.5 py-3">
                       <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-                        HAB-05 // STANDBY
+                        No habits scheduled
                       </p>
                       <p className="text-xs text-[var(--ink-muted)] mt-0.5">No habits scheduled for this day.</p>
                     </div>
@@ -1141,7 +1189,7 @@ export const DailyPlannerPage: React.FC = () => {
                   overdueTasks.length === 0 ? (
                     <div className="border-l-2 border-[var(--signal-emerald)] bg-[var(--surface-subtle)]/50 px-3.5 py-3">
                       <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--signal-emerald)]">
-                        TRIAGE // CLEAR
+                        Inbox Clear
                       </p>
                       <p className="text-xs text-[var(--ink-muted)] mt-0.5">No overdue tasks pending.</p>
                     </div>
@@ -1181,8 +1229,10 @@ export const DailyPlannerPage: React.FC = () => {
                   )
                 )}
                   </div>
-                </aside>
-              </div>
+                    </motion.aside>
+                  </motion.div>
+                )}
+              </AnimatePresence>
                 );
                 return typeof document === 'undefined' ? overlay : createPortal(overlay, document.body);
               })()}
@@ -1359,7 +1409,7 @@ export const DailyPlannerPage: React.FC = () => {
 /* -------------------------------------------------------------------------- */
 export const CalendarPage: React.FC = () => {
   const { data, saveCalendarEvent, deleteCalendarEvent, pushToast } = useApp();
-  const [view, setView] = useState<'day' | 'week' | 'month'>('month');
+  const [view, setView] = useSyncedQueryParam<'day' | 'week' | 'month'>('view', ['day', 'week', 'month'] as const, 'month');
   const [anchorDate, setAnchorDate] = useState(toDateKey());
   const [eventModalOpen, setEventModalOpen] = useState(false);
   const [savingEvent, setSavingEvent] = useState(false);
@@ -1521,7 +1571,7 @@ export const CalendarPage: React.FC = () => {
   const inMonthCells = monthCells.filter((c) => c.inMonth);
 
   return (
-    <div className="flex flex-col gap-3 min-h-[calc(100vh-5.5rem)]">
+    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
       <CommandHeader
         code="CL-00"
         title={
@@ -1639,10 +1689,11 @@ export const CalendarPage: React.FC = () => {
         </div>
       </div>
 
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-0.5">
       {view === 'month' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start flex-1 min-h-0">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start lg:items-stretch lg:h-full lg:min-h-0">
           {/* Unboxed Hairline Strategic Mission Horizon Grid (8 cols) */}
-          <div className="lg:col-span-8 vossan-horizon-calendar overflow-hidden">
+          <div className="lg:col-span-8 vossan-horizon-calendar overflow-hidden flex flex-col lg:h-full lg:min-h-0">
             <div className="grid grid-cols-7 border-b border-[var(--border-subtle)] font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
               {[
                 ['M', 'Mon'],
@@ -1660,7 +1711,7 @@ export const CalendarPage: React.FC = () => {
                 </div>
               ))}
             </div>
-            <div className="grid grid-cols-7">
+            <div className="grid grid-cols-7 lg:flex-1 lg:min-h-0 lg:grid-rows-6">
               {monthCells.map((cell) => {
                 const info = getItemsForDate(cell.dateKey);
                 const isToday = cell.dateKey === todayKey;
@@ -1676,7 +1727,7 @@ export const CalendarPage: React.FC = () => {
                       setView('day');
                     }}
                     aria-pressed={isSelected}
-                    className={`relative min-w-0 min-h-[60px] sm:min-h-[72px] xl:min-h-[80px] p-1.5 sm:p-2 text-left flex flex-col justify-between border-b border-r border-[var(--border-subtle)]/75 transition-colors cursor-pointer overflow-hidden ${
+                    className={`relative min-w-0 min-h-[54px] sm:min-h-[64px] lg:min-h-0 p-1.5 sm:p-2 text-left flex flex-col justify-between border-b border-r border-[var(--border-subtle)]/75 transition-colors cursor-pointer overflow-hidden ${
                       !cell.inMonth ? 'opacity-35' : ''
                     } ${
                       isSelected
@@ -1737,8 +1788,8 @@ export const CalendarPage: React.FC = () => {
           </div>
 
           {/* Sleek Docked Day-Inspector Rail (4 cols, Hairline Left Rail, Zero Box-in-Box) */}
-          <aside className="lg:col-span-4 vossan-day-inspector p-4 sm:p-5 flex flex-col justify-between gap-4 min-w-0">
-            <div className="space-y-4">
+          <aside className="lg:col-span-4 vossan-day-inspector p-3.5 sm:p-4 flex flex-col justify-between gap-3 min-w-0 lg:h-full lg:min-h-0">
+            <div className="space-y-3 flex-1 min-h-0 overflow-y-auto overscroll-contain pr-0.5">
               <div className="flex items-baseline justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
                 <div>
                   <span className="block font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--endfield-accent)]">
@@ -1831,7 +1882,7 @@ export const CalendarPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center gap-2">
+            <div className="pt-2.5 border-t border-[var(--border-subtle)] flex items-center gap-2 shrink-0">
               <Button
                 size="sm"
                 variant="secondary"
@@ -2009,6 +2060,8 @@ export const CalendarPage: React.FC = () => {
           </div>
         );
       })()}
+
+      </div>
 
       <Dialog open={eventModalOpen} onClose={() => setEventModalOpen(false)} title="New Calendar Event">
         <form onSubmit={handleCreateEvent} className="space-y-4">

@@ -20,7 +20,7 @@ import {
   Wind,
   Zap,
 } from 'lucide-react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   MechaCard as ChamferPanel,
   MechaCard as GlassPanel,
@@ -28,6 +28,7 @@ import {
   MechaGauge as SegmentedGauge,
 } from './MechaSurface';
 import { useReducedMotionSafe } from '../design-system/motion';
+import { triggerMicroHaptic, useHorizontalSwipeGesture } from '../design-system/touchSwipeCraft';
 import {
   DEMO_COACH_PROMPTS,
   DEMO_DASHBOARD,
@@ -152,13 +153,19 @@ function createInitialSandbox(): SandboxState {
   };
 }
 
-export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
+const DEMO_NEXT_LABEL: Record<DemoTabId, string> = {
+  dashboard: 'Command Bridge',
+  habits: 'Habits',
+  focus: 'Focus Timer',
+  coach: 'AI Coach',
+};
+
+export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch: _onLaunch }) => {
   const reducedMotion = useReducedMotionSafe();
   const [active, setActive] = useState<DemoTabId>('dashboard');
   const [sandbox, setSandbox] = useState<SandboxState>(() => createInitialSandbox());
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const baseId = useId();
-  const touchStart = useRef<number | null>(null);
 
   useEffect(() => {
     if (!sandbox.focusRunning) return;
@@ -207,16 +214,43 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
     };
   }, [sandbox]);
 
-  const activeTabMeta = DEMO_TABS.find((t) => t.id === active) ?? DEMO_TABS[0];
+  const activeTabIdx = Math.max(0, DEMO_TABS.findIndex((t) => t.id === active));
+  const activeTabMeta = DEMO_TABS[activeTabIdx] ?? DEMO_TABS[0];
+  const nextTabMeta = DEMO_TABS[(activeTabIdx + 1) % DEMO_TABS.length];
+  const prevTabMeta = DEMO_TABS[(activeTabIdx - 1 + DEMO_TABS.length) % DEMO_TABS.length];
   const currentDirective =
     DEMO_DASHBOARD.directives[sandbox.directiveIndex % DEMO_DASHBOARD.directives.length];
   const allDirectivesCleared = sandbox.completedDirectives >= DEMO_DASHBOARD.directives.length;
 
-  const selectTab = (id: DemoTabId, focus = false) => {
+  const [tabDirection, setTabDirection] = useState<1 | -1>(1);
+
+  const selectTab = (id: DemoTabId, focus = false, explicitDir?: 1 | -1) => {
+    const nextIdx = DEMO_TABS.findIndex((t) => t.id === id);
+    setTabDirection(explicitDir ?? (nextIdx >= activeTabIdx ? 1 : -1));
     setActive(id);
+    triggerMicroHaptic('tap');
     trackMarketingEvent('demo_tab_interacted');
     if (focus) tabRefs.current[id]?.focus();
   };
+
+  const cycleNextExample = () => {
+    selectTab(nextTabMeta.id, false, 1);
+    setSandbox((prev) => ({
+      ...prev,
+      lastEvent: `SWITCHED TO ${DEMO_NEXT_LABEL[nextTabMeta.id].toUpperCase()}`,
+    }));
+  };
+
+  const swipeHandlers = useHorizontalSwipeGesture({
+    onSwipeLeft: () => cycleNextExample(),
+    onSwipeRight: () => {
+      selectTab(prevTabMeta.id, false, -1);
+      setSandbox((prev) => ({
+        ...prev,
+        lastEvent: `SWITCHED TO ${DEMO_NEXT_LABEL[prevTabMeta.id].toUpperCase()}`,
+      }));
+    },
+  });
 
   const toggleHabit = (habitId: string) => {
     trackMarketingEvent('demo_tab_interacted');
@@ -467,7 +501,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
           <div
             role="tablist"
             aria-label="Demo screens"
-            className="inline-flex max-w-full overflow-x-auto gap-1.5"
+            className="mecha-snap-x inline-flex max-w-full overflow-x-auto gap-1.5"
             onKeyDown={onKeyDown}
           >
             {DEMO_TABS.map((t) => {
@@ -486,12 +520,20 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                   aria-controls={`${baseId}-panel`}
                   tabIndex={selected ? 0 : -1}
                   onClick={() => selectTab(t.id)}
-                  className={`relative min-h-[40px] sm:min-h-[36px] px-2.5 sm:px-3.5 text-xs sm:text-sm font-medium whitespace-nowrap cursor-pointer border-b-2 transition-colors ${
+                  className={`mecha-snap-item relative min-h-[40px] sm:min-h-[36px] px-2.5 sm:px-3.5 text-xs sm:text-sm font-medium whitespace-nowrap cursor-pointer transition-colors ${
                     selected
-                      ? 'border-b-[var(--endfield-accent)] text-[var(--ink-primary)] bg-[var(--endfield-accent)]/8'
-                      : 'border-b-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-b-[var(--border-strong)]'
+                      ? 'text-[var(--ink-primary)] bg-[var(--endfield-accent)]/8'
+                      : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
+                  {selected && (
+                    <motion.span
+                      layoutId="welcome-demo-tab-blade"
+                      transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 32, mass: 0.8 }}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[var(--endfield-accent)] shadow-[0_0_8px_var(--endfield-accent)]"
+                    />
+                  )}
                   <span className="relative z-10 inline-flex items-center gap-1.5">
                     <span className="hidden sm:inline font-mono text-[10px] font-bold tracking-[0.12em] text-[var(--endfield-accent)]">
                       {t.code}
@@ -513,13 +555,18 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
           role="tabpanel"
           aria-labelledby={`${baseId}-tab-${active}`}
           tabIndex={0}
-          className="relative z-10 px-4 sm:px-6 py-5 min-h-[330px]"
-          onTouchStart={(e) => (touchStart.current = e.touches[0]?.clientX ?? null)}
-          onTouchEnd={(e) => {
-            if (touchStart.current !== null) swipe((e.changedTouches[0]?.clientX ?? 0) - touchStart.current);
-            touchStart.current = null;
-          }}
+          className="relative z-10 px-4 sm:px-6 py-5 min-h-[330px] touch-pan-y overflow-hidden"
+          {...swipeHandlers}
         >
+          <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={active}
+            data-demo-direction={tabDirection}
+            initial={reducedMotion ? false : { opacity: 0, x: tabDirection * 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, transition: { duration: 0.08 } }}
+            transition={reducedMotion ? { duration: 0.08 } : { type: 'spring', stiffness: 420, damping: 32, mass: 0.8 }}
+          >
           {active === 'dashboard' && (
             <div key="tab-dashboard" className="vossan-demo-stage-enter grid gap-6 lg:grid-cols-12 items-center">
               {/* Left Orbital Core Reactor (5 cols) */}
@@ -618,7 +665,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="endfield-invert-plate">
-                        {allDirectivesCleared ? 'ALL CLEARED' : `${currentDirective.code} // ARMED`}
+                        {allDirectivesCleared ? 'ALL CLEARED' : `${currentDirective.code} · ARMED`}
                       </span>
                       <div className="inline-flex items-center gap-1" aria-hidden="true">
                         {DEMO_DASHBOARD.directives.map((dir, i) => (
@@ -675,7 +722,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                 {/* Unboxed Flight-Plan Runway */}
                 <div className="pt-3 border-t border-[var(--border-subtle)]/80 space-y-2.5">
                   <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.14em]">
-                    <span className="text-[var(--ink-secondary)]">FLIGHT-PLAN RUNWAY // CHRONO-HORIZON</span>
+                    <span className="text-[var(--ink-secondary)]">Today's Schedule</span>
                     <span className="text-[var(--endfield-accent)]">ACTIVE WINDOW</span>
                   </div>
                   <div className="grid grid-cols-3 gap-2">
@@ -1003,7 +1050,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
               {/* Open Comm-Terminal Exchange */}
               <div className="space-y-3 pt-1">
                 <div className="pl-3.5 py-2 border-l-2 border-l-[var(--border-strong)]">
-                  <p className="font-mono text-[10px] tracking-[0.16em] text-[var(--ink-muted)] mb-1">OPERATOR // TX</p>
+                  <p className="font-mono text-[10px] tracking-[0.16em] text-[var(--ink-muted)] mb-1">You</p>
                   <p className="text-sm text-[var(--ink-primary)] leading-relaxed">{selectedPrompt.userMessage}</p>
                 </div>
 
@@ -1065,6 +1112,8 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
               </div>
             </div>
           )}
+          </motion.div>
+          </AnimatePresence>
         </div>
 
         {/* Bottom Cockpit Status Footer */}
@@ -1080,10 +1129,11 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
           </p>
           <button
             type="button"
-            onClick={onLaunch}
-            className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[var(--endfield-accent)] hover:underline cursor-pointer min-h-[32px]"
+            data-testid="demo-next-example"
+            onClick={cycleNextExample}
+            className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[var(--endfield-accent)] hover:underline cursor-pointer min-h-[32px] active:scale-[0.98] transition-transform"
           >
-            <span>Open the real cockpit</span>
+            <span>Next example: {DEMO_NEXT_LABEL[nextTabMeta.id]}</span>
             <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>
@@ -1881,7 +1931,7 @@ export const FinalCtaSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
       <div className="relative z-10 grid gap-6 lg:grid-cols-12 items-center">
         <div className="lg:col-span-7 space-y-3 text-left">
           <div className="flex items-center gap-2.5">
-            <span className="endfield-invert-plate">LAUNCH // READY</span>
+            <span className="endfield-invert-plate">READY TO START</span>
             <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--endfield-accent)]">
               LOCAL-FIRST VAULT
             </span>

@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from 'motion/react';
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -20,6 +21,8 @@ import { AIGoalBreakdownSchema, GoalCreateSchema } from '../../domain/schemas';
 import type { Goal, GoalHorizon, GoalMilestone, GoalStatus, PriorityLevel } from '../../domain/types';
 import { useApp } from '../context/AppContext';
 import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
+import { triggerMicroHaptic, useScrollRestoration, MECHA_SPRING_SNAPPY } from '../design-system/interactionCraft';
+import { useSyncedQueryParam } from '../hooks/useUrlSyncedState';
 import {
   Button,
   ConfirmDialog,
@@ -112,7 +115,13 @@ export const GoalsPage: React.FC = () => {
   const { data, saveGoal, toggleMilestone, deleteGoal, pushToast } = useApp();
   const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
   const [selectedBlueprintIdx, setSelectedBlueprintIdx] = useState<number>(0);
-  const [statusTab, setStatusTab] = useState<'active' | 'completed' | 'all' | 'blueprints'>('active');
+  const [statusTab, setStatusTab] = useSyncedQueryParam<'active' | 'completed' | 'all' | 'blueprints'>(
+    'tab',
+    ['active', 'completed', 'all', 'blueprints'] as const,
+    'active',
+  );
+  const campaignScrollRef = React.useRef<HTMLDivElement | null>(null);
+  useScrollRestoration('goals-campaign-index', campaignScrollRef);
   const [horizonFilter, setHorizonFilter] = useState<'all' | GoalHorizon>('all');
   const [modalOpen, setModalOpen] = useState(false);
 
@@ -457,7 +466,7 @@ export const GoalsPage: React.FC = () => {
                           aria-hidden="true"
                         />
                         <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)]">
-                          HORIZON TRAJECTORY MAP // SELECT VECTOR NODE
+                          Campaign Horizon · Select a Goal
                         </span>
                       </div>
                       <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)] tabular-nums">
@@ -530,9 +539,12 @@ export const GoalsPage: React.FC = () => {
                           <button
                             key={starter.code}
                             type="button"
-                            onClick={() => setSelectedBlueprintIdx(idx)}
+                            onClick={() => {
+                              triggerMicroHaptic('detent');
+                              setSelectedBlueprintIdx(idx);
+                            }}
                             style={{ left: `${coord.xPct}%`, top: `${coord.yPct}%` }}
-                            className="group absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center w-8 h-8 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--endfield-accent)] rounded-sm"
+                            className="mecha-hit-expand group absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center w-8 h-8 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--endfield-accent)] rounded-sm"
                             aria-pressed={isSelected}
                             aria-label={`${starter.code} ${starter.title} (T+${starter.offsetDays}D)`}
                           >
@@ -576,7 +588,7 @@ export const GoalsPage: React.FC = () => {
 
                     {/* Horizon Axis Footer Labels */}
                     <div className="relative z-10 flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                      <span>NOW // ORIGIN</span>
+                      <span>Now</span>
                       <span>SHORT HORIZON</span>
                       <span>MID HORIZON</span>
                       <span>LONG HORIZON (T+120D)</span>
@@ -608,13 +620,21 @@ export const GoalsPage: React.FC = () => {
                               role="tab"
                               aria-selected={selected}
                               onClick={() => setSelectedBlueprintIdx(idx)}
-                              className={`px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] transition-colors cursor-pointer ${
+                              className={`relative overflow-hidden px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] transition-colors cursor-pointer ${
                                 selected
-                                  ? 'bg-[var(--endfield-accent)]/15 text-[var(--endfield-accent)] border border-[var(--endfield-accent)]/55'
+                                  ? 'text-[var(--endfield-accent)] border border-[var(--endfield-accent)]/55'
                                   : 'text-[var(--ink-muted)] border border-transparent hover:border-[var(--border-subtle)] hover:text-[var(--ink-primary)]'
                               }`}
                             >
-                              0{idx + 1} · {starter.shortCategory}
+                              {selected && (
+                                <motion.span
+                                  layoutId="goals-blueprint-blade"
+                                  transition={MECHA_SPRING_SNAPPY}
+                                  aria-hidden="true"
+                                  className="pointer-events-none absolute inset-0 bg-[var(--endfield-accent)]/15"
+                                />
+                              )}
+                              <span className="relative z-10">0{idx + 1} · {starter.shortCategory}</span>
                             </button>
                           );
                         })}
@@ -700,27 +720,42 @@ export const GoalsPage: React.FC = () => {
                   </div>
                   <nav
                     aria-label="Campaign index"
+                    ref={campaignScrollRef}
                     data-testid="goals-campaign-index"
-                    className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-[var(--border-subtle)]"
+                    className="flex-1 min-h-0 overflow-y-auto overscroll-contain mecha-anchor-stream divide-y divide-[var(--border-subtle)]"
                   >
+                  <AnimatePresence initial={false}>
                   {visibleGoals.map((goal, idx) => {
                     const prog = calculateGoalProgress(goal, data.milestones, data.tasks, today);
                     const isSelected = activeSelectedGoal?.id === goal.id;
                     return (
-                      <button
+                      <motion.button
                         key={goal.id}
+                        layout
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, x: -14 }}
+                        transition={MECHA_SPRING_SNAPPY}
                         type="button"
                         onClick={() => setSelectedGoalId(goal.id)}
                         aria-current={isSelected ? 'true' : undefined}
-                        className={`vossan-interactive w-full text-left px-3.5 py-3 transition-colors cursor-pointer border-l-2 flex flex-col gap-1.5 ${
+                        className={`vossan-interactive relative overflow-hidden w-full text-left px-3.5 py-3 transition-colors cursor-pointer flex flex-col gap-1.5 ${
                           isSelected
-                            ? 'border-l-[var(--accent-primary)] bg-[var(--accent-soft)]/50'
-                            : 'border-l-transparent hover:bg-[var(--surface-hover)]/45'
+                            ? 'bg-[var(--accent-soft)]/50'
+                            : 'hover:bg-[var(--surface-hover)]/45'
                         }`}
                       >
+                        {isSelected && (
+                          <motion.span
+                            layoutId="goals-campaign-rail"
+                            transition={MECHA_SPRING_SNAPPY}
+                            aria-hidden="true"
+                            className="pointer-events-none absolute left-0 top-0 bottom-0 w-[2.5px] bg-[var(--accent-primary)] shadow-[0_0_8px_var(--accent-primary)]"
+                          />
+                        )}
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
-                            {String(idx + 1).padStart(2, '0')} // {goal.horizon.toUpperCase()}
+                            {String(idx + 1).padStart(2, '0')} · {goal.horizon.toUpperCase()}
                           </span>
                           <span className="font-hud text-xs font-bold tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
                             {prog.percentComplete}%
@@ -733,9 +768,10 @@ export const GoalsPage: React.FC = () => {
                           <span>{prog.completedMilestones}/{prog.totalMilestones} WAYPOINTS</span>
                           <span>{goal.targetDate}</span>
                         </div>
-                      </button>
+                      </motion.button>
                     );
                   })}
+                  </AnimatePresence>
                   </nav>
                 </div>
 
