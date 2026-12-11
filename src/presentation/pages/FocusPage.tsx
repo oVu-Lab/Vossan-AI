@@ -192,11 +192,15 @@ export const FocusPage: React.FC = () => {
   }, [location.state, location.search, location.key, data, applyDurationMinutes]);
 
   useEffect(() => {
-    if (!running) {
-      setSecondsLeft(totalSeconds);
-    } else if (!activeSessionIdRef.current) {
+    if (running && !activeSessionIdRef.current) {
       activeSessionIdRef.current = `fs-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       completionDispatchedRef.current = false;
+    }
+  }, [running]);
+
+  useEffect(() => {
+    if (!running && !activeSessionIdRef.current) {
+      setSecondsLeft(totalSeconds);
     }
   }, [totalSeconds, running]);
 
@@ -351,10 +355,25 @@ export const FocusPage: React.FC = () => {
   );
   useRegisterContextualUtility(focusUtilityConfig);
 
+  const handleStart = useCallback(() => {
+    const isResuming = Boolean(activeSessionIdRef.current);
+    const minutesRemaining = Math.ceil(secondsLeft / 60);
+    playInterfaceSound('focusStart');
+    if (hudIntensity.level !== 'minimal') triggerHudHaptic('tap');
+    announcedMinuteRef.current = minutesRemaining;
+    setTimerAnnouncement(
+      isResuming
+        ? `Focus session resumed. ${minutesRemaining} minutes remaining.`
+        : `Focus session started. ${minutesRemaining} minutes.`,
+    );
+    setRunning(true);
+  }, [secondsLeft, hudIntensity.level]);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code !== 'Space' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if (telemetryOpen) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       const target = e.target as (ShortcutTargetLike & { closest?: (sel: string) => unknown }) | null;
       if (shouldIgnoreKeyboardShortcut(target)) return;
       if (target?.closest?.('button, a, [role="button"], [role="dialog"]')) return;
@@ -363,22 +382,12 @@ export const FocusPage: React.FC = () => {
         setRunning(false);
         setTimerAnnouncement('Focus session paused.');
       } else {
-        const isResuming = Boolean(activeSessionIdRef.current);
-        const minutesRemaining = Math.ceil(secondsLeft / 60);
-        playInterfaceSound('focusStart');
-        if (hudIntensity.level !== 'minimal') triggerHudHaptic('tap');
-        announcedMinuteRef.current = minutesRemaining;
-        setTimerAnnouncement(
-          isResuming
-            ? `Focus session resumed. ${minutesRemaining} minutes remaining.`
-            : `Focus session started. ${minutesRemaining} minutes.`,
-        );
-        setRunning(true);
+        handleStart();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [running, secondsLeft, telemetryOpen, hudIntensity.level]);
+  }, [running, telemetryOpen, handleStart]);
 
   if (!data) return null;
 
@@ -401,20 +410,6 @@ export const FocusPage: React.FC = () => {
     return pts.join(' ');
   })();
 
-  const handleStart = () => {
-    const isResuming = Boolean(activeSessionIdRef.current);
-    const minutesRemaining = Math.ceil(secondsLeft / 60);
-    playInterfaceSound('focusStart');
-    if (hudIntensity.level !== 'minimal') triggerHudHaptic('tap');
-    announcedMinuteRef.current = minutesRemaining;
-    setTimerAnnouncement(
-      isResuming
-        ? `Focus session resumed. ${minutesRemaining} minutes remaining.`
-        : `Focus session started. ${minutesRemaining} minutes.`,
-    );
-    setRunning(true);
-  };
-
   const handleStopAndSave = async () => {
     setRunning(false);
     setTimerAnnouncement('Focus session ended.');
@@ -434,6 +429,7 @@ export const FocusPage: React.FC = () => {
       });
       pushToast({ title: `Saved ${elapsedMin} minutes of focus`, tone: 'success' });
     }
+    activeSessionIdRef.current = null;
     setSecondsLeft(totalSeconds);
     setSessionDistractions(0);
   };
@@ -452,14 +448,22 @@ export const FocusPage: React.FC = () => {
     applyDurationMinutes(minutes);
   };
 
+  const isMidSessionPaused = !running && secondsLeft < totalSeconds && secondsLeft > 0;
+
   const handleNudgeMinutes = (delta: number) => {
     if (running) return;
     const currentMin = Math.round(totalSeconds / 60);
     const nextMin = Math.max(5, Math.min(180, currentMin + delta));
+    const appliedDeltaMin = nextMin - currentMin;
+    if (appliedDeltaMin === 0) return;
+    if (isMidSessionPaused && secondsLeft + appliedDeltaMin * 60 < 60) return;
     triggerMicroHaptic('detent');
     playInterfaceSound('toggle');
     setMode('custom');
     setCustomMinutes(nextMin);
+    if (isMidSessionPaused) {
+      setSecondsLeft((prev) => Math.max(60, prev + appliedDeltaMin * 60));
+    }
   };
 
   const handleQuickDistraction = async () => {
@@ -644,6 +648,7 @@ export const FocusPage: React.FC = () => {
                   aria-pressed={mode === id}
                   onClick={() => {
                     if (!running) {
+                      activeSessionIdRef.current = null;
                       triggerMicroHaptic('detent');
                       setMode(id);
                     }
@@ -667,7 +672,7 @@ export const FocusPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleNudgeMinutes(-5)}
-                    disabled={Math.round(totalSeconds / 60) <= 5}
+                    disabled={Math.round(totalSeconds / 60) <= 5 || (isMidSessionPaused && secondsLeft <= 360)}
                     aria-label="Decrease focus duration by 5 minutes"
                     data-testid="focus-nudge-minus-5"
                     className="inline-flex items-center gap-0.5 min-h-[30px] px-2 font-mono text-[10.5px] font-bold vossan-tabular border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--endfield-accent)] hover:text-[var(--endfield-accent)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed transition-colors"
@@ -923,6 +928,7 @@ export const FocusPage: React.FC = () => {
                   variant="ghost"
                   aria-label="Reset timer"
                   onClick={() => {
+                    activeSessionIdRef.current = null;
                     setRunning(false);
                     setSecondsLeft(totalSeconds);
                   }}
