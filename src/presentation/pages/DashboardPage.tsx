@@ -1,3 +1,5 @@
+import { AnimatePresence, motion } from 'motion/react';
+import { MECHA_SPRING_DRAWER, MECHA_SPRING_SNAPPY } from '../design-system/interactionCraft';
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -690,7 +692,7 @@ export const DashboardPage: React.FC = () => {
 
   const setWidgetSize = (id: DashboardWidgetId, size: DashboardWidgetSize) => {
     void updatePreferences({
-        dashboardLayout: persistDashboardWidgetSize(data.preferences.dashboardLayout, id, size),
+      dashboardLayout: persistDashboardWidgetSize(data.preferences.dashboardLayout, id, size),
     });
   };
   const reorderWidgets = (activeId: DashboardWidgetId, overId: DashboardWidgetId) => {
@@ -857,13 +859,19 @@ export const DashboardPage: React.FC = () => {
           </div>
 
           {/* Collapsible Deck Config Popover (keeps dashboardLayoutModel & density accessible, hidden on load) */}
+          <AnimatePresence>
           {deckConfigOpen && (
-            <div
+            <motion.aside
+              key="dashboard-deck-config-popover"
               ref={deckConfigPopoverRef}
               id="dashboard-deck-config-popover"
               data-testid="dashboard-deck-config-popover"
               role="region"
               aria-label="Deck configuration"
+              initial={{ opacity: 0, y: -8, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.97 }}
+              transition={MECHA_SPRING_SNAPPY}
               className="endfield-console-drawer overscroll-contain absolute right-0 top-[calc(100%+8px)] z-30 w-[290px] max-w-[calc(100vw-2rem)] p-3.5 space-y-3"
             >
               <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
@@ -921,8 +929,9 @@ export const DashboardPage: React.FC = () => {
                   Customize
                 </Button>
               </div>
-            </div>
+            </motion.aside>
           )}
+          </AnimatePresence>
         </header>
 
         {/* Paused Calibration Resume Banner */}
@@ -1334,24 +1343,35 @@ export const DashboardPage: React.FC = () => {
       {/* ================================================================== */}
       {/* ON-DEMAND PORTALED TACTICAL MODULES DRAWER (Zero-Scroll Lobby)     */}
       {/* ================================================================== */}
-      {modulesOpen &&
-        (() => {
+      {(() => {
           const overlay = (
-            <div
-              className="fixed inset-0 z-[70] flex items-stretch justify-end bg-black/55 backdrop-blur-[2px]"
-              onClick={() => setModulesOpen(false)}
-            >
-              <aside
-                ref={modulesPanelRef}
-                id="dashboard-tactical-modules"
-                data-testid="dashboard-modules-drawer"
-                role="dialog"
-                aria-modal="true"
-                aria-label="Tactical Modules"
-                tabIndex={-1}
-                onClick={(e) => e.stopPropagation()}
-                className="endfield-docked-terminal endfield-drawer-slide w-full lg:w-[min(92vw,960px)] h-full flex flex-col pt-safe pb-safe"
-              >
+            <AnimatePresence>
+              {modulesOpen && (
+                <motion.div
+                  key="dashboard-modules-backdrop"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.16 }}
+                  className="fixed inset-0 z-[70] flex items-stretch justify-end bg-black/55 backdrop-blur-[2px]"
+                  onClick={() => setModulesOpen(false)}
+                >
+                  <motion.aside
+                    key="dashboard-modules-aside"
+                    ref={modulesPanelRef}
+                    id="dashboard-tactical-modules"
+                    data-testid="dashboard-modules-drawer"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Tactical Modules"
+                    tabIndex={-1}
+                    initial={{ x: '100%' }}
+                    animate={{ x: 0 }}
+                    exit={{ x: '100%' }}
+                    transition={MECHA_SPRING_DRAWER}
+                    onClick={(e) => e.stopPropagation()}
+                    className="endfield-docked-terminal overscroll-contain w-full lg:w-[min(92vw,960px)] h-full flex flex-col pt-safe pb-safe"
+                  >
                 <div className="shrink-0 px-5 py-3.5 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className="endfield-invert-plate">DC-02</span>
@@ -2059,10 +2079,12 @@ export const DashboardPage: React.FC = () => {
                   {/* Premium-Only Responsive AdSense Slot (renders nothing in Free Mode) */}
                   <AdSenseSlot placementId="dashboard_footer" />
                 </div>
-              </aside>
-            </div>
+                  </motion.aside>
+                </motion.div>
+              )}
+            </AnimatePresence>
           );
-          return typeof document === 'undefined' ? overlay : createPortal(overlay, document.body);
+          return typeof document !== 'undefined' ? createPortal(overlay, document.body) : overlay;
         })()}
 
       {/* Customize Dashboard Layout Dialog */}
