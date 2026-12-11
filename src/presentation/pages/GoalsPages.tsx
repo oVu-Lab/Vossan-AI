@@ -20,6 +20,8 @@ import { calculateGoalProgress } from '../../domain/goals';
 import { AIGoalBreakdownSchema, GoalCreateSchema } from '../../domain/schemas';
 import type { Goal, GoalHorizon, GoalMilestone, GoalStatus, PriorityLevel } from '../../domain/types';
 import { useApp } from '../context/AppContext';
+import { emitMechaVfx } from '../design-system/MechaVfxLayer';
+import { playInterfaceSound } from '../design-system/sound';
 import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
 import { triggerMicroHaptic, useScrollRestoration, MECHA_SPRING_SNAPPY } from '../design-system/interactionCraft';
 import { useSyncedQueryParam } from '../hooks/useUrlSyncedState';
@@ -869,7 +871,21 @@ export const GoalsPage: React.FC = () => {
                                 <button
                                   key={ms.id}
                                   type="button"
-                                  onClick={() => void toggleMilestone(ms)}
+                                  onClick={(e) => {
+                                    const rect = e.currentTarget.getBoundingClientRect();
+                                    if (!ms.completed) {
+                                      playInterfaceSound('complete');
+                                      triggerMicroHaptic('detent');
+                                      emitMechaVfx({
+                                        x: rect.left + rect.width / 2,
+                                        y: rect.top + rect.height / 2,
+                                        color: '#2CF6FF',
+                                        xpLabel: undefined,
+                                        sparkCount: 8,
+                                      });
+                                    }
+                                    void toggleMilestone(ms);
+                                  }}
                                   className={`relative z-10 text-left p-2.5 border transition-colors cursor-pointer flex flex-col gap-1.5 ${
                                     ms.completed
                                       ? 'border-[var(--signal-emerald)]/55 bg-[var(--signal-emerald)]/12'
@@ -1257,7 +1273,22 @@ export const GoalDetailPage: React.FC = () => {
                 AI Breakdown
               </Button>
               {goal.status !== 'completed' ? (
-                <Button size="sm" onClick={() => handleStatusChange('completed')}>
+                <Button
+                  size="sm"
+                  onClick={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    playInterfaceSound('complete');
+                    triggerMicroHaptic('confirm');
+                    emitMechaVfx({
+                      x: rect.left + rect.width / 2,
+                      y: rect.top + rect.height / 2,
+                      color: '#22FF9B',
+                      xpLabel: undefined,
+                      sparkCount: 12,
+                    });
+                    void handleStatusChange('completed');
+                  }}
+                >
                   <Flag className="w-3.5 h-3.5" />
                   Complete (+120 XP)
                 </Button>
@@ -1308,7 +1339,21 @@ export const GoalDetailPage: React.FC = () => {
                 <li key={m.id} className="px-2.5 py-1.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)] flex items-center justify-between gap-2">
                   <button
                     type="button"
-                    onClick={() => toggleMilestone(m)}
+                    onClick={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      if (!m.completed) {
+                        playInterfaceSound('complete');
+                        triggerMicroHaptic('detent');
+                        emitMechaVfx({
+                          x: rect.left + rect.width / 2,
+                          y: rect.top + rect.height / 2,
+                          color: '#2CF6FF',
+                          xpLabel: undefined,
+                          sparkCount: 8,
+                        });
+                      }
+                      void toggleMilestone(m);
+                    }}
                     className="flex items-center gap-2 text-left flex-1 cursor-pointer min-h-[28px]"
                   >
                     {m.completed ? (
