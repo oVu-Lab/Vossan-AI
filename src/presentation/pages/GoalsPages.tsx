@@ -57,6 +57,7 @@ const GOAL_STARTERS: Array<{
   horizon: GoalHorizon;
   priority: PriorityLevel;
   offsetDays: number;
+  milestones: [string, string, string];
 }> = [
   {
     code: 'BP-01',
@@ -67,6 +68,7 @@ const GOAL_STARTERS: Array<{
     horizon: 'short',
     priority: 'high',
     offsetDays: 30,
+    milestones: ['Define project scope & wireframes', 'Build core interactive features', 'Publish live build & case study'],
   },
   {
     code: 'BP-02',
@@ -77,6 +79,7 @@ const GOAL_STARTERS: Array<{
     horizon: 'medium',
     priority: 'medium',
     offsetDays: 60,
+    milestones: ['3x weekly base runs', 'Reach continuous 3K', 'Run comfortable 5K'],
   },
   {
     code: 'BP-03',
@@ -87,6 +90,7 @@ const GOAL_STARTERS: Array<{
     horizon: 'medium',
     priority: 'high',
     offsetDays: 75,
+    milestones: ['Complete core study modules', 'Finish 3 practical exercises', 'Pass self-audit capstone'],
   },
   {
     code: 'BP-04',
@@ -97,6 +101,7 @@ const GOAL_STARTERS: Array<{
     horizon: 'long',
     priority: 'medium',
     offsetDays: 120,
+    milestones: ['Daily 2m concise opener', '4 weekly listening drills', 'Weekly confidence reflection'],
   },
 ];
 
@@ -331,6 +336,7 @@ export const GoalsPage: React.FC = () => {
     setHorizon(starter.horizon);
     setPriority(starter.priority);
     setTargetDate(addDays(today, starter.offsetDays));
+    setNotes(starter.milestones.map((m, i) => `W${i + 1}: ${m}`).join('\n'));
     setFormError(null);
     setModalOpen(true);
   };
@@ -429,17 +435,11 @@ export const GoalsPage: React.FC = () => {
                 { xPct: 64, yPct: 34, sx: 640, sy: 68 },
                 { xPct: 86, yPct: 20, sx: 860, sy: 40 },
               ];
-              const blueprintMilestones: string[][] = [
-                ['Lock 90m focus window', 'Complete 10 deep sessions', 'Ship target milestone'],
-                ['3x weekly base runs', 'Reach continuous 3K', 'Run comfortable 5K'],
-                ['Complete core curriculum', 'Build 3 applied drills', 'Pass self-audit project'],
-                ['Daily 2m concise opener', '4 weekly practice drills', 'Lead live group briefing'],
-              ];
               const safeIdx = selectedBlueprintIdx % GOAL_STARTERS.length;
               const activeStarter = GOAL_STARTERS[safeIdx];
               const activeAccent = accentColors[safeIdx];
               const activeCoord = nodeCoords[safeIdx];
-              const activeMilestones = blueprintMilestones[safeIdx];
+              const activeMilestones = activeStarter.milestones;
 
               return (
                 <div className="flex flex-col gap-3 flex-1 min-h-0 overflow-y-auto overscroll-contain">
@@ -554,7 +554,14 @@ export const GoalsPage: React.FC = () => {
                               />
                             </span>
                             <span
-                              className={`pointer-events-none absolute top-full mt-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.12em] transition-colors ${
+                              data-testid={`goal-horizon-node-label-${idx + 1}`}
+                              className={`pointer-events-none absolute top-full mt-1.5 whitespace-nowrap px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.12em] transition-colors ${
+                                idx === GOAL_STARTERS.length - 1
+                                  ? 'right-0 sm:right-auto sm:left-1/2 sm:-translate-x-1/2'
+                                  : idx === 0
+                                    ? 'left-0 sm:left-1/2 sm:-translate-x-1/2'
+                                    : 'left-1/2 -translate-x-1/2'
+                              } ${
                                 isSelected
                                   ? 'bg-[var(--surface-panel)]/95 text-[var(--ink-primary)] border border-[var(--endfield-accent)]/60 shadow-sm'
                                   : 'bg-[var(--surface-canvas)]/80 text-[var(--ink-secondary)] group-hover:text-[var(--ink-primary)]'
