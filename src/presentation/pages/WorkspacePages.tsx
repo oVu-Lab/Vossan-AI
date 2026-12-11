@@ -47,6 +47,7 @@ import {
   recordBackupTimestamp,
 } from '../../domain/backupSafety';
 import { useApp } from '../context/AppContext';
+import { emitMechaVfx } from '../design-system/MechaVfxLayer';
 import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
 import { usePremium } from '../context/PremiumContext';
 import { usePWAInstall, usePwaUpdate, useStoragePersistence } from '../hooks/usePlatformHooks';
@@ -152,6 +153,15 @@ export const ProfilePage: React.FC = () => {
         displayName: displayName.trim() || 'Explorer',
         bio: bio.trim(),
         focusAreas,
+      });
+      playInterfaceSound('complete');
+      triggerMicroHaptic('confirm');
+      emitMechaVfx({
+        x: Math.round(window.innerWidth * 0.5),
+        y: Math.round(window.innerHeight * 0.38),
+        color: '#2CF6FF',
+        xpLabel: undefined,
+        sparkCount: 8,
       });
       pushToast({ title: 'Profile updated locally', tone: 'success' });
     } finally {
@@ -1096,6 +1106,15 @@ export const DataManagementPage: React.FC = () => {
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
+    playInterfaceSound('complete');
+    triggerMicroHaptic('confirm');
+    emitMechaVfx({
+      x: Math.round(window.innerWidth * 0.5),
+      y: Math.round(window.innerHeight * 0.34),
+      color: '#2CF6FF',
+      xpLabel: undefined,
+      sparkCount: 8,
+    });
     pushToast({ title: 'JSON backup exported', description: 'Zero secrets included.', tone: 'success' });
     recordBackupTimestamp();
     setLastBackupAt(readLastBackupAt());
@@ -1292,7 +1311,10 @@ export const DataManagementPage: React.FC = () => {
         </div>
 
         {storageInfo?.evictionRiskNote && (
-          <p className="text-[11px] text-[var(--ink-muted)] leading-snug">{storageInfo.evictionRiskNote}</p>
+          <details className="vossan-disclosure">
+            <summary>Storage Persistence Details</summary>
+            <p className="text-[11px] text-[var(--ink-muted)] leading-snug mt-1.5">{storageInfo.evictionRiskNote}</p>
+          </details>
         )}
       </section>
 
@@ -1559,58 +1581,90 @@ export const PrivacyPage: React.FC = () => {
 
       {/* Scannable Numbered Architecture Ledger (01-06) — Zero 3x2 Box Wall */}
       <ol className="divide-y divide-[var(--endfield-hairline)]">
-        <li className="py-3.5 grid grid-cols-1 md:grid-cols-[200px_minmax(0,1fr)] gap-2 md:gap-6 items-baseline">
+        <li className="py-3 grid grid-cols-1 md:grid-cols-[200px_minmax(0,1fr)] gap-2 md:gap-6 items-baseline">
           <div className="flex items-center gap-2">
             <span className="font-mono text-[11px] font-semibold text-[var(--endfield-accent)]">01</span>
             <Database className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
             <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">Local-First Storage</h2>
           </div>
-          <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-            Your workspace — habits, goals, tasks, reflections, workouts, meals, focus sessions, and local AI conversation history — lives on your device in IndexedDB (<code className="font-mono text-[11px] text-[var(--ink-primary)]">{APP_CONFIG.dbName}</code>). The Free Plan requires no account and performs zero background cloud sync.
-          </p>
+          <div className="space-y-1">
+            <p className="text-xs text-[var(--ink-primary)] font-medium">
+              All workspace data stays on-device in IndexedDB · Zero background sync.
+            </p>
+            <details className="vossan-disclosure">
+              <summary>Details</summary>
+              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed mt-1.5">
+                Your workspace — habits, goals, tasks, reflections, workouts, meals, focus sessions, and local AI conversation history — lives on your device in IndexedDB (<code className="font-mono text-[11px] text-[var(--ink-primary)]">{APP_CONFIG.dbName}</code>). The Free Plan requires no account and performs zero background cloud sync.
+              </p>
+            </details>
+          </div>
         </li>
 
-        <li className="py-3.5 grid grid-cols-1 md:grid-cols-[200px_minmax(0,1fr)] gap-2 md:gap-6 items-baseline">
+        <li className="py-3 grid grid-cols-1 md:grid-cols-[200px_minmax(0,1fr)] gap-2 md:gap-6 items-baseline">
           <div className="flex items-center gap-2">
             <span className="font-mono text-[11px] font-semibold text-[var(--endfield-accent)]">02</span>
             <Sliders className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
             <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">AI Request Modes</h2>
           </div>
           <div className="space-y-1.5">
-            <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-              <strong className="text-[var(--ink-primary)]">Direct BYOK:</strong> prompts, selected context, images, and your key go directly browser → provider. <strong className="text-[var(--ink-primary)]">Server proxy:</strong> temporary per-session AES-256-GCM storage, idempotency cache, HttpOnly <code className="font-mono text-[11px]">meridian_ai_sid</code> cookie, 24h expiry. Explicit disclosure approval is required before any request leaves your browser.
-            </p>
-            <Link to="/ai-setup" className="inline-block font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--endfield-accent)] hover:underline">
-              Manage AI Setup →
-            </Link>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-[var(--ink-primary)] font-medium">
+                Direct BYOK or 24h encrypted proxy · Explicit approval before sending.
+              </p>
+              <Link to="/ai-setup" className="inline-block font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--endfield-accent)] hover:underline shrink-0">
+                Manage AI Setup →
+              </Link>
+            </div>
+            <details className="vossan-disclosure">
+              <summary>Details</summary>
+              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed mt-1.5">
+                <strong className="text-[var(--ink-primary)]">Direct BYOK:</strong> prompts, selected context, images, and your key go directly browser → provider. <strong className="text-[var(--ink-primary)]">Server proxy:</strong> temporary per-session AES-256-GCM storage, idempotency cache, HttpOnly <code className="font-mono text-[11px]">meridian_ai_sid</code> cookie, 24h expiry. Explicit disclosure approval is required before any request leaves your browser.
+              </p>
+            </details>
           </div>
         </li>
 
-        <li className="py-3.5 grid grid-cols-1 md:grid-cols-[200px_minmax(0,1fr)] gap-2 md:gap-6 items-baseline">
+        <li className="py-3 grid grid-cols-1 md:grid-cols-[200px_minmax(0,1fr)] gap-2 md:gap-6 items-baseline">
           <div className="flex items-center gap-2">
             <span className="font-mono text-[11px] font-semibold text-[var(--endfield-accent)]">03</span>
             <Globe className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
             <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">External Services &amp; Media</h2>
           </div>
-          <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-            Loading the web app uses standard hosting/asset requests (Cloudflare infrastructure, Turnstile where applicable, Google Fonts). External AI providers process requests under their own terms. Posture camera mirror stays strictly on-device; Food/Outfit photos transmit only when you click Analyze. No analytics SDK or live ad scripts load in this build.
-          </p>
+          <div className="space-y-1">
+            <p className="text-xs text-[var(--ink-primary)] font-medium">
+              Camera mirror stays on-device · No analytics SDK or live ad scripts.
+            </p>
+            <details className="vossan-disclosure">
+              <summary>Details</summary>
+              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed mt-1.5">
+                Loading the web app uses standard hosting/asset requests (Cloudflare infrastructure, Turnstile where applicable, Google Fonts). External AI providers process requests under their own terms. Posture camera mirror stays strictly on-device; Food/Outfit photos transmit only when you click Analyze. No analytics SDK or live ad scripts load in this build.
+              </p>
+            </details>
+          </div>
         </li>
 
-        <li className="py-3.5 grid grid-cols-1 md:grid-cols-[200px_minmax(0,1fr)] gap-2 md:gap-6 items-baseline">
+        <li className="py-3 grid grid-cols-1 md:grid-cols-[200px_minmax(0,1fr)] gap-2 md:gap-6 items-baseline">
           <div className="flex items-center gap-2">
             <span className="font-mono text-[11px] font-semibold text-[var(--endfield-accent)]">04</span>
             <Lock className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
             <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">Optional Sync &amp; Portability</h2>
           </div>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-              IndexedDB remains primary. Optional cloud sync is selective; reflections and AI chat history stay local by default and require separate opt-in plus client-side AES-256-GCM end-to-end encryption.
-            </p>
-            <div className="flex items-center gap-2 shrink-0">
-              <Link to="/data"><Button variant="secondary" size="sm">Data Management</Button></Link>
-              <Link to="/pricing"><Button variant="ghost" size="sm">Compare Plans</Button></Link>
+          <div className="space-y-1.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <p className="text-xs text-[var(--ink-primary)] font-medium">
+                Selective opt-in cloud sync with client-side AES-256-GCM encryption.
+              </p>
+              <div className="flex items-center gap-2 shrink-0">
+                <Link to="/data"><Button variant="secondary" size="sm">Data Management</Button></Link>
+                <Link to="/pricing"><Button variant="ghost" size="sm">Compare Plans</Button></Link>
+              </div>
             </div>
+            <details className="vossan-disclosure">
+              <summary>Details</summary>
+              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed mt-1.5">
+                IndexedDB remains primary. Optional cloud sync is selective; reflections and AI chat history stay local by default and require separate opt-in plus client-side AES-256-GCM end-to-end encryption.
+              </p>
+            </details>
           </div>
         </li>
 
@@ -1681,13 +1735,16 @@ export const PrivacyPage: React.FC = () => {
             <Shield className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
             <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">AI Provider Eligibility</h2>
           </div>
-          <div className="space-y-1">
-            <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-              No global country or age declaration is required for the local workspace. Each third-party AI provider is evaluated independently when connected. Google Gemini enforces its own 18+ and regional terms; Vossan never collects DOB or infers jurisdiction from IP.
-            </p>
-            <p className="text-[11px] text-[var(--ink-muted)]" data-testid="privacy-eligibility-status">
+          <div className="space-y-2">
+            <p className="text-xs text-[var(--ink-secondary)] leading-relaxed" data-testid="privacy-eligibility-status">
               Provider declarations are stored only for connected providers. No global eligibility declaration is collected.
             </p>
+            <details className="vossan-disclosure">
+              <summary>Provider eligibility policy</summary>
+              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed pt-1.5">
+                No global country or age declaration is required for the local workspace. Each third-party AI provider is evaluated independently when connected. Google Gemini enforces its own 18+ and regional terms; Vossan never collects DOB or infers jurisdiction from IP.
+              </p>
+            </details>
           </div>
         </li>
       </ol>
