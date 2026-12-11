@@ -272,7 +272,7 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
 
       const apiHeaders = buildApiSecurityHeaders(isHttps);
       const allowedOrigins = parseAllowedOrigins(env.ALLOWED_ORIGINS, environment);
-      const cors = evaluateCors(request, { allowedOrigins, allowCredentials: true });
+      const cors = evaluateCors(request, { allowedOrigins, allowCredentials: true, environment });
       const existingSid = extractSessionIdFromCookie(request);
       const existingAuthSid = extractAuthSessionIdFromCookie(request);
       const sid = existingSid ?? generateSessionId();
@@ -367,6 +367,7 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
           sessionId: existingSid,
           authSessionId: existingAuthSid,
           allowedOrigins,
+          environment,
           csrfSigningSecret: env.CSRF_SIGNING_SECRET,
           requireStrictCsrfToken: env.REQUIRE_STRICT_CSRF_TOKEN === 'true',
           nowMs: nowProvider(),
@@ -435,6 +436,7 @@ export function createMeridianWorkerHandler(options: MeridianWorkerHandlerOption
           request,
           sessionId: waitlistSid,
           allowedOrigins,
+          environment,
           csrfSigningSecret: env.CSRF_SIGNING_SECRET,
           requireStrictCsrfToken: true,
           nowMs: nowProvider(),

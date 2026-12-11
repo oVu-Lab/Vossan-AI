@@ -26,7 +26,7 @@ This step-by-step guide walks you through deploying Vossan AI's **Preview** envi
 
 ---
 
-## Part A — Backend API Worker Setup (`wrangler.jsonc`)
+## Part A — Backend API Worker Setup (`wrangler.worker.jsonc`)
 
 ### Step 2 — Create the Preview D1 Database
 
@@ -40,18 +40,18 @@ This step-by-step guide walks you through deploying Vossan AI's **Preview** envi
 npx wrangler d1 create meridian-premium-db-preview
 ```
 
-### Step 3 — Update `wrangler.jsonc` (`env.preview` Only)
+### Step 3 — Verify `wrangler.worker.jsonc` (`env.preview` Only)
 
-Open `wrangler.jsonc` and edit **only** the `env.preview` block:
-1. Replace `REPLACE_WITH_PREVIEW_D1_DATABASE_ID` with the UUID from Step 2.
-2. Replace `REPLACE_WITH_PREVIEW_BRANCH` in `ALLOWED_ORIGINS` and `TURNSTILE_EXPECTED_HOSTNAME` with your chosen Pages Preview branch name (for example, `preview` so the Preview origin is `https://<branch>.vossan-ai.pages.dev`).
+Open `wrangler.worker.jsonc` and check **only** the `env.preview` block:
+1. Confirm `env.preview.d1_databases[0].database_id` points to your `meridian-premium-db-preview` UUID (never Production).
+2. `env.preview.vars.ALLOWED_ORIGINS` is preconfigured to `"https://*.vossan-ai.pages.dev"`, which safely allows single-label Cloudflare Pages commit (`https://<hash>.vossan-ai.pages.dev`) and branch (`https://<branch>.vossan-ai.pages.dev`) preview URLs in `preview` mode only (never in `production`, and never matching the bare `https://vossan-ai.pages.dev` production apex).
 
 ### Step 4 — Apply Preview D1 Migrations (in Exact Order)
 
 Applies `migrations/0001_premium_initial_schema.sql` then `migrations/0002_auth_recovery_and_verification.sql` to `meridian-premium-db-preview` only:
 
 ```bash
-npx wrangler d1 migrations apply meridian-premium-db-preview --remote --env preview
+npx wrangler d1 migrations apply meridian-premium-db-preview --remote --env preview -c wrangler.worker.jsonc
 ```
 
 **Verify Step 4**: In **Storage & Databases → D1 SQL Database → meridian-premium-db-preview → Tables**, confirm all 13 tables exist (`users`, `user_sessions`, `devices`, `sync_records`, `applied_mutations`, `sync_cursors`, `xp_ledger_entries`, `day_session_records`, `community_posts`, `community_comments`, `community_reports`, `account_lifecycle_events`, `auth_action_tokens`).
@@ -59,8 +59,8 @@ npx wrangler d1 migrations apply meridian-premium-db-preview --remote --env prev
 ### Step 5 — Deploy the Preview Backend Worker
 
 ```bash
-npx wrangler deploy --env preview --dry-run
-npx wrangler deploy --env preview
+npx wrangler deploy --env preview --dry-run -c wrangler.worker.jsonc
+npx wrangler deploy --env preview -c wrangler.worker.jsonc
 ```
 
 Because `env.preview.workers_dev` is `false`, `vossan-ai-preview` is **not** exposed as a primary `*.workers.dev` website — it is called privately by Cloudflare Pages through the `MERIDIAN_API` Service Binding.
@@ -72,10 +72,10 @@ Because `env.preview.workers_dev` is `false`, `vossan-ai-preview` is **not** exp
 Generate random 32-byte hex secrets locally (`openssl rand -hex 32`) and enter them via CLI or Dashboard (**Workers & Pages → vossan-ai-preview → Settings → Variables and Secrets**):
 
 ```bash
-npx wrangler secret put SESSION_ENCRYPTION_KEY --env preview
-npx wrangler secret put CSRF_SIGNING_SECRET --env preview
+npx wrangler secret put SESSION_ENCRYPTION_KEY --env preview -c wrangler.worker.jsonc
+npx wrangler secret put CSRF_SIGNING_SECRET --env preview -c wrangler.worker.jsonc
 # Optional server-default Gemini key (users can always use direct browser BYOK without this):
-npx wrangler secret put GEMINI_API_KEY --env preview
+npx wrangler secret put GEMINI_API_KEY --env preview -c wrangler.worker.jsonc
 ```
 
 ---
