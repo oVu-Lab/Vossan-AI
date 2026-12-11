@@ -49,7 +49,6 @@ import {
 import { AmbientCommandBackdrop, CommandHeader, SegmentedGauge } from '../design-system/hud';
 import { Button, Input, PageHeader, SectionHeader } from '../design-system/primitives';
 import { AnimatePresence, motion } from 'motion/react';
-import { emitMechaVfx } from '../design-system/MechaVfxLayer';
 import { MECHA_SPRING_DETENT, MECHA_SPRING_SNAPPY, triggerMicroHaptic } from '../design-system/interactionCraft';
 import { playInterfaceSound } from '../design-system/sound';
 import { MeridianMark } from '../design-system/BrandMark';
@@ -379,6 +378,21 @@ export const OnboardingPage: React.FC = () => {
       runAutomaticReviewTransition(session);
     }
   }, [hydrated, session, isStreaming, isSynthesizing, runAutomaticReviewTransition]);
+
+  const stageOrderIndex = (stage: CalibrationSessionState['stage']): number => {
+    if (stage === 'intro') return 0;
+    if (stage === 'connect_ai') return 1;
+    if (stage === 'conversation') return 2;
+    if (stage === 'review') return 3;
+    return 4;
+  };
+  const currentStage = session?.stage ?? 'intro';
+  const [trackedStage, setTrackedStage] = useState<CalibrationSessionState['stage']>(currentStage);
+  const [stageSlideDir, setStageSlideDir] = useState<1 | -1>(1);
+  if (trackedStage !== currentStage) {
+    setTrackedStage(currentStage);
+    setStageSlideDir(stageOrderIndex(currentStage) >= stageOrderIndex(trackedStage) ? 1 : -1);
+  }
 
   const stageMeta = useMemo(() => {
     const stage = session?.stage ?? 'intro';
@@ -820,14 +834,7 @@ export const OnboardingPage: React.FC = () => {
       setTimeout(() => {
         playInterfaceSound('complete');
         triggerMicroHaptic('confirm');
-        emitMechaVfx({
-          x: Math.round(window.innerWidth * 0.5),
-          y: Math.round(window.innerHeight * 0.42),
-          color: '#22FF9B',
-          xpLabel: undefined,
-          sparkCount: 14,
-        });
-        navigate('/', { replace: true });
+        navigate('/', { replace: true, state: { onboardingLaunchBurst: true } });
       }, 850);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to commit your initial workspace.';
@@ -889,7 +896,13 @@ export const OnboardingPage: React.FC = () => {
 
         {/* STAGE A: PERSONAL INTRODUCTION */}
         <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={session.stage} initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -8, transition: { duration: 0.08 } }} transition={MECHA_SPRING_SNAPPY}>
+        <motion.div
+          key={session.stage}
+          initial={{ opacity: 0, x: stageSlideDir * 12 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: stageSlideDir * -10, transition: { duration: 0.08 } }}
+          transition={MECHA_SPRING_SNAPPY}
+        >
         {session.stage === 'intro' && (
           <div className="py-3.5 space-y-3.5">
             <div className="space-y-1">
