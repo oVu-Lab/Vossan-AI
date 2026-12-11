@@ -532,90 +532,63 @@ export const WorkoutsDashboardPage: React.FC = () => {
               <div className="flex items-center gap-2">
                 <span className="endfield-invert-plate">WK-02</span>
                 <h2 className="font-display text-sm font-semibold uppercase tracking-[0.06em] text-[var(--ink-primary)]">
-                  7-Day Cadence
+                  Session Log
                 </h2>
               </div>
               <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)] tabular-nums">
-                {last7Count}/{weeklyGoalSessions} wk
+                {sessions.length} logged
               </span>
             </div>
 
-            {/* Weekly Target Gauge */}
-            <div className="space-y-2">
-              <div className="flex items-baseline justify-between gap-2">
-                <div className="flex items-baseline gap-1.5">
-                  <span className="font-display text-3xl font-bold tabular-nums text-[var(--ink-primary)]">
-                    {last7Count}
-                  </span>
-                  <span className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                    / {weeklyGoalSessions} target
-                  </span>
-                </div>
-                <span className="font-mono text-xs font-semibold tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                  {weeklyProgressPct}%
+            {/* Non-duplicated Session Averages */}
+            <div className="grid grid-cols-2 gap-3 pb-3 border-b border-[var(--border-subtle)]/75">
+              <div>
+                <span className="block font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                  AVG DURATION
+                </span>
+                <span className="block font-display text-2xl font-bold tabular-nums text-[var(--ink-primary)] mt-0.5">
+                  {avgMinutes}<span className="font-mono text-[11px] font-normal text-[var(--ink-muted)] ml-0.5">m</span>
                 </span>
               </div>
-              <SegmentedGauge
-                percent={weeklyProgressPct}
-                segments={12}
-                height={6}
-                color={weeklyProgressPct >= 100 ? 'var(--signal-emerald)' : 'var(--accent-primary)'}
-                label="Weekly movement volume target"
-              />
-            </div>
-
-            {/* Proportional 7-Day Activity Strip */}
-            <div className="grid grid-cols-7 gap-1.5 items-end pt-1">
-              {last7Days.map((day) => {
-                const active = day.mins > 0;
-                const maxDayMins = Math.max(30, ...last7Days.map((d) => d.mins));
-                const barHeightPct = active ? Math.max(22, Math.round((day.mins / maxDayMins) * 100)) : 8;
-                return (
-                  <div key={day.key} className="flex flex-col items-center gap-1">
-                    <div className="h-12 w-full flex items-end justify-center bg-[var(--surface-panel)]/40 border-b border-[var(--border-subtle)] px-1 pb-0.5">
-                      <div
-                        className="w-full transition-[height] duration-300"
-                        style={{
-                          height: `${barHeightPct}%`,
-                          backgroundColor: active
-                            ? 'var(--signal-emerald)'
-                            : day.isToday
-                              ? 'var(--accent-primary)'
-                              : 'var(--border-subtle)',
-                          opacity: active ? 0.92 : day.isToday ? 0.5 : 0.4,
-                        }}
-                      />
-                    </div>
-                    <span className={`font-mono text-[9px] uppercase ${day.isToday ? 'text-[var(--accent-strong)] dark:text-[var(--accent-primary)] font-semibold' : 'text-[var(--ink-muted)]'}`}>
-                      {day.dayLabel.slice(0, 2)}
-                    </span>
-                    <span className={`font-mono text-[9.5px] tabular-nums ${active ? 'text-[var(--ink-primary)] font-semibold' : 'text-[var(--ink-muted)]'}`}>
-                      {active ? `${day.mins}m` : '·'}
-                    </span>
-                  </div>
-                );
-              })}
+              <div>
+                <span className="block font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                  COMPLETED
+                </span>
+                <span className="block font-display text-2xl font-bold tabular-nums text-[var(--signal-emerald)] mt-0.5">
+                  {sessions.length}
+                </span>
+              </div>
             </div>
 
             {/* Hairline Recent Activity Log */}
-            <div className="pt-3 border-t border-[var(--border-subtle)]">
-              <SectionHeader title="Recent Sessions" subtitle={`${sessions.length} logged`} />
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                  RECENT SESSIONS
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setActivityModal(true)}
+                  className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--endfield-accent)] hover:underline cursor-pointer"
+                >
+                  + Log Movement
+                </button>
+              </div>
               {sessions.length === 0 ? (
-                <div className="py-2.5 flex items-center justify-between gap-2 border-l-2 border-[var(--border-subtle)] pl-3">
-                  <div>
-                    <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">LOG-00 // READY</p>
-                    <p className="text-[11px] text-[var(--ink-muted)]">No sessions logged yet.</p>
-                  </div>
-                  <Button size="sm" variant="secondary" className="shrink-0 sm:!min-h-[26px] !py-0.5 !px-2.5" onClick={() => setActivityModal(true)}>
-                    + Log
-                  </Button>
+                <div className="py-3 border-l-2 border-[var(--border-strong)] pl-3 space-y-2">
+                  <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                    LOG-00 // READY
+                  </p>
+                  <p className="text-xs text-[var(--ink-muted)] leading-relaxed">
+                    Launch a conditioning routine on the left, tap a 1-click quick preset, or log a custom session.
+                  </p>
                 </div>
               ) : (
                 <ul className="divide-y divide-[var(--border-subtle)]/55">
-                  {sessions.slice(0, 6).map((session) => (
+                  {sessions.slice(0, 8).map((session) => (
                     <li
                       key={session.id}
-                      className="flex items-center justify-between gap-2 py-1.5 first:pt-0 last:pb-0"
+                      className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0"
                     >
                       <div className="min-w-0">
                         <p className="truncate text-xs font-medium text-[var(--ink-primary)]">{session.title}</p>
@@ -638,9 +611,20 @@ export const WorkoutsDashboardPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between text-[10px] font-mono text-[var(--ink-muted)]">
-            <span>MOVEMENT REWARD</span>
-            <span className="text-[var(--highlight-primary)] font-semibold">+30 pending XP / session</span>
+          <div className="pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
+            <Link
+              to="/workouts/library"
+              className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)] hover:text-[var(--endfield-accent)] transition-colors"
+            >
+              Exercise Library →
+            </Link>
+            <button
+              type="button"
+              onClick={() => navigate('/workouts/session')}
+              className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--endfield-accent)] hover:underline cursor-pointer"
+            >
+              Free Session →
+            </button>
           </div>
         </aside>
       </div>
