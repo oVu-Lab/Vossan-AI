@@ -2508,7 +2508,7 @@ html[data-hud-intensity="minimal"] .vossan-optical-field {
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--text-secondary);
+  color: var(--ink-secondary);
   user-select: none;
   transition: color 140ms ease;
 }
