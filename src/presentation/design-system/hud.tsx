@@ -651,7 +651,7 @@ export const TelemetryMetric: React.FC<{
 export const LiveOperatingEq: React.FC<{
   label?: string;
   className?: string;
-}> = ({ label = 'OP // LIVE', className = '' }) => (
+}> = ({ label = 'LIVE', className = '' }) => (
   <span
     aria-hidden="true"
     className={`inline-flex items-center gap-1.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-hover)] select-none ${className}`}
@@ -1396,7 +1396,11 @@ export const AmbientCommandBackdrop: React.FC<{
     return () => document.removeEventListener('visibilitychange', syncVisibility);
   }, []);
 
+  const isSereneRoute = Boolean(pathname?.startsWith('/breathing'));
+  const showFlankingStreams = !reducedMotion && !isSereneRoute;
   const edgeCoords = ['00', '10', '20', '30', '40', '50', '60', '70', '80', '90'];
+  const leftHex = ['0xA1', '0xC4', '0x1F', '0x8E', '0x3B', '0xD0', '0x72', '0xE9'];
+  const rightHex = ['0x4D', '0x9A', '0x2C', '0xF1', '0x68', '0xB3', '0x0E', '0x57'];
 
   return (
     <div
@@ -1449,6 +1453,71 @@ export const AmbientCommandBackdrop: React.FC<{
           </div>
         ))}
       </div>
+
+      {/* Layer 4: Dynamic Flanking Data-Stream Backdrop (visible in desktop gutters outside HudViewport) */}
+      {showFlankingStreams && (
+        <>
+          <div
+            data-testid="flanking-data-stream-left"
+            className="vossan-flank-gutter vossan-flank-gutter-left hidden lg:block"
+          >
+            {/* Parallax altitude tick rail */}
+            <div className="vossan-stream-tick-rail left-2" />
+            {/* Primary Cryo-Cyan telemetry conduit */}
+            <div className="vossan-stream-conduit left-[32%]">
+              <span
+                className="vossan-stream-packet h-12"
+                style={{ '--stream-dur': '8.5s', '--stream-delay': '-1.2s' } as React.CSSProperties}
+              />
+              <span
+                className="vossan-stream-packet h-7"
+                style={{ '--stream-dur': '11.5s', '--stream-delay': '-6.4s' } as React.CSSProperties}
+              />
+            </div>
+            {/* Secondary Ignition-Orange signal pulse conduit */}
+            <div className="vossan-stream-conduit vossan-stream-conduit-signal left-[64%]">
+              <span
+                className="vossan-stream-packet vossan-stream-packet-signal h-9"
+                style={{ '--stream-dur': '12.8s', '--stream-delay': '-3.6s' } as React.CSSProperties}
+              />
+            </div>
+            {/* Subtle hex telemetry column on xl+ */}
+            <div className="vossan-stream-hex-col hidden xl:flex left-[74%]">
+              {leftHex.map((h) => (
+                <span key={h}>{h}</span>
+              ))}
+            </div>
+          </div>
+
+          <div
+            data-testid="flanking-data-stream-right"
+            className="vossan-flank-gutter vossan-flank-gutter-right hidden lg:block"
+          >
+            <div className="vossan-stream-tick-rail right-2" />
+            <div className="vossan-stream-conduit right-[32%]">
+              <span
+                className="vossan-stream-packet h-14"
+                style={{ '--stream-dur': '9.4s', '--stream-delay': '-2.8s' } as React.CSSProperties}
+              />
+              <span
+                className="vossan-stream-packet h-6"
+                style={{ '--stream-dur': '13.2s', '--stream-delay': '-8.1s' } as React.CSSProperties}
+              />
+            </div>
+            <div className="vossan-stream-conduit vossan-stream-conduit-signal right-[64%]">
+              <span
+                className="vossan-stream-packet vossan-stream-packet-signal h-8"
+                style={{ '--stream-dur': '11.2s', '--stream-delay': '-5.0s' } as React.CSSProperties}
+              />
+            </div>
+            <div className="vossan-stream-hex-col hidden xl:flex right-[74%] items-end">
+              {rightHex.map((h) => (
+                <span key={h}>{h}</span>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
 
       {/* Static ultra-subtle architectural side framing */}
       <SciFiSideEnvironments pathname={pathname} reducedMotion={reducedMotion} />
