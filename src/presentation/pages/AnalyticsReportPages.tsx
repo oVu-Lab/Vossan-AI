@@ -41,6 +41,8 @@ import {
   SegmentedTabs,
   SkeletonBlock,
 } from '../design-system/primitives';
+import { AnimatePresence, motion } from 'motion/react';
+import { MECHA_SPRING_SNAPPY } from '../design-system/interactionCraft';
 import { CommandHeader, SegmentedGauge } from '../design-system/hud';
 import { useSyncedQueryParam } from '../hooks/useUrlSyncedState';
 import {
@@ -233,6 +235,15 @@ export const AnalyticsPage: React.FC = () => {
         </div>
       )}
 
+      <AnimatePresence mode="wait" initial={false}>
+      <motion.div
+        key={preset}
+        initial={{ opacity: 0, y: 4 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, transition: { duration: 0.08 } }}
+        transition={MECHA_SPRING_SNAPPY}
+        className="flex flex-col gap-4"
+      >
       {/* Unboxed Baseline-Aligned KPI Telemetry Strip */}
       <div
         data-testid="analytics-telemetry-ribbon"
@@ -415,6 +426,9 @@ export const AnalyticsPage: React.FC = () => {
           </div>
         </section>
       </div>
+
+      </motion.div>
+      </AnimatePresence>
 
       <AdSenseSlot placementId="analytics_sidebar" />
     </div>
@@ -667,6 +681,8 @@ export const WeeklyReportPage: React.FC = () => {
       </section>
 
       {/* Part 2: Open AI Weekly Review & Saved Snapshots */}
+      <AnimatePresence mode="wait" initial={false}>
+      <motion.div key={`${weekOffset}-${selectedSnapshotId ?? "live"}`} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.08 } }} transition={MECHA_SPRING_SNAPPY} className="flex flex-col gap-4">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <section className="lg:col-span-8 flex flex-col gap-3 min-w-0">
           <div>
@@ -789,6 +805,8 @@ export const WeeklyReportPage: React.FC = () => {
           </div>
         </aside>
       </div>
+      </motion.div>
+      </AnimatePresence>
     </div>
   );
 };
