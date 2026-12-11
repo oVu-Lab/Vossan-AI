@@ -1,3 +1,4 @@
+import { motion } from 'motion/react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
@@ -69,7 +70,7 @@ import { mapLevelToSigilTier, ORBITAL_SIGIL_SPECS } from '../design-system/orbit
 import { playInterfaceSound, useSoundSettings } from '../design-system/sound';
 import { useHudIntensity } from '../design-system/useHudIntensity';
 import { useHapticsSettings } from '../effects/haptics';
-import { triggerMicroHaptic } from '../design-system/interactionCraft';
+import { triggerMicroHaptic, MECHA_SPRING_SNAPPY } from '../design-system/interactionCraft';
 
 const FOCUS_AREA_OPTIONS = [
   'Deep Focus',
@@ -564,13 +565,21 @@ export const SettingsPage: React.FC = () => {
                   triggerMicroHaptic('tap');
                   setSettingsSection(sec.id);
                 }}
-                className={`mecha-detent-node shrink-0 lg:w-full text-left px-3 py-2.5 border-l-2 transition-colors cursor-pointer flex items-start gap-2.5 ${
+                className={`mecha-detent-node relative overflow-hidden shrink-0 lg:w-full text-left px-3 py-2.5 transition-colors cursor-pointer flex items-start gap-2.5 ${
                   active
-                    ? 'border-l-[var(--endfield-accent)] bg-[var(--accent-soft)]/70 text-[var(--ink-primary)]'
-                    : 'border-l-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-panel)]/40'
+                    ? 'bg-[var(--accent-soft)]/70 text-[var(--ink-primary)]'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-panel)]/40'
                 }`}
               >
-                <Icon className={`w-4 h-4 shrink-0 mt-0.5 ${active ? 'text-[var(--endfield-accent)]' : 'text-[var(--ink-muted)]'}`} aria-hidden="true" />
+                {active && (
+                  <motion.span
+                    layoutId="settings-section-rail"
+                    transition={MECHA_SPRING_SNAPPY}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-0 top-0 bottom-0 w-[2.5px] bg-[var(--endfield-accent)] shadow-[0_0_10px_var(--endfield-accent)]"
+                  />
+                )}
+                <Icon className={`relative z-10 w-4 h-4 shrink-0 mt-0.5 ${active ? 'text-[var(--endfield-accent)]' : 'text-[var(--ink-muted)]'}`} aria-hidden="true" />
                 <span className="min-w-0">
                   <span className="flex items-center gap-1.5 font-display text-xs font-semibold leading-tight">
                     <span className="font-mono text-[9.5px] text-[var(--ink-muted)]">0{idx + 1}</span>
@@ -586,7 +595,13 @@ export const SettingsPage: React.FC = () => {
         </nav>
 
         {/* Right Open Unboxed Preference Rows */}
-        <div className="min-w-0 lg:border-l lg:border-[var(--endfield-hairline)] lg:pl-7">
+        <motion.div
+          key={settingsSection}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={MECHA_SPRING_SNAPPY}
+          className="min-w-0 lg:border-l lg:border-[var(--endfield-hairline)] lg:pl-7"
+        >
           {settingsSection === 'appearance' && (
             <div className="divide-y divide-[var(--endfield-hairline)]" id="settings-appearance">
               {/* Row 1: Color Mode */}
@@ -1033,7 +1048,7 @@ export const SettingsPage: React.FC = () => {
           )}
 
           {settingsSection === 'consent' && <ConsentManagementSection />}
-        </div>
+        </motion.div>
       </div>
 
       <PwaInstallGuideDialog open={guideOpen} platform={platform} browser={browser} onClose={closeGuide} />
