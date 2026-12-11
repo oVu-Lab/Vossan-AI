@@ -42,6 +42,7 @@ import { ThirdPartyAIDisclosureDialog } from '../components/JustInTimeConsent';
 import { Button, ConfirmDialog, EmptyState, ErrorState, MarkdownView } from '../design-system/primitives';
 import { CommandHeader, SegmentedGauge } from '../design-system/hud';
 import { MOTION_TRANSITIONS, useReducedMotionSafe } from '../design-system/motion';
+import { MECHA_SPRING_SNAPPY, triggerMicroHaptic } from '../design-system/interactionCraft';
 import { playInterfaceSound } from '../design-system/sound';
 import { useHudIntensity, type HudIntensityLevel } from '../design-system/useHudIntensity';
 
@@ -806,8 +807,9 @@ export const AICoachPage: React.FC = () => {
 
       <div className="vossan-neural-terminal grid min-h-0 lg:flex-1 lg:grid-cols-12 overflow-hidden">
         {/* Collapsible Hairline Thread Index Rail (Zero Wrapper Box) */}
+        <AnimatePresence initial={false}>
         {threadsOpen && (
-          <aside className="lg:col-span-3 px-3.5 py-3 flex flex-col max-h-[180px] lg:max-h-full lg:h-full overflow-hidden border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)]">
+          <motion.aside key="coach-thread-rail" initial={reducedMotion ? false : { opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -8, transition: { duration: 0.08 } }} transition={MECHA_SPRING_SNAPPY} className="lg:col-span-3 px-3.5 py-3 flex flex-col max-h-[180px] lg:max-h-full lg:h-full overflow-hidden border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)]">
             <div className="flex items-center justify-between pb-2.5 mb-2 border-b border-[var(--border-subtle)]">
               <p className="font-mono text-[10px] tracking-[0.14em] uppercase text-[var(--ink-muted)]">
                 Threads · {String(data.conversations.length).padStart(2, '0')}
@@ -906,8 +908,9 @@ export const AICoachPage: React.FC = () => {
               })}
             </ul>
           )}
-          </aside>
+          </motion.aside>
         )}
+        </AnimatePresence>
 
         {/* Main Communication Workspace — Open Full-Height Tactical AI Neural Comm-Terminal */}
         <section
@@ -1045,7 +1048,7 @@ export const AICoachPage: React.FC = () => {
                       What would you like clarity on today?
                     </h2>
                     <p className="text-xs text-[var(--ink-secondary)] max-w-md mx-auto">
-                      Select a tactical directive below or transmit any question about your habits, goals, focus, or schedule.
+                      Pick a prompt or ask about your habits, goals, or schedule.
                     </p>
                   </div>
                 </div>
@@ -1057,7 +1060,7 @@ export const AICoachPage: React.FC = () => {
                       key={prompt}
                       type="button"
                       onClick={() => runCoachTurn(prompt)}
-                      className="group w-full flex items-center justify-between gap-4 text-left pl-3 pr-2 py-3 border-l-2 border-l-transparent hover:border-l-[var(--endfield-accent)] hover:bg-[var(--endfield-accent)]/6 transition-all cursor-pointer"
+                      className="vossan-hw-interactive group w-full flex items-center justify-between gap-4 text-left pl-3 pr-2 py-3 border-l-2 border-l-transparent hover:border-l-[var(--endfield-accent)] hover:bg-[var(--endfield-accent)]/6 transition-all cursor-pointer"
                     >
                       <span className="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
                         <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--endfield-accent)] shrink-0">
@@ -1078,8 +1081,11 @@ export const AICoachPage: React.FC = () => {
             ) : (
               <>
                 {activeMessages.map((msg) => (
-                  <article
+                  <motion.article
                     key={msg.id}
+                    initial={reducedMotion ? false : { opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={MECHA_SPRING_SNAPPY}
                     className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
                   >
                     <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--ink-muted)] mb-1.5 inline-flex items-center gap-1.5">
@@ -1119,9 +1125,10 @@ export const AICoachPage: React.FC = () => {
                         proposals={msg.actionProposals}
                         executingIds={executingProposalIds}
                         batchExecuting={batchExecutingMsgId === msg.id}
-                        onConfirm={(proposal, destructiveConfirmed) =>
-                          handleConfirmProposal(msg, proposal, destructiveConfirmed)
-                        }
+                        onConfirm={(proposal, destructiveConfirmed) => {
+                          triggerMicroHaptic('confirm');
+                          return handleConfirmProposal(msg, proposal, destructiveConfirmed);
+                        }}
                         onReject={(proposal) => handleRejectProposal(msg, proposal)}
                         onConfirmAllSafe={() => handleConfirmAllSafe(msg)}
                         onRejectAll={() => handleRejectAll(msg)}
@@ -1180,7 +1187,7 @@ export const AICoachPage: React.FC = () => {
                         ))}
                       </div>
                     )}
-                  </article>
+                  </motion.article>
                 ))}
 
                 {isResponding && respondingConvId === activeConvId && streamingText.length > 0 && (
