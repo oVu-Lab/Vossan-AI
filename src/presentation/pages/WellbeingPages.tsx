@@ -52,7 +52,7 @@ import { triggerMicroHaptic } from '../design-system/interactionCraft';
 /* Screen 19: Posture & Ergonomics Wellness (Clean, Clutter-Free Analysis)    */
 /* -------------------------------------------------------------------------- */
 export const WellnessPage: React.FC = () => {
-  const { data, services, saveWellnessEntry, deleteWellnessEntry } = useApp();
+  const { data, services, saveWellnessEntry, deleteWellnessEntry, pushToast } = useApp();
   const [confirmDeleteEntry, setConfirmDeleteEntry] = useState<WellnessEntry | null>(null);
   const [checklist, setChecklist] = useState({
     screenAtEyeLevel: true,
@@ -152,6 +152,8 @@ export const WellnessPage: React.FC = () => {
     return obs;
   };
 
+  const energyLabels = ['Drained', 'Low', 'Steady', 'Sharp', 'Peak'] as const;
+
   const handleSaveCheckin = async (e: React.FormEvent) => {
     e.preventDefault();
     const vitalityTag = `Vitality: ${energyRating}/5 (${energyLabels[energyRating - 1]})`;
@@ -165,8 +167,14 @@ export const WellnessPage: React.FC = () => {
       createdAt: new Date().toISOString(),
     });
     setNotes('');
-    stopCamera();
-    setRightTab('history');
+    pushToast({
+      title: 'Posture & vitality check-in saved',
+      description: vitalityTag,
+      tone: 'success',
+    });
+    if (!cameraActive) {
+      setRightTab('history');
+    }
   };
 
   const checkedCount = Object.values(checklist).filter(Boolean).length;
@@ -189,8 +197,6 @@ export const WellnessPage: React.FC = () => {
       return next;
     });
   };
-
-  const energyLabels = ['Drained', 'Low', 'Steady', 'Sharp', 'Peak'] as const;
 
   return (
     <div className="flex flex-col gap-4">
