@@ -230,7 +230,7 @@ const UtilityPanelBody: React.FC<UtilityPanelBodyProps> = ({
           <div key={group.id} className="space-y-1">
             {group.title && (
               <p className="font-mono text-[11px] uppercase tracking-[0.13em] text-[var(--ink-secondary)] px-0.5">
-                SYS // {group.title}
+                {group.title}
               </p>
             )}
 
@@ -395,7 +395,7 @@ export const ContextualLeftUtility: React.FC<ContextualLeftUtilityProps> = ({
         <div className="min-w-0">
           <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-primary)] truncate leading-tight">
             <span aria-hidden="true" className="h-[5px] w-[5px] rounded-full bg-[var(--accent-primary)] dark:bg-[#2CF6FF] shrink-0" />
-            <span className="truncate">SYS // {config.title}</span>
+            <span className="truncate">{config.title}</span>
           </p>
           {config.subtitle && (
             <p className="text-xs text-[var(--ink-muted)] truncate mt-0.5 leading-tight">

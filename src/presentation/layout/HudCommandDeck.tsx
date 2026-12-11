@@ -5,6 +5,7 @@ import { motion } from 'motion/react';
 import type { Habit } from '../../domain/types';
 import { isHabitScheduledOnDate } from '../../domain/habits';
 import { Sheet } from '../design-system/Sheet';
+import { MECHA_SPRING_SNAPPY, useHoverIntent } from '../design-system/interactionCraft';
 import { preloadWorkspaceRoute } from '../routing/workspacePreload';
 import {
   isDockSpaceActivationKey,
@@ -153,6 +154,21 @@ export const HudCommandDock: React.FC<{
   const [hoveredTo, setHoveredTo] = useState<string | null>(null);
   const [focusedTo, setFocusedTo] = useState<string | null>(null);
   const [tooltipTo, setTooltipTo] = useState<string | null>(null);
+  const hoverIntent = useHoverIntent<string>({
+    enterDelayMs: 90,
+    exitDelayMs: 120,
+    onIntentEnter: (target) => {
+      if (target.startsWith('/')) {
+        setHoveredTo(target);
+        void preloadWorkspaceRoute(target);
+      }
+      setTooltipTo(target);
+    },
+    onIntentLeave: (target) => {
+      setHoveredTo((prev) => (prev === target ? null : prev));
+      setTooltipTo((prev) => (prev === target ? null : prev));
+    },
+  });
   const [routePulse, setRoutePulse] = useState(0);
   const [modulesOpen, setModulesOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
@@ -188,6 +204,7 @@ export const HudCommandDock: React.FC<{
 
   // Clear stale hover preview and trigger brief transition scan on section change
   useEffect(() => {
+    hoverIntent.cancelAll();
     setHoveredTo(null);
     setFocusedTo(null);
     setTooltipTo(null);
@@ -357,13 +374,10 @@ export const HudCommandDock: React.FC<{
         data-testid={`hud-dock-key${isActive ? '-active' : ''}`}
         aria-describedby={showTooltip ? tooltipId : undefined}
         onPointerEnter={() => {
-          setHoveredTo(item.to);
-          startTooltip(item.to);
-          void preloadWorkspaceRoute(item.to);
+          hoverIntent.scheduleEnter(item.to);
         }}
         onPointerLeave={() => {
-          setHoveredTo((prev) => (prev === item.to ? null : prev));
-          clearTooltip(item.to);
+          hoverIntent.scheduleLeave(item.to);
         }}
         onFocus={() => {
           setFocusedTo(item.to);
@@ -392,7 +406,7 @@ export const HudCommandDock: React.FC<{
             <span aria-hidden="true" className="hud-icon-key-beacon" />
             <motion.span
               layoutId={`hud-active-under-glow-${layoutGroup}`}
-              transition={reducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              transition={reducedMotion ? { duration: 0 } : MECHA_SPRING_SNAPPY}
               aria-hidden="true"
               className="hud-icon-key-pip"
             />
@@ -419,8 +433,8 @@ export const HudCommandDock: React.FC<{
       aria-label={`${label} — ${description}`}
       title={undefined}
       onClick={onClick}
-      onPointerEnter={() => startTooltip(label)}
-      onPointerLeave={() => clearTooltip(label)}
+      onPointerEnter={() => hoverIntent.scheduleEnter(label)}
+      onPointerLeave={() => hoverIntent.scheduleLeave(label)}
       onFocus={() => startTooltip(label)}
       onBlur={() => clearTooltip(label)}
       className={`hud-icon-key hud-octagon-sm relative flex shrink-0 items-center justify-center gap-1.5 ${className}`}
@@ -435,7 +449,7 @@ export const HudCommandDock: React.FC<{
           <span className="text-xs text-[var(--ink-secondary)]">{description}</span>
         </span>
       )}
-      {active && <motion.span layoutId={`hud-active-under-glow-${layoutGroup}`} transition={reducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }} aria-hidden="true" className="hud-icon-key-pip" />}
+      {active && <motion.span layoutId={`hud-active-under-glow-${layoutGroup}`} transition={reducedMotion ? { duration: 0 } : MECHA_SPRING_SNAPPY} aria-hidden="true" className="hud-icon-key-pip" />}
     </button>
   );
 
@@ -537,8 +551,7 @@ export const HudCommandDock: React.FC<{
       aria-label="Section navigation dock"
       data-testid="hud-command-dock"
       onPointerLeave={() => {
-        setHoveredTo(null);
-        setTooltipTo(null);
+        hoverIntent.scheduleLeave();
         if (tooltipTimerRef.current !== null) window.clearTimeout(tooltipTimerRef.current);
         tooltipTimerRef.current = null;
       }}
