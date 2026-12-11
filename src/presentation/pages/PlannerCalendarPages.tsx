@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
+  Calendar,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -128,11 +129,14 @@ export const DailyPlannerPage: React.FC = () => {
   const [savingReflection, setSavingReflection] = useState(false);
   const [bottomTab, setBottomTab] = useState<'reflection' | 'habits' | 'overdue'>('reflection');
   const [debriefOpen, setDebriefOpen] = useState(false);
-  const defaultWindow: DayBlock = (() => {
+  const currentTimeBlock: DayBlock = (() => {
     const h = new Date().getHours();
     return h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening';
   })();
-  const [focusedWindow, setFocusedWindow] = useSessionDraft<DayBlock>('vossan-planner-window', defaultWindow);
+  const [plannerView, setPlannerView] = useState<'all' | DayBlock>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 640 ? currentTimeBlock : 'all',
+  );
+  const [quickDeployBlock, setQuickDeployBlock] = useState<DayBlock>(currentTimeBlock);
   const [quickDeployTitle, setQuickDeployTitle] = useSessionDraft<string>('vossan-planner-quick-draft', '');
   const [quickDeployMinutes, setQuickDeployMinutes] = useState<number>(25);
   const [quickDeployPriority, setQuickDeployPriority] = useState<PriorityLevel>('medium');
@@ -151,16 +155,18 @@ export const DailyPlannerPage: React.FC = () => {
   useEffect(() => () => {
     if (undoTimerRef.current !== null) window.clearTimeout(undoTimerRef.current);
   }, []);
-  const phaseIndex = Math.max(0, BLOCKS.findIndex((b) => b.id === focusedWindow));
+  const viewTabs: Array<'all' | DayBlock> = ['all', 'morning', 'afternoon', 'evening'];
+  const phaseIndex = Math.max(0, viewTabs.indexOf(plannerView));
   const { getItemProps: getPhaseItemProps } = useRovingTabindex({
-    count: BLOCKS.length,
+    count: viewTabs.length,
     activeIndex: phaseIndex,
     onSelect: (idx) => {
-      const next = BLOCKS[idx];
+      const next = viewTabs[idx];
       if (next) {
         playInterfaceSound('toggle');
         triggerMicroHaptic('detent');
-        setFocusedWindow(next.id);
+        setPlannerView(next);
+        if (next !== 'all') setQuickDeployBlock(next);
       }
     },
   });
@@ -420,6 +426,113 @@ export const DailyPlannerPage: React.FC = () => {
     pushToast({ title: `Deployed to ${targetBlock} (${finalMinutes}m)`, tone: 'success' });
   };
 
+  const handleLoadBalancedDay = async () => {
+    const now = new Date().toISOString();
+    const baseId = Date.now();
+    const templateTasks: Task[] = [
+      {
+        id: `task-tpl-${baseId}-0`,
+        title: 'Deep Focus Block',
+        notes: 'Highest-leverage work while energy is peak.',
+        date: selectedDate,
+        block: 'morning',
+        priority: 'high',
+        category: 'Focus',
+        estimatedMinutes: 45,
+        completed: false,
+        recurrence: 'none',
+        order: dayTasks.filter((t) => t.block === 'morning').length,
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: `task-tpl-${baseId}-1`,
+        title: 'Primary Work Sprint',
+        notes: 'Steady execution & follow-ups.',
+        date: selectedDate,
+        block: 'afternoon',
+        priority: 'medium',
+        category: 'Focus',
+        estimatedMinutes: 45,
+        completed: false,
+        recurrence: 'none',
+        order: dayTasks.filter((t) => t.block === 'afternoon').length,
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: `task-tpl-${baseId}-2`,
+        title: 'Evening Shutdown & Review',
+        notes: 'Close open loops and pick tomorrow top 3.',
+        date: selectedDate,
+        block: 'evening',
+        priority: 'low',
+        category: 'Planning',
+        estimatedMinutes: 15,
+        completed: false,
+        recurrence: 'none',
+        order: dayTasks.filter((t) => t.block === 'evening').length,
+        createdAt: now,
+        updatedAt: now,
+      },
+    ];
+    try {
+      await bulkSaveTasks(templateTasks);
+      playInterfaceSound('complete');
+      triggerMicroHaptic('detent');
+      pushToast({ title: 'Balanced day loaded (3 blocks across AM/PM/EV)', tone: 'success' });
+    } catch (err) {
+      pushToast({
+        title: 'Could not load template',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    }
+  };
+
+  const yesterdayKey = addDays(selectedDate, -1);
+  const yesterdayUnfinished = data.tasks.filter((t) => t.date === yesterdayKey && !t.completed);
+  const dayEvents = data.calendarEvents
+    .filter((ev) => ev.date === selectedDate)
+    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+
+  const handlePullYesterdayUnfinished = async () => {
+    if (yesterdayUnfinished.length === 0) return;
+    const prevTasks = yesterdayUnfinished.map((t) => ({ ...t }));
+    const now = new Date().toISOString();
+    try {
+      await bulkSaveTasks(
+        yesterdayUnfinished.map((t) => ({
+          ...t,
+          date: selectedDate,
+          updatedAt: now,
+        })),
+      );
+      playInterfaceSound('toggle');
+      triggerMicroHaptic('detent');
+      showUndoBanner(
+        `Pulled ${prevTasks.length} unfinished ${prevTasks.length === 1 ? 'task' : 'tasks'} from yesterday`,
+        async () => {
+          try {
+            await bulkSaveTasks(prevTasks.map((t) => ({ ...t, updatedAt: new Date().toISOString() })));
+          } catch (err) {
+            pushToast({
+              title: 'Could not undo carry-over',
+              description: err instanceof Error ? err.message : 'Please try again.',
+              tone: 'error',
+            });
+          }
+        },
+      );
+    } catch (err) {
+      pushToast({
+        title: 'Could not pull tasks from yesterday',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    }
+  };
+
   const handleShiftTaskBlock = async (task: Task, targetBlock: DayBlock) => {
     const prevBlock = task.block;
     if (prevBlock === targetBlock) return;
@@ -604,11 +717,157 @@ export const DailyPlannerPage: React.FC = () => {
       : null;
   const dayReflections = data.reflections.filter((r) => r.date === selectedDate);
 
-  const SECTOR_TICKS: Record<DayBlock, readonly string[]> = {
-    morning: ['06:00', '08:00', '10:00'],
-    afternoon: ['12:00', '14:00', '16:00'],
-    evening: ['18:00', '20:00', '22:00'],
-  };
+  const activeQuickBlock: DayBlock = plannerView === 'all' ? quickDeployBlock : plannerView;
+  const starterPresets: Array<{
+    title: string;
+    mins: number;
+    block: DayBlock;
+    cat: string;
+    pri: PriorityLevel;
+  }> = [
+    { title: 'Deep Focus Block', mins: 45, block: 'morning', cat: 'Focus', pri: 'high' },
+    { title: 'Inbox & Triage', mins: 20, block: 'morning', cat: 'Admin', pri: 'medium' },
+    { title: 'Movement / Walk', mins: 25, block: 'afternoon', cat: 'Health', pri: 'medium' },
+    { title: 'Evening Shutdown', mins: 15, block: 'evening', cat: 'Planning', pri: 'low' },
+  ];
+
+  const renderTaskRow = (task: Task, idx: number, blockId: DayBlock, compact = false) => (
+    <motion.div
+      key={task.id}
+      layout
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, x: -16, transition: { duration: 0.14 } }}
+      transition={MECHA_SPRING_SNAPPY}
+      draggable
+      onDragStart={() => setDraggedTaskId(task.id)}
+      onDragEnd={() => {
+        setDraggedTaskId(null);
+        setDragOverBlock(null);
+      }}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.stopPropagation();
+        void handleDropOnBlock(blockId, task.id);
+      }}
+      style={{ '--strip-accent': PRIORITY_STRIPE[task.priority] } as React.CSSProperties}
+      className={`group vossan-sortie-strip flex flex-wrap items-center gap-x-2 gap-y-1.5 ${
+        compact ? 'px-2.5 py-2' : 'sm:flex-nowrap px-3 sm:px-3.5 py-2.5'
+      }`}
+    >
+      <GripVertical
+        className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0 cursor-grab opacity-45 group-hover:opacity-100"
+        aria-hidden="true"
+      />
+      {!compact && (
+        <span className="hidden sm:inline font-mono text-[10px] font-bold vossan-tabular text-[var(--ink-muted)] w-6 shrink-0">
+          {String(idx + 1).padStart(2, '0')}
+        </span>
+      )}
+      <button
+        type="button"
+        onClick={(event) => {
+          playInterfaceSound(task.completed ? 'toggle' : 'complete');
+          if (!task.completed) {
+            const rect = event.currentTarget.getBoundingClientRect();
+            emitMechaVfx({
+              x: event.clientX > 0 ? event.clientX : rect.left + rect.width / 2,
+              y: event.clientY > 0 ? event.clientY : rect.top + rect.height / 2,
+              color: '#22FF9B',
+              xpLabel: '+15 XP',
+              sparkCount: 14,
+            });
+          }
+          void toggleTask(task);
+        }}
+        aria-label={`${task.completed ? 'Undo' : 'Complete'} ${task.title}`}
+        className="mecha-hit-expand shrink-0 cursor-pointer p-0.5"
+      >
+        {task.completed ? (
+          <CheckCircle2 className="w-[18px] h-[18px] text-[var(--signal-emerald)]" />
+        ) : (
+          <Circle
+            className="w-[18px] h-[18px]"
+            style={{ color: PRIORITY_STRIPE[task.priority] }}
+          />
+        )}
+      </button>
+      <div className="min-w-0 flex-1">
+        <button
+          type="button"
+          onClick={() => openEditTask(task)}
+          className={`text-left ${compact ? 'text-[13px]' : 'text-[14px]'} font-medium block w-full cursor-pointer leading-snug hover:text-[var(--accent-primary)] transition-colors ${
+            task.completed ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'
+          }`}
+        >
+          {task.title}
+        </button>
+        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-[var(--ink-muted)]">
+          <span
+            className="inline-block w-1.5 h-1.5 shrink-0"
+            style={{ backgroundColor: PRIORITY_STRIPE[task.priority] }}
+            aria-hidden="true"
+          />
+          <span className="uppercase">{task.priority}</span>
+          <span>·</span>
+          <span className="vossan-tabular text-[var(--ink-secondary)]">
+            {task.estimatedMinutes}m
+          </span>
+          {task.category && (
+            <>
+              <span>·</span>
+              <span className="uppercase">{task.category}</span>
+            </>
+          )}
+        </div>
+      </div>
+      <div className={`flex items-center justify-end gap-1 shrink-0 ${compact ? 'w-full pl-6 pt-0.5' : 'w-full sm:w-auto pl-7 sm:pl-0'} sm:opacity-70 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity`}>
+        {!task.completed && (
+          <>
+            {BLOCKS.filter((b) => b.id !== task.block).map((target) => (
+              <button
+                key={target.id}
+                type="button"
+                onClick={() => void handleShiftTaskBlock(task, target.id)}
+                aria-label={`Move ${task.title} to ${target.label}`}
+                title={`Move to ${target.label}`}
+                className="min-h-[24px] px-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.06em] border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--endfield-accent)] hover:text-[var(--endfield-accent)] transition-colors cursor-pointer"
+              >
+                {BLOCK_SHORT_CODE[target.id]}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => void handleDeferTaskTomorrow(task)}
+              aria-label={`Defer ${task.title} to tomorrow`}
+              title="Defer to tomorrow"
+              className="min-h-[24px] px-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.05em] border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--highlight-primary)] hover:text-[var(--highlight-primary)] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              → Tom
+            </button>
+            <button
+              type="button"
+              onClick={() => handleLaunchTaskFocus(task)}
+              aria-label={`Focus on ${task.title}`}
+              title="Launch in Focus Timer"
+              className="inline-flex items-center gap-1 min-h-[24px] px-2 font-mono text-[9.5px] font-semibold uppercase tracking-[0.06em] border border-[var(--endfield-accent)]/45 text-[var(--endfield-accent)] hover:bg-[var(--endfield-accent)]/12 transition-colors cursor-pointer"
+            >
+              <Play className="w-2.5 h-2.5 fill-current" aria-hidden="true" />
+              <span>Focus</span>
+            </button>
+          </>
+        )}
+        <button
+          type="button"
+          onClick={() => setConfirmDeleteTask(task)}
+          aria-label={`Delete ${task.title}`}
+          className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] transition-colors cursor-pointer"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </motion.div>
+  );
 
   return (
     <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
@@ -721,7 +980,7 @@ export const DailyPlannerPage: React.FC = () => {
             </Button>
             <button
               type="button"
-              onClick={() => openNewTask(focusedWindow)}
+              onClick={() => openNewTask(activeQuickBlock)}
               className={
                 quickDeployTitle.trim()
                   ? 'inline-flex items-center gap-1.5 min-h-[28px] px-3 py-1 text-[11px] font-mono font-semibold uppercase tracking-[0.06em] border border-[var(--border-strong)] bg-[var(--surface-panel)] text-[var(--ink-primary)] hover:border-[var(--endfield-accent)] transition-colors cursor-pointer'
@@ -735,32 +994,73 @@ export const DailyPlannerPage: React.FC = () => {
         }
       />
 
-      {/* Full-Width Horizontal Flight-Deck Chrono-Rail (Unboxed, Zero Box-in-Box Nesting) */}
-      <div className="relative flex flex-col flex-1 min-h-0 gap-3">
-        {/* Top Unboxed Flight-Deck Strip: Slanted Parallelogram Phase Chevrons */}
+      {/* Full-Day Runway & Phase Focus Deck */}
+      <div className="relative flex flex-col flex-1 min-h-0 gap-2.5">
+        {/* Top Phase & All-Day Switcher */}
         <nav
           aria-label="Day time blocks"
           data-testid="planner-chrono-horizon"
-          className="vossan-flight-strip pb-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 shrink-0"
+          className="vossan-flight-strip pb-2 flex flex-wrap sm:flex-nowrap items-stretch gap-1.5 shrink-0"
         >
-          <div className="flex items-stretch gap-1.5 sm:gap-2 flex-1 min-w-0">
-            {BLOCKS.map((blk) => {
+          <button
+            type="button"
+            {...getPhaseItemProps(0)}
+            data-testid="planner-view-all"
+            data-active={plannerView === 'all' ? 'true' : 'false'}
+            onClick={() => {
+              playInterfaceSound('toggle');
+              triggerMicroHaptic('detent');
+              setPlannerView('all');
+            }}
+            className="vossan-phase-chevron relative overflow-hidden px-3 sm:px-4 py-2 text-left cursor-pointer shrink-0 min-w-[92px] sm:min-w-[116px]"
+          >
+            {plannerView === 'all' && (
+              <motion.span
+                layoutId="planner-phase-blade"
+                transition={MECHA_SPRING_SNAPPY}
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-[2.5px] bg-[var(--endfield-accent)] shadow-[0_0_10px_var(--endfield-accent)]"
+              />
+            )}
+            <div className="relative z-10 flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className="h-1.5 w-1.5 shrink-0"
+                style={{
+                  backgroundColor: 'var(--endfield-accent)',
+                  opacity: plannerView === 'all' ? 1 : 0.55,
+                }}
+              />
+              <span className="font-display text-[10px] sm:text-[13px] font-bold uppercase tracking-[0.04em] whitespace-nowrap">
+                All Day
+              </span>
+            </div>
+            <div className="mt-1 flex items-center justify-between gap-2 font-mono text-[9.5px] vossan-tabular text-[var(--ink-secondary)]">
+              <span>{dayTasks.length === 0 ? 'Open' : `${completedCount}/${dayTasks.length}`}</span>
+              <span className="font-semibold text-[var(--ink-primary)]">{totalMinutes}m</span>
+            </div>
+          </button>
+
+          <div className="flex items-stretch gap-1.5 flex-1 min-w-0">
+            {BLOCKS.map((blk, blkIdx) => {
               const items = dayTasks.filter((t) => t.block === blk.id);
               const doneCount = items.filter((t) => t.completed).length;
               const mins = items.reduce((sum, t) => sum + t.estimatedMinutes, 0);
-              const isSelected = focusedWindow === blk.id;
+              const isSelected = plannerView === blk.id;
               const isLive = activeWindow === blk.id;
               const isDropTarget = dragOverBlock === blk.id;
               return (
                 <button
                   key={blk.id}
                   type="button"
-                  {...getPhaseItemProps(BLOCKS.findIndex((b) => b.id === blk.id))}
+                  {...getPhaseItemProps(blkIdx + 1)}
+                  data-testid={`planner-tab-${blk.id}`}
                   data-active={isSelected ? 'true' : 'false'}
                   onClick={() => {
                     playInterfaceSound('toggle');
                     triggerMicroHaptic('detent');
-                    setFocusedWindow(blk.id);
+                    setPlannerView(blk.id);
+                    setQuickDeployBlock(blk.id);
                   }}
                   onDragOver={(e) => {
                     e.preventDefault();
@@ -770,7 +1070,7 @@ export const DailyPlannerPage: React.FC = () => {
                     if (dragOverBlock === blk.id) setDragOverBlock(null);
                   }}
                   onDrop={() => void handleDropOnBlock(blk.id)}
-                  className={`vossan-phase-chevron relative overflow-hidden flex-1 min-w-0 text-left px-2.5 sm:px-5 py-2 cursor-pointer ${
+                  className={`vossan-phase-chevron relative overflow-hidden flex-1 min-w-0 text-left px-2.5 sm:px-4 py-2 cursor-pointer ${
                     isDropTarget ? 'ring-2 ring-[var(--endfield-accent)]' : ''
                   }`}
                 >
@@ -783,23 +1083,23 @@ export const DailyPlannerPage: React.FC = () => {
                     />
                   )}
                   <div className="relative z-10 flex items-center justify-between gap-1.5">
-                    <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex items-center gap-1.5 min-w-0">
                       <span
                         aria-hidden="true"
                         className="h-1.5 w-1.5 shrink-0"
                         style={{
                           backgroundColor: isSelected ? 'var(--endfield-accent)' : blk.accent,
                           boxShadow: isSelected ? '0 0 8px var(--endfield-accent)' : undefined,
-                          opacity: isSelected ? 1 : 0.6,
+                          opacity: isSelected ? 1 : 0.65,
                         }}
                       />
-                      <span className="font-display text-[9.5px] sm:text-[13px] font-bold uppercase tracking-[0.02em] sm:tracking-[0.06em] whitespace-nowrap">
+                      <span className="font-display text-[9.5px] sm:text-[13px] font-bold uppercase tracking-[0.02em] sm:tracking-[0.05em] whitespace-nowrap">
                         {blk.label}
                       </span>
                     </div>
                     <div className="hidden md:flex items-center gap-1.5 shrink-0">
                       {isLive && (
-                        <span className="endfield-state-tag" data-state="LIVE">
+                        <span className="endfield-state-tag" data-state="LIVE" data-testid="planner-now-badge">
                           NOW
                         </span>
                       )}
@@ -820,6 +1120,110 @@ export const DailyPlannerPage: React.FC = () => {
           </div>
         </nav>
 
+        {/* Quick-Deploy Input Bar */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleQuickDeploy(activeQuickBlock);
+          }}
+          data-testid="planner-quick-deploy-form"
+          className="shrink-0 vossan-well-concentric px-3 py-2 flex flex-wrap sm:flex-nowrap items-center gap-2 border-l-2 border-l-[var(--endfield-accent)]"
+        >
+          <div className="flex items-center gap-2 flex-1 min-w-[180px]">
+            <Crosshair className="w-4 h-4 text-[var(--endfield-accent)] shrink-0" aria-hidden="true" />
+            <input
+              type="text"
+              value={quickDeployTitle}
+              onChange={(e) => setQuickDeployTitle(e.target.value)}
+              placeholder={`Add a task to ${BLOCKS.find((b) => b.id === activeQuickBlock)?.label.toLowerCase() ?? 'today'} and press Enter…`}
+              aria-label={`Quick add task to ${BLOCKS.find((b) => b.id === activeQuickBlock)?.label ?? 'Today'}`}
+              className="flex-1 min-w-0 bg-transparent text-xs sm:text-[13.5px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+            />
+          </div>
+          <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap shrink-0">
+            {plannerView === 'all' && (
+              <div className="inline-flex items-center gap-0.5 border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/70 p-0.5" role="group" aria-label="Target phase">
+                {BLOCKS.map((blk) => {
+                  const active = quickDeployBlock === blk.id;
+                  return (
+                    <button
+                      key={blk.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => {
+                        triggerMicroHaptic('detent');
+                        setQuickDeployBlock(blk.id);
+                      }}
+                      className={`px-1.5 py-0.5 min-h-[24px] font-mono text-[10px] uppercase transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[var(--endfield-accent)] text-[var(--accent-ink)] font-bold'
+                          : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                      }`}
+                    >
+                      {BLOCK_SHORT_CODE[blk.id]}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <div className="inline-flex items-center gap-0.5 border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/70 p-0.5" role="group" aria-label="Quick task duration">
+              {QUICK_DURATION_PRESETS.map((mins) => {
+                const active = quickDeployMinutes === mins;
+                return (
+                  <button
+                    key={mins}
+                    type="button"
+                    aria-pressed={active}
+                    data-testid={`planner-quick-dur-${mins}`}
+                    onClick={() => {
+                      triggerMicroHaptic('detent');
+                      setQuickDeployMinutes(mins);
+                    }}
+                    className={`px-1.5 py-0.5 min-h-[24px] font-mono text-[10px] vossan-tabular transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[var(--endfield-accent)] text-[var(--accent-ink)] font-bold'
+                        : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    {mins}m
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              aria-pressed={quickDeployPriority === 'high'}
+              data-testid="planner-quick-priority-toggle"
+              onClick={() => {
+                triggerMicroHaptic('detent');
+                setQuickDeployPriority((prev) => (prev === 'high' ? 'medium' : 'high'));
+              }}
+              title="Toggle high priority"
+              className={`inline-flex items-center gap-1 min-h-[26px] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em] border transition-colors cursor-pointer ${
+                quickDeployPriority === 'high'
+                  ? 'border-[var(--signal-coral)] bg-[var(--signal-coral)]/15 text-[var(--signal-coral)] font-bold'
+                  : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)]/70 text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              <Flag className="w-3 h-3" aria-hidden="true" />
+              <span>{quickDeployPriority === 'high' ? 'High' : 'Normal'}</span>
+            </button>
+            <button
+              type="submit"
+              disabled={!quickDeployTitle.trim()}
+              className={
+                quickDeployTitle.trim()
+                  ? 'vossan-focal-cta min-h-[28px] px-3.5 py-1 text-[11px] shrink-0'
+                  : 'inline-flex items-center justify-center gap-1.5 min-h-[28px] px-3 py-1 text-[11px] font-mono font-semibold uppercase tracking-[0.06em] border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] text-[var(--ink-muted)] opacity-45 cursor-not-allowed shrink-0'
+              }
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add</span>
+            </button>
+          </div>
+        </form>
+
+        {/* Actionable Strips: Undo Banner, Yesterday Carry-Over, Today's Calendar Events */}
         {undoBanner && (
           <div
             role="status"
@@ -851,409 +1255,275 @@ export const DailyPlannerPage: React.FC = () => {
           </div>
         )}
 
-        {/* Open-Canvas Chrono-Rail: Left Vertical Glowing Time-Axis Spine + Open Right Flight-Deck */}
+        {yesterdayUnfinished.length > 0 && (
+          <div
+            data-testid="planner-yesterday-carryover"
+            className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 chamfer-xs border border-[var(--highlight-primary)]/45 bg-[var(--highlight-primary)]/8 text-xs"
+          >
+            <span className="text-[var(--ink-primary)]">
+              <strong className="font-mono text-[var(--highlight-primary)]">{yesterdayUnfinished.length}</strong> unfinished{' '}
+              {yesterdayUnfinished.length === 1 ? 'task' : 'tasks'} from yesterday
+            </span>
+            <button
+              type="button"
+              data-testid="planner-pull-yesterday-btn"
+              onClick={() => void handlePullYesterdayUnfinished()}
+              className="px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.07em] border border-[var(--highlight-primary)]/60 bg-[var(--surface-panel)] text-[var(--ink-primary)] hover:border-[var(--highlight-primary)] cursor-pointer"
+            >
+              Pull {yesterdayUnfinished.length} unfinished from yesterday
+            </button>
+          </div>
+        )}
+
+        {dayEvents.length > 0 && (
+          <div
+            data-testid="planner-calendar-events-strip"
+            className="shrink-0 flex items-center gap-2 px-3 py-1.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)]/60 overflow-x-auto"
+          >
+            <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)] shrink-0">
+              <Calendar className="w-3 h-3 text-[var(--endfield-accent)]" aria-hidden="true" />
+              Events
+            </span>
+            <div className="flex items-center gap-1.5 flex-1 min-w-0">
+              {dayEvents.map((ev) => (
+                <button
+                  key={ev.id}
+                  type="button"
+                  onClick={() => navigate('/calendar')}
+                  className="inline-flex items-center gap-1.5 px-2 py-0.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-[11px] text-[var(--ink-primary)] hover:border-[var(--endfield-accent)] transition-colors cursor-pointer shrink-0"
+                >
+                  <span className="font-mono text-[10px] text-[var(--endfield-accent)] vossan-tabular">{ev.startTime}</span>
+                  <span className="max-w-[160px] truncate font-medium">{ev.title}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Zero-Task Launch Deck: Immediately Actionable (Zero Dead Void) */}
+        {dayTasks.length === 0 && (
+          <div
+            data-testid="planner-launch-day-deck"
+            className="shrink-0 p-3 chamfer-sm border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)]/55 space-y-2.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="font-display text-sm font-bold text-[var(--ink-primary)]">
+                  Launch Your Day in 1 Click
+                </p>
+                <p className="text-xs text-[var(--ink-secondary)]">
+                  Drop a balanced 3-block plan across Morning, Afternoon &amp; Evening, or pick individual starters below.
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                data-testid="planner-load-balanced-day"
+                onClick={() => void handleLoadBalancedDay()}
+                className="shrink-0"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[var(--endfield-accent)]" />
+                Load Balanced Day
+              </Button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+              {starterPresets.map((preset) => (
+                <button
+                  key={preset.title}
+                  type="button"
+                  onClick={() =>
+                    void handleQuickDeploy(
+                      plannerView === 'all' ? preset.block : plannerView,
+                      preset.title,
+                      preset.mins,
+                      preset.cat,
+                      preset.pri,
+                    )
+                  }
+                  style={{ '--strip-accent': PRIORITY_STRIPE[preset.pri] } as React.CSSProperties}
+                  className="vossan-sortie-strip text-left px-3 py-2 flex items-center justify-between gap-2 cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <span className="block font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+                      {BLOCK_SHORT_CODE[plannerView === 'all' ? preset.block : plannerView]} · {preset.mins}m · {preset.cat}
+                    </span>
+                    <span className="block font-display text-[13px] font-semibold text-[var(--ink-primary)] truncate">
+                      {preset.title}
+                    </span>
+                  </div>
+                  <Plus className="w-3.5 h-3.5 text-[var(--endfield-accent)] shrink-0" aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Runway Body: All-Day 3-Phase Board OR Single-Phase Focus View */}
         <section
           aria-label="Daily timeline"
           data-testid="planner-timeline-runway"
           className="flex-1 min-h-0 flex flex-col"
         >
-          {(() => {
-            const blk = BLOCKS.find((b) => b.id === focusedWindow) ?? BLOCKS[0];
-            const items = dayTasks.filter((t) => t.block === blk.id);
-            const doneInBlock = items.filter((t) => t.completed).length;
-            const blockMins = items.reduce((sum, t) => sum + t.estimatedMinutes, 0);
-            const isActiveWindow = activeWindow === blk.id;
-            const isDropTarget = dragOverBlock === blk.id;
-            const ticks = SECTOR_TICKS[blk.id];
-            const quickPresets =
-              blk.id === 'morning'
-                ? [
-                    { title: 'Deep Focus Block', mins: 45, cat: 'Focus', pri: 'high' as PriorityLevel },
-                    { title: 'Inbox & Daily Triage', mins: 20, cat: 'Admin', pri: 'medium' as PriorityLevel },
-                    { title: 'Hydration & Mobility', mins: 15, cat: 'Health', pri: 'low' as PriorityLevel },
-                  ]
-                : blk.id === 'afternoon'
-                  ? [
-                      { title: 'Primary Work Sprint', mins: 50, cat: 'Focus', pri: 'high' as PriorityLevel },
-                      { title: 'Midday Reset & Walk', mins: 20, cat: 'Health', pri: 'medium' as PriorityLevel },
-                      { title: 'Follow-ups & Messages', mins: 25, cat: 'Ops', pri: 'medium' as PriorityLevel },
-                    ]
-                  : [
-                      { title: 'Evening Shutdown & Review', mins: 15, cat: 'Planning', pri: 'medium' as PriorityLevel },
-                      { title: 'Focused Reading', mins: 30, cat: 'Learning', pri: 'low' as PriorityLevel },
-                      { title: 'Pick Tomorrow Top 3', mins: 10, cat: 'Planning', pri: 'high' as PriorityLevel },
-                    ];
-
-            return (
-              <div
-                data-testid={`planner-window-${blk.id}`}
-                data-active-window={isActiveWindow ? 'true' : undefined}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  if (dragOverBlock !== blk.id) setDragOverBlock(blk.id);
-                }}
-                onDragLeave={() => {
-                  if (dragOverBlock === blk.id) setDragOverBlock(null);
-                }}
-                onDrop={() => void handleDropOnBlock(blk.id)}
-                className={`flex-1 min-h-[260px] lg:min-h-0 flex gap-3 sm:gap-5 ${
-                  isDropTarget ? 'ring-2 ring-[var(--endfield-accent)]' : ''
-                }`}
-              >
-                {/* LEFT VERTICAL TIME-AXIS SPINE (Unboxed telemetry ruler) */}
-                <aside
-                  aria-hidden="true"
-                  className="hidden sm:flex flex-col items-center justify-between py-2 w-14 shrink-0 select-none relative"
-                >
-                  <span className="font-mono text-[10px] font-semibold vossan-tabular text-[var(--endfield-accent)]">
-                    {ticks[0]}
-                  </span>
-                  <div className="relative flex-1 w-full flex flex-col items-center justify-center my-2">
-                    <div className="w-[1.5px] h-full bg-gradient-to-b from-[var(--endfield-accent)] via-[var(--border-strong)] to-[var(--endfield-signal)] opacity-75" />
-                    <div className="absolute top-1/2 -translate-y-1/2 flex flex-col items-center gap-1 bg-[var(--surface-canvas)] py-1.5">
-                      <span className="w-2.5 h-2.5 rotate-45 border border-[var(--endfield-accent)] bg-[var(--endfield-accent)]/25 shadow-[0_0_10px_var(--endfield-accent)]" />
-                      <span className="font-mono text-[9.5px] font-bold vossan-tabular text-[var(--ink-secondary)]">
-                        {ticks[1]}
-                      </span>
-                    </div>
-                  </div>
-                  <span className="font-mono text-[10px] font-semibold vossan-tabular text-[var(--ink-muted)]">
-                    {ticks[2]}
-                  </span>
-                </aside>
-
-                {/* RIGHT OPEN FLIGHT-DECK CANVAS (No enclosing outer card box!) */}
-                <div className="flex-1 min-w-0 min-h-0 flex flex-col justify-between gap-3">
-                  {/* Inline Phase Title + Single Command Input Trough */}
-                  <div className="shrink-0 space-y-2.5">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <div className="flex items-baseline gap-2.5 flex-wrap">
-                        <h2 className="font-display text-lg sm:text-xl font-bold uppercase tracking-[0.05em] text-[var(--ink-primary)]">
+          {plannerView === 'all' ? (
+            <div
+              data-testid="planner-all-day-grid"
+              className="grid grid-cols-1 lg:grid-cols-3 gap-3 flex-1 min-h-0"
+            >
+              {BLOCKS.map((blk) => {
+                const items = dayTasks.filter((t) => t.block === blk.id);
+                const doneInBlock = items.filter((t) => t.completed).length;
+                const blockMins = items.reduce((sum, t) => sum + t.estimatedMinutes, 0);
+                const isActiveWindow = activeWindow === blk.id;
+                const isDropTarget = dragOverBlock === blk.id;
+                return (
+                  <div
+                    key={blk.id}
+                    data-testid={`planner-window-${blk.id}`}
+                    data-active-window={isActiveWindow ? 'true' : undefined}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      if (dragOverBlock !== blk.id) setDragOverBlock(blk.id);
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverBlock === blk.id) setDragOverBlock(null);
+                    }}
+                    onDrop={() => void handleDropOnBlock(blk.id)}
+                    className={`flex flex-col min-h-[140px] lg:min-h-0 chamfer-sm border p-2.5 gap-2 transition-colors ${
+                      isDropTarget
+                        ? 'border-[var(--endfield-accent)] ring-2 ring-[var(--endfield-accent)] bg-[var(--accent-soft)]/20'
+                        : isActiveWindow
+                          ? 'border-[var(--endfield-accent)]/55 bg-[var(--surface-panel-quiet)]/45'
+                          : 'border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)]/25'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--border-subtle)]/75 shrink-0">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span
+                          aria-hidden="true"
+                          className="h-2 w-2 shrink-0"
+                          style={{ backgroundColor: isActiveWindow ? 'var(--endfield-accent)' : blk.accent }}
+                        />
+                        <h2 className="font-display text-sm font-bold uppercase tracking-[0.05em] text-[var(--ink-primary)]">
                           {blk.label}
                         </h2>
-                        <span className="font-mono text-[10.5px] vossan-tabular text-[var(--ink-muted)]">
-                          {blk.window}
-                        </span>
                         {isActiveWindow && (
                           <span className="endfield-state-tag" data-state="LIVE">
-                            ACTIVE WINDOW
+                            NOW
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-2.5 font-mono text-[10.5px] vossan-tabular text-[var(--ink-secondary)]">
-                        <span><strong className="text-[var(--ink-primary)]">{doneInBlock}/{items.length}</strong> done</span>
-                        <span>·</span>
-                        <span><strong className="text-[var(--ink-primary)]">{blockMins}m</strong> planned</span>
-                        {dayTasks.length > 0 && (
-                          <>
-                            <span className="hidden sm:inline">·</span>
-                            <span className="hidden sm:inline text-[var(--endfield-accent)] font-semibold">{pct}% day</span>
-                          </>
-                        )}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="font-mono text-[10px] vossan-tabular text-[var(--ink-secondary)]">
+                          {doneInBlock}/{items.length} · {blockMins}m
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => openNewTask(blk.id)}
+                          aria-label={`Add task to ${blk.label}`}
+                          title={`Add task to ${blk.label}`}
+                          className="p-1 chamfer-xs border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--endfield-accent)] hover:text-[var(--endfield-accent)] transition-colors cursor-pointer"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
                       </div>
                     </div>
 
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        void handleQuickDeploy(blk.id);
-                      }}
-                      data-testid="planner-quick-deploy-form"
-                      className="vossan-well-concentric px-3 py-2 flex flex-wrap sm:flex-nowrap items-center gap-2 border-l-2 border-l-[var(--endfield-accent)]"
-                    >
-                      <div className="flex items-center gap-2 flex-1 min-w-[180px]">
-                        <Crosshair className="w-4 h-4 text-[var(--endfield-accent)] shrink-0" aria-hidden="true" />
-                        <input
-                          type="text"
-                          value={quickDeployTitle}
-                          onChange={(e) => setQuickDeployTitle(e.target.value)}
-                          placeholder={`Add a task to ${blk.label.toLowerCase()} and press Enter…`}
-                          aria-label={`Quick add task to ${blk.label}`}
-                          className="flex-1 min-w-0 bg-transparent text-xs sm:text-[13.5px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
-                        />
+                    {items.length === 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuickDeployBlock(blk.id);
+                          openNewTask(blk.id);
+                        }}
+                        className="flex-1 min-h-[72px] flex items-center justify-center gap-1.5 chamfer-xs border border-dashed border-[var(--border-subtle)] text-xs text-[var(--ink-muted)] hover:border-[var(--endfield-accent)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer px-3 py-4"
+                      >
+                        <Plus className="w-3.5 h-3.5 text-[var(--endfield-accent)]" aria-hidden="true" />
+                        <span>Add to {blk.label} ({blk.window})</span>
+                      </button>
+                    ) : (
+                      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-1.5 pr-0.5">
+                        <AnimatePresence initial={false}>
+                          {items.map((task, idx) => renderTaskRow(task, idx, blk.id, true))}
+                        </AnimatePresence>
                       </div>
-                      <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap shrink-0">
-                        <div className="inline-flex items-center gap-0.5 border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/70 p-0.5" role="group" aria-label="Quick task duration">
-                          {QUICK_DURATION_PRESETS.map((mins) => {
-                            const active = quickDeployMinutes === mins;
-                            return (
-                              <button
-                                key={mins}
-                                type="button"
-                                aria-pressed={active}
-                                data-testid={`planner-quick-dur-${mins}`}
-                                onClick={() => {
-                                  triggerMicroHaptic('detent');
-                                  setQuickDeployMinutes(mins);
-                                }}
-                                className={`px-1.5 py-0.5 min-h-[24px] font-mono text-[10px] vossan-tabular transition-colors cursor-pointer ${
-                                  active
-                                    ? 'bg-[var(--endfield-accent)] text-[var(--accent-ink)] font-bold'
-                                    : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-                                }`}
-                              >
-                                {mins}m
-                              </button>
-                            );
-                          })}
-                        </div>
-                        <button
-                          type="button"
-                          aria-pressed={quickDeployPriority === 'high'}
-                          data-testid="planner-quick-priority-toggle"
-                          onClick={() => {
-                            triggerMicroHaptic('detent');
-                            setQuickDeployPriority((prev) => (prev === 'high' ? 'medium' : 'high'));
-                          }}
-                          title="Toggle high priority"
-                          className={`inline-flex items-center gap-1 min-h-[26px] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em] border transition-colors cursor-pointer ${
-                            quickDeployPriority === 'high'
-                              ? 'border-[var(--signal-coral)] bg-[var(--signal-coral)]/15 text-[var(--signal-coral)] font-bold'
-                              : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)]/70 text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-                          }`}
-                        >
-                          <Flag className="w-3 h-3" aria-hidden="true" />
-                          <span>{quickDeployPriority === 'high' ? 'High' : 'Normal'}</span>
-                        </button>
-                        <button
-                          type="submit"
-                          disabled={!quickDeployTitle.trim()}
-                          className={
-                            quickDeployTitle.trim()
-                              ? 'vossan-focal-cta min-h-[28px] px-3.5 py-1 text-[11px] shrink-0'
-                              : 'inline-flex items-center justify-center gap-1.5 min-h-[28px] px-3 py-1 text-[11px] font-mono font-semibold uppercase tracking-[0.06em] border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] text-[var(--ink-muted)] opacity-45 cursor-not-allowed shrink-0'
-                          }
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>Add</span>
-                        </button>
-                      </div>
-                    </form>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            (() => {
+              const blk = BLOCKS.find((b) => b.id === plannerView) ?? BLOCKS[0];
+              const items = dayTasks.filter((t) => t.block === blk.id);
+              const doneInBlock = items.filter((t) => t.completed).length;
+              const blockMins = items.reduce((sum, t) => sum + t.estimatedMinutes, 0);
+              const isActiveWindow = activeWindow === blk.id;
+              const isDropTarget = dragOverBlock === blk.id;
+              return (
+                <div
+                  data-testid={`planner-window-${blk.id}`}
+                  data-active-window={isActiveWindow ? 'true' : undefined}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (dragOverBlock !== blk.id) setDragOverBlock(blk.id);
+                  }}
+                  onDragLeave={() => {
+                    if (dragOverBlock === blk.id) setDragOverBlock(null);
+                  }}
+                  onDrop={() => void handleDropOnBlock(blk.id)}
+                  className={`flex-1 min-h-[200px] lg:min-h-0 flex flex-col gap-2.5 ${
+                    isDropTarget ? 'ring-2 ring-[var(--endfield-accent)]' : ''
+                  }`}
+                >
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 shrink-0">
+                    <div className="flex items-baseline gap-2.5 flex-wrap">
+                      <h2 className="font-display text-lg font-bold uppercase tracking-[0.05em] text-[var(--ink-primary)]">
+                        {blk.label}
+                      </h2>
+                      <span className="font-mono text-[10.5px] vossan-tabular text-[var(--ink-muted)]">
+                        {blk.window}
+                      </span>
+                      {isActiveWindow && (
+                        <span className="endfield-state-tag" data-state="LIVE">
+                          ACTIVE WINDOW
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2.5 font-mono text-[10.5px] vossan-tabular text-[var(--ink-secondary)]">
+                      <span><strong className="text-[var(--ink-primary)]">{doneInBlock}/{items.length}</strong> done</span>
+                      <span>·</span>
+                      <span><strong className="text-[var(--ink-primary)]">{blockMins}m</strong> planned</span>
+                      {dayTasks.length > 0 && (
+                        <>
+                          <span className="hidden sm:inline">·</span>
+                          <span className="hidden sm:inline text-[var(--endfield-accent)] font-semibold">{pct}% day</span>
+                        </>
+                      )}
+                    </div>
                   </div>
 
-                  {/* Chrono-Rail Stage Body: Open Runway Schematic OR Chronological Sortie Strips */}
                   {items.length === 0 ? (
-                    <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col justify-between gap-4 py-1">
-                      {/* Wide Open-Canvas Flight-Deck Runway Vector Schematic (Zero box border) */}
-                      <div className="flex-1 min-h-[120px] flex flex-col items-center justify-center gap-2.5 px-2">
-                        <svg
-                          viewBox="0 0 760 116"
-                          className="w-full max-w-[720px] h-[96px] sm:h-[112px] select-none"
-                          aria-hidden="true"
-                        >
-                          <defs>
-                            <linearGradient id="gzRunwayBeam" x1="0%" y1="0%" x2="100%" y2="0%">
-                              <stop offset="0%" stopColor="var(--endfield-accent)" stopOpacity="0.1" />
-                              <stop offset="50%" stopColor="var(--endfield-accent)" stopOpacity="0.95" />
-                              <stop offset="100%" stopColor="var(--endfield-signal)" stopOpacity="0.3" />
-                            </linearGradient>
-                          </defs>
-                          {/* Perspective runway rails */}
-                          <line x1="20" y1="58" x2="740" y2="58" stroke="url(#gzRunwayBeam)" strokeWidth="1.8" />
-                          <line x1="70" y1="30" x2="690" y2="30" stroke="currentColor" strokeOpacity="0.12" strokeDasharray="4 6" />
-                          <line x1="70" y1="86" x2="690" y2="86" stroke="currentColor" strokeOpacity="0.12" strokeDasharray="4 6" />
-                          {/* Runway graduation chevrons */}
-                          {[110, 190, 270, 490, 570, 650].map((rx) => (
-                            <path
-                              key={rx}
-                              d={`M ${rx - 5} 52 L ${rx + 3} 58 L ${rx - 5} 64`}
-                              fill="none"
-                              stroke="var(--endfield-accent)"
-                              strokeOpacity="0.45"
-                              strokeWidth="1.2"
-                            />
-                          ))}
-                          {/* Center flight-lock reticle */}
-                          <polygon points="380,26 412,58 380,90 348,58" fill="none" stroke="var(--endfield-accent)" strokeOpacity="0.65" strokeWidth="1.4" />
-                          <polygon points="380,40 398,58 380,76 362,58" fill="none" stroke="var(--endfield-signal)" strokeOpacity="0.9" strokeWidth="1.4" />
-                          <circle cx="380" cy="58" r="4" fill="var(--endfield-accent)" />
-                          {/* Axis stamps */}
-                          <text x="48" y="106" fill="currentColor" fillOpacity="0.45" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
-                            {ticks[0]} · Open
-                          </text>
-                          <text x="380" y="108" textAnchor="middle" fill="var(--endfield-accent)" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="700">
-                            CLEAR AIRSPACE · {blk.label.toUpperCase()}
-                          </text>
-                          <text x="712" y="106" textAnchor="end" fill="currentColor" fillOpacity="0.45" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
-                            {ticks[2]}
-                          </text>
-                        </svg>
-                        <p className="text-xs text-[var(--ink-secondary)]">
-                          {blk.label} is clear — enter a task above or deploy a 1-click starter below.
-                        </p>
-                      </div>
-
-                      {/* Sleek 1-Row Quick-Launch Strip (Slanted inline bars, NOT a 3-box card grid) */}
-                      <div className="shrink-0 space-y-1.5 pt-2 border-t border-[var(--border-subtle)]/75">
-                        <span className="block font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                          QUICK-LAUNCH STARTERS
-                        </span>
-                        <div className="flex flex-col sm:flex-row items-stretch gap-2">
-                          {quickPresets.map((preset, presetIdx) => (
-                            <button
-                              key={preset.title}
-                              type="button"
-                              onClick={() => void handleQuickDeploy(blk.id, preset.title, preset.mins, preset.cat, preset.pri)}
-                              style={{ '--strip-accent': PRIORITY_STRIPE[preset.pri] } as React.CSSProperties}
-                              className="vossan-sortie-strip flex-1 text-left px-3.5 py-2 flex items-center justify-between gap-2.5 cursor-pointer"
-                            >
-                              <div className="min-w-0">
-                                <span className="block font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-                                  0{presetIdx + 1} · {preset.cat} · {preset.mins}m
-                                </span>
-                                <span className="block font-display text-[13px] font-semibold text-[var(--ink-primary)] truncate">
-                                  {preset.title}
-                                </span>
-                              </div>
-                              <Plus className="w-3.5 h-3.5 text-[var(--endfield-accent)] shrink-0" aria-hidden="true" />
-                            </button>
-                          ))}
-                        </div>
-                      </div>
+                    <div className="p-3 chamfer-sm border border-dashed border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)]/35 flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs text-[var(--ink-secondary)]">
+                        No tasks in {blk.label} yet — type above or pick a quick starter.
+                      </p>
+                      <Button type="button" size="sm" variant="secondary" onClick={() => openNewTask(blk.id)}>
+                        <Plus className="w-3.5 h-3.5" />
+                        Add {blk.label} Task
+                      </Button>
                     </div>
                   ) : (
                     <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain mecha-anchor-stream space-y-2 pr-0.5">
                       <AnimatePresence initial={false}>
-                      {items.map((task, idx) => (
-                        <motion.div
-                          key={task.id}
-                          layout
-                          initial={{ opacity: 0, y: 8 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, x: -18, transition: { duration: 0.14 } }}
-                          transition={MECHA_SPRING_SNAPPY}
-                          draggable
-                          onDragStart={() => setDraggedTaskId(task.id)}
-                          onDragEnd={() => {
-                            setDraggedTaskId(null);
-                            setDragOverBlock(null);
-                          }}
-                          onDragOver={(e) => e.preventDefault()}
-                          onDrop={(e) => {
-                            e.stopPropagation();
-                            void handleDropOnBlock(blk.id, task.id);
-                          }}
-                          style={{ '--strip-accent': PRIORITY_STRIPE[task.priority] } as React.CSSProperties}
-                          className="group vossan-sortie-strip flex flex-wrap sm:flex-nowrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1.5 px-3 sm:px-3.5 py-2.5"
-                        >
-                          <GripVertical
-                            className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0 cursor-grab opacity-45 group-hover:opacity-100"
-                            aria-hidden="true"
-                          />
-                          <span className="hidden sm:inline font-mono text-[10px] font-bold vossan-tabular text-[var(--ink-muted)] w-6 shrink-0">
-                            {String(idx + 1).padStart(2, '0')}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={(event) => {
-                              playInterfaceSound(task.completed ? 'toggle' : 'complete');
-                              if (!task.completed) {
-                                const rect = event.currentTarget.getBoundingClientRect();
-                                emitMechaVfx({
-                                  x: event.clientX > 0 ? event.clientX : rect.left + rect.width / 2,
-                                  y: event.clientY > 0 ? event.clientY : rect.top + rect.height / 2,
-                                  color: '#22FF9B',
-                                  xpLabel: '+15 XP',
-                                  sparkCount: 14,
-                                });
-                              }
-                              void toggleTask(task);
-                            }}
-                            aria-label={`${task.completed ? 'Undo' : 'Complete'} ${task.title}`}
-                            className="mecha-hit-expand shrink-0 cursor-pointer p-0.5"
-                          >
-                            {task.completed ? (
-                              <CheckCircle2 className="w-[19px] h-[19px] text-[var(--signal-emerald)]" />
-                            ) : (
-                              <Circle
-                                className="w-[19px] h-[19px]"
-                                style={{ color: PRIORITY_STRIPE[task.priority] }}
-                              />
-                            )}
-                          </button>
-                          <div className="min-w-0 flex-1">
-                            <button
-                              type="button"
-                              onClick={() => openEditTask(task)}
-                              className={`text-left text-[14px] font-medium block w-full cursor-pointer leading-snug hover:text-[var(--accent-primary)] transition-colors ${
-                                task.completed ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'
-                              }`}
-                            >
-                              {task.title}
-                            </button>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-[10px] text-[var(--ink-muted)]">
-                              <span
-                                className="inline-block w-1.5 h-1.5 shrink-0"
-                                style={{ backgroundColor: PRIORITY_STRIPE[task.priority] }}
-                                aria-hidden="true"
-                              />
-                              <span className="uppercase">{task.priority}</span>
-                              <span>·</span>
-                              <span className="vossan-tabular text-[var(--ink-secondary)]">
-                                {task.estimatedMinutes}m
-                              </span>
-                              {task.category && (
-                                <>
-                                  <span>·</span>
-                                  <span className="uppercase">{task.category}</span>
-                                </>
-                              )}
-                            </div>
-                          </div>
-                          <div className="flex items-center justify-end gap-1 w-full sm:w-auto pl-7 sm:pl-0 shrink-0 sm:opacity-55 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
-                            {!task.completed && (
-                              <>
-                                {BLOCKS.filter((b) => b.id !== task.block).map((target) => (
-                                  <button
-                                    key={target.id}
-                                    type="button"
-                                    onClick={() => void handleShiftTaskBlock(task, target.id)}
-                                    aria-label={`Move ${task.title} to ${target.label}`}
-                                    title={`Move to ${target.label}`}
-                                    className="min-h-[26px] px-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.06em] border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--endfield-accent)] hover:text-[var(--endfield-accent)] transition-colors cursor-pointer"
-                                  >
-                                    {BLOCK_SHORT_CODE[target.id]}
-                                  </button>
-                                ))}
-                                <button
-                                  type="button"
-                                  onClick={() => void handleDeferTaskTomorrow(task)}
-                                  aria-label={`Defer ${task.title} to tomorrow`}
-                                  title="Defer to tomorrow"
-                                  className="min-h-[26px] px-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.05em] border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--highlight-primary)] hover:text-[var(--highlight-primary)] transition-colors cursor-pointer whitespace-nowrap"
-                                >
-                                  → Tom
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleLaunchTaskFocus(task)}
-                                  aria-label={`Focus on ${task.title}`}
-                                  title="Launch in Focus Timer"
-                                  className="inline-flex items-center gap-1 min-h-[26px] px-2 font-mono text-[9.5px] font-semibold uppercase tracking-[0.06em] border border-[var(--endfield-accent)]/45 text-[var(--endfield-accent)] hover:bg-[var(--endfield-accent)]/12 transition-colors cursor-pointer"
-                                >
-                                  <Play className="w-2.5 h-2.5 fill-current" aria-hidden="true" />
-                                  <span className="hidden md:inline">Focus</span>
-                                </button>
-                              </>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteTask(task)}
-                              aria-label={`Delete ${task.title}`}
-                              className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] transition-colors cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </motion.div>
-                      ))}
+                        {items.map((task, idx) => renderTaskRow(task, idx, blk.id, false))}
                       </AnimatePresence>
                     </div>
                   )}
                 </div>
-              </div>
-            );
-          })()}
+              );
+            })()
+          )}
         </section>
 
             {/* On-Demand Slide-In Docked Daily Debrief Tactical Terminal */}
