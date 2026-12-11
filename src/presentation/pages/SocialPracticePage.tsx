@@ -469,24 +469,33 @@ export const SocialPracticePage: React.FC = () => {
                       )}
                     </div>
 
-                    <div className="flex flex-wrap sm:flex-nowrap items-stretch gap-2 overflow-x-auto pb-0.5">
-                      {displayedScenarios.map((sc, idx) => {
+                    <div
+                      data-testid="social-frequency-rail"
+                      className={
+                        showAllScenarios || displayedScenarios.length > 4
+                          ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pb-0.5'
+                          : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pb-0.5'
+                      }
+                    >
+                      {displayedScenarios.map((sc) => {
                         const isSelected = activeScenarioMeta.id === sc.id;
+                        const globalChannelNum = Math.max(1, SOCIAL_SCENARIOS.findIndex((item) => item.id === sc.id) + 1);
                         return (
                           <button
                             key={sc.id}
                             type="button"
                             data-active={isSelected ? 'true' : 'false'}
+                            data-channel={`CH-${String(globalChannelNum).padStart(2, '0')}`}
                             onClick={() => setSelectedScenarioId(sc.id)}
-                            className="vossan-freq-channel flex-1 min-w-[165px] text-left px-4 py-2.5 flex flex-col justify-between gap-1 cursor-pointer"
+                            className="vossan-freq-channel min-w-0 text-left px-4 py-2.5 flex flex-col justify-between gap-1 cursor-pointer"
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span
-                                className={`font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] ${
+                                className={`font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] truncate ${
                                   isSelected ? 'text-[var(--endfield-accent)]' : 'text-[var(--ink-muted)]'
                                 }`}
                               >
-                                CH-0{idx + 1} · {sc.category}
+                                CH-{String(globalChannelNum).padStart(2, '0')} · {sc.category}
                               </span>
                               {/* Miniature signal-strength bars */}
                               <span className="inline-flex items-end gap-[2px] h-2.5" aria-hidden="true">
