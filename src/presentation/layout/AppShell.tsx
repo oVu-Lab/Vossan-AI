@@ -61,6 +61,8 @@ import {
   HudViewport,
   type HudNavCluster,
 } from './HudCommandDeck';
+import { resolveDesktopDockItems } from './hudDockModel';
+import { resolveRouteDirection, useDelegatedHardwareSurface } from '../design-system/interactionCraft';
 import { LegacyNavigation } from './LegacyNavigation';
 import { ContextualUtilityProvider } from '../context/ContextualUtilityContext';
 import {
@@ -380,9 +382,31 @@ export const AppShell: React.FC = () => {
   const routeCatalogGroups = visibleNavGroups.some((g) => g.label === PREMIUM_NAV_GROUP.label)
     ? visibleNavGroups
     : [...visibleNavGroups, PREMIUM_NAV_GROUP];
-  const activeRoute = routeCatalogGroups.flatMap((group, groupIndex) =>
+  const flatCatalogRoutes = routeCatalogGroups.flatMap((group, groupIndex) =>
     group.items.map((item, itemIndex) => ({ ...item, groupIndex, itemIndex, groupLabel: group.label })),
-  ).find((item) => item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to));
+  );
+  const activeRoute = flatCatalogRoutes.find((item) => item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to));
+
+  // Directional spatial continuity: track dock/catalog index delta across route transitions
+  const dockOrderRoutes = resolveDesktopDockItems(visibleNavGroups, data?.preferences.dockPins).map((item) => item.to);
+  const orderedRoutePaths = [
+    ...dockOrderRoutes,
+    ...flatCatalogRoutes.map((item) => item.to).filter((to) => !dockOrderRoutes.includes(to)),
+  ];
+  const activeRouteOrderIndex = orderedRoutePaths.findIndex((to) =>
+    to === '/' ? location.pathname === '/' : location.pathname.startsWith(to),
+  );
+  const prevRoutePathRef = useRef(location.pathname);
+  const prevRouteIdxRef = useRef(activeRouteOrderIndex);
+  const routeDirectionRef = useRef<-1 | 0 | 1>(0);
+  if (prevRoutePathRef.current !== location.pathname) {
+    routeDirectionRef.current = resolveRouteDirection(prevRouteIdxRef.current, activeRouteOrderIndex);
+    prevRoutePathRef.current = location.pathname;
+    prevRouteIdxRef.current = activeRouteOrderIndex;
+  }
+  const routeDirection = routeDirectionRef.current;
+
+  useDelegatedHardwareSurface(!reducedMotion && hudIntensity.level !== 'minimal');
   const routeLabel = activeRoute?.label ?? APP_CONFIG.name;
   const routeCode = activeRoute
     ? `${['DC', 'PW', 'GR', 'WS', 'PR'][activeRoute.groupIndex] ?? 'WS'}-${String(activeRoute.itemIndex + 1).padStart(2, '0')}`
@@ -966,7 +990,7 @@ export const AppShell: React.FC = () => {
           <>
             <LegacyNavigation />
             <div className="flex flex-1 min-w-0 h-full max-h-full flex-col min-h-0">
-              <HudViewport sectionLabel={routeLabel} routeKey={location.pathname} reducedMotion={reducedMotion} enableScanline={!reducedMotion && hudIntensity.level !== 'minimal'}>
+              <HudViewport sectionLabel={routeLabel} routeKey={location.pathname} direction={routeDirection} reducedMotion={reducedMotion} enableScanline={!reducedMotion && hudIntensity.level !== 'minimal'}>
                 <main
                   className={
                     isViewportLockedRoute
@@ -996,7 +1020,7 @@ export const AppShell: React.FC = () => {
         ) : (
           <div className="flex h-full w-full min-w-0 min-[1120px]:max-w-[calc(100vw-136px)] min-[1280px]:max-w-[1060px] min-[1440px]:max-w-[1120px] 2xl:max-w-[1180px] mx-auto items-stretch justify-center">
             <div className="flex flex-1 min-w-0 h-full max-h-full flex-col min-h-0">
-              <HudViewport sectionLabel={routeLabel} routeKey={location.pathname} reducedMotion={reducedMotion} enableScanline={!reducedMotion && hudIntensity.level !== 'minimal'}>
+              <HudViewport sectionLabel={routeLabel} routeKey={location.pathname} direction={routeDirection} reducedMotion={reducedMotion} enableScanline={!reducedMotion && hudIntensity.level !== 'minimal'}>
                 <main
                   className={
                     isViewportLockedRoute
