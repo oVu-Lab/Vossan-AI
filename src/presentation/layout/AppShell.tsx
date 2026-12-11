@@ -377,7 +377,10 @@ export const AppShell: React.FC = () => {
   }, [intensityPopoverOpen]);
   const navigationMode: 'hud' | 'legacy' = data?.preferences.navigationMode ?? 'hud';
   const isLegacyNav = navigationMode === 'legacy';
-  const activeRoute = visibleNavGroups.flatMap((group, groupIndex) =>
+  const routeCatalogGroups = visibleNavGroups.some((g) => g.label === PREMIUM_NAV_GROUP.label)
+    ? visibleNavGroups
+    : [...visibleNavGroups, PREMIUM_NAV_GROUP];
+  const activeRoute = routeCatalogGroups.flatMap((group, groupIndex) =>
     group.items.map((item, itemIndex) => ({ ...item, groupIndex, itemIndex, groupLabel: group.label })),
   ).find((item) => item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to));
   const routeLabel = activeRoute?.label ?? APP_CONFIG.name;
