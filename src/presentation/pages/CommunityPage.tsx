@@ -31,6 +31,8 @@ import {
 import { AdBlockPremiumGate, AdSenseSlot } from '../components/AdSenseSlot';
 import { useApp } from '../context/AppContext';
 import { usePremium } from '../context/PremiumContext';
+import { AnimatePresence, motion } from 'motion/react';
+import { MECHA_SPRING_SNAPPY } from '../design-system/interactionCraft';
 import { CommandHeader } from '../design-system/hud';
 import { useSessionDraft } from '../design-system/interactionCraft';
 import { useSyncedQueryParam } from '../hooks/useUrlSyncedState';
@@ -681,10 +683,16 @@ export const CommunityPage: React.FC = () => {
                     feed.posts.length === 1 ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-2'
                   } gap-3 items-stretch`}
                 >
+                  <AnimatePresence initial={false} mode="popLayout">
                   {feed.posts.map((post) => (
-                    <article
+                    <motion.article
+                      layout
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, transition: { duration: 0.08 } }}
+                      transition={MECHA_SPRING_SNAPPY}
                       key={post.id}
-                      className="p-3.5 border-t-2 border-t-[var(--border-strong)] hover:border-t-[var(--accent-primary)] border-x border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/50 transition-colors flex flex-col justify-between gap-2.5"
+                      className="vossan-hw-container p-3.5 border-t-2 border-t-[var(--border-strong)] hover:border-t-[var(--accent-primary)] border-x border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/50 transition-colors flex flex-col justify-between gap-2.5"
                     >
                       <div className="space-y-1.5">
                         <div className="flex items-start justify-between gap-2">
@@ -776,8 +784,9 @@ export const CommunityPage: React.FC = () => {
                           {post.commentCount} {post.commentCount === 1 ? 'Comment' : 'Comments'}
                         </Button>
                       </div>
-                    </article>
+                    </motion.article>
                   ))}
+                  </AnimatePresence>
                 </div>
 
                 {/* Pagination */}
