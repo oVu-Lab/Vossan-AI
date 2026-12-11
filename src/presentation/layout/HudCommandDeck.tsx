@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { Boxes, Check, LayoutDashboard, MessageSquare, Pin, PinOff, Plus, Repeat, Timer } from 'lucide-react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import type { Habit } from '../../domain/types';
 import { isHabitScheduledOnDate } from '../../domain/habits';
 import { Sheet } from '../design-system/Sheet';
@@ -413,12 +413,23 @@ export const HudCommandDock: React.FC<{
       >
         <Icon aria-hidden="true" className="h-[14px] w-[14px] shrink-0" />
         <span className="sr-only">{item.label}</span>
-        {showTooltip && (
-          <span id={tooltipId} role="tooltip" className="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-50 hidden w-48 -translate-x-1/2 flex-col gap-0.5 border border-[var(--border-strong)] bg-[var(--surface-scrim)] p-2 text-left shadow-[var(--shadow-elevated)] lg:flex">
-            <span className="text-xs font-semibold text-[var(--ink-primary)]">{item.label}</span>
-            <span className="text-xs text-[var(--ink-secondary)]">{item.description}</span>
-          </span>
-        )}
+        <AnimatePresence>
+          {showTooltip && (
+            <motion.span
+              key={tooltipId}
+              id={tooltipId}
+              role="tooltip"
+              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.96 }}
+              animate={reducedMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.96 }}
+              transition={reducedMotion ? { duration: 0.08 } : MECHA_SPRING_SNAPPY}
+              className="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-50 hidden w-48 -translate-x-1/2 flex-col gap-0.5 border border-[var(--border-strong)] bg-[var(--surface-scrim)] p-2 text-left shadow-[var(--shadow-elevated)] lg:flex"
+            >
+              <span className="text-xs font-semibold text-[var(--ink-primary)]">{item.label}</span>
+              <span className="text-xs text-[var(--ink-secondary)]">{item.description}</span>
+            </motion.span>
+          )}
+        </AnimatePresence>
         {isActive && (
           <>
             <span aria-hidden="true" className="hud-icon-key-beacon" />
@@ -461,12 +472,22 @@ export const HudCommandDock: React.FC<{
       {label !== 'Quick Add' && <span className="sr-only">{label}</span>}
       {label === 'Modules' && <span className="hidden text-xs font-medium lg:inline">{label}</span>}
       {label === 'Quick Add' && <span className="sr-only">{label}</span>}
-      {tooltipTo === label && (
-        <span role="tooltip" className="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-50 hidden w-48 -translate-x-1/2 flex-col gap-0.5 border border-[var(--border-strong)] bg-[var(--surface-scrim)] p-2 text-left shadow-[var(--shadow-elevated)] lg:flex">
-          <span className="text-xs font-semibold text-[var(--ink-primary)]">{label}</span>
-          <span className="text-xs text-[var(--ink-secondary)]">{description}</span>
-        </span>
-      )}
+      <AnimatePresence>
+        {tooltipTo === label && (
+          <motion.span
+            key={`dock-action-tip-${label}`}
+            role="tooltip"
+            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.96 }}
+            animate={reducedMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
+            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.96 }}
+            transition={reducedMotion ? { duration: 0.08 } : MECHA_SPRING_SNAPPY}
+            className="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-50 hidden w-48 -translate-x-1/2 flex-col gap-0.5 border border-[var(--border-strong)] bg-[var(--surface-scrim)] p-2 text-left shadow-[var(--shadow-elevated)] lg:flex"
+          >
+            <span className="text-xs font-semibold text-[var(--ink-primary)]">{label}</span>
+            <span className="text-xs text-[var(--ink-secondary)]">{description}</span>
+          </motion.span>
+        )}
+      </AnimatePresence>
       {active && <motion.span layoutId={`hud-active-under-glow-${layoutGroup}`} transition={reducedMotion ? { duration: 0 } : MECHA_SPRING_SNAPPY} aria-hidden="true" className="hud-icon-key-pip" />}
     </button>
   );
@@ -673,10 +694,11 @@ export const HudCommandDock: React.FC<{
 export const HudViewport: React.FC<{
   sectionLabel: string;
   routeKey?: string;
+  direction?: -1 | 0 | 1;
   reducedMotion: boolean;
   enableScanline?: boolean;
   children: React.ReactNode;
-}> = ({ sectionLabel, routeKey, reducedMotion, enableScanline = false, children }) => {
+}> = ({ sectionLabel, routeKey, direction = 0, reducedMotion, enableScanline = false, children }) => {
   const triggerKey = routeKey ?? sectionLabel;
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   useScrollRestoration(triggerKey, scrollContainerRef);
@@ -758,14 +780,16 @@ export const HudViewport: React.FC<{
             data-testid="hud-viewport-scroll"
             className="hud-plate-content hud-workspace flex h-full min-h-0 flex-col"
           >
-            <div
+            <motion.div
               key={reducedMotion ? 'static' : `reveal-${triggerKey}`}
-              className={`flex min-h-full flex-1 flex-col ${
-                reducedMotion ? '' : 'hud-plate-content-engage'
-              }`}
+              data-route-direction={direction}
+              initial={reducedMotion ? false : { opacity: 0, x: direction * 26 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={reducedMotion ? { duration: 0 } : MECHA_SPRING_SNAPPY}
+              className="flex min-h-full flex-1 flex-col"
             >
               {children}
-            </div>
+            </motion.div>
           </div>
         </div>
       </div>

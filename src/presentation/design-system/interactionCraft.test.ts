@@ -4,6 +4,7 @@ import {
   classifyPointerGesture,
   createPointerClickDeduper,
   isPointInHoverTriangle,
+  resolveRouteDirection,
   resolveScrubIndex,
   resolveNextRovingIndex,
   resolvePointerReleaseGesture,
@@ -154,5 +155,27 @@ describe('Interaction Craft & State Continuity Utilities', () => {
       commits += 1;
     }
     assert.equal(commits, 3);
+  });
+
+  it('8. resolveRouteDirection maps dock index delta to directional slide sign (-1, 0, 1)', () => {
+    assert.equal(resolveRouteDirection(0, 2), 1);
+    assert.equal(resolveRouteDirection(3, 1), -1);
+    assert.equal(resolveRouteDirection(2, 2), 0);
+    assert.equal(resolveRouteDirection(-1, 2), 0);
+    assert.equal(resolveRouteDirection(2, -1), 0);
+  });
+
+  it('9. Drag across 1..5 without synthetic click resets cleanly on pointerup tick so next keyboard Enter/Space is never swallowed', async () => {
+    const deduper = createPointerClickDeduper();
+    // Simulate pointerdown + drag across detents -> pointerup schedules tick reset (no synthetic click fires when pointerup lands off original button)
+    deduper.markPointerHandled();
+    await new Promise<void>((resolve) => {
+      setTimeout(() => {
+        deduper.reset();
+        resolve();
+      }, 0);
+    });
+    // Next keyboard Enter/Space fires onClick -> MUST be consumed as a valid activation
+    assert.equal(deduper.consumeClick(), true, 'Keyboard activation after pointer drag must never be swallowed');
   });
 });

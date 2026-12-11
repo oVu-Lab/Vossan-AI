@@ -627,3 +627,113 @@ export function useScrollRestoration(
     };
   }, [routeKey, containerRef]);
 }
+
+/* -------------------------------------------------------------------------- */
+/* 6. Directional Route Continuity & Zero-Rerender Hardware Surface Light     */
+/* -------------------------------------------------------------------------- */
+export function resolveRouteDirection(prevIndex: number, nextIndex: number): -1 | 0 | 1 {
+  if (prevIndex < 0 || nextIndex < 0 || prevIndex === nextIndex) return 0;
+  return nextIndex > prevIndex ? 1 : -1;
+}
+
+const HARDWARE_SURFACE_SELECTOR =
+  '.vossan-bay-hero, .vossan-cartridge, .vossan-focal-cta, .vossan-sortie-strip, .vossan-protocol-strip';
+
+/**
+ * Delegated, zero-React-rerender pointer-follow specular sheen (--mx/--my) and
+ * tactile press recoil with pointer-cancel bailout across Mecha hardware surfaces.
+ */
+export function useDelegatedHardwareSurface(enabled = true): void {
+  useEffect(() => {
+    if (!enabled || typeof document === 'undefined' || typeof window === 'undefined') return;
+    let litEl: HTMLElement | null = null;
+    let pressedEl: HTMLElement | null = null;
+    let rafId: number | null = null;
+    let pendingEvent: { el: HTMLElement; x: number; y: number } | null = null;
+
+    const clearLit = () => {
+      if (litEl) {
+        litEl.removeAttribute('data-pointer-lit');
+        litEl.style.setProperty('--mx', '-999px');
+        litEl.style.setProperty('--my', '-999px');
+        litEl = null;
+      }
+    };
+
+    const clearPressed = () => {
+      if (pressedEl) {
+        pressedEl.removeAttribute('data-pressed');
+        pressedEl = null;
+      }
+    };
+
+    const flushMove = () => {
+      rafId = null;
+      if (!pendingEvent) return;
+      const { el, x, y } = pendingEvent;
+      pendingEvent = null;
+      if (litEl && litEl !== el) {
+        litEl.removeAttribute('data-pointer-lit');
+      }
+      const rect = el.getBoundingClientRect();
+      el.style.setProperty('--mx', `${Math.round(x - rect.left)}px`);
+      el.style.setProperty('--my', `${Math.round(y - rect.top)}px`);
+      el.setAttribute('data-pointer-lit', 'true');
+      litEl = el;
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      const target = e.target instanceof Element ? e.target.closest<HTMLElement>(HARDWARE_SURFACE_SELECTOR) : null;
+      if (pressedEl && target !== pressedEl) {
+        // Pointer-cancel bailout when sliding off a pressed hardware surface
+        clearPressed();
+      }
+      if (e.pointerType !== 'mouse') return;
+      if (!target) {
+        clearLit();
+        return;
+      }
+      pendingEvent = { el: target, x: e.clientX, y: e.clientY };
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(flushMove);
+      }
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const target = e.target instanceof Element ? e.target.closest<HTMLElement>(HARDWARE_SURFACE_SELECTOR) : null;
+      if (!target || target.classList.contains('vossan-bay-hero')) return;
+      clearPressed();
+      target.setAttribute('data-pressed', 'true');
+      pressedEl = target;
+    };
+
+    const onPointerRelease = () => {
+      clearPressed();
+    };
+
+    const onWindowBlur = () => {
+      clearPressed();
+      clearLit();
+    };
+
+    document.addEventListener('pointermove', onPointerMove, { passive: true });
+    document.addEventListener('pointerdown', onPointerDown, { passive: true });
+    document.addEventListener('pointerup', onPointerRelease, { passive: true });
+    document.addEventListener('pointercancel', onPointerRelease, { passive: true });
+    document.addEventListener('pointerleave', onWindowBlur, { passive: true });
+    window.addEventListener('blur', onWindowBlur);
+
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      clearPressed();
+      clearLit();
+      document.removeEventListener('pointermove', onPointerMove);
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('pointerup', onPointerRelease);
+      document.removeEventListener('pointercancel', onPointerRelease);
+      document.removeEventListener('pointerleave', onWindowBlur);
+      window.removeEventListener('blur', onWindowBlur);
+    };
+  }, [enabled]);
+}
