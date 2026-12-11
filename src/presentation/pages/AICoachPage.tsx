@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -163,8 +163,14 @@ export const AICoachPage: React.FC = () => {
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
   const [respondingConvId, setRespondingConvId] = useState<string | null>(null);
   const [draftInput, setDraftInput] = useSessionDraft<string>('vossan-coach-draft', '');
-  const [input, setInput] = useState(() => navState?.initialPrompt || draftInput);
+  const initialPromptRef = useRef<string | null>(navState?.initialPrompt ?? null);
+  const [input, setInput] = useState(() => initialPromptRef.current || draftInput);
   useEffect(() => {
+    // Do not overwrite an existing unfinished draft when arriving via a one-off navState.initialPrompt
+    if (initialPromptRef.current !== null && input === initialPromptRef.current) {
+      return;
+    }
+    initialPromptRef.current = null;
     setDraftInput(input);
   }, [input, setDraftInput]);
   const [isResponding, setIsResponding] = useState(false);
