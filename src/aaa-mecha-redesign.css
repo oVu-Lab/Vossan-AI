@@ -2094,14 +2094,27 @@ p {
 }
 
 .vossan-flank-gutter {
+  display: none;
   position: fixed;
   top: 40px;
   bottom: 72px;
-  width: clamp(56px, calc((100vw - 1160px) / 2 - 4px), 176px);
   pointer-events: none;
   overflow: hidden;
   contain: strict;
   z-index: 1;
+}
+
+@media (min-width: 1240px) {
+  .vossan-flank-gutter {
+    display: block;
+    width: clamp(32px, calc((100vw - 1160px) / 2 - 4px), 176px);
+  }
+}
+
+@media (min-width: 1536px) {
+  .vossan-flank-gutter {
+    width: clamp(56px, calc((100vw - 1220px) / 2 - 4px), 220px);
+  }
 }
 
 .vossan-flank-gutter-left {
