@@ -1399,8 +1399,14 @@ export const AmbientCommandBackdrop: React.FC<{
   const isSereneRoute = Boolean(pathname?.startsWith('/breathing'));
   const showFlankingStreams = !reducedMotion && !isSereneRoute;
   const edgeCoords = ['00', '10', '20', '30', '40', '50', '60', '70', '80', '90'];
-  const leftHex = ['0xA1', '0xC4', '0x1F', '0x8E', '0x3B', '0xD0', '0x72', '0xE9'];
-  const rightHex = ['0x4D', '0x9A', '0x2C', '0xF1', '0x68', '0xB3', '0x0E', '0x57'];
+  const leftTelemetry = [
+    '0xA1', '04.8', 'SYNC', '0xC4', '12.4', 'LINK', '0x1F', '88.2',
+    '0x8E', '19.0', 'CORE', '0x3B', '64.5', 'NODE', '0xD0', '07.3',
+  ];
+  const rightTelemetry = [
+    '0x4D', '91.6', 'GRID', '0x9A', '23.1', 'DATA', '0x2C', '40.8',
+    '0xF1', '76.0', 'BEAM', '0x68', '15.9', 'SYNC', '0xB3', '52.4',
+  ];
 
   return (
     <div
@@ -1412,7 +1418,7 @@ export const AmbientCommandBackdrop: React.FC<{
         className="absolute inset-0 opacity-35 dark:opacity-100"
         style={{
           background:
-            'radial-gradient(ellipse 58% 34% at 72% 12%, rgba(44, 246, 255, 0.06) 0%, rgba(26, 107, 255, 0.03) 42%, transparent 72%), radial-gradient(ellipse 46% 28% at 18% 8%, rgba(255, 107, 26, 0.035) 0%, transparent 66%)',
+            'radial-gradient(ellipse 58% 34% at 72% 12%, rgba(44, 246, 255, 0.08) 0%, rgba(26, 107, 255, 0.04) 42%, transparent 72%), radial-gradient(ellipse 46% 28% at 18% 8%, rgba(255, 107, 26, 0.05) 0%, transparent 66%)',
         }}
       />
 
@@ -1433,88 +1439,173 @@ export const AmbientCommandBackdrop: React.FC<{
       </svg>
 
       {/* Layer 3: Quiet outer-edge coordinate rulers (00..90) on >= 2xl wide screens */}
-      <div className="hidden 2xl:flex fixed left-2 top-[52px] bottom-[72px] flex-col justify-between items-start select-none opacity-45 dark:opacity-55">
+      <div className="hidden 2xl:flex fixed left-1.5 top-[52px] bottom-[72px] flex-col justify-between items-start select-none opacity-65">
         {edgeCoords.map((coord) => (
           <div key={`L-${coord}`} className="flex items-center gap-1">
-            <span className="h-[1px] w-1.5 bg-[var(--border-strong)]" />
+            <span className="h-[1px] w-2 bg-[var(--accent-primary)]/60" />
             <span className="font-mono text-[8px] leading-none tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
               {coord}
             </span>
           </div>
         ))}
       </div>
-      <div className="hidden 2xl:flex fixed right-2 top-[52px] bottom-[72px] flex-col justify-between items-end select-none opacity-45 dark:opacity-55">
+      <div className="hidden 2xl:flex fixed right-1.5 top-[52px] bottom-[72px] flex-col justify-between items-end select-none opacity-65">
         {edgeCoords.map((coord) => (
           <div key={`R-${coord}`} className="flex items-center gap-1">
             <span className="font-mono text-[8px] leading-none tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
               {coord}
             </span>
-            <span className="h-[1px] w-1.5 bg-[var(--border-strong)]" />
+            <span className="h-[1px] w-2 bg-[var(--accent-primary)]/60" />
           </div>
         ))}
       </div>
 
-      {/* Layer 4: Dynamic Flanking Data-Stream Backdrop (visible in desktop gutters outside HudViewport) */}
+      {/* Layer 4: Dynamic Flanking Data-Stream Backdrop (unmistakably visible in desktop gutters >= 1120px) */}
       {showFlankingStreams && (
         <>
           <div
             data-testid="flanking-data-stream-left"
-            className="vossan-flank-gutter vossan-flank-gutter-left hidden lg:block"
+            className="vossan-flank-gutter vossan-flank-gutter-left"
           >
-            {/* Parallax altitude tick rail */}
-            <div className="vossan-stream-tick-rail left-2" />
-            {/* Primary Cryo-Cyan telemetry conduit */}
-            <div className="vossan-stream-conduit left-[32%]">
+            {/* Outer parallax altitude tick rail */}
+            <div className="vossan-stream-tick-rail left-1.5" />
+
+            {/* Lane 1: Fast Cryo-Cyan downlink */}
+            <div className="vossan-stream-conduit left-[18%]">
               <span
-                className="vossan-stream-packet h-12"
-                style={{ '--stream-dur': '8.5s', '--stream-delay': '-1.2s' } as React.CSSProperties}
+                className="vossan-stream-packet h-[62px]"
+                style={{ '--stream-dur': '5.2s', '--stream-delay': '-0.8s' } as React.CSSProperties}
               />
               <span
-                className="vossan-stream-packet h-7"
-                style={{ '--stream-dur': '11.5s', '--stream-delay': '-6.4s' } as React.CSSProperties}
+                className="vossan-stream-packet h-[32px]"
+                style={{ '--stream-dur': '7.4s', '--stream-delay': '-4.1s' } as React.CSSProperties}
               />
             </div>
-            {/* Secondary Ignition-Orange signal pulse conduit */}
-            <div className="vossan-stream-conduit vossan-stream-conduit-signal left-[64%]">
+
+            {/* Lane 2: Ignition-Orange uplink */}
+            <div className="vossan-stream-conduit vossan-stream-conduit-signal left-[42%]">
               <span
-                className="vossan-stream-packet vossan-stream-packet-signal h-9"
-                style={{ '--stream-dur': '12.8s', '--stream-delay': '-3.6s' } as React.CSSProperties}
+                className="vossan-stream-packet vossan-stream-packet-signal h-[48px]"
+                style={{ '--stream-dur': '6.4s', '--stream-delay': '-2.1s' } as React.CSSProperties}
+              />
+              <span
+                className="vossan-stream-packet vossan-stream-packet-signal h-[26px]"
+                style={{ '--stream-dur': '8.8s', '--stream-delay': '-6.0s' } as React.CSSProperties}
               />
             </div>
-            {/* Subtle hex telemetry column on xl+ */}
-            <div className="vossan-stream-hex-col hidden xl:flex left-[74%]">
-              {leftHex.map((h) => (
-                <span key={h}>{h}</span>
-              ))}
+
+            {/* Lane 3: Primary Cryo-Cyan heavy carrier */}
+            <div className="vossan-stream-conduit left-[68%]">
+              <span
+                className="vossan-stream-packet h-[72px]"
+                style={{ '--stream-dur': '4.8s', '--stream-delay': '-2.9s' } as React.CSSProperties}
+              />
+              <span
+                className="vossan-stream-packet h-[36px]"
+                style={{ '--stream-dur': '8.2s', '--stream-delay': '-0.5s' } as React.CSSProperties}
+              />
             </div>
+
+            {/* Lane 4: Inner cockpit-edge signal feeder */}
+            <div className="vossan-stream-conduit vossan-stream-conduit-signal right-[10%]">
+              <span
+                className="vossan-stream-packet vossan-stream-packet-signal h-[38px]"
+                style={{ '--stream-dur': '5.8s', '--stream-delay': '-1.4s' } as React.CSSProperties}
+              />
+            </div>
+
+            {/* Scrolling telemetry hex & bit-bar stream */}
+            <div className="vossan-stream-hex-track left-[24%]">
+              <div className="vossan-stream-hex-col">
+                {[...leftTelemetry, ...leftTelemetry].map((tok, i) => (
+                  <span key={`lh-${i}`} className={i % 3 === 2 ? 'vossan-stream-hex-accent' : undefined}>
+                    {tok}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {/* Cockpit-edge circuit feeder notches & relay ticks */}
+            <svg
+              className="vossan-stream-feeder-svg right-0"
+              viewBox="0 0 24 640"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <path d="M 24 72 L 12 72 L 4 82 M 24 188 L 10 188 M 24 320 L 6 320 L 2 326 M 24 452 L 10 452 M 24 568 L 12 568 L 4 558" fill="none" stroke="currentColor" strokeWidth="1.2" />
+              <rect x="18" y="69" width="4" height="6" fill="currentColor" opacity="0.85" />
+              <rect x="18" y="317" width="4" height="6" fill="var(--highlight-primary)" opacity="0.9" />
+              <rect x="18" y="565" width="4" height="6" fill="currentColor" opacity="0.85" />
+            </svg>
           </div>
 
           <div
             data-testid="flanking-data-stream-right"
-            className="vossan-flank-gutter vossan-flank-gutter-right hidden lg:block"
+            className="vossan-flank-gutter vossan-flank-gutter-right"
           >
-            <div className="vossan-stream-tick-rail right-2" />
-            <div className="vossan-stream-conduit right-[32%]">
+            <div className="vossan-stream-tick-rail right-1.5" />
+
+            <div className="vossan-stream-conduit right-[18%]">
               <span
-                className="vossan-stream-packet h-14"
-                style={{ '--stream-dur': '9.4s', '--stream-delay': '-2.8s' } as React.CSSProperties}
+                className="vossan-stream-packet h-[66px]"
+                style={{ '--stream-dur': '5.6s', '--stream-delay': '-1.7s' } as React.CSSProperties}
               />
               <span
-                className="vossan-stream-packet h-6"
-                style={{ '--stream-dur': '13.2s', '--stream-delay': '-8.1s' } as React.CSSProperties}
+                className="vossan-stream-packet h-[30px]"
+                style={{ '--stream-dur': '7.9s', '--stream-delay': '-5.2s' } as React.CSSProperties}
               />
             </div>
-            <div className="vossan-stream-conduit vossan-stream-conduit-signal right-[64%]">
+
+            <div className="vossan-stream-conduit vossan-stream-conduit-signal right-[42%]">
               <span
-                className="vossan-stream-packet vossan-stream-packet-signal h-8"
-                style={{ '--stream-dur': '11.2s', '--stream-delay': '-5.0s' } as React.CSSProperties}
+                className="vossan-stream-packet vossan-stream-packet-signal h-[52px]"
+                style={{ '--stream-dur': '6.1s', '--stream-delay': '-3.3s' } as React.CSSProperties}
+              />
+              <span
+                className="vossan-stream-packet vossan-stream-packet-signal h-[28px]"
+                style={{ '--stream-dur': '9.1s', '--stream-delay': '-0.9s' } as React.CSSProperties}
               />
             </div>
-            <div className="vossan-stream-hex-col hidden xl:flex right-[74%] items-end">
-              {rightHex.map((h) => (
-                <span key={h}>{h}</span>
-              ))}
+
+            <div className="vossan-stream-conduit right-[68%]">
+              <span
+                className="vossan-stream-packet h-[70px]"
+                style={{ '--stream-dur': '4.6s', '--stream-delay': '-2.2s' } as React.CSSProperties}
+              />
+              <span
+                className="vossan-stream-packet h-[34px]"
+                style={{ '--stream-dur': '8.5s', '--stream-delay': '-6.7s' } as React.CSSProperties}
+              />
             </div>
+
+            <div className="vossan-stream-conduit vossan-stream-conduit-signal left-[10%]">
+              <span
+                className="vossan-stream-packet vossan-stream-packet-signal h-[40px]"
+                style={{ '--stream-dur': '5.5s', '--stream-delay': '-3.8s' } as React.CSSProperties}
+              />
+            </div>
+
+            <div className="vossan-stream-hex-track right-[24%]">
+              <div className="vossan-stream-hex-col items-end">
+                {[...rightTelemetry, ...rightTelemetry].map((tok, i) => (
+                  <span key={`rh-${i}`} className={i % 3 === 2 ? 'vossan-stream-hex-accent' : undefined}>
+                    {tok}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <svg
+              className="vossan-stream-feeder-svg left-0"
+              viewBox="0 0 24 640"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <path d="M 0 72 L 12 72 L 20 82 M 0 188 L 14 188 M 0 320 L 18 320 L 22 326 M 0 452 L 14 452 M 0 568 L 12 568 L 20 558" fill="none" stroke="currentColor" strokeWidth="1.2" />
+              <rect x="2" y="69" width="4" height="6" fill="currentColor" opacity="0.85" />
+              <rect x="2" y="317" width="4" height="6" fill="var(--highlight-primary)" opacity="0.9" />
+              <rect x="2" y="565" width="4" height="6" fill="currentColor" opacity="0.85" />
+            </svg>
           </div>
         </>
       )}
