@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from 'motion/react';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -30,7 +31,7 @@ import { AIDailyPlanResponseSchema, TaskCreateSchema } from '../../domain/schema
 import type { CalendarEvent, DayBlock, PriorityLevel, RecurrenceRule, Task } from '../../domain/types';
 import { useApp } from '../context/AppContext';
 import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
-import { triggerMicroHaptic, useRovingTabindex, useSessionDraft } from '../design-system/interactionCraft';
+import { triggerMicroHaptic, useRovingTabindex, useSessionDraft, MECHA_SPRING_SNAPPY, MECHA_SPRING_DRAWER } from '../design-system/interactionCraft';
 import { useSyncedQueryParam } from '../hooks/useUrlSyncedState';
 import {
   Button,
@@ -643,11 +644,19 @@ export const DailyPlannerPage: React.FC = () => {
                     if (dragOverBlock === blk.id) setDragOverBlock(null);
                   }}
                   onDrop={() => void handleDropOnBlock(blk.id)}
-                  className={`vossan-phase-chevron flex-1 min-w-0 text-left px-2.5 sm:px-5 py-2 cursor-pointer ${
+                  className={`vossan-phase-chevron relative overflow-hidden flex-1 min-w-0 text-left px-2.5 sm:px-5 py-2 cursor-pointer ${
                     isDropTarget ? 'ring-2 ring-[var(--endfield-accent)]' : ''
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1.5">
+                  {isSelected && (
+                    <motion.span
+                      layoutId="planner-phase-blade"
+                      transition={MECHA_SPRING_SNAPPY}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-[2.5px] bg-[var(--endfield-accent)] shadow-[0_0_10px_var(--endfield-accent)]"
+                    />
+                  )}
+                  <div className="relative z-10 flex items-center justify-between gap-1.5">
                     <div className="flex items-center gap-2 min-w-0">
                       <span
                         aria-hidden="true"
@@ -900,9 +909,15 @@ export const DailyPlannerPage: React.FC = () => {
                     </div>
                   ) : (
                     <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain mecha-anchor-stream space-y-2 pr-0.5">
+                      <AnimatePresence initial={false}>
                       {items.map((task, idx) => (
-                        <div
+                        <motion.div
                           key={task.id}
+                          layout
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, x: -18, transition: { duration: 0.14 } }}
+                          transition={MECHA_SPRING_SNAPPY}
                           draggable
                           onDragStart={() => setDraggedTaskId(task.id)}
                           onDragEnd={() => {
@@ -989,8 +1004,9 @@ export const DailyPlannerPage: React.FC = () => {
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
-                        </div>
+                        </motion.div>
                       ))}
+                      </AnimatePresence>
                     </div>
                   )}
                 </div>
@@ -1000,21 +1016,35 @@ export const DailyPlannerPage: React.FC = () => {
         </section>
 
             {/* On-Demand Slide-In Docked Daily Debrief Tactical Terminal */}
-            {debriefOpen &&
-              (() => {
+            {(() => {
                 const overlay = (
-              <div className="fixed inset-0 z-[70] flex items-stretch justify-end bg-black/50 backdrop-blur-[2px]" onClick={() => setDebriefOpen(false)}>
-                <aside
-                  ref={debriefPanelRef}
-                  id="planner-debrief-console"
-                  data-testid="planner-debrief-column"
-                  role="dialog"
-                  aria-modal="true"
-                  aria-label="Daily Debrief Console"
-                  tabIndex={-1}
-                  onClick={(e) => e.stopPropagation()}
-                  className="endfield-docked-terminal endfield-drawer-slide overscroll-contain w-full sm:w-[440px] h-full flex flex-col pt-safe pb-safe"
-                >
+              <AnimatePresence>
+                {debriefOpen && (
+                  <motion.div
+                    key="planner-debrief-backdrop"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.16 }}
+                    className="fixed inset-0 z-[70] flex items-stretch justify-end bg-black/50 backdrop-blur-[2px]"
+                    onClick={() => setDebriefOpen(false)}
+                  >
+                    <motion.aside
+                      key="planner-debrief-aside"
+                      ref={debriefPanelRef}
+                      id="planner-debrief-console"
+                      data-testid="planner-debrief-column"
+                      role="dialog"
+                      aria-modal="true"
+                      aria-label="Daily Debrief Console"
+                      tabIndex={-1}
+                      initial={{ x: '100%' }}
+                      animate={{ x: 0 }}
+                      exit={{ x: '100%' }}
+                      transition={MECHA_SPRING_DRAWER}
+                      onClick={(e) => e.stopPropagation()}
+                      className="endfield-docked-terminal overscroll-contain w-full sm:w-[440px] h-full flex flex-col pt-safe pb-safe"
+                    >
                   <div className="flex-1 overflow-y-auto overscroll-contain p-5 flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
                     <div className="flex items-center gap-2">
@@ -1199,8 +1229,10 @@ export const DailyPlannerPage: React.FC = () => {
                   )
                 )}
                   </div>
-                </aside>
-              </div>
+                    </motion.aside>
+                  </motion.div>
+                )}
+              </AnimatePresence>
                 );
                 return typeof document === 'undefined' ? overlay : createPortal(overlay, document.body);
               })()}
