@@ -15,6 +15,7 @@ import { getLastNDays, toDateKey } from '../../domain/dates';
 import type { FocusSession } from '../../domain/types';
 import { useApp } from '../context/AppContext';
 import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
+import { triggerMicroHaptic } from '../design-system/interactionCraft';
 import { Button, Input, SectionHeader, SegmentedTabs } from '../design-system/primitives';
 import { CommandHeader, SegmentedGauge } from '../design-system/hud';
 import { useModalFocus } from '../design-system/modalFocus';
@@ -503,9 +504,12 @@ export const FocusPage: React.FC = () => {
                   data-active={mode === id ? 'true' : 'false'}
                   aria-pressed={mode === id}
                   onClick={() => {
-                    if (!running) setMode(id);
+                    if (!running) {
+                      triggerMicroHaptic('detent');
+                      setMode(id);
+                    }
                   }}
-                  className="vossan-cockpit-switch inline-flex items-center gap-2 min-h-[34px] px-3.5 text-[11px] disabled:opacity-45 disabled:cursor-not-allowed"
+                  className="vossan-cockpit-switch mecha-detent-node inline-flex items-center gap-2 min-h-[34px] px-3.5 text-[11px] disabled:opacity-45 disabled:cursor-not-allowed"
                 >
                   <span className="text-[9.5px] opacity-65">{code}</span>
                   <span>{label}</span>
@@ -956,7 +960,7 @@ export const FocusPage: React.FC = () => {
                 {recentSessions.length === 0 ? (
                   <div className="mecha-empty-bay flex-1 flex flex-col items-center justify-center text-center gap-0.5 py-6 px-2">
                     <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
-                      FS-00 // STANDBY
+                      No sessions yet
                     </span>
                     <p className="text-[11px] text-[var(--ink-muted)]">No sessions yet.</p>
                   </div>

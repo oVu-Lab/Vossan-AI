@@ -281,7 +281,7 @@ export const ChallengesPage: React.FC = () => {
             <div className="flex items-center gap-2.5 min-w-0">
               <Flame className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
               <p className="text-xs text-[var(--ink-secondary)]">
-                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] mr-2">CH-00 // STANDBY</span>
+                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] mr-2">Standby</span>
                 No challenges yet. Pick a Starter Quest or create a custom quest.
               </p>
             </div>
