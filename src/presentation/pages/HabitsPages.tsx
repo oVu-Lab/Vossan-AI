@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from 'motion/react';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -26,7 +27,7 @@ import type { Habit, HabitFrequencyType } from '../../domain/types';
 import { HabitProgressControl } from '../components/HabitProgressControl';
 import { useApp } from '../context/AppContext';
 import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
-import { useScrollRestoration } from '../design-system/interactionCraft';
+import { useScrollRestoration, MECHA_SPRING_SNAPPY } from '../design-system/interactionCraft';
 import { useSyncedQueryParam } from '../hooks/useUrlSyncedState';
 import {
   Button,
@@ -840,13 +841,19 @@ export const HabitsPage: React.FC = () => {
               </div>
             ) : (
               <div className="space-y-2.5">
+                <AnimatePresence initial={false}>
                 {filteredHabits.map((habit, idx) => {
                   const stats = calculateHabitStats(habit, data.habitLogs, today);
                   const pct = Math.min(100, Math.round((stats.todayValue / Math.max(0.01, habit.targetValue)) * 100));
                   const recent7 = buildHabitHeatmap(habit, data.habitLogs, 7, today);
                   return (
-                    <article
+                    <motion.article
                       key={habit.id}
+                      layout
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0, scale: stats.todayCompleted ? [1, 1.012, 1] : 1 }}
+                      exit={{ opacity: 0, x: -16, transition: { duration: 0.14 } }}
+                      transition={MECHA_SPRING_SNAPPY}
                       className="vossan-bay vossan-interactive group relative py-3.5 px-4 flex flex-col gap-3"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -988,9 +995,10 @@ export const HabitsPage: React.FC = () => {
                           />
                         </div>
                       )}
-                    </article>
+                    </motion.article>
                   );
                 })}
+                </AnimatePresence>
               </div>
             )}
             </div>
