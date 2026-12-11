@@ -5,7 +5,12 @@ import { motion } from 'motion/react';
 import type { Habit } from '../../domain/types';
 import { isHabitScheduledOnDate } from '../../domain/habits';
 import { Sheet } from '../design-system/Sheet';
-import { MECHA_SPRING_SNAPPY, useHoverIntent } from '../design-system/interactionCraft';
+import {
+  isPointInHoverTriangle,
+  MECHA_SPRING_SNAPPY,
+  useHoverIntent,
+  useScrollRestoration,
+} from '../design-system/interactionCraft';
 import { preloadWorkspaceRoute } from '../routing/workspacePreload';
 import {
   isDockSpaceActivationKey,
@@ -376,8 +381,25 @@ export const HudCommandDock: React.FC<{
         onPointerEnter={() => {
           hoverIntent.scheduleEnter(item.to);
         }}
-        onPointerLeave={() => {
-          hoverIntent.scheduleLeave(item.to);
+        onPointerLeave={(event) => {
+          const rect = event.currentTarget.getBoundingClientRect();
+          const inTooltipCorridor = isPointInHoverTriangle(
+            { x: event.clientX, y: event.clientY },
+            { x: rect.left + rect.width / 2, y: rect.bottom },
+            {
+              left: rect.left - 72,
+              right: rect.right + 72,
+              top: rect.top - 72,
+              bottom: rect.top,
+            },
+          );
+          if (inTooltipCorridor) {
+            hoverIntent.scheduleLeave(item.to);
+          } else {
+            hoverIntent.cancelAll();
+            setHoveredTo((prev) => (prev === item.to ? null : prev));
+            setTooltipTo((prev) => (prev === item.to ? null : prev));
+          }
         }}
         onFocus={() => {
           setFocusedTo(item.to);
@@ -661,7 +683,9 @@ export const HudViewport: React.FC<{
 }> = ({ sectionLabel, routeKey, reducedMotion, enableScanline = false, children }) => {
   const [revealKey, setRevealKey] = useState(0);
   const triggerKey = routeKey ?? sectionLabel;
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   useEffect(() => setRevealKey((value) => value + 1), [triggerKey]);
+  useScrollRestoration(triggerKey, scrollContainerRef);
 
   return (
     <div className="hud-plate relative flex min-h-0 flex-1 flex-col">
@@ -736,10 +760,11 @@ export const HudViewport: React.FC<{
         {/* Content layer with generous viewport headroom */}
         <div className="absolute inset-0 z-[1] px-1.5 py-1 sm:px-2.5 sm:py-1.5">
           <div
+            ref={scrollContainerRef}
+            data-testid="hud-viewport-scroll"
             className={`hud-plate-content hud-workspace ${
               reducedMotion ? '' : 'hud-plate-content-engage'
             } flex h-full min-h-0 flex-col`}
-            key={`content-${revealKey}`}
           >
             {children}
           </div>
