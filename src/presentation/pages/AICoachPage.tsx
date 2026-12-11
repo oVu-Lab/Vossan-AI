@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -35,6 +35,7 @@ import type {
 } from '../../domain/types';
 import { useApp } from '../context/AppContext';
 import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
+import { useSessionDraft } from '../design-system/interactionCraft';
 import { CoachActionProposalsPanel } from '../components/CoachActionProposalsPanel';
 import { NeuralThinkingCard } from '../components/NeuralThinkingCard';
 import { ThirdPartyAIDisclosureDialog } from '../components/JustInTimeConsent';
@@ -161,7 +162,18 @@ export const AICoachPage: React.FC = () => {
 
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
   const [respondingConvId, setRespondingConvId] = useState<string | null>(null);
-  const [input, setInput] = useState(navState?.initialPrompt ?? '');
+  const [draftInput, setDraftInput] = useSessionDraft<string>('vossan-coach-draft', '');
+  const [input, setInputState] = useState(() => navState?.initialPrompt || draftInput);
+  const setInput = useCallback(
+    (next: string | ((prev: string) => string)) => {
+      setInputState((prev) => {
+        const resolved = typeof next === 'function' ? next(prev) : next;
+        setDraftInput(resolved);
+        return resolved;
+      });
+    },
+    [setDraftInput],
+  );
   const [isResponding, setIsResponding] = useState(false);
   const [streamingText, setStreamingText] = useState('');
   const [turnPhase, setTurnPhase] = useState<CoachTurnPhase | null>(null);
@@ -181,7 +193,10 @@ export const AICoachPage: React.FC = () => {
   const [lastRoutedModel, setLastRoutedModel] = useState<string | null>(null);
   const [lastRouting, setLastRouting] = useState<AICoachRoutingSummary | null>(null);
   const [contextLensOpen, setContextLensOpen] = useState(false);
-  const [threadsOpen, setThreadsOpen] = useState(() => (typeof window === 'undefined' ? true : window.innerWidth >= 1024));
+  const [threadsOpen, setThreadsOpen] = useSessionDraft<boolean>(
+    'vossan-coach-threads-open',
+    typeof window === 'undefined' ? true : window.innerWidth >= 1024,
+  );
   const [composerTxKey, setComposerTxKey] = useState(0);
   const [executingProposalIds, setExecutingProposalIds] = useState<Record<string, boolean>>({});
   const [batchExecutingMsgId, setBatchExecutingMsgId] = useState<string | null>(null);
@@ -796,7 +811,7 @@ export const AICoachPage: React.FC = () => {
           <aside className="lg:col-span-3 px-3.5 py-3 flex flex-col max-h-[180px] lg:max-h-full lg:h-full overflow-hidden border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)]">
             <div className="flex items-center justify-between pb-2.5 mb-2 border-b border-[var(--border-subtle)]">
               <p className="font-mono text-[10px] tracking-[0.14em] uppercase text-[var(--ink-muted)]">
-                Threads // {String(data.conversations.length).padStart(2, '0')}
+                Threads · {String(data.conversations.length).padStart(2, '0')}
               </p>
               <span className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
                 {data.preferences.coachingTone}
@@ -811,7 +826,7 @@ export const AICoachPage: React.FC = () => {
                 <Crosshair className="w-3.5 h-3.5" />
               </span>
               <p className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
-                CH-00 // STANDBY
+                No threads yet
               </p>
               <p className="text-[11px] text-[var(--ink-muted)] leading-snug">
                 Start a prompt to open a thread.
@@ -1000,7 +1015,7 @@ export const AICoachPage: React.FC = () => {
             )}
           </AnimatePresence>
 
-          <div className="relative z-10 flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 space-y-4">
+          <div className="relative z-10 flex-1 overflow-y-auto overscroll-contain mecha-anchor-stream px-4 sm:px-6 py-4 space-y-4">
             {activeMessages.length === 0 && !(isResponding && respondingConvId === activeConvId) ? (
               <div className="py-2 sm:py-4 flex flex-col items-center justify-center gap-3.5 max-w-2xl mx-auto">
                 {/* Centered Pure-SVG Neural Core Reticle (Unboxed Focal Anchor) */}
@@ -1025,7 +1040,7 @@ export const AICoachPage: React.FC = () => {
                   </svg>
                   <div className="space-y-1">
                     <span className="block font-mono text-[9.5px] font-bold uppercase tracking-[0.18em] text-[var(--endfield-accent)]">
-                      NEURAL COMM-LINK // READY
+                      Coach Ready
                     </span>
                     <h2 className="font-display text-lg sm:text-xl font-bold tracking-tight text-[var(--ink-primary)]">
                       What would you like clarity on today?
@@ -1071,7 +1086,7 @@ export const AICoachPage: React.FC = () => {
                     <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--ink-muted)] mb-1.5 inline-flex items-center gap-1.5">
                       {msg.role === 'user' ? (
                         <>
-                          <span className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">OPERATOR // TX</span>
+                          <span className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">You</span>
                           <span>· {data.profile.displayName}</span>
                         </>
                       ) : (

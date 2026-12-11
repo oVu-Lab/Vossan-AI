@@ -581,8 +581,10 @@ export const AppShell: React.FC = () => {
   const isViewportLockedRoute =
     location.pathname === '/' ||
     location.pathname === '/planner' ||
+    location.pathname === '/calendar' ||
     location.pathname === '/habits' ||
     location.pathname === '/goals' ||
+    location.pathname === '/social' ||
     location.pathname === '/focus' ||
     location.pathname === '/workouts' ||
     location.pathname === '/nutrition' ||
@@ -896,7 +898,7 @@ export const AppShell: React.FC = () => {
         <div className="space-y-3 p-1">
           <div className="mecha-recess-bay p-3 space-y-1">
             <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-              LOCAL-FIRST GOVERNANCE // ZERO TELEMETRY
+              Local-First Privacy · Zero Telemetry
             </p>
             <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">
               Review official policies, manage privacy and consent settings, or contact Vossan directly.
@@ -989,7 +991,7 @@ export const AppShell: React.FC = () => {
             </div>
           </>
         ) : (
-          <div className="flex h-full w-full min-w-0 lg:max-w-[1420px] xl:max-w-[1500px] 2xl:max-w-[1600px] mx-auto items-stretch justify-center">
+          <div className="flex h-full w-full min-w-0 lg:max-w-[1120px] xl:max-w-[1160px] 2xl:max-w-[1220px] mx-auto items-stretch justify-center">
             <div className="flex flex-1 min-w-0 h-full max-h-full flex-col min-h-0">
               <HudViewport sectionLabel={routeLabel} routeKey={location.pathname} reducedMotion={reducedMotion} enableScanline={!reducedMotion && hudIntensity.level !== 'minimal'}>
                 <main
