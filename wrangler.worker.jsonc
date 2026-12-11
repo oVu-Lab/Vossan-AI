@@ -102,7 +102,7 @@
 				{
 					"binding": "MERIDIAN_DB",
 					"database_name": "meridian-premium-db-preview",
-					"database_id": "cb8c1309-8a9d-42e3-8937-7aaedc7131ca",
+					"database_id": "16f51780-dddf-4fe4-bb62-f3999e55270d",
 					"migrations_dir": "migrations"
 				}
 			],
