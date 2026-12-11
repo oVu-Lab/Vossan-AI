@@ -6,7 +6,7 @@ import type { AdPlacementId, AdProviderAdapter } from '../../domain/adContracts'
 import { CornerBrackets } from './CornerBrackets';
 import { DIALOG_VARIANTS, MOTION_TRANSITIONS, useReducedMotionSafe } from './motion';
 import { playInterfaceSound } from './sound';
-import { MECHA_SPRING_SNAPPY, triggerMicroHaptic, useRovingTabindex } from './interactionCraft';
+import { MECHA_SPRING_SNAPPY, triggerMicroHaptic, usePointerScrub, useRovingTabindex } from './interactionCraft';
 import { triggerHudBurst } from '../effects/triggerHudBurst';
 
 /* -------------------------------------------------------------------------- */
@@ -308,40 +308,35 @@ export const TactileRatingControl: React.FC<TactileRatingControlProps> = ({
   className = '',
 }) => {
   const labelId = useId();
-  const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const activeOption = options.find((opt) => opt.value === value) ?? options[Math.min(2, options.length - 1)];
+  const activeIdx = Math.max(0, options.findIndex((opt) => opt.value === value));
+  const activeOption = options[activeIdx] ?? options[Math.min(2, options.length - 1)];
 
-  const selectIndex = (index: number) => {
+  const commitIndex = (index: number) => {
     const clamped = Math.max(0, Math.min(options.length - 1, index));
     const next = options[clamped];
     if (!next) return;
     playInterfaceSound('toggle');
+    triggerMicroHaptic('detent');
     onChange(next.value);
-    buttonRefs.current[clamped]?.focus();
   };
 
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
-    if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
-      event.preventDefault();
-      selectIndex((currentIndex + 1) % options.length);
-    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
-      event.preventDefault();
-      selectIndex((currentIndex - 1 + options.length) % options.length);
-    } else if (event.key === 'Home') {
-      event.preventDefault();
-      selectIndex(0);
-    } else if (event.key === 'End') {
-      event.preventDefault();
-      selectIndex(options.length - 1);
-    } else if (/^[1-9]$/.test(event.key)) {
-      const numeric = Number(event.key);
-      const matchIdx = options.findIndex((opt) => opt.value === numeric);
-      if (matchIdx !== -1) {
-        event.preventDefault();
-        selectIndex(matchIdx);
-      }
-    }
-  };
+  const { getItemProps } = useRovingTabindex({
+    count: options.length,
+    activeIndex: activeIdx,
+    orientation: 'both',
+    onSelect: commitIndex,
+  });
+
+  const { scrubbing, scrubProps } = usePointerScrub({
+    count: options.length,
+    activeIndex: activeIdx,
+    onSelect: (idx) => {
+      const next = options[idx];
+      if (!next) return;
+      playInterfaceSound('toggle');
+      onChange(next.value);
+    },
+  });
 
   return (
     <div className={`${compact ? 'space-y-1' : 'space-y-1.5'} ${className}`} data-testid={testId}>
@@ -356,27 +351,39 @@ export const TactileRatingControl: React.FC<TactileRatingControlProps> = ({
       <div
         role="radiogroup"
         aria-labelledby={labelId}
-        className="grid grid-cols-5 gap-1.5"
+        data-scrubbing={scrubbing ? 'true' : undefined}
+        {...scrubProps}
+        className="grid grid-cols-5 gap-1.5 touch-none select-none"
       >
         {options.map((opt, idx) => {
           const isSelected = opt.value === value;
           const isFilled = opt.value <= value;
+          const roving = getItemProps(idx);
           return (
             <button
               key={opt.value}
-              ref={(el) => {
-                buttonRefs.current[idx] = el;
-              }}
+              ref={roving.ref}
               type="button"
               role="radio"
               aria-checked={isSelected}
               aria-label={`${opt.value} out of ${options.length} — ${opt.label}`}
-              tabIndex={isSelected ? 0 : -1}
+              tabIndex={roving.tabIndex}
               data-filled={isFilled ? 'true' : 'false'}
               data-rating-value={opt.value}
-              onClick={() => selectIndex(idx)}
-              onKeyDown={(e) => handleKeyDown(e, idx)}
-              className={`mecha-rating-node flex flex-col items-center justify-center min-h-[44px] ${
+              onClick={() => commitIndex(idx)}
+              onKeyDown={(e) => {
+                if (/^[1-9]$/.test(e.key)) {
+                  const numeric = Number(e.key);
+                  const matchIdx = options.findIndex((o) => o.value === numeric);
+                  if (matchIdx !== -1) {
+                    e.preventDefault();
+                    commitIndex(matchIdx);
+                    return;
+                  }
+                }
+                roving.onKeyDown(e);
+              }}
+              className={`mecha-rating-node mecha-detent-node flex flex-col items-center justify-center min-h-[44px] ${
                 compact ? 'sm:min-h-[34px] py-0.5' : 'sm:min-h-[38px] py-1'
               } px-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)] focus-visible:outline-offset-1`}
             >

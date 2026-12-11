@@ -13,6 +13,8 @@ import {
 } from '../content/providerGuideScript';
 import { Button, Dialog } from '../design-system/primitives';
 
+export const NATIVE_GEMINI_SELECTION = 'native:gemini';
+
 export interface CustomProviderGuideModalProps {
   open: boolean;
   onClose: () => void;
@@ -194,7 +196,13 @@ export const CustomProviderGuideModal: React.FC<CustomProviderGuideModalProps> =
   };
 
   const handleUseProvider = (entry: ProviderGuideEntry) => {
-    if (entry.browserDirect !== 'yes' || !entry.baseUrl) return;
+    if (entry.browserDirect !== 'yes') return;
+    if (entry.id === 'gemini') {
+      onReadyToConnect?.(NATIVE_GEMINI_SELECTION);
+      onClose();
+      return;
+    }
+    if (!entry.baseUrl) return;
     onReadyToConnect?.(entry.baseUrl);
     onClose();
   };
@@ -288,7 +296,7 @@ export const CustomProviderGuideModal: React.FC<CustomProviderGuideModalProps> =
                           </p>
                         )}
                         <div className="flex flex-wrap items-center gap-2 pt-1">
-                          {p.browserDirect === 'yes' && p.baseUrl && (
+                          {p.browserDirect === 'yes' && (p.baseUrl || p.id === 'gemini') && (
                             <Button
                               type="button"
                               size="sm"
@@ -297,7 +305,7 @@ export const CustomProviderGuideModal: React.FC<CustomProviderGuideModalProps> =
                               onClick={() => handleUseProvider(p)}
                               className="focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] focus-visible:outline-none"
                             >
-                              Use {p.name} Base URL
+                              {p.id === 'gemini' ? 'Use Google Gemini (Built-in)' : `Use ${p.name} Base URL`}
                             </Button>
                           )}
                           <a
