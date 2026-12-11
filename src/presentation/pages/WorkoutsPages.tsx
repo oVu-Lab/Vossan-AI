@@ -952,10 +952,10 @@ export const WorkoutLibraryPage: React.FC = () => {
                       triggerMicroHaptic('detent');
                       setExFilter(cat);
                     }}
-                    className={`relative px-2.5 py-1 font-mono text-[9.5px] uppercase tracking-[0.06em] chamfer-xs cursor-pointer transition-colors ${
+                    className={`relative px-2.5 py-1 font-mono text-[9.5px] uppercase tracking-[0.06em] chamfer-xs border cursor-pointer transition-colors ${
                       active
-                        ? 'text-[var(--accent-ink)] font-semibold'
-                        : 'bg-[var(--surface-panel)] border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                        ? 'border-transparent text-[var(--accent-ink)] font-semibold'
+                        : 'bg-[var(--surface-panel)] border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                     }`}
                   >
                     {active && (
@@ -1109,37 +1109,35 @@ export const WorkoutSessionPage: React.FC = () => {
 
   const toggleSet = (exIdx: number, setIdx: number, event?: React.MouseEvent<HTMLButtonElement>) => {
     const rect = event?.currentTarget?.getBoundingClientRect();
+    const currentSet = exerciseLogs[exIdx]?.sets[setIdx];
+    const nextDone = currentSet ? !currentSet.completed : false;
     setExerciseLogs((prev) =>
       prev.map((ex, ei) => {
         if (ei !== exIdx) return ex;
         return {
           ...ex,
-          sets: ex.sets.map((s, si) => {
-            if (si !== setIdx) return s;
-            const nextDone = !s.completed;
-            if (nextDone) {
-              playInterfaceSound('complete');
-              triggerMicroHaptic('detent');
-              if (rect) {
-                emitMechaVfx({
-                  x: rect.left + rect.width / 2,
-                  y: rect.top + rect.height / 2,
-                  color: '#2CF6FF',
-                  xpLabel: undefined,
-                  sparkCount: 8,
-                });
-              }
-              const restCfg = template?.exercises[ei]?.restSeconds ?? 60;
-              if (restCfg > 0) {
-                setRestTotalSeconds(restCfg);
-                setRestSecondsLeft(restCfg);
-              }
-            }
-            return { ...s, completed: nextDone };
-          }),
+          sets: ex.sets.map((s, si) => (si === setIdx ? { ...s, completed: nextDone } : s)),
         };
       }),
     );
+    if (nextDone) {
+      playInterfaceSound('complete');
+      triggerMicroHaptic('detent');
+      if (rect) {
+        emitMechaVfx({
+          x: rect.left + rect.width / 2,
+          y: rect.top + rect.height / 2,
+          color: '#2CF6FF',
+          xpLabel: undefined,
+          sparkCount: 8,
+        });
+      }
+      const restCfg = template?.exercises[exIdx]?.restSeconds ?? 60;
+      if (restCfg > 0) {
+        setRestTotalSeconds(restCfg);
+        setRestSecondsLeft(restCfg);
+      }
+    }
   };
 
   const handleFinish = async (event?: React.MouseEvent<HTMLButtonElement>) => {
