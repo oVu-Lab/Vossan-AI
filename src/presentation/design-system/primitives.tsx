@@ -6,7 +6,7 @@ import type { AdPlacementId, AdProviderAdapter } from '../../domain/adContracts'
 import { CornerBrackets } from './CornerBrackets';
 import { DIALOG_VARIANTS, MOTION_TRANSITIONS, useReducedMotionSafe } from './motion';
 import { playInterfaceSound } from './sound';
-import { createPointerClickDeduper, MECHA_SPRING_SNAPPY, triggerMicroHaptic, usePointerScrub, useRovingTabindex } from './interactionCraft';
+import { createPointerClickDeduper, MECHA_SPRING_DETENT, MECHA_SPRING_SNAPPY, triggerMicroHaptic, usePointerScrub, useRovingTabindex } from './interactionCraft';
 import { triggerHudBurst } from '../effects/triggerHudBurst';
 
 /* -------------------------------------------------------------------------- */
@@ -327,7 +327,18 @@ export const TactileRatingControl: React.FC<TactileRatingControlProps> = ({
     onSelect: commitIndex,
   });
 
+  const reducedMotion = useReducedMotionSafe();
   const clickDeduperRef = useRef(createPointerClickDeduper());
+  const deduperResetTimerRef = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (deduperResetTimerRef.current !== null) {
+        window.clearTimeout(deduperResetTimerRef.current);
+      }
+    },
+    [],
+  );
 
   const { scrubbing, scrubProps } = usePointerScrub({
     count: options.length,
@@ -356,14 +367,33 @@ export const TactileRatingControl: React.FC<TactileRatingControlProps> = ({
         data-scrubbing={scrubbing ? 'true' : undefined}
         {...scrubProps}
         onPointerDown={(e) => {
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          if (deduperResetTimerRef.current !== null) {
+            window.clearTimeout(deduperResetTimerRef.current);
+            deduperResetTimerRef.current = null;
+          }
           clickDeduperRef.current.markPointerHandled();
           scrubProps.onPointerDown(e);
         }}
+        onPointerUp={(e) => {
+          scrubProps.onPointerUp(e);
+          if (deduperResetTimerRef.current !== null) {
+            window.clearTimeout(deduperResetTimerRef.current);
+          }
+          deduperResetTimerRef.current = window.setTimeout(() => {
+            deduperResetTimerRef.current = null;
+            clickDeduperRef.current.reset();
+          }, 0);
+        }}
         onPointerCancel={(e) => {
+          if (deduperResetTimerRef.current !== null) {
+            window.clearTimeout(deduperResetTimerRef.current);
+            deduperResetTimerRef.current = null;
+          }
           clickDeduperRef.current.reset();
           scrubProps.onPointerCancel(e);
         }}
-        className="grid grid-cols-5 gap-1.5 touch-none select-none"
+        className="grid grid-cols-5 gap-1.5 touch-none select-none transition-shadow"
       >
         {options.map((opt, idx) => {
           const isSelected = opt.value === value;
@@ -396,14 +426,22 @@ export const TactileRatingControl: React.FC<TactileRatingControlProps> = ({
                 }
                 roving.onKeyDown(e);
               }}
-              className={`mecha-rating-node mecha-detent-node flex flex-col items-center justify-center min-h-[44px] ${
+              className={`mecha-rating-node mecha-detent-node relative overflow-hidden flex flex-col items-center justify-center min-h-[44px] ${
                 compact ? 'sm:min-h-[34px] py-0.5' : 'sm:min-h-[38px] py-1'
               } px-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)] focus-visible:outline-offset-1`}
             >
-              <span className="font-hud text-xs font-bold tabular-nums leading-none">
+              {isSelected && (
+                <motion.span
+                  layoutId={`tactile-rating-detent-${labelId}`}
+                  transition={reducedMotion ? { duration: 0 } : MECHA_SPRING_DETENT}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 border border-[var(--accent-primary)] bg-[var(--accent-primary)]/14 shadow-[inset_0_0_12px_rgba(0,240,255,0.2)]"
+                />
+              )}
+              <span className="relative z-10 font-hud text-xs font-bold tabular-nums leading-none">
                 {opt.shortLabel ?? opt.value}
               </span>
-              <span className="mt-0.5 font-mono text-[8.5px] uppercase tracking-[0.06em] leading-none opacity-80 truncate max-w-full">
+              <span className="relative z-10 mt-0.5 font-mono text-[8.5px] uppercase tracking-[0.06em] leading-none opacity-80 truncate max-w-full">
                 {opt.label}
               </span>
             </button>
