@@ -23,7 +23,6 @@ import { OFFICIAL_CONTACT_EMAIL } from '../../domain/legalConsent';
 import { MarketingLayout } from '../marketing/MarketingChrome';
 import { PUBLIC_ROUTE_META, Seo } from '../seo/Seo';
 import { FREE_PLAN_FEATURES, FREE_PREMIUM_FEATURES, PAID_PREMIUM_FEATURES } from '../marketing/pricingData';
-import { ChamferPanel } from '../design-system/hud';
 import { Button, PageHeader } from '../design-system/primitives';
 
 interface PublicPageShellProps {
@@ -69,7 +68,7 @@ export const AboutPage: React.FC = () => {
         />
 
         {/* Immediate Clarity Banner */}
-        <ChamferPanel chamfer="lg" accentTop className="p-3.5 sm:p-4 space-y-2.5">
+        <section className="p-4 sm:p-5 border-t-2 border-t-[var(--accent-primary)] border-x border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/65 space-y-3">
           <div className="flex items-start gap-2.5">
             <Layers className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
             <div className="space-y-1">
@@ -113,11 +112,11 @@ export const AboutPage: React.FC = () => {
               </p>
             </div>
           </div>
-        </ChamferPanel>
+        </section>
 
         {/* Core Pillars Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2.5">
-          <ChamferPanel chamfer="md" className="p-3.5 space-y-2">
+          <article className="py-3.5 px-3 border-t border-[var(--border-subtle)] bg-[var(--surface-panel)]/35 space-y-2">
             <div className="flex items-center gap-2">
               <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
               <h2 className="font-display text-xs font-semibold tracking-tight text-[var(--ink-primary)]">
@@ -129,9 +128,9 @@ export const AboutPage: React.FC = () => {
               brings daily execution and structured AI feedback into one local workspace where you choose which context
               categories are shared on each request.
             </p>
-          </ChamferPanel>
+          </article>
 
-          <ChamferPanel chamfer="md" className="p-3.5 space-y-2">
+          <article className="py-3.5 px-3 border-t border-[var(--border-subtle)] bg-[var(--surface-panel)]/35 space-y-2">
             <div className="flex items-center gap-2">
               <Cpu className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
               <h2 className="font-display text-xs font-semibold tracking-tight text-[var(--ink-primary)]">
@@ -143,9 +142,9 @@ export const AboutPage: React.FC = () => {
               once you confirm you meet your chosen provider’s terms (or Google Gemini for eligible 18+ users).
               Explicit third-party disclosure approval is verified before any request leaves your browser.
             </p>
-          </ChamferPanel>
+          </article>
 
-          <ChamferPanel chamfer="md" className="p-3.5 space-y-2">
+          <article className="py-3.5 px-3 border-t border-[var(--border-subtle)] bg-[var(--surface-panel)]/35 space-y-2">
             <div className="flex items-center gap-2">
               <KeyRound className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
               <h2 className="font-display text-xs font-semibold tracking-tight text-[var(--ink-primary)]">
@@ -166,9 +165,9 @@ export const AboutPage: React.FC = () => {
                 keys or bundle third-party AI usage.
               </li>
             </ul>
-          </ChamferPanel>
+          </article>
 
-          <ChamferPanel chamfer="md" className="p-3.5 space-y-2">
+          <article className="py-3.5 px-3 border-t border-[var(--border-subtle)] bg-[var(--surface-panel)]/35 space-y-2">
             <div className="flex items-center gap-2">
               <Database className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
               <h2 className="font-display text-xs font-semibold tracking-tight text-[var(--ink-primary)]">
@@ -179,11 +178,11 @@ export const AboutPage: React.FC = () => {
               Your primary database lives directly on your device in your browser&apos;s local database. Core
               workflows run offline without an account, with full JSON export and local storage reset controls.
             </p>
-          </ChamferPanel>
+          </article>
         </div>
 
         {/* Free vs Future Premium Summary */}
-        <ChamferPanel chamfer="md" className="p-3.5 space-y-2.5">
+        <section className="p-4 border-y border-[var(--border-subtle)] bg-[var(--surface-panel)]/45 space-y-2.5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="space-y-0.5">
               <h2 className="font-display text-xs sm:text-sm font-semibold tracking-tight text-[var(--ink-primary)]">
@@ -218,7 +217,7 @@ export const AboutPage: React.FC = () => {
               <span>Contact ({OFFICIAL_CONTACT_EMAIL})</span>
             </Link>
           </div>
-        </ChamferPanel>
+        </section>
       </div>
     </PublicPageShell>
   );
@@ -279,7 +278,7 @@ export const ContactPage: React.FC = () => {
         />
 
         {/* Primary Email Card */}
-        <ChamferPanel chamfer="lg" accentTop className="p-3.5 sm:p-4 space-y-2.5">
+        <section className="p-4 sm:p-5 border-t-2 border-t-[var(--accent-primary)] border-x border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/65 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-1">
               <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
@@ -315,7 +314,7 @@ export const ContactPage: React.FC = () => {
           <div className="pt-2 border-t border-[var(--border-subtle)] text-[11px] text-[var(--ink-muted)] leading-snug">
             Please do not include your private AI provider API keys, passwords, or sensitive personal credentials in any email.
           </div>
-        </ChamferPanel>
+        </section>
 
         {/* Topic Quick-Links */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
@@ -323,7 +322,7 @@ export const ContactPage: React.FC = () => {
             const Icon = topic.icon;
             const mailtoHref = `mailto:${OFFICIAL_CONTACT_EMAIL}?subject=${encodeURIComponent(topic.subject)}`;
             return (
-              <ChamferPanel key={topic.title} chamfer="md" className="p-3.5 flex flex-col justify-between gap-2.5">
+              <article key={topic.title} className="p-3.5 border-t-2 border-t-[var(--border-strong)] hover:border-t-[var(--accent-primary)] border-x border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/45 transition-colors flex flex-col justify-between gap-2.5">
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-1.5">
                     <Icon className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
@@ -344,13 +343,13 @@ export const ContactPage: React.FC = () => {
                     <ExternalLink className="w-3 h-3" />
                   </a>
                 </div>
-              </ChamferPanel>
+              </article>
             );
           })}
         </div>
 
         {/* Helpful Self-Service Links */}
-        <ChamferPanel chamfer="sm" className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="px-3.5 py-2.5 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <p className="text-xs text-[var(--ink-secondary)]">
             Looking for documentation on how data, browser storage, or plans work?
           </p>
@@ -371,7 +370,7 @@ export const ContactPage: React.FC = () => {
               Public Policy Center
             </Link>
           </div>
-        </ChamferPanel>
+        </div>
       </div>
     </PublicPageShell>
   );
@@ -409,7 +408,7 @@ export const PricingPage: React.FC = () => {
         {/* Three-Tier Plan Comparison */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-stretch">
           {/* 1. Free Plan (Local-First BYOK) */}
-          <ChamferPanel chamfer="lg" accentTop className="p-3.5 sm:p-4 flex flex-col justify-between gap-3">
+          <article className="p-4 sm:p-5 border-t-2 border-t-[var(--accent-primary)] border-x border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/65 flex flex-col justify-between gap-3">
             <div className="space-y-2.5">
               <div className="space-y-1">
                 <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--signal-emerald)]">
@@ -444,10 +443,10 @@ export const PricingPage: React.FC = () => {
                 </Button>
               </Link>
             </div>
-          </ChamferPanel>
+          </article>
 
           {/* 2. Free Premium (Ad-Supported, 13+) */}
-          <ChamferPanel chamfer="lg" className="p-3.5 sm:p-4 flex flex-col justify-between gap-3">
+          <article className="p-4 sm:p-5 border-t-2 border-t-[var(--border-strong)] border-x border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/50 flex flex-col justify-between gap-3">
             <div className="space-y-2.5">
               <div className="space-y-1">
                 <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
@@ -485,10 +484,10 @@ export const PricingPage: React.FC = () => {
                 Ads appear only after you give advertising consent and once ad slots are published (non-personalized ads only; zero ads for ages 13–17 on Teen Community, Workouts, Nutrition, and Breathing/Wellbeing screens).
               </p>
             </div>
-          </ChamferPanel>
+          </article>
 
           {/* 3. Paid Premium ($0.99/month, Ad-Free) */}
-          <ChamferPanel chamfer="lg" accentTop className="p-3.5 sm:p-4 flex flex-col justify-between gap-3">
+          <article className="p-4 sm:p-5 border-t-2 border-t-[var(--accent-primary)] border-x border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/65 flex flex-col justify-between gap-3">
             <div className="space-y-2.5">
               <div className="space-y-1">
                 <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
@@ -542,11 +541,11 @@ export const PricingPage: React.FC = () => {
                 .
               </p>
             </div>
-          </ChamferPanel>
+          </article>
         </div>
 
         {/* Subscription vs. AI Provider Usage Separation */}
-        <ChamferPanel chamfer="md" className="p-3.5 space-y-2.5">
+        <section className="p-4 border-y border-[var(--border-subtle)] bg-[var(--surface-panel)]/45 space-y-2.5">
           <div className="flex items-start gap-2.5">
             <KeyRound className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
             <div className="space-y-1">
@@ -583,10 +582,10 @@ export const PricingPage: React.FC = () => {
               </p>
             </div>
           </div>
-        </ChamferPanel>
+        </section>
 
         {/* Questions CTA */}
-        <ChamferPanel chamfer="sm" className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="px-3.5 py-2.5 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <p className="text-xs text-[var(--ink-secondary)]">
             Have a question about Plans or how local-first storage works?
           </p>
@@ -603,7 +602,7 @@ export const PricingPage: React.FC = () => {
               </Button>
             </Link>
           </div>
-        </ChamferPanel>
+        </div>
       </div>
     </PublicPageShell>
   );
