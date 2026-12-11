@@ -1011,7 +1011,7 @@
   transition: transform 340ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.vossan-focal-cta:hover {
+.vossan-focal-cta:hover:not(:disabled) {
   filter: brightness(1.06);
   transform: translateY(-1.5px);
   box-shadow:
@@ -1020,12 +1020,18 @@
     0 14px 32px -8px rgba(20, 86, 198, 0.65);
 }
 
-.vossan-focal-cta:hover::before {
+.vossan-focal-cta:hover:not(:disabled)::before {
   transform: translateX(130%);
 }
 
-.vossan-focal-cta:active {
+.vossan-focal-cta:active:not(:disabled) {
   transform: translateY(1px) scale(0.988);
+}
+
+.vossan-focal-cta:disabled {
+  cursor: not-allowed;
+  transform: none;
+  filter: none;
 }
 
 /* Optical centering for directional play/arrow/chevron icons inside focal ignition buttons */
@@ -1045,7 +1051,7 @@
     0 0 20px -4px rgba(0, 240, 255, 0.40);
 }
 
-.dark .vossan-focal-cta:hover {
+.dark .vossan-focal-cta:hover:not(:disabled) {
   filter: brightness(1.06);
   box-shadow:
     inset 4px 0 0 var(--endfield-signal),
@@ -1487,13 +1493,13 @@ p {
   }
 }
 .vossan-phase-chevron {
-  background: rgba(14, 24, 42, 0.68);
+  background: color-mix(in oklch, var(--vossan-l2-chassis) 82%, transparent);
   border-top: 1px solid rgba(148, 163, 184, 0.2);
   border-bottom: 2px solid transparent;
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease;
 }
 .vossan-phase-chevron[data-active='true'] {
-  background: linear-gradient(135deg, rgba(0, 240, 255, 0.2) 0%, rgba(14, 24, 42, 0.92) 70%);
+  background: linear-gradient(135deg, rgba(0, 240, 255, 0.18) 0%, color-mix(in oklch, var(--vossan-l2-chassis) 96%, var(--vossan-l0-void)) 70%);
   border-top-color: rgba(0, 240, 255, 0.55);
   border-bottom-color: var(--endfield-accent);
   color: #F4FAFF;
@@ -1543,7 +1549,7 @@ p {
   position: relative;
   background-image:
     radial-gradient(280px circle at 50% 24%, rgba(0, 240, 255, 0.11) 0%, transparent 72%),
-    linear-gradient(180deg, rgba(12, 20, 36, 0.72) 0%, rgba(7, 12, 24, 0.45) 100%);
+    linear-gradient(180deg, color-mix(in oklch, var(--vossan-l1-well) 88%, transparent) 0%, color-mix(in oklch, var(--vossan-l0-void) 60%, transparent) 100%);
   border-right: 1px solid var(--vossan-bay-border);
 }
 :root:not(.dark) .vossan-ignition-spine {
@@ -1610,7 +1616,7 @@ p {
   border-bottom: 1px solid var(--vossan-bay-border);
   background:
     radial-gradient(560px circle at 50% 100%, rgba(0, 240, 255, 0.11) 0%, transparent 72%),
-    linear-gradient(180deg, rgba(7, 12, 24, 0.25) 0%, rgba(12, 22, 40, 0.68) 100%);
+    linear-gradient(180deg, color-mix(in oklch, var(--vossan-l0-void) 40%, transparent) 0%, color-mix(in oklch, var(--vossan-l1-well) 92%, transparent) 100%);
 }
 :root:not(.dark) .vossan-horizon-stage {
   background:
@@ -1647,7 +1653,7 @@ p {
   background:
     radial-gradient(520px circle at 78% 28%, rgba(0, 240, 255, 0.11) 0%, transparent 65%),
     radial-gradient(320px circle at 14% 84%, rgba(255, 90, 31, 0.08) 0%, transparent 65%),
-    linear-gradient(180deg, rgba(9, 15, 28, 0.56) 0%, rgba(12, 21, 38, 0.84) 100%);
+    linear-gradient(180deg, color-mix(in oklch, var(--vossan-l1-well) 74%, transparent) 0%, color-mix(in oklch, var(--vossan-l2-chassis) 90%, transparent) 100%);
   border-bottom: 1px solid var(--vossan-bay-border);
 }
 :root:not(.dark) .vossan-comms-stage {
@@ -1660,13 +1666,13 @@ p {
 .vossan-freq-channel {
   position: relative;
   clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
-  background: rgba(12, 21, 38, 0.72);
+  background: color-mix(in oklch, var(--vossan-l1-well) 86%, transparent);
   border-top: 1px solid var(--vossan-bay-border);
   border-bottom: 2px solid transparent;
   transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
 }
 .vossan-freq-channel[data-active='true'] {
-  background: linear-gradient(135deg, rgba(0, 240, 255, 0.18) 0%, rgba(12, 21, 38, 0.94) 76%);
+  background: linear-gradient(135deg, rgba(0, 240, 255, 0.16) 0%, color-mix(in oklch, var(--vossan-l2-chassis) 96%, var(--vossan-l0-void)) 76%);
   border-top-color: rgba(0, 240, 255, 0.6);
   border-bottom-color: var(--endfield-accent);
 }
@@ -1684,6 +1690,332 @@ p {
   .vossan-protocol-strip,
   .vossan-phase-chevron,
   .vossan-freq-channel {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+/* ============================================================================
+   WAVE 1 ANIME-MECHA GAME-OS PRIMITIVES
+   Playable /welcome #demo Cockpit + /focus, /workouts, /nutrition, /coach, /calendar
+   ============================================================================ */
+
+/* A. /welcome #demo — Playable Miniature Anime-Mecha Cockpit Viewport */
+.vossan-demo-cockpit {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--vossan-l1-well);
+  background-image:
+    var(--vossan-micro-grain),
+    radial-gradient(640px circle at 18% 0%, rgba(0, 240, 255, 0.11) 0%, transparent 62%),
+    radial-gradient(480px circle at 88% 100%, rgba(255, 90, 31, 0.08) 0%, transparent 60%),
+    linear-gradient(176deg, var(--vossan-l2-chassis) 0%, var(--vossan-l1-well) 52%, var(--vossan-l0-void) 100%);
+  border: 1px solid var(--vossan-bay-border);
+  clip-path: polygon(
+    0 0,
+    calc(100% - 20px) 0,
+    100% 20px,
+    100% 100%,
+    18px 100%,
+    0 calc(100% - 18px)
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(226, 248, 255, 0.18),
+    0 28px 60px -28px rgba(0, 0, 0, 0.92),
+    0 0 0 1px rgba(0, 240, 255, 0.08);
+}
+:root:not(.dark) .vossan-demo-cockpit {
+  background-color: var(--vossan-l2-chassis);
+  background-image:
+    var(--vossan-micro-grain),
+    radial-gradient(640px circle at 18% 0%, rgba(20, 86, 198, 0.07) 0%, transparent 62%),
+    radial-gradient(480px circle at 88% 100%, rgba(234, 88, 12, 0.05) 0%, transparent 60%),
+    linear-gradient(176deg, #FFFFFF 0%, #F4F7FC 60%, #EBF0F8 100%);
+  box-shadow:
+    inset 0 1px 0 #FFFFFF,
+    0 24px 54px -26px rgba(10, 18, 36, 0.22);
+}
+
+.vossan-demo-telemetry-bar {
+  background: color-mix(in oklch, var(--vossan-l0-void) 76%, transparent);
+  border-bottom: 1px solid var(--vossan-bay-border);
+}
+:root:not(.dark) .vossan-demo-telemetry-bar {
+  background: rgba(241, 245, 251, 0.85);
+}
+
+@keyframes vossanArmedPulse {
+  0%, 100% {
+    box-shadow:
+      inset 4px 0 0 var(--endfield-signal),
+      0 0 0 0 rgba(0, 240, 255, 0.45),
+      0 12px 28px -8px rgba(0, 240, 255, 0.5);
+  }
+  50% {
+    box-shadow:
+      inset 4px 0 0 var(--endfield-signal),
+      0 0 0 6px rgba(0, 240, 255, 0),
+      0 14px 34px -6px rgba(0, 240, 255, 0.72);
+  }
+}
+
+.vossan-demo-armed {
+  animation: vossanArmedPulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes vossanXpPop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.82);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -6px) scale(1.06);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-50%, -20px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -30px) scale(0.95);
+  }
+}
+
+.vossan-xp-pop {
+  pointer-events: none;
+  position: absolute;
+  left: 50%;
+  top: -6px;
+  z-index: 30;
+  white-space: nowrap;
+  padding: 2px 9px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #05080F;
+  background: linear-gradient(120deg, var(--mecha-acid-lime) 0%, var(--endfield-accent) 100%);
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+  box-shadow: 0 6px 18px rgba(0, 240, 255, 0.45);
+  animation: vossanXpPop 950ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes vossanOpticalSlash {
+  0% {
+    opacity: 0;
+    transform: translateX(-110%) skewX(-24deg);
+  }
+  30% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(140%) skewX(-24deg);
+  }
+}
+
+.vossan-demo-slash {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  background: linear-gradient(90deg, transparent 0%, rgba(0, 240, 255, 0.32) 48%, rgba(255, 255, 255, 0.65) 52%, transparent 100%);
+  animation: vossanOpticalSlash 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes vossanRingPulse {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.86);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.24);
+  }
+}
+
+.vossan-demo-ring-pulse {
+  pointer-events: none;
+  position: absolute;
+  inset: 8px;
+  border-radius: 9999px;
+  border: 2px solid var(--endfield-accent);
+  animation: vossanRingPulse 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* B. /focus — Unboxed Chrono-Reactor Focus Stage */
+.vossan-chrono-chamber {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(520px circle at 50% 42%, rgba(0, 240, 255, 0.11) 0%, transparent 66%),
+    linear-gradient(180deg, color-mix(in oklch, var(--vossan-l0-void) 35%, transparent) 0%, color-mix(in oklch, var(--vossan-l1-well) 75%, transparent) 100%);
+  transition: background 260ms ease;
+}
+:root:not(.dark) .vossan-chrono-chamber {
+  background:
+    radial-gradient(520px circle at 50% 42%, rgba(20, 86, 198, 0.08) 0%, transparent 66%),
+    linear-gradient(180deg, rgba(248, 250, 253, 0.6) 0%, rgba(238, 243, 250, 0.9) 100%);
+}
+.vossan-chrono-chamber[data-engaged='true'] .vossan-chrono-peripheral {
+  opacity: 0.42;
+  transition: opacity 280ms ease;
+}
+.vossan-chrono-chamber[data-engaged='true'] .vossan-chrono-peripheral:hover,
+.vossan-chrono-chamber[data-engaged='true'] .vossan-chrono-peripheral:focus-within {
+  opacity: 1;
+}
+
+.vossan-cockpit-switch {
+  position: relative;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  background: color-mix(in oklch, var(--vossan-l1-well) 85%, transparent);
+  border-top: 1px solid var(--vossan-bay-border);
+  border-bottom: 2px solid transparent;
+  color: var(--ink-secondary);
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.vossan-cockpit-switch[data-active='true'] {
+  background: linear-gradient(135deg, rgba(0, 240, 255, 0.18) 0%, color-mix(in oklch, var(--vossan-l2-chassis) 95%, var(--vossan-l0-void)) 80%);
+  border-top-color: rgba(0, 240, 255, 0.55);
+  border-bottom-color: var(--endfield-accent);
+  color: var(--ink-primary);
+}
+:root:not(.dark) .vossan-cockpit-switch {
+  background: rgba(241, 245, 251, 0.92);
+}
+:root:not(.dark) .vossan-cockpit-switch[data-active='true'] {
+  background: linear-gradient(135deg, rgba(20, 86, 198, 0.13) 0%, #FFFFFF 82%);
+  border-top-color: rgba(20, 86, 198, 0.48);
+  border-bottom-color: var(--endfield-accent);
+}
+
+/* C. /workouts — Mecha Frame Conditioning & Loadout */
+.vossan-kinetic-band {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid var(--vossan-bay-border);
+  background:
+    radial-gradient(460px circle at 18% 50%, rgba(255, 90, 31, 0.09) 0%, transparent 66%),
+    radial-gradient(420px circle at 82% 50%, rgba(0, 240, 255, 0.08) 0%, transparent 66%),
+    linear-gradient(180deg, color-mix(in oklch, var(--vossan-l1-well) 82%, transparent) 0%, color-mix(in oklch, var(--vossan-l0-void) 55%, transparent) 100%);
+}
+:root:not(.dark) .vossan-kinetic-band {
+  background:
+    radial-gradient(460px circle at 18% 50%, rgba(234, 88, 12, 0.06) 0%, transparent 66%),
+    radial-gradient(420px circle at 82% 50%, rgba(20, 86, 198, 0.06) 0%, transparent 66%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(241, 245, 251, 0.85) 100%);
+}
+
+.vossan-loadout-strip {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--vossan-l1-well);
+  background-image:
+    var(--vossan-micro-grain),
+    linear-gradient(96deg, rgba(255, 90, 31, 0.06) 0%, transparent 38%),
+    linear-gradient(172deg, var(--vossan-l2-chassis) 0%, var(--vossan-l1-well) 100%);
+  border: 1px solid var(--vossan-bay-border);
+  border-left: 3px solid var(--loadout-accent, var(--endfield-signal));
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+  transition: border-color 150ms ease, transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+:root:not(.dark) .vossan-loadout-strip {
+  background-color: #FFFFFF;
+  background-image:
+    linear-gradient(96deg, rgba(234, 88, 12, 0.05) 0%, transparent 38%),
+    linear-gradient(172deg, #FFFFFF 0%, #F2F5FA 100%);
+}
+@media (hover: hover) {
+  .vossan-loadout-strip:hover {
+    border-color: rgba(255, 90, 31, 0.48);
+    transform: translateX(2px);
+  }
+}
+
+/* D. /nutrition — Bio-Fuel & Macro Telemetry */
+.vossan-biofuel-ribbon {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid var(--vossan-bay-border);
+  background:
+    radial-gradient(500px circle at 12% 50%, rgba(14, 232, 154, 0.1) 0%, transparent 64%),
+    linear-gradient(180deg, color-mix(in oklch, var(--vossan-l1-well) 84%, transparent) 0%, color-mix(in oklch, var(--vossan-l0-void) 55%, transparent) 100%);
+}
+:root:not(.dark) .vossan-biofuel-ribbon {
+  background:
+    radial-gradient(500px circle at 12% 50%, rgba(16, 185, 129, 0.08) 0%, transparent 64%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(241, 245, 251, 0.85) 100%);
+}
+
+.vossan-fuel-slot {
+  position: relative;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  background: color-mix(in oklch, var(--vossan-l2-chassis) 78%, transparent);
+  border-top: 1px solid var(--vossan-bay-border);
+  border-bottom: 2px solid transparent;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.vossan-fuel-slot[data-logged='true'] {
+  border-top-color: rgba(14, 232, 154, 0.45);
+  border-bottom-color: var(--signal-emerald);
+  background: linear-gradient(135deg, rgba(14, 232, 154, 0.14) 0%, color-mix(in oklch, var(--vossan-l2-chassis) 92%, var(--vossan-l0-void)) 82%);
+}
+:root:not(.dark) .vossan-fuel-slot {
+  background: rgba(244, 247, 252, 0.92);
+}
+:root:not(.dark) .vossan-fuel-slot[data-logged='true'] {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, #FFFFFF 82%);
+}
+
+/* E. /coach — Tactical AI Neural Comm-Terminal */
+.vossan-neural-terminal {
+  position: relative;
+  background:
+    radial-gradient(560px circle at 50% 18%, rgba(0, 240, 255, 0.08) 0%, transparent 65%),
+    linear-gradient(180deg, color-mix(in oklch, var(--vossan-l0-void) 40%, transparent) 0%, color-mix(in oklch, var(--vossan-l1-well) 72%, transparent) 100%);
+}
+:root:not(.dark) .vossan-neural-terminal {
+  background:
+    radial-gradient(560px circle at 50% 18%, rgba(20, 86, 198, 0.06) 0%, transparent 65%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(242, 246, 252, 0.88) 100%);
+}
+
+/* F. /calendar — Strategic Mission Horizon Grid + Docked Day Inspector */
+.vossan-horizon-calendar {
+  position: relative;
+  border-top: 1px solid var(--vossan-bay-border);
+  border-bottom: 1px solid var(--vossan-bay-border);
+  background: color-mix(in oklch, var(--vossan-l1-well) 72%, transparent);
+}
+:root:not(.dark) .vossan-horizon-calendar {
+  background: rgba(255, 255, 255, 0.88);
+}
+
+.vossan-day-inspector {
+  position: relative;
+  border-left: 1px solid var(--vossan-bay-border);
+  background:
+    radial-gradient(260px circle at 50% 0%, rgba(0, 240, 255, 0.09) 0%, transparent 72%),
+    linear-gradient(180deg, color-mix(in oklch, var(--vossan-l2-chassis) 84%, transparent) 0%, color-mix(in oklch, var(--vossan-l1-well) 76%, transparent) 100%);
+}
+:root:not(.dark) .vossan-day-inspector {
+  background:
+    radial-gradient(260px circle at 50% 0%, rgba(20, 86, 198, 0.07) 0%, transparent 72%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(241, 245, 251, 0.88) 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vossan-demo-armed,
+  .vossan-xp-pop,
+  .vossan-demo-slash,
+  .vossan-demo-ring-pulse {
+    animation: none !important;
+  }
+  .vossan-loadout-strip,
+  .vossan-cockpit-switch,
+  .vossan-fuel-slot {
     transition: none !important;
     transform: none !important;
   }
