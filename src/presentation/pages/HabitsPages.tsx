@@ -739,7 +739,7 @@ export const HabitsPage: React.FC = () => {
                         Build your first daily habit
                       </h3>
                       <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-                        Start a custom routine here, or latch any 1-click starter protocol on the right to unlock your 91-day signal matrix.
+                        Create a custom routine or pick any starter on the right.
                       </p>
                     </div>
                   </div>
