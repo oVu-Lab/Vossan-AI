@@ -6,6 +6,7 @@ import type { AdPlacementId, AdProviderAdapter } from '../../domain/adContracts'
 import { CornerBrackets } from './CornerBrackets';
 import { DIALOG_VARIANTS, MOTION_TRANSITIONS, useReducedMotionSafe } from './motion';
 import { playInterfaceSound } from './sound';
+import { MECHA_SPRING_SNAPPY, triggerMicroHaptic, useRovingTabindex } from './interactionCraft';
 import { triggerHudBurst } from '../effects/triggerHudBurst';
 
 /* -------------------------------------------------------------------------- */
@@ -616,7 +617,7 @@ export const Dialog: React.FC<DialogProps> = ({
                 type="button"
                 onClick={onClose}
                 aria-label="Close dialog"
-                className="min-h-[32px] min-w-[32px] flex items-center justify-center mecha-keycap cursor-pointer shrink-0"
+                className="mecha-hit-expand min-h-[32px] min-w-[32px] flex items-center justify-center mecha-keycap cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -700,26 +701,44 @@ export function SegmentedTabs<T extends string>({
 }) {
   const groupId = useId();
   const reducedMotion = useReducedMotionSafe();
+  const activeIndex = Math.max(0, items.findIndex((item) => item.id === active));
+  const { getItemProps } = useRovingTabindex({
+    count: items.length,
+    activeIndex,
+    orientation: 'horizontal',
+    onSelect: (nextIdx) => {
+      const target = items[nextIdx];
+      if (!target || target.id === active) return;
+      playInterfaceSound('toggle');
+      triggerMicroHaptic('tap', { reducedMotion });
+      onChange(target.id);
+    },
+  });
 
   return (
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className="mecha-trough relative inline-flex items-center gap-0.5 p-1 max-w-full overflow-x-auto"
+      className="mecha-trough mecha-snap-x relative inline-flex items-center gap-0.5 p-1 max-w-full"
     >
-      {items.map((item) => {
+      {items.map((item, idx) => {
         const isSelected = item.id === active;
+        const rovingProps = getItemProps(idx);
         return (
           <button
             key={item.id}
             role="tab"
             type="button"
             aria-selected={isSelected}
+            {...rovingProps}
             onClick={() => {
-              if (!isSelected) playInterfaceSound('toggle');
+              if (!isSelected) {
+                playInterfaceSound('toggle');
+                triggerMicroHaptic('tap', { reducedMotion });
+              }
               onChange(item.id);
             }}
-            className={`relative px-3 py-1 font-mono text-[10.5px] uppercase tracking-[0.09em] transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px] sm:min-h-[26px] ${
+            className={`mecha-snap-item relative px-3 py-1 font-mono text-[10.5px] uppercase tracking-[0.09em] transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px] sm:min-h-[26px] ${
               isSelected
                 ? 'text-[var(--ink-primary)] font-semibold'
                 : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
@@ -728,7 +747,7 @@ export function SegmentedTabs<T extends string>({
             {isSelected && (
               <motion.span
                 layoutId={`seg-tab-${groupId}`}
-                transition={reducedMotion ? { duration: 0 } : MOTION_TRANSITIONS.fast}
+                transition={reducedMotion ? { duration: 0 } : MECHA_SPRING_SNAPPY}
                 className="mecha-trough-slider absolute inset-0"
                 aria-hidden="true"
               >
@@ -928,7 +947,7 @@ export const EmptyState: React.FC<{
       </div>
       <div className="min-w-0">
         <span className="block font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-          {kicker ?? 'STANDBY // READY'}
+          {kicker ?? 'Ready'}
         </span>
         <h3 className="mt-0.5 font-display text-[13.5px] font-bold tracking-tight text-[var(--ink-primary)] leading-snug">
           {title}

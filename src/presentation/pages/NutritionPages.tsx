@@ -363,7 +363,7 @@ export const NutritionJournalPage: React.FC = () => {
           {deckTab === 'meals' && meals.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]/70">
               <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-                {filteredMeals.length} shown // {meals.length} total
+                {filteredMeals.length} of {meals.length} meals
               </span>
               <div className="flex flex-wrap gap-1">
                 {(['all', 'breakfast', 'lunch', 'dinner', 'snack'] as const).map((cat) => (
@@ -384,15 +384,15 @@ export const NutritionJournalPage: React.FC = () => {
             </div>
           )}
 
-          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain mecha-anchor-stream pr-1">
           {deckTab === 'quick-log' || filteredMeals.length === 0 ? (
             <div className="space-y-2.5">
               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
                 {deckTab === 'quick-log'
-                  ? 'ML-00 // ONE-CLICK BALANCED MEAL TEMPLATES'
+                  ? 'Balanced Meal Templates'
                   : meals.length === 0
-                    ? 'ML-00 // QUICK-DEPLOY STARTERS'
-                    : `NO ${categoryFilter.toUpperCase()} ENTRIES // QUICK-DEPLOY STARTERS`}
+                    ? 'Quick Meal Starters'
+                    : `No ${categoryFilter} meals yet · Quick Starters`}
               </p>
               <div className="grid sm:grid-cols-2 gap-3">
                 {quickMealTemplates.map((tpl, idx) => (
