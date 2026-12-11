@@ -73,7 +73,7 @@ function parseDraftPlan(rawJson: string | null): CalibrationResult | null {
 }
 
 export const OnboardingPage: React.FC = () => {
-  const { data, services, applyCalibrationPlan, updatePreferences, refreshData, pushToast } = useApp();
+  const { data, services, applyCalibrationPlan, updateProfile, updatePreferences, refreshData, pushToast } = useApp();
   const navigate = useNavigate();
 
   const [session, setSession] = useState<CalibrationSessionState | null>(null);
@@ -90,6 +90,8 @@ export const OnboardingPage: React.FC = () => {
   // Stage B gating state (must pass a live test before continuing)
   const [connectionStatus, setConnectionStatus] = useState<AIHealthStatus | null>(null);
   const [stageBProvider, setStageBProvider] = useState<AIProviderType | null>('gemini');
+  const [openGuideSignal, setOpenGuideSignal] = useState(0);
+  const [skippingAi, setSkippingAi] = useState(false);
 
   // Stage C conversation & review state
   const [streamingText, setStreamingText] = useState('');
@@ -424,6 +426,39 @@ export const OnboardingPage: React.FC = () => {
       lastError: null,
     });
     setSession(saved);
+  };
+
+  const handleSkipAiToWorkspace = async () => {
+    if (skippingAi) return;
+    setSkippingAi(true);
+    try {
+      playInterfaceSound('toggle');
+      const trimmedName = (nameInput || session.displayName).trim();
+      await updateProfile({
+        ...(trimmedName ? { displayName: trimmedName } : {}),
+        onboardingCompleted: true,
+      });
+      await updatePreferences({ coachingTone: toneInput });
+      await services.calibrationService.saveSession({
+        ...session,
+        displayName: trimmedName || session.displayName,
+        coachingTone: toneInput,
+        pausedAt: new Date().toISOString(),
+      });
+      pushToast({
+        title: 'Local workspace ready',
+        description: 'You can connect an AI provider anytime in AI Setup.',
+        tone: 'info',
+      });
+      navigate('/', { replace: true });
+    } catch (err) {
+      pushToast({
+        title: 'Could not launch local workspace',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+      setSkippingAi(false);
+    }
   };
 
   /* ---- Stage C Conversation Handlers ---- */
@@ -879,9 +914,14 @@ export const OnboardingPage: React.FC = () => {
         {session.stage === 'intro' && (
           <div className="py-3.5 space-y-3.5">
             <div className="space-y-1">
-              <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight">
-                Let&apos;s set up your personal coach
-              </h1>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight">
+                  Let&apos;s set up your personal coach
+                </h1>
+                <span className="font-mono text-[10px] uppercase tracking-[0.1em] px-2 py-0.5 chamfer-xs border border-[var(--endfield-accent)]/45 bg-[var(--accent-soft)] text-[var(--endfield-accent)]">
+                  ~60s setup
+                </span>
+              </div>
               <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-snug">
                 Start with two essentials—your Vossan AI Coach will learn everything else through a short guided conversation.
               </p>
@@ -958,21 +998,28 @@ export const OnboardingPage: React.FC = () => {
 
         {/* STAGE B: CONNECT YOUR AI (API KEY SETUP) */}
         {session.stage === 'connect_ai' && (
-          <div className="py-3.5 space-y-3">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <div>
+          <div className="py-3 space-y-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="min-w-0">
                 <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--endfield-accent)]">
-                  API Key Setup · Required Once Before Calibration
+                  API Key Setup · ~60s Setup · Stored Locally in Browser
                 </p>
                 <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight">
                   {stageBProvider === 'custom' ? 'Connect Custom AI Provider' : 'Connect Google Gemini'}
                 </h1>
               </div>
-              <p className="text-xs text-[var(--ink-secondary)]">
-                {stageBProvider === 'custom'
-                  ? 'Stored locally; requests go directly to your chosen endpoint.'
-                  : 'Stored locally; requests go directly to Google Gemini.'}
-              </p>
+              <button
+                type="button"
+                data-testid="top-open-provider-guide-button"
+                onClick={() => {
+                  playInterfaceSound('toggle');
+                  setOpenGuideSignal((prev) => prev + 1);
+                }}
+                className="inline-flex items-center justify-center gap-2 min-h-[34px] px-3 py-1.5 chamfer-xs border border-[var(--endfield-accent)]/75 bg-[var(--accent-soft)] text-[var(--ink-primary)] hover:bg-[var(--endfield-accent)]/20 transition-colors cursor-pointer text-xs font-semibold shrink-0"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[var(--endfield-accent)] shrink-0" />
+                <span>Need help? Open Interactive Setup Guide (18+ Free Tier &amp; 13+ Options)</span>
+              </button>
             </div>
 
             <AIProviderConnectPanel
@@ -980,9 +1027,10 @@ export const OnboardingPage: React.FC = () => {
               onSelectedProviderChange={setStageBProvider}
               onConnectionStatusChange={setConnectionStatus}
               onContinue={handleContinueFromConnectAI}
+              openGuideSignal={openGuideSignal}
             />
 
-            <div className="flex items-center justify-between gap-3 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1 border-t border-[var(--endfield-hairline)]">
               <Button
                 variant="ghost"
                 size="sm"
@@ -997,9 +1045,17 @@ export const OnboardingPage: React.FC = () => {
                 <ArrowLeft className="w-3.5 h-3.5" />
                 Back to Introduction
               </Button>
-              <span className="text-[11px] font-mono text-[var(--ink-muted)]">
-                {connectionStatus?.connected ? 'Ready for Step 4' : 'Steps 1 → 4'}
-              </span>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={skippingAi}
+                data-testid="onboarding-skip-ai-workspace"
+                onClick={() => void handleSkipAiToWorkspace()}
+              >
+                {skippingAi ? 'Opening workspace...' : 'Skip AI for now — launch local workspace'}
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Button>
             </div>
           </div>
         )}
@@ -1215,14 +1271,25 @@ export const AISetupPage: React.FC = () => {
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-8 min-w-0 space-y-3">
-          <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--endfield-hairline)]">
-            <h2 className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-              Provider Connection
-            </h2>
-            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
-              Local Browser Storage
-            </span>
+        <div className="lg:col-span-8 min-w-0 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--endfield-hairline)]">
+            <div className="flex items-center gap-2">
+              <h2 className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                Provider Connection
+              </h2>
+              <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+                · ~60s Setup · Local Storage
+              </span>
+            </div>
+            <button
+              type="button"
+              data-testid="top-open-provider-guide-button"
+              onClick={handleOpenGuideFromSidebar}
+              className="inline-flex items-center gap-1.5 min-h-[32px] px-2.5 py-1 chamfer-xs border border-[var(--endfield-accent)]/75 bg-[var(--accent-soft)] text-[var(--ink-primary)] hover:bg-[var(--endfield-accent)]/20 transition-colors cursor-pointer text-xs font-semibold"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[var(--endfield-accent)] shrink-0" />
+              <span>Need help? Open Interactive Setup Guide (18+ Free Tier &amp; 13+ Options)</span>
+            </button>
           </div>
           <AIProviderConnectPanel
             mode="settings"
