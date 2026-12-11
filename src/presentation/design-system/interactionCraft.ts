@@ -1,4 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  classifyPointerGesture,
+  resolvePointerReleaseGesture,
+  triggerMicroHaptic,
+  useHorizontalSwipeGesture,
+  type GestureThresholds,
+  type HorizontalSwipeOptions,
+  type MicroHapticKind,
+  type PointerGestureKind,
+} from './touchSwipeCraft';
+
+export {
+  classifyPointerGesture,
+  resolvePointerReleaseGesture,
+  triggerMicroHaptic,
+  useHorizontalSwipeGesture,
+  type GestureThresholds,
+  type HorizontalSwipeOptions,
+  type MicroHapticKind,
+  type PointerGestureKind,
+};
 
 /* -------------------------------------------------------------------------- */
 /* 1. Interruptible Spring Physics Presets (motion/react compatible)          */
@@ -25,104 +46,58 @@ export const MECHA_SPRING_DETENT = {
 };
 
 /* -------------------------------------------------------------------------- */
-/* 2. Touch Slop, Gesture Disambiguation & Axis Locking                       */
+/* 2. Pointer-Captured Discrete Scrub Control (Magnetic Detents + Bailout)    */
 /* -------------------------------------------------------------------------- */
-export type PointerGestureKind =
-  | 'pending'
-  | 'tap'
-  | 'long-press'
-  | 'swipe-x'
-  | 'swipe-y';
-
-export interface GestureThresholds {
-  /** Minimum movement in CSS pixels before leaving tap slop (default 9px). */
-  slopPx?: number;
-  /** Dominant axis ratio required to lock onto X vs Y (default 1.25). */
-  axisRatio?: number;
-  /** Minimum elapsed ms to classify a stationary hold as long-press (default 420ms). */
-  longPressMs?: number;
+export function resolveScrubIndex(
+  clientX: number,
+  rectLeft: number,
+  rectWidth: number,
+  count: number,
+): number {
+  if (count <= 1 || rectWidth <= 0) return 0;
+  const ratio = (clientX - rectLeft) / rectWidth;
+  const clamped = Math.max(0, Math.min(0.999999, ratio));
+  return Math.floor(clamped * count);
 }
 
-export function classifyPointerGesture(
-  dx: number,
-  dy: number,
-  elapsedMs: number,
-  thresholds: GestureThresholds = {},
-): PointerGestureKind {
-  const slopPx = thresholds.slopPx ?? 9;
-  const axisRatio = thresholds.axisRatio ?? 1.25;
-  const longPressMs = thresholds.longPressMs ?? 420;
-  const absX = Math.abs(dx);
-  const absY = Math.abs(dy);
-  const dist = Math.hypot(absX, absY);
-
-  if (dist < slopPx) {
-    return elapsedMs >= longPressMs ? 'long-press' : 'pending';
-  }
-  if (absX > absY * axisRatio) {
-    return 'swipe-x';
-  }
-  if (absY > absX * axisRatio) {
-    return 'swipe-y';
-  }
-  return absX >= absY ? 'swipe-x' : 'swipe-y';
-}
-
-export function resolvePointerReleaseGesture(
-  dx: number,
-  dy: number,
-  elapsedMs: number,
-  minSwipeCommitPx = 44,
-  thresholds: GestureThresholds = {},
-): 'tap' | 'long-press' | 'swipe-left' | 'swipe-right' | 'cancel' {
-  const kind = classifyPointerGesture(dx, dy, elapsedMs, thresholds);
-  if (kind === 'pending') return 'tap';
-  if (kind === 'long-press') return 'long-press';
-  if (kind === 'swipe-x' && Math.abs(dx) >= minSwipeCommitPx) {
-    return dx < 0 ? 'swipe-left' : 'swipe-right';
-  }
-  return 'cancel';
-}
-
-export interface HorizontalSwipeOptions {
-  onSwipeLeft?: () => void;
-  onSwipeRight?: () => void;
-  slopPx?: number;
-  axisRatio?: number;
-  minCommitPx?: number;
+export interface PointerScrubOptions {
+  count: number;
+  activeIndex: number;
+  onSelect: (index: number) => void;
   disabled?: boolean;
+  /** Vertical drag-off bailout distance in px (default 72px). */
+  bailoutVerticalPx?: number;
 }
 
 /**
- * Pointer-captured horizontal swipe hook with touch slop (9px), dominant-axis
- * locking (|dx| > |dy| * 1.25), and clean pointercancel bail-out so vertical
- * scrolling and taps are never hijacked.
+ * Pointer-captured horizontal scrubbing for discrete magnetic-detent tracks
+ * (such as 1–5 TactileRatingControl). Captures pointer on drag so moving
+ * outside track bounds keeps smooth detent tracking, and restores the original
+ * value on `pointercancel` or vertical drag-off bailout.
  */
-export function useHorizontalSwipeGesture({
-  onSwipeLeft,
-  onSwipeRight,
-  slopPx = 9,
-  axisRatio = 1.25,
-  minCommitPx = 44,
+export function usePointerScrub({
+  count,
+  activeIndex,
+  onSelect,
   disabled = false,
-}: HorizontalSwipeOptions) {
+  bailoutVerticalPx = 72,
+}: PointerScrubOptions) {
+  const [scrubbing, setScrubbing] = useState(false);
   const stateRef = useRef<{
     pointerId: number | null;
-    startX: number;
-    startY: number;
-    startedAt: number;
-    lockedAxis: 'none' | 'x' | 'y';
+    initialIndex: number;
+    lastIndex: number;
     captured: boolean;
+    bailedOut: boolean;
   }>({
     pointerId: null,
-    startX: 0,
-    startY: 0,
-    startedAt: 0,
-    lockedAxis: 'none',
+    initialIndex: activeIndex,
+    lastIndex: activeIndex,
     captured: false,
+    bailedOut: false,
   });
 
-  const reset = useCallback((target?: HTMLElement | null) => {
+  const release = useCallback((target?: HTMLElement | null) => {
     const st = stateRef.current;
     if (st.captured && st.pointerId !== null && target) {
       try {
@@ -130,136 +105,180 @@ export function useHorizontalSwipeGesture({
           target.releasePointerCapture(st.pointerId);
         }
       } catch {
-        // Ignore release errors on detached nodes
+        // Ignore release errors
       }
     }
     st.pointerId = null;
-    st.lockedAxis = 'none';
     st.captured = false;
+    st.bailedOut = false;
+    setScrubbing(false);
   }, []);
 
   const onPointerDown = useCallback(
     (event: React.PointerEvent<HTMLElement>) => {
-      if (disabled) return;
-      // Ignore secondary mouse buttons or interactive form inputs
+      if (disabled || count <= 1) return;
       if (event.pointerType === 'mouse' && event.button !== 0) return;
-      const targetEl = event.target as HTMLElement | null;
-      if (targetEl?.closest('input, textarea, select, [data-no-swipe="true"]')) return;
 
+      const rect = event.currentTarget.getBoundingClientRect();
+      const idx = resolveScrubIndex(event.clientX, rect.left, rect.width, count);
       stateRef.current = {
         pointerId: event.pointerId,
-        startX: event.clientX,
-        startY: event.clientY,
-        startedAt: Date.now(),
-        lockedAxis: 'none',
+        initialIndex: activeIndex,
+        lastIndex: idx,
         captured: false,
+        bailedOut: false,
       };
+      try {
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        stateRef.current.captured = true;
+      } catch {
+        // Synthetic pointer environments
+      }
+      setScrubbing(true);
+      if (idx !== activeIndex) {
+        triggerMicroHaptic('detent');
+        onSelect(idx);
+      }
     },
-    [disabled],
+    [disabled, count, activeIndex, onSelect],
   );
 
   const onPointerMove = useCallback(
     (event: React.PointerEvent<HTMLElement>) => {
       const st = stateRef.current;
       if (disabled || st.pointerId !== event.pointerId) return;
-      if (st.lockedAxis === 'y') return;
 
-      const dx = event.clientX - st.startX;
-      const dy = event.clientY - st.startY;
-      const kind = classifyPointerGesture(dx, dy, Date.now() - st.startedAt, {
-        slopPx,
-        axisRatio,
-      });
+      const rect = event.currentTarget.getBoundingClientRect();
+      const verticalDelta =
+        event.clientY < rect.top
+          ? rect.top - event.clientY
+          : event.clientY > rect.bottom
+            ? event.clientY - rect.bottom
+            : 0;
 
-      if (kind === 'swipe-y') {
-        st.lockedAxis = 'y';
+      if (verticalDelta > bailoutVerticalPx) {
+        if (!st.bailedOut) {
+          st.bailedOut = true;
+          if (st.lastIndex !== st.initialIndex) {
+            st.lastIndex = st.initialIndex;
+            triggerMicroHaptic('cancel');
+            onSelect(st.initialIndex);
+          }
+        }
         return;
       }
 
-      if (kind === 'swipe-x' && st.lockedAxis === 'none') {
-        st.lockedAxis = 'x';
-        try {
-          event.currentTarget.setPointerCapture?.(event.pointerId);
-          st.captured = true;
-        } catch {
-          // Pointer capture unsupported in synthetic environments
-        }
+      st.bailedOut = false;
+      const idx = resolveScrubIndex(event.clientX, rect.left, rect.width, count);
+      if (idx !== st.lastIndex) {
+        st.lastIndex = idx;
+        triggerMicroHaptic('detent');
+        onSelect(idx);
       }
     },
-    [disabled, slopPx, axisRatio],
+    [disabled, count, bailoutVerticalPx, onSelect],
   );
 
   const onPointerUp = useCallback(
     (event: React.PointerEvent<HTMLElement>) => {
-      const st = stateRef.current;
-      if (st.pointerId !== event.pointerId) return;
-      const dx = event.clientX - st.startX;
-      const dy = event.clientY - st.startY;
-      const elapsed = Date.now() - st.startedAt;
-      const lockedX = st.lockedAxis === 'x';
-      reset(event.currentTarget);
-
-      if (disabled || !lockedX) return;
-      const resolved = resolvePointerReleaseGesture(dx, dy, elapsed, minCommitPx, {
-        slopPx,
-        axisRatio,
-      });
-      if (resolved === 'swipe-left') onSwipeLeft?.();
-      if (resolved === 'swipe-right') onSwipeRight?.();
+      if (stateRef.current.pointerId !== event.pointerId) return;
+      release(event.currentTarget);
     },
-    [disabled, minCommitPx, slopPx, axisRatio, onSwipeLeft, onSwipeRight, reset],
+    [release],
   );
 
   const onPointerCancel = useCallback(
     (event: React.PointerEvent<HTMLElement>) => {
-      if (stateRef.current.pointerId === event.pointerId) {
-        reset(event.currentTarget);
+      const st = stateRef.current;
+      if (st.pointerId !== event.pointerId) return;
+      if (st.lastIndex !== st.initialIndex) {
+        triggerMicroHaptic('cancel');
+        onSelect(st.initialIndex);
       }
+      release(event.currentTarget);
     },
-    [reset],
+    [onSelect, release],
   );
 
   return {
-    onPointerDown,
-    onPointerMove,
-    onPointerUp,
-    onPointerCancel,
+    scrubbing,
+    scrubProps: {
+      onPointerDown,
+      onPointerMove,
+      onPointerUp,
+      onPointerCancel,
+    },
   };
 }
 
 /* -------------------------------------------------------------------------- */
-/* 3. Gated Micro-Haptic Feedback                                             */
+/* 3. Hover Intent (~90ms), Exit Hysteresis (~120ms) & Safe Triangle          */
 /* -------------------------------------------------------------------------- */
-export type MicroHapticKind = 'tap' | 'detent' | 'confirm' | 'cancel';
-
-const HAPTIC_PATTERNS: Record<MicroHapticKind, number | number[]> = {
-  tap: 6,
-  detent: 10,
-  confirm: [10, 24, 14],
-  cancel: 4,
-};
-
-export function triggerMicroHaptic(
-  kind: MicroHapticKind,
-  options: { soundMuted?: boolean; reducedMotion?: boolean } = {},
-): boolean {
-  if (options.soundMuted || options.reducedMotion) return false;
-  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
-  if (typeof navigator.vibrate !== 'function') return false;
-  try {
-    const prefersReduced =
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return false;
-    return navigator.vibrate(HAPTIC_PATTERNS[kind]);
-  } catch {
-    return false;
-  }
+export interface Point2D {
+  x: number;
+  y: number;
 }
 
-/* -------------------------------------------------------------------------- */
-/* 4. Hover Intent (~90ms) + Exit Hysteresis (~120ms)                         */
-/* -------------------------------------------------------------------------- */
+export interface RectBounds {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+function triangleAreaSign(p1: Point2D, p2: Point2D, p3: Point2D): number {
+  return (p1.x - p3.x) * (p2.y - p3.y) - (p2.x - p3.x) * (p1.y - p3.y);
+}
+
+function isPointInTriangle(pt: Point2D, v1: Point2D, v2: Point2D, v3: Point2D): boolean {
+  const d1 = triangleAreaSign(pt, v1, v2);
+  const d2 = triangleAreaSign(pt, v2, v3);
+  const d3 = triangleAreaSign(pt, v3, v1);
+  const hasNeg = d1 < 0 || d2 < 0 || d3 < 0;
+  const hasPos = d1 > 0 || d2 > 0 || d3 > 0;
+  return !(hasNeg && hasPos);
+}
+
+/**
+ * Safe-triangle hover corridor check: returns true when `point` lies inside
+ * the directional triangle formed between the pointer's `origin` and the near
+ * edge of `targetRect` (expanded by `padding`), preventing diagonal mouse
+ * movement toward a tooltip or popover from collapsing it prematurely.
+ */
+export function isPointInHoverTriangle(
+  point: Point2D,
+  origin: Point2D,
+  targetRect: RectBounds,
+  padding = 8,
+): boolean {
+  const left = targetRect.left - padding;
+  const right = targetRect.right + padding;
+  const top = targetRect.top - padding;
+  const bottom = targetRect.bottom + padding;
+
+  if (point.x >= left && point.x <= right && point.y >= top && point.y <= bottom) {
+    return true;
+  }
+
+  // Target is above origin (e.g. bottom HudCommandDock tooltip)
+  if (origin.y > bottom) {
+    return isPointInTriangle(point, origin, { x: left, y: bottom }, { x: right, y: bottom });
+  }
+  // Target is below origin (e.g. top-bar Deck Config popover)
+  if (origin.y < top) {
+    return isPointInTriangle(point, origin, { x: left, y: top }, { x: right, y: top });
+  }
+  // Target is to the right of origin
+  if (origin.x < left) {
+    return isPointInTriangle(point, origin, { x: left, y: top }, { x: left, y: bottom });
+  }
+  // Target is to the left of origin
+  if (origin.x > right) {
+    return isPointInTriangle(point, origin, { x: right, y: top }, { x: right, y: bottom });
+  }
+  return false;
+}
+
 export interface HoverIntentOptions<T extends string> {
   enterDelayMs?: number;
   exitDelayMs?: number;
@@ -314,7 +333,7 @@ export function useHoverIntent<T extends string>({
   );
 
   const scheduleLeave = useCallback(
-    (id?: T) => {
+    (id?: T, customExitDelayMs?: number) => {
       if (enterTimerRef.current !== null) {
         window.clearTimeout(enterTimerRef.current);
         enterTimerRef.current = null;
@@ -330,7 +349,7 @@ export function useHoverIntent<T extends string>({
           setActiveId(null);
           if (prev !== null) onIntentLeave?.(prev);
         }
-      }, exitDelayMs);
+      }, customExitDelayMs ?? exitDelayMs);
     },
     [exitDelayMs, onIntentLeave],
   );
@@ -350,7 +369,7 @@ export function useHoverIntent<T extends string>({
 }
 
 /* -------------------------------------------------------------------------- */
-/* 5. Roving Tabindex (ArrowLeft/Right/Up/Down + Home/End)                    */
+/* 4. Roving Tabindex (ArrowLeft/Right/Up/Down + Home/End)                    */
 /* -------------------------------------------------------------------------- */
 export type RovingOrientation = 'horizontal' | 'vertical' | 'both';
 
@@ -438,7 +457,7 @@ export function useRovingTabindex({
 }
 
 /* -------------------------------------------------------------------------- */
-/* 6. Session Draft Persistence & Scroll Position Restoration                 */
+/* 5. Session Draft Persistence & Scroll Position Restoration                 */
 /* -------------------------------------------------------------------------- */
 export function readSessionStorageValue<T>(key: string, fallback: T): T {
   if (typeof window === 'undefined') return fallback;
@@ -496,7 +515,7 @@ export function readScrollPosition(routeKey: string): number {
 }
 
 /**
- * Persists and restores scrollTop for a scrollable route container (e.g. /habits, /goals)
+ * Persists and restores scrollTop for a scrollable route container (e.g. AppShell main, /habits, /goals)
  * so navigating into a detail route and returning lands at the exact previous scroll offset.
  */
 export function useScrollRestoration(
@@ -507,24 +526,21 @@ export function useScrollRestoration(
     const node = containerRef.current;
     if (!node) return;
     const saved = readScrollPosition(routeKey);
+    let raf: number | null = null;
     if (saved > 0) {
-      const raf = window.requestAnimationFrame(() => {
+      raf = window.requestAnimationFrame(() => {
         if (containerRef.current) {
           containerRef.current.scrollTop = saved;
         }
       });
-      const onScroll = () => saveScrollPosition(routeKey, node.scrollTop);
-      node.addEventListener('scroll', onScroll, { passive: true });
-      return () => {
-        window.cancelAnimationFrame(raf);
-        saveScrollPosition(routeKey, node.scrollTop);
-        node.removeEventListener('scroll', onScroll);
-      };
+    } else {
+      node.scrollTop = 0;
     }
 
     const onScroll = () => saveScrollPosition(routeKey, node.scrollTop);
     node.addEventListener('scroll', onScroll, { passive: true });
     return () => {
+      if (raf !== null) window.cancelAnimationFrame(raf);
       saveScrollPosition(routeKey, node.scrollTop);
       node.removeEventListener('scroll', onScroll);
     };

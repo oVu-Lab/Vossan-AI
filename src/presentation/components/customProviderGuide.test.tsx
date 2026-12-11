@@ -16,7 +16,7 @@ import {
   PROVIDER_GUIDE_NODES,
   type ProviderGuideNodeId,
 } from '../content/providerGuideScript';
-import { CustomProviderGuideModal } from './CustomProviderGuideModal';
+import { CustomProviderGuideModal, NATIVE_GEMINI_SELECTION } from './CustomProviderGuideModal';
 
 describe('Scripted Custom Provider Guide (Zero-AI, Zero-Network)', () => {
   it('1. Makes zero network calls (fetch) when rendering the modal and inspecting provider data', () => {
@@ -151,5 +151,13 @@ describe('Scripted Custom Provider Guide (Zero-AI, Zero-Network)', () => {
     assert.equal(cohere.ageGroup, '18_plus');
     assert.equal(cohere.hasFreeTier, true);
     assert.equal(cohere.browserDirect, 'yes');
+  });
+
+  it('5. Exposes explicit native Gemini selection sentinel for 18+ eligible accounts without breaking DSM null baseUrl', () => {
+    assert.equal(NATIVE_GEMINI_SELECTION, 'native:gemini');
+    const gemini = PROVIDER_GUIDE_PROVIDERS.find((p) => p.id === 'gemini');
+    assert.ok(gemini, 'Gemini guide entry must exist');
+    assert.equal(gemini.browserDirect, 'yes');
+    assert.equal(gemini.baseUrl, '');
   });
 });

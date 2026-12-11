@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   classifyPointerGesture,
+  isPointInHoverTriangle,
+  resolveScrubIndex,
   resolveNextRovingIndex,
   resolvePointerReleaseGesture,
   readScrollPosition,
@@ -94,5 +96,35 @@ describe('Interaction Craft & State Continuity Utilities', () => {
     } finally {
       (globalThis as unknown as { window: unknown }).window = prevWindow;
     }
+  });
+
+  it('5. Pointer scrub index resolves discrete magnetic detents and clamps cleanly outside track bounds', () => {
+    // 5-segment track from x=100 to x=350 (width=250 -> 50px per detent)
+    assert.equal(resolveScrubIndex(50, 100, 250, 5), 0);
+    assert.equal(resolveScrubIndex(100, 100, 250, 5), 0);
+    assert.equal(resolveScrubIndex(149, 100, 250, 5), 0);
+    assert.equal(resolveScrubIndex(151, 100, 250, 5), 1);
+    assert.equal(resolveScrubIndex(225, 100, 250, 5), 2);
+    assert.equal(resolveScrubIndex(349, 100, 250, 5), 4);
+    assert.equal(resolveScrubIndex(500, 100, 250, 5), 4);
+    assert.equal(resolveScrubIndex(120, 100, 0, 5), 0);
+  });
+
+  it('6. Safe-triangle hover corridor keeps diagonal motion toward popover/tooltip alive and rejects away motion', () => {
+    // Popover below trigger: rect [100..300, 200..320], cursor leaves trigger at (200, 160)
+    const targetBelow = { left: 100, right: 300, top: 200, bottom: 320 };
+    const originAbove = { x: 200, y: 160 };
+    // Moving diagonally down-left toward popover -> inside safe triangle
+    assert.equal(isPointInHoverTriangle({ x: 170, y: 185 }, originAbove, targetBelow), true);
+    // Inside target rect -> true
+    assert.equal(isPointInHoverTriangle({ x: 220, y: 240 }, originAbove, targetBelow), true);
+    // Moving far sideways away from popover -> outside safe triangle
+    assert.equal(isPointInHoverTriangle({ x: 20, y: 170 }, originAbove, targetBelow), false);
+
+    // Tooltip above dock trigger: rect [120..240, 400..440], cursor leaves dock at (180, 480)
+    const targetAbove = { left: 120, right: 240, top: 400, bottom: 440 };
+    const originBelow = { x: 180, y: 480 };
+    assert.equal(isPointInHoverTriangle({ x: 165, y: 455 }, originBelow, targetAbove), true);
+    assert.equal(isPointInHoverTriangle({ x: 40, y: 475 }, originBelow, targetAbove), false);
   });
 });
