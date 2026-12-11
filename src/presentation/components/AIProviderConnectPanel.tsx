@@ -1111,7 +1111,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
               {selectedProvider === 'gemini' && <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />}
             </div>
             <p className="text-[11px] text-[var(--ink-secondary)] mt-0.5 leading-snug">
-              Advanced (18+) · required under Googles terms.
+              Advanced (18+) · required under Google’s terms.
               {geminiSelectDecision.loading
                 ? ' Checking regional availability…'
                 : geminiSelectDecision.message
@@ -2059,7 +2059,8 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
             onReadyToConnect={(prefillBaseUrl) => {
               if (
                 prefillBaseUrl &&
-                prefillBaseUrl.includes('generativelanguage.googleapis.com') &&
+                (prefillBaseUrl === 'native:gemini' ||
+                  prefillBaseUrl.includes('generativelanguage.googleapis.com')) &&
                 !isMinorCloudAccount
               ) {
                 setSelectedProvider('gemini');
