@@ -1539,7 +1539,7 @@ export const CalendarPage: React.FC = () => {
   const inMonthCells = monthCells.filter((c) => c.inMonth);
 
   return (
-    <div className="flex flex-col gap-3 min-h-[calc(100vh-5.5rem)]">
+    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
       <CommandHeader
         code="CL-00"
         title={
@@ -1657,10 +1657,11 @@ export const CalendarPage: React.FC = () => {
         </div>
       </div>
 
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-0.5">
       {view === 'month' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start flex-1 min-h-0">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start lg:items-stretch lg:h-full lg:min-h-0">
           {/* Unboxed Hairline Strategic Mission Horizon Grid (8 cols) */}
-          <div className="lg:col-span-8 vossan-horizon-calendar overflow-hidden">
+          <div className="lg:col-span-8 vossan-horizon-calendar overflow-hidden flex flex-col lg:h-full lg:min-h-0">
             <div className="grid grid-cols-7 border-b border-[var(--border-subtle)] font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
               {[
                 ['M', 'Mon'],
@@ -1678,7 +1679,7 @@ export const CalendarPage: React.FC = () => {
                 </div>
               ))}
             </div>
-            <div className="grid grid-cols-7">
+            <div className="grid grid-cols-7 lg:flex-1 lg:min-h-0 lg:grid-rows-6">
               {monthCells.map((cell) => {
                 const info = getItemsForDate(cell.dateKey);
                 const isToday = cell.dateKey === todayKey;
@@ -1694,7 +1695,7 @@ export const CalendarPage: React.FC = () => {
                       setView('day');
                     }}
                     aria-pressed={isSelected}
-                    className={`relative min-w-0 min-h-[60px] sm:min-h-[72px] xl:min-h-[80px] p-1.5 sm:p-2 text-left flex flex-col justify-between border-b border-r border-[var(--border-subtle)]/75 transition-colors cursor-pointer overflow-hidden ${
+                    className={`relative min-w-0 min-h-[54px] sm:min-h-[64px] lg:min-h-0 p-1.5 sm:p-2 text-left flex flex-col justify-between border-b border-r border-[var(--border-subtle)]/75 transition-colors cursor-pointer overflow-hidden ${
                       !cell.inMonth ? 'opacity-35' : ''
                     } ${
                       isSelected
@@ -1755,8 +1756,8 @@ export const CalendarPage: React.FC = () => {
           </div>
 
           {/* Sleek Docked Day-Inspector Rail (4 cols, Hairline Left Rail, Zero Box-in-Box) */}
-          <aside className="lg:col-span-4 vossan-day-inspector p-4 sm:p-5 flex flex-col justify-between gap-4 min-w-0">
-            <div className="space-y-4">
+          <aside className="lg:col-span-4 vossan-day-inspector p-3.5 sm:p-4 flex flex-col justify-between gap-3 min-w-0 lg:h-full lg:min-h-0">
+            <div className="space-y-3 flex-1 min-h-0 overflow-y-auto overscroll-contain pr-0.5">
               <div className="flex items-baseline justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
                 <div>
                   <span className="block font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--endfield-accent)]">
@@ -1849,7 +1850,7 @@ export const CalendarPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center gap-2">
+            <div className="pt-2.5 border-t border-[var(--border-subtle)] flex items-center gap-2 shrink-0">
               <Button
                 size="sm"
                 variant="secondary"
@@ -2027,6 +2028,8 @@ export const CalendarPage: React.FC = () => {
           </div>
         );
       })()}
+
+      </div>
 
       <Dialog open={eventModalOpen} onClose={() => setEventModalOpen(false)} title="New Calendar Event">
         <form onSubmit={handleCreateEvent} className="space-y-4">
