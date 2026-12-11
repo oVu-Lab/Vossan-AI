@@ -425,40 +425,72 @@ export const DailyPlannerPage: React.FC = () => {
     if (prevBlock === targetBlock) return;
     const targetLabel = BLOCKS.find((b) => b.id === targetBlock)?.label ?? targetBlock;
     const targetOrder = dayTasks.filter((t) => t.block === targetBlock).length;
-    await saveTask({
-      ...task,
-      block: targetBlock,
-      order: targetOrder,
-      updatedAt: new Date().toISOString(),
-    });
-    playInterfaceSound('toggle');
-    triggerMicroHaptic('detent');
-    showUndoBanner(`Moved "${task.title}" to ${targetLabel}`, async () => {
+    try {
       await saveTask({
         ...task,
-        block: prevBlock,
+        block: targetBlock,
+        order: targetOrder,
         updatedAt: new Date().toISOString(),
       });
-    });
+      playInterfaceSound('toggle');
+      triggerMicroHaptic('detent');
+      showUndoBanner(`Moved "${task.title}" to ${targetLabel}`, async () => {
+        try {
+          await saveTask({
+            ...task,
+            block: prevBlock,
+            updatedAt: new Date().toISOString(),
+          });
+        } catch (err) {
+          pushToast({
+            title: 'Could not undo task move',
+            description: err instanceof Error ? err.message : 'Please try again.',
+            tone: 'error',
+          });
+        }
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Could not move task',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    }
   };
 
   const handleDeferTaskTomorrow = async (task: Task) => {
     const prevDate = task.date;
     const nextDate = addDays(selectedDate, 1);
-    await saveTask({
-      ...task,
-      date: nextDate,
-      updatedAt: new Date().toISOString(),
-    });
-    playInterfaceSound('toggle');
-    triggerMicroHaptic('detent');
-    showUndoBanner(`Deferred "${task.title}" to ${formatShortDate(nextDate)}`, async () => {
+    try {
       await saveTask({
         ...task,
-        date: prevDate,
+        date: nextDate,
         updatedAt: new Date().toISOString(),
       });
-    });
+      playInterfaceSound('toggle');
+      triggerMicroHaptic('detent');
+      showUndoBanner(`Deferred "${task.title}" to ${formatShortDate(nextDate)}`, async () => {
+        try {
+          await saveTask({
+            ...task,
+            date: prevDate,
+            updatedAt: new Date().toISOString(),
+          });
+        } catch (err) {
+          pushToast({
+            title: 'Could not undo task defer',
+            description: err instanceof Error ? err.message : 'Please try again.',
+            tone: 'error',
+          });
+        }
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Could not defer task',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    }
   };
 
   const handleLaunchTaskFocus = (task: Task) => {
@@ -1629,6 +1661,7 @@ export const CalendarPage: React.FC = () => {
   const [quickEvStart, setQuickEvStart] = useState('09:00');
   const [calUndoBanner, setCalUndoBanner] = useState<{ label: string; onUndo: () => Promise<void> } | null>(null);
   const calUndoTimerRef = useRef<number | null>(null);
+  const cadenceBarRefs = useRef<Array<SVGGElement | null>>([]);
 
   const showCalUndoBanner = useCallback((label: string, onUndo: () => Promise<void>) => {
     if (calUndoTimerRef.current !== null) window.clearTimeout(calUndoTimerRef.current);
@@ -1753,6 +1786,7 @@ export const CalendarPage: React.FC = () => {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (eventModalOpen || confirmDeleteEvent) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       if (shouldIgnoreKeyboardShortcut(e.target as ShortcutTargetLike | null)) return;
       if (e.metaKey || e.ctrlKey) return;
 
@@ -1829,39 +1863,65 @@ export const CalendarPage: React.FC = () => {
     e.preventDefault();
     const trimmed = quickEvTitle.trim();
     if (!trimmed) return;
+    const normalizedStart = /^\d{2}:\d{2}$/.test(quickEvStart) ? quickEvStart : '09:00';
+    if (normalizedStart !== quickEvStart) setQuickEvStart(normalizedStart);
     const rect = (e.currentTarget as HTMLFormElement).getBoundingClientRect();
     const evt: CalendarEvent = {
       id: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
       title: trimmed,
       date: anchorDate,
-      startTime: quickEvStart,
-      endTime: addOneHour(quickEvStart),
+      startTime: normalizedStart,
+      endTime: addOneHour(normalizedStart),
       category: 'Focus',
       notes: '',
       createdAt: new Date().toISOString(),
     };
-    setQuickEvTitle('');
-    playInterfaceSound('toggle');
-    triggerMicroHaptic('detent');
-    emitMechaVfx({
-      x: rect.right - 24,
-      y: rect.top + rect.height / 2,
-      color: '#2CF6FF',
-      sparkCount: 8,
-    });
-    await saveCalendarEvent(evt);
-    pushToast({ title: `Scheduled "${trimmed}" at ${quickEvStart}`, tone: 'success' });
+    try {
+      await saveCalendarEvent(evt);
+      setQuickEvTitle('');
+      playInterfaceSound('toggle');
+      triggerMicroHaptic('detent');
+      emitMechaVfx({
+        x: rect.right - 24,
+        y: rect.top + rect.height / 2,
+        color: '#2CF6FF',
+        sparkCount: 8,
+      });
+      pushToast({ title: `Scheduled "${trimmed}" at ${normalizedStart}`, tone: 'success' });
+    } catch (err) {
+      pushToast({
+        title: 'Could not save calendar event',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    }
   };
 
   const handleDeferEventPlusOne = async (ev: CalendarEvent) => {
     const prevDate = ev.date;
     const nextDate = addDays(ev.date, 1);
-    await saveCalendarEvent({ ...ev, date: nextDate });
-    playInterfaceSound('toggle');
-    triggerMicroHaptic('detent');
-    showCalUndoBanner(`Moved "${ev.title}" to ${formatShortDate(nextDate)}`, async () => {
-      await saveCalendarEvent({ ...ev, date: prevDate });
-    });
+    try {
+      await saveCalendarEvent({ ...ev, date: nextDate });
+      playInterfaceSound('toggle');
+      triggerMicroHaptic('detent');
+      showCalUndoBanner(`Moved "${ev.title}" to ${formatShortDate(nextDate)}`, async () => {
+        try {
+          await saveCalendarEvent({ ...ev, date: prevDate });
+        } catch (err) {
+          pushToast({
+            title: 'Could not undo reschedule',
+            description: err instanceof Error ? err.message : 'Please try again.',
+            tone: 'error',
+          });
+        }
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Could not reschedule event',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    }
   };
 
   const handleCalendarToggleTask = (task: Task, event: React.MouseEvent<HTMLButtonElement>) => {
@@ -1903,6 +1963,7 @@ export const CalendarPage: React.FC = () => {
 
   // Build pure-SVG monthly load bars (one tick per in-month day)
   const inMonthCells = monthCells.filter((c) => c.inMonth);
+  const activeCadenceIdx = Math.max(0, inMonthCells.findIndex((c) => c.dateKey === anchorDate));
 
   return (
     <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
@@ -1988,8 +2049,11 @@ export const CalendarPage: React.FC = () => {
               return (
                 <g
                   key={cell.dateKey}
+                  ref={(el) => {
+                    cadenceBarRefs.current[idx] = el;
+                  }}
                   role="button"
-                  tabIndex={0}
+                  tabIndex={idx === activeCadenceIdx ? 0 : -1}
                   data-date={cell.dateKey}
                   aria-label={label}
                   aria-pressed={isSelected}
@@ -2002,6 +2066,22 @@ export const CalendarPage: React.FC = () => {
                       e.preventDefault();
                       triggerMicroHaptic('detent');
                       setAnchorDate(cell.dateKey);
+                      return;
+                    }
+                    if (e.altKey || e.ctrlKey || e.metaKey) return;
+                    let nextIdx: number | null = null;
+                    if (e.key === 'ArrowLeft') nextIdx = Math.max(0, idx - 1);
+                    else if (e.key === 'ArrowRight') nextIdx = Math.min(inMonthCells.length - 1, idx + 1);
+                    else if (e.key === 'Home') nextIdx = 0;
+                    else if (e.key === 'End') nextIdx = inMonthCells.length - 1;
+                    if (nextIdx !== null && nextIdx !== idx) {
+                      e.preventDefault();
+                      const nextCell = inMonthCells[nextIdx];
+                      if (nextCell) {
+                        triggerMicroHaptic('detent');
+                        setAnchorDate(nextCell.dateKey);
+                        cadenceBarRefs.current[nextIdx]?.focus();
+                      }
                     }
                   }}
                   className="cursor-pointer focus:outline-none group"
