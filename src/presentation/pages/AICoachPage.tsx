@@ -181,7 +181,7 @@ export const AICoachPage: React.FC = () => {
   const [lastRoutedModel, setLastRoutedModel] = useState<string | null>(null);
   const [lastRouting, setLastRouting] = useState<AICoachRoutingSummary | null>(null);
   const [contextLensOpen, setContextLensOpen] = useState(false);
-  const [threadsOpen, setThreadsOpen] = useState(true);
+  const [threadsOpen, setThreadsOpen] = useState(() => (typeof window === 'undefined' ? true : window.innerWidth >= 1024));
   const [composerTxKey, setComposerTxKey] = useState(0);
   const [executingProposalIds, setExecutingProposalIds] = useState<Record<string, boolean>>({});
   const [batchExecutingMsgId, setBatchExecutingMsgId] = useState<string | null>(null);
@@ -790,10 +790,10 @@ export const AICoachPage: React.FC = () => {
         }
       />
 
-      <div className="endfield-stage grid min-h-0 lg:flex-1 lg:grid-cols-12 gap-3 p-2.5 overflow-hidden">
-        {/* Collapsible Slim Thread Index Rail */}
+      <div className="vossan-neural-terminal grid min-h-0 lg:flex-1 lg:grid-cols-12 overflow-hidden">
+        {/* Collapsible Hairline Thread Index Rail (Zero Wrapper Box) */}
         {threadsOpen && (
-          <aside className="vossan-bay lg:col-span-3 p-3.5 flex flex-col max-h-[180px] lg:max-h-full lg:h-full overflow-hidden">
+          <aside className="lg:col-span-3 px-3.5 py-3 flex flex-col max-h-[180px] lg:max-h-full lg:h-full overflow-hidden border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)]">
             <div className="flex items-center justify-between pb-2.5 mb-2 border-b border-[var(--border-subtle)]">
               <p className="font-mono text-[10px] tracking-[0.14em] uppercase text-[var(--ink-muted)]">
                 Threads // {String(data.conversations.length).padStart(2, '0')}
@@ -895,14 +895,14 @@ export const AICoachPage: React.FC = () => {
           </aside>
         )}
 
-        {/* Main Communication Workspace — Expansive Unboxed Holographic Neural Comm-Link */}
+        {/* Main Communication Workspace — Open Full-Height Tactical AI Neural Comm-Terminal */}
         <section
           data-testid="coach-comm-stream"
-          className={`vossan-bay relative flex flex-col min-h-[380px] sm:min-h-[420px] max-h-[68dvh] lg:h-full lg:max-h-full overflow-hidden ${
+          className={`relative flex flex-col min-h-[420px] max-h-[72dvh] lg:h-full lg:max-h-full overflow-hidden ${
             threadsOpen ? 'lg:col-span-9' : 'lg:col-span-12'
           }`}
         >
-          <div className="relative z-10 px-4 sm:px-5 py-2.5 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 bg-[var(--surface-panel)]/25">
+          <div className="relative z-10 px-4 sm:px-6 py-2.5 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
@@ -1002,31 +1002,60 @@ export const AICoachPage: React.FC = () => {
 
           <div className="relative z-10 flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 space-y-4">
             {activeMessages.length === 0 && !(isResponding && respondingConvId === activeConvId) ? (
-              <div className="py-4 sm:py-6 space-y-5 max-w-3xl mx-auto">
-                <EmptyState
-                  compact
-                  title="What would you like clarity on today?"
-                  description="Select a tactical prompt below or type any question about your habits, goals, focus, or schedule."
-                />
-                <div className="grid sm:grid-cols-2 gap-3">
+              <div className="py-2 sm:py-4 flex flex-col items-center justify-center gap-3.5 max-w-2xl mx-auto">
+                {/* Centered Pure-SVG Neural Core Reticle (Unboxed Focal Anchor) */}
+                <div className="flex flex-col items-center text-center gap-2">
+                  <svg viewBox="0 0 112 112" className="w-16 h-16 text-[var(--endfield-accent)]" aria-hidden="true">
+                    <polygon
+                      points="56,6 99,31 99,81 56,106 13,81 13,31"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeOpacity="0.45"
+                      strokeWidth="1.2"
+                      strokeDasharray="6 4"
+                    />
+                    <circle cx="56" cy="56" r="32" fill="none" stroke="var(--signal-magenta)" strokeOpacity="0.5" strokeWidth="1.2" />
+                    <polygon
+                      points="56,34 74,56 56,78 38,56"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.4"
+                    />
+                    <circle cx="56" cy="56" r="4" fill="currentColor" />
+                  </svg>
+                  <div className="space-y-1">
+                    <span className="block font-mono text-[9.5px] font-bold uppercase tracking-[0.18em] text-[var(--endfield-accent)]">
+                      NEURAL COMM-LINK // READY
+                    </span>
+                    <h2 className="font-display text-lg sm:text-xl font-bold tracking-tight text-[var(--ink-primary)]">
+                      What would you like clarity on today?
+                    </h2>
+                    <p className="text-xs text-[var(--ink-secondary)] max-w-md mx-auto">
+                      Select a tactical directive below or transmit any question about your habits, goals, focus, or schedule.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Unboxed Hairline Command Prompt Lines (Zero Card Grid) */}
+                <div className="w-full divide-y divide-[var(--border-subtle)]/80 border-t border-b border-[var(--border-subtle)]">
                   {STARTER_PROMPTS.map((prompt, index) => (
                     <button
                       key={prompt}
                       type="button"
                       onClick={() => runCoachTurn(prompt)}
-                      className="endfield-module-tile endfield-tile-row group relative flex items-center justify-between gap-3 text-left px-4 py-3 cursor-pointer"
+                      className="group w-full flex items-center justify-between gap-4 text-left pl-3 pr-2 py-3 border-l-2 border-l-transparent hover:border-l-[var(--endfield-accent)] hover:bg-[var(--endfield-accent)]/6 transition-all cursor-pointer"
                     >
-                      <span className="min-w-0 flex-1 space-y-1">
-                        <span className="block font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                      <span className="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
+                        <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--endfield-accent)] shrink-0">
                           CMD-{String(index + 1).padStart(2, '0')}
                         </span>
-                        <span className="block text-xs text-[var(--ink-primary)] leading-relaxed">
+                        <span className="text-xs sm:text-[13px] text-[var(--ink-primary)] leading-snug">
                           {prompt}
                         </span>
                       </span>
                       <ChevronRight
                         aria-hidden="true"
-                        className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[var(--accent-primary)]"
+                        className="w-4 h-4 shrink-0 text-[var(--ink-muted)] transition-transform duration-150 group-hover:translate-x-1 group-hover:text-[var(--endfield-accent)]"
                       />
                     </button>
                   ))}
@@ -1055,8 +1084,8 @@ export const AICoachPage: React.FC = () => {
                     <div
                       className={`relative max-w-[92%] sm:max-w-[84%] overflow-hidden ${
                         msg.role === 'user'
-                          ? 'chat-tx-enter bg-[var(--surface-subtle)] border border-[var(--border-subtle)] border-r-2 border-r-[var(--accent-primary)] px-4 py-2.5 text-[var(--ink-primary)]'
-                          : 'chat-rx-enter bg-[var(--surface-panel)]/75 border border-[var(--border-subtle)] px-4 py-3.5 text-[var(--ink-primary)]'
+                          ? 'chat-tx-enter bg-[var(--endfield-accent)]/8 border-r-2 border-r-[var(--endfield-accent)] px-4 py-2.5 text-[var(--ink-primary)]'
+                          : 'chat-rx-enter bg-[var(--surface-panel)]/45 border-l-2 border-l-[var(--signal-magenta)] px-4 py-3.5 text-[var(--ink-primary)]'
                       }`}
                     >
                       {msg.role === 'assistant' && (
