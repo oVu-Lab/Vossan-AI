@@ -20,6 +20,8 @@ import { AIGoalBreakdownSchema, GoalCreateSchema } from '../../domain/schemas';
 import type { Goal, GoalHorizon, GoalMilestone, GoalStatus, PriorityLevel } from '../../domain/types';
 import { useApp } from '../context/AppContext';
 import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
+import { triggerMicroHaptic, useScrollRestoration } from '../design-system/interactionCraft';
+import { useSyncedQueryParam } from '../hooks/useUrlSyncedState';
 import {
   Button,
   ConfirmDialog,
@@ -112,7 +114,13 @@ export const GoalsPage: React.FC = () => {
   const { data, saveGoal, toggleMilestone, deleteGoal, pushToast } = useApp();
   const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
   const [selectedBlueprintIdx, setSelectedBlueprintIdx] = useState<number>(0);
-  const [statusTab, setStatusTab] = useState<'active' | 'completed' | 'all' | 'blueprints'>('active');
+  const [statusTab, setStatusTab] = useSyncedQueryParam<'active' | 'completed' | 'all' | 'blueprints'>(
+    'tab',
+    ['active', 'completed', 'all', 'blueprints'] as const,
+    'active',
+  );
+  const campaignScrollRef = React.useRef<HTMLDivElement | null>(null);
+  useScrollRestoration('goals-campaign-index', campaignScrollRef);
   const [horizonFilter, setHorizonFilter] = useState<'all' | GoalHorizon>('all');
   const [modalOpen, setModalOpen] = useState(false);
 
@@ -457,7 +465,7 @@ export const GoalsPage: React.FC = () => {
                           aria-hidden="true"
                         />
                         <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)]">
-                          HORIZON TRAJECTORY MAP // SELECT VECTOR NODE
+                          Campaign Horizon · Select a Goal
                         </span>
                       </div>
                       <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)] tabular-nums">
@@ -530,9 +538,12 @@ export const GoalsPage: React.FC = () => {
                           <button
                             key={starter.code}
                             type="button"
-                            onClick={() => setSelectedBlueprintIdx(idx)}
+                            onClick={() => {
+                              triggerMicroHaptic('detent');
+                              setSelectedBlueprintIdx(idx);
+                            }}
                             style={{ left: `${coord.xPct}%`, top: `${coord.yPct}%` }}
-                            className="group absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center w-8 h-8 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--endfield-accent)] rounded-sm"
+                            className="mecha-hit-expand group absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center w-8 h-8 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--endfield-accent)] rounded-sm"
                             aria-pressed={isSelected}
                             aria-label={`${starter.code} ${starter.title} (T+${starter.offsetDays}D)`}
                           >
@@ -576,7 +587,7 @@ export const GoalsPage: React.FC = () => {
 
                     {/* Horizon Axis Footer Labels */}
                     <div className="relative z-10 flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                      <span>NOW // ORIGIN</span>
+                      <span>Now</span>
                       <span>SHORT HORIZON</span>
                       <span>MID HORIZON</span>
                       <span>LONG HORIZON (T+120D)</span>
@@ -700,8 +711,9 @@ export const GoalsPage: React.FC = () => {
                   </div>
                   <nav
                     aria-label="Campaign index"
+                    ref={campaignScrollRef}
                     data-testid="goals-campaign-index"
-                    className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-[var(--border-subtle)]"
+                    className="flex-1 min-h-0 overflow-y-auto overscroll-contain mecha-anchor-stream divide-y divide-[var(--border-subtle)]"
                   >
                   {visibleGoals.map((goal, idx) => {
                     const prog = calculateGoalProgress(goal, data.milestones, data.tasks, today);
@@ -720,7 +732,7 @@ export const GoalsPage: React.FC = () => {
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
-                            {String(idx + 1).padStart(2, '0')} // {goal.horizon.toUpperCase()}
+                            {String(idx + 1).padStart(2, '0')} · {goal.horizon.toUpperCase()}
                           </span>
                           <span className="font-hud text-xs font-bold tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
                             {prog.percentComplete}%
