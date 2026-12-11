@@ -31,7 +31,8 @@ import { AIDailyPlanResponseSchema, TaskCreateSchema } from '../../domain/schema
 import type { CalendarEvent, DayBlock, PriorityLevel, RecurrenceRule, Task } from '../../domain/types';
 import { useApp } from '../context/AppContext';
 import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
-import { triggerMicroHaptic, useRovingTabindex, useSessionDraft, MECHA_SPRING_SNAPPY, MECHA_SPRING_DRAWER } from '../design-system/interactionCraft';
+import { triggerMicroHaptic, useRovingTabindex, useSessionDraft, MECHA_SPRING_DETENT,
+  MECHA_SPRING_SNAPPY, MECHA_SPRING_DRAWER } from '../design-system/interactionCraft';
 import { useSyncedQueryParam } from '../hooks/useUrlSyncedState';
 import {
   Button,
@@ -1533,6 +1534,15 @@ export const CalendarPage: React.FC = () => {
         createdAt: new Date().toISOString(),
       };
       await saveCalendarEvent(evt);
+      playInterfaceSound('complete');
+      triggerMicroHaptic('confirm');
+      emitMechaVfx({
+        x: Math.round(window.innerWidth * 0.5),
+        y: Math.round(window.innerHeight * 0.34),
+        color: '#2CF6FF',
+        xpLabel: undefined,
+        sparkCount: 8,
+      });
       setEventModalOpen(false);
       setEvTitle('');
       setEvNotes('');
@@ -1690,8 +1700,16 @@ export const CalendarPage: React.FC = () => {
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-0.5">
+      <AnimatePresence mode="wait" initial={false}>
       {view === 'month' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start lg:items-stretch lg:h-full lg:min-h-0">
+        <motion.div
+          key="cal-month"
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, transition: { duration: 0.08 } }}
+          transition={MECHA_SPRING_SNAPPY}
+          className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start lg:items-stretch lg:h-full lg:min-h-0"
+        >
           {/* Unboxed Hairline Strategic Mission Horizon Grid (8 cols) */}
           <div className="lg:col-span-8 vossan-horizon-calendar overflow-hidden flex flex-col lg:h-full lg:min-h-0">
             <div className="grid grid-cols-7 border-b border-[var(--border-subtle)] font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
@@ -1738,7 +1756,9 @@ export const CalendarPage: React.FC = () => {
                     }`}
                   >
                     {isSelected && (
-                      <span
+                      <motion.span
+                        layoutId="calendar-day-lock"
+                        transition={MECHA_SPRING_DETENT}
                         aria-hidden="true"
                         className="absolute inset-x-0 top-0 h-[2px] bg-[var(--endfield-accent)]"
                       />
@@ -1789,7 +1809,15 @@ export const CalendarPage: React.FC = () => {
 
           {/* Sleek Docked Day-Inspector Rail (4 cols, Hairline Left Rail, Zero Box-in-Box) */}
           <aside className="lg:col-span-4 vossan-day-inspector p-3.5 sm:p-4 flex flex-col justify-between gap-3 min-w-0 lg:h-full lg:min-h-0">
-            <div className="space-y-3 flex-1 min-h-0 overflow-y-auto overscroll-contain pr-0.5">
+            <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={anchorDate}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, transition: { duration: 0.08 } }}
+              transition={MECHA_SPRING_SNAPPY}
+              className="space-y-3 flex-1 min-h-0 overflow-y-auto overscroll-contain pr-0.5"
+            >
               <div className="flex items-baseline justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
                 <div>
                   <span className="block font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--endfield-accent)]">
@@ -1839,7 +1867,7 @@ export const CalendarPage: React.FC = () => {
                       <circle cx="120" cy="22" r="2.5" fill="var(--endfield-accent)" />
                     </svg>
                     <p className="text-xs text-[var(--ink-secondary)]">
-                      Clear horizon for {formatShortDate(anchorDate)}. Add an event or switch to Planner to deploy tasks.
+                      Clear day for {formatShortDate(anchorDate)}. Add an event below.
                     </p>
                   </div>
                 ) : (
@@ -1880,7 +1908,8 @@ export const CalendarPage: React.FC = () => {
                   </div>
                 )}
               </div>
-            </div>
+            </motion.div>
+            </AnimatePresence>
 
             <div className="pt-2.5 border-t border-[var(--border-subtle)] flex items-center gap-2 shrink-0">
               <Button
@@ -1897,11 +1926,18 @@ export const CalendarPage: React.FC = () => {
               </Button>
             </div>
           </aside>
-        </div>
+        </motion.div>
       )}
 
       {view === 'week' && (
-        <div className="grid grid-cols-1 md:grid-cols-7 divide-y md:divide-y-0 md:divide-x divide-[var(--border-subtle)] border-t border-b border-[var(--border-subtle)] flex-1 min-h-0">
+        <motion.div
+          key="cal-week"
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, transition: { duration: 0.08 } }}
+          transition={MECHA_SPRING_SNAPPY}
+          className="grid grid-cols-1 md:grid-cols-7 divide-y md:divide-y-0 md:divide-x divide-[var(--border-subtle)] border-t border-b border-[var(--border-subtle)] flex-1 min-h-0"
+        >
           {weekDays.map((day) => {
             const info = getItemsForDate(day);
             const isToday = day === todayKey;
@@ -1976,13 +2012,20 @@ export const CalendarPage: React.FC = () => {
               </div>
             );
           })}
-        </div>
+        </motion.div>
       )}
 
       {view === 'day' && (() => {
         const info = getItemsForDate(anchorDate);
         return (
-          <div className="grid lg:grid-cols-12 gap-6 items-start flex-1 min-h-0 pt-1">
+          <motion.div
+            key="cal-day"
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, transition: { duration: 0.08 } }}
+            transition={MECHA_SPRING_SNAPPY}
+            className="grid lg:grid-cols-12 gap-6 items-start flex-1 min-h-0 pt-1"
+          >
             <section className="lg:col-span-7 space-y-3 min-w-0">
               <div className="flex items-baseline justify-between pb-2 border-b border-[var(--border-subtle)]">
                 <h2 className="font-display text-sm font-bold uppercase tracking-[0.08em] text-[var(--ink-primary)]">
@@ -2057,9 +2100,10 @@ export const CalendarPage: React.FC = () => {
                 </ul>
               )}
             </section>
-          </div>
+          </motion.div>
         );
       })()}
+      </AnimatePresence>
 
       </div>
 
