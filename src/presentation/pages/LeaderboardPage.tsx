@@ -263,7 +263,7 @@ export const LeaderboardPage: React.FC = () => {
                     <Medal className="w-4 h-4" />
                   </span>
                   <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                    LEDGER // STANDBY
+                    Standby
                   </span>
                   <h2 className="font-display text-sm font-bold text-[var(--ink-primary)]">
                     No verified XP entries for this period yet

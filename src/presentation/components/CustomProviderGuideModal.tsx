@@ -1,9 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Bot, ExternalLink, RotateCcw, Sparkles } from 'lucide-react';
+import { ArrowLeft, Bot, ExternalLink, RotateCcw } from 'lucide-react';
 import {
   getProviderPricingBadgeLabel,
   PROVIDER_GUIDE_DISCLAIMER,
-  PROVIDER_GUIDE_NOT_AI_BANNER,
   PROVIDER_GUIDE_SEEN_STORAGE_KEY,
   type ProviderGuideEntry,
 } from '../../domain/providerGuideData';
@@ -209,15 +208,6 @@ export const CustomProviderGuideModal: React.FC<CustomProviderGuideModalProps> =
       fullScreenMobile
     >
       <div className="space-y-3" data-testid="custom-provider-guide-modal">
-        {/* Permanent scripted-guide label */}
-        <div
-          data-testid="provider-guide-not-ai-banner"
-          className="px-3 py-2 chamfer-xs border border-[var(--accent-primary)]/50 bg-[var(--accent-soft)] text-[11.5px] font-medium text-[var(--ink-primary)] flex items-center gap-2"
-        >
-          <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
-          <span>{PROVIDER_GUIDE_NOT_AI_BANNER}</span>
-        </div>
-
         {/* Scripted chat log */}
         <div
           aria-live="polite"
