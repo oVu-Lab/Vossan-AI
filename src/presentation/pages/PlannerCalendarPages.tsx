@@ -1,15 +1,18 @@
 import { AnimatePresence, motion } from 'motion/react';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Circle,
-  Clock,
   Crosshair,
+  Flag,
   GripVertical,
   Lock,
+  Pencil,
+  Play,
   Plus,
   FileText,
   Sparkles,
@@ -32,6 +35,7 @@ import type { CalendarEvent, DayBlock, PriorityLevel, RecurrenceRule, Task } fro
 import { useApp } from '../context/AppContext';
 import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
 import { triggerMicroHaptic, useRovingTabindex, useSessionDraft, MECHA_SPRING_SNAPPY, MECHA_SPRING_DRAWER } from '../design-system/interactionCraft';
+import { shouldIgnoreKeyboardShortcut, type ShortcutTargetLike } from '../layout/commandPaletteModel';
 import { useSyncedQueryParam } from '../hooks/useUrlSyncedState';
 import {
   Button,
@@ -66,6 +70,22 @@ const PRIORITY_STRIPE: Record<PriorityLevel, string> = {
   low: 'var(--ink-muted)',
 };
 
+const QUICK_DURATION_PRESETS = [15, 25, 45, 60] as const;
+const QUICK_EVENT_TIME_PRESETS = ['09:00', '14:00', '19:00'] as const;
+const BLOCK_SHORT_CODE: Record<DayBlock, string> = {
+  morning: 'AM',
+  afternoon: 'PM',
+  evening: 'EV',
+};
+
+function addOneHour(hhmm: string): string {
+  const [rawH, rawM] = hhmm.split(':').map(Number);
+  const h = Number.isFinite(rawH) ? rawH : 9;
+  const m = Number.isFinite(rawM) ? rawM : 0;
+  if (h >= 23) return '23:59';
+  return `${String(h + 1).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
 /* -------------------------------------------------------------------------- */
 /* Screen 6: Daily Planner Page                                               */
 /* -------------------------------------------------------------------------- */
@@ -82,6 +102,7 @@ export const DailyPlannerPage: React.FC = () => {
     saveReflection,
     pushToast,
   } = useApp();
+  const navigate = useNavigate();
   const [selectedDate, setSelectedDate] = useState(() => xpSummary.activeDayId || toDateKey());
   const [closingDay, setClosingDay] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -113,6 +134,23 @@ export const DailyPlannerPage: React.FC = () => {
   })();
   const [focusedWindow, setFocusedWindow] = useSessionDraft<DayBlock>('vossan-planner-window', defaultWindow);
   const [quickDeployTitle, setQuickDeployTitle] = useSessionDraft<string>('vossan-planner-quick-draft', '');
+  const [quickDeployMinutes, setQuickDeployMinutes] = useState<number>(25);
+  const [quickDeployPriority, setQuickDeployPriority] = useState<PriorityLevel>('medium');
+  const [undoBanner, setUndoBanner] = useState<{ label: string; onUndo: () => Promise<void> } | null>(null);
+  const undoTimerRef = useRef<number | null>(null);
+
+  const showUndoBanner = useCallback((label: string, onUndo: () => Promise<void>) => {
+    if (undoTimerRef.current !== null) window.clearTimeout(undoTimerRef.current);
+    setUndoBanner({ label, onUndo });
+    undoTimerRef.current = window.setTimeout(() => {
+      undoTimerRef.current = null;
+      setUndoBanner(null);
+    }, 6500);
+  }, []);
+
+  useEffect(() => () => {
+    if (undoTimerRef.current !== null) window.clearTimeout(undoTimerRef.current);
+  }, []);
   const phaseIndex = Math.max(0, BLOCKS.findIndex((b) => b.id === focusedWindow));
   const { getItemProps: getPhaseItemProps } = useRovingTabindex({
     count: BLOCKS.length,
@@ -351,12 +389,14 @@ export const DailyPlannerPage: React.FC = () => {
   const handleQuickDeploy = async (
     targetBlock: DayBlock,
     presetTitle?: string,
-    presetMinutes = 30,
+    presetMinutes?: number,
     presetCategory = 'Focus',
-    presetPriority: PriorityLevel = 'medium',
+    presetPriority?: PriorityLevel,
   ) => {
     const finalTitle = (presetTitle ?? quickDeployTitle).trim();
     if (!finalTitle) return;
+    const finalMinutes = presetMinutes ?? quickDeployMinutes;
+    const finalPriority = presetPriority ?? quickDeployPriority;
     const now = new Date().toISOString();
     const blockTasks = dayTasks.filter((t) => t.block === targetBlock);
     await saveTask({
@@ -365,9 +405,9 @@ export const DailyPlannerPage: React.FC = () => {
       notes: '',
       date: selectedDate,
       block: targetBlock,
-      priority: presetPriority,
+      priority: finalPriority,
       category: presetCategory,
-      estimatedMinutes: presetMinutes,
+      estimatedMinutes: finalMinutes,
       completed: false,
       recurrence: 'none',
       order: blockTasks.length,
@@ -376,7 +416,61 @@ export const DailyPlannerPage: React.FC = () => {
     });
     if (!presetTitle) setQuickDeployTitle('');
     playInterfaceSound('toggle');
-    pushToast({ title: `Deployed to ${targetBlock}`, tone: 'success' });
+    triggerMicroHaptic('detent');
+    pushToast({ title: `Deployed to ${targetBlock} (${finalMinutes}m)`, tone: 'success' });
+  };
+
+  const handleShiftTaskBlock = async (task: Task, targetBlock: DayBlock) => {
+    const prevBlock = task.block;
+    if (prevBlock === targetBlock) return;
+    const targetLabel = BLOCKS.find((b) => b.id === targetBlock)?.label ?? targetBlock;
+    const targetOrder = dayTasks.filter((t) => t.block === targetBlock).length;
+    await saveTask({
+      ...task,
+      block: targetBlock,
+      order: targetOrder,
+      updatedAt: new Date().toISOString(),
+    });
+    playInterfaceSound('toggle');
+    triggerMicroHaptic('detent');
+    showUndoBanner(`Moved "${task.title}" to ${targetLabel}`, async () => {
+      await saveTask({
+        ...task,
+        block: prevBlock,
+        updatedAt: new Date().toISOString(),
+      });
+    });
+  };
+
+  const handleDeferTaskTomorrow = async (task: Task) => {
+    const prevDate = task.date;
+    const nextDate = addDays(selectedDate, 1);
+    await saveTask({
+      ...task,
+      date: nextDate,
+      updatedAt: new Date().toISOString(),
+    });
+    playInterfaceSound('toggle');
+    triggerMicroHaptic('detent');
+    showUndoBanner(`Deferred "${task.title}" to ${formatShortDate(nextDate)}`, async () => {
+      await saveTask({
+        ...task,
+        date: prevDate,
+        updatedAt: new Date().toISOString(),
+      });
+    });
+  };
+
+  const handleLaunchTaskFocus = (task: Task) => {
+    playInterfaceSound('toggle');
+    triggerMicroHaptic('detent');
+    navigate(`/focus?taskId=${encodeURIComponent(task.id)}`, {
+      state: {
+        focusTaskId: task.id,
+        focusTaskTitle: task.title,
+        focusMinutes: task.estimatedMinutes,
+      },
+    });
   };
 
   const handleGenerateAIPlan = async () => {
@@ -694,6 +788,37 @@ export const DailyPlannerPage: React.FC = () => {
           </div>
         </nav>
 
+        {undoBanner && (
+          <div
+            role="status"
+            data-testid="planner-undo-banner"
+            className="shrink-0 flex items-center justify-between gap-2 px-3 py-1.5 border border-[var(--endfield-accent)]/45 bg-[var(--accent-soft)]/55 text-xs"
+          >
+            <span className="text-[var(--ink-primary)] truncate">{undoBanner.label}</span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  const fn = undoBanner.onUndo;
+                  setUndoBanner(null);
+                  void fn();
+                }}
+                className="px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] border border-[var(--endfield-accent)] text-[var(--endfield-accent)] hover:bg-[var(--endfield-accent)]/15 cursor-pointer"
+              >
+                Undo
+              </button>
+              <button
+                type="button"
+                onClick={() => setUndoBanner(null)}
+                aria-label="Dismiss undo banner"
+                className="p-0.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Open-Canvas Chrono-Rail: Left Vertical Glowing Time-Axis Spine + Open Right Flight-Deck */}
         <section
           aria-label="Daily timeline"
@@ -801,29 +926,76 @@ export const DailyPlannerPage: React.FC = () => {
                         e.preventDefault();
                         void handleQuickDeploy(blk.id);
                       }}
-                      className="vossan-well-concentric px-3.5 py-2 flex items-center gap-2.5 border-l-2 border-l-[var(--endfield-accent)]"
+                      data-testid="planner-quick-deploy-form"
+                      className="vossan-well-concentric px-3 py-2 flex flex-wrap sm:flex-nowrap items-center gap-2 border-l-2 border-l-[var(--endfield-accent)]"
                     >
-                      <Crosshair className="w-4 h-4 text-[var(--endfield-accent)] shrink-0" aria-hidden="true" />
-                      <input
-                        type="text"
-                        value={quickDeployTitle}
-                        onChange={(e) => setQuickDeployTitle(e.target.value)}
-                        placeholder={`Add a task to ${blk.label.toLowerCase()} and press Enter…`}
-                        aria-label={`Quick add task to ${blk.label}`}
-                        className="flex-1 min-w-0 bg-transparent text-xs sm:text-[13.5px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
-                      />
-                      <button
-                        type="submit"
-                        disabled={!quickDeployTitle.trim()}
-                        className={
-                          quickDeployTitle.trim()
-                            ? 'vossan-focal-cta min-h-[30px] px-4 py-1 text-[11px] shrink-0'
-                            : 'inline-flex items-center justify-center gap-1.5 min-h-[30px] px-3.5 py-1 text-[11px] font-mono font-semibold uppercase tracking-[0.06em] border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] text-[var(--ink-muted)] opacity-45 cursor-not-allowed shrink-0'
-                        }
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Add</span>
-                      </button>
+                      <div className="flex items-center gap-2 flex-1 min-w-[180px]">
+                        <Crosshair className="w-4 h-4 text-[var(--endfield-accent)] shrink-0" aria-hidden="true" />
+                        <input
+                          type="text"
+                          value={quickDeployTitle}
+                          onChange={(e) => setQuickDeployTitle(e.target.value)}
+                          placeholder={`Add a task to ${blk.label.toLowerCase()} and press Enter…`}
+                          aria-label={`Quick add task to ${blk.label}`}
+                          className="flex-1 min-w-0 bg-transparent text-xs sm:text-[13.5px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+                        />
+                      </div>
+                      <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap shrink-0">
+                        <div className="inline-flex items-center gap-0.5 border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/70 p-0.5" role="group" aria-label="Quick task duration">
+                          {QUICK_DURATION_PRESETS.map((mins) => {
+                            const active = quickDeployMinutes === mins;
+                            return (
+                              <button
+                                key={mins}
+                                type="button"
+                                aria-pressed={active}
+                                data-testid={`planner-quick-dur-${mins}`}
+                                onClick={() => {
+                                  triggerMicroHaptic('detent');
+                                  setQuickDeployMinutes(mins);
+                                }}
+                                className={`px-1.5 py-0.5 min-h-[24px] font-mono text-[10px] vossan-tabular transition-colors cursor-pointer ${
+                                  active
+                                    ? 'bg-[var(--endfield-accent)] text-[var(--accent-ink)] font-bold'
+                                    : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                                }`}
+                              >
+                                {mins}m
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <button
+                          type="button"
+                          aria-pressed={quickDeployPriority === 'high'}
+                          data-testid="planner-quick-priority-toggle"
+                          onClick={() => {
+                            triggerMicroHaptic('detent');
+                            setQuickDeployPriority((prev) => (prev === 'high' ? 'medium' : 'high'));
+                          }}
+                          title="Toggle high priority"
+                          className={`inline-flex items-center gap-1 min-h-[26px] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em] border transition-colors cursor-pointer ${
+                            quickDeployPriority === 'high'
+                              ? 'border-[var(--signal-coral)] bg-[var(--signal-coral)]/15 text-[var(--signal-coral)] font-bold'
+                              : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)]/70 text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                          }`}
+                        >
+                          <Flag className="w-3 h-3" aria-hidden="true" />
+                          <span>{quickDeployPriority === 'high' ? 'High' : 'Normal'}</span>
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={!quickDeployTitle.trim()}
+                          className={
+                            quickDeployTitle.trim()
+                              ? 'vossan-focal-cta min-h-[28px] px-3.5 py-1 text-[11px] shrink-0'
+                              : 'inline-flex items-center justify-center gap-1.5 min-h-[28px] px-3 py-1 text-[11px] font-mono font-semibold uppercase tracking-[0.06em] border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] text-[var(--ink-muted)] opacity-45 cursor-not-allowed shrink-0'
+                          }
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Add</span>
+                        </button>
+                      </div>
                     </form>
                   </div>
 
@@ -930,7 +1102,7 @@ export const DailyPlannerPage: React.FC = () => {
                             void handleDropOnBlock(blk.id, task.id);
                           }}
                           style={{ '--strip-accent': PRIORITY_STRIPE[task.priority] } as React.CSSProperties}
-                          className="group vossan-sortie-strip flex items-center gap-3 px-3.5 py-2.5"
+                          className="group vossan-sortie-strip flex flex-wrap sm:flex-nowrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1.5 px-3 sm:px-3.5 py-2.5"
                         >
                           <GripVertical
                             className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0 cursor-grab opacity-45 group-hover:opacity-100"
@@ -996,14 +1168,51 @@ export const DailyPlannerPage: React.FC = () => {
                               )}
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteTask(task)}
-                            aria-label={`Delete ${task.title}`}
-                            className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="flex items-center justify-end gap-1 w-full sm:w-auto pl-7 sm:pl-0 shrink-0 sm:opacity-55 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
+                            {!task.completed && (
+                              <>
+                                {BLOCKS.filter((b) => b.id !== task.block).map((target) => (
+                                  <button
+                                    key={target.id}
+                                    type="button"
+                                    onClick={() => void handleShiftTaskBlock(task, target.id)}
+                                    aria-label={`Move ${task.title} to ${target.label}`}
+                                    title={`Move to ${target.label}`}
+                                    className="min-h-[26px] px-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.06em] border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--endfield-accent)] hover:text-[var(--endfield-accent)] transition-colors cursor-pointer"
+                                  >
+                                    {BLOCK_SHORT_CODE[target.id]}
+                                  </button>
+                                ))}
+                                <button
+                                  type="button"
+                                  onClick={() => void handleDeferTaskTomorrow(task)}
+                                  aria-label={`Defer ${task.title} to tomorrow`}
+                                  title="Defer to tomorrow"
+                                  className="min-h-[26px] px-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.05em] border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--highlight-primary)] hover:text-[var(--highlight-primary)] transition-colors cursor-pointer whitespace-nowrap"
+                                >
+                                  → Tom
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleLaunchTaskFocus(task)}
+                                  aria-label={`Focus on ${task.title}`}
+                                  title="Launch in Focus Timer"
+                                  className="inline-flex items-center gap-1 min-h-[26px] px-2 font-mono text-[9.5px] font-semibold uppercase tracking-[0.06em] border border-[var(--endfield-accent)]/45 text-[var(--endfield-accent)] hover:bg-[var(--endfield-accent)]/12 transition-colors cursor-pointer"
+                                >
+                                  <Play className="w-2.5 h-2.5 fill-current" aria-hidden="true" />
+                                  <span className="hidden md:inline">Focus</span>
+                                </button>
+                              </>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteTask(task)}
+                              aria-label={`Delete ${task.title}`}
+                              className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </motion.div>
                       ))}
                       </AnimatePresence>
@@ -1408,12 +1617,31 @@ export const DailyPlannerPage: React.FC = () => {
 /* Screen 7: Calendar Page (Day / Week / Month)                               */
 /* -------------------------------------------------------------------------- */
 export const CalendarPage: React.FC = () => {
-  const { data, saveCalendarEvent, deleteCalendarEvent, pushToast } = useApp();
+  const { data, saveCalendarEvent, deleteCalendarEvent, toggleTask, pushToast } = useApp();
   const [view, setView] = useSyncedQueryParam<'day' | 'week' | 'month'>('view', ['day', 'week', 'month'] as const, 'month');
   const [anchorDate, setAnchorDate] = useState(toDateKey());
   const [eventModalOpen, setEventModalOpen] = useState(false);
+  const [editingEvent, setEditingEvent] = useState<CalendarEvent | null>(null);
   const [savingEvent, setSavingEvent] = useState(false);
   const [confirmDeleteEvent, setConfirmDeleteEvent] = useState<CalendarEvent | null>(null);
+
+  const [quickEvTitle, setQuickEvTitle] = useState('');
+  const [quickEvStart, setQuickEvStart] = useState('09:00');
+  const [calUndoBanner, setCalUndoBanner] = useState<{ label: string; onUndo: () => Promise<void> } | null>(null);
+  const calUndoTimerRef = useRef<number | null>(null);
+
+  const showCalUndoBanner = useCallback((label: string, onUndo: () => Promise<void>) => {
+    if (calUndoTimerRef.current !== null) window.clearTimeout(calUndoTimerRef.current);
+    setCalUndoBanner({ label, onUndo });
+    calUndoTimerRef.current = window.setTimeout(() => {
+      calUndoTimerRef.current = null;
+      setCalUndoBanner(null);
+    }, 6500);
+  }, []);
+
+  useEffect(() => () => {
+    if (calUndoTimerRef.current !== null) window.clearTimeout(calUndoTimerRef.current);
+  }, []);
 
   const [evTitle, setEvTitle] = useState('');
   const [evDate, setEvDate] = useState(toDateKey());
@@ -1421,6 +1649,28 @@ export const CalendarPage: React.FC = () => {
   const [evEnd, setEvEnd] = useState('10:00');
   const [evCategory, setEvCategory] = useState('Focus');
   const [evNotes, setEvNotes] = useState('');
+
+  const openNewEventModal = useCallback((dateKey: string) => {
+    setEditingEvent(null);
+    setEvTitle('');
+    setEvDate(dateKey);
+    setEvStart('09:00');
+    setEvEnd('10:00');
+    setEvCategory('Focus');
+    setEvNotes('');
+    setEventModalOpen(true);
+  }, []);
+
+  const openEditEventModal = useCallback((ev: CalendarEvent) => {
+    setEditingEvent(ev);
+    setEvTitle(ev.title);
+    setEvDate(ev.date);
+    setEvStart(ev.startTime);
+    setEvEnd(ev.endTime);
+    setEvCategory(ev.category);
+    setEvNotes(ev.notes);
+    setEventModalOpen(true);
+  }, []);
 
   const anchorObj = useMemo(() => {
     const [y, m] = anchorDate.split('-').map(Number);
@@ -1444,10 +1694,7 @@ export const CalendarPage: React.FC = () => {
                     label: 'New Event',
                     icon: 'plus' as const,
                     emphasis: 'primary' as const,
-                    onSelect: () => {
-                      setEvDate(anchorDate);
-                      setEventModalOpen(true);
-                    },
+                    onSelect: () => openNewEventModal(anchorDate),
                   },
                   {
                     id: 'cal-today',
@@ -1503,6 +1750,35 @@ export const CalendarPage: React.FC = () => {
   );
   useRegisterContextualUtility(calendarUtilityConfig);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (eventModalOpen || confirmDeleteEvent) return;
+      if (shouldIgnoreKeyboardShortcut(e.target as ShortcutTargetLike | null)) return;
+      if (e.metaKey || e.ctrlKey) return;
+
+      const isPrev = (!e.altKey && e.key === '[') || (e.altKey && e.key === 'ArrowLeft');
+      const isNext = (!e.altKey && e.key === ']') || (e.altKey && e.key === 'ArrowRight');
+      const isToday = !e.altKey && (e.key === 't' || e.key === 'T');
+
+      if (!isPrev && !isNext && !isToday) return;
+      e.preventDefault();
+      if (isToday) {
+        setAnchorDate(toDateKey());
+        return;
+      }
+      const dir = isPrev ? -1 : 1;
+      setAnchorDate((prev) => {
+        if (view === 'day') return addDays(prev, dir);
+        if (view === 'week') return addDays(prev, dir * 7);
+        const [y, m] = prev.split('-').map(Number);
+        const next = new Date(y, (m || 1) - 1 + dir, 1, 12);
+        return toDateKey(next);
+      });
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [view, eventModalOpen, confirmDeleteEvent]);
+
   if (!data) return null;
 
   const todayKey = toDateKey();
@@ -1517,26 +1793,27 @@ export const CalendarPage: React.FC = () => {
     habitsScheduled: data.habits.filter((h) => !h.archived && isHabitScheduledOnDate(h, dateKey)).length,
   });
 
-  const handleCreateEvent = async (e: React.FormEvent) => {
+  const handleSaveEvent = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!evTitle.trim()) return;
     setSavingEvent(true);
     try {
       const evt: CalendarEvent = {
-        id: `evt-${Date.now()}`,
+        id: editingEvent?.id ?? `evt-${Date.now()}`,
         title: evTitle.trim(),
         date: evDate,
         startTime: evStart,
         endTime: evEnd,
         category: evCategory,
         notes: evNotes.trim(),
-        createdAt: new Date().toISOString(),
+        createdAt: editingEvent?.createdAt ?? new Date().toISOString(),
       };
       await saveCalendarEvent(evt);
       setEventModalOpen(false);
+      setEditingEvent(null);
       setEvTitle('');
       setEvNotes('');
-      pushToast({ title: 'Calendar event saved', tone: 'success' });
+      pushToast({ title: editingEvent ? 'Calendar event updated' : 'Calendar event saved', tone: 'success' });
     } catch (err) {
       pushToast({
         title: 'Could not save calendar event',
@@ -1546,6 +1823,63 @@ export const CalendarPage: React.FC = () => {
     } finally {
       setSavingEvent(false);
     }
+  };
+
+  const handleQuickCreateEvent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = quickEvTitle.trim();
+    if (!trimmed) return;
+    const rect = (e.currentTarget as HTMLFormElement).getBoundingClientRect();
+    const evt: CalendarEvent = {
+      id: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      title: trimmed,
+      date: anchorDate,
+      startTime: quickEvStart,
+      endTime: addOneHour(quickEvStart),
+      category: 'Focus',
+      notes: '',
+      createdAt: new Date().toISOString(),
+    };
+    setQuickEvTitle('');
+    playInterfaceSound('toggle');
+    triggerMicroHaptic('detent');
+    emitMechaVfx({
+      x: rect.right - 24,
+      y: rect.top + rect.height / 2,
+      color: '#2CF6FF',
+      sparkCount: 8,
+    });
+    await saveCalendarEvent(evt);
+    pushToast({ title: `Scheduled "${trimmed}" at ${quickEvStart}`, tone: 'success' });
+  };
+
+  const handleDeferEventPlusOne = async (ev: CalendarEvent) => {
+    const prevDate = ev.date;
+    const nextDate = addDays(ev.date, 1);
+    await saveCalendarEvent({ ...ev, date: nextDate });
+    playInterfaceSound('toggle');
+    triggerMicroHaptic('detent');
+    showCalUndoBanner(`Moved "${ev.title}" to ${formatShortDate(nextDate)}`, async () => {
+      await saveCalendarEvent({ ...ev, date: prevDate });
+    });
+  };
+
+  const handleCalendarToggleTask = (task: Task, event: React.MouseEvent<HTMLButtonElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const originX = event.clientX > 0 ? event.clientX : rect.left + rect.width / 2;
+    const originY = event.clientY > 0 ? event.clientY : rect.top + rect.height / 2;
+    playInterfaceSound(task.completed ? 'toggle' : 'complete');
+    triggerMicroHaptic('detent');
+    if (!task.completed) {
+      emitMechaVfx({
+        x: originX,
+        y: originY,
+        color: '#22FF9B',
+        xpLabel: '+15 XP',
+        sparkCount: 14,
+      });
+    }
+    void toggleTask(task);
   };
 
   const shiftAnchor = (dir: -1 | 1) => {
@@ -1621,10 +1955,7 @@ export const CalendarPage: React.FC = () => {
             </div>
             <button
               type="button"
-              onClick={() => {
-                setEvDate(anchorDate);
-                setEventModalOpen(true);
-              }}
+              onClick={() => openNewEventModal(anchorDate)}
               className="vossan-focal-cta min-h-[30px] px-3.5 py-1 text-[11px]"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -1643,7 +1974,9 @@ export const CalendarPage: React.FC = () => {
           <svg
             viewBox={`0 0 ${Math.max(inMonthCells.length * 10, 100)} 22`}
             className="h-5 w-44 sm:w-64 overflow-visible"
-            aria-hidden="true"
+            role="group"
+            aria-label="Horizon cadence day selector"
+            data-testid="calendar-horizon-cadence"
           >
             {inMonthCells.map((cell, idx) => {
               const info = getItemsForDate(cell.dateKey);
@@ -1651,25 +1984,49 @@ export const CalendarPage: React.FC = () => {
               const h = load === 0 ? 3 : Math.min(20, 5 + load * 3);
               const isSelected = cell.dateKey === anchorDate;
               const isToday = cell.dateKey === todayKey;
+              const label = `${formatShortDate(cell.dateKey)}: ${info.events.length} events, ${info.tasks.length} tasks`;
               return (
-                <rect
+                <g
                   key={cell.dateKey}
-                  x={idx * 10 + 2}
-                  y={22 - h}
-                  width="6"
-                  height={h}
-                  rx="1"
-                  fill={
-                    isSelected
-                      ? 'var(--endfield-accent)'
-                      : isToday
-                        ? 'var(--endfield-signal)'
-                        : load > 0
-                          ? 'var(--accent-primary)'
-                          : 'currentColor'
-                  }
-                  fillOpacity={isSelected || isToday ? 1 : load > 0 ? 0.55 : 0.16}
-                />
+                  role="button"
+                  tabIndex={0}
+                  data-date={cell.dateKey}
+                  aria-label={label}
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    triggerMicroHaptic('detent');
+                    setAnchorDate(cell.dateKey);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      triggerMicroHaptic('detent');
+                      setAnchorDate(cell.dateKey);
+                    }
+                  }}
+                  className="cursor-pointer focus:outline-none group"
+                >
+                  <title>{label}</title>
+                  <rect x={idx * 10} y="0" width="10" height="22" fill="transparent" />
+                  <rect
+                    x={idx * 10 + 2}
+                    y={22 - h}
+                    width="6"
+                    height={h}
+                    rx="1"
+                    fill={
+                      isSelected
+                        ? 'var(--endfield-accent)'
+                        : isToday
+                          ? 'var(--endfield-signal)'
+                          : load > 0
+                            ? 'var(--accent-primary)'
+                            : 'currentColor'
+                    }
+                    fillOpacity={isSelected || isToday ? 1 : load > 0 ? 0.55 : 0.22}
+                    className="transition-opacity group-hover:opacity-100"
+                  />
+                </g>
               );
             })}
           </svg>
@@ -1688,6 +2045,37 @@ export const CalendarPage: React.FC = () => {
           </span>
         </div>
       </div>
+
+      {calUndoBanner && (
+        <div
+          role="status"
+          data-testid="calendar-undo-banner"
+          className="shrink-0 flex items-center justify-between gap-2 px-3 py-1.5 border border-[var(--endfield-accent)]/45 bg-[var(--accent-soft)]/55 text-xs"
+        >
+          <span className="text-[var(--ink-primary)] truncate">{calUndoBanner.label}</span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                const fn = calUndoBanner.onUndo;
+                setCalUndoBanner(null);
+                void fn();
+              }}
+              className="px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] border border-[var(--endfield-accent)] text-[var(--endfield-accent)] hover:bg-[var(--endfield-accent)]/15 cursor-pointer"
+            >
+              Undo
+            </button>
+            <button
+              type="button"
+              onClick={() => setCalUndoBanner(null)}
+              aria-label="Dismiss undo banner"
+              className="p-0.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-0.5">
       {view === 'month' && (
@@ -1826,52 +2214,140 @@ export const CalendarPage: React.FC = () => {
                 ))}
               </div>
 
+              {/* Zero-Modal Inline Quick-Add Event Bar */}
+              <form
+                onSubmit={handleQuickCreateEvent}
+                data-testid="calendar-quick-event-form"
+                className="space-y-1.5 pb-2.5 border-b border-[var(--border-subtle)]/80"
+              >
+                <div className="flex items-center gap-1.5 border border-[var(--border-strong)] bg-[var(--surface-canvas)]/80 focus-within:border-[var(--endfield-accent)] px-2 py-1 transition-colors">
+                  <input
+                    type="text"
+                    value={quickEvTitle}
+                    onChange={(e) => setQuickEvTitle(e.target.value)}
+                    placeholder={`Quick-add event on ${formatShortDate(anchorDate)}…`}
+                    aria-label="Quick add calendar event"
+                    className="flex-1 min-w-0 bg-transparent text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!quickEvTitle.trim()}
+                    aria-label="Add quick event"
+                    className="px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.06em] text-[var(--endfield-accent)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed shrink-0"
+                  >
+                    + Add
+                  </button>
+                </div>
+                <div className="flex items-center justify-between gap-1.5">
+                  <div className="flex items-center gap-1" role="group" aria-label="Quick event start time">
+                    {QUICK_EVENT_TIME_PRESETS.map((presetTime) => (
+                      <button
+                        key={presetTime}
+                        type="button"
+                        aria-pressed={quickEvStart === presetTime}
+                        onClick={() => setQuickEvStart(presetTime)}
+                        className={`px-1.5 py-0.5 font-mono text-[9.5px] vossan-tabular border transition-colors cursor-pointer ${
+                          quickEvStart === presetTime
+                            ? 'border-[var(--endfield-accent)] bg-[var(--endfield-accent)]/15 text-[var(--endfield-accent)] font-bold'
+                            : 'border-[var(--border-subtle)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                        }`}
+                      >
+                        {presetTime}
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    type="time"
+                    value={quickEvStart}
+                    onChange={(e) => setQuickEvStart(e.target.value)}
+                    aria-label="Custom quick event start time"
+                    className="bg-transparent font-mono text-[10px] vossan-tabular text-[var(--ink-secondary)] border-b border-[var(--border-subtle)] focus:border-[var(--endfield-accent)] focus:outline-none w-[66px]"
+                  />
+                </div>
+              </form>
+
               {/* Open Event & Task Stream */}
               <div className="space-y-2.5">
                 <span className="block font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
                   SCHEDULED SIGNALS
                 </span>
                 {activeDaySnapshot.events.length === 0 && activeDaySnapshot.tasks.length === 0 ? (
-                  <div className="py-5 space-y-2.5">
-                    <svg viewBox="0 0 240 44" className="w-full h-11 text-[var(--ink-muted)]" aria-hidden="true">
+                  <div className="py-4 space-y-2">
+                    <svg viewBox="0 0 240 44" className="w-full h-10 text-[var(--ink-muted)]" aria-hidden="true">
                       <line x1="0" y1="22" x2="240" y2="22" stroke="currentColor" strokeOpacity="0.22" strokeDasharray="3 4" />
                       <polygon points="120,10 132,22 120,34 108,22" fill="none" stroke="var(--endfield-accent)" strokeOpacity="0.65" strokeWidth="1.2" />
                       <circle cx="120" cy="22" r="2.5" fill="var(--endfield-accent)" />
                     </svg>
                     <p className="text-xs text-[var(--ink-secondary)]">
-                      Clear horizon for {formatShortDate(anchorDate)}. Add an event or switch to Planner to deploy tasks.
+                      Clear horizon for {formatShortDate(anchorDate)}. Type above to quick-add an event or switch to Planner.
                     </p>
                   </div>
                 ) : (
                   <div className="divide-y divide-[var(--border-subtle)]/75">
                     {activeDaySnapshot.events.map((ev) => (
-                      <div key={ev.id} className="py-2 flex items-start justify-between gap-2.5">
-                        <div className="min-w-0 border-l-2 border-l-[var(--endfield-accent)] pl-2.5">
+                      <div key={ev.id} className="group py-2 flex items-start justify-between gap-2">
+                        <div className="min-w-0 border-l-2 border-l-[var(--endfield-accent)] pl-2.5 flex-1">
                           <p className="text-xs font-semibold text-[var(--ink-primary)] truncate">{ev.title}</p>
                           <p className="font-mono text-[10px] vossan-tabular text-[var(--ink-muted)]">
                             {ev.startTime} – {ev.endTime} · {ev.category}
                           </p>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteEvent(ev)}
-                          aria-label={`Delete event ${ev.title}`}
-                          className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer shrink-0"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => void handleDeferEventPlusOne(ev)}
+                            aria-label={`Reschedule ${ev.title} forward 1 day`}
+                            title="Move +1 day"
+                            className="px-1.5 py-0.5 font-mono text-[9.5px] font-semibold border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--endfield-accent)] hover:text-[var(--endfield-accent)] cursor-pointer transition-colors"
+                          >
+                            +1d
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEditEventModal(ev)}
+                            aria-label={`Edit event ${ev.title}`}
+                            title="Edit event"
+                            className="p-1 text-[var(--ink-muted)] hover:text-[var(--endfield-accent)] cursor-pointer"
+                          >
+                            <Pencil className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteEvent(ev)}
+                            aria-label={`Delete event ${ev.title}`}
+                            className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
                     ))}
-                    {activeDaySnapshot.tasks.slice(0, 6).map((task) => (
-                      <div key={task.id} className="py-2 flex items-center justify-between gap-2">
-                        <span
-                          className={`min-w-0 truncate text-xs ${
-                            task.completed ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'
-                          }`}
+                    {activeDaySnapshot.tasks.map((task) => (
+                      <div key={task.id} className="py-1.5 flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={(e) => handleCalendarToggleTask(task, e)}
+                          aria-pressed={task.completed}
+                          aria-label={`${task.completed ? 'Undo' : 'Complete'} ${task.title}`}
+                          className="min-w-0 flex-1 flex items-center gap-2 text-left cursor-pointer group/task py-0.5"
                         >
-                          {task.completed ? '✓ ' : '○ '}
-                          {task.title}
-                        </span>
+                          {task.completed ? (
+                            <CheckCircle2 className="w-4 h-4 text-[var(--signal-emerald)] shrink-0" />
+                          ) : (
+                            <Circle
+                              className="w-4 h-4 shrink-0 text-[var(--ink-muted)] group-hover/task:text-[var(--endfield-accent)] transition-colors"
+                            />
+                          )}
+                          <span
+                            className={`min-w-0 truncate text-xs transition-colors ${
+                              task.completed
+                                ? 'line-through text-[var(--ink-muted)]'
+                                : 'text-[var(--ink-primary)] group-hover/task:text-[var(--endfield-accent)]'
+                            }`}
+                          >
+                            {task.title}
+                          </span>
+                        </button>
                         <span className="shrink-0 font-mono text-[10px] vossan-tabular text-[var(--ink-muted)]">
                           {task.estimatedMinutes}m
                         </span>
@@ -1887,10 +2363,7 @@ export const CalendarPage: React.FC = () => {
                 size="sm"
                 variant="secondary"
                 className="flex-1"
-                onClick={() => {
-                  setEvDate(anchorDate);
-                  setEventModalOpen(true);
-                }}
+                onClick={() => openNewEventModal(anchorDate)}
               >
                 <Plus className="w-3.5 h-3.5" />
                 Add Event for {formatShortDate(anchorDate)}
@@ -1965,10 +2438,7 @@ export const CalendarPage: React.FC = () => {
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setEvDate(day);
-                    setEventModalOpen(true);
-                  }}
+                  onClick={() => openNewEventModal(day)}
                   className="w-full py-1.5 border-t border-[var(--border-subtle)]/70 font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--ink-muted)] hover:text-[var(--endfield-accent)] cursor-pointer transition-colors text-left"
                 >
                   + Add Event
@@ -1992,38 +2462,96 @@ export const CalendarPage: React.FC = () => {
                   {info.events.length} scheduled
                 </span>
               </div>
+              <form
+                onSubmit={handleQuickCreateEvent}
+                data-testid="calendar-day-quick-event-form"
+                className="flex flex-wrap sm:flex-nowrap items-center gap-2 border border-[var(--border-strong)] bg-[var(--surface-canvas)]/70 focus-within:border-[var(--endfield-accent)] px-2.5 py-1.5 transition-colors"
+              >
+                <input
+                  type="text"
+                  value={quickEvTitle}
+                  onChange={(e) => setQuickEvTitle(e.target.value)}
+                  placeholder={`Quick-add event for ${formatShortDate(anchorDate)} and press Enter…`}
+                  aria-label="Quick add calendar event"
+                  className="flex-1 min-w-[160px] bg-transparent text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+                />
+                <div className="flex items-center gap-1 shrink-0">
+                  {QUICK_EVENT_TIME_PRESETS.map((presetTime) => (
+                    <button
+                      key={presetTime}
+                      type="button"
+                      aria-pressed={quickEvStart === presetTime}
+                      onClick={() => setQuickEvStart(presetTime)}
+                      className={`px-1.5 py-0.5 font-mono text-[10px] vossan-tabular border transition-colors cursor-pointer ${
+                        quickEvStart === presetTime
+                          ? 'border-[var(--endfield-accent)] bg-[var(--endfield-accent)]/15 text-[var(--endfield-accent)] font-bold'
+                          : 'border-[var(--border-subtle)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                      }`}
+                    >
+                      {presetTime}
+                    </button>
+                  ))}
+                  <button
+                    type="submit"
+                    disabled={!quickEvTitle.trim()}
+                    className="px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.06em] text-[var(--endfield-accent)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    + Add
+                  </button>
+                </div>
+              </form>
               {info.events.length === 0 ? (
-                <div className="py-10 flex flex-col items-center text-center gap-3">
+                <div className="py-8 flex flex-col items-center text-center gap-3">
                   <svg viewBox="0 0 280 54" className="w-full max-w-[280px] h-12 text-[var(--ink-muted)]" aria-hidden="true">
                     <line x1="12" y1="27" x2="268" y2="27" stroke="currentColor" strokeOpacity="0.22" strokeDasharray="4 4" />
                     <polygon points="140,8 159,27 140,46 121,27" fill="none" stroke="var(--endfield-accent)" strokeWidth="1.3" />
                     <circle cx="140" cy="27" r="3" fill="var(--endfield-accent)" />
                   </svg>
                   <p className="text-xs text-[var(--ink-secondary)]">No events scheduled for {formatDisplayDate(anchorDate)}.</p>
-                  <Button size="sm" variant="secondary" onClick={() => { setEvDate(anchorDate); setEventModalOpen(true); }}>
+                  <Button size="sm" variant="secondary" onClick={() => openNewEventModal(anchorDate)}>
                     <Plus className="w-3.5 h-3.5" />
-                    Add Event
+                    Add Event Details
                   </Button>
                 </div>
               ) : (
                 <ul className="divide-y divide-[var(--border-subtle)]/80">
                   {info.events.map((ev) => (
                     <li key={ev.id} className="py-3 flex items-start justify-between gap-3">
-                      <div className="border-l-2 border-l-[var(--endfield-accent)] pl-3 min-w-0">
+                      <div className="border-l-2 border-l-[var(--endfield-accent)] pl-3 min-w-0 flex-1">
                         <p className="text-sm font-semibold text-[var(--ink-primary)]">{ev.title}</p>
                         <p className="text-[11px] font-mono vossan-tabular text-[var(--ink-muted)] mt-0.5">
                           {ev.startTime} – {ev.endTime} · {ev.category}
                         </p>
                         {ev.notes && <p className="text-xs text-[var(--ink-secondary)] mt-1">{ev.notes}</p>}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteEvent(ev)}
-                        aria-label={`Delete event ${ev.title}`}
-                        className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer shrink-0"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => void handleDeferEventPlusOne(ev)}
+                          aria-label={`Reschedule ${ev.title} forward 1 day`}
+                          title="Move +1 day"
+                          className="px-2 py-1 font-mono text-[10px] font-semibold border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--endfield-accent)] hover:text-[var(--endfield-accent)] cursor-pointer transition-colors"
+                        >
+                          +1d
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEditEventModal(ev)}
+                          aria-label={`Edit event ${ev.title}`}
+                          title="Edit event"
+                          className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--endfield-accent)] cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteEvent(ev)}
+                          aria-label={`Delete event ${ev.title}`}
+                          className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -2044,11 +2572,29 @@ export const CalendarPage: React.FC = () => {
               ) : (
                 <ul className="divide-y divide-[var(--border-subtle)]/75">
                   {info.tasks.map((t) => (
-                    <li key={t.id} className="text-xs flex items-center justify-between gap-2 py-2.5">
-                      <span className={t.completed ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'}>
-                        {t.completed ? '✓ ' : '○ '}
-                        {t.title}
-                      </span>
+                    <li key={t.id} className="text-xs flex items-center justify-between gap-2 py-2">
+                      <button
+                        type="button"
+                        onClick={(e) => handleCalendarToggleTask(t, e)}
+                        aria-pressed={t.completed}
+                        aria-label={`${t.completed ? 'Undo' : 'Complete'} ${t.title}`}
+                        className="min-w-0 flex-1 flex items-center gap-2 text-left cursor-pointer group/task py-0.5"
+                      >
+                        {t.completed ? (
+                          <CheckCircle2 className="w-4 h-4 text-[var(--signal-emerald)] shrink-0" />
+                        ) : (
+                          <Circle className="w-4 h-4 shrink-0 text-[var(--ink-muted)] group-hover/task:text-[var(--endfield-accent)] transition-colors" />
+                        )}
+                        <span
+                          className={`min-w-0 truncate ${
+                            t.completed
+                              ? 'line-through text-[var(--ink-muted)]'
+                              : 'text-[var(--ink-primary)] group-hover/task:text-[var(--endfield-accent)]'
+                          }`}
+                        >
+                          {t.title}
+                        </span>
+                      </button>
                       <span className="text-[10.5px] font-mono vossan-tabular text-[var(--ink-muted)] shrink-0">
                         {t.block} · {t.estimatedMinutes}m
                       </span>
@@ -2063,8 +2609,15 @@ export const CalendarPage: React.FC = () => {
 
       </div>
 
-      <Dialog open={eventModalOpen} onClose={() => setEventModalOpen(false)} title="New Calendar Event">
-        <form onSubmit={handleCreateEvent} className="space-y-4">
+      <Dialog
+        open={eventModalOpen}
+        onClose={() => {
+          setEventModalOpen(false);
+          setEditingEvent(null);
+        }}
+        title={editingEvent ? 'Edit Calendar Event' : 'New Calendar Event'}
+      >
+        <form onSubmit={handleSaveEvent} className="space-y-4">
           <Input label="Event title" value={evTitle} onChange={(e) => setEvTitle(e.target.value)} required />
           <div className="grid sm:grid-cols-3 gap-3">
             <Input label="Date" type="date" value={evDate} onChange={(e) => setEvDate(e.target.value)} required />
