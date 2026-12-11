@@ -2042,3 +2042,262 @@ p {
     transform: none !important;
   }
 }
+
+
+/* ==========================================================================
+   WAVE 2A — DYNAMIC FLANKING DATA-STREAM BACKDROP & INTERACTION CRAFT
+   Strictly GPU compositor-only (transform: translate3d + opacity).
+   Auto-pauses on document.hidden, prefers-reduced-motion, and minimal HUD.
+   ========================================================================== */
+
+@keyframes vossan-packet-fall {
+  0% {
+    transform: translate3d(0, -14vh, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.92;
+  }
+  84% {
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(0, 108vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes vossan-packet-rise {
+  0% {
+    transform: translate3d(0, 106vh, 0);
+    opacity: 0;
+  }
+  14% {
+    opacity: 0.78;
+  }
+  84% {
+    opacity: 0.58;
+  }
+  100% {
+    transform: translate3d(0, -14vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes vossan-tick-drift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 96px, 0);
+  }
+}
+
+.vossan-flank-gutter {
+  position: fixed;
+  top: 40px;
+  bottom: 72px;
+  width: clamp(56px, calc((100vw - 1160px) / 2 - 4px), 176px);
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+  z-index: 1;
+}
+
+.vossan-flank-gutter-left {
+  left: 0;
+}
+
+.vossan-flank-gutter-right {
+  right: 0;
+}
+
+.vossan-stream-conduit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(20, 86, 198, 0.16) 14%,
+    rgba(20, 86, 198, 0.22) 50%,
+    rgba(20, 86, 198, 0.14) 86%,
+    transparent 100%
+  );
+}
+
+.dark .vossan-stream-conduit {
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(0, 240, 255, 0.12) 14%,
+    rgba(0, 240, 255, 0.22) 50%,
+    rgba(0, 240, 255, 0.10) 86%,
+    transparent 100%
+  );
+}
+
+.vossan-stream-conduit-signal {
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(234, 88, 12, 0.14) 18%,
+    rgba(234, 88, 12, 0.20) 50%,
+    rgba(234, 88, 12, 0.10) 82%,
+    transparent 100%
+  );
+}
+
+.dark .vossan-stream-conduit-signal {
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(255, 90, 31, 0.12) 18%,
+    rgba(255, 90, 31, 0.22) 50%,
+    rgba(255, 90, 31, 0.10) 82%,
+    transparent 100%
+  );
+}
+
+.vossan-stream-packet {
+  position: absolute;
+  left: -1px;
+  top: 0;
+  width: 3px;
+  border-radius: 1px;
+  background: linear-gradient(180deg, transparent 0%, rgba(20, 86, 198, 0.85) 55%, #0284C7 100%);
+  box-shadow: 0 0 8px rgba(20, 86, 198, 0.35);
+  will-change: transform, opacity;
+  animation: vossan-packet-fall var(--stream-dur, 9s) linear var(--stream-delay, 0s) infinite;
+}
+
+.dark .vossan-stream-packet {
+  background: linear-gradient(180deg, transparent 0%, rgba(0, 240, 255, 0.72) 58%, #D6FAFF 100%);
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.55);
+}
+
+.vossan-stream-packet-signal {
+  background: linear-gradient(180deg, transparent 0%, rgba(234, 88, 12, 0.82) 58%, #F97316 100%);
+  box-shadow: 0 0 8px rgba(234, 88, 12, 0.32);
+  animation-name: vossan-packet-rise;
+}
+
+.dark .vossan-stream-packet-signal {
+  background: linear-gradient(180deg, transparent 0%, rgba(255, 90, 31, 0.82) 58%, #FFD2B8 100%);
+  box-shadow: 0 0 10px rgba(255, 90, 31, 0.52);
+  animation-name: vossan-packet-rise;
+}
+
+.vossan-stream-tick-rail {
+  position: absolute;
+  top: -96px;
+  bottom: 0;
+  width: 14px;
+  opacity: 0.42;
+  background-image: repeating-linear-gradient(
+    180deg,
+    rgba(20, 86, 198, 0.32) 0px,
+    rgba(20, 86, 198, 0.32) 1px,
+    transparent 1px,
+    transparent 24px
+  );
+  will-change: transform;
+  animation: vossan-tick-drift 18s linear infinite;
+}
+
+.dark .vossan-stream-tick-rail {
+  opacity: 0.48;
+  background-image: repeating-linear-gradient(
+    180deg,
+    rgba(0, 240, 255, 0.30) 0px,
+    rgba(0, 240, 255, 0.30) 1px,
+    transparent 1px,
+    transparent 24px
+  );
+}
+
+.vossan-stream-hex-col {
+  position: absolute;
+  top: 8%;
+  bottom: 8%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  line-height: 1;
+  letter-spacing: 0.14em;
+  color: rgba(20, 86, 198, 0.36);
+  user-select: none;
+}
+
+.dark .vossan-stream-hex-col {
+  color: rgba(140, 210, 242, 0.28);
+}
+
+/* Strict silence switches: hidden tab, reduced motion, minimal HUD intensity */
+html[data-page-hidden="true"] .vossan-stream-packet,
+html[data-page-hidden="true"] .vossan-stream-tick-rail {
+  animation-play-state: paused !important;
+}
+
+html[data-hud-intensity="minimal"] .vossan-flank-gutter {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vossan-flank-gutter {
+    display: none !important;
+  }
+}
+
+/* Hit-Target Expansion (>= 36px desktop, >= 44px touch) without visual bloat */
+.mecha-hit-expand {
+  position: relative;
+}
+
+.mecha-hit-expand::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  pointer-events: auto;
+}
+
+@media (pointer: coarse) {
+  .mecha-hit-expand::after {
+    inset: -11px;
+  }
+}
+
+/* Horizontal Inertial Scroll Strip with Proximity Snapping */
+.mecha-snap-x {
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.mecha-snap-x::-webkit-scrollbar {
+  display: none;
+}
+
+.mecha-snap-item {
+  scroll-snap-align: start;
+}
+
+/* Scroll Anchoring & Containment for Dynamic Lists & Streams */
+.mecha-anchor-stream {
+  overflow-anchor: auto;
+  overscroll-behavior-y: contain;
+}
+
+/* Magnetic Detent Node (discrete step / rating tactile press) */
+.mecha-detent-node {
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.mecha-detent-node:active {
+  transform: scale(0.94);
+}
