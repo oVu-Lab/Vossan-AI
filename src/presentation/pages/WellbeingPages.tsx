@@ -42,6 +42,7 @@ import {
   SectionHeader,
   SegmentedTabs,
   Select,
+  TactileRatingControl,
   TextArea,
 } from '../design-system/primitives';
 import { CommandHeader } from '../design-system/hud';
@@ -153,17 +154,19 @@ export const WellnessPage: React.FC = () => {
 
   const handleSaveCheckin = async (e: React.FormEvent) => {
     e.preventDefault();
+    const vitalityTag = `Vitality: ${energyRating}/5 (${energyLabels[energyRating - 1]})`;
     await saveWellnessEntry({
       id: `well-${Date.now()}`,
       date: toDateKey(),
       method: cameraActive ? 'camera-snapshot' : 'manual',
       checklist,
-      observations: computeObservations(),
+      observations: [vitalityTag, ...computeObservations()],
       notes: notes.trim(),
       createdAt: new Date().toISOString(),
     });
     setNotes('');
     stopCamera();
+    setRightTab('history');
   };
 
   const checkedCount = Object.values(checklist).filter(Boolean).length;
@@ -248,44 +251,20 @@ export const WellnessPage: React.FC = () => {
         <section className="lg:col-span-6 min-w-0 flex flex-col gap-4">
           {leftTab === 'checkin' ? (
             <form onSubmit={handleSaveCheckin} className="flex flex-col gap-4">
-              {/* Tactile 1–5 Magnetic Detent Energy Selector */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-                    Current Vitality
-                  </span>
-                  <span className="font-mono text-[11px] text-[var(--endfield-accent)]">
-                    {energyRating} · {energyLabels[energyRating - 1]}
-                  </span>
-                </div>
-                <div role="radiogroup" aria-label="Current vitality rating" className="grid grid-cols-5 gap-1.5">
-                  {[1, 2, 3, 4, 5].map((level) => {
-                    const active = energyRating === level;
-                    return (
-                      <button
-                        key={level}
-                        type="button"
-                        role="radio"
-                        aria-checked={active}
-                        onClick={() => {
-                          setEnergyRating(level);
-                          triggerMicroHaptic('detent');
-                        }}
-                        className={`mecha-detent-node min-h-[40px] chamfer-xs border font-mono text-xs font-semibold tabular-nums cursor-pointer flex flex-col items-center justify-center ${
-                          active
-                            ? 'border-[var(--endfield-accent)] bg-[var(--accent-soft)] text-[var(--ink-primary)] shadow-[0_0_14px_-6px_var(--endfield-accent)]'
-                            : 'border-[var(--endfield-hairline)] bg-[var(--vossan-l1-well)]/50 text-[var(--ink-secondary)] hover:border-[var(--endfield-hairline-strong)]'
-                        }`}
-                      >
-                        <span>{level}</span>
-                        <span className="text-[9px] font-normal text-[var(--ink-muted)] hidden sm:inline">
-                          {energyLabels[level - 1]}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              {/* Tactile 1–5 Magnetic Detent Energy Selector (Pointer-Captured Scrub + Roving Tabindex) */}
+              <TactileRatingControl
+                label="Current Vitality"
+                value={energyRating}
+                onChange={setEnergyRating}
+                testId="wellness-energy-rating"
+                options={[
+                  { value: 1, label: 'Drained', shortLabel: '01' },
+                  { value: 2, label: 'Low', shortLabel: '02' },
+                  { value: 3, label: 'Steady', shortLabel: '03' },
+                  { value: 4, label: 'Sharp', shortLabel: '04' },
+                  { value: 5, label: 'Peak', shortLabel: '05' },
+                ]}
+              />
 
               {/* Ergonomic Checklist */}
               <div className="space-y-1 border-t border-[var(--endfield-hairline)] pt-3">
