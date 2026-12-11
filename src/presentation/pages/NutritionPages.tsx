@@ -318,7 +318,7 @@ export const NutritionJournalPage: React.FC = () => {
               <button
                 key={slot.id}
                 type="button"
-                data-filled={matched ? 'true' : 'false'}
+                data-logged={matched ? 'true' : 'false'}
                 onClick={() => openModalForSlot(slot.id, slot.defaultTime)}
                 className="vossan-fuel-slot px-3 py-1.5 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.08em] cursor-pointer"
               >
@@ -465,87 +465,74 @@ export const NutritionJournalPage: React.FC = () => {
           </div>
         </section>
 
-        <aside className="lg:col-span-4 min-w-0 flex flex-col justify-between gap-3 border-t lg:border-t-0 lg:border-l border-[var(--border-subtle)] pt-3 lg:pt-0 lg:pl-5 lg:min-h-0 lg:overflow-y-auto overscroll-contain">
+        <aside className="lg:col-span-4 min-w-0 flex flex-col justify-between gap-4 border-t lg:border-t-0 lg:border-l border-[var(--border-subtle)] pt-3 lg:pt-0 lg:pl-5 lg:min-h-0 lg:overflow-y-auto overscroll-contain">
           <div className="space-y-4">
             <div className="flex items-baseline justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
               <div className="flex items-center gap-2">
                 <span className="endfield-invert-plate">NU-02</span>
                 <h2 className="font-display text-sm font-semibold uppercase tracking-[0.06em] text-[var(--ink-primary)]">
-                  Optical Fuel Rhythm
+                  Food Diversity & Mix
                 </h2>
               </div>
               <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)] tabular-nums">
-                {todaySlotCount}/4 slots
+                {summary.varietyCount} items
               </span>
             </div>
 
-            <div className="space-y-2">
-              <div className="flex items-baseline justify-between gap-2">
-                <div className="flex items-baseline gap-1.5">
-                  <span className="font-display text-3xl font-bold tabular-nums text-[var(--ink-primary)]">
-                    {todaySlotCount}
-                  </span>
-                  <span className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                    / 4 meal slots
-                  </span>
-                </div>
-                <span className="font-display text-lg font-bold tabular-nums text-[var(--signal-emerald)]">
-                  {rhythmPct}%
+            {/* Ingredient Variety & Active Days */}
+            <div className="grid grid-cols-2 gap-3 pb-3 border-b border-[var(--border-subtle)]/75">
+              <div>
+                <span className="block font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                  UNIQUE INGREDIENTS
+                </span>
+                <span className="block font-display text-2xl font-bold tabular-nums text-[var(--ink-primary)] mt-0.5">
+                  {summary.varietyCount}
                 </span>
               </div>
-              <SegmentedGauge
-                percent={rhythmPct}
-                segments={12}
-                height={7}
-                color={rhythmPct >= 75 ? 'var(--signal-emerald)' : 'var(--accent-primary)'}
-                label="Daily meal rhythm coverage"
-              />
+              <div>
+                <span className="block font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                  DAYS LOGGED
+                </span>
+                <span className="block font-display text-2xl font-bold tabular-nums text-[var(--endfield-accent)] mt-0.5">
+                  {summary.uniqueDays}
+                </span>
+              </div>
             </div>
 
-            <div className="divide-y divide-[var(--border-subtle)]/60 pt-1">
-              {mealSlots.map((slot) => {
-                const matched = todayMeals.find((m) => m.category === slot.id);
-                return (
-                  <div
-                    key={slot.id}
-                    className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2"
-                  >
-                    <div className="flex items-start gap-2.5 min-w-0">
-                      <span
-                        aria-hidden="true"
-                        className="mt-1.5 h-[6px] w-[6px] shrink-0"
-                        style={{
-                          backgroundColor: matched ? 'var(--signal-emerald)' : 'var(--border-strong)',
-                        }}
-                      />
-                      <div className="min-w-0">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                          {slot.label} · {matched ? matched.time : slot.defaultTime}
-                        </p>
-                        <p
-                          className={`text-xs font-medium truncate ${
-                            matched ? 'text-[var(--ink-primary)]' : 'text-[var(--ink-muted)]'
-                          }`}
-                        >
-                          {matched ? matched.name : slot.hint}
-                        </p>
+            {/* Historical Meal Category Distribution (Non-duplicated aggregate) */}
+            <div className="space-y-2.5">
+              <span className="block font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                ALL-TIME MEAL MIX
+              </span>
+              {meals.length === 0 ? (
+                <p className="text-xs text-[var(--ink-muted)] leading-relaxed">
+                  Click any fuel slot above or pick a 1-click starter on the left to begin tracking your meal balance and ingredient variety.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {mealSlots.map((slot) => {
+                    const count = meals.filter((m) => m.category === slot.id).length;
+                    const sharePct = meals.length > 0 ? Math.round((count / meals.length) * 100) : 0;
+                    return (
+                      <div key={slot.id} className="space-y-1">
+                        <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.08em]">
+                          <span className="text-[var(--ink-secondary)]">{slot.label}</span>
+                          <span className="text-[var(--ink-primary)] tabular-nums">
+                            {count} ({sharePct}%)
+                          </span>
+                        </div>
+                        <SegmentedGauge
+                          percent={sharePct}
+                          segments={10}
+                          height={5}
+                          color={count > 0 ? 'var(--signal-emerald)' : 'var(--border-subtle)'}
+                          label={`${slot.label} share ${sharePct}%`}
+                        />
                       </div>
-                    </div>
-                    {matched ? (
-                      <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--signal-emerald)] shrink-0">Logged</span>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => openModalForSlot(slot.id, slot.defaultTime)}
-                        className="shrink-0"
-                      >
-                        + Add
-                      </Button>
-                    )}
-                  </div>
-                );
-              })}
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
 

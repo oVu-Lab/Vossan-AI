@@ -471,11 +471,7 @@ export const SocialPracticePage: React.FC = () => {
 
                     <div
                       data-testid="social-frequency-rail"
-                      className={
-                        showAllScenarios || displayedScenarios.length > 4
-                          ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pb-0.5'
-                          : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pb-0.5'
-                      }
+                      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pb-0.5"
                     >
                       {displayedScenarios.map((sc) => {
                         const isSelected = activeScenarioMeta.id === sc.id;
