@@ -452,19 +452,6 @@ export const FocusPage: React.FC = () => {
         ]}
         actions={
           <>
-            <SegmentedTabs
-              ariaLabel="Focus timer mode"
-              active={mode}
-              onChange={(m) => {
-                if (!running) setMode(m);
-              }}
-              items={[
-                { id: 'short', label: `${preferredFocusMin}m` },
-                { id: 'deep', label: `${Math.max(50, preferredFocusMin * 2)}m` },
-                { id: 'custom', label: 'Custom' },
-                { id: 'break', label: `Break` },
-              ]}
-            />
             <Button
               size="sm"
               variant="secondary"
@@ -491,18 +478,43 @@ export const FocusPage: React.FC = () => {
         }
       />
 
-      {/* Centered Full-Stage Zero-Scroll Chrono Chamber (On-Demand FC-02 Telemetry Drawer) */}
+      {/* Unboxed Chrono-Reactor Focus Stage (Peripheral Chrome Quiets When Engaged) */}
       <div className="relative flex flex-col flex-1 min-h-0 min-w-0">
         <section
           aria-label="Holographic chrono reactor"
           data-testid="focus-chrono-stage"
-          className="endfield-stage w-full flex-1 min-h-0 flex flex-col items-center justify-between gap-2 py-2 px-3 sm:px-6"
+          data-engaged={running ? 'true' : 'false'}
+          className="vossan-chrono-chamber w-full flex-1 min-h-0 flex flex-col items-center justify-between gap-4 py-3 px-3 sm:px-6"
         >
-            <div className="relative z-10 w-full flex flex-1 min-h-0 flex-col items-center justify-center gap-3 py-1">
+            {/* Top Cockpit Mode Switches (Quiet on engagement) */}
+            <div className="vossan-chrono-peripheral relative z-10 w-full flex flex-wrap items-center justify-center gap-2 pt-1">
+              {(
+                [
+                  ['short', `${preferredFocusMin}m Sprint`, 'STD'],
+                  ['deep', `${Math.max(50, preferredFocusMin * 2)}m Deep`, 'OVR'],
+                  ['custom', 'Custom', 'CFG'],
+                  ['break', 'Recovery', 'BRK'],
+                ] as const
+              ).map(([id, label, code]) => (
+                <button
+                  key={id}
+                  type="button"
+                  disabled={running}
+                  data-active={mode === id ? 'true' : 'false'}
+                  aria-pressed={mode === id}
+                  onClick={() => {
+                    if (!running) setMode(id);
+                  }}
+                  className="vossan-cockpit-switch inline-flex items-center gap-2 min-h-[34px] px-3.5 text-[11px] disabled:opacity-45 disabled:cursor-not-allowed"
+                >
+                  <span className="text-[9.5px] opacity-65">{code}</span>
+                  <span>{label}</span>
+                </button>
+              ))}
               {mode === 'custom' && !running && (
-                <div className="vossan-bay flex items-center gap-2.5 px-3.5 py-1.5">
+                <div className="inline-flex items-center gap-2 pl-2 border-l border-[var(--border-subtle)]">
                   <label htmlFor="custom-focus-min" className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-                    Duration (min)
+                    MIN
                   </label>
                   <input
                     id="custom-focus-min"
@@ -511,12 +523,14 @@ export const FocusPage: React.FC = () => {
                     max={180}
                     value={customMinutes}
                     onChange={(e) => setCustomMinutes(Number(e.target.value) || 25)}
-                    className="w-16 border border-[var(--border-strong)] bg-[var(--surface-panel)] px-2 py-0.5 text-xs font-mono font-semibold tabular-nums text-center text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
+                    className="w-16 border-b-2 border-[var(--border-strong)] bg-transparent px-2 py-0.5 text-xs font-mono font-bold vossan-tabular text-center text-[var(--ink-primary)] focus:outline-none focus:border-[var(--endfield-accent)]"
                   />
                 </div>
               )}
+            </div>
 
-              {/* Spacious Centerpiece 60-Tick Chronometer Stage with Subtle Volumetric Halo */}
+            <div className="relative z-10 w-full flex flex-1 min-h-0 flex-col items-center justify-center gap-4 py-1">
+              {/* Unboxed Centerpiece 60-Tick Chronometer Stage with Subtle Volumetric Halo */}
               <div ref={dialRef} className="endfield-reactor-halo relative flex items-center justify-center" data-testid="focus-timer-dial">
                 <svg className="w-[252px] h-[252px] sm:w-[280px] sm:h-[280px]" viewBox="0 0 280 280" aria-hidden="true">
                   <polygon
@@ -603,23 +617,29 @@ export const FocusPage: React.FC = () => {
               </div>
               <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{timerAnnouncement}</span>
 
-              <div className="w-full max-w-lg">
-                <Input
+              {/* Unboxed Hairline Intention Trough */}
+              <div className="w-full max-w-lg border-b border-[var(--border-strong)] focus-within:border-[var(--endfield-accent)] transition-colors pb-1.5 flex items-center gap-2.5">
+                <span className="font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-[var(--endfield-accent)] shrink-0">
+                  TARGET
+                </span>
+                <input
+                  type="text"
                   aria-label="Focus intention"
                   placeholder="Single intention for this block (e.g., Draft architecture spec)"
                   value={intention}
                   onChange={(e) => setIntention(e.target.value)}
+                  className="flex-1 min-w-0 bg-transparent text-xs sm:text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
                 />
               </div>
 
-              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
                 {!running ? (
-                  <Button size="md" className="vossan-focal-cta min-h-[40px] px-6" onClick={handleStart}>
+                  <button type="button" className="vossan-focal-cta min-h-[42px] px-7 text-xs" onClick={handleStart}>
                     <Play className="w-3.5 h-3.5" />
-                    {secondsLeft < totalSeconds ? 'Resume Focus' : 'Start Focus'}
-                  </Button>
+                    <span>{secondsLeft < totalSeconds ? 'Resume Focus' : 'Start Focus'}</span>
+                  </button>
                 ) : (
-                  <Button size="md" variant="secondary" className="min-h-[38px] px-6" onClick={() => setRunning(false)}>
+                  <Button size="md" variant="secondary" className="min-h-[40px] px-6" onClick={() => setRunning(false)}>
                     <Pause className="w-3.5 h-3.5" />
                     Pause
                   </Button>
@@ -647,18 +667,34 @@ export const FocusPage: React.FC = () => {
               </div>
             </div>
 
-          {/* Slim Bottom Telemetry Status Strip (Visible on Load) */}
-          <div className="vossan-bay relative z-10 shrink-0 w-full px-4 py-2 flex flex-wrap items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          {/* Unboxed Hairline Bottom Telemetry Rail (Quiets When Engaged) */}
+          <div className="vossan-chrono-peripheral relative z-10 shrink-0 w-full pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] vossan-tabular">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+              <svg viewBox="0 0 84 18" className="h-4 w-20 shrink-0" aria-hidden="true">
+                {last7Series.map((day, idx) => {
+                  const h = day.minutes === 0 ? 3 : Math.min(16, Math.max(5, Math.round((day.minutes / dailyGoalMinutes) * 16)));
+                  return (
+                    <rect
+                      key={day.date}
+                      x={idx * 12 + 1}
+                      y={18 - h}
+                      width="8"
+                      height={h}
+                      fill={day.date === today ? 'var(--endfield-accent)' : day.minutes > 0 ? 'var(--signal-emerald)' : 'currentColor'}
+                      fillOpacity={day.date === today ? 1 : day.minutes > 0 ? 0.65 : 0.2}
+                    />
+                  );
+                })}
+              </svg>
               <span>QUOTA <strong className="text-[var(--ink-primary)]">{todayMinutes}/{dailyGoalMinutes}M</strong> ({dailyGoalPct}%)</span>
               <span>PULLS <strong className="text-[var(--ink-primary)]">{sessionDistractions}</strong></span>
               <span>BLOCKED <strong className="text-[var(--ink-primary)]">{data.focusSettings.distractingSites.length}</strong></span>
-              <span>AUDIO <strong className={soundOn ? 'text-[var(--accent-primary)]' : 'text-[var(--ink-primary)]'}>{soundOn ? 'ON' : 'OFF'}</strong></span>
+              <span>AUDIO <strong className={soundOn ? 'text-[var(--endfield-accent)]' : 'text-[var(--ink-primary)]'}>{soundOn ? 'ON' : 'OFF'}</strong></span>
             </div>
             <button
               type="button"
               onClick={() => setTelemetryOpen(true)}
-              className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer"
+              className="text-[var(--endfield-accent)] hover:underline cursor-pointer"
             >
               Inspect Stats & Boundaries →
             </button>

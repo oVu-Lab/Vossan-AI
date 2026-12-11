@@ -27,7 +27,7 @@ import {
   Select,
   TextArea,
 } from '../design-system/primitives';
-import { ChamferPanel, CommandHeader, SegmentedGauge } from '../design-system/hud';
+import { CommandHeader, SegmentedGauge } from '../design-system/hud';
 
 /* -------------------------------------------------------------------------- */
 /* Screen 15: Nutrition & Food Journal                                        */
@@ -260,16 +260,87 @@ export const NutritionJournalPage: React.FC = () => {
               <Camera className="w-3.5 h-3.5" />
               AI Food Scanner
             </Button>
-            <Button size="sm" onClick={() => setModalOpen(true)} className="!min-h-[28px] !py-0.5 !px-2.5">
+            <button
+              type="button"
+              onClick={() => setModalOpen(true)}
+              className="vossan-focal-cta min-h-[28px] px-3.5 py-1 text-[11px]"
+            >
               <Plus className="w-3.5 h-3.5" />
-              Log Meal
-            </Button>
+              <span>Log Meal</span>
+            </button>
           </>
         }
       />
 
-      {/* Zero-Scroll Bio-Fuel Telemetry HUD — Open Endfield Drafting Stage */}
-      <div className="endfield-stage grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch lg:min-h-0 lg:flex-1 px-3 sm:px-5 py-3">
+      {/* Top Unboxed Bio-Fuel Ribbon (Pure-SVG 4-Cell Arc + Interactive Meal Slot Nodes) */}
+      <section aria-label="Daily bio-fuel balance" className="vossan-biofuel-ribbon px-4 py-3 flex flex-wrap items-center justify-between gap-4 shrink-0">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <svg viewBox="0 0 56 56" className="w-12 h-12 shrink-0" aria-hidden="true">
+            <circle cx="28" cy="28" r="22" fill="none" stroke="var(--surface-subtle)" strokeWidth="4.5" />
+            <circle
+              cx="28"
+              cy="28"
+              r="22"
+              fill="none"
+              stroke={rhythmPct >= 75 ? 'var(--signal-emerald)' : 'var(--endfield-accent)'}
+              strokeWidth="4.5"
+              strokeDasharray={2 * Math.PI * 22}
+              strokeDashoffset={2 * Math.PI * 22 * (1 - rhythmPct / 100)}
+              transform="rotate(-90 28 28)"
+              className="transition-all duration-300"
+            />
+            <text
+              x="28"
+              y="31"
+              textAnchor="middle"
+              fontFamily="var(--font-mono)"
+              fontSize="11.5"
+              fontWeight="700"
+              fill="var(--ink-primary)"
+            >
+              {rhythmPct}%
+            </text>
+          </svg>
+          <div>
+            <span className="block font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-[var(--signal-emerald)]">
+              BIO-FUEL RHYTHM
+            </span>
+            <p className="font-display text-sm font-bold text-[var(--ink-primary)] vossan-tabular">
+              {todaySlotCount} / 4 daily fuel slots logged
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {mealSlots.map((slot) => {
+            const matched = todayMeals.find((m) => m.category === slot.id);
+            return (
+              <button
+                key={slot.id}
+                type="button"
+                data-logged={matched ? 'true' : 'false'}
+                onClick={() => openModalForSlot(slot.id, slot.defaultTime)}
+                className="vossan-fuel-slot px-3 py-1.5 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.08em] cursor-pointer"
+              >
+                <span
+                  aria-hidden="true"
+                  className="w-1.5 h-1.5 rounded-full"
+                  style={{ backgroundColor: matched ? 'var(--signal-emerald)' : 'var(--border-strong)' }}
+                />
+                <span className={matched ? 'text-[var(--signal-emerald)] font-bold' : 'text-[var(--ink-primary)]'}>
+                  {slot.label}
+                </span>
+                <span className="text-[var(--ink-muted)] vossan-tabular">
+                  {matched ? matched.time : '+'}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Open Chronological Meal Stream + Hairline Rhythm Rail (Zero Box Walls) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch lg:min-h-0 lg:flex-1 pt-1">
         <section className="lg:col-span-8 min-w-0 flex flex-col gap-2.5 lg:min-h-0">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -329,7 +400,7 @@ export const NutritionJournalPage: React.FC = () => {
                     key={tpl.name}
                     type="button"
                     onClick={() => void handleQuickLogMeal(tpl)}
-                    className="vossan-bay vossan-interactive group relative text-left px-5 py-4 flex flex-col justify-between gap-2.5 cursor-pointer border-l-2 border-l-[var(--signal-emerald)]"
+                    className="vossan-loadout-strip group relative text-left px-4 py-3.5 flex flex-col justify-between gap-2 cursor-pointer !border-l-[var(--signal-emerald)]"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
@@ -346,11 +417,11 @@ export const NutritionJournalPage: React.FC = () => {
 
             </div>
           ) : (
-            <ul className="space-y-2">
+            <ul className="divide-y divide-[var(--border-subtle)]/75">
               {filteredMeals.map((m) => (
                 <li
                   key={m.id}
-                  className="vossan-bay vossan-interactive group px-4 py-3 flex items-start justify-between gap-3 border-l-2 border-l-[var(--endfield-accent)]"
+                  className="group py-3 pl-3.5 pr-1 flex items-start justify-between gap-3 border-l-2 border-l-[var(--endfield-accent)] hover:bg-[var(--endfield-accent)]/5 transition-colors"
                 >
                   <div className="grid sm:grid-cols-12 gap-2 sm:gap-4 flex-1 min-w-0 items-baseline">
                     <div className="sm:col-span-3 shrink-0">
@@ -394,87 +465,74 @@ export const NutritionJournalPage: React.FC = () => {
           </div>
         </section>
 
-        <aside className="vossan-bay lg:col-span-4 min-w-0 flex flex-col justify-between gap-3 p-4 lg:min-h-0 lg:overflow-y-auto overscroll-contain">
+        <aside className="lg:col-span-4 min-w-0 flex flex-col justify-between gap-4 border-t lg:border-t-0 lg:border-l border-[var(--border-subtle)] pt-3 lg:pt-0 lg:pl-5 lg:min-h-0 lg:overflow-y-auto overscroll-contain">
           <div className="space-y-4">
             <div className="flex items-baseline justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
               <div className="flex items-center gap-2">
                 <span className="endfield-invert-plate">NU-02</span>
                 <h2 className="font-display text-sm font-semibold uppercase tracking-[0.06em] text-[var(--ink-primary)]">
-                  Optical Fuel Rhythm
+                  Food Diversity & Mix
                 </h2>
               </div>
               <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)] tabular-nums">
-                {todaySlotCount}/4 slots
+                {summary.varietyCount} items
               </span>
             </div>
 
-            <div className="space-y-2">
-              <div className="flex items-baseline justify-between gap-2">
-                <div className="flex items-baseline gap-1.5">
-                  <span className="font-display text-3xl font-bold tabular-nums text-[var(--ink-primary)]">
-                    {todaySlotCount}
-                  </span>
-                  <span className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                    / 4 meal slots
-                  </span>
-                </div>
-                <span className="font-display text-lg font-bold tabular-nums text-[var(--signal-emerald)]">
-                  {rhythmPct}%
+            {/* Ingredient Variety & Active Days */}
+            <div className="grid grid-cols-2 gap-3 pb-3 border-b border-[var(--border-subtle)]/75">
+              <div>
+                <span className="block font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                  UNIQUE INGREDIENTS
+                </span>
+                <span className="block font-display text-2xl font-bold tabular-nums text-[var(--ink-primary)] mt-0.5">
+                  {summary.varietyCount}
                 </span>
               </div>
-              <SegmentedGauge
-                percent={rhythmPct}
-                segments={12}
-                height={7}
-                color={rhythmPct >= 75 ? 'var(--signal-emerald)' : 'var(--accent-primary)'}
-                label="Daily meal rhythm coverage"
-              />
+              <div>
+                <span className="block font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                  DAYS LOGGED
+                </span>
+                <span className="block font-display text-2xl font-bold tabular-nums text-[var(--endfield-accent)] mt-0.5">
+                  {summary.uniqueDays}
+                </span>
+              </div>
             </div>
 
-            <div className="divide-y divide-[var(--border-subtle)]/60 pt-1">
-              {mealSlots.map((slot) => {
-                const matched = todayMeals.find((m) => m.category === slot.id);
-                return (
-                  <div
-                    key={slot.id}
-                    className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2"
-                  >
-                    <div className="flex items-start gap-2.5 min-w-0">
-                      <span
-                        aria-hidden="true"
-                        className="mt-1.5 h-[6px] w-[6px] shrink-0"
-                        style={{
-                          backgroundColor: matched ? 'var(--signal-emerald)' : 'var(--border-strong)',
-                        }}
-                      />
-                      <div className="min-w-0">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                          {slot.label} · {matched ? matched.time : slot.defaultTime}
-                        </p>
-                        <p
-                          className={`text-xs font-medium truncate ${
-                            matched ? 'text-[var(--ink-primary)]' : 'text-[var(--ink-muted)]'
-                          }`}
-                        >
-                          {matched ? matched.name : slot.hint}
-                        </p>
+            {/* Historical Meal Category Distribution (Non-duplicated aggregate) */}
+            <div className="space-y-2.5">
+              <span className="block font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                ALL-TIME MEAL MIX
+              </span>
+              {meals.length === 0 ? (
+                <p className="text-xs text-[var(--ink-muted)] leading-relaxed">
+                  Click any fuel slot above or pick a 1-click starter on the left to begin tracking your meal balance and ingredient variety.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {mealSlots.map((slot) => {
+                    const count = meals.filter((m) => m.category === slot.id).length;
+                    const sharePct = meals.length > 0 ? Math.round((count / meals.length) * 100) : 0;
+                    return (
+                      <div key={slot.id} className="space-y-1">
+                        <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.08em]">
+                          <span className="text-[var(--ink-secondary)]">{slot.label}</span>
+                          <span className="text-[var(--ink-primary)] tabular-nums">
+                            {count} ({sharePct}%)
+                          </span>
+                        </div>
+                        <SegmentedGauge
+                          percent={sharePct}
+                          segments={10}
+                          height={5}
+                          color={count > 0 ? 'var(--signal-emerald)' : 'var(--border-subtle)'}
+                          label={`${slot.label} share ${sharePct}%`}
+                        />
                       </div>
-                    </div>
-                    {matched ? (
-                      <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--signal-emerald)] shrink-0">Logged</span>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => openModalForSlot(slot.id, slot.defaultTime)}
-                        className="shrink-0"
-                      >
-                        + Add
-                      </Button>
-                    )}
-                  </div>
-                );
-              })}
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
 
@@ -713,7 +771,7 @@ export const FoodScannerPage: React.FC = () => {
       </div>
 
       <div className="grid lg:grid-cols-12 gap-3 items-stretch">
-        <ChamferPanel chamfer="md" accentTop className="lg:col-span-5 p-3.5 flex flex-col justify-between gap-3">
+        <section className="lg:col-span-5 flex flex-col justify-between gap-3 pb-4 lg:pb-0 lg:pr-5 lg:border-r border-[var(--border-subtle)]">
           <div className="space-y-2.5">
             <SectionHeader title="1. Upload Photo" subtitle="JPEG, PNG, WebP · Max 5 MB" />
             <label className="flex flex-col items-center justify-center p-5 chamfer-sm border border-dashed border-[var(--border-strong)] bg-[var(--surface-canvas)] hover:border-[var(--accent-primary)] transition-colors cursor-pointer text-center">
@@ -738,9 +796,9 @@ export const FoodScannerPage: React.FC = () => {
 
             {error && <ErrorState message={error} onRetry={imagePayload ? handleAnalyze : undefined} />}
           </div>
-        </ChamferPanel>
+        </section>
 
-        <ChamferPanel chamfer="md" className="lg:col-span-7 p-3.5 space-y-2.5">
+        <section className="lg:col-span-7 space-y-3">
           <SectionHeader
             title="2. Review & Save"
             subtitle={hasResult ? `Uncertainty: ${uncertainty.toUpperCase()}` : undefined}
@@ -779,7 +837,7 @@ export const FoodScannerPage: React.FC = () => {
               Save Reviewed Meal to Journal
             </Button>
           </form>
-        </ChamferPanel>
+        </section>
       </div>
 
       <ThirdPartyAIDisclosureDialog

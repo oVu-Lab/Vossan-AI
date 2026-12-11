@@ -37,6 +37,11 @@ export const DEMO_DASHBOARD = {
     { label: 'Focus', value: '40 / 90 min', pct: 44, color: 'var(--signal-emerald)' },
   ],
   nextAction: { title: 'Draft Q1 learning plan', meta: 'Priority · 25 min block · 15:30' },
+  directives: [
+    { id: 'd1', code: 'PRI-01', title: 'Draft Q1 learning plan', meta: 'Priority · 25 min block · 15:30', xp: 25 },
+    { id: 'd2', code: 'PRI-02', title: 'Review architecture RFC notes', meta: 'Deep Work · 20 min block · 16:15', xp: 25 },
+    { id: 'd3', code: 'PRI-03', title: 'Lock evening shutdown checklist', meta: 'Ritual · 10 min block · 17:45', xp: 25 },
+  ],
   xp: { level: 12, rank: 'WAYFINDER', pct: 68 },
   week: [52, 70, 64, 88, 76, 40, 62],
 } as const;

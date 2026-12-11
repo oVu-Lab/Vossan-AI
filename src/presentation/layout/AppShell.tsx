@@ -89,6 +89,8 @@ import {
   type ProviderIdentityInput,
   type ThirdPartyDisclosurePurpose,
 } from '../../domain/permissions';
+import { MeridianMark } from '../design-system/BrandMark';
+import { CommandPalette as StaticCommandPalette } from './CommandPalette';
 
 const NAV_GROUPS: HudNavCluster[] = [
   {
@@ -140,7 +142,6 @@ const NAV_GROUPS: HudNavCluster[] = [
 ];
 
 export { MeridianMark } from '../design-system/BrandMark';
-import { MeridianMark } from '../design-system/BrandMark';
 
 const PREMIUM_NAV_GROUP: HudNavCluster = {
   label: 'Premium',
@@ -150,7 +151,6 @@ const PREMIUM_NAV_GROUP: HudNavCluster = {
   ],
 };
 
-import { CommandPalette as StaticCommandPalette } from './CommandPalette';
 registerCommandPalettePreloader(() => Promise.resolve());
 const LazyCommandPalette = StaticCommandPalette;
 
@@ -497,10 +497,6 @@ export const AppShell: React.FC = () => {
     const handleShortcut = (event: KeyboardEvent) => {
       if (shouldIgnoreKeyboardShortcut(event.target as ShortcutTargetLike | null)) return;
       const key = event.key.toLowerCase();
-      if (key === 'meta' || key === 'control') {
-        void preloadCommandPalette({ force: true });
-        return;
-      }
       if ((event.metaKey || event.ctrlKey) && key === 'k') {
         event.preventDefault();
         setCommandPaletteOpen(true);
