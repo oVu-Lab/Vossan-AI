@@ -128,6 +128,7 @@ interface SandboxState {
   selectedPromptId: DemoCoachPrompt['id'];
   deployedPromptIds: DemoCoachPrompt['id'][];
   deployNotice: string | null;
+  lastEvent: string;
 }
 
 function createInitialSandbox(): SandboxState {
@@ -147,6 +148,7 @@ function createInitialSandbox(): SandboxState {
     selectedPromptId: 'run',
     deployedPromptIds: [],
     deployNotice: null,
+    lastEvent: 'ZERO SERVER CALLS · STATE RESETS ON RELOAD',
   };
 }
 
@@ -231,6 +233,11 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
         xpBonus: turningOn ? prev.xpBonus + 15 : Math.max(0, prev.xpBonus - 15),
         xpFlashKey: turningOn ? prev.xpFlashKey + 1 : prev.xpFlashKey,
         xpFlashText: turningOn ? '+15 XP' : prev.xpFlashText,
+        lastEvent: target
+          ? turningOn
+            ? `HABIT IGNITED: ${target.name.toUpperCase()} (${target.streak + 1}D STREAK · +15 XP)`
+            : `HABIT PAUSED: ${target.name.toUpperCase()}`
+          : prev.lastEvent,
       };
     });
   };
@@ -245,8 +252,10 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
           directiveIndex: 0,
           completedDirectives: 0,
           xpBonus: Math.max(0, prev.xpBonus - 75),
+          lastEvent: 'DIRECTIVE QUEUE RESET · READY FOR NEXT RUN',
         };
       }
+      const cleared = DEMO_DASHBOARD.directives[prev.directiveIndex % DEMO_DASHBOARD.directives.length];
       const nextCompleted = prev.completedDirectives + 1;
       const nextIdx =
         nextCompleted < DEMO_DASHBOARD.directives.length
@@ -260,6 +269,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
         xpBonus: prev.xpBonus + 25,
         xpFlashKey: prev.xpFlashKey + 1,
         xpFlashText: '+25 XP',
+        lastEvent: `${cleared.code} CLEARED · +25 XP SYNCED`,
       };
     });
   };
@@ -292,6 +302,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
           xpBonus: already ? prev.xpBonus : prev.xpBonus + 25,
           xpFlashKey: prev.xpFlashKey + 1,
           xpFlashText: '+25 XP',
+          lastEvent: 'COACH DEPLOYED → HABITS UPDATED (07:10 RUN · +25 XP)',
         };
       }
       if (prompt.id === 'sprint') {
@@ -305,6 +316,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
           xpBonus: already ? prev.xpBonus : prev.xpBonus + 15,
           xpFlashKey: prev.xpFlashKey + 1,
           xpFlashText: '+15 XP',
+          lastEvent: 'COACH DEPLOYED → 50M FOCUS REACTOR ENGAGED (+15 XP)',
         };
       }
       return {
@@ -319,6 +331,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
         xpBonus: already ? prev.xpBonus : prev.xpBonus + 25,
         xpFlashKey: prev.xpFlashKey + 1,
         xpFlashText: '+25 XP',
+        lastEvent: 'COACH DEPLOYED → EVENING PROTOCOL SYNCED (+25 XP)',
       };
     });
   };
@@ -388,15 +401,6 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
           ))}
         </svg>
 
-        {/* Visceral Optical Slash Feedback on Action */}
-        {sandbox.xpFlashKey > 0 && !reducedMotion && (
-          <span
-            key={`slash-${sandbox.xpFlashKey}`}
-            aria-hidden="true"
-            className="vossan-demo-slash"
-          />
-        )}
-
         {/* Live Top Telemetry Strip: Rank/XP, Core Sync %, Active Channel, Reset */}
         <div className="vossan-demo-telemetry-bar relative z-20 px-4 sm:px-6 py-3 flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-3 sm:gap-4 flex-wrap min-w-0">
@@ -407,13 +411,18 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
             <span className="hidden sm:inline font-mono text-[10.5px] vossan-tabular uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
               SYNC <strong className="text-[var(--endfield-accent)]">{metrics.dailyCorePct}%</strong>
             </span>
-            <div className="flex items-center gap-2">
+            <div className="relative flex items-center gap-2">
               <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
                 LVL {DEMO_DASHBOARD.xp.level} · {DEMO_DASHBOARD.xp.rank}
               </span>
-              <div className="w-20 sm:w-28 h-1.5 bg-[var(--surface-subtle)] overflow-hidden">
+              <div
+                key={`xpbar-${sandbox.xpFlashKey}`}
+                className={`w-20 sm:w-28 h-1.5 bg-[var(--surface-subtle)] overflow-hidden ${
+                  sandbox.xpFlashKey > 0 && !reducedMotion ? 'vossan-xp-bar-surge' : ''
+                }`}
+              >
                 <div
-                  className="h-full bg-[var(--highlight-primary)] transition-all duration-300"
+                  className="vossan-xp-bar-fill h-full bg-gradient-to-r from-[var(--highlight-primary)] to-[var(--endfield-accent)]"
                   style={{ width: `${metrics.xpPct}%` }}
                 />
               </div>
@@ -423,19 +432,24 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
               >
                 {metrics.xpPct}%{sandbox.xpBonus > 0 ? ` (+${sandbox.xpBonus} XP)` : ''}
               </span>
+              {sandbox.xpFlashKey > 0 && (
+                <span
+                  key={`pop-${sandbox.xpFlashKey}`}
+                  data-testid="demo-xp-pop"
+                  aria-hidden="true"
+                  className={
+                    reducedMotion
+                      ? 'font-mono text-[11px] font-bold text-[var(--signal-emerald)]'
+                      : 'vossan-xp-pop'
+                  }
+                >
+                  {sandbox.xpFlashText}
+                </span>
+              )}
             </div>
           </div>
 
-          <div className="relative flex items-center gap-2">
-            {sandbox.xpFlashKey > 0 && (
-              <span
-                key={`pop-${sandbox.xpFlashKey}`}
-                aria-hidden="true"
-                className={reducedMotion ? 'font-mono text-[11px] font-bold text-[var(--signal-emerald)]' : 'vossan-xp-pop top-8 left-1/2 -translate-x-1/2'}
-              >
-                {sandbox.xpFlashText}
-              </span>
-            )}
+          <div className="flex items-center gap-2">
             <button
               type="button"
               data-testid="demo-reset-btn"
@@ -507,7 +521,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
           }}
         >
           {active === 'dashboard' && (
-            <div className="grid gap-6 lg:grid-cols-12 items-center">
+            <div key="tab-dashboard" className="vossan-demo-stage-enter grid gap-6 lg:grid-cols-12 items-center">
               {/* Left Orbital Core Reactor (5 cols) */}
               <div className="lg:col-span-5 flex flex-col items-center gap-4">
                 <div className="endfield-reactor-halo relative flex items-center justify-center">
@@ -546,7 +560,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                       strokeDasharray={2 * Math.PI * 46}
                       strokeDashoffset={2 * Math.PI * 46 * (1 - metrics.dailyCorePct / 100)}
                       transform="rotate(-90 68 68)"
-                      className="transition-all duration-300"
+                      style={{ transition: "stroke-dashoffset 550ms cubic-bezier(0.22, 1, 0.36, 1), stroke 300ms ease" }}
                     />
                   </svg>
                   <div className="absolute inset-0 z-10 flex flex-col items-center justify-center pointer-events-none">
@@ -597,12 +611,29 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
 
               {/* Right Strike Plate + Flight-Plan Runway (7 cols) */}
               <div className="lg:col-span-7 space-y-4">
-                <div className="relative pl-4 py-3 border-l-2 border-l-[var(--endfield-accent)] bg-[var(--endfield-accent)]/6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div
+                  key={`${currentDirective.code}-${sandbox.completedDirectives}`}
+                  className="vossan-demo-stage-enter relative pl-4 pr-3 py-3.5 border-l-2 border-l-[var(--endfield-accent)] bg-[var(--endfield-accent)]/6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="endfield-invert-plate">
                         {allDirectivesCleared ? 'ALL CLEARED' : `${currentDirective.code} // ARMED`}
                       </span>
+                      <div className="inline-flex items-center gap-1" aria-hidden="true">
+                        {DEMO_DASHBOARD.directives.map((dir, i) => (
+                          <span
+                            key={dir.code}
+                            className={`h-1.5 w-4 transition-colors duration-300 ${
+                              i < sandbox.completedDirectives
+                                ? 'bg-[var(--signal-emerald)]'
+                                : i === sandbox.directiveIndex && !allDirectivesCleared
+                                  ? 'bg-[var(--endfield-accent)]'
+                                  : 'bg-[var(--border-strong)]/60'
+                            }`}
+                          />
+                        ))}
+                      </div>
                       {sandbox.objectiveDone && (
                         <span
                           key={sandbox.xpFlashKey}
@@ -683,7 +714,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
           )}
 
           {active === 'habits' && (
-            <div className="grid gap-6 lg:grid-cols-12 items-start">
+            <div key="tab-habits" className="vossan-demo-stage-enter grid gap-6 lg:grid-cols-12 items-start">
               <div className="lg:col-span-7 space-y-2">
                 <div className="flex items-center justify-between pb-1.5 border-b border-[var(--border-subtle)]">
                   <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
@@ -786,7 +817,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
           )}
 
           {active === 'focus' && (
-            <div className="grid gap-6 sm:grid-cols-[200px_1fr] items-center">
+            <div key="tab-focus" className="vossan-demo-stage-enter grid gap-6 sm:grid-cols-[200px_1fr] items-center">
               {/* Unboxed 60-Tick Concentric SVG Chrono-Reactor */}
               <div className="relative w-44 h-44 mx-auto flex items-center justify-center">
                 <svg
@@ -896,7 +927,13 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                     type="button"
                     data-testid="demo-focus-toggle"
                     onClick={() =>
-                      setSandbox((prev) => ({ ...prev, focusRunning: !prev.focusRunning }))
+                      setSandbox((prev) => ({
+                        ...prev,
+                        focusRunning: !prev.focusRunning,
+                        lastEvent: !prev.focusRunning
+                          ? `CHRONO-REACTOR ENGAGED · ${prev.focusPresetMin}M BLOCK ACTIVE`
+                          : 'CHRONO-REACTOR PAUSED · STANDBY',
+                      }))
                     }
                     className="vossan-focal-cta min-h-[42px] px-5 text-xs active:scale-[0.98]"
                   >
@@ -933,7 +970,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
           )}
 
           {active === 'coach' && (
-            <div className="space-y-4">
+            <div key="tab-coach" className="vossan-demo-stage-enter space-y-4">
               {/* Quick-Prompt Tactical Command Chips */}
               <div className="flex flex-wrap items-center gap-2">
                 {DEMO_COACH_PROMPTS.map((prompt, idx) => {
@@ -1006,13 +1043,22 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                       <span>{selectedPrompt.deployLabel}</span>
                     </button>
                     {sandbox.deployNotice && (
-                      <span
-                        data-testid="demo-coach-deployed"
-                        role="status"
-                        className="font-mono text-xs text-[var(--signal-emerald)]"
-                      >
-                        ✓ {sandbox.deployNotice}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <span
+                          data-testid="demo-coach-deployed"
+                          role="status"
+                          className="font-mono text-xs text-[var(--signal-emerald)]"
+                        >
+                          ✓ {sandbox.deployNotice}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => selectTab(selectedPrompt.id === 'sprint' ? 'focus' : 'habits')}
+                          className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[var(--endfield-accent)] hover:underline cursor-pointer"
+                        >
+                          Inspect in {selectedPrompt.id === 'sprint' ? 'Focus' : 'Habits'} →
+                        </button>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -1023,8 +1069,14 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
 
         {/* Bottom Cockpit Status Footer */}
         <div className="relative z-10 px-4 sm:px-6 py-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-3 flex-wrap">
-          <p className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
-            ZERO SERVER CALLS · STATE RESETS ON RELOAD
+          <p
+            key={sandbox.lastEvent}
+            role="status"
+            aria-live="polite"
+            className="vossan-demo-stage-enter inline-flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--endfield-accent)] shrink-0" aria-hidden="true" />
+            <span>{sandbox.lastEvent}</span>
           </p>
           <button
             type="button"
