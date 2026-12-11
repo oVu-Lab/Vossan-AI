@@ -880,7 +880,7 @@ export const GoalsPage: React.FC = () => {
                                         x: rect.left + rect.width / 2,
                                         y: rect.top + rect.height / 2,
                                         color: '#2CF6FF',
-                                        xpLabel: undefined,
+                                        xpLabel: '+35 XP',
                                         sparkCount: 8,
                                       });
                                     }
@@ -1283,7 +1283,7 @@ export const GoalDetailPage: React.FC = () => {
                       x: rect.left + rect.width / 2,
                       y: rect.top + rect.height / 2,
                       color: '#22FF9B',
-                      xpLabel: undefined,
+                      xpLabel: '+120 XP',
                       sparkCount: 12,
                     });
                     void handleStatusChange('completed');
@@ -1348,7 +1348,7 @@ export const GoalDetailPage: React.FC = () => {
                           x: rect.left + rect.width / 2,
                           y: rect.top + rect.height / 2,
                           color: '#2CF6FF',
-                          xpLabel: undefined,
+                          xpLabel: '+35 XP',
                           sparkCount: 8,
                         });
                       }
