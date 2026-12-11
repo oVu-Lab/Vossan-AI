@@ -6,7 +6,7 @@ import type { AdPlacementId, AdProviderAdapter } from '../../domain/adContracts'
 import { CornerBrackets } from './CornerBrackets';
 import { DIALOG_VARIANTS, MOTION_TRANSITIONS, useReducedMotionSafe } from './motion';
 import { playInterfaceSound } from './sound';
-import { MECHA_SPRING_SNAPPY, triggerMicroHaptic, usePointerScrub, useRovingTabindex } from './interactionCraft';
+import { createPointerClickDeduper, MECHA_SPRING_SNAPPY, triggerMicroHaptic, usePointerScrub, useRovingTabindex } from './interactionCraft';
 import { triggerHudBurst } from '../effects/triggerHudBurst';
 
 /* -------------------------------------------------------------------------- */
@@ -327,6 +327,8 @@ export const TactileRatingControl: React.FC<TactileRatingControlProps> = ({
     onSelect: commitIndex,
   });
 
+  const clickDeduperRef = useRef(createPointerClickDeduper());
+
   const { scrubbing, scrubProps } = usePointerScrub({
     count: options.length,
     activeIndex: activeIdx,
@@ -353,6 +355,14 @@ export const TactileRatingControl: React.FC<TactileRatingControlProps> = ({
         aria-labelledby={labelId}
         data-scrubbing={scrubbing ? 'true' : undefined}
         {...scrubProps}
+        onPointerDown={(e) => {
+          clickDeduperRef.current.markPointerHandled();
+          scrubProps.onPointerDown(e);
+        }}
+        onPointerCancel={(e) => {
+          clickDeduperRef.current.reset();
+          scrubProps.onPointerCancel(e);
+        }}
         className="grid grid-cols-5 gap-1.5 touch-none select-none"
       >
         {options.map((opt, idx) => {
@@ -370,7 +380,10 @@ export const TactileRatingControl: React.FC<TactileRatingControlProps> = ({
               tabIndex={roving.tabIndex}
               data-filled={isFilled ? 'true' : 'false'}
               data-rating-value={opt.value}
-              onClick={() => commitIndex(idx)}
+              onClick={() => {
+                if (!clickDeduperRef.current.consumeClick()) return;
+                commitIndex(idx);
+              }}
               onKeyDown={(e) => {
                 if (/^[1-9]$/.test(e.key)) {
                   const numeric = Number(e.key);

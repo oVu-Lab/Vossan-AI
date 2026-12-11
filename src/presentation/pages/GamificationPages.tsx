@@ -502,7 +502,7 @@ export const ChallengesPage: React.FC = () => {
 /* -------------------------------------------------------------------------- */
 const PALETTE_META: Array<{ id: AccentPalette; name: string; swatch: string; unlockHint: string }> = [
   { id: 'pine', name: 'Aerospace Cobalt', swatch: '#2E8BFF', unlockHint: 'Default Vossan AI aerospace cobalt' },
-  { id: 'cobalt', name: 'Indigo Vector', swatch: '#818CF8', unlockHint: 'Unlock via Deep Work Hour or Level 3' },
+  { id: 'cobalt', name: 'Cryo Vector', swatch: '#2CE8FF', unlockHint: 'Unlock via Deep Work Hour or Level 3' },
   { id: 'sage', name: 'Bio-Jade Signal', swatch: '#10E89A', unlockHint: 'Unlock via Steady Cadence or Level 5' },
   { id: 'slate', name: 'Titanium White', swatch: '#F0F6FF', unlockHint: 'Unlock via Summit Reached or Level 7' },
 ];
@@ -716,7 +716,7 @@ export const AchievementsPage: React.FC = () => {
                   { source: 'Movement', reward: '+30 XP', icon: Flame, accent: '#FF4D1F' },
                   { source: 'Habit Check-In', reward: '+15 XP', icon: CheckCircle2, accent: '#0EE89A' },
                   { source: 'Planner Task', reward: '+10 XP', icon: Target, accent: '#2575FF' },
-                  { source: 'Reflection', reward: '+20 XP', icon: Sparkles, accent: '#A78BFA' },
+                  { source: 'Reflection', reward: '+20 XP', icon: Sparkles, accent: '#10E89A' },
                   { source: 'Breathing Reset', reward: '+15 XP', icon: Wind, accent: '#67D9FF' },
                 ].map(({ source, reward, icon: ActionIcon, accent }) => (
                   <li key={source} className="py-2 flex items-center justify-between gap-2">
@@ -834,7 +834,7 @@ export const AchievementsPage: React.FC = () => {
               </h2>
               <div className="divide-y divide-[var(--endfield-hairline)]/80">
                 {[
-                  { name: 'Indigo Vector', targetLevel: 3, swatch: '#818CF8', alt: 'Or unlock Deep Work Hour' },
+                  { name: 'Cryo Vector', targetLevel: 3, swatch: '#2CE8FF', alt: 'Or unlock Deep Work Hour' },
                   { name: 'Bio-Jade Signal', targetLevel: 5, swatch: '#10E89A', alt: 'Or unlock Steady Cadence' },
                   { name: 'Titanium White', targetLevel: 7, swatch: '#F0F6FF', alt: 'Or unlock Summit Reached' },
                 ].map((tier) => {
@@ -884,14 +884,14 @@ export const AchievementsPage: React.FC = () => {
             ))}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-0 divide-y divide-[var(--endfield-hairline)]/75">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-0">
             {filtered.map((ach) => {
               const unlockedAt = unlockedMap.get(ach.id);
               const isEquipped = data.profile.equippedBadgeId === ach.id;
               return (
                 <article
                   key={ach.id}
-                  className={`py-3.5 flex flex-col justify-between gap-2 ${unlockedAt ? '' : 'opacity-65'}`}
+                  className={`py-3.5 border-b border-[var(--endfield-hairline)]/75 flex flex-col justify-between gap-2 ${unlockedAt ? '' : 'opacity-65'}`}
                 >
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between font-mono text-[9.5px] uppercase tracking-[0.08em]">
