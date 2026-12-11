@@ -1737,7 +1737,7 @@ export const CalendarPage: React.FC = () => {
           </div>
 
           {/* Sleek Docked Day-Inspector Rail (4 cols, Hairline Left Rail, Zero Box-in-Box) */}
-          <aside className="lg:col-span-4 vossan-day-inspector flex flex-col justify-between gap-4 min-w-0">
+          <aside className="lg:col-span-4 vossan-day-inspector p-4 sm:p-5 flex flex-col justify-between gap-4 min-w-0">
             <div className="space-y-4">
               <div className="flex items-baseline justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
                 <div>
@@ -1979,7 +1979,7 @@ export const CalendarPage: React.FC = () => {
               )}
             </section>
 
-            <section className="lg:col-span-5 vossan-day-inspector space-y-3 min-w-0">
+            <section className="lg:col-span-5 vossan-day-inspector p-4 sm:p-5 space-y-3 min-w-0">
               <div className="flex items-baseline justify-between pb-2 border-b border-[var(--border-subtle)]">
                 <h2 className="font-display text-sm font-bold uppercase tracking-[0.08em] text-[var(--ink-primary)]">
                   Tasks & Habits
