@@ -54,7 +54,7 @@ import {
   registerCommandPalettePreloader,
   scheduleIdleWorkspacePreload,
 } from '../routing/workspacePreload';
-import { MechaVfxLayer } from '../design-system/MechaVfxLayer';
+import { emitMechaVfx, MechaVfxLayer } from '../design-system/MechaVfxLayer';
 import { Sheet } from '../design-system/Sheet';
 import {
   HudCommandDock,
@@ -260,6 +260,18 @@ export const AppShell: React.FC = () => {
   } | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
+  useEffect(() => {
+    const navState = location.state as { onboardingLaunchBurst?: boolean } | null;
+    if (!navState?.onboardingLaunchBurst) return;
+    emitMechaVfx({
+      x: Math.round(window.innerWidth * 0.5),
+      y: Math.round(window.innerHeight * 0.42),
+      color: '#22FF9B',
+      xpLabel: undefined,
+      sparkCount: 14,
+    });
+    navigate(location.pathname + location.search, { replace: true, state: null });
+  }, [location.pathname, location.search, location.state, navigate]);
   const scheduleToastTimer = useCallback((id: string, remaining = 5000) => {
     const timer = toastTimersRef.current.get(id) ?? {
       timeout: null,
