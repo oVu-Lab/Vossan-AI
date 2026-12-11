@@ -393,13 +393,9 @@ export const HudCommandDock: React.FC<{
               bottom: rect.top,
             },
           );
-          if (inTooltipCorridor) {
-            hoverIntent.scheduleLeave(item.to);
-          } else {
-            hoverIntent.cancelAll();
-            setHoveredTo((prev) => (prev === item.to ? null : prev));
-            setTooltipTo((prev) => (prev === item.to ? null : prev));
-          }
+          // Never hard-cancel horizontal traversal across adjacent dock buttons;
+          // use normal 120ms exit hysteresis, extending to 220ms when moving diagonally toward tooltip.
+          hoverIntent.scheduleLeave(item.to, inTooltipCorridor ? 220 : undefined);
         }}
         onFocus={() => {
           setFocusedTo(item.to);
@@ -681,10 +677,8 @@ export const HudViewport: React.FC<{
   enableScanline?: boolean;
   children: React.ReactNode;
 }> = ({ sectionLabel, routeKey, reducedMotion, enableScanline = false, children }) => {
-  const [revealKey, setRevealKey] = useState(0);
   const triggerKey = routeKey ?? sectionLabel;
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  useEffect(() => setRevealKey((value) => value + 1), [triggerKey]);
   useScrollRestoration(triggerKey, scrollContainerRef);
 
   return (
@@ -747,26 +741,31 @@ export const HudViewport: React.FC<{
         )}
 
         {/* Route-engage 2px glowing cryo-cyan horizontal optical scanline (380ms) */}
-        {enableScanline && !reducedMotion && revealKey > 0 && (
+        {enableScanline && !reducedMotion && (
           <span
             aria-hidden="true"
             className="hud-octagon pointer-events-none absolute inset-[2px] z-30 overflow-hidden"
             style={{ '--hud-cut': 'var(--hud-plate-cut)' } as React.CSSProperties}
           >
-            <span key={`scan-${revealKey}`} className="mecha-route-scanline" />
+            <span key={`scan-${triggerKey}`} className="mecha-route-scanline" />
           </span>
         )}
 
-        {/* Content layer with generous viewport headroom */}
+        {/* Content layer with generous viewport headroom (keep scrollContainerRef mounted across route changes) */}
         <div className="absolute inset-0 z-[1] px-1.5 py-1 sm:px-2.5 sm:py-1.5">
           <div
             ref={scrollContainerRef}
             data-testid="hud-viewport-scroll"
-            className={`hud-plate-content hud-workspace ${
-              reducedMotion ? '' : 'hud-plate-content-engage'
-            } flex h-full min-h-0 flex-col`}
+            className="hud-plate-content hud-workspace flex h-full min-h-0 flex-col"
           >
-            {children}
+            <div
+              key={reducedMotion ? 'static' : `reveal-${triggerKey}`}
+              className={`flex min-h-full flex-1 flex-col ${
+                reducedMotion ? '' : 'hud-plate-content-engage'
+              }`}
+            >
+              {children}
+            </div>
           </div>
         </div>
       </div>
