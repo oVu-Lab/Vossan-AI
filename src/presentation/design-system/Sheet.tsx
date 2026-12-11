@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useModalFocus } from './modalFocus';
 import { MOTION_TRANSITIONS, useReducedMotionSafe } from './motion';
+import { MECHA_SPRING_DRAWER, useHorizontalSwipeGesture } from './interactionCraft';
 
 export interface SheetProps {
   open: boolean;
@@ -21,6 +22,11 @@ export const Sheet: React.FC<SheetProps> = ({ open, onClose, title, side = 'righ
   const titleId = useId();
   const reducedMotion = useReducedMotionSafe();
   useModalFocus(open, panelRef, onClose);
+  const swipeCloseHandlers = useHorizontalSwipeGesture({
+    onSwipeRight: side === 'right' ? onClose : undefined,
+    disabled: !open || side !== 'right',
+    minCommitPx: 56,
+  });
 
   const offscreen = side === 'right' ? { x: '100%' } : { y: '100%' };
   const overlay = (
@@ -46,7 +52,8 @@ export const Sheet: React.FC<SheetProps> = ({ open, onClose, title, side = 'righ
             initial={reducedMotion ? { opacity: 0 } : offscreen}
             animate={reducedMotion ? { opacity: 1 } : { x: 0, y: 0 }}
             exit={reducedMotion ? { opacity: 0 } : offscreen}
-            transition={reducedMotion ? { duration: 0.12 } : { duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+            transition={reducedMotion ? { duration: 0.12 } : MECHA_SPRING_DRAWER}
+            {...swipeCloseHandlers}
             className={`pointer-events-auto absolute flex flex-col p-4 gap-3 border-[var(--border-strong)] shadow-[var(--shadow-elevated)] ${
               fullScreen
                 ? 'inset-0 h-full w-full pt-safe pb-safe'

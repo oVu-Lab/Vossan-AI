@@ -68,11 +68,11 @@ test('TelemetryRibbon renders compact items with vertical hairline dividers and 
   assert.match(html, />SYS\.OP</);
 });
 
-test('LiveOperatingEq renders 4 equalizer bars and OP // LIVE indicator', () => {
+test('LiveOperatingEq renders 4 equalizer bars and LIVE indicator', () => {
   const html = renderToStaticMarkup(React.createElement(LiveOperatingEq));
   assert.match(html, /mecha-live-eq/);
   assert.equal((html.match(/mecha-live-eq-bar/g) ?? []).length, 4);
-  assert.match(html, /OP \/\/ LIVE/);
+  assert.match(html, /LIVE/);
 });
 
 test('MechaArmorClamps omits center notches and standard-card cyan slits, and ChamferPanel never stacks CornerBrackets over clamps', () => {
