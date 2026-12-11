@@ -1,7 +1,7 @@
 import React, { useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
-import { AnimatePresence, motion, type PanInfo } from 'motion/react';
+import { AnimatePresence, motion, useDragControls, type PanInfo } from 'motion/react';
 import { useModalFocus } from './modalFocus';
 import { MOTION_TRANSITIONS, useReducedMotionSafe } from './motion';
 import { MECHA_SPRING_DRAWER } from './interactionCraft';
@@ -21,6 +21,7 @@ export const Sheet: React.FC<SheetProps> = ({ open, onClose, title, side = 'righ
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const reducedMotion = useReducedMotionSafe();
+  const dragControls = useDragControls();
   useModalFocus(open, panelRef, onClose);
 
   const handleDragEnd = (_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
@@ -58,6 +59,8 @@ export const Sheet: React.FC<SheetProps> = ({ open, onClose, title, side = 'righ
             exit={reducedMotion ? { opacity: 0 } : offscreen}
             transition={reducedMotion ? { duration: 0.12 } : MECHA_SPRING_DRAWER}
             drag={dragEnabled ? (side === 'bottom' ? 'y' : 'x') : false}
+            dragControls={dragControls}
+            dragListener={false}
             dragConstraints={side === 'bottom' ? { top: 0, bottom: 0 } : { left: 0, right: 0 }}
             dragElastic={side === 'bottom' ? { top: 0.08, bottom: 0.42 } : { left: 0.08, right: 0.42 }}
             dragMomentum={false}
@@ -76,10 +79,18 @@ export const Sheet: React.FC<SheetProps> = ({ open, onClose, title, side = 'righ
               className="pointer-events-none absolute top-0 left-0 right-0 h-[2px]"
               style={{ background: 'linear-gradient(90deg, var(--accent-primary) 0%, transparent 78%)' }}
             />
-            {side === 'bottom' && !fullScreen && (
-              <div aria-hidden="true" className="mx-auto -mt-1.5 mb-0.5 h-1 w-10 bg-[var(--border-strong)]/70" />
-            )}
-            <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
+            <div
+              onPointerDown={(e) => {
+                if (!dragEnabled || e.pointerType === 'mouse') return;
+                if ((e.target as HTMLElement).closest('button, a, input, select, textarea')) return;
+                dragControls.start(e);
+              }}
+              className={dragEnabled ? 'touch-none' : undefined}
+            >
+              {side === 'bottom' && !fullScreen && (
+                <div aria-hidden="true" className="mx-auto -mt-1.5 mb-2 h-1 w-10 bg-[var(--border-strong)]/70" />
+              )}
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
               <div className="flex items-center gap-2">
                 <span aria-hidden="true" className="h-1.5 w-1.5 bg-[var(--accent-primary)]" />
                 <h2 id={titleId} className="hud-micro text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
@@ -94,6 +105,7 @@ export const Sheet: React.FC<SheetProps> = ({ open, onClose, title, side = 'righ
               >
                 <X className="w-5 h-5" />
               </button>
+              </div>
             </div>
             <div className="flex-1 overflow-y-auto overscroll-contain">{children}</div>
           </motion.div>

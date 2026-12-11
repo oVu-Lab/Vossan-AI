@@ -377,7 +377,7 @@ export const SocialPracticePage: React.FC = () => {
                     key={activeScenarioMeta.id}
                     initial={{ opacity: 0, x: 14 }}
                     animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -12 }}
+                    exit={{ opacity: 0, transition: { duration: 0.08 } }}
                     transition={MECHA_SPRING_SNAPPY}
                     className="lg:col-span-7 space-y-3.5 min-w-0"
                   >

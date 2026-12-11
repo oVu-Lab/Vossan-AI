@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MotionConfig } from 'motion/react';
 import { preloadableLazyRoute } from './presentation/routing/lazyRoute';
 import { MarketingServicesProvider } from './presentation/marketing/MarketingServicesContext';
 
@@ -117,6 +118,7 @@ export function App() {
   }, []);
 
   return (
+    <MotionConfig reducedMotion="user">
     <MarketingServicesProvider getWaitlistTurnstileToken={getWaitlistTurnstileToken}>
       <BrowserRouter>
         <PublicRoute />
@@ -127,6 +129,7 @@ export function App() {
         )}
       </BrowserRouter>
     </MarketingServicesProvider>
+    </MotionConfig>
   );
 }
 
