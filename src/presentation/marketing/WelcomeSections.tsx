@@ -564,7 +564,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch: 
             data-demo-direction={tabDirection}
             initial={reducedMotion ? false : { opacity: 0, x: tabDirection * 24 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, x: -tabDirection * 18 }}
+            exit={{ opacity: 0, transition: { duration: 0.08 } }}
             transition={reducedMotion ? { duration: 0.08 } : { type: 'spring', stiffness: 420, damping: 32, mass: 0.8 }}
           >
           {active === 'dashboard' && (
