@@ -48,6 +48,9 @@ import {
 } from '../content/aiSetupSidebarContent';
 import { AmbientCommandBackdrop, CommandHeader, SegmentedGauge } from '../design-system/hud';
 import { Button, Input, PageHeader, SectionHeader } from '../design-system/primitives';
+import { AnimatePresence, motion } from 'motion/react';
+import { emitMechaVfx } from '../design-system/MechaVfxLayer';
+import { MECHA_SPRING_DETENT, MECHA_SPRING_SNAPPY, triggerMicroHaptic } from '../design-system/interactionCraft';
 import { playInterfaceSound } from '../design-system/sound';
 import { MeridianMark } from '../design-system/BrandMark';
 import { trackMarketingEvent } from '../marketing/analytics';
@@ -815,6 +818,15 @@ export const OnboardingPage: React.FC = () => {
       setInitCompleted(true);
       setSession(applyResult.snapshot.calibrationSession ?? { ...session, stage: 'complete' });
       setTimeout(() => {
+        playInterfaceSound('complete');
+        triggerMicroHaptic('confirm');
+        emitMechaVfx({
+          x: Math.round(window.innerWidth * 0.5),
+          y: Math.round(window.innerHeight * 0.42),
+          color: '#22FF9B',
+          xpLabel: undefined,
+          sparkCount: 14,
+        });
         navigate('/', { replace: true });
       }, 850);
     } catch (err) {
@@ -876,6 +888,8 @@ export const OnboardingPage: React.FC = () => {
         </div>
 
         {/* STAGE A: PERSONAL INTRODUCTION */}
+        <AnimatePresence mode="wait" initial={false}>
+        <motion.div key={session.stage} initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -8, transition: { duration: 0.08 } }} transition={MECHA_SPRING_SNAPPY}>
         {session.stage === 'intro' && (
           <div className="py-3.5 space-y-3.5">
             <div className="space-y-1">
@@ -923,21 +937,30 @@ export const OnboardingPage: React.FC = () => {
                     type="button"
                     onClick={() => {
                       playInterfaceSound('toggle');
+                      triggerMicroHaptic('detent');
                       setToneInput(opt.id);
                     }}
-                    className={`mecha-detent-node w-full text-left p-3 chamfer-sm border transition-colors cursor-pointer ${
+                    className={`relative overflow-hidden mecha-detent-node w-full text-left p-3 chamfer-sm border transition-colors cursor-pointer ${
                       toneInput === opt.id
-                        ? 'border-[var(--endfield-accent)] bg-[var(--accent-soft)] shadow-[0_0_18px_-10px_var(--endfield-accent)]'
+                        ? 'border-[var(--endfield-accent)] shadow-[0_0_18px_-10px_var(--endfield-accent)]'
                         : 'border-[var(--endfield-hairline)] bg-[var(--vossan-l1-well)]/60 hover:border-[var(--endfield-hairline-strong)]'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-1.5">
+                    {toneInput === opt.id && (
+                      <motion.span
+                        layoutId="onboarding-tone-lock"
+                        transition={MECHA_SPRING_DETENT}
+                        aria-hidden="true"
+                        className="absolute inset-0 bg-[var(--accent-soft)]"
+                      />
+                    )}
+                    <div className="relative z-10 flex items-center justify-between gap-1.5">
                       <p className="font-display text-xs font-semibold text-[var(--ink-primary)]">{opt.title}</p>
                       {toneInput === opt.id && (
                         <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
                       )}
                     </div>
-                    <p className="text-[11px] text-[var(--ink-secondary)] mt-1 leading-snug">{opt.desc}</p>
+                    <p className="relative z-10 text-[11px] text-[var(--ink-secondary)] mt-1 leading-snug">{opt.desc}</p>
                   </button>
                 ))}
               </div>
@@ -1068,6 +1091,8 @@ export const OnboardingPage: React.FC = () => {
             completed={initCompleted || session.stage === 'complete'}
           />
         )}
+        </motion.div>
+        </AnimatePresence>
       </section>
 
       <div className={`relative z-10 w-full ${isWideStage ? 'max-w-4xl' : 'max-w-2xl'}`}>
@@ -1075,6 +1100,7 @@ export const OnboardingPage: React.FC = () => {
       </div>
 
       {pendingAiDisclosure && (
+
         <ThirdPartyAIDisclosureDialog
           open={Boolean(pendingAiDisclosure)}
           provider={pendingAiDisclosure.provider}
