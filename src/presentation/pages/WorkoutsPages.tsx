@@ -28,7 +28,14 @@ import {
   TextArea,
 } from '../design-system/primitives';
 import { CommandHeader, SegmentedGauge } from '../design-system/hud';
+import { AnimatePresence, motion } from 'motion/react';
 import { emitMechaVfx } from '../design-system/MechaVfxLayer';
+import {
+  MECHA_SPRING_DETENT,
+  MECHA_SPRING_SNAPPY,
+  triggerMicroHaptic,
+  useRovingTabindex,
+} from '../design-system/interactionCraft';
 import { playInterfaceSound } from '../design-system/sound';
 
 /* -------------------------------------------------------------------------- */
@@ -144,6 +151,7 @@ export const WorkoutsDashboardPage: React.FC = () => {
     preset: (typeof quickMovePresets)[number],
     event?: React.MouseEvent<HTMLElement>,
   ) => {
+    const rect = event?.currentTarget?.getBoundingClientRect();
     try {
       await logWorkoutSession({
         id: `ws-${Date.now()}`,
@@ -157,16 +165,14 @@ export const WorkoutsDashboardPage: React.FC = () => {
         createdAt: new Date().toISOString(),
       });
       playInterfaceSound('complete');
-      const rect = event?.currentTarget?.getBoundingClientRect();
-      if (rect) {
-        emitMechaVfx({
-          x: rect.left + rect.width / 2,
-          y: rect.top + rect.height / 2,
-          color: '#22FF9B',
-          xpLabel: '+30 XP',
-          sparkCount: 12,
-        });
-      }
+      triggerMicroHaptic('confirm');
+      emitMechaVfx({
+        x: rect ? rect.left + rect.width / 2 : Math.round(window.innerWidth * 0.5),
+        y: rect ? rect.top + rect.height / 2 : Math.round(window.innerHeight * 0.35),
+        color: '#22FF9B',
+        xpLabel: '+30 XP',
+        sparkCount: 12,
+      });
       pushToast({
         title: `${preset.title} logged`,
         description: `${preset.minutes}m recorded (+30 pending XP).`,
@@ -197,10 +203,19 @@ export const WorkoutsDashboardPage: React.FC = () => {
         perceivedEffort: actEffort,
         createdAt: new Date().toISOString(),
       });
+      playInterfaceSound('complete');
+      triggerMicroHaptic('confirm');
+      emitMechaVfx({
+        x: Math.round(window.innerWidth * 0.5),
+        y: Math.round(window.innerHeight * 0.34),
+        color: '#22FF9B',
+        xpLabel: '+30 XP',
+        sparkCount: 14,
+      });
       setActivityModal(false);
       setActTitle('');
       setActNotes('');
-      pushToast({ title: 'Movement session recorded', tone: 'success' });
+      pushToast({ title: 'Movement session recorded', description: '+30 pending XP', tone: 'success' });
     } catch (err) {
       pushToast({
         title: 'Could not record session',
@@ -339,8 +354,16 @@ export const WorkoutsDashboardPage: React.FC = () => {
             />
           </div>
 
+          <AnimatePresence mode="wait" initial={false}>
           {deckTab === 'routines' && (
-            <div className="flex flex-col gap-2 flex-1 min-h-0 justify-between">
+            <motion.div
+              key="wk-routines"
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, transition: { duration: 0.08 } }}
+              transition={MECHA_SPRING_SNAPPY}
+              className="flex flex-col gap-2 flex-1 min-h-0 justify-between"
+            >
               <div className="space-y-2 flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1">
                 {data.workoutTemplates.map((tpl, idx) => {
                   const totalSets = tpl.exercises.reduce((sum, ex) => sum + ex.sets, 0);
@@ -384,7 +407,7 @@ export const WorkoutsDashboardPage: React.FC = () => {
                         </div>
 
                         <ul className="sm:col-span-7 divide-y divide-[var(--border-subtle)]/45 border-t sm:border-t-0 sm:border-l border-[var(--border-subtle)]/60 pt-2.5 sm:pt-0 sm:pl-4">
-                          {tpl.exercises.slice(0, 3).map((ex) => (
+                          {tpl.exercises.slice(0, 2).map((ex) => (
                             <li
                               key={ex.exerciseId}
                               className="flex items-center justify-between gap-2 py-1 first:pt-0 last:pb-0 text-[11.5px]"
@@ -395,9 +418,9 @@ export const WorkoutsDashboardPage: React.FC = () => {
                               </span>
                             </li>
                           ))}
-                          {tpl.exercises.length > 3 && (
+                          {tpl.exercises.length > 2 && (
                             <li className="pt-1 text-[10px] font-mono uppercase tracking-[0.1em] text-[var(--ink-muted)]">
-                              +{tpl.exercises.length - 3} more exercises in routine
+                              +{tpl.exercises.length - 2} more
                             </li>
                           )}
                         </ul>
@@ -455,11 +478,18 @@ export const WorkoutsDashboardPage: React.FC = () => {
                   Manage All →
                 </Link>
               </div>
-            </div>
+            </motion.div>
           )}
 
           {deckTab === 'quick-log' && (
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1">
+            <motion.div
+              key="wk-quick-log"
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, transition: { duration: 0.08 } }}
+              transition={MECHA_SPRING_SNAPPY}
+              className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1"
+            >
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
               {quickMovePresets.map((preset) => (
                 <button
@@ -486,11 +516,18 @@ export const WorkoutsDashboardPage: React.FC = () => {
                 </button>
               ))}
               </div>
-            </div>
+            </motion.div>
           )}
 
           {deckTab === 'exercises' && (
-            <div className="flex flex-col gap-2.5 flex-1 min-h-0 justify-between">
+            <motion.div
+              key="wk-exercises"
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, transition: { duration: 0.08 } }}
+              transition={MECHA_SPRING_SNAPPY}
+              className="flex flex-col gap-2.5 flex-1 min-h-0 justify-between"
+            >
               <div className="divide-y divide-[var(--border-subtle)]/60 flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1">
                 {data.exercises.slice(0, 6).map((ex, idx) => (
                   <div key={ex.id} className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
@@ -522,8 +559,9 @@ export const WorkoutsDashboardPage: React.FC = () => {
                   Manage All →
                 </Link>
               </div>
-            </div>
+            </motion.div>
           )}
+          </AnimatePresence>
         </section>
 
         <aside className="lg:col-span-4 min-w-0 flex flex-col justify-between gap-3 border-t lg:border-t-0 lg:border-l border-[var(--border-subtle)] pt-3 lg:pt-0 lg:pl-5 lg:min-h-0 lg:overflow-y-auto overscroll-contain">
@@ -579,14 +617,20 @@ export const WorkoutsDashboardPage: React.FC = () => {
                   <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
                     No workouts yet
                   </p>
-                  <p className="text-xs text-[var(--ink-muted)] leading-relaxed">
-                    Launch a conditioning routine on the left, tap a 1-click quick preset, or log a custom session.
+                  <p className="text-xs text-[var(--ink-muted)] leading-snug">
+                    Launch a routine or tap a quick preset.
                   </p>
                 </div>
               ) : (
                 <ul className="divide-y divide-[var(--border-subtle)]/55">
+                  <AnimatePresence initial={false} mode="popLayout">
                   {sessions.slice(0, 8).map((session) => (
-                    <li
+                    <motion.li
+                      layout
+                      initial={{ opacity: 0, y: -6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, transition: { duration: 0.08 } }}
+                      transition={MECHA_SPRING_SNAPPY}
                       key={session.id}
                       className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0"
                     >
@@ -604,8 +648,9 @@ export const WorkoutsDashboardPage: React.FC = () => {
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
-                    </li>
+                    </motion.li>
                   ))}
+                  </AnimatePresence>
                 </ul>
               )}
             </div>
@@ -690,7 +735,16 @@ export const WorkoutsDashboardPage: React.FC = () => {
 export const WorkoutLibraryPage: React.FC = () => {
   const { data, saveWorkoutTemplate, deleteWorkoutTemplate, pushToast } = useApp();
   const navigate = useNavigate();
+  const WORKOUT_CATS = ['all', 'bodyweight', 'strength', 'mobility', 'balance', 'cardio'] as const;
   const [exFilter, setExFilter] = useState('all');
+  const libCatRoving = useRovingTabindex({
+    count: WORKOUT_CATS.length,
+    activeIndex: Math.max(0, WORKOUT_CATS.indexOf(exFilter as (typeof WORKOUT_CATS)[number])),
+    onSelect: (idx) => {
+      const next = WORKOUT_CATS[idx];
+      if (next) setExFilter(next);
+    },
+  });
   const [tplModal, setTplModal] = useState(false);
 
   const [tplName, setTplName] = useState('');
@@ -884,43 +938,82 @@ export const WorkoutLibraryPage: React.FC = () => {
         <section className="lg:col-span-7 space-y-3 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <SectionHeader title="Exercise Library" subtitle={`${filteredExercises.length} movements`} />
-            <div className="flex flex-wrap gap-1">
-              {['all', 'bodyweight', 'strength', 'mobility', 'balance', 'cardio'].map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setExFilter(cat)}
-                  className={`px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.06em] chamfer-xs cursor-pointer ${
-                    exFilter === cat
-                      ? 'bg-[var(--accent-primary)] text-[var(--accent-ink)] font-semibold'
-                      : 'bg-[var(--surface-panel)] border border-[var(--border-subtle)] text-[var(--ink-secondary)]'
-                  }`}
-                >
-                  {cat === 'all' ? 'All' : cat}
-                </button>
-              ))}
+            <div role="tablist" aria-label="Exercise categories" className="flex flex-wrap gap-1">
+              {WORKOUT_CATS.map((cat, idx) => {
+                const active = exFilter === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    {...libCatRoving.getItemProps(idx)}
+                    onClick={() => {
+                      triggerMicroHaptic('detent');
+                      setExFilter(cat);
+                    }}
+                    className={`relative px-2.5 py-1 font-mono text-[9.5px] uppercase tracking-[0.06em] chamfer-xs cursor-pointer transition-colors ${
+                      active
+                        ? 'text-[var(--accent-ink)] font-semibold'
+                        : 'bg-[var(--surface-panel)] border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="workout-lib-cat"
+                        transition={MECHA_SPRING_DETENT}
+                        aria-hidden="true"
+                        className="absolute inset-0 bg-[var(--accent-primary)] chamfer-xs"
+                      />
+                    )}
+                    <span className="relative z-10">{cat === 'all' ? 'All' : cat}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
-          <div
-            className={`grid ${
-              filteredExercises.length === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'
-            } gap-2`}
-          >
-            {filteredExercises.map((ex) => (
-              <div key={ex.id} className="p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] space-y-0.5">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="font-mono text-[9.5px] uppercase tracking-[0.06em] text-[var(--ink-muted)] truncate">
-                    {ex.category} · {ex.muscleGroup}
-                  </p>
-                  <span className="text-[9.5px] font-mono text-[var(--accent-strong)] dark:text-[var(--accent-primary)] shrink-0">
-                    {ex.defaultSets}×{ex.defaultReps} · {ex.defaultRestSeconds}s
-                  </span>
-                </div>
-                <h3 className="font-display text-xs font-semibold text-[var(--ink-primary)] truncate">{ex.name}</h3>
-                <p className="text-[11px] text-[var(--ink-secondary)] leading-snug line-clamp-2">{ex.instructions}</p>
-              </div>
-            ))}
-          </div>
+          {filteredExercises.length === 0 ? (
+            <EmptyState
+              title="No matching exercises"
+              description={`No exercises in "${exFilter}".`}
+              action={
+                <Button size="sm" variant="secondary" onClick={() => setExFilter('all')}>
+                  Show all exercises
+                </Button>
+              }
+            />
+          ) : (
+            <div
+              className={`grid ${
+                filteredExercises.length === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'
+              } gap-2`}
+            >
+              <AnimatePresence initial={false} mode="popLayout">
+                {filteredExercises.map((ex) => (
+                  <motion.div
+                    layout
+                    initial={{ opacity: 0, scale: 0.98 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, transition: { duration: 0.08 } }}
+                    transition={MECHA_SPRING_SNAPPY}
+                    key={ex.id}
+                    className="vossan-hw-container p-2.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel)] space-y-0.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-mono text-[9.5px] uppercase tracking-[0.06em] text-[var(--ink-muted)] truncate">
+                        {ex.category} · {ex.muscleGroup}
+                      </p>
+                      <span className="text-[9.5px] font-mono text-[var(--accent-strong)] dark:text-[var(--accent-primary)] shrink-0">
+                        {ex.defaultSets}×{ex.defaultReps} · {ex.defaultRestSeconds}s
+                      </span>
+                    </div>
+                    <h3 className="font-display text-xs font-semibold text-[var(--ink-primary)] truncate">{ex.name}</h3>
+                    <p className="text-[11px] text-[var(--ink-secondary)] leading-snug line-clamp-1">{ex.instructions}</p>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+            </div>
+          )}
         </section>
       </div>
 
@@ -1014,7 +1107,8 @@ export const WorkoutSessionPage: React.FC = () => {
 
   if (!data) return null;
 
-  const toggleSet = (exIdx: number, setIdx: number) => {
+  const toggleSet = (exIdx: number, setIdx: number, event?: React.MouseEvent<HTMLButtonElement>) => {
+    const rect = event?.currentTarget?.getBoundingClientRect();
     setExerciseLogs((prev) =>
       prev.map((ex, ei) => {
         if (ei !== exIdx) return ex;
@@ -1025,6 +1119,16 @@ export const WorkoutSessionPage: React.FC = () => {
             const nextDone = !s.completed;
             if (nextDone) {
               playInterfaceSound('complete');
+              triggerMicroHaptic('detent');
+              if (rect) {
+                emitMechaVfx({
+                  x: rect.left + rect.width / 2,
+                  y: rect.top + rect.height / 2,
+                  color: '#2CF6FF',
+                  xpLabel: undefined,
+                  sparkCount: 8,
+                });
+              }
               const restCfg = template?.exercises[ei]?.restSeconds ?? 60;
               if (restCfg > 0) {
                 setRestTotalSeconds(restCfg);
@@ -1038,7 +1142,8 @@ export const WorkoutSessionPage: React.FC = () => {
     );
   };
 
-  const handleFinish = async () => {
+  const handleFinish = async (event?: React.MouseEvent<HTMLButtonElement>) => {
+    const rect = event?.currentTarget?.getBoundingClientRect();
     const minutes = Math.max(1, Math.round(elapsedSeconds / 60));
     await logWorkoutSession({
       id: `ws-${Date.now()}`,
@@ -1052,7 +1157,16 @@ export const WorkoutSessionPage: React.FC = () => {
       perceivedEffort: effort,
       createdAt: new Date().toISOString(),
     });
-    pushToast({ title: 'Workout session saved', description: `${minutes} minutes recorded.`, tone: 'success' });
+    playInterfaceSound('complete');
+    triggerMicroHaptic('confirm');
+    emitMechaVfx({
+      x: rect ? rect.left + rect.width / 2 : Math.round(window.innerWidth * 0.5),
+      y: rect ? rect.top + rect.height / 2 : Math.round(window.innerHeight * 0.2),
+      color: '#22FF9B',
+      xpLabel: '+30 XP',
+      sparkCount: 14,
+    });
+    pushToast({ title: 'Workout session saved', description: `${minutes}m recorded (+30 XP).`, tone: 'success' });
     navigate('/workouts');
   };
 
@@ -1076,7 +1190,7 @@ export const WorkoutSessionPage: React.FC = () => {
               <span className="font-display tabular-nums text-sm font-bold px-2.5 py-1 chamfer-xs bg-[var(--surface-elevated)] border border-[var(--border-strong)]">
                 {mm}:{ss}
               </span>
-              <Button size="sm" onClick={handleFinish}>Save & Finish (+30 XP)</Button>
+              <Button size="sm" onClick={(e) => void handleFinish(e)}>Save & Finish (+30 XP)</Button>
             </div>
           }
         />
@@ -1084,8 +1198,16 @@ export const WorkoutSessionPage: React.FC = () => {
 
       <div className="grid lg:grid-cols-12 gap-3 items-start">
         <div className="lg:col-span-8 space-y-2.5">
+          <AnimatePresence initial={false}>
           {restSecondsLeft > 0 && (
-            <div className="pl-4 py-3 border-l-2 border-l-[var(--endfield-accent)] bg-[var(--endfield-accent)]/6 space-y-2">
+            <motion.div
+              key="rest-timer-strip"
+              initial={{ opacity: 0, y: -8, scale: 0.985 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, transition: { duration: 0.08 } }}
+              transition={MECHA_SPRING_SNAPPY}
+              className="pl-4 py-3 border-l-2 border-l-[var(--endfield-accent)] bg-[var(--endfield-accent)]/6 space-y-2"
+            >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-xs font-medium text-[var(--ink-primary)]">
                   <Timer className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
@@ -1099,8 +1221,9 @@ export const WorkoutSessionPage: React.FC = () => {
                 </div>
               </div>
               <SegmentedGauge percent={restPct} segments={18} height={5} label="Rest countdown" />
-            </div>
+            </motion.div>
           )}
+          </AnimatePresence>
 
           {exerciseLogs.map((ex, ei) => (
             <div key={ex.exerciseId} className="vossan-loadout-strip p-3.5 space-y-2">
@@ -1110,8 +1233,8 @@ export const WorkoutSessionPage: React.FC = () => {
                   <button
                     key={s.setNumber}
                     type="button"
-                    onClick={() => toggleSet(ei, si)}
-                    className={`flex items-center justify-between px-3 py-1.5 chamfer-xs border text-xs transition-colors cursor-pointer min-h-[40px] sm:min-h-[32px] ${
+                    onClick={(e) => toggleSet(ei, si, e)}
+                    className={`vossan-hw-interactive flex items-center justify-between px-3 py-1.5 chamfer-xs border text-xs transition-colors cursor-pointer min-h-[40px] sm:min-h-[32px] ${
                       s.completed
                         ? 'bg-[var(--signal-emerald)] text-[#020810] font-semibold border-[var(--signal-emerald)]'
                         : 'bg-[var(--surface-canvas)] text-[var(--ink-primary)] border-[var(--border-strong)] hud-interactive'
