@@ -579,7 +579,11 @@ export const DailyPlannerPage: React.FC = () => {
             <button
               type="button"
               onClick={() => openNewTask(focusedWindow)}
-              className="vossan-focal-cta min-h-[28px] px-3 py-1 text-[11px]"
+              className={
+                quickDeployTitle.trim()
+                  ? 'inline-flex items-center gap-1.5 min-h-[28px] px-3 py-1 text-[11px] font-mono font-semibold uppercase tracking-[0.06em] border border-[var(--border-strong)] bg-[var(--surface-panel)] text-[var(--ink-primary)] hover:border-[var(--endfield-accent)] transition-colors cursor-pointer'
+                  : 'vossan-focal-cta min-h-[28px] px-3 py-1 text-[11px]'
+              }
             >
               <Plus className="w-3.5 h-3.5" />
               <span>New Task</span>
@@ -784,7 +788,11 @@ export const DailyPlannerPage: React.FC = () => {
                       <button
                         type="submit"
                         disabled={!quickDeployTitle.trim()}
-                        className="vossan-focal-cta min-h-[30px] px-4 py-1 text-[11px] shrink-0 disabled:opacity-45 disabled:cursor-not-allowed"
+                        className={
+                          quickDeployTitle.trim()
+                            ? 'vossan-focal-cta min-h-[30px] px-4 py-1 text-[11px] shrink-0'
+                            : 'inline-flex items-center justify-center gap-1.5 min-h-[30px] px-3.5 py-1 text-[11px] font-mono font-semibold uppercase tracking-[0.06em] border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] text-[var(--ink-muted)] opacity-45 cursor-not-allowed shrink-0'
+                        }
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Add</span>
@@ -1447,6 +1455,7 @@ export const CalendarPage: React.FC = () => {
 
   if (!data) return null;
 
+  const todayKey = toDateKey();
   const monthCells = getMonthGrid(anchorObj.year, anchorObj.monthIndex);
   const weekStart = getStartOfWeek(anchorDate, true);
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
@@ -1503,9 +1512,18 @@ export const CalendarPage: React.FC = () => {
     year: 'numeric',
   });
 
+  const monthPrefix = `${anchorObj.year}-${String(anchorObj.monthIndex + 1).padStart(2, '0')}`;
+  const monthEventCount = data.calendarEvents.filter((e) => e.date.startsWith(monthPrefix)).length;
+  const monthTaskCount = data.tasks.filter((t) => t.date.startsWith(monthPrefix)).length;
+  const activeDaySnapshot = getItemsForDate(anchorDate);
+
+  // Build pure-SVG monthly load bars (one tick per in-month day)
+  const inMonthCells = monthCells.filter((c) => c.inMonth);
+
   return (
-    <div className="flex flex-col gap-3">
-      <PageHeader
+    <div className="flex flex-col gap-3 min-h-[calc(100vh-5.5rem)]">
+      <CommandHeader
+        code="CL-00"
         title={
           view === 'day'
             ? formatDisplayDate(anchorDate)
@@ -1513,8 +1531,9 @@ export const CalendarPage: React.FC = () => {
               ? `Week of ${formatShortDate(weekStart)}`
               : monthLabel
         }
+        subtitle={`${monthEventCount} events · ${monthTaskCount} tasks this month`}
         actions={
-          <>
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
             <SegmentedTabs<'day' | 'week' | 'month'>
               ariaLabel="Calendar view mode"
               active={view}
@@ -1525,7 +1544,7 @@ export const CalendarPage: React.FC = () => {
                 { id: 'month', label: 'Month' },
               ]}
             />
-            <div className="inline-flex items-center chamfer-sm border border-[var(--border-strong)] bg-[var(--surface-panel)]">
+            <div className="inline-flex items-center border border-[var(--border-strong)] bg-[var(--surface-panel)]">
               <button
                 type="button"
                 aria-label="Previous period"
@@ -1536,8 +1555,8 @@ export const CalendarPage: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={() => setAnchorDate(toDateKey())}
-                className="px-2.5 text-xs font-medium text-[var(--ink-primary)] cursor-pointer min-h-[30px]"
+                onClick={() => setAnchorDate(todayKey)}
+                className="px-2.5 text-xs font-mono font-medium text-[var(--ink-primary)] cursor-pointer min-h-[30px]"
               >
                 Today
               </button>
@@ -1550,148 +1569,273 @@ export const CalendarPage: React.FC = () => {
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
-            <Button size="sm" onClick={() => { setEvDate(anchorDate); setEventModalOpen(true); }}>
+            <button
+              type="button"
+              onClick={() => {
+                setEvDate(anchorDate);
+                setEventModalOpen(true);
+              }}
+              className="vossan-focal-cta min-h-[30px] px-3.5 py-1 text-[11px]"
+            >
               <Plus className="w-3.5 h-3.5" />
-              Event
-            </Button>
-          </>
+              <span>Event</span>
+            </button>
+          </div>
         }
       />
 
-      {view === 'month' && (() => {
-        const snapshot = getItemsForDate(anchorDate);
-        return (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch lg:min-h-0 lg:flex-1">
-            <ChamferPanel chamfer="md" className="lg:col-span-9 overflow-hidden flex flex-col">
-              <div className="grid grid-cols-7 border-b border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                {[
-                  ['M', 'Mon'],
-                  ['T', 'Tue'],
-                  ['W', 'Wed'],
-                  ['T', 'Thu'],
-                  ['F', 'Fri'],
-                  ['S', 'Sat'],
-                  ['S', 'Sun'],
-                ].map(([shortDay, fullDay]) => (
-                  <div key={fullDay} className="px-1 sm:px-2 py-1.5 text-center">
-                    <span className="sm:hidden" aria-hidden="true">{shortDay}</span>
-                    <span className="hidden sm:inline">{fullDay}</span>
-                    <span className="sr-only sm:hidden">{fullDay}</span>
-                  </div>
-                ))}
-              </div>
-              <div className="grid grid-cols-7 divide-x divide-y divide-[var(--border-subtle)]">
-                {monthCells.map((cell) => {
-                  const info = getItemsForDate(cell.dateKey);
-                  const isToday = cell.dateKey === toDateKey();
-                  return (
-                    <button
-                      key={cell.dateKey}
-                      type="button"
-                      onClick={() => {
-                        setAnchorDate(cell.dateKey);
-                        setView('day');
-                      }}
-                      className={`min-w-0 min-h-[52px] sm:min-h-[60px] xl:min-h-[66px] p-1.5 text-left flex flex-col justify-between transition-colors hover:bg-[var(--surface-subtle)] cursor-pointer overflow-hidden ${
-                        !cell.inMonth ? 'opacity-40' : ''
-                      } ${isToday ? 'bg-[var(--accent-soft)]/50' : ''}`}
-                    >
+      {/* Unboxed Tactical Horizon Load Strip (Pure SVG Rhythm Sparkline) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-2.5 border-b border-[var(--border-subtle)]">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--endfield-accent)]">
+            HORIZON CADENCE
+          </span>
+          <svg
+            viewBox={`0 0 ${Math.max(inMonthCells.length * 10, 100)} 22`}
+            className="h-5 w-44 sm:w-64 overflow-visible"
+            aria-hidden="true"
+          >
+            {inMonthCells.map((cell, idx) => {
+              const info = getItemsForDate(cell.dateKey);
+              const load = info.events.length * 2 + info.tasks.length + info.habitsDone;
+              const h = load === 0 ? 3 : Math.min(20, 5 + load * 3);
+              const isSelected = cell.dateKey === anchorDate;
+              const isToday = cell.dateKey === todayKey;
+              return (
+                <rect
+                  key={cell.dateKey}
+                  x={idx * 10 + 2}
+                  y={22 - h}
+                  width="6"
+                  height={h}
+                  rx="1"
+                  fill={
+                    isSelected
+                      ? 'var(--endfield-accent)'
+                      : isToday
+                        ? 'var(--endfield-signal)'
+                        : load > 0
+                          ? 'var(--accent-primary)'
+                          : 'currentColor'
+                  }
+                  fillOpacity={isSelected || isToday ? 1 : load > 0 ? 0.55 : 0.16}
+                />
+              );
+            })}
+          </svg>
+        </div>
+        <div className="flex items-center gap-3 font-mono text-[10.5px] vossan-tabular text-[var(--ink-secondary)]">
+          <span>
+            SELECTED <strong className="text-[var(--ink-primary)]">{formatShortDate(anchorDate)}</strong>
+          </span>
+          <span className="opacity-35">/</span>
+          <span>
+            <strong className="text-[var(--ink-primary)]">{activeDaySnapshot.events.length}</strong> events
+          </span>
+          <span className="opacity-35">/</span>
+          <span>
+            <strong className="text-[var(--ink-primary)]">{activeDaySnapshot.tasks.length}</strong> tasks
+          </span>
+        </div>
+      </div>
+
+      {view === 'month' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start flex-1 min-h-0">
+          {/* Unboxed Hairline Strategic Mission Horizon Grid (8 cols) */}
+          <div className="lg:col-span-8 vossan-horizon-calendar overflow-hidden">
+            <div className="grid grid-cols-7 border-b border-[var(--border-subtle)] font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+              {[
+                ['M', 'Mon'],
+                ['T', 'Tue'],
+                ['W', 'Wed'],
+                ['T', 'Thu'],
+                ['F', 'Fri'],
+                ['S', 'Sat'],
+                ['S', 'Sun'],
+              ].map(([shortDay, fullDay]) => (
+                <div key={fullDay} className="px-1.5 sm:px-2.5 py-2 text-left">
+                  <span className="sm:hidden" aria-hidden="true">{shortDay}</span>
+                  <span className="hidden sm:inline">{fullDay}</span>
+                  <span className="sr-only sm:hidden">{fullDay}</span>
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-7">
+              {monthCells.map((cell) => {
+                const info = getItemsForDate(cell.dateKey);
+                const isToday = cell.dateKey === todayKey;
+                const isSelected = cell.dateKey === anchorDate;
+                const hasSignal = info.events.length > 0 || info.tasks.length > 0 || info.habitsDone > 0;
+                return (
+                  <button
+                    key={cell.dateKey}
+                    type="button"
+                    onClick={() => setAnchorDate(cell.dateKey)}
+                    onDoubleClick={() => {
+                      setAnchorDate(cell.dateKey);
+                      setView('day');
+                    }}
+                    aria-pressed={isSelected}
+                    className={`relative min-w-0 min-h-[60px] sm:min-h-[72px] xl:min-h-[80px] p-1.5 sm:p-2 text-left flex flex-col justify-between border-b border-r border-[var(--border-subtle)]/75 transition-colors cursor-pointer overflow-hidden ${
+                      !cell.inMonth ? 'opacity-35' : ''
+                    } ${
+                      isSelected
+                        ? 'bg-[var(--accent-soft)]/70'
+                        : isToday
+                          ? 'bg-[var(--endfield-accent)]/8 hover:bg-[var(--accent-soft)]/45'
+                          : 'hover:bg-[var(--surface-subtle)]/70'
+                    }`}
+                  >
+                    {isSelected && (
                       <span
-                        className={`text-[10.5px] font-mono tabular-nums inline-flex items-center justify-center w-5 h-5 chamfer-xs ${
-                          isToday ? 'bg-[var(--accent-primary)] text-[var(--accent-ink)] font-bold' : 'text-[var(--ink-primary)]'
+                        aria-hidden="true"
+                        className="absolute inset-x-0 top-0 h-[2px] bg-[var(--endfield-accent)]"
+                      />
+                    )}
+                    <div className="flex items-center justify-between gap-1 w-full">
+                      <span
+                        className={`text-[11px] font-mono vossan-tabular inline-flex items-center justify-center min-w-[20px] h-5 px-1 ${
+                          isToday
+                            ? 'bg-[var(--endfield-accent)] text-[var(--accent-ink)] font-bold'
+                            : isSelected
+                              ? 'text-[var(--endfield-accent)] font-bold'
+                              : 'text-[var(--ink-primary)]'
                         }`}
                       >
                         {Number(cell.dateKey.slice(8))}
                       </span>
-                      <div className="space-y-0.5 w-full min-w-0">
-                        {info.events.slice(0, 1).map((ev) => (
-                          <p key={ev.id} className="text-[10px] truncate text-[var(--accent-strong)] dark:text-[var(--accent-primary)] font-medium">
-                            <span className="hidden sm:inline">{ev.startTime} </span>{ev.title}
-                          </p>
-                        ))}
-                        {(info.tasks.length > 0 || info.habitsScheduled > 0) && (
-                          <p className="text-[10px] font-mono tabular-nums text-[var(--ink-muted)] truncate">
-                            {info.tasks.length > 0 ? `${info.tasks.filter((t) => t.completed).length}/${info.tasks.length}t` : ''}
-                            {info.tasks.length > 0 && info.habitsScheduled > 0 ? ' · ' : ''}
-                            {info.habitsScheduled > 0 ? `${info.habitsDone}/${info.habitsScheduled}h` : ''}
-                          </p>
-                        )}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </ChamferPanel>
+                      {hasSignal && (
+                        <span className="flex items-center gap-0.5 shrink-0" aria-hidden="true">
+                          {info.events.length > 0 && (
+                            <span className="w-1.5 h-1.5 rounded-full bg-[var(--endfield-accent)]" />
+                          )}
+                          {info.tasks.length > 0 && (
+                            <span className="w-1.5 h-1.5 rounded-full bg-[var(--endfield-signal)]" />
+                          )}
+                        </span>
+                      )}
+                    </div>
+                    <div className="space-y-0.5 w-full min-w-0">
+                      {info.events.slice(0, 1).map((ev) => (
+                        <p key={ev.id} className="text-[10px] truncate text-[var(--endfield-accent)] font-medium leading-tight">
+                          <span className="hidden sm:inline font-mono">{ev.startTime} </span>
+                          {ev.title}
+                        </p>
+                      ))}
+                      {(info.tasks.length > 0 || info.habitsScheduled > 0) && (
+                        <p className="text-[9.5px] font-mono vossan-tabular text-[var(--ink-muted)] truncate">
+                          {info.tasks.length > 0 ? `${info.tasks.filter((t) => t.completed).length}/${info.tasks.length}t` : ''}
+                          {info.tasks.length > 0 && info.habitsScheduled > 0 ? ' · ' : ''}
+                          {info.habitsScheduled > 0 ? `${info.habitsDone}/${info.habitsScheduled}h` : ''}
+                        </p>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-            {/* Right 3-Col Selected Day Snapshot */}
-            <ChamferPanel as="aside" chamfer="md" variant="quiet" className="lg:col-span-3 p-3.5 flex flex-col justify-between gap-2.5 min-w-0">
-              <div className="space-y-2.5">
-                <SectionHeader
-                  title="Day Snapshot"
-                  subtitle={formatShortDate(anchorDate)}
-                />
-                <div className="hud-row-list">
-                  {[
-                    ['Events', String(snapshot.events.length)],
-                    ['Tasks', `${snapshot.tasks.filter((t) => t.completed).length}/${snapshot.tasks.length}`],
-                    ['Habits', `${snapshot.habitsDone}/${snapshot.habitsScheduled}`],
-                  ].map(([label, value]) => (
-                    <div key={label} className="flex items-center justify-between py-1.5 first:pt-0">
-                      <span className="text-xs text-[var(--ink-secondary)]">{label}</span>
-                      <span className="font-mono text-xs font-semibold tabular-nums text-[var(--ink-primary)]">
-                        {value}
-                      </span>
-                    </div>
-                  ))}
+          {/* Sleek Docked Day-Inspector Rail (4 cols, Hairline Left Rail, Zero Box-in-Box) */}
+          <aside className="lg:col-span-4 vossan-day-inspector flex flex-col justify-between gap-4 min-w-0">
+            <div className="space-y-4">
+              <div className="flex items-baseline justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
+                <div>
+                  <span className="block font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--endfield-accent)]">
+                    DAY INSPECTOR
+                  </span>
+                  <h2 className="font-display text-lg font-bold tracking-tight text-[var(--ink-primary)] mt-0.5">
+                    {formatDisplayDate(anchorDate)}
+                  </h2>
                 </div>
-                <div className="space-y-1.5 pt-2 border-t border-[var(--border-subtle)]">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                    Scheduled Items
-                  </p>
-                  {snapshot.events.length === 0 && snapshot.tasks.length === 0 ? (
-                    <p className="text-xs text-[var(--ink-muted)]">
-                      No items scheduled.
-                    </p>
-                  ) : (
-                    <div className="hud-row-list">
-                      {snapshot.events.slice(0, 4).map((ev) => (
-                        <div
-                          key={ev.id}
-                          className="flex items-center justify-between gap-2 py-1.5 first:pt-0"
-                        >
-                          <span className="min-w-0 truncate text-xs font-medium text-[var(--ink-primary)]">
-                            {ev.title}
-                          </span>
-                          <span className="shrink-0 font-mono text-[10px] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                            {ev.startTime}
-                          </span>
-                        </div>
-                      ))}
-                      {snapshot.tasks.slice(0, 4).map((task) => (
-                        <div
-                          key={task.id}
-                          className="flex items-center justify-between gap-2 py-1.5 last:pb-0"
-                        >
-                          <span
-                            className={`min-w-0 truncate text-xs ${
-                              task.completed ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'
-                            }`}
-                          >
-                            {task.title}
-                          </span>
-                          <span className="shrink-0 font-mono text-[10px] text-[var(--ink-muted)]">
-                            {task.estimatedMinutes}m
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setView('day')}
+                  className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)] hover:text-[var(--endfield-accent)] transition-colors cursor-pointer shrink-0"
+                >
+                  Open Day →
+                </button>
               </div>
+
+              {/* Tabular Telemetry Counters */}
+              <div className="grid grid-cols-3 gap-2 pb-3 border-b border-[var(--border-subtle)]/80">
+                {[
+                  ['EVENTS', String(activeDaySnapshot.events.length)],
+                  ['TASKS', `${activeDaySnapshot.tasks.filter((t) => t.completed).length}/${activeDaySnapshot.tasks.length}`],
+                  ['HABITS', `${activeDaySnapshot.habitsDone}/${activeDaySnapshot.habitsScheduled}`],
+                ].map(([label, value]) => (
+                  <div key={label} className="min-w-0">
+                    <span className="block font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                      {label}
+                    </span>
+                    <span className="block font-mono text-base font-bold vossan-tabular text-[var(--ink-primary)] mt-0.5">
+                      {value}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Open Event & Task Stream */}
+              <div className="space-y-2.5">
+                <span className="block font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                  SCHEDULED SIGNALS
+                </span>
+                {activeDaySnapshot.events.length === 0 && activeDaySnapshot.tasks.length === 0 ? (
+                  <div className="py-5 space-y-2.5">
+                    <svg viewBox="0 0 240 44" className="w-full h-11 text-[var(--ink-muted)]" aria-hidden="true">
+                      <line x1="0" y1="22" x2="240" y2="22" stroke="currentColor" strokeOpacity="0.22" strokeDasharray="3 4" />
+                      <polygon points="120,10 132,22 120,34 108,22" fill="none" stroke="var(--endfield-accent)" strokeOpacity="0.65" strokeWidth="1.2" />
+                      <circle cx="120" cy="22" r="2.5" fill="var(--endfield-accent)" />
+                    </svg>
+                    <p className="text-xs text-[var(--ink-secondary)]">
+                      Clear horizon for {formatShortDate(anchorDate)}. Add an event or switch to Planner to deploy tasks.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-[var(--border-subtle)]/75">
+                    {activeDaySnapshot.events.map((ev) => (
+                      <div key={ev.id} className="py-2 flex items-start justify-between gap-2.5">
+                        <div className="min-w-0 border-l-2 border-l-[var(--endfield-accent)] pl-2.5">
+                          <p className="text-xs font-semibold text-[var(--ink-primary)] truncate">{ev.title}</p>
+                          <p className="font-mono text-[10px] vossan-tabular text-[var(--ink-muted)]">
+                            {ev.startTime} – {ev.endTime} · {ev.category}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteEvent(ev)}
+                          aria-label={`Delete event ${ev.title}`}
+                          className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                    {activeDaySnapshot.tasks.slice(0, 6).map((task) => (
+                      <div key={task.id} className="py-2 flex items-center justify-between gap-2">
+                        <span
+                          className={`min-w-0 truncate text-xs ${
+                            task.completed ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'
+                          }`}
+                        >
+                          {task.completed ? '✓ ' : '○ '}
+                          {task.title}
+                        </span>
+                        <span className="shrink-0 font-mono text-[10px] vossan-tabular text-[var(--ink-muted)]">
+                          {task.estimatedMinutes}m
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center gap-2">
               <Button
                 size="sm"
                 variant="secondary"
-                className="w-full"
+                className="flex-1"
                 onClick={() => {
                   setEvDate(anchorDate);
                   setEventModalOpen(true);
@@ -1700,47 +1844,62 @@ export const CalendarPage: React.FC = () => {
                 <Plus className="w-3.5 h-3.5" />
                 Add Event for {formatShortDate(anchorDate)}
               </Button>
-            </ChamferPanel>
-          </div>
-        );
-      })()}
+            </div>
+          </aside>
+        </div>
+      )}
 
       {view === 'week' && (
-        <div className="grid md:grid-cols-7 gap-2 items-stretch lg:min-h-0 lg:flex-1">
+        <div className="grid grid-cols-1 md:grid-cols-7 divide-y md:divide-y-0 md:divide-x divide-[var(--border-subtle)] border-t border-b border-[var(--border-subtle)] flex-1 min-h-0">
           {weekDays.map((day) => {
             const info = getItemsForDate(day);
-            const isToday = day === toDateKey();
+            const isToday = day === todayKey;
+            const isSelected = day === anchorDate;
             const isEmpty = info.events.length === 0 && info.tasks.length === 0;
             return (
-              <ChamferPanel
+              <div
                 key={day}
-                chamfer="sm"
-                accentTop={isToday}
-                className={`p-2.5 min-h-[240px] flex flex-col justify-between gap-2 ${isToday ? 'border-[var(--accent-primary)]' : ''}`}
+                className={`relative p-3 min-h-[260px] flex flex-col justify-between gap-3 ${
+                  isToday ? 'bg-[var(--endfield-accent)]/6' : ''
+                }`}
               >
-                <div className="space-y-2 flex-1 flex flex-col">
+                {isToday && (
+                  <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[2px] bg-[var(--endfield-accent)]" />
+                )}
+                <div className="space-y-2.5 flex-1 flex flex-col">
                   <button
                     type="button"
                     onClick={() => {
                       setAnchorDate(day);
                       setView('day');
                     }}
-                    className="text-left w-full cursor-pointer pb-1.5 border-b border-[var(--border-subtle)]"
+                    className="text-left w-full cursor-pointer pb-2 border-b border-[var(--border-subtle)]/80"
                   >
-                    <p className="font-display text-xs font-semibold text-[var(--ink-primary)]">{formatShortDate(day)}</p>
-                    <p className="text-[10px] font-mono text-[var(--ink-muted)]">
+                    <p
+                      className={`font-display text-xs font-bold uppercase tracking-[0.04em] ${
+                        isToday || isSelected ? 'text-[var(--endfield-accent)]' : 'text-[var(--ink-primary)]'
+                      }`}
+                    >
+                      {formatShortDate(day)}
+                    </p>
+                    <p className="text-[10px] font-mono vossan-tabular text-[var(--ink-muted)] mt-0.5">
                       {info.habitsDone}/{info.habitsScheduled} habits
                     </p>
                   </button>
                   {isEmpty ? (
-                    <div className="flex-1 flex items-center justify-center text-center chamfer-xs border border-dashed border-[var(--border-subtle)] bg-[var(--surface-canvas)]/40 px-1.5 py-3">
-                      <span className="font-mono text-[9.5px] text-[var(--ink-muted)]">Open day</span>
+                    <div className="flex-1 flex items-center justify-center py-6">
+                      <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]/70">
+                        CLEAR
+                      </span>
                     </div>
                   ) : (
-                    <div className="space-y-1">
+                    <div className="space-y-1.5">
                       {info.events.map((ev) => (
-                        <div key={ev.id} className="text-[11px] p-1.5 chamfer-xs bg-[var(--accent-soft)] border border-[var(--accent-primary)]/30 text-[var(--ink-primary)]">
-                          <span className="font-mono text-[9.5px] block text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">{ev.startTime}</span>
+                        <div
+                          key={ev.id}
+                          className="text-[11px] pl-2 py-1 border-l-2 border-l-[var(--endfield-accent)] bg-[var(--accent-soft)]/50 text-[var(--ink-primary)]"
+                        >
+                          <span className="font-mono text-[9.5px] block text-[var(--endfield-accent)]">{ev.startTime}</span>
                           <span className="font-medium line-clamp-2">{ev.title}</span>
                         </div>
                       ))}
@@ -1759,11 +1918,11 @@ export const CalendarPage: React.FC = () => {
                     setEvDate(day);
                     setEventModalOpen(true);
                   }}
-                  className="w-full py-1 chamfer-xs border border-[var(--border-subtle)] font-mono text-[9.5px] uppercase tracking-[0.06em] text-[var(--ink-muted)] hover:border-[var(--accent-primary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
+                  className="w-full py-1.5 border-t border-[var(--border-subtle)]/70 font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--ink-muted)] hover:text-[var(--endfield-accent)] cursor-pointer transition-colors text-left"
                 >
-                  + Event
+                  + Add Event
                 </button>
-              </ChamferPanel>
+              </div>
             );
           })}
         </div>
@@ -1772,36 +1931,45 @@ export const CalendarPage: React.FC = () => {
       {view === 'day' && (() => {
         const info = getItemsForDate(anchorDate);
         return (
-          <div className="grid lg:grid-cols-2 gap-3 items-stretch lg:min-h-0 lg:flex-1">
-            <ChamferPanel chamfer="md" accentTop className="p-3.5 min-h-[240px] flex flex-col gap-2.5">
-              <SectionHeader title="Scheduled Events" subtitle={`${info.events.length} events`} />
+          <div className="grid lg:grid-cols-12 gap-6 items-start flex-1 min-h-0 pt-1">
+            <section className="lg:col-span-7 space-y-3 min-w-0">
+              <div className="flex items-baseline justify-between pb-2 border-b border-[var(--border-subtle)]">
+                <h2 className="font-display text-sm font-bold uppercase tracking-[0.08em] text-[var(--ink-primary)]">
+                  Scheduled Events
+                </h2>
+                <span className="font-mono text-[10.5px] vossan-tabular text-[var(--ink-muted)]">
+                  {info.events.length} scheduled
+                </span>
+              </div>
               {info.events.length === 0 ? (
-                <EmptyState
-                  compact
-                  className="flex-1"
-                  title="No events scheduled"
-                  action={
-                    <Button size="sm" onClick={() => { setEvDate(anchorDate); setEventModalOpen(true); }}>
-                      Add Event
-                    </Button>
-                  }
-                />
+                <div className="py-10 flex flex-col items-center text-center gap-3">
+                  <svg viewBox="0 0 280 54" className="w-full max-w-[280px] h-12 text-[var(--ink-muted)]" aria-hidden="true">
+                    <line x1="12" y1="27" x2="268" y2="27" stroke="currentColor" strokeOpacity="0.22" strokeDasharray="4 4" />
+                    <polygon points="140,8 159,27 140,46 121,27" fill="none" stroke="var(--endfield-accent)" strokeWidth="1.3" />
+                    <circle cx="140" cy="27" r="3" fill="var(--endfield-accent)" />
+                  </svg>
+                  <p className="text-xs text-[var(--ink-secondary)]">No events scheduled for {formatDisplayDate(anchorDate)}.</p>
+                  <Button size="sm" variant="secondary" onClick={() => { setEvDate(anchorDate); setEventModalOpen(true); }}>
+                    <Plus className="w-3.5 h-3.5" />
+                    Add Event
+                  </Button>
+                </div>
               ) : (
-                <ul className="divide-y divide-[var(--border-subtle)]">
+                <ul className="divide-y divide-[var(--border-subtle)]/80">
                   {info.events.map((ev) => (
-                    <li key={ev.id} className="py-2 flex items-start justify-between gap-2.5">
-                      <div>
-                        <p className="text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">{ev.title}</p>
-                        <p className="text-[11px] font-mono text-[var(--ink-muted)]">
+                    <li key={ev.id} className="py-3 flex items-start justify-between gap-3">
+                      <div className="border-l-2 border-l-[var(--endfield-accent)] pl-3 min-w-0">
+                        <p className="text-sm font-semibold text-[var(--ink-primary)]">{ev.title}</p>
+                        <p className="text-[11px] font-mono vossan-tabular text-[var(--ink-muted)] mt-0.5">
                           {ev.startTime} – {ev.endTime} · {ev.category}
                         </p>
-                        {ev.notes && <p className="text-xs text-[var(--ink-secondary)] mt-0.5">{ev.notes}</p>}
+                        {ev.notes && <p className="text-xs text-[var(--ink-secondary)] mt-1">{ev.notes}</p>}
                       </div>
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteEvent(ev)}
                         aria-label={`Delete event ${ev.title}`}
-                        className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                        className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer shrink-0"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -1809,32 +1977,35 @@ export const CalendarPage: React.FC = () => {
                   ))}
                 </ul>
               )}
-            </ChamferPanel>
+            </section>
 
-            <ChamferPanel chamfer="md" accentTop accentColor="var(--signal-emerald)" className="p-3.5 min-h-[240px] flex flex-col gap-2.5">
-              <SectionHeader
-                title="Tasks & Habits"
-                subtitle={`${info.tasks.length} tasks · ${info.habitsDone}/${info.habitsScheduled} habits done`}
-              />
+            <section className="lg:col-span-5 vossan-day-inspector space-y-3 min-w-0">
+              <div className="flex items-baseline justify-between pb-2 border-b border-[var(--border-subtle)]">
+                <h2 className="font-display text-sm font-bold uppercase tracking-[0.08em] text-[var(--ink-primary)]">
+                  Tasks & Habits
+                </h2>
+                <span className="font-mono text-[10.5px] vossan-tabular text-[var(--ink-muted)]">
+                  {info.tasks.length} tasks · {info.habitsDone}/{info.habitsScheduled} habits
+                </span>
+              </div>
               {info.tasks.length === 0 ? (
-                <EmptyState
-                  compact
-                  className="flex-1"
-                  title="No tasks scheduled"
-                />
+                <p className="text-xs text-[var(--ink-muted)] py-6">No tasks scheduled for this day.</p>
               ) : (
-                <ul className="space-y-1">
+                <ul className="divide-y divide-[var(--border-subtle)]/75">
                   {info.tasks.map((t) => (
-                    <li key={t.id} className="text-xs flex items-center justify-between py-1.5 border-b border-[var(--border-subtle)] last:border-0">
+                    <li key={t.id} className="text-xs flex items-center justify-between gap-2 py-2.5">
                       <span className={t.completed ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'}>
+                        {t.completed ? '✓ ' : '○ '}
                         {t.title}
                       </span>
-                      <span className="text-[10.5px] font-mono text-[var(--ink-muted)]">{t.block} · {t.estimatedMinutes}m</span>
+                      <span className="text-[10.5px] font-mono vossan-tabular text-[var(--ink-muted)] shrink-0">
+                        {t.block} · {t.estimatedMinutes}m
+                      </span>
                     </li>
                   ))}
                 </ul>
               )}
-            </ChamferPanel>
+            </section>
           </div>
         );
       })()}
