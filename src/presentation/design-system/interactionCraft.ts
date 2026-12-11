@@ -701,8 +701,11 @@ export function useDelegatedHardwareSurface(enabled = true): void {
 
     const onPointerDown = (e: PointerEvent) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      const target = e.target instanceof Element ? e.target.closest<HTMLElement>(HARDWARE_SURFACE_SELECTOR) : null;
+      const rawTarget = e.target instanceof Element ? e.target : null;
+      const target = rawTarget?.closest<HTMLElement>(HARDWARE_SURFACE_SELECTOR) ?? null;
       if (!target || target.classList.contains('vossan-bay-hero')) return;
+      const nestedInteractive = rawTarget?.closest('button, a, input, select, textarea, summary, [role="button"]');
+      if (nestedInteractive && nestedInteractive !== target) return;
       clearPressed();
       target.setAttribute('data-pressed', 'true');
       pressedEl = target;

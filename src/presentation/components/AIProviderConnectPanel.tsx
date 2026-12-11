@@ -154,15 +154,17 @@ const AIStudioCopyGuide: React.FC<{ compact?: boolean }> = ({ compact = false })
           <span className="absolute inset-0 chamfer-xs border-2 border-[var(--accent-primary)]" />
         </div>
 
-        <div
+      </div>
+
+      {/* Callout positioned cleanly below the toolbar image so it never overlaps adjacent icons */}
+      <div className="flex items-center gap-2 pl-[4%] sm:pl-[9%] pt-0.5">
+        <span
           aria-hidden="true"
-          className="pointer-events-none hidden sm:flex items-center gap-1.5 absolute left-[22.5%] top-1/2 -translate-y-1/2"
-        >
-          <span className="w-5 h-px bg-[var(--accent-primary)]" />
-          <span className="px-2 py-0.5 chamfer-xs bg-[#08090C]/95 border border-[var(--accent-primary)]/80 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--accent-strong)] whitespace-nowrap">
-            Click this icon to copy your key
-          </span>
-        </div>
+          className="inline-block w-2 h-2 rotate-45 border-l-2 border-t-2 border-[var(--accent-primary)] shrink-0"
+        />
+        <span className="px-2 py-0.5 chamfer-xs bg-[var(--surface-elevated)] border border-[var(--accent-primary)]/70 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+          Click this icon to copy your key
+        </span>
       </div>
     </div>
   );
@@ -304,7 +306,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
   const [geminiKeyInput, setGeminiKeyInput] = useState('');
   const [showGeminiKey, setShowGeminiKey] = useState(false);
   const [openedStudio, setOpenedStudio] = useState(false);
-  const [showCopyGuide, setShowCopyGuide] = useState(true);
+  const [showCopyGuide, setShowCopyGuide] = useState(false);
 
   const [customBaseUrl, setCustomBaseUrl] = useState('');
   const [customKeyInput, setCustomKeyInput] = useState('');
@@ -330,7 +332,6 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
     }
   });
   const [geminiTermsReviewedConfirmed, setGeminiTermsReviewedConfirmed] = useState(false);
-  const [settingsStep, setSettingsStep] = useState<1 | 2 | 3>(1);
   const [showEligibilityDetails, setShowEligibilityDetails] = useState(mode !== 'settings');
   useEffect(() => {
     if (mode === 'settings') setShowEligibilityDetails(false);
@@ -1145,35 +1146,6 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
         </div>
       )}
 
-      {mode === 'settings' && selectedProvider === 'gemini' && (
-        <div className="grid grid-cols-3 gap-1.5" role="tablist" aria-label="Gemini setup steps">
-          {(
-            [
-              [1, '1 · Get Key', step1Done],
-              [2, '2 · Paste Key', step2Done],
-              [3, '3 · Test', step3Done],
-            ] as const
-          ).map(([step, label, done]) => (
-            <button
-              key={step}
-              type="button"
-              role="tab"
-              aria-selected={settingsStep === step}
-              onClick={() => setSettingsStep(step)}
-              className={`min-h-[28px] px-2 py-1 chamfer-xs border font-mono text-[10px] uppercase tracking-[0.06em] transition-colors cursor-pointer ${
-                settingsStep === step
-                  ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)] font-semibold'
-                  : done
-                    ? 'border-[var(--signal-emerald)]/40 text-[var(--ink-secondary)]'
-                    : 'border-[var(--border-subtle)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-
       {loadingConfig ? (
         <p className="text-xs font-mono text-[var(--ink-muted)] py-2">Loading provider configuration...</p>
       ) : displayProvider === 'gemini' ? (
@@ -1295,7 +1267,6 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
           </div>
 
           {/* STEP 1: GET GEMINI API KEY */}
-          {(mode !== 'settings' || settingsStep === 1) && (
           <div
             className={`p-2.5 chamfer-sm border transition-colors space-y-2 ${
               step1Done
@@ -1311,7 +1282,7 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                     Get Your Free Gemini API Key
                   </h2>
                   <p className="text-xs text-[var(--ink-secondary)] leading-snug">
-                    Takes ~30 seconds in Google AI Studio — follow the 4 steps below, then paste your key in Step 2.
+                    Takes ~30 seconds in Google AI Studio — create a key, copy it, then paste it in Step 2 below.
                   </p>
                 </div>
               </div>
@@ -1331,42 +1302,27 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                   Get Gemini API Key
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
-                {mode === 'settings' && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => setSettingsStep(2)}
-                  >
-                    Next: Paste Key
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Button>
-                )}
+
               </div>
             </div>
 
-            {/* Step-by-Step Visual Guide (Always visible on Step 1 in settings; collapsible in stacked onboarding) */}
-            {mode === 'settings' ? (
-              <AIStudioCopyGuide compact />
-            ) : (
-              <div className="space-y-1.5">
-                <button
-                  type="button"
-                  onClick={() => setShowCopyGuide((v) => !v)}
-                  aria-expanded={showCopyGuide}
-                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer"
-                >
-                  {showCopyGuide ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                  {showCopyGuide ? 'Hide step-by-step key guide' : 'Show step-by-step guide & where to click in Google AI Studio'}
-                </button>
-                {showCopyGuide && <AIStudioCopyGuide />}
-              </div>
-            )}
+            {/* Step-by-Step Visual Walkthrough (Collapsed by default so Step 1 + Step 2 fit above the fold) */}
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                data-testid="toggle-copy-guide-button"
+                onClick={() => setShowCopyGuide((v) => !v)}
+                aria-expanded={showCopyGuide}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer"
+              >
+                {showCopyGuide ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                {showCopyGuide ? 'Hide visual walkthrough' : 'Show visual walkthrough (where to click in Google AI Studio)'}
+              </button>
+              {showCopyGuide && <AIStudioCopyGuide compact={mode === 'settings'} />}
+            </div>
           </div>
-          )}
 
           {/* STEP 2: PASTE API KEY */}
-          {(mode !== 'settings' || settingsStep === 2) && (
           <div
             className={`p-2.5 chamfer-sm border transition-colors space-y-2 ${
               step2Done && isConnected
@@ -1456,7 +1412,6 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                       type="button"
                       size="sm"
                       onClick={() => {
-                        setSettingsStep(3);
                         void handleTestConnection();
                       }}
                       disabled={testing || savingGeminiDeclaration || (!hasValidTypedGeminiKey && !geminiKeyStored && !geminiEnvReady)}
@@ -1478,24 +1433,14 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
                       <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
                       Format: <code className="font-mono text-[var(--ink-primary)]">AIza…</code> (~39 chars, no spaces) · stored only in this browser.
                     </span>
-                    {mode === 'settings' && (
-                      <button
-                        type="button"
-                        onClick={() => setSettingsStep(1)}
-                        className="text-[11px] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer"
-                      >
-                        ← Need a key? View guide
-                      </button>
-                    )}
+
                   </div>
                 )}
               </div>
             </div>
           </div>
-          )}
 
           {/* STEP 3: TEST CONNECTION */}
-          {(mode !== 'settings' || settingsStep === 3) && (
           <div
             className={`p-2.5 chamfer-sm border transition-colors space-y-2 ${
               isConnected
@@ -1629,7 +1574,6 @@ export const AIProviderConnectPanel: React.FC<AIProviderConnectPanelProps> = ({
               </div>
             )}
           </div>
-          )}
 
           {/* STEP 4: CONTINUE TO PERSONAL CALIBRATION (Onboarding Mode Only) */}
           {mode === 'onboarding' && onContinue && (

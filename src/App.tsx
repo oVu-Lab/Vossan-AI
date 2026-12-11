@@ -87,6 +87,42 @@ export function preloadRouteForPath(pathname: string): Promise<void> {
   return NotFoundPage.preload();
 }
 
+const RouteScrollManager: React.FC = () => {
+  const { pathname, hash } = useLocation();
+
+  useEffect(() => {
+    if (hash) {
+      const targetId = hash.slice(1);
+      if (!targetId) return;
+      let retryTimer: number | null = null;
+      const scrollToAnchor = (): boolean => {
+        const el = document.getElementById(targetId);
+        if (!el) return false;
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return true;
+      };
+      const rafId = window.requestAnimationFrame(() => {
+        if (!scrollToAnchor()) {
+          retryTimer = window.setTimeout(scrollToAnchor, 140);
+        }
+      });
+      return () => {
+        window.cancelAnimationFrame(rafId);
+        if (retryTimer !== null) window.clearTimeout(retryTimer);
+      };
+    }
+
+    if (isPublicMarketingPath(pathname) || pathname === '/onboarding' || window.scrollY > 0) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    }
+    return undefined;
+  }, [pathname, hash]);
+
+  return null;
+};
+
 export const PublicRoute: React.FC = () => {
   const { pathname } = useLocation();
 
@@ -121,6 +157,7 @@ export function App() {
     <MotionConfig reducedMotion="user">
     <MarketingServicesProvider getWaitlistTurnstileToken={getWaitlistTurnstileToken}>
       <BrowserRouter>
+        <RouteScrollManager />
         <PublicRoute />
         {launchRequested && (
           <Suspense fallback={null}>
