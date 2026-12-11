@@ -185,6 +185,33 @@
 /* -------------------------------------------------------------------------- */
 /* 1. Atmospheric Volumetric Cockpit Canvas (Jet-Obsidian / Aerospace Ceramic)*/
 /* -------------------------------------------------------------------------- */
+/* Hollow out .hud-plate-frame interior so translucent .hud-plate-fill cleanly reveals optical data-stream */
+.hud-plate-frame.hud-octagon {
+  --_w: var(--hud-frame-w, 1px);
+  --_ci: calc(var(--hud-plate-cut) + var(--_w) * 0.4142);
+  clip-path: polygon(
+    evenodd,
+    var(--hud-plate-cut) 0,
+    calc(100% - var(--hud-plate-cut)) 0,
+    100% var(--hud-plate-cut),
+    100% calc(100% - var(--hud-plate-cut)),
+    calc(100% - var(--hud-plate-cut)) 100%,
+    var(--hud-plate-cut) 100%,
+    0 calc(100% - var(--hud-plate-cut)),
+    0 var(--hud-plate-cut),
+    var(--hud-plate-cut) 0,
+    var(--_ci) var(--_w),
+    var(--_w) var(--_ci),
+    var(--_w) calc(100% - var(--_ci)),
+    var(--_ci) calc(100% - var(--_w)),
+    calc(100% - var(--_ci)) calc(100% - var(--_w)),
+    calc(100% - var(--_w)) calc(100% - var(--_ci)),
+    calc(100% - var(--_w)) var(--_ci),
+    calc(100% - var(--_ci)) var(--_w),
+    var(--_ci) var(--_w)
+  );
+}
+
 .dark .hud-plate-fill,
 .dark .vossan-cockpit-stage {
   background-color: rgba(7, 10, 17, 0.80);
@@ -2401,6 +2428,7 @@ html[data-hud-intensity="minimal"] .vossan-optical-field {
     pointer-events: none;
     z-index: 1;
     opacity: 0;
+    transform: none !important;
     transition: opacity 180ms ease;
     background: radial-gradient(
       260px circle at var(--mx) var(--my),
