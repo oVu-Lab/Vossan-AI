@@ -44,7 +44,7 @@ export function buildTeenFreeResultsMessage(
   if (eligibleProviders.length > 0) {
     return `These verified 13+ OpenAI-compatible providers offer an ongoing free API tier and work directly from your browser as of ${PROVIDER_GUIDE_LAST_VERIFIED}. Under-18 users should check each provider’s rules and get a parent or guardian’s permission where required. Pick one to pre-fill its Base URL, then paste your own API key.`;
   }
-  return `As of ${PROVIDER_GUIDE_LAST_VERIFIED}, none of the verified 13+ OpenAI-compatible providers that work directly from a browser offer an ongoing free API tier. Cerebras and Fireworks AI offer one-time starter credits (then paid), Mistral, Hugging Face, OpenAI, Together AI, and DeepSeek require paid credits, OpenRouter, Groq, and Cohere require users to be 18+, SambaNova, NVIDIA NIM, and Cloudflare Workers AI do not support browser-direct CORS, GitHub Models was retired on July 30, 2026, and local Ollama is not supported in Vossan AI yet. Every non-AI feature in Vossan AI works completely free offline without an AI key.`;
+  return `As of ${PROVIDER_GUIDE_LAST_VERIFIED}, none of the verified 13+ OpenAI-compatible providers that work directly from a browser offer an ongoing free API tier in the US. If you want a free tier, a parent or legal guardian (18+) can create their own account with one of the recommended 18+ free-tier API providers (such as Google Gemini, OpenRouter, Groq, or Cohere), agree to that provider’s terms, and give you an API key to paste into Vossan AI with their permission. Otherwise, Cerebras and Fireworks AI offer one-time starter credits (then paid), and Mistral, Hugging Face, OpenAI, Together AI, and DeepSeek require paid credits. Every non-AI feature in Vossan AI also works completely free offline without an AI key.`;
 }
 
 const teenFreeProviders = getEligibleGuideProviders('13_17', true);
@@ -116,6 +116,7 @@ export const PROVIDER_GUIDE_NODES: Readonly<Record<ProviderGuideNodeId, Provider
     message: buildTeenFreeResultsMessage(teenFreeProviders),
     providers: teenFreeProviders,
     choices: [
+      { label: 'View 18+ free-tier providers (for a parent)', nextNodeId: 'results_adult_free' },
       { label: 'See starter-credit & paid 13+ providers', nextNodeId: 'results_teen_paid' },
       { label: 'What about Ollama?', nextNodeId: 'about_ollama' },
       { label: "I'm ready to connect", action: 'ready_to_connect' },

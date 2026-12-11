@@ -21,6 +21,7 @@ export type ProviderGuideBrowserDirect = 'yes' | 'no';
 export type ProviderGuidePricingTier = 'free_ongoing' | 'starter_credits' | 'paid';
 
 export type ProviderGuideId =
+  | 'gemini'
   | 'mistral'
   | 'huggingface'
   | 'openai'
@@ -173,6 +174,20 @@ export const PROVIDER_GUIDE_PROVIDERS: readonly ProviderGuideEntry[] = [
     baseUrl: 'https://api.deepseek.com/v1',
     signupUrl: 'https://platform.deepseek.com/api_keys',
     termsUrl: 'https://cdn.deepseek.com/policies/en-US/deepseek-terms-of-use.html',
+  },
+  {
+    id: 'gemini',
+    name: 'Google Gemini',
+    ageGroup: '18_plus',
+    ageNote: '18+ required under Google’s Gemini API Additional Terms (regional restrictions apply).',
+    hasFreeTier: true,
+    pricingTier: 'free_ongoing',
+    freeNote:
+      'Ongoing free API tier available in Google AI Studio with rate limits. Outside the EEA, UK, and Switzerland, Google may use unpaid prompts to improve its products.',
+    browserDirect: 'yes',
+    baseUrl: '',
+    signupUrl: 'https://aistudio.google.com/apikey',
+    termsUrl: 'https://ai.google.dev/gemini-api/terms',
   },
   {
     id: 'openrouter',
