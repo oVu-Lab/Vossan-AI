@@ -156,7 +156,7 @@
 			"vars": {
 				"ENVIRONMENT": "preview",
 				"PREVIEW_PREMIUM_FREE_FOR_ALL": "true",
-				"ALLOWED_ORIGINS": "https://REPLACE_WITH_PREVIEW_BRANCH.vossan-ai.pages.dev",
+				"ALLOWED_ORIGINS": "https://*.vossan-ai.pages.dev",
 				"TURNSTILE_ENABLED": "false",
 				"TURNSTILE_FAIL_MODE": "closed",
 				"TURNSTILE_EXPECTED_HOSTNAME": "REPLACE_WITH_PREVIEW_BRANCH.vossan-ai.pages.dev",

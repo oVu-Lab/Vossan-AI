@@ -10,20 +10,107 @@ export const IDEMPOTENCY_HEADER_NAME = 'idempotency-key';
 export const AUTH_SESSION_COOKIE_NAME = 'meridian_auth_sid';
 
 const CSRF_TOKEN_TTL_MS = 15 * 60 * 1000;
+const SINGLE_DNS_LABEL_REGEX = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+const MULTI_LABEL_DOMAIN_REGEX =
+  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
 
 export interface CorsConfig {
   allowedOrigins: readonly string[];
   allowCredentials: boolean;
+  environment?: string;
+}
+
+/**
+ * Validates whether a pattern is an explicit single-label HTTPS wildcard origin,
+ * e.g. `https://*.vossan-ai.pages.dev`.
+ */
+export function isValidPreviewWildcardOrigin(pattern: string): boolean {
+  const normalized = pattern.trim().replace(/\/+$/, '').toLowerCase();
+  if (!normalized.startsWith('https://*.')) return false;
+  const baseHost = normalized.slice('https://*.'.length);
+  if (!baseHost || baseHost.includes('*') || baseHost.includes('/') || baseHost.includes(':')) {
+    return false;
+  }
+  return MULTI_LABEL_DOMAIN_REGEX.test(baseHost);
+}
+
+/**
+ * Matches a candidate origin against a single-label HTTPS wildcard pattern
+ * (e.g. `https://*.vossan-ai.pages.dev`).
+ *
+ * Strictly requires:
+ * - `https:` protocol, no custom port, no credentials, no path/query/hash
+ * - Exactly one valid DNS label before `.<baseHost>` (rejects bare apex & multi-level subdomains)
+ */
+export function matchesSingleLabelHttpsWildcard(candidateOrigin: string, pattern: string): boolean {
+  if (!isValidPreviewWildcardOrigin(pattern)) return false;
+  const normalizedCandidate = candidateOrigin.trim().replace(/\/+$/, '').toLowerCase();
+  let parsed: URL;
+  try {
+    parsed = new URL(normalizedCandidate);
+  } catch {
+    return false;
+  }
+  if (
+    parsed.protocol !== 'https:' ||
+    parsed.port !== '' ||
+    parsed.username !== '' ||
+    parsed.password !== '' ||
+    parsed.origin.toLowerCase() !== normalizedCandidate
+  ) {
+    return false;
+  }
+
+  const baseHost = pattern.trim().replace(/\/+$/, '').toLowerCase().slice('https://*.'.length);
+  const suffix = `.${baseHost}`;
+  const hostname = parsed.hostname.toLowerCase();
+  if (!hostname.endsWith(suffix)) return false;
+  const label = hostname.slice(0, -suffix.length);
+  return SINGLE_DNS_LABEL_REGEX.test(label);
+}
+
+/**
+ * Checks whether a candidate origin is permitted by `allowedOrigins`.
+ * Single-label HTTPS wildcard entries (e.g. `https://*.vossan-ai.pages.dev`) are
+ * evaluated ONLY when `environment === 'preview'` and fail closed otherwise.
+ */
+export function isOriginAllowed(
+  candidateOrigin: string,
+  allowedOrigins: readonly string[],
+  environment?: string,
+): boolean {
+  const normalizedCandidate = candidateOrigin.trim().replace(/\/+$/, '').toLowerCase();
+  if (!normalizedCandidate) return false;
+  const isPreview = (environment ?? '').trim().toLowerCase() === 'preview';
+
+  return allowedOrigins.some((entry) => {
+    const normalizedEntry = entry.trim().replace(/\/+$/, '').toLowerCase();
+    if (!normalizedEntry) return false;
+    if (normalizedEntry.includes('*')) {
+      if (!isPreview) return false;
+      return matchesSingleLabelHttpsWildcard(normalizedCandidate, normalizedEntry);
+    }
+    return normalizedEntry === normalizedCandidate;
+  });
 }
 
 export function parseAllowedOrigins(raw: string | undefined, environment: string): string[] {
+  const normalizedEnv = environment.trim().toLowerCase();
+  const isPreview = normalizedEnv === 'preview';
+
   const configured = (raw ?? '')
     .split(',')
     .map((o) => o.trim().replace(/\/+$/, ''))
-    .filter(Boolean);
+    .filter((entry) => {
+      if (!entry) return false;
+      if (entry.includes('*')) {
+        return isPreview && isValidPreviewWildcardOrigin(entry);
+      }
+      return true;
+    });
 
   if (configured.length > 0) return configured;
-  if (environment === 'development' || environment === 'local') {
+  if (normalizedEnv === 'development' || normalizedEnv === 'local') {
     return ['http://localhost:3000', 'http://localhost:5173', 'http://localhost:8787'];
   }
   return [];
@@ -42,8 +129,10 @@ export function evaluateCors(
 
   const normalizedOrigin = originHeader.replace(/\/+$/, '');
   const isSameOrigin = normalizedOrigin.toLowerCase() === requestOrigin.toLowerCase();
-  const isExplicitlyAllowed = config.allowedOrigins.some(
-    (o) => o.toLowerCase() === normalizedOrigin.toLowerCase(),
+  const isExplicitlyAllowed = isOriginAllowed(
+    normalizedOrigin,
+    config.allowedOrigins,
+    config.environment,
   );
 
   if (!isSameOrigin && !isExplicitlyAllowed) {
@@ -144,6 +233,7 @@ export async function verifyCsrfAndOrigin(params: {
   request: Request;
   sessionId: string | null;
   allowedOrigins: readonly string[];
+  environment?: string;
   csrfSigningSecret?: string;
   requireStrictCsrfToken?: boolean;
   authSessionId?: string | null;
@@ -153,6 +243,7 @@ export async function verifyCsrfAndOrigin(params: {
     request,
     sessionId,
     allowedOrigins,
+    environment,
     csrfSigningSecret,
     requireStrictCsrfToken,
     authSessionId,
@@ -169,7 +260,7 @@ export async function verifyCsrfAndOrigin(params: {
   if (originHeader) {
     const normalized = originHeader.replace(/\/+$/, '').toLowerCase();
     const sameOrigin = normalized === requestOrigin.toLowerCase();
-    const inAllowlist = allowedOrigins.some((o) => o.replace(/\/+$/, '').toLowerCase() === normalized);
+    const inAllowlist = isOriginAllowed(normalized, allowedOrigins, environment);
     if (!sameOrigin && !inAllowlist) {
       return { ok: false, reason: 'origin_not_allowed' };
     }
@@ -189,9 +280,7 @@ export async function verifyCsrfAndOrigin(params: {
       return { ok: false, reason: 'invalid_referer' };
     }
     const isSameReferer = refererOrigin === requestOrigin.toLowerCase();
-    const isAllowedReferer = allowedOrigins.some(
-      (o) => o.replace(/\/+$/, '').toLowerCase() === refererOrigin,
-    );
+    const isAllowedReferer = isOriginAllowed(refererOrigin, allowedOrigins, environment);
     if (!isSameReferer && !isAllowedReferer) {
       return { ok: false, reason: 'referer_not_allowed' };
     }

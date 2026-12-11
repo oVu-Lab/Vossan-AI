@@ -1,41 +1,33 @@
 {
-	"$schema": "./node_modules/wrangler/config-schema.json",
-	"name": "vossan-ai",
-	"compatibility_date": "2026-11-01",
-	"pages_build_output_dir": "./dist",
-	"services": [
-		{
-			"binding": "MERIDIAN_API",
-			"service": "vossan-ai-production"
-		}
-	],
-	"env": {
-		"preview": {
-			"services": [
-				{
-					"binding": "MERIDIAN_API",
-					"service": "vossan-ai-preview"
-				}
-			]
-		},
-		"production": {
-			"vars": {
-				"VITE_ADSENSE_PUBLISHER_ID": "ca-pub-7845634971708717"
-			},
-			"services": [
-				{
-					"binding": "MERIDIAN_API",
-					"service": "vossan-ai-production"
-				}
-			]
-		}
-	},
-	"d1_databases": [
-		{
-			"binding": "meridian_premium_db_preview",
-			"database_name": "meridian-premium-db-preview",
-			"database_id": "16f51780-dddf-4fe4-bb62-f3999e55270d",
-			"remote": true
-		}
-	]
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "vossan-ai",
+  "compatibility_date": "2026-11-01",
+  "pages_build_output_dir": "./dist",
+  "services": [
+    {
+      "binding": "MERIDIAN_API",
+      "service": "vossan-ai-production"
+    }
+  ],
+  "env": {
+    "preview": {
+      "services": [
+        {
+          "binding": "MERIDIAN_API",
+          "service": "vossan-ai-preview"
+        }
+      ]
+    },
+    "production": {
+      "vars": {
+        "VITE_ADSENSE_PUBLISHER_ID": "ca-pub-7845634971708717"
+      },
+      "services": [
+        {
+          "binding": "MERIDIAN_API",
+          "service": "vossan-ai-production"
+        }
+      ]
+    }
+  }
 }

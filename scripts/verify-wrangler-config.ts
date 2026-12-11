@@ -37,6 +37,38 @@ export interface WranglerValidationResult {
 }
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SINGLE_DNS_LABEL_REGEX = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+const MULTI_LABEL_DOMAIN_REGEX =
+  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+
+function isValidPreviewWildcardOrigin(entry: string): boolean {
+  const normalized = entry.trim().replace(/\/+$/, '').toLowerCase();
+  if (!normalized.startsWith('https://*.')) return false;
+  const baseHost = normalized.slice('https://*.'.length);
+  if (!baseHost || baseHost.includes('*') || baseHost.includes('/') || baseHost.includes(':')) {
+    return false;
+  }
+  return MULTI_LABEL_DOMAIN_REGEX.test(baseHost);
+}
+
+function matchesPreviewWildcard(origin: string, pattern: string): boolean {
+  if (!isValidPreviewWildcardOrigin(pattern)) return false;
+  const normalized = origin.trim().replace(/\/+$/, '').toLowerCase();
+  let parsed: URL;
+  try {
+    parsed = new URL(normalized);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:' || parsed.port !== '' || parsed.origin.toLowerCase() !== normalized) {
+    return false;
+  }
+  const baseHost = pattern.trim().replace(/\/+$/, '').toLowerCase().slice('https://*.'.length);
+  const suffix = `.${baseHost}`;
+  const host = parsed.hostname.toLowerCase();
+  if (!host.endsWith(suffix)) return false;
+  return SINGLE_DNS_LABEL_REGEX.test(host.slice(0, -suffix.length));
+}
 
 export function stripJsoncComments(input: string): string {
   return input
@@ -49,7 +81,7 @@ function isPlaceholderValue(value: unknown): boolean {
   const trimmed = value.trim();
   return (
     trimmed.length === 0 ||
-    trimmed.includes('REPLACE_WITH_') ||
+    /replace_with_/i.test(trimmed) ||
     /\.example(\b|\/|$)/i.test(trimmed)
   );
 }
@@ -202,15 +234,52 @@ export function validateWranglerConfig(
 
   const previewOrigins = String(preview?.vars?.ALLOWED_ORIGINS ?? '')
     .split(',')
-    .map((s) => s.trim().toLowerCase())
+    .map((s) => s.trim().replace(/\/+$/, '').toLowerCase())
     .filter(Boolean);
   const prodOrigins = String(production?.vars?.ALLOWED_ORIGINS ?? '')
     .split(',')
-    .map((s) => s.trim().toLowerCase())
+    .map((s) => s.trim().replace(/\/+$/, '').toLowerCase())
     .filter(Boolean);
+
+  check(previewOrigins.length > 0, 'env.preview.vars.ALLOWED_ORIGINS must not be empty');
   for (const origin of previewOrigins) {
+    if (isPlaceholderValue(origin)) {
+      errors.push(`env.preview.vars.ALLOWED_ORIGINS contains a placeholder (${origin})`);
+      continue;
+    }
+    if (origin.includes('*')) {
+      if (!isValidPreviewWildcardOrigin(origin)) {
+        errors.push(
+          `env.preview.vars.ALLOWED_ORIGINS contains an invalid wildcard pattern (${origin}); only single-label https://*.<domain> patterns are permitted`,
+        );
+      } else {
+        for (const prodOrigin of prodOrigins) {
+          if (matchesPreviewWildcard(prodOrigin, origin)) {
+            errors.push(
+              `env.preview ALLOWED_ORIGINS (${origin}) overlaps env.production ALLOWED_ORIGINS (${prodOrigin})`,
+            );
+          }
+        }
+      }
+      continue;
+    }
+    let parsedPreview: URL | null = null;
+    try {
+      parsedPreview = new URL(origin);
+    } catch {
+      parsedPreview = null;
+    }
+    if (!parsedPreview || parsedPreview.protocol !== 'https:' || parsedPreview.origin.toLowerCase() !== origin) {
+      errors.push(`env.preview.vars.ALLOWED_ORIGINS must use strict https:// origins (got: ${origin})`);
+    }
     if (prodOrigins.includes(origin)) {
       errors.push(`env.preview ALLOWED_ORIGINS (${origin}) overlaps env.production ALLOWED_ORIGINS`);
+    }
+  }
+
+  for (const origin of prodOrigins) {
+    if (origin.includes('*')) {
+      errors.push(`env.production.vars.ALLOWED_ORIGINS must NOT contain wildcard patterns (${origin})`);
     }
   }
 
