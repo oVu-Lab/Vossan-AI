@@ -217,12 +217,20 @@ export const NutritionJournalPage: React.FC = () => {
     });
   };
 
-  const emitMealXpVfxFromElement = (el: HTMLElement | null) => {
+  const getElementCenter = (el: HTMLElement | null): { x: number; y: number } | null => {
     const rect = el?.getBoundingClientRect();
-    if (!rect || (rect.width === 0 && rect.height === 0)) return;
-    emitMechaVfx({
+    if (!rect || (rect.width === 0 && rect.height === 0)) return null;
+    return {
       x: Math.round(rect.left + rect.width / 2),
       y: Math.round(rect.top + rect.height / 2),
+    };
+  };
+
+  const emitMealXpVfxAt = (origin: { x: number; y: number } | null) => {
+    if (!origin) return;
+    emitMechaVfx({
+      x: origin.x,
+      y: origin.y,
       color: '#22FF9B',
       xpLabel: `+${XP_RULES.mealLogged} XP`,
       sparkCount: 14,
@@ -233,14 +241,7 @@ export const NutritionJournalPage: React.FC = () => {
     e.preventDefault();
     const trimmed = quickName.trim();
     if (!trimmed) return;
-    const originEl = quickSubmitBtnRef.current ?? quickInputRef.current;
-    emitMealXpVfxFromElement(originEl);
-    triggerMicroHaptic('detent');
-    setQuickName('');
-    setDeckTab('meals');
-    if (categoryFilter !== 'all' && categoryFilter !== quickSlot) {
-      setCategoryFilter('all');
-    }
+    const origin = getElementCenter(quickSubmitBtnRef.current ?? quickInputRef.current);
     try {
       await saveMeal({
         id: `meal-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
@@ -254,6 +255,15 @@ export const NutritionJournalPage: React.FC = () => {
         notes: '',
         createdAt: new Date().toISOString(),
       });
+      setQuickName('');
+      setDeckTab('meals');
+      if (categoryFilter !== 'all' && categoryFilter !== quickSlot) {
+        setCategoryFilter('all');
+      }
+      playInterfaceSound('complete');
+      triggerMicroHaptic('detent');
+      emitMealXpVfxAt(origin);
+      pushToast({ title: `"${trimmed}" logged (+${XP_RULES.mealLogged} XP)`, tone: 'success' });
     } catch (err) {
       pushToast({
         title: 'Could not save meal',
@@ -264,8 +274,7 @@ export const NutritionJournalPage: React.FC = () => {
   };
 
   const handleRepeatMealToday = async (meal: MealEntry, event: React.MouseEvent<HTMLButtonElement>) => {
-    emitMealXpVfxFromElement(event.currentTarget);
-    triggerMicroHaptic('detent');
+    const origin = getElementCenter(event.currentTarget);
     const nowTime = new Date().toTimeString().slice(0, 5);
     try {
       await saveMeal({
@@ -280,6 +289,14 @@ export const NutritionJournalPage: React.FC = () => {
         notes: meal.notes,
         createdAt: new Date().toISOString(),
       });
+      setDeckTab('meals');
+      if (categoryFilter !== 'all' && categoryFilter !== meal.category) {
+        setCategoryFilter('all');
+      }
+      playInterfaceSound('complete');
+      triggerMicroHaptic('detent');
+      emitMealXpVfxAt(origin);
+      pushToast({ title: `"${meal.name}" logged (+${XP_RULES.mealLogged} XP)`, tone: 'success' });
     } catch (err) {
       pushToast({
         title: 'Could not repeat meal',
@@ -293,8 +310,7 @@ export const NutritionJournalPage: React.FC = () => {
     tpl: (typeof quickMealTemplates)[number],
     event?: React.MouseEvent<HTMLButtonElement>,
   ) => {
-    if (event) emitMealXpVfxFromElement(event.currentTarget);
-    triggerMicroHaptic('detent');
+    const origin = event ? getElementCenter(event.currentTarget) : null;
     try {
       await saveMeal({
         id: `meal-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
@@ -308,6 +324,14 @@ export const NutritionJournalPage: React.FC = () => {
         notes: '',
         createdAt: new Date().toISOString(),
       });
+      setDeckTab('meals');
+      if (categoryFilter !== 'all' && categoryFilter !== tpl.category) {
+        setCategoryFilter('all');
+      }
+      playInterfaceSound('complete');
+      triggerMicroHaptic('detent');
+      emitMealXpVfxAt(origin);
+      pushToast({ title: `"${tpl.name}" logged (+${XP_RULES.mealLogged} XP)`, tone: 'success' });
     } catch (err) {
       pushToast({
         title: 'Could not save meal',
@@ -319,7 +343,11 @@ export const NutritionJournalPage: React.FC = () => {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const isNewMeal = !editingMeal;
+    const submitEl = (e.currentTarget as HTMLFormElement).querySelector('button[type="submit"]') as HTMLElement | null;
+    const origin = getElementCenter(submitEl ?? (e.currentTarget as HTMLFormElement));
     setSaving(true);
     try {
       await saveMeal({
@@ -327,7 +355,7 @@ export const NutritionJournalPage: React.FC = () => {
         date: editingMeal?.date ?? toDateKey(),
         time,
         category,
-        name: name.trim(),
+        name: trimmed,
         description: description.trim(),
         ingredients: ingredientsText
           .split(',')
@@ -345,6 +373,14 @@ export const NutritionJournalPage: React.FC = () => {
       setDescription('');
       setIngredientsText('');
       setNotes('');
+      if (isNewMeal) {
+        playInterfaceSound('complete');
+        triggerMicroHaptic('detent');
+        emitMealXpVfxAt(origin);
+        pushToast({ title: `"${trimmed}" logged (+${XP_RULES.mealLogged} XP)`, tone: 'success' });
+      } else {
+        pushToast({ title: `"${trimmed}" updated`, tone: 'success' });
+      }
     } catch (err) {
       pushToast({
         title: 'Could not save meal',
