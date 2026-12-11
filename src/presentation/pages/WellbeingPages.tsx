@@ -206,24 +206,23 @@ export const WellnessPage: React.FC = () => {
 
   const toggleDrill = (drillId: string, event?: React.MouseEvent<HTMLButtonElement>) => {
     const rect = event?.currentTarget?.getBoundingClientRect();
-    setCompletedDrills((prev) => {
-      const exists = prev.includes(drillId);
-      const next = exists ? prev.filter((id) => id !== drillId) : [...prev, drillId];
-      if (!exists) {
-        setChecklist((c) => ({ ...c, tookMovementBreak: true }));
-        playInterfaceSound('complete');
-        if (rect) {
-          emitMechaVfx({
-            x: rect.left + rect.width / 2,
-            y: rect.top + rect.height / 2,
-            color: '#22FF9B',
-            xpLabel: undefined,
-            sparkCount: 8,
-          });
-        }
+    const exists = completedDrills.includes(drillId);
+    setCompletedDrills((prev) =>
+      prev.includes(drillId) ? prev.filter((id) => id !== drillId) : [...prev, drillId],
+    );
+    if (!exists) {
+      setChecklist((c) => ({ ...c, tookMovementBreak: true }));
+      playInterfaceSound('complete');
+      if (rect) {
+        emitMechaVfx({
+          x: rect.left + rect.width / 2,
+          y: rect.top + rect.height / 2,
+          color: '#22FF9B',
+          xpLabel: undefined,
+          sparkCount: 8,
+        });
       }
-      return next;
-    });
+    }
   };
 
   return (
@@ -402,7 +401,7 @@ export const WellnessPage: React.FC = () => {
                         triggerMicroHaptic('detent');
                         toggleDrill(drill.id, e);
                       }}
-                      className={`vossan-hw-interactive mecha-detent-node text-left p-3 chamfer-xs border transition-colors cursor-pointer flex flex-col justify-between gap-1.5 ${
+                      className={`vossan-hw-container mecha-detent-node text-left p-3 chamfer-xs border transition-colors cursor-pointer flex flex-col justify-between gap-1.5 ${
                         done
                           ? 'border-[var(--signal-emerald)]/60 bg-[var(--signal-emerald)]/10'
                           : 'border-[var(--endfield-hairline)] bg-[var(--vossan-l1-well)]/50 hover:border-[var(--endfield-accent)]'
