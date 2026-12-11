@@ -19,6 +19,7 @@
  */
 
 import { evaluatePremiumPurchaseEligibility } from '../../domain/eligibility';
+import { isOriginAllowed, parseAllowedOrigins } from '../security/corsAndCsrf';
 import { constantTimeEqual, generateSessionId, sha256Hex } from '../security/cryptoUtils';
 import type {
   AuthenticatedAccount,
@@ -120,22 +121,15 @@ export function getBillingPublicConfig(env: MeridianWorkerEnv): BillingPublicCon
  * Validates that a client-provided return URL stays on the same origin or an explicitly allowed origin.
  * Prevents open redirects after checkout or billing portal exit.
  */
-function resolveSafeReturnUrl(
+export function resolveSafeReturnUrl(
   rawReturnUrl: string | undefined,
   requestOrigin: string,
   env: MeridianWorkerEnv,
   fallbackPath: string,
 ): { ok: true; url: string } | { ok: false; message: string } {
-  const allowedOrigins = new Set<string>([requestOrigin]);
-  for (const item of (env.ALLOWED_ORIGINS ?? '').split(',')) {
-    const trimmed = item.trim();
-    if (!trimmed) continue;
-    try {
-      allowedOrigins.add(new URL(trimmed).origin);
-    } catch {
-      // ignore malformed env entry
-    }
-  }
+  const environment = (env.ENVIRONMENT ?? 'development').trim().toLowerCase();
+  const parsedAllowedOrigins = parseAllowedOrigins(env.ALLOWED_ORIGINS, environment);
+  const normalizedRequestOrigin = requestOrigin.trim().replace(/\/+$/, '').toLowerCase();
 
   if (!rawReturnUrl || !rawReturnUrl.trim()) {
     return { ok: true, url: `${requestOrigin}${fallbackPath}` };
@@ -146,7 +140,9 @@ function resolveSafeReturnUrl(
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
       return { ok: false, message: 'Return URL must use http or https.' };
     }
-    if (!allowedOrigins.has(parsed.origin)) {
+    const parsedOrigin = parsed.origin.toLowerCase();
+    const isSameOrigin = parsedOrigin === normalizedRequestOrigin;
+    if (!isSameOrigin && !isOriginAllowed(parsedOrigin, parsedAllowedOrigins, environment)) {
       return { ok: false, message: 'Return URL origin is not allowed.' };
     }
     return { ok: true, url: parsed.toString() };

@@ -229,4 +229,74 @@ describe('Cloudflare Pages Frontend + Service Binding API Proxy', () => {
     const viteSrc = fs.readFileSync(path.join(process.cwd(), 'vite.config.ts'), 'utf8');
     assert.ok(viteSrc.includes('navigateFallbackDenylist') && viteSrc.includes('/^\\/api\\//'));
   });
+
+  it('7. End-to-end preview wildcard ALLOWED_ORIGINS permits single-label commit & branch previews and rejects spoofed/apex origins', async () => {
+    const db = new LocalSqliteD1Database(':memory:');
+    db.applyMigrationsDir(path.resolve(process.cwd(), 'migrations'));
+    const workerHandler = createMeridianWorkerHandler({ onAuditLog: () => {} });
+    const workerEnv: MeridianWorkerEnv = {
+      ENVIRONMENT: 'preview',
+      PREVIEW_PREMIUM_FREE_FOR_ALL: 'true',
+      ALLOWED_ORIGINS: 'https://*.vossan-ai.pages.dev',
+      MERIDIAN_DB: db,
+    };
+
+    const serviceBinding = {
+      fetch: (input: RequestInfo | URL, init?: RequestInit) =>
+        workerHandler.fetch(input instanceof Request ? input : new Request(input, init), workerEnv),
+    };
+
+    const validPreviewOrigins = [
+      'https://d9751b77.vossan-ai.pages.dev',
+      'https://feat-mecha-vfx-debloat-wave3.vossan-ai.pages.dev',
+    ];
+
+    for (let i = 0; i < validPreviewOrigins.length; i += 1) {
+      const origin = validPreviewOrigins[i];
+      const req = Object.assign(
+        new Request(`${origin}/api/auth/register`, {
+          method: 'POST',
+          headers: {
+            Origin: origin,
+            'X-Meridian-Requested-With': 'meridian-web',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            email: `preview-wildcard-${i}@example.com`,
+            password: 'StrongPreviewPassword123!',
+            displayName: `Preview Tester ${i}`,
+            termsAcceptance: PAGES_PROXY_TERMS_ACCEPTANCE,
+            birthYear: 1995,
+            birthMonth: 6,
+          }),
+        }),
+        { cf: { country: 'US' } },
+      );
+      const res = await onRequest({ request: req, env: { MERIDIAN_API: serviceBinding } });
+      assert.equal(res.status, 201, `Expected 201 for ${origin}, got ${res.status}`);
+      assert.equal(res.headers.get('access-control-allow-origin'), origin);
+      assert.equal(res.headers.get('access-control-allow-credentials'), 'true');
+    }
+
+    const rejectedOrigins = [
+      'http://d9751b77.vossan-ai.pages.dev',
+      'https://a.b.vossan-ai.pages.dev',
+      'https://evil-vossan-ai.pages.dev',
+      'https://d9751b77.vossan-ai.pages.dev.evil.com',
+      'https://vossan-ai.pages.dev',
+    ];
+
+    for (const badOrigin of rejectedOrigins) {
+      const badReq = new Request('https://d9751b77.vossan-ai.pages.dev/api/auth/logout', {
+        method: 'POST',
+        headers: {
+          Origin: badOrigin,
+          'Content-Type': 'application/json',
+        },
+        body: '{}',
+      });
+      const res = await onRequest({ request: badReq, env: { MERIDIAN_API: serviceBinding } });
+      assert.equal(res.status, 403, `Expected 403 for rejected Origin ${badOrigin}, got ${res.status}`);
+    }
+  });
 });

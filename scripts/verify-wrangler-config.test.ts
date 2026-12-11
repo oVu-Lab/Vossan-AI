@@ -87,4 +87,48 @@ describe('Cloudflare Worker + Pages Preview Configuration Validator', () => {
     assert.ok(res.errors.some((e) => e.includes('env.preview must declare ai.binding "AI"')));
     assert.ok(res.errors.some((e) => e.includes('env.production must declare ai.binding "AI"')));
   });
+
+  it('7. Accepts single-label preview wildcard ALLOWED_ORIGINS and rejects placeholders, http://, bare *, and invalid wildcards', () => {
+    const validCfg = loadRepoWrangler();
+    validCfg.env.preview.vars.ALLOWED_ORIGINS = 'https://*.vossan-ai.pages.dev';
+    const okRes = validateWranglerConfig(validCfg, { mode: 'template' });
+    assert.equal(okRes.ok, true, `Expected valid preview wildcard to pass, got: ${okRes.errors.join('; ')}`);
+
+    for (const badPreviewOrigin of [
+      'https://REPLACE_WITH_PREVIEW_BRANCH.vossan-ai.pages.dev',
+      'http://d9751b77.vossan-ai.pages.dev',
+      '*',
+      'https://*',
+      'https://*.*.vossan-ai.pages.dev',
+    ]) {
+      const badCfg = loadRepoWrangler();
+      badCfg.env.preview.vars.ALLOWED_ORIGINS = badPreviewOrigin;
+      const res = validateWranglerConfig(badCfg, { mode: 'template' });
+      assert.equal(res.ok, false, `Expected preview ALLOWED_ORIGINS="${badPreviewOrigin}" to fail`);
+    }
+  });
+
+  it('8. Strictly rejects wildcard patterns in env.production ALLOWED_ORIGINS', () => {
+    for (const badProdOrigin of ['https://*.vossan-ai.pages.dev', '*']) {
+      const cfg = loadRepoWrangler();
+      cfg.env.production.vars.ALLOWED_ORIGINS = badProdOrigin;
+      const res = validateWranglerConfig(cfg, { mode: 'template' });
+      assert.equal(res.ok, false, `Expected production ALLOWED_ORIGINS="${badProdOrigin}" to fail`);
+      assert.ok(
+        res.errors.some((e) => e.includes('env.production.vars.ALLOWED_ORIGINS must NOT contain wildcard')),
+        `Expected wildcard error, got: ${res.errors.join('; ')}`,
+      );
+    }
+  });
+
+  it('9. Rejects d1_databases and durable_objects duplicated in Pages config', () => {
+    const cfg = loadRepoWrangler();
+    const pagesCfg = loadRepoPagesWrangler();
+    pagesCfg.d1_databases = [{ binding: 'meridian_premium_db_preview', database_name: 'meridian-premium-db-preview' }];
+    pagesCfg.durable_objects = { bindings: [{ name: 'SESSION_COORDINATOR', class_name: 'SessionCoordinatorDO' }] };
+    const res = validateWranglerConfig(cfg, { mode: 'template', pagesConfig: pagesCfg });
+    assert.equal(res.ok, false);
+    assert.ok(res.errors.some((e) => e.includes('Pages config must not duplicate D1 bindings')));
+    assert.ok(res.errors.some((e) => e.includes('Pages config must not duplicate Durable Object bindings')));
+  });
 });
