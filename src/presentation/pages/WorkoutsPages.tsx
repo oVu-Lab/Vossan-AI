@@ -27,7 +27,7 @@ import {
   Select,
   TextArea,
 } from '../design-system/primitives';
-import { ChamferPanel, CommandHeader, SegmentedGauge } from '../design-system/hud';
+import { CommandHeader, SegmentedGauge } from '../design-system/hud';
 import { emitMechaVfx } from '../design-system/MechaVfxLayer';
 import { playInterfaceSound } from '../design-system/sound';
 
@@ -248,16 +248,73 @@ export const WorkoutsDashboardPage: React.FC = () => {
               <Activity className="w-3.5 h-3.5" />
               Log Movement
             </Button>
-            <Button size="sm" onClick={() => navigate('/workouts/session')} className="!min-h-[28px] !py-0.5 !px-2.5">
+            <button
+              type="button"
+              onClick={() => navigate('/workouts/session')}
+              className="vossan-focal-cta min-h-[28px] px-3.5 py-1 text-[11px]"
+            >
               <Play className="w-3.5 h-3.5" />
-              Start Session
-            </Button>
+              <span>Start Session</span>
+            </button>
           </>
         }
       />
 
-      {/* Zero-Scroll Pilot Conditioning Loadout — Open Endfield Drafting Stage */}
-      <div className="endfield-stage grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch lg:min-h-0 lg:flex-1 px-3 sm:px-5 py-3">
+      {/* Top Unboxed Kinetic Telemetry Band (Pure-SVG 7-Day Cadence Waveform) */}
+      <section aria-label="Weekly kinetic cadence" className="vossan-kinetic-band px-4 py-3 flex flex-wrap items-center justify-between gap-4 shrink-0">
+        <div className="flex items-center gap-4 min-w-0">
+          <div>
+            <span className="block font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-[var(--endfield-accent)]">
+              KINETIC OUTPUT // 7D
+            </span>
+            <div className="flex items-baseline gap-2 mt-0.5">
+              <span className="font-display text-2xl font-bold vossan-tabular text-[var(--ink-primary)] leading-none">
+                {last7Count}
+              </span>
+              <span className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+                / {weeklyGoalSessions} target ({weeklyProgressPct}%)
+              </span>
+            </div>
+          </div>
+          <svg viewBox="0 0 168 34" className="h-8 w-36 sm:w-44 shrink-0 overflow-visible" aria-hidden="true">
+            {last7Days.map((day, idx) => {
+              const maxDayMins = Math.max(30, ...last7Days.map((d) => d.mins));
+              const h = day.mins > 0 ? Math.max(8, Math.round((day.mins / maxDayMins) * 28)) : 3;
+              return (
+                <g key={day.key}>
+                  <rect
+                    x={idx * 24 + 2}
+                    y={30 - h}
+                    width="14"
+                    height={h}
+                    fill={day.mins > 0 ? 'var(--signal-emerald)' : day.isToday ? 'var(--endfield-accent)' : 'currentColor'}
+                    fillOpacity={day.mins > 0 ? 0.9 : day.isToday ? 0.55 : 0.16}
+                  />
+                  <text
+                    x={idx * 24 + 9}
+                    y="34"
+                    textAnchor="middle"
+                    fontSize="6"
+                    fontFamily="var(--font-mono)"
+                    fill="currentColor"
+                    fillOpacity={day.isToday ? '0.9' : '0.45'}
+                  >
+                    {day.dayLabel.slice(0, 1)}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+        <div className="flex items-center gap-4 font-mono text-[10.5px] vossan-tabular text-[var(--ink-secondary)]">
+          <span>VOLUME <strong className="text-[var(--ink-primary)]">{totalMinutes}m</strong></span>
+          <span className="opacity-35">/</span>
+          <span>REWARD <strong className="text-[var(--highlight-primary)]">+30 XP</strong></span>
+        </div>
+      </section>
+
+      {/* Open Asymmetric Loadout Bay + Hairline Session Log Rail (Zero Box Walls) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch lg:min-h-0 lg:flex-1 pt-1">
         <section className="lg:col-span-8 min-w-0 flex flex-col gap-2.5 lg:min-h-0">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -290,7 +347,7 @@ export const WorkoutsDashboardPage: React.FC = () => {
                   return (
                     <article
                       key={tpl.id}
-                      className="vossan-bay vossan-interactive group relative px-5 py-4 border-l-2 border-l-[var(--endfield-accent)]"
+                      className="vossan-loadout-strip group relative px-5 py-4"
                     >
                       <div className="grid sm:grid-cols-12 gap-4 items-center">
                         <div className="sm:col-span-5 flex items-start gap-3 min-w-0">
@@ -327,7 +384,7 @@ export const WorkoutsDashboardPage: React.FC = () => {
                         </div>
 
                         <ul className="sm:col-span-7 divide-y divide-[var(--border-subtle)]/45 border-t sm:border-t-0 sm:border-l border-[var(--border-subtle)]/60 pt-2.5 sm:pt-0 sm:pl-4">
-                          {tpl.exercises.slice(0, 4).map((ex) => (
+                          {tpl.exercises.slice(0, 3).map((ex) => (
                             <li
                               key={ex.exerciseId}
                               className="flex items-center justify-between gap-2 py-1 first:pt-0 last:pb-0 text-[11.5px]"
@@ -338,6 +395,11 @@ export const WorkoutsDashboardPage: React.FC = () => {
                               </span>
                             </li>
                           ))}
+                          {tpl.exercises.length > 3 && (
+                            <li className="pt-1 text-[10px] font-mono uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+                              +{tpl.exercises.length - 3} more exercises in routine
+                            </li>
+                          )}
                         </ul>
                       </div>
                     </article>
@@ -364,7 +426,7 @@ export const WorkoutsDashboardPage: React.FC = () => {
                       key={preset.id}
                       type="button"
                       onClick={(e) => void handleQuickLogPreset(preset, e)}
-                      className="vossan-bay vossan-interactive text-left p-3 flex flex-col justify-between gap-1.5 cursor-pointer border-l-2 border-l-[var(--signal-emerald)]"
+                      className="vossan-loadout-strip text-left px-3.5 py-2.5 flex flex-col justify-between gap-1 cursor-pointer !border-l-[var(--signal-emerald)]"
                     >
                       <div className="flex items-baseline justify-between gap-2">
                         <span className="font-hud text-base font-bold tabular-nums text-[var(--ink-primary)]">
@@ -404,7 +466,7 @@ export const WorkoutsDashboardPage: React.FC = () => {
                   key={preset.id}
                   type="button"
                   onClick={(e) => void handleQuickLogPreset(preset, e)}
-                  className="vossan-bay vossan-interactive group relative text-left px-4 py-3.5 flex flex-col justify-between gap-1.5 cursor-pointer border-l-2 border-l-[var(--signal-emerald)]"
+                  className="vossan-loadout-strip group relative text-left px-4 py-3 flex flex-col justify-between gap-1.5 cursor-pointer !border-l-[var(--signal-emerald)]"
                 >
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="font-display text-lg font-bold tabular-nums text-[var(--ink-primary)]">
@@ -788,7 +850,7 @@ export const WorkoutLibraryPage: React.FC = () => {
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
-        <ChamferPanel chamfer="md" variant="hero" accentTop className="lg:col-span-5 p-3.5 space-y-2 min-w-0">
+        <section className="lg:col-span-5 space-y-3 min-w-0 pb-4 lg:pb-0 lg:pr-5 lg:border-r border-[var(--border-subtle)]">
           <SectionHeader title="Workout Templates" subtitle={`${data.workoutTemplates.length} templates`} />
           <div className="space-y-2">
             {data.workoutTemplates.map((tpl) => (
@@ -833,9 +895,9 @@ export const WorkoutLibraryPage: React.FC = () => {
               </div>
             ))}
           </div>
-        </ChamferPanel>
+        </section>
 
-        <ChamferPanel chamfer="md" variant="quiet" className="lg:col-span-7 p-3.5 space-y-2 min-w-0">
+        <section className="lg:col-span-7 space-y-3 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <SectionHeader title="Exercise Library" subtitle={`${filteredExercises.length} movements`} />
             <div className="flex flex-wrap gap-1">
@@ -875,7 +937,7 @@ export const WorkoutLibraryPage: React.FC = () => {
               </div>
             ))}
           </div>
-        </ChamferPanel>
+        </section>
       </div>
 
       <Dialog open={tplModal} onClose={() => setTplModal(false)} title="Create Workout Template" maxWidthClass="max-w-lg">
@@ -1039,7 +1101,7 @@ export const WorkoutSessionPage: React.FC = () => {
       <div className="grid lg:grid-cols-12 gap-3 items-start">
         <div className="lg:col-span-8 space-y-2.5">
           {restSecondsLeft > 0 && (
-            <ChamferPanel chamfer="sm" accentTop className="p-3 space-y-2 border-[var(--accent-primary)]">
+            <div className="pl-4 py-3 border-l-2 border-l-[var(--endfield-accent)] bg-[var(--endfield-accent)]/6 space-y-2">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-xs font-medium text-[var(--ink-primary)]">
                   <Timer className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
@@ -1053,11 +1115,11 @@ export const WorkoutSessionPage: React.FC = () => {
                 </div>
               </div>
               <SegmentedGauge percent={restPct} segments={18} height={5} label="Rest countdown" />
-            </ChamferPanel>
+            </div>
           )}
 
           {exerciseLogs.map((ex, ei) => (
-            <ChamferPanel key={ex.exerciseId} chamfer="sm" className="p-3 space-y-2">
+            <div key={ex.exerciseId} className="vossan-loadout-strip p-3.5 space-y-2">
               <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">{ex.name}</h2>
               <div className="grid sm:grid-cols-3 gap-2">
                 {ex.sets.map((s, si) => (
@@ -1078,11 +1140,11 @@ export const WorkoutSessionPage: React.FC = () => {
                   </button>
                 ))}
               </div>
-            </ChamferPanel>
+            </div>
           ))}
         </div>
 
-        <ChamferPanel chamfer="md" className="lg:col-span-4 p-3.5 space-y-2.5">
+        <aside className="lg:col-span-4 lg:border-l border-[var(--border-subtle)] lg:pl-5 space-y-3">
           <SectionHeader title="Session Details" />
           <Input label="Session title" value={title} onChange={(e) => setTitle(e.target.value)} />
           <Select
@@ -1096,7 +1158,7 @@ export const WorkoutSessionPage: React.FC = () => {
             ]}
           />
           <TextArea label="Session notes" rows={2} placeholder="How did joints and energy feel?" value={notes} onChange={(e) => setNotes(e.target.value)} />
-        </ChamferPanel>
+        </aside>
       </div>
     </div>
   );
