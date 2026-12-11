@@ -3,20 +3,25 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
+  CheckCircle2,
+  Minus,
   Pause,
   Play,
+  Plus,
   RotateCcw,
   SlidersHorizontal,
   Square,
   Volume2,
   VolumeX,
   X,
+  Zap,
 } from 'lucide-react';
 import { getLastNDays, toDateKey } from '../../domain/dates';
 import type { FocusSession } from '../../domain/types';
 import { useApp } from '../context/AppContext';
 import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
 import { triggerMicroHaptic, MECHA_SPRING_SNAPPY } from '../design-system/interactionCraft';
+import { shouldIgnoreKeyboardShortcut, type ShortcutTargetLike } from '../layout/commandPaletteModel';
 import { Button, Input, SectionHeader, SegmentedTabs } from '../design-system/primitives';
 import { CommandHeader, SegmentedGauge } from '../design-system/hud';
 import { useModalFocus } from '../design-system/modalFocus';
@@ -88,8 +93,14 @@ function useFocusAmbience() {
   return { soundOn, toggle };
 }
 
+interface FocusLocationState {
+  focusTaskId?: string;
+  focusTaskTitle?: string;
+  focusMinutes?: number;
+}
+
 export const FocusPage: React.FC = () => {
-  const { data, services, logFocusSession, logDistraction, saveFocusSettings, pushToast } = useApp();
+  const { data, services, logFocusSession, logDistraction, saveFocusSettings, toggleTask, pushToast } = useApp();
   const location = useLocation();
   const navigate = useNavigate();
   const hudIntensity = useHudIntensity(data?.preferences.hudIntensity);
@@ -101,6 +112,8 @@ export const FocusPage: React.FC = () => {
   const [mode, setMode] = useState<'short' | 'deep' | 'custom' | 'break'>('short');
   const [customMinutes, setCustomMinutes] = useState(35);
   const [intention, setIntention] = useState('');
+  const [linkedTaskId, setLinkedTaskId] = useState<string | null>(null);
+  const appliedHandoffKeyRef = useRef<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(preferredFocusMin * 60);
   const [running, setRunning] = useState(false);
   const [sessionDistractions, setSessionDistractions] = useState(0);
@@ -129,6 +142,22 @@ export const FocusPage: React.FC = () => {
     return Math.max(5, Math.min(180, customMinutes)) * 60;
   }, [mode, customMinutes, preferredFocusMin, preferredBreakMin]);
 
+  const applyDurationMinutes = useCallback(
+    (minutes: number) => {
+      const clamped = Math.max(5, Math.min(180, Math.round(minutes)));
+      const deepMin = Math.max(50, preferredFocusMin * 2);
+      if (clamped === preferredFocusMin) {
+        setMode('short');
+      } else if (clamped === deepMin) {
+        setMode('deep');
+      } else {
+        setMode('custom');
+        setCustomMinutes(clamped);
+      }
+    },
+    [preferredFocusMin],
+  );
+
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const duration = Number(params.get('duration'));
@@ -139,6 +168,28 @@ export const FocusPage: React.FC = () => {
     const search = params.toString();
     navigate({ pathname: location.pathname, search: search ? `?${search}` : '' }, { replace: true });
   }, [location.pathname, location.search, navigate]);
+
+  useEffect(() => {
+    const navState = (location.state ?? null) as FocusLocationState | null;
+    const params = new URLSearchParams(location.search);
+    const queryTaskId = params.get('taskId');
+    const targetId = navState?.focusTaskId ?? queryTaskId;
+    if (!targetId) return;
+    const handoffKey = `${targetId}:${location.key}`;
+    if (appliedHandoffKeyRef.current === handoffKey) return;
+
+    const matchedTask = data?.tasks.find((t) => t.id === targetId);
+    const title = matchedTask?.title ?? navState?.focusTaskTitle;
+    const mins = matchedTask?.estimatedMinutes ?? navState?.focusMinutes;
+
+    if (!title && !data) return;
+    appliedHandoffKeyRef.current = handoffKey;
+    setLinkedTaskId(targetId);
+    if (title) setIntention(title);
+    if (typeof mins === 'number' && Number.isFinite(mins) && mins >= 5) {
+      applyDurationMinutes(mins);
+    }
+  }, [location.state, location.search, location.key, data, applyDurationMinutes]);
 
   useEffect(() => {
     if (!running) {
@@ -300,6 +351,35 @@ export const FocusPage: React.FC = () => {
   );
   useRegisterContextualUtility(focusUtilityConfig);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (telemetryOpen) return;
+      const target = e.target as (ShortcutTargetLike & { closest?: (sel: string) => unknown }) | null;
+      if (shouldIgnoreKeyboardShortcut(target)) return;
+      if (target?.closest?.('button, a, [role="button"], [role="dialog"]')) return;
+      e.preventDefault();
+      if (running) {
+        setRunning(false);
+        setTimerAnnouncement('Focus session paused.');
+      } else {
+        const isResuming = Boolean(activeSessionIdRef.current);
+        const minutesRemaining = Math.ceil(secondsLeft / 60);
+        playInterfaceSound('focusStart');
+        if (hudIntensity.level !== 'minimal') triggerHudHaptic('tap');
+        announcedMinuteRef.current = minutesRemaining;
+        setTimerAnnouncement(
+          isResuming
+            ? `Focus session resumed. ${minutesRemaining} minutes remaining.`
+            : `Focus session started. ${minutesRemaining} minutes.`,
+        );
+        setRunning(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [running, secondsLeft, telemetryOpen, hudIntensity.level]);
+
   if (!data) return null;
 
   const caps = services.platform.getCapabilities();
@@ -356,6 +436,64 @@ export const FocusPage: React.FC = () => {
     }
     setSecondsLeft(totalSeconds);
     setSessionDistractions(0);
+  };
+
+  const linkedTask = linkedTaskId ? data.tasks.find((t) => t.id === linkedTaskId) ?? null : null;
+  const todayOpenTasks = data.tasks
+    .filter((t) => t.date === today && !t.completed)
+    .sort((a, b) => a.order - b.order)
+    .slice(0, 4);
+
+  const handleSelectPlannerTask = (taskId: string, title: string, minutes: number) => {
+    triggerMicroHaptic('detent');
+    playInterfaceSound('toggle');
+    setLinkedTaskId(taskId);
+    setIntention(title);
+    applyDurationMinutes(minutes);
+  };
+
+  const handleNudgeMinutes = (delta: number) => {
+    if (running) return;
+    const currentMin = Math.round(totalSeconds / 60);
+    const nextMin = Math.max(5, Math.min(180, currentMin + delta));
+    triggerMicroHaptic('detent');
+    playInterfaceSound('toggle');
+    setMode('custom');
+    setCustomMinutes(nextMin);
+  };
+
+  const handleQuickDistraction = async () => {
+    setSessionDistractions((c) => c + 1);
+    playInterfaceSound('toggle');
+    triggerMicroHaptic('detent');
+    try {
+      await logDistraction({
+        id: `dist-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        date: today,
+        timestamp: new Date().toISOString(),
+        source: 'Quick pull',
+        note: intention.trim() ? `During: ${intention.trim()}` : '',
+      });
+    } catch {
+      // Keep local pull count incremented even if storage fails
+    }
+  };
+
+  const handleCompleteLinkedTask = (event: React.MouseEvent<HTMLButtonElement>) => {
+    if (!linkedTask || linkedTask.completed) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = event.clientX > 0 ? event.clientX : rect.left + rect.width / 2;
+    const y = event.clientY > 0 ? event.clientY : rect.top + rect.height / 2;
+    playInterfaceSound('complete');
+    triggerMicroHaptic('detent');
+    emitMechaVfx({
+      x,
+      y,
+      color: '#22FF9B',
+      xpLabel: '+15 XP',
+      sparkCount: 14,
+    });
+    void toggleTask(linkedTask);
   };
 
   async function handleAddSite(e: React.FormEvent) {
@@ -524,6 +662,32 @@ export const FocusPage: React.FC = () => {
                   <span className="relative z-10">{label}</span>
                 </button>
               ))}
+              {!running && (
+                <div className="inline-flex items-center gap-1 pl-2 border-l border-[var(--border-subtle)]" role="group" aria-label="Adjust focus duration">
+                  <button
+                    type="button"
+                    onClick={() => handleNudgeMinutes(-5)}
+                    disabled={Math.round(totalSeconds / 60) <= 5}
+                    aria-label="Decrease focus duration by 5 minutes"
+                    data-testid="focus-nudge-minus-5"
+                    className="inline-flex items-center gap-0.5 min-h-[30px] px-2 font-mono text-[10.5px] font-bold vossan-tabular border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--endfield-accent)] hover:text-[var(--endfield-accent)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                  >
+                    <Minus className="w-3 h-3" aria-hidden="true" />
+                    <span>5m</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleNudgeMinutes(5)}
+                    disabled={Math.round(totalSeconds / 60) >= 180}
+                    aria-label="Increase focus duration by 5 minutes"
+                    data-testid="focus-nudge-plus-5"
+                    className="inline-flex items-center gap-0.5 min-h-[30px] px-2 font-mono text-[10.5px] font-bold vossan-tabular border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--endfield-accent)] hover:text-[var(--endfield-accent)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                  >
+                    <Plus className="w-3 h-3" aria-hidden="true" />
+                    <span>5m</span>
+                  </button>
+                </div>
+              )}
               {mode === 'custom' && !running && (
                 <div className="inline-flex items-center gap-2 pl-2 border-l border-[var(--border-subtle)]">
                   <label htmlFor="custom-focus-min" className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
@@ -630,19 +794,87 @@ export const FocusPage: React.FC = () => {
               </div>
               <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{timerAnnouncement}</span>
 
-              {/* Unboxed Hairline Intention Trough */}
-              <div className="w-full max-w-lg border-b border-[var(--border-strong)] focus-within:border-[var(--endfield-accent)] transition-colors pb-1.5 flex items-center gap-2.5">
-                <span className="font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-[var(--endfield-accent)] shrink-0">
-                  TARGET
-                </span>
-                <input
-                  type="text"
-                  aria-label="Focus intention"
-                  placeholder="Single intention for this block (e.g., Draft architecture spec)"
-                  value={intention}
-                  onChange={(e) => setIntention(e.target.value)}
-                  className="flex-1 min-w-0 bg-transparent text-xs sm:text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
-                />
+              {/* Unboxed Hairline Intention Trough + Planner Task Link */}
+              <div className="w-full max-w-lg space-y-2">
+                <div className="border-b border-[var(--border-strong)] focus-within:border-[var(--endfield-accent)] transition-colors pb-1.5 flex items-center gap-2.5">
+                  <span className="font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-[var(--endfield-accent)] shrink-0">
+                    TARGET
+                  </span>
+                  <input
+                    type="text"
+                    aria-label="Focus intention"
+                    placeholder="Single intention for this block (e.g., Draft architecture spec)"
+                    value={intention}
+                    onChange={(e) => {
+                      setIntention(e.target.value);
+                      if (linkedTask && e.target.value.trim() !== linkedTask.title) {
+                        setLinkedTaskId(null);
+                      }
+                    }}
+                    className="flex-1 min-w-0 bg-transparent text-xs sm:text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+                  />
+                  {linkedTask && (
+                    <button
+                      type="button"
+                      onClick={() => setLinkedTaskId(null)}
+                      aria-label="Unlink planner task"
+                      className="text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer shrink-0 p-0.5"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {linkedTask && (
+                  <div
+                    data-testid="focus-linked-task-bar"
+                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 border border-[var(--border-subtle)] bg-[var(--surface-panel)]/70"
+                  >
+                    <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-secondary)] truncate">
+                      LINKED · <strong className="text-[var(--ink-primary)]">{linkedTask.title}</strong> ({linkedTask.estimatedMinutes}m)
+                    </span>
+                    {linkedTask.completed ? (
+                      <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase text-[var(--signal-emerald)] shrink-0">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        Done
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleCompleteLinkedTask}
+                        data-testid="focus-complete-task-btn"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.06em] border border-[var(--signal-emerald)]/60 bg-[var(--signal-emerald)]/12 text-[var(--signal-emerald)] hover:bg-[var(--signal-emerald)]/22 transition-colors cursor-pointer shrink-0"
+                      >
+                        <CheckCircle2 className="w-3 h-3" />
+                        <span>Complete Task</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {!running && todayOpenTasks.length > 0 && (
+                  <div className="vossan-chrono-peripheral flex flex-wrap items-center justify-center gap-1.5" data-testid="focus-planner-task-pills">
+                    {todayOpenTasks.map((task) => {
+                      const active = linkedTaskId === task.id;
+                      return (
+                        <button
+                          key={task.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => handleSelectPlannerTask(task.id, task.title, task.estimatedMinutes)}
+                          className={`inline-flex items-center gap-1.5 max-w-[210px] px-2.5 py-1 font-mono text-[10px] border transition-colors cursor-pointer ${
+                            active
+                              ? 'border-[var(--endfield-accent)] bg-[var(--endfield-accent)]/15 text-[var(--endfield-accent)] font-bold'
+                              : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)]/60 text-[var(--ink-secondary)] hover:border-[var(--endfield-accent)] hover:text-[var(--ink-primary)]'
+                          }`}
+                        >
+                          <span className="truncate">{task.title}</span>
+                          <span className="vossan-tabular opacity-75 shrink-0">{task.estimatedMinutes}m</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
@@ -664,6 +896,18 @@ export const FocusPage: React.FC = () => {
                       Pause
                     </Button>
                   </motion.div>
+                )}
+                {running && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    data-testid="focus-quick-distraction-btn"
+                    onClick={() => void handleQuickDistraction()}
+                    className="min-h-[36px]"
+                  >
+                    <Zap className="w-3.5 h-3.5 text-[var(--highlight-primary)]" />
+                    <span>+1 Distraction{sessionDistractions > 0 ? ` (${sessionDistractions})` : ''}</span>
+                  </Button>
                 )}
                 <Button
                   size="sm"
