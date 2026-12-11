@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Camera, Plus, Trash2, Upload, Utensils } from 'lucide-react';
+import { ArrowLeft, Camera, Pencil, Plus, RotateCcw, Trash2, Upload, Utensils } from 'lucide-react';
+import { XP_RULES } from '../../domain/gamification';
 import { APP_CONFIG } from '../../config/appConfig';
 import { PROMPT_TEMPLATES } from '../../domain/aiContracts';
 import { formatUserFacingAIError } from '../../domain/aiErrorPresentation';
@@ -28,6 +29,9 @@ import {
   TextArea,
 } from '../design-system/primitives';
 import { CommandHeader, SegmentedGauge } from '../design-system/hud';
+import { emitMechaVfx } from '../design-system/MechaVfxLayer';
+import { triggerMicroHaptic } from '../design-system/interactionCraft';
+import { playInterfaceSound } from '../design-system/sound';
 
 /* -------------------------------------------------------------------------- */
 /* Screen 15: Nutrition & Food Journal                                        */
@@ -39,6 +43,13 @@ export const NutritionJournalPage: React.FC = () => {
 
   const [categoryFilter, setCategoryFilter] = useState<'all' | MealCategory>('all');
   const [deckTab, setDeckTab] = useState<'meals' | 'quick-log'>('meals');
+  const [editingMeal, setEditingMeal] = useState<MealEntry | null>(null);
+  const [quickSlot, setQuickSlot] = useState<MealCategory>('lunch');
+  const [quickTime, setQuickTime] = useState('12:45');
+  const [quickName, setQuickName] = useState('');
+  const quickInputRef = useRef<HTMLInputElement>(null);
+  const quickSubmitBtnRef = useRef<HTMLButtonElement>(null);
+
   const [name, setName] = useState('');
   const [category, setCategory] = useState<MealCategory>('lunch');
   const [time, setTime] = useState('12:30');
@@ -75,7 +86,7 @@ export const NutritionJournalPage: React.FC = () => {
                     label: 'Log Meal',
                     icon: 'plus' as const,
                     emphasis: 'primary' as const,
-                    onSelect: () => setModalOpen(true),
+                    onSelect: () => openNewMealModal(),
                   },
                 ],
               },
@@ -161,16 +172,132 @@ export const NutritionJournalPage: React.FC = () => {
     },
   ];
 
-  const openModalForSlot = (slotCategory: MealCategory, slotTime: string) => {
-    setCategory(slotCategory);
-    setTime(slotTime);
+  const recentUniqueMeals = (() => {
+    const seen = new Set<string>();
+    const list: MealEntry[] = [];
+    for (const m of meals) {
+      const key = m.name.trim().toLowerCase();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      list.push(m);
+      if (list.length >= 4) break;
+    }
+    return list;
+  })();
+
+  const openNewMealModal = (presetCategory: MealCategory = quickSlot, presetTime: string = quickTime, presetName = '') => {
+    setEditingMeal(null);
+    setCategory(presetCategory);
+    setTime(presetTime);
+    setName(presetName);
+    setDescription('');
+    setIngredientsText('');
+    setNotes('');
     setModalOpen(true);
   };
 
-  const handleQuickLogMeal = async (tpl: (typeof quickMealTemplates)[number]) => {
+  const openEditMealModal = (meal: MealEntry) => {
+    setEditingMeal(meal);
+    setName(meal.name);
+    setCategory(meal.category);
+    setTime(meal.time);
+    setDescription(meal.description);
+    setIngredientsText(meal.ingredients.join(', '));
+    setNotes(meal.notes);
+    setModalOpen(true);
+  };
+
+  const selectQuickSlot = (slotCategory: MealCategory, slotTime: string) => {
+    triggerMicroHaptic('detent');
+    setQuickSlot(slotCategory);
+    setQuickTime(slotTime);
+    setDeckTab('meals');
+    window.requestAnimationFrame(() => {
+      quickInputRef.current?.focus();
+    });
+  };
+
+  const emitMealXpVfxFromElement = (el: HTMLElement | null) => {
+    const rect = el?.getBoundingClientRect();
+    if (!rect || (rect.width === 0 && rect.height === 0)) return;
+    emitMechaVfx({
+      x: Math.round(rect.left + rect.width / 2),
+      y: Math.round(rect.top + rect.height / 2),
+      color: '#22FF9B',
+      xpLabel: `+${XP_RULES.mealLogged} XP`,
+      sparkCount: 14,
+    });
+  };
+
+  const handleInlineQuickLog = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = quickName.trim();
+    if (!trimmed) return;
+    const originEl = quickSubmitBtnRef.current ?? quickInputRef.current;
+    emitMealXpVfxFromElement(originEl);
+    triggerMicroHaptic('detent');
+    setQuickName('');
+    setDeckTab('meals');
+    if (categoryFilter !== 'all' && categoryFilter !== quickSlot) {
+      setCategoryFilter('all');
+    }
     try {
       await saveMeal({
-        id: `meal-${Date.now()}`,
+        id: `meal-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        date: todayKey,
+        time: quickTime,
+        category: quickSlot,
+        name: trimmed,
+        description: '',
+        ingredients: [],
+        nutritionSummary: 'Logged via quick bio-fuel entry.',
+        notes: '',
+        createdAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Could not save meal',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    }
+  };
+
+  const handleRepeatMealToday = async (meal: MealEntry, event: React.MouseEvent<HTMLButtonElement>) => {
+    emitMealXpVfxFromElement(event.currentTarget);
+    triggerMicroHaptic('detent');
+    const nowTime = new Date().toTimeString().slice(0, 5);
+    try {
+      await saveMeal({
+        id: `meal-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        date: todayKey,
+        time: nowTime,
+        category: meal.category,
+        name: meal.name,
+        description: meal.description,
+        ingredients: [...meal.ingredients],
+        nutritionSummary: meal.nutritionSummary,
+        notes: meal.notes,
+        createdAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Could not repeat meal',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    }
+  };
+
+  const handleQuickLogMeal = async (
+    tpl: (typeof quickMealTemplates)[number],
+    event?: React.MouseEvent<HTMLButtonElement>,
+  ) => {
+    if (event) emitMealXpVfxFromElement(event.currentTarget);
+    triggerMicroHaptic('detent');
+    try {
+      await saveMeal({
+        id: `meal-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
         date: todayKey,
         time: tpl.time,
         category: tpl.category,
@@ -181,7 +308,6 @@ export const NutritionJournalPage: React.FC = () => {
         notes: '',
         createdAt: new Date().toISOString(),
       });
-      pushToast({ title: `${tpl.name} logged`, tone: 'success' });
     } catch (err) {
       pushToast({
         title: 'Could not save meal',
@@ -197,8 +323,8 @@ export const NutritionJournalPage: React.FC = () => {
     setSaving(true);
     try {
       await saveMeal({
-        id: `meal-${Date.now()}`,
-        date: toDateKey(),
+        id: editingMeal?.id ?? `meal-${Date.now()}`,
+        date: editingMeal?.date ?? toDateKey(),
         time,
         category,
         name: name.trim(),
@@ -207,11 +333,14 @@ export const NutritionJournalPage: React.FC = () => {
           .split(',')
           .map((s) => s.trim())
           .filter(Boolean),
-        nutritionSummary: 'Recorded manually for balanced food awareness.',
+        nutritionSummary: editingMeal?.nutritionSummary || 'Recorded manually for balanced food awareness.',
+        uncertaintyLevel: editingMeal?.uncertaintyLevel,
+        aiAnalyzed: editingMeal?.aiAnalyzed,
         notes: notes.trim(),
-        createdAt: new Date().toISOString(),
+        createdAt: editingMeal?.createdAt ?? new Date().toISOString(),
       });
       setModalOpen(false);
+      setEditingMeal(null);
       setName('');
       setDescription('');
       setIngredientsText('');
@@ -262,7 +391,7 @@ export const NutritionJournalPage: React.FC = () => {
             </Button>
             <button
               type="button"
-              onClick={() => setModalOpen(true)}
+              onClick={() => openNewMealModal()}
               className="vossan-focal-cta min-h-[28px] px-3.5 py-1 text-[11px]"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -314,13 +443,19 @@ export const NutritionJournalPage: React.FC = () => {
         <div className="flex flex-wrap items-center gap-1.5">
           {mealSlots.map((slot) => {
             const matched = todayMeals.find((m) => m.category === slot.id);
+            const isSelectedSlot = quickSlot === slot.id;
             return (
               <button
                 key={slot.id}
                 type="button"
                 data-logged={matched ? 'true' : 'false'}
-                onClick={() => openModalForSlot(slot.id, slot.defaultTime)}
-                className="vossan-fuel-slot px-3 py-1.5 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.08em] cursor-pointer"
+                data-selected={isSelectedSlot ? 'true' : 'false'}
+                data-testid={`biofuel-slot-${slot.id}`}
+                aria-pressed={isSelectedSlot}
+                onClick={() => selectQuickSlot(slot.id, slot.defaultTime)}
+                className={`vossan-fuel-slot px-3 py-1.5 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.08em] cursor-pointer ${
+                  isSelectedSlot ? 'ring-1 ring-[var(--endfield-accent)]' : ''
+                }`}
               >
                 <span
                   aria-hidden="true"
@@ -360,6 +495,49 @@ export const NutritionJournalPage: React.FC = () => {
             />
           </div>
 
+          {/* Sleek 1-Line Inline Quick-Log Bar Linked to Bio-Fuel Slots */}
+          <form
+            onSubmit={handleInlineQuickLog}
+            data-testid="nutrition-quick-log-form"
+            className="vossan-well-concentric px-3 py-2 flex flex-wrap sm:flex-nowrap items-center gap-2 border-l-2 border-l-[var(--signal-emerald)] shrink-0"
+          >
+            <span
+              data-testid="nutrition-quick-slot-badge"
+              className="px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] border border-[var(--signal-emerald)]/45 bg-[var(--signal-emerald)]/10 text-[var(--signal-emerald)] shrink-0"
+            >
+              {quickSlot} · {quickTime}
+            </span>
+            <input
+              ref={quickInputRef}
+              type="text"
+              value={quickName}
+              onChange={(e) => setQuickName(e.target.value)}
+              placeholder={`Quick-log ${quickSlot} meal and press Enter…`}
+              aria-label={`Quick log ${quickSlot} meal`}
+              data-testid="nutrition-quick-log-input"
+              className="flex-1 min-w-[160px] bg-transparent text-xs sm:text-[13px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+            />
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                ref={quickSubmitBtnRef}
+                type="submit"
+                disabled={!quickName.trim()}
+                data-testid="nutrition-quick-log-submit"
+                className="inline-flex items-center gap-1 min-h-[26px] px-2.5 font-mono text-[10px] font-bold uppercase tracking-[0.06em] border border-[var(--signal-emerald)]/55 bg-[var(--signal-emerald)]/12 text-[var(--signal-emerald)] hover:bg-[var(--signal-emerald)]/22 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed transition-colors"
+              >
+                <Plus className="w-3 h-3" />
+                <span>Log</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openNewMealModal(quickSlot, quickTime, quickName.trim())}
+                className="px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--ink-muted)] hover:text-[var(--endfield-accent)] cursor-pointer transition-colors"
+              >
+                Details…
+              </button>
+            </div>
+          </form>
+
           {deckTab === 'meals' && meals.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]/70">
               <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
@@ -386,41 +564,86 @@ export const NutritionJournalPage: React.FC = () => {
 
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain mecha-anchor-stream pr-1">
           {deckTab === 'quick-log' || filteredMeals.length === 0 ? (
-            <div className="space-y-2.5">
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-                {deckTab === 'quick-log'
-                  ? 'Balanced Meal Templates'
-                  : meals.length === 0
-                    ? 'Quick Meal Starters'
-                    : `No ${categoryFilter} meals yet · Quick Starters`}
-              </p>
-              <div className="grid sm:grid-cols-2 gap-3">
-                {quickMealTemplates.map((tpl, idx) => (
+            <div className="space-y-3">
+              {deckTab === 'meals' && categoryFilter !== 'all' && filteredMeals.length === 0 && (
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]/70">
+                  <p className="text-xs text-[var(--ink-secondary)]">
+                    No <strong className="uppercase">{categoryFilter}</strong> meals logged yet.
+                  </p>
                   <button
-                    key={tpl.name}
                     type="button"
-                    onClick={() => void handleQuickLogMeal(tpl)}
-                    className="vossan-loadout-strip group relative text-left px-4 py-3.5 flex flex-col justify-between gap-2 cursor-pointer !border-l-[var(--signal-emerald)]"
+                    onClick={() => setCategoryFilter('all')}
+                    data-testid="nutrition-reset-filter-btn"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.06em] border border-[var(--endfield-accent)]/50 text-[var(--endfield-accent)] hover:bg-[var(--endfield-accent)]/12 cursor-pointer transition-colors"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                        ML-0{idx + 1} · {tpl.category} · {tpl.time}
-                      </span>
-                      <span className="font-mono text-[10px] font-semibold uppercase text-[var(--signal-emerald)]">+ LOG</span>
-                    </div>
-                    <p className="font-display text-[13.5px] font-semibold text-[var(--ink-primary)] truncate">{tpl.name}</p>
-                    <p className="text-[11px] text-[var(--ink-muted)] line-clamp-2 leading-relaxed">{tpl.summary}</p>
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Reset Filter</span>
                   </button>
-                ))}
+                </div>
+              )}
+              {recentUniqueMeals.length > 0 && (
+                <div className="space-y-2">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--endfield-accent)]">
+                    Recent Meals · 1-Tap Repeat
+                  </p>
+                  <div className="grid sm:grid-cols-2 gap-2.5">
+                    {recentUniqueMeals.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={(e) => void handleRepeatMealToday(m, e)}
+                        className="vossan-loadout-strip group relative text-left px-3.5 py-3 flex flex-col justify-between gap-1.5 cursor-pointer !border-l-[var(--endfield-accent)]"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+                            {m.category} · {m.time}
+                          </span>
+                          <span className="font-mono text-[10px] font-semibold uppercase text-[var(--signal-emerald)]">+ TODAY</span>
+                        </div>
+                        <p className="font-display text-[13.5px] font-semibold text-[var(--ink-primary)] truncate">{m.name}</p>
+                        {m.ingredients.length > 0 && (
+                          <p className="font-mono text-[10px] text-[var(--ink-muted)] truncate">{m.ingredients.join(' · ')}</p>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div className="space-y-2">
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                  {deckTab === 'quick-log'
+                    ? 'Balanced Meal Templates'
+                    : meals.length === 0
+                      ? 'Quick Meal Starters'
+                      : `Quick Starters`}
+                </p>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  {quickMealTemplates.map((tpl, idx) => (
+                    <button
+                      key={tpl.name}
+                      type="button"
+                      onClick={(e) => void handleQuickLogMeal(tpl, e)}
+                      className="vossan-loadout-strip group relative text-left px-4 py-3.5 flex flex-col justify-between gap-2 cursor-pointer !border-l-[var(--signal-emerald)]"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                          ML-0{idx + 1} · {tpl.category} · {tpl.time}
+                        </span>
+                        <span className="font-mono text-[10px] font-semibold uppercase text-[var(--signal-emerald)]">+ LOG</span>
+                      </div>
+                      <p className="font-display text-[13.5px] font-semibold text-[var(--ink-primary)] truncate">{tpl.name}</p>
+                      <p className="text-[11px] text-[var(--ink-muted)] line-clamp-2 leading-relaxed">{tpl.summary}</p>
+                    </button>
+                  ))}
+                </div>
               </div>
-
-
             </div>
           ) : (
-            <ul className="divide-y divide-[var(--border-subtle)]/75">
+            <ul className="divide-y divide-[var(--border-subtle)]/75" data-testid="nutrition-meal-list">
               {filteredMeals.map((m) => (
                 <li
                   key={m.id}
+                  data-meal-category={m.category}
                   className="group py-3 pl-3.5 pr-1 flex items-start justify-between gap-3 border-l-2 border-l-[var(--endfield-accent)] hover:bg-[var(--endfield-accent)]/5 transition-colors"
                 >
                   <div className="grid sm:grid-cols-12 gap-2 sm:gap-4 flex-1 min-w-0 items-baseline">
@@ -450,14 +673,34 @@ export const NutritionJournalPage: React.FC = () => {
                       {m.notes && <p className="text-[11px] text-[var(--ink-muted)] italic">Note: {m.notes}</p>}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDeleteMeal(m)}
-                    aria-label={`Delete meal ${m.name}`}
-                    className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer shrink-0 opacity-70 group-hover:opacity-100 transition-opacity"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0 sm:opacity-65 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
+                    <button
+                      type="button"
+                      onClick={(e) => void handleRepeatMealToday(m, e)}
+                      aria-label={`Log ${m.name} again today`}
+                      title="Log again today"
+                      className="px-2 py-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.05em] border border-[var(--signal-emerald)]/45 text-[var(--signal-emerald)] hover:bg-[var(--signal-emerald)]/12 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      + Today
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openEditMealModal(m)}
+                      aria-label={`Edit meal ${m.name}`}
+                      title="Edit meal"
+                      className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--endfield-accent)] cursor-pointer transition-colors"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteMeal(m)}
+                      aria-label={`Delete meal ${m.name}`}
+                      className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -509,14 +752,33 @@ export const NutritionJournalPage: React.FC = () => {
                   Click any fuel slot above or pick a 1-click starter on the left to begin tracking your meal balance and ingredient variety.
                 </p>
               ) : (
-                <div className="space-y-2">
+                <div className="space-y-1.5" data-testid="nutrition-meal-mix">
                   {mealSlots.map((slot) => {
                     const count = meals.filter((m) => m.category === slot.id).length;
                     const sharePct = meals.length > 0 ? Math.round((count / meals.length) * 100) : 0;
+                    const isActiveFilter = categoryFilter === slot.id;
                     return (
-                      <div key={slot.id} className="space-y-1">
+                      <button
+                        key={slot.id}
+                        type="button"
+                        aria-pressed={isActiveFilter}
+                        data-testid={`meal-mix-filter-${slot.id}`}
+                        onClick={() => {
+                          triggerMicroHaptic('detent');
+                          playInterfaceSound('toggle');
+                          setDeckTab('meals');
+                          setCategoryFilter((prev) => (prev === slot.id ? 'all' : slot.id));
+                        }}
+                        className={`w-full text-left space-y-1 py-1.5 px-2 -mx-2 border-l-2 transition-colors cursor-pointer ${
+                          isActiveFilter
+                            ? 'border-l-[var(--endfield-accent)] bg-[var(--accent-soft)]/50'
+                            : 'border-l-transparent hover:bg-[var(--surface-subtle)]/70'
+                        }`}
+                      >
                         <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.08em]">
-                          <span className="text-[var(--ink-secondary)]">{slot.label}</span>
+                          <span className={isActiveFilter ? 'text-[var(--endfield-accent)] font-bold' : 'text-[var(--ink-secondary)]'}>
+                            {slot.label}
+                          </span>
                           <span className="text-[var(--ink-primary)] tabular-nums">
                             {count} ({sharePct}%)
                           </span>
@@ -525,10 +787,10 @@ export const NutritionJournalPage: React.FC = () => {
                           percent={sharePct}
                           segments={10}
                           height={5}
-                          color={count > 0 ? 'var(--signal-emerald)' : 'var(--border-subtle)'}
+                          color={isActiveFilter ? 'var(--endfield-accent)' : count > 0 ? 'var(--signal-emerald)' : 'var(--border-subtle)'}
                           label={`${slot.label} share ${sharePct}%`}
                         />
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
@@ -570,7 +832,14 @@ export const NutritionJournalPage: React.FC = () => {
         onCancel={() => setConfirmDeleteMeal(null)}
       />
 
-      <Dialog open={modalOpen} onClose={() => setModalOpen(false)} title="Record Meal">
+      <Dialog
+        open={modalOpen}
+        onClose={() => {
+          setModalOpen(false);
+          setEditingMeal(null);
+        }}
+        title={editingMeal ? 'Edit Meal' : 'Record Meal'}
+      >
         <form onSubmit={handleSave} className="space-y-4">
           <Input label="Meal name" placeholder="e.g., Roasted salmon bowl with quinoa" value={name} onChange={(e) => setName(e.target.value)} required />
           <div className="grid sm:grid-cols-2 gap-3">
