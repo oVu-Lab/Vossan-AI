@@ -20,7 +20,7 @@ import {
   Wind,
   Zap,
 } from 'lucide-react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   MechaCard as ChamferPanel,
   MechaCard as GlassPanel,
@@ -222,7 +222,11 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch: 
     DEMO_DASHBOARD.directives[sandbox.directiveIndex % DEMO_DASHBOARD.directives.length];
   const allDirectivesCleared = sandbox.completedDirectives >= DEMO_DASHBOARD.directives.length;
 
-  const selectTab = (id: DemoTabId, focus = false) => {
+  const [tabDirection, setTabDirection] = useState<1 | -1>(1);
+
+  const selectTab = (id: DemoTabId, focus = false, explicitDir?: 1 | -1) => {
+    const nextIdx = DEMO_TABS.findIndex((t) => t.id === id);
+    setTabDirection(explicitDir ?? (nextIdx >= activeTabIdx ? 1 : -1));
     setActive(id);
     triggerMicroHaptic('tap');
     trackMarketingEvent('demo_tab_interacted');
@@ -230,7 +234,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch: 
   };
 
   const cycleNextExample = () => {
-    selectTab(nextTabMeta.id);
+    selectTab(nextTabMeta.id, false, 1);
     setSandbox((prev) => ({
       ...prev,
       lastEvent: `SWITCHED TO ${DEMO_NEXT_LABEL[nextTabMeta.id].toUpperCase()}`,
@@ -240,7 +244,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch: 
   const swipeHandlers = useHorizontalSwipeGesture({
     onSwipeLeft: () => cycleNextExample(),
     onSwipeRight: () => {
-      selectTab(prevTabMeta.id);
+      selectTab(prevTabMeta.id, false, -1);
       setSandbox((prev) => ({
         ...prev,
         lastEvent: `SWITCHED TO ${DEMO_NEXT_LABEL[prevTabMeta.id].toUpperCase()}`,
@@ -516,12 +520,20 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch: 
                   aria-controls={`${baseId}-panel`}
                   tabIndex={selected ? 0 : -1}
                   onClick={() => selectTab(t.id)}
-                  className={`mecha-snap-item relative min-h-[40px] sm:min-h-[36px] px-2.5 sm:px-3.5 text-xs sm:text-sm font-medium whitespace-nowrap cursor-pointer border-b-2 transition-colors ${
+                  className={`mecha-snap-item relative min-h-[40px] sm:min-h-[36px] px-2.5 sm:px-3.5 text-xs sm:text-sm font-medium whitespace-nowrap cursor-pointer transition-colors ${
                     selected
-                      ? 'border-b-[var(--endfield-accent)] text-[var(--ink-primary)] bg-[var(--endfield-accent)]/8'
-                      : 'border-b-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-b-[var(--border-strong)]'
+                      ? 'text-[var(--ink-primary)] bg-[var(--endfield-accent)]/8'
+                      : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
+                  {selected && (
+                    <motion.span
+                      layoutId="welcome-demo-tab-blade"
+                      transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 32, mass: 0.8 }}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[var(--endfield-accent)] shadow-[0_0_8px_var(--endfield-accent)]"
+                    />
+                  )}
                   <span className="relative z-10 inline-flex items-center gap-1.5">
                     <span className="hidden sm:inline font-mono text-[10px] font-bold tracking-[0.12em] text-[var(--endfield-accent)]">
                       {t.code}
@@ -543,9 +555,18 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch: 
           role="tabpanel"
           aria-labelledby={`${baseId}-tab-${active}`}
           tabIndex={0}
-          className="relative z-10 px-4 sm:px-6 py-5 min-h-[330px] touch-pan-y"
+          className="relative z-10 px-4 sm:px-6 py-5 min-h-[330px] touch-pan-y overflow-hidden"
           {...swipeHandlers}
         >
+          <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={active}
+            data-demo-direction={tabDirection}
+            initial={reducedMotion ? false : { opacity: 0, x: tabDirection * 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, x: -tabDirection * 18 }}
+            transition={reducedMotion ? { duration: 0.08 } : { type: 'spring', stiffness: 420, damping: 32, mass: 0.8 }}
+          >
           {active === 'dashboard' && (
             <div key="tab-dashboard" className="vossan-demo-stage-enter grid gap-6 lg:grid-cols-12 items-center">
               {/* Left Orbital Core Reactor (5 cols) */}
@@ -1091,6 +1112,8 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch: 
               </div>
             </div>
           )}
+          </motion.div>
+          </AnimatePresence>
         </div>
 
         {/* Bottom Cockpit Status Footer */}
