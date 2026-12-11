@@ -32,9 +32,10 @@ import { AdBlockPremiumGate, AdSenseSlot } from '../components/AdSenseSlot';
 import { useApp } from '../context/AppContext';
 import { usePremium } from '../context/PremiumContext';
 import { AnimatePresence, motion } from 'motion/react';
-import { MECHA_SPRING_SNAPPY } from '../design-system/interactionCraft';
+import { emitMechaVfx } from '../design-system/MechaVfxLayer';
+import { MECHA_SPRING_SNAPPY, triggerMicroHaptic, useSessionDraft } from '../design-system/interactionCraft';
+import { playInterfaceSound } from '../design-system/sound';
 import { CommandHeader } from '../design-system/hud';
-import { useSessionDraft } from '../design-system/interactionCraft';
 import { useSyncedQueryParam } from '../hooks/useUrlSyncedState';
 import {
   Button,
@@ -270,6 +271,15 @@ export const CommunityPage: React.FC = () => {
       setNewBody('');
       setComposerOpen(false);
       setPage(1);
+      playInterfaceSound('complete');
+      triggerMicroHaptic('confirm');
+      emitMechaVfx({
+        x: Math.round(window.innerWidth * 0.5),
+        y: Math.round(window.innerHeight * 0.34),
+        color: '#2CF6FF',
+        xpLabel: undefined,
+        sparkCount: 10,
+      });
       await loadFeed();
       pushToast({
         title:
@@ -592,7 +602,7 @@ export const CommunityPage: React.FC = () => {
                   setCategoryFilter(e.target.value);
                   setPage(1);
                 }}
-                className="min-h-[44px] sm:min-h-[28px] px-2.5 py-1 mecha-input text-xs text-[var(--ink-primary)] focus:outline-none"
+                className="vossan-hw-interactive min-h-[44px] sm:min-h-[28px] px-2.5 py-1 mecha-input text-xs text-[var(--ink-primary)] focus:outline-none"
               >
                 <option value="">All Categories</option>
                 {CATEGORY_OPTIONS.map((opt) => (
@@ -677,7 +687,15 @@ export const CommunityPage: React.FC = () => {
                 </div>
               </div>
             ) : (
-              <div className="flex min-h-0 flex-1 flex-col gap-3">
+              <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={`community-${categoryFilter || 'all'}-${page}`}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, transition: { duration: 0.08 } }}
+                transition={MECHA_SPRING_SNAPPY}
+                className="flex min-h-0 flex-1 flex-col gap-3"
+              >
                 <div
                   className={`mecha-anchor-stream grid ${
                     feed.posts.length === 1 ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-2'
@@ -811,7 +829,8 @@ export const CommunityPage: React.FC = () => {
                     <ChevronRight className="w-3.5 h-3.5" />
                   </Button>
                 </div>
-              </div>
+              </motion.div>
+              </AnimatePresence>
             )}
 
             {/* Blocked Users (PR 3) */}
