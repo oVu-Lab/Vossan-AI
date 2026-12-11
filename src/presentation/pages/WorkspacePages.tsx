@@ -58,14 +58,14 @@ import {
   Dialog,
   ErrorState,
   Input,
-  PageHeader,
   SectionHeader,
   SegmentedTabs,
   Select,
   SkeletonBlock,
   TextArea,
 } from '../design-system/primitives';
-import { ChamferPanel, DualXpGauge } from '../design-system/hud';
+import { CommandHeader, DualXpGauge } from '../design-system/hud';
+import { useSyncedQueryParam } from '../hooks/useUrlSyncedState';
 import { OrbitalSignalSigil } from '../design-system/OrbitalSignalSigil';
 import { mapLevelToSigilTier, ORBITAL_SIGIL_SPECS } from '../design-system/orbitalSigilSpec';
 import { playInterfaceSound, useSoundSettings } from '../design-system/sound';
@@ -162,14 +162,15 @@ export const ProfilePage: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-3">
-      <PageHeader
+      <CommandHeader
+        code="PRF-01"
         title="Profile"
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
         <div className="lg:col-span-5 flex flex-col gap-3">
           {/* Identity Summary Card with 52px Crest */}
-          <ChamferPanel chamfer="md" variant="hero" accentTop className={`sigil-tier-${liveSigil.tier} p-3.5 flex flex-col justify-between gap-2.5 shrink-0`}>
+          <section className={`sigil-tier-${liveSigil.tier} p-4 border-t-2 border-t-[var(--accent-primary)] border-x border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/65 flex flex-col justify-between gap-2.5 shrink-0`}>
           <div className="flex items-center gap-3">
             <OrbitalSignalSigil
               size={52}
@@ -262,10 +263,10 @@ export const ProfilePage: React.FC = () => {
               </div>
             )}
           </div>
-        </ChamferPanel>
+        </section>
 
           {/* Editable Profile Form */}
-          <ChamferPanel chamfer="md" className="p-3.5 flex flex-col justify-between shrink-0">
+          <section className="p-4 border-t border-[var(--border-subtle)] bg-[var(--surface-panel)]/45 flex flex-col justify-between shrink-0">
           <div>
             <SectionHeader title="Profile Details" />
             <form onSubmit={handleSave} className="space-y-2.5">
@@ -318,7 +319,7 @@ export const ProfilePage: React.FC = () => {
               </div>
             </form>
           </div>
-          </ChamferPanel>
+          </section>
         </div>
 
         {/* Full Premium Mode Controls, Subscription Placeholder, Sync, Devices, Conflicts & Account Lifecycle */}
@@ -356,9 +357,9 @@ export const SettingsPage: React.FC = () => {
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
   );
   const [notifExplainerOpen, setNotifExplainerOpen] = useState(false);
-  const [settingsSection, setSettingsSection] = useState<
+  const [settingsSection, setSettingsSection] = useSyncedQueryParam<
     'appearance' | 'navigation' | 'reminders' | 'consent'
-  >('appearance');
+  >('section', ['appearance', 'navigation', 'reminders', 'consent'], 'appearance');
   const navigationMode: 'hud' | 'legacy' = data?.preferences.navigationMode ?? 'hud';
 
   const settingsUtilityConfig = useMemo(
@@ -519,7 +520,8 @@ export const SettingsPage: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-3">
-      <PageHeader
+      <CommandHeader
+        code="SET-01"
         title="Settings"
       />
 
@@ -539,7 +541,7 @@ export const SettingsPage: React.FC = () => {
       {settingsSection === 'appearance' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-stretch lg:min-h-0 lg:flex-1">
           {/* Left Column: Appearance, Audio & Signal Palettes */}
-          <ChamferPanel id="settings-appearance" chamfer="md" accentTop className="p-3.5 sm:p-4 flex flex-col justify-between gap-3 scroll-mt-2">
+          <section id="settings-appearance" className="p-4 border-t-2 border-t-[var(--accent-primary)] border-x border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/55 flex flex-col justify-between gap-3 scroll-mt-2">
             <div className="space-y-3">
               <SectionHeader title="Appearance & Audio" />
 
@@ -656,11 +658,11 @@ export const SettingsPage: React.FC = () => {
                 })}
               </div>
             </div>
-          </ChamferPanel>
+          </section>
 
           {/* Right Column: AI Provider & Coaching Voice + Session Timezone */}
           <div className="flex flex-col gap-3 min-w-0">
-            <ChamferPanel id="settings-ai" chamfer="md" accentTop accentColor="var(--signal-emerald)" className="p-3.5 sm:p-4 space-y-3 scroll-mt-2">
+            <section id="settings-ai" className="p-4 border-t-2 border-t-[var(--signal-emerald)] border-x border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/55 space-y-3 scroll-mt-2">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2 min-w-0">
                   <Sliders className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
@@ -687,9 +689,9 @@ export const SettingsPage: React.FC = () => {
                   ]}
                 />
               </div>
-            </ChamferPanel>
+            </section>
 
-            <ChamferPanel id="settings-timezone" chamfer="md" className="p-3.5 sm:p-4 flex-1 flex flex-col justify-between gap-3 scroll-mt-2">
+            <section id="settings-timezone" className="p-4 border-t border-[var(--border-subtle)] bg-[var(--surface-panel)]/40 flex-1 flex flex-col justify-between gap-3 scroll-mt-2">
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
                 <div className="flex items-start gap-2 min-w-0">
                   <Globe className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
@@ -729,14 +731,14 @@ export const SettingsPage: React.FC = () => {
                   <span className="font-mono text-[11px] text-[var(--ink-primary)]">Daily at 00:00</span>
                 </div>
               </div>
-            </ChamferPanel>
+            </section>
           </div>
         </div>
       )}
 
       {settingsSection === 'navigation' && (
         <div className="flex flex-col gap-3 lg:min-h-0 lg:flex-1">
-          <ChamferPanel id="settings-navigation" chamfer="md" accentTop className="p-3.5 sm:p-4 scroll-mt-2">
+          <section id="settings-navigation" className="p-4 border-t-2 border-t-[var(--accent-primary)] border-x border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/55 scroll-mt-2">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex items-center gap-2 min-w-0">
                 <PanelLeft className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
@@ -759,7 +761,7 @@ export const SettingsPage: React.FC = () => {
                 />
               </div>
             </div>
-          </ChamferPanel>
+          </section>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-stretch">
             {(
@@ -780,12 +782,12 @@ export const SettingsPage: React.FC = () => {
             ).map((opt) => {
               const active = navigationMode === opt.id;
               return (
-                <ChamferPanel
+                <article
                   key={opt.id}
-                  chamfer="md"
-                  accentTop={active}
-                  className={`p-4 flex flex-col justify-between gap-3 transition-colors ${
-                    active ? 'border-[var(--accent-primary)]' : ''
+                  className={`p-4 border-t-2 border-x border-b bg-[var(--surface-panel)]/50 flex flex-col justify-between gap-3 transition-colors ${
+                    active
+                      ? 'border-t-[var(--accent-primary)] border-x-[var(--accent-primary)]/40 border-b-[var(--accent-primary)]/40'
+                      : 'border-t-[var(--border-strong)] border-x-[var(--border-subtle)] border-b-[var(--border-subtle)]'
                   }`}
                 >
                   <div className="space-y-3">
@@ -854,7 +856,7 @@ export const SettingsPage: React.FC = () => {
                       {active ? 'Currently Active' : `Switch to ${opt.id === 'hud' ? 'HUD Dock' : 'Legacy Sidebar'}`}
                     </Button>
                   </div>
-                </ChamferPanel>
+                </article>
               );
             })}
           </div>
@@ -863,7 +865,7 @@ export const SettingsPage: React.FC = () => {
 
       {settingsSection === 'reminders' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-stretch lg:min-h-0 lg:flex-1">
-          <ChamferPanel id="settings-reminders" chamfer="md" accentTop className="p-3.5 sm:p-4 flex flex-col justify-between gap-3 scroll-mt-2">
+          <section id="settings-reminders" className="p-4 border-t-2 border-t-[var(--accent-primary)] border-x border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/55 flex flex-col justify-between gap-3 scroll-mt-2">
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-start gap-2 min-w-0">
@@ -949,9 +951,9 @@ export const SettingsPage: React.FC = () => {
                 </p>
               )}
             </div>
-          </ChamferPanel>
+          </section>
 
-          <ChamferPanel id="settings-updates" chamfer="md" accentTop accentColor="var(--signal-emerald)" className="p-3.5 sm:p-4 flex flex-col justify-between gap-3 scroll-mt-2">
+          <section id="settings-updates" className="p-4 border-t-2 border-t-[var(--signal-emerald)] border-x border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/55 flex flex-col justify-between gap-3 scroll-mt-2">
             <div className="space-y-3">
               <div className="flex items-center gap-2 min-w-0">
                 <Smartphone className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
@@ -1034,7 +1036,7 @@ export const SettingsPage: React.FC = () => {
                 </Button>
               )}
             </div>
-          </ChamferPanel>
+          </section>
         </div>
       )}
 
@@ -1195,12 +1197,13 @@ export const DataManagementPage: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-3">
-      <PageHeader
+      <CommandHeader
+        code="DAT-01"
         title="Data Management"
       />
 
       {/* Local Storage Inventory */}
-      <ChamferPanel chamfer="md" accentTop className="p-3.5 space-y-2.5">
+      <section className="p-4 border-t-2 border-t-[var(--accent-primary)] border-x border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/55 space-y-2.5">
         <SectionHeader title="Local Storage Inventory" />
         <div className="grid grid-cols-2 sm:grid-cols-5 xl:grid-cols-10 gap-1.5">
           {inventory.map((item) => (
@@ -1260,10 +1263,10 @@ export const DataManagementPage: React.FC = () => {
             )}
           </div>
         )}
-      </ChamferPanel>
+      </section>
 
       {/* Local Backup Safety Net */}
-      <ChamferPanel chamfer="md" accentTop className="p-3.5 space-y-2.5">
+      <section className="p-4 border-t-2 border-t-[var(--accent-primary)] border-x border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/55 space-y-2.5">
         <SectionHeader title="Local Backup Safety Net" />
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="space-y-0.5 min-w-0">
@@ -1306,11 +1309,11 @@ export const DataManagementPage: React.FC = () => {
             </Button>
           </div>
         </div>
-      </ChamferPanel>
+      </section>
 
       {/* Single-Row 3-Column Operations: Export, Import, Deletion */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-stretch">
-        <ChamferPanel chamfer="md" className="p-3.5 flex flex-col justify-between gap-3">
+        <article className="p-4 border-t border-[var(--border-subtle)] bg-[var(--surface-panel)]/45 flex flex-col justify-between gap-3">
           <div>
             <div className="flex items-center gap-1.5 text-[var(--accent-primary)] mb-1">
               <Download className="w-4 h-4" />
@@ -1328,9 +1331,9 @@ export const DataManagementPage: React.FC = () => {
               Download Backup (.json)
             </Button>
           </div>
-        </ChamferPanel>
+        </article>
 
-        <ChamferPanel chamfer="md" className="p-3.5 flex flex-col justify-between gap-3">
+        <article className="p-4 border-t border-[var(--border-subtle)] bg-[var(--surface-panel)]/45 flex flex-col justify-between gap-3">
           <div>
             <div className="flex items-center gap-1.5 text-[var(--accent-primary)] mb-1">
               <Upload className="w-4 h-4" />
@@ -1355,9 +1358,9 @@ export const DataManagementPage: React.FC = () => {
               Choose Backup File
             </Button>
           </div>
-        </ChamferPanel>
+        </article>
 
-        <ChamferPanel chamfer="md" className="p-3.5 flex flex-col justify-between gap-3 border-l-2 border-l-[var(--state-danger)]">
+        <article className="p-4 border-l-2 border-l-[var(--state-danger)] border-y border-r border-[var(--border-subtle)] bg-[var(--surface-panel)]/45 flex flex-col justify-between gap-3">
           <div>
             <div className="flex items-center gap-1.5 text-[var(--state-danger)] mb-1">
               <Trash2 className="w-4 h-4" />
@@ -1377,12 +1380,12 @@ export const DataManagementPage: React.FC = () => {
               Reset All Data
             </Button>
           </div>
-        </ChamferPanel>
+        </article>
       </div>
 
       {/* Import Preview Panel */}
       {importPreview && (
-        <ChamferPanel chamfer="md" brackets accentTop className="p-3.5 space-y-3">
+        <section className="p-4 border-t-2 border-t-[var(--accent-primary)] border-x border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/60 space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)]">Backup Import Preview</h3>
             <Button variant="ghost" size="sm" onClick={() => setImportPreview(null)}>
@@ -1479,7 +1482,7 @@ export const DataManagementPage: React.FC = () => {
               </div>
             </>
           )}
-        </ChamferPanel>
+        </section>
       )}
 
       {/* Accessible Confirmation Dialogs */}
@@ -1581,12 +1584,13 @@ export const PrivacyPage: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-3" data-testid="privacy-page">
-      <PageHeader
+      <CommandHeader
+        code="PRV-01"
         title="Privacy & Data Flows"
       />
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 items-stretch">
-        <ChamferPanel chamfer="sm" className="p-2.5 space-y-1">
+        <article className="p-3 border-t border-[var(--border-subtle)] bg-[var(--surface-panel)]/40 space-y-1">
           <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
             <Database className="w-3.5 h-3.5 shrink-0" />
             <h2 className="font-display text-xs font-semibold text-[var(--ink-primary)]">
@@ -1601,9 +1605,9 @@ export const PrivacyPage: React.FC = () => {
           <p className="text-[10.5px] text-[var(--ink-muted)] leading-snug">
             Free Plan requires no account and performs zero background cloud sync.
           </p>
-        </ChamferPanel>
+        </article>
 
-        <ChamferPanel chamfer="sm" className="p-2.5 space-y-1">
+        <article className="p-3 border-t border-[var(--border-subtle)] bg-[var(--surface-panel)]/40 space-y-1">
           <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
             <Sliders className="w-3.5 h-3.5 shrink-0" />
             <h2 className="font-display text-xs font-semibold text-[var(--ink-primary)]">
@@ -1622,9 +1626,9 @@ export const PrivacyPage: React.FC = () => {
               Manage AI Setup
             </Link>
           </p>
-        </ChamferPanel>
+        </article>
 
-        <ChamferPanel chamfer="sm" className="p-2.5 space-y-1">
+        <article className="p-3 border-t border-[var(--border-subtle)] bg-[var(--surface-panel)]/40 space-y-1">
           <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
             <Globe className="w-3.5 h-3.5 shrink-0" />
             <h2 className="font-display text-xs font-semibold text-[var(--ink-primary)]">
@@ -1639,9 +1643,9 @@ export const PrivacyPage: React.FC = () => {
             Posture camera mirror stays strictly on-device. Food/Outfit photos send only on Analyze. No analytics SDK or
             live ad scripts load in this build.
           </p>
-        </ChamferPanel>
+        </article>
 
-        <ChamferPanel chamfer="sm" className="p-2.5 space-y-1 flex flex-col justify-between">
+        <article className="p-3 border-t border-[var(--border-subtle)] bg-[var(--surface-panel)]/40 space-y-1 flex flex-col justify-between">
           <div className="space-y-1">
             <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
               <Lock className="w-3.5 h-3.5 shrink-0" />
@@ -1666,9 +1670,9 @@ export const PrivacyPage: React.FC = () => {
               </Button>
             </Link>
           </div>
-        </ChamferPanel>
+        </article>
 
-        <ChamferPanel chamfer="sm" className="p-2.5 space-y-1 flex flex-col justify-between">
+        <article className="p-3 border-t border-[var(--border-subtle)] bg-[var(--surface-panel)]/40 space-y-1 flex flex-col justify-between">
           <div className="space-y-1">
             <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
               <Shield className="w-3.5 h-3.5 shrink-0" />
@@ -1733,9 +1737,9 @@ export const PrivacyPage: React.FC = () => {
             AI records: {Object.keys(data?.preferences.aiDisclosures ?? {}).length} · Ads: {advertisingStatusLabel} (
             {localState.adConsentState ?? (localState.adConsentGranted ? 'granted' : 'unknown')}).
           </p>
-        </ChamferPanel>
+        </article>
 
-        <ChamferPanel chamfer="sm" className="p-2.5 space-y-1">
+        <article className="p-3 border-t border-[var(--border-subtle)] bg-[var(--surface-panel)]/40 space-y-1">
           <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
             <Shield className="w-3.5 h-3.5 shrink-0" />
             <h2 className="font-display text-xs font-semibold text-[var(--ink-primary)]">
@@ -1750,9 +1754,9 @@ export const PrivacyPage: React.FC = () => {
           <p className="text-[10.5px] text-[var(--ink-muted)] leading-snug" data-testid="privacy-eligibility-status">
             Provider declarations are stored only for connected providers. No global eligibility declaration is collected.
           </p>
-        </ChamferPanel>
+        </article>
 
-        <ChamferPanel chamfer="sm" className="p-2.5 space-y-1 md:col-span-2 lg:col-span-3">
+        <section className="p-3.5 border-t-2 border-t-[var(--accent-primary)]/60 border-x border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/50 space-y-1 md:col-span-2 lg:col-span-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
               <FileText className="w-3.5 h-3.5 shrink-0" />
@@ -1837,7 +1841,7 @@ export const PrivacyPage: React.FC = () => {
               Community Guidelines
             </Link>
           </div>
-        </ChamferPanel>
+        </section>
       </div>
     </div>
   );
