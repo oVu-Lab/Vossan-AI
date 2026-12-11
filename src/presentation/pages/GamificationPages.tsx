@@ -23,7 +23,14 @@ import {
   TextArea,
 } from '../design-system/primitives';
 import { CommandHeader, HexBadge, SegmentedGauge } from '../design-system/hud';
-import { triggerMicroHaptic } from '../design-system/interactionCraft';
+import { AnimatePresence, motion } from 'motion/react';
+import { emitMechaVfx } from '../design-system/MechaVfxLayer';
+import {
+  MECHA_SPRING_DETENT,
+  MECHA_SPRING_SNAPPY,
+  triggerMicroHaptic,
+  useRovingTabindex,
+} from '../design-system/interactionCraft';
 import { playInterfaceSound } from '../design-system/sound';
 import { useHudIntensity } from '../design-system/useHudIntensity';
 import { useSyncedQueryParam } from '../hooks/useUrlSyncedState';
@@ -39,6 +46,17 @@ const ACHIEVEMENT_CATS = ['all', 'consistency', 'focus', 'planning', 'reflection
 export const ChallengesPage: React.FC = () => {
   const { data, saveChallenge, incrementChallenge, deleteChallenge, pushToast } = useApp();
   const [scopeFilter, setScopeFilter] = useSyncedQueryParam<'all' | ChallengeScope>('scope', CHALLENGE_SCOPES, 'all');
+  const scopeRoving = useRovingTabindex({
+    count: CHALLENGE_SCOPES.length,
+    activeIndex: Math.max(0, CHALLENGE_SCOPES.indexOf(scopeFilter)),
+    onSelect: (idx) => {
+      const next = CHALLENGE_SCOPES[idx];
+      if (next) {
+        triggerMicroHaptic('tap');
+        setScopeFilter(next);
+      }
+    },
+  });
   const [questTab, setQuestTab] = useSyncedQueryParam<'active' | 'starters'>('tab', QUEST_TABS, 'active');
   const [modalOpen, setModalOpen] = useState(false);
   const [confirmDeleteChallenge, setConfirmDeleteChallenge] = useState<Challenge | null>(null);
@@ -154,7 +172,11 @@ export const ChallengesPage: React.FC = () => {
     },
   ];
 
-  const handleAddBlueprint = async (bp: (typeof starterBlueprints)[number]) => {
+  const handleAddBlueprint = async (
+    bp: (typeof starterBlueprints)[number],
+    event?: React.MouseEvent<HTMLElement>,
+  ) => {
+    const rect = event?.currentTarget?.getBoundingClientRect();
     try {
       await saveChallenge({
         id: `ch-${Date.now()}`,
@@ -166,6 +188,13 @@ export const ChallengesPage: React.FC = () => {
       });
       playInterfaceSound('confirm');
       triggerMicroHaptic('confirm');
+      emitMechaVfx({
+        x: rect ? rect.left + rect.width / 2 : Math.round(window.innerWidth * 0.5),
+        y: rect ? rect.top + rect.height / 2 : Math.round(window.innerHeight * 0.35),
+        color: '#2CF6FF',
+        xpLabel: undefined,
+        sparkCount: 10,
+      });
       pushToast({ title: `Added "${bp.title}"`, tone: 'success' });
     } catch (err) {
       pushToast({
@@ -218,24 +247,35 @@ export const ChallengesPage: React.FC = () => {
       {/* Open Scope Filter Strip (URL-synced, inertial horizontal scroll on mobile) */}
       {questTab === 'active' && (
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--endfield-hairline)]">
-          <div className="mecha-snap-x flex items-center gap-1.5 overflow-x-auto pb-0.5">
-            {CHALLENGE_SCOPES.map((sc) => {
+          <div role="tablist" aria-label="Challenge scopes" className="mecha-snap-x flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            {CHALLENGE_SCOPES.map((sc, idx) => {
               const active = scopeFilter === sc;
               return (
                 <button
                   key={sc}
                   type="button"
+                  role="tab"
+                  aria-selected={active}
+                  {...scopeRoving.getItemProps(idx)}
                   onClick={() => {
                     triggerMicroHaptic('tap');
                     setScopeFilter(sc);
                   }}
-                  className={`mecha-detent-node shrink-0 px-2.5 py-1 font-mono text-[10.5px] uppercase tracking-[0.08em] cursor-pointer transition-colors border ${
+                  className={`relative mecha-detent-node shrink-0 px-2.5 py-1 font-mono text-[10.5px] uppercase tracking-[0.08em] cursor-pointer transition-colors border ${
                     active
-                      ? 'border-[var(--endfield-accent)] bg-[var(--accent-soft)] text-[var(--ink-primary)] font-semibold'
+                      ? 'border-[var(--endfield-accent)] text-[var(--ink-primary)] font-semibold'
                       : 'border-[var(--endfield-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
-                  {sc === 'all' ? 'All Scopes' : sc}
+                  {active && (
+                    <motion.span
+                      layoutId="challenges-scope-pill"
+                      transition={MECHA_SPRING_DETENT}
+                      aria-hidden="true"
+                      className="absolute inset-0 bg-[var(--accent-soft)]"
+                    />
+                  )}
+                  <span className="relative z-10">{sc === 'all' ? 'All Scopes' : sc}</span>
                 </button>
               );
             })}
@@ -287,8 +327,8 @@ export const ChallengesPage: React.FC = () => {
                   size="sm"
                   variant="secondary"
                   className="shrink-0"
-                  onClick={() => {
-                    void handleAddBlueprint(bp);
+                  onClick={(e) => {
+                    void handleAddBlueprint(bp, e);
                     setQuestTab('active');
                   }}
                 >
@@ -341,7 +381,7 @@ export const ChallengesPage: React.FC = () => {
                   <button
                     key={bp.title}
                     type="button"
-                    onClick={() => void handleAddBlueprint(bp)}
+                    onClick={(e) => void handleAddBlueprint(bp, e)}
                     style={{ '--strip-accent': 'var(--endfield-accent)' } as React.CSSProperties}
                     className="vossan-sortie-strip px-3.5 py-2.5 flex items-center justify-between gap-3 cursor-pointer"
                   >
@@ -369,11 +409,17 @@ export const ChallengesPage: React.FC = () => {
         </section>
       ) : (
         <section aria-label="Active challenges" className="mecha-anchor-stream space-y-2.5">
+          <AnimatePresence initial={false} mode="popLayout">
           {visible.map((ch) => {
             const pct = Math.min(100, Math.round((ch.currentCount / Math.max(1, ch.targetCount)) * 100));
             const accent = ch.completed ? 'var(--signal-emerald)' : 'var(--endfield-accent)';
             return (
-              <article
+              <motion.article
+                layout
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, transition: { duration: 0.08 } }}
+                transition={MECHA_SPRING_SNAPPY}
                 key={ch.id}
                 style={{ '--strip-accent': accent } as React.CSSProperties}
                 className="vossan-sortie-strip px-4 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-4"
@@ -424,9 +470,18 @@ export const ChallengesPage: React.FC = () => {
                       <Button
                         size="sm"
                         variant="secondary"
-                        onClick={() => {
+                        onClick={(e) => {
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const willComplete = ch.currentCount + 1 >= ch.targetCount;
                           playInterfaceSound('complete');
                           triggerMicroHaptic('confirm');
+                          emitMechaVfx({
+                            x: rect.left + rect.width / 2,
+                            y: rect.top + rect.height / 2,
+                            color: willComplete ? '#22FF9B' : '#2CF6FF',
+                            xpLabel: willComplete ? `+${ch.xpReward} XP` : undefined,
+                            sparkCount: willComplete ? 14 : 8,
+                          });
                           void incrementChallenge(ch);
                         }}
                       >
@@ -445,9 +500,10 @@ export const ChallengesPage: React.FC = () => {
                     )}
                   </div>
                 </div>
-              </article>
+              </motion.article>
             );
           })}
+          </AnimatePresence>
         </section>
       )}
 
@@ -517,6 +573,17 @@ export const AchievementsPage: React.FC = () => {
     pushToast,
   } = useApp();
   const [catFilter, setCatFilter] = useSyncedQueryParam<(typeof ACHIEVEMENT_CATS)[number]>('cat', ACHIEVEMENT_CATS, 'all');
+  const catRoving = useRovingTabindex({
+    count: ACHIEVEMENT_CATS.length,
+    activeIndex: Math.max(0, ACHIEVEMENT_CATS.indexOf(catFilter)),
+    onSelect: (idx) => {
+      const next = ACHIEVEMENT_CATS[idx];
+      if (next) {
+        triggerMicroHaptic('tap');
+        setCatFilter(next);
+      }
+    },
+  });
   const [view, setView] = useSyncedQueryParam<(typeof ACHIEVEMENT_VIEWS)[number]>('view', ACHIEVEMENT_VIEWS, 'overview');
   const [firstAchievementsView] = useState(() => {
     try {
@@ -584,9 +651,19 @@ export const AchievementsPage: React.FC = () => {
   const unlockedPalettes = getUnlockedPalettes(data.userAchievements, levelInfo.level);
   const filtered = ACHIEVEMENT_CATALOG.filter((a) => catFilter === 'all' || a.category === catFilter);
 
-  const equipBadge = async (badgeId: string) => {
+  const equipBadge = async (badgeId: string, event?: React.MouseEvent<HTMLElement>) => {
+    const rect = event?.currentTarget?.getBoundingClientRect();
     playInterfaceSound('confirm');
-    triggerMicroHaptic('confirm');
+    triggerMicroHaptic('detent');
+    if (rect) {
+      emitMechaVfx({
+        x: rect.left + rect.width / 2,
+        y: rect.top + rect.height / 2,
+        color: '#2CF6FF',
+        xpLabel: undefined,
+        sparkCount: 8,
+      });
+    }
     await updateProfile({ equippedBadgeId: badgeId });
     pushToast({ title: 'Profile badge equipped', tone: 'success' });
   };
@@ -612,9 +689,17 @@ export const AchievementsPage: React.FC = () => {
         }
       />
 
+      <AnimatePresence mode="wait" initial={false}>
       {/* Standing Overview */}
       {view === 'overview' && (
-        <div className="flex flex-col gap-5">
+        <motion.div
+          key="ach-overview"
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, transition: { duration: 0.08 } }}
+          transition={MECHA_SPRING_SNAPPY}
+          className="flex flex-col gap-5"
+        >
           <ExperienceCommandDeck view="overview" />
 
           {/* Open 2-Zone Standing Deck (Zero ChamferPanel Walls) */}
@@ -732,14 +817,31 @@ export const AchievementsPage: React.FC = () => {
               </ul>
             </aside>
           </div>
-        </div>
+        </motion.div>
       )}
 
-      {view === 'activity' && <ExperienceCommandDeck view="activity" />}
+      {view === 'activity' && (
+        <motion.div
+          key="ach-activity"
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, transition: { duration: 0.08 } }}
+          transition={MECHA_SPRING_SNAPPY}
+        >
+          <ExperienceCommandDeck view="activity" />
+        </motion.div>
+      )}
 
       {/* Signal Palettes Vault */}
       {view === 'themes' && (
-        <div className="space-y-6">
+        <motion.div
+          key="ach-themes"
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, transition: { duration: 0.08 } }}
+          transition={MECHA_SPRING_SNAPPY}
+          className="space-y-6"
+        >
           <section className="space-y-3">
             <div className="flex items-baseline justify-between gap-2 pb-2 border-b border-[var(--endfield-hairline)]">
               <h2 className="font-display text-sm font-bold uppercase tracking-[0.08em] text-[var(--ink-primary)]">
@@ -758,12 +860,20 @@ export const AchievementsPage: React.FC = () => {
                     key={pal.id}
                     type="button"
                     disabled={!unlocked}
-                    onClick={() => {
+                    onClick={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
                       playInterfaceSound('toggle');
                       triggerMicroHaptic('detent');
+                      emitMechaVfx({
+                        x: rect.left + rect.width / 2,
+                        y: rect.top + rect.height / 2,
+                        color: pal.swatch,
+                        xpLabel: undefined,
+                        sparkCount: 8,
+                      });
                       setAccent(pal.id);
                     }}
-                    className={`mecha-detent-node text-left p-3.5 border transition-colors flex flex-col justify-between gap-2.5 ${
+                    className={`vossan-hw-interactive mecha-detent-node text-left p-3.5 border transition-colors flex flex-col justify-between gap-2.5 ${
                       active
                         ? 'border-[var(--endfield-accent)] bg-[var(--accent-soft)]'
                         : unlocked
@@ -858,30 +968,51 @@ export const AchievementsPage: React.FC = () => {
               </div>
             </aside>
           </div>
-        </div>
+        </motion.div>
       )}
 
       {/* Achievement Gallery */}
       {view === 'gallery' && (
-        <section className="space-y-3">
-          <div className="mecha-snap-x flex items-center gap-1.5 overflow-x-auto pb-2 border-b border-[var(--endfield-hairline)]">
-            {ACHIEVEMENT_CATS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => {
-                  triggerMicroHaptic('tap');
-                  setCatFilter(c);
-                }}
-                className={`mecha-detent-node shrink-0 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.06em] cursor-pointer transition-colors border ${
-                  catFilter === c
-                    ? 'border-[var(--endfield-accent)] bg-[var(--accent-soft)] text-[var(--ink-primary)] font-semibold'
-                    : 'border-[var(--endfield-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                }`}
-              >
-                {c === 'all' ? 'All' : c}
-              </button>
-            ))}
+        <motion.section
+          key="ach-gallery"
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, transition: { duration: 0.08 } }}
+          transition={MECHA_SPRING_SNAPPY}
+          className="space-y-3"
+        >
+          <div role="tablist" aria-label="Achievement categories" className="mecha-snap-x flex items-center gap-1.5 overflow-x-auto pb-2 border-b border-[var(--endfield-hairline)]">
+            {ACHIEVEMENT_CATS.map((c, idx) => {
+              const active = catFilter === c;
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  {...catRoving.getItemProps(idx)}
+                  onClick={() => {
+                    triggerMicroHaptic('tap');
+                    setCatFilter(c);
+                  }}
+                  className={`relative mecha-detent-node shrink-0 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.06em] cursor-pointer transition-colors border ${
+                    active
+                      ? 'border-[var(--endfield-accent)] text-[var(--ink-primary)] font-semibold'
+                      : 'border-[var(--endfield-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="achievements-cat-pill"
+                      transition={MECHA_SPRING_DETENT}
+                      aria-hidden="true"
+                      className="absolute inset-0 bg-[var(--accent-soft)]"
+                    />
+                  )}
+                  <span className="relative z-10">{c === 'all' ? 'All' : c}</span>
+                </button>
+              );
+            })}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-0">
@@ -922,7 +1053,7 @@ export const AchievementsPage: React.FC = () => {
                     {unlockedAt && (
                       <button
                         type="button"
-                        onClick={() => void equipBadge(ach.id)}
+                        onClick={(e) => void equipBadge(ach.id, e)}
                         className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--endfield-accent)] hover:underline cursor-pointer shrink-0"
                       >
                         {isEquipped ? 'Equipped' : 'Equip'}
@@ -933,8 +1064,9 @@ export const AchievementsPage: React.FC = () => {
               );
             })}
           </div>
-        </section>
+        </motion.section>
       )}
+      </AnimatePresence>
     </div>
   );
 };
