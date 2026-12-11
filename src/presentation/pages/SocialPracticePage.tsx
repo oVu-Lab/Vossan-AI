@@ -7,6 +7,8 @@ import { AISocialFeedbackSchema } from '../../domain/schemas';
 import type { SocialSession } from '../../domain/types';
 import { useApp } from '../context/AppContext';
 import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
+import { triggerMicroHaptic, useRovingTabindex } from '../design-system/interactionCraft';
+import { useSyncedQueryParam } from '../hooks/useUrlSyncedState';
 import { PermissionExplainerDialog, queryNativePermissionState } from '../components/JustInTimeConsent';
 import { NeuralThinkingCard } from '../components/NeuralThinkingCard';
 import { Button, ConfirmDialog, ErrorState, InlineMarkdown, Input, MarkdownView, PageHeader, SectionHeader } from '../design-system/primitives';
@@ -48,7 +50,7 @@ export const SocialPracticePage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
   const [micExplainerOpen, setMicExplainerOpen] = useState(false);
-  const [categoryFilter, setCategoryFilter] = useState<string>('All');
+  const [categoryFilter, setCategoryFilter] = useSyncedQueryParam<string>('cat', null, 'All');
   const [historyOpen, setHistoryOpen] = useState(false);
   const [showAllScenarios, setShowAllScenarios] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -287,6 +289,25 @@ export const SocialPracticePage: React.FC = () => {
     categoryFilter === 'All'
       ? SOCIAL_SCENARIOS
       : SOCIAL_SCENARIOS.filter((s) => s.category === categoryFilter);
+  const displayedChannelList =
+    categoryFilter === 'All' && !showAllScenarios && filteredScenarios.length > 4
+      ? filteredScenarios.slice(0, 4)
+      : filteredScenarios;
+  const activeChannelIdx = Math.max(
+    0,
+    displayedChannelList.findIndex((s) => s.id === (selectedScenarioId || displayedChannelList[0]?.id)),
+  );
+  const { getItemProps: getChannelItemProps } = useRovingTabindex({
+    count: displayedChannelList.length,
+    activeIndex: activeChannelIdx,
+    onSelect: (idx) => {
+      const target = displayedChannelList[idx];
+      if (target) {
+        triggerMicroHaptic('detent');
+        setSelectedScenarioId(target.id);
+      }
+    },
+  });
   const activeScenarioMeta =
     SOCIAL_SCENARIOS.find((s) => s.id === (activeSession?.scenarioId ?? selectedScenarioId)) ??
     filteredScenarios[0] ??
@@ -389,7 +410,7 @@ export const SocialPracticePage: React.FC = () => {
                   {/* Right 5 cols: Pure-SVG Live Acoustic Frequency Waveform & Signal Lock Reticle */}
                   <div className="lg:col-span-5 hidden sm:flex flex-col justify-center gap-2.5 lg:border-l lg:border-[var(--border-subtle)]/70 lg:pl-6">
                     <div className="flex items-center justify-between font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                      <span>ACOUSTIC CARRIER // VOICE-READY</span>
+                      <span>Voice-Ready Practice</span>
                       <span className="text-[var(--endfield-accent)] tabular-nums">142.8 MHz</span>
                     </div>
                     <svg
@@ -473,16 +494,20 @@ export const SocialPracticePage: React.FC = () => {
                       data-testid="social-frequency-rail"
                       className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pb-0.5"
                     >
-                      {displayedScenarios.map((sc) => {
+                      {displayedScenarios.map((sc, chanIdx) => {
                         const isSelected = activeScenarioMeta.id === sc.id;
                         const globalChannelNum = Math.max(1, SOCIAL_SCENARIOS.findIndex((item) => item.id === sc.id) + 1);
                         return (
                           <button
                             key={sc.id}
                             type="button"
+                            {...getChannelItemProps(chanIdx)}
                             data-active={isSelected ? 'true' : 'false'}
                             data-channel={`CH-${String(globalChannelNum).padStart(2, '0')}`}
-                            onClick={() => setSelectedScenarioId(sc.id)}
+                            onClick={() => {
+                              triggerMicroHaptic('detent');
+                              setSelectedScenarioId(sc.id);
+                            }}
                             className="vossan-freq-channel min-w-0 text-left px-4 py-2.5 flex flex-col justify-between gap-1 cursor-pointer"
                           >
                             <div className="flex items-center justify-between gap-2">
@@ -569,7 +594,7 @@ export const SocialPracticePage: React.FC = () => {
                 {busy && !streamingReply && (
                   <div className="flex justify-start">
                     <NeuralThinkingCard
-                      channelLabel="ROLEPLAY // PARTNER"
+                      channelLabel="Practice Partner"
                       compact
                       className="w-full max-w-[84%]"
                     />
