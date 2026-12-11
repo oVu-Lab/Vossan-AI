@@ -40,6 +40,7 @@ interface ActiveBurst {
 function isVfxSuppressed(): boolean {
   if (typeof window === 'undefined' || typeof document === 'undefined') return true;
   if (document.hidden) return true;
+  if (window.location.pathname.startsWith('/breathing')) return true;
   if (document.documentElement.dataset.hudIntensity === 'minimal') return true;
   if (
     typeof window.matchMedia === 'function' &&
@@ -127,10 +128,12 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = ({ suppressAmbient = 
 
       const id = `vfx-${++counterRef.current}-${Date.now()}`;
       const baseColor = detail.color ?? '#2CF6FF';
-      const count = Math.max(12, Math.min(16, detail.sparkCount ?? 14));
+      const hasXpPayoff = Boolean(detail.xpLabel);
+      const defaultCount = hasXpPayoff ? 14 : 8;
+      const count = Math.max(6, Math.min(16, detail.sparkCount ?? defaultCount));
       const sparks: SparkItem[] = Array.from({ length: count }, (_, idx) => {
         const angle = (360 / count) * idx + ((idx % 3) - 1) * 8;
-        const dist = 52 + (idx % 4) * 20;
+        const dist = (hasXpPayoff ? 52 : 34) + (idx % 4) * (hasXpPayoff ? 20 : 12);
         return {
           id: `${id}-sp-${idx}`,
           rotDeg: Math.round(angle),
@@ -139,18 +142,23 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = ({ suppressAmbient = 
         };
       });
 
-      const resolvedTargets = resolveEnergyTargets(detail.x, detail.y);
-      const streaks: StreakItem[] = Array.from({ length: 3 }, (_, idx) => {
-        const target = resolvedTargets[idx % resolvedTargets.length];
-        return {
-          id: `${id}-st-${idx}`,
-          dx: target.dx + (idx - 1) * 16,
-          dy: target.dy + (idx - 1) * 12,
-          angleDeg: target.angleDeg,
-          delayMs: idx * 40,
-          color: idx === 1 ? '#A3FF12' : idx === 2 ? '#FF6B1A' : baseColor,
-        };
-      });
+      // Only XP-earning actions launch energy streaks toward the XP ledger / Daily Core
+      const streaks: StreakItem[] = hasXpPayoff
+        ? (() => {
+            const resolvedTargets = resolveEnergyTargets(detail.x, detail.y);
+            return Array.from({ length: 3 }, (_, idx) => {
+              const target = resolvedTargets[idx % resolvedTargets.length];
+              return {
+                id: `${id}-st-${idx}`,
+                dx: target.dx + (idx - 1) * 16,
+                dy: target.dy + (idx - 1) * 12,
+                angleDeg: target.angleDeg,
+                delayMs: idx * 40,
+                color: idx === 1 ? '#A3FF12' : idx === 2 ? '#FF6B1A' : baseColor,
+              };
+            });
+          })()
+        : [];
 
       const burst: ActiveBurst = {
         id,
@@ -164,11 +172,13 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = ({ suppressAmbient = 
 
       setBursts((prev) => [...prev.slice(-4), burst]);
 
-      const surgeTimer = window.setTimeout(() => {
-        timersRef.current.delete(surgeTimer);
-        window.dispatchEvent(new CustomEvent(MECHA_REACTOR_SURGE_EVENT));
-      }, 210);
-      timersRef.current.add(surgeTimer);
+      if (hasXpPayoff) {
+        const surgeTimer = window.setTimeout(() => {
+          timersRef.current.delete(surgeTimer);
+          window.dispatchEvent(new CustomEvent(MECHA_REACTOR_SURGE_EVENT));
+        }, 210);
+        timersRef.current.add(surgeTimer);
+      }
 
       const cleanupTimer = window.setTimeout(() => {
         timersRef.current.delete(cleanupTimer);

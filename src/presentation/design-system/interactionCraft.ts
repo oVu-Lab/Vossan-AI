@@ -636,8 +636,19 @@ export function resolveRouteDirection(prevIndex: number, nextIndex: number): -1 
   return nextIndex > prevIndex ? 1 : -1;
 }
 
-const HARDWARE_SURFACE_SELECTOR =
-  '.vossan-bay-hero, .vossan-cartridge, .vossan-focal-cta, .vossan-sortie-strip, .vossan-protocol-strip';
+export const HARDWARE_SURFACE_SELECTOR =
+  '.vossan-bay-hero, .vossan-cartridge, .vossan-focal-cta, .vossan-sortie-strip, .vossan-protocol-strip, .vossan-loadout-strip, .vossan-freq-channel, .vossan-hw-interactive, .vossan-dossier-deck, .vossan-hw-container';
+
+const HARDWARE_CONTAINER_ONLY_CLASSES = [
+  'vossan-bay-hero',
+  'vossan-dossier-deck',
+  'vossan-hw-container',
+] as const;
+
+export function isHardwareContainerOnly(el: Element | null): boolean {
+  if (!el) return false;
+  return HARDWARE_CONTAINER_ONLY_CLASSES.some((cls) => el.classList.contains(cls));
+}
 
 /**
  * Delegated, zero-React-rerender pointer-follow specular sheen (--mx/--my) and
@@ -701,8 +712,11 @@ export function useDelegatedHardwareSurface(enabled = true): void {
 
     const onPointerDown = (e: PointerEvent) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      const target = e.target instanceof Element ? e.target.closest<HTMLElement>(HARDWARE_SURFACE_SELECTOR) : null;
-      if (!target || target.classList.contains('vossan-bay-hero')) return;
+      const rawTarget = e.target instanceof Element ? e.target : null;
+      const target = rawTarget ? rawTarget.closest<HTMLElement>(HARDWARE_SURFACE_SELECTOR) : null;
+      if (!target || isHardwareContainerOnly(target)) return;
+      const nestedInteractive = rawTarget?.closest('button, a, input, select, textarea, summary, [role="button"]');
+      if (nestedInteractive && nestedInteractive !== target) return;
       clearPressed();
       target.setAttribute('data-pressed', 'true');
       pressedEl = target;

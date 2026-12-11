@@ -10,6 +10,8 @@ import { COMMUNITY_REPORT_REASONS } from '../../domain/premiumContracts';
 import { AdBlockPremiumGate, AdSenseSlot } from '../components/AdSenseSlot';
 import { useApp } from '../context/AppContext';
 import { usePremium } from '../context/PremiumContext';
+import { AnimatePresence, motion } from 'motion/react';
+import { MECHA_SPRING_SNAPPY } from '../design-system/interactionCraft';
 import { CommandHeader } from '../design-system/hud';
 import {
   Button,
@@ -250,6 +252,15 @@ export const LeaderboardPage: React.FC = () => {
               )}
             </div>
 
+            <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={`${period}-${page}`}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, transition: { duration: 0.08 } }}
+              transition={MECHA_SPRING_SNAPPY}
+              className="flex flex-col gap-4"
+            >
             {/* Asymmetric Podium Strip (Top 3 on Page 1) */}
             {topThree && (
               <section aria-label="Top 3 standings" className="grid grid-cols-1 md:grid-cols-12 gap-3 pb-2">
@@ -397,6 +408,8 @@ export const LeaderboardPage: React.FC = () => {
                 </div>
               </div>
             )}
+            </motion.div>
+            </AnimatePresence>
           </div>
         )}
       </AdBlockPremiumGate>
