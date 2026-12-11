@@ -643,7 +643,7 @@ export const CommunityPage: React.FC = () => {
                     <MessageSquare className="w-4 h-4" />
                   </span>
                   <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                    FEED // STANDBY
+                    No posts yet
                   </span>
                   <h2 className="font-display text-sm font-bold text-[var(--ink-primary)]">
                     No posts yet

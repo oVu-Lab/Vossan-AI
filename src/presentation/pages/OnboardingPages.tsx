@@ -46,7 +46,7 @@ import {
   AI_SETUP_SIDEBAR_CONTENT,
   resolveAISetupSidebarVariant,
 } from '../content/aiSetupSidebarContent';
-import { AmbientCommandBackdrop, ChamferPanel, SegmentedGauge } from '../design-system/hud';
+import { AmbientCommandBackdrop, CommandHeader, SegmentedGauge } from '../design-system/hud';
 import { Button, Input, PageHeader, SectionHeader } from '../design-system/primitives';
 import { playInterfaceSound } from '../design-system/sound';
 import { MeridianMark } from '../design-system/BrandMark';
@@ -89,6 +89,7 @@ export const OnboardingPage: React.FC = () => {
 
   // Stage B gating state (must pass a live test before continuing)
   const [connectionStatus, setConnectionStatus] = useState<AIHealthStatus | null>(null);
+  const [stageBProvider, setStageBProvider] = useState<AIProviderType | null>('gemini');
 
   // Stage C conversation & review state
   const [streamingText, setStreamingText] = useState('');
@@ -828,34 +829,48 @@ export const OnboardingPage: React.FC = () => {
     session.stage === 'connect_ai' || session.stage === 'conversation' || session.stage === 'review';
 
   return (
-    <div className="relative min-h-screen bg-[var(--surface-canvas)] text-[var(--ink-primary)] flex flex-col items-center justify-center gap-3 p-3 sm:p-4 overflow-x-clip">
-      <AmbientCommandBackdrop />
+    <div className="relative min-h-screen bg-[var(--vossan-l0-void)] text-[var(--ink-primary)] flex flex-col items-center justify-center gap-4 p-3 sm:p-5 overflow-x-clip">
+      <AmbientCommandBackdrop pathname="/onboarding" />
 
-      <ChamferPanel
-        chamfer="lg"
-        brackets
-        accentTop
-        className={`relative z-10 w-full transition-all duration-300 p-4 sm:p-5 ${
+      <section
+        className={`vossan-bay relative z-10 w-full transition-all duration-300 p-4 sm:p-6 ${
           isWideStage ? 'max-w-4xl' : 'max-w-2xl'
         }`}
       >
-        {/* Top Calibration Stage Progress Bar */}
-        <div className="space-y-2 pb-3.5 border-b border-[var(--border-subtle)]">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
+        {/* Cockpit Initialization Sequence Header */}
+        <div className="space-y-2.5 pb-4 border-b border-[var(--endfield-hairline)]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
               <MeridianMark className="w-5 h-5" />
               <span className="font-display text-xs sm:text-sm font-bold tracking-[0.12em] uppercase">
                 {APP_CONFIG.name} Calibration
               </span>
             </div>
-            <span className="text-[11px] font-mono tabular-nums text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-              {stageMeta.label}
-            </span>
+            <div className="flex items-center gap-2">
+              {(['01 Intro', '02 AI Link', '03 Calibrate'] as const).map((stepLabel, idx) => {
+                const active = stageMeta.number === idx + 1;
+                const done = stageMeta.number > idx + 1;
+                return (
+                  <span
+                    key={stepLabel}
+                    className={`font-mono text-[10px] uppercase tracking-[0.1em] px-2 py-0.5 transition-colors ${
+                      active
+                        ? 'text-[var(--endfield-accent)] border-b-2 border-[var(--endfield-accent)] font-semibold'
+                        : done
+                          ? 'text-[var(--signal-emerald)]'
+                          : 'text-[var(--ink-muted)]'
+                    }`}
+                  >
+                    {stepLabel}
+                  </span>
+                );
+              })}
+            </div>
           </div>
           <SegmentedGauge
             percent={Math.round((stageMeta.number / 3) * 100)}
             segments={3}
-            height={5}
+            height={4}
             label={stageMeta.label}
           />
         </div>
@@ -910,10 +925,10 @@ export const OnboardingPage: React.FC = () => {
                       playInterfaceSound('toggle');
                       setToneInput(opt.id);
                     }}
-                    className={`w-full text-left p-2.5 chamfer-sm border transition-colors cursor-pointer ${
+                    className={`mecha-detent-node w-full text-left p-3 chamfer-sm border transition-colors cursor-pointer ${
                       toneInput === opt.id
-                        ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
-                        : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] hover:border-[var(--border-strong)]'
+                        ? 'border-[var(--endfield-accent)] bg-[var(--accent-soft)] shadow-[0_0_18px_-10px_var(--endfield-accent)]'
+                        : 'border-[var(--endfield-hairline)] bg-[var(--vossan-l1-well)]/60 hover:border-[var(--endfield-hairline-strong)]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1.5">
@@ -943,23 +958,26 @@ export const OnboardingPage: React.FC = () => {
 
         {/* STAGE B: CONNECT YOUR AI (API KEY SETUP) */}
         {session.stage === 'connect_ai' && (
-          <div className="py-3 space-y-3">
+          <div className="py-3.5 space-y-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
-                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--endfield-accent)]">
                   API Key Setup · Required Once Before Calibration
                 </p>
                 <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight">
-                  Connect Google Gemini
+                  {stageBProvider === 'custom' ? 'Connect Custom AI Provider' : 'Connect Google Gemini'}
                 </h1>
               </div>
               <p className="text-xs text-[var(--ink-secondary)]">
-                Stored locally; requests go directly to Google Gemini.
+                {stageBProvider === 'custom'
+                  ? 'Stored locally; requests go directly to your chosen endpoint.'
+                  : 'Stored locally; requests go directly to Google Gemini.'}
               </p>
             </div>
 
             <AIProviderConnectPanel
               mode="onboarding"
+              onSelectedProviderChange={setStageBProvider}
               onConnectionStatusChange={setConnectionStatus}
               onContinue={handleContinueFromConnectAI}
             />
@@ -1050,7 +1068,7 @@ export const OnboardingPage: React.FC = () => {
             completed={initCompleted || session.stage === 'complete'}
           />
         )}
-      </ChamferPanel>
+      </section>
 
       <div className={`relative z-10 w-full ${isWideStage ? 'max-w-4xl' : 'max-w-2xl'}`}>
         <LegalFooter />
@@ -1088,46 +1106,42 @@ export const AISetupSidebarCard: React.FC<AISetupSidebarCardProps> = ({
   if (variant === 'neutral') {
     const content = AI_SETUP_SIDEBAR_CONTENT.neutral;
     return (
-      <ChamferPanel
-        chamfer="md"
-        accentTop
-        className="p-3 space-y-2"
+      <section
+        className="space-y-2 pb-3 border-b border-[var(--endfield-hairline)]"
         data-testid="ai-setup-sidebar-checklist"
         data-sidebar-variant="neutral"
       >
         <div className="flex items-center gap-2">
-          <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+          <Sparkles className="w-3.5 h-3.5 text-[var(--endfield-accent)] shrink-0" />
           <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
             {content.title}
           </h2>
         </div>
-        <p className="text-[11px] leading-snug text-[var(--ink-secondary)]">{content.body}</p>
-      </ChamferPanel>
+        <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">{content.body}</p>
+      </section>
     );
   }
 
   const content = AI_SETUP_SIDEBAR_CONTENT[variant];
 
   return (
-    <ChamferPanel
-      chamfer="md"
-      accentTop
-      className="p-3 space-y-2"
+    <section
+      className="space-y-2.5 pb-3.5 border-b border-[var(--endfield-hairline)]"
       data-testid="ai-setup-sidebar-checklist"
       data-sidebar-variant={variant}
     >
       <div className="flex items-center gap-2">
-        <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+        <Sparkles className="w-3.5 h-3.5 text-[var(--endfield-accent)] shrink-0" />
         <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
           {content.title}
         </h2>
       </div>
-      <ul className="space-y-1.5 text-[11px] leading-snug text-[var(--ink-secondary)]">
+      <ul className="space-y-2 text-[11.5px] leading-snug text-[var(--ink-secondary)]">
         {content.rows.map((row, idx) => (
           <li
             key={row.label}
             className={`flex items-start justify-between gap-2 ${
-              idx < content.rows.length - 1 ? 'pb-1 border-b border-[var(--border-subtle)]' : ''
+              idx < content.rows.length - 1 ? 'pb-1.5 border-b border-[var(--endfield-hairline)]' : ''
             }`}
           >
             <span className={`font-mono text-[9.5px] uppercase shrink-0 ${row.accentClass}`}>
@@ -1144,19 +1158,19 @@ export const AISetupSidebarCard: React.FC<AISetupSidebarCardProps> = ({
         ))}
       </ul>
       {content.guideCtaLabel && onOpenGuide && (
-        <div className="pt-1 border-t border-[var(--border-subtle)]">
+        <div className="pt-1">
           <button
             type="button"
             data-testid="sidebar-open-provider-guide-button"
             onClick={onOpenGuide}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] focus-visible:outline-none"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--endfield-accent)] hover:underline cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] focus-visible:outline-none"
           >
             <Sparkles className="w-3.5 h-3.5 shrink-0" />
             {content.guideCtaLabel}
           </button>
         </div>
       )}
-    </ChamferPanel>
+    </section>
   );
 };
 
@@ -1193,61 +1207,72 @@ export const AISetupPage: React.FC = () => {
   }, []);
 
   return (
-    <div className="space-y-2.5">
-      <PageHeader title="AI Setup" />
+    <div className="flex flex-col gap-4">
+      <CommandHeader
+        code="AI-01"
+        title="AI Setup"
+        subtitle="Connect your own API key directly from this browser"
+      />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch">
-        <ChamferPanel chamfer="lg" accentTop className="lg:col-span-8 p-3 space-y-2 min-w-0">
-          <SectionHeader title="AI Provider" />
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="lg:col-span-8 min-w-0 space-y-3">
+          <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--endfield-hairline)]">
+            <h2 className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+              Provider Connection
+            </h2>
+            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+              Local Browser Storage
+            </span>
+          </div>
           <AIProviderConnectPanel
             mode="settings"
             onSelectedProviderChange={setSelectedProvider}
             openGuideSignal={openGuideSignal}
           />
-        </ChamferPanel>
+        </div>
 
-        <div className="lg:col-span-4 flex flex-col gap-2.5 min-w-0">
+        <aside className="lg:col-span-4 lg:border-l lg:border-[var(--endfield-hairline)] lg:pl-5 flex flex-col gap-4 min-w-0">
           <AISetupSidebarCard
             selectedProvider={selectedProvider}
             ageBand={account?.ageBand}
             onOpenGuide={handleOpenGuideFromSidebar}
           />
 
-          <ChamferPanel chamfer="md" className="p-3 space-y-1">
+          <section className="space-y-1.5 pb-3.5 border-b border-[var(--endfield-hairline)]">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+              <ShieldCheck className="w-3.5 h-3.5 text-[var(--endfield-accent)] shrink-0" />
               <h2 className="font-display text-xs sm:text-sm font-semibold text-[var(--ink-primary)]">
                 Privacy &amp; Keys
               </h2>
             </div>
-            <p className="text-[11px] leading-snug text-[var(--ink-secondary)]">
+            <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">
               Keys stay in your browser and are never uploaded to Vossan servers or exported.
             </p>
-          </ChamferPanel>
+          </section>
 
-          <ChamferPanel chamfer="md" className="p-3 flex-1 flex flex-col justify-between gap-2">
-            <div>
-              <SectionHeader title="Related" />
-              <div className="grid grid-cols-2 gap-1.5">
-                {[
-                  { label: 'AI Coach', to: '/coach' },
-                  { label: 'Settings', to: '/settings' },
-                  { label: 'Privacy', to: '/privacy' },
-                  { label: 'Data Backup', to: '/data' },
-                ].map((link) => (
-                  <Link
-                    key={link.to}
-                    to={link.to}
-                    className="flex items-center justify-between gap-1 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-1.5 text-xs text-[var(--ink-primary)] hover:border-[var(--accent-primary)] transition-colors"
-                  >
-                    <span className="truncate">{link.label}</span>
-                    <ArrowRight className="w-3 h-3 text-[var(--ink-muted)] shrink-0" />
-                  </Link>
-                ))}
-              </div>
+          <section className="space-y-2">
+            <h2 className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+              Related
+            </h2>
+            <div className="grid grid-cols-2 gap-1.5">
+              {[
+                { label: 'AI Coach', to: '/coach' },
+                { label: 'Settings', to: '/settings' },
+                { label: 'Privacy', to: '/privacy' },
+                { label: 'Data Backup', to: '/data' },
+              ].map((link) => (
+                <Link
+                  key={link.to}
+                  to={link.to}
+                  className="flex items-center justify-between gap-1 chamfer-xs border border-[var(--endfield-hairline)] bg-[var(--vossan-l1-well)]/50 px-2.5 py-2 text-xs text-[var(--ink-primary)] hover:border-[var(--endfield-accent)] transition-colors"
+                >
+                  <span className="truncate">{link.label}</span>
+                  <ArrowRight className="w-3 h-3 text-[var(--ink-muted)] shrink-0" />
+                </Link>
+              ))}
             </div>
-          </ChamferPanel>
-        </div>
+          </section>
+        </aside>
       </div>
     </div>
   );
