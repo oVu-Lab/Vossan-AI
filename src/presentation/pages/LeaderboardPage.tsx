@@ -188,7 +188,13 @@ export const LeaderboardPage: React.FC = () => {
                   { id: 'all_time', label: 'All Time' },
                 ]}
               />
-              <Button variant="secondary" size="sm" onClick={() => void loadLeaderboard()} disabled={loading}>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="vossan-hw-interactive"
+                onClick={() => void loadLeaderboard()}
+                disabled={loading}
+              >
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
                 Refresh
               </Button>
@@ -267,7 +273,7 @@ export const LeaderboardPage: React.FC = () => {
                 {topThree.map((entry, idx) => (
                   <div
                     key={entry.userId}
-                    className={`border-l-2 pl-3.5 py-2 flex items-baseline justify-between gap-3 ${
+                    className={`vossan-hw-container border-l-2 pl-3.5 py-2 flex items-baseline justify-between gap-3 ${
                       idx === 0
                         ? 'md:col-span-6 border-l-[var(--highlight-primary)] bg-[var(--surface-subtle)]/40 pr-3'
                         : 'md:col-span-3 border-l-[var(--endfield-accent)]/60 pr-2'
@@ -388,6 +394,7 @@ export const LeaderboardPage: React.FC = () => {
                     <Button
                       size="sm"
                       variant="secondary"
+                      className="vossan-hw-interactive"
                       disabled={page <= 1 || loading}
                       onClick={() => setPage((p) => Math.max(1, p - 1))}
                     >
@@ -398,6 +405,7 @@ export const LeaderboardPage: React.FC = () => {
                     <Button
                       size="sm"
                       variant="secondary"
+                      className="vossan-hw-interactive"
                       disabled={!board.hasMore || loading}
                       onClick={() => setPage((p) => p + 1)}
                     >

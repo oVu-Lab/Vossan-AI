@@ -209,10 +209,10 @@ export const NutritionJournalPage: React.FC = () => {
         x: rect ? rect.left + rect.width / 2 : Math.round(window.innerWidth * 0.5),
         y: rect ? rect.top + rect.height / 2 : Math.round(window.innerHeight * 0.35),
         color: '#22FF9B',
-        xpLabel: undefined,
+        xpLabel: '+10 XP',
         sparkCount: 10,
       });
-      pushToast({ title: `${tpl.name} logged`, tone: 'success' });
+      pushToast({ title: `${tpl.name} logged (+10 XP)`, tone: 'success' });
     } catch (err) {
       pushToast({
         title: 'Could not save meal',
@@ -248,7 +248,7 @@ export const NutritionJournalPage: React.FC = () => {
         x: Math.round(window.innerWidth * 0.5),
         y: Math.round(window.innerHeight * 0.32),
         color: '#22FF9B',
-        xpLabel: undefined,
+        xpLabel: '+10 XP',
         sparkCount: 10,
       });
       setModalOpen(false);
@@ -363,7 +363,7 @@ export const NutritionJournalPage: React.FC = () => {
                 type="button"
                 data-logged={matched ? 'true' : 'false'}
                 onClick={() => openModalForSlot(slot.id, slot.defaultTime)}
-                className="vossan-fuel-slot vossan-hw-interactive px-3 py-1.5 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.08em] cursor-pointer"
+                className="vossan-fuel-slot vossan-hw-container px-3 py-1.5 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.08em] cursor-pointer"
               >
                 <span
                   aria-hidden="true"
@@ -783,6 +783,15 @@ export const FoodScannerPage: React.FC = () => {
       setUncertainty(res.uncertaintyLevel);
       setCorrections(res.suggestedCorrections);
       setHasResult(true);
+      playInterfaceSound('complete');
+      triggerMicroHaptic('confirm');
+      emitMechaVfx({
+        x: Math.round(window.innerWidth * 0.5),
+        y: Math.round(window.innerHeight * 0.36),
+        color: '#2CF6FF',
+        xpLabel: undefined,
+        sparkCount: 8,
+      });
     } catch (err) {
       setError(formatUserFacingAIError(err, { context: 'vision' }).message);
     } finally {
@@ -835,6 +844,15 @@ export const FoodScannerPage: React.FC = () => {
       notes: notes.trim(),
       createdAt: new Date().toISOString(),
     });
+    playInterfaceSound('complete');
+    triggerMicroHaptic('confirm');
+    emitMechaVfx({
+      x: Math.round(window.innerWidth * 0.5),
+      y: Math.round(window.innerHeight * 0.34),
+      color: '#22FF9B',
+      xpLabel: '+10 XP',
+      sparkCount: 10,
+    });
     navigate('/nutrition');
   };
 
@@ -859,18 +877,27 @@ export const FoodScannerPage: React.FC = () => {
               <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFileChange} className="sr-only" />
             </label>
 
-            {previewUrl && (
-              <div className="space-y-2">
-                <img
-                  src={previewUrl}
-                  alt="Selected meal preview"
-                  className="w-full max-h-48 object-cover image-frame-inset"
-                />
-                <Button size="sm" onClick={handleAnalyze} disabled={analyzing} className="w-full">
-                  {analyzing ? 'Estimating...' : 'Analyze Photo'}
-                </Button>
-              </div>
-            )}
+            <AnimatePresence initial={false}>
+              {previewUrl && (
+                <motion.div
+                  key="scanner-preview"
+                  initial={{ opacity: 0, y: 6, scale: 0.985 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, transition: { duration: 0.08 } }}
+                  transition={MECHA_SPRING_SNAPPY}
+                  className="space-y-2"
+                >
+                  <img
+                    src={previewUrl}
+                    alt="Selected meal preview"
+                    className="w-full max-h-48 object-cover image-frame-inset"
+                  />
+                  <Button size="sm" onClick={handleAnalyze} disabled={analyzing} className="w-full">
+                    {analyzing ? 'Estimating...' : 'Analyze Photo'}
+                  </Button>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             {error && <ErrorState message={error} onRetry={imagePayload ? handleAnalyze : undefined} />}
           </div>
@@ -881,14 +908,23 @@ export const FoodScannerPage: React.FC = () => {
             title="2. Review & Save"
             subtitle={hasResult ? `Uncertainty: ${uncertainty.toUpperCase()}` : undefined}
           />
-          {corrections.length > 0 && (
-            <div className="p-2.5 chamfer-xs bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[11px] text-[var(--ink-secondary)] space-y-0.5">
-              <p className="font-semibold text-[var(--ink-primary)]">Suggested Checks:</p>
-              {corrections.map((c, idx) => (
-                <p key={idx}>• {c}</p>
-              ))}
-            </div>
-          )}
+          <AnimatePresence initial={false}>
+            {corrections.length > 0 && (
+              <motion.div
+                key="scanner-corrections"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, transition: { duration: 0.08 } }}
+                transition={MECHA_SPRING_SNAPPY}
+                className="p-2.5 chamfer-xs bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[11px] text-[var(--ink-secondary)] space-y-0.5"
+              >
+                <p className="font-semibold text-[var(--ink-primary)]">Suggested Checks:</p>
+                {corrections.map((c, idx) => (
+                  <p key={idx}>• {c}</p>
+                ))}
+              </motion.div>
+            )}
+          </AnimatePresence>
           <form onSubmit={handleSaveToJournal} className="space-y-2.5">
             <div className="grid sm:grid-cols-3 gap-2.5">
               <div className="sm:col-span-2">
