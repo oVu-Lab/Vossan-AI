@@ -2093,6 +2093,15 @@ p {
   }
 }
 
+@keyframes vossan-hex-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, -50%, 0);
+  }
+}
+
 .vossan-flank-gutter {
   display: none;
   position: fixed;
@@ -2101,19 +2110,31 @@ p {
   pointer-events: none;
   overflow: hidden;
   contain: strict;
-  z-index: 1;
+  z-index: 2;
 }
 
-@media (min-width: 1240px) {
+@media (min-width: 1120px) {
   .vossan-flank-gutter {
     display: block;
-    width: clamp(32px, calc((100vw - 1160px) / 2 - 4px), 176px);
+    width: 64px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .vossan-flank-gutter {
+    width: calc((100vw - 1060px) / 2 - 4px);
+  }
+}
+
+@media (min-width: 1440px) {
+  .vossan-flank-gutter {
+    width: calc((100vw - 1120px) / 2 - 4px);
   }
 }
 
 @media (min-width: 1536px) {
   .vossan-flank-gutter {
-    width: clamp(56px, calc((100vw - 1220px) / 2 - 4px), 220px);
+    width: calc((100vw - 1180px) / 2 - 4px);
   }
 }
 
@@ -2129,13 +2150,13 @@ p {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 1px;
+  width: 1.5px;
   background: linear-gradient(
     180deg,
     transparent 0%,
-    rgba(20, 86, 198, 0.16) 14%,
-    rgba(20, 86, 198, 0.22) 50%,
-    rgba(20, 86, 198, 0.14) 86%,
+    rgba(20, 86, 198, 0.30) 10%,
+    rgba(20, 86, 198, 0.42) 50%,
+    rgba(20, 86, 198, 0.28) 90%,
     transparent 100%
   );
 }
@@ -2144,9 +2165,9 @@ p {
   background: linear-gradient(
     180deg,
     transparent 0%,
-    rgba(0, 240, 255, 0.12) 14%,
-    rgba(0, 240, 255, 0.22) 50%,
-    rgba(0, 240, 255, 0.10) 86%,
+    rgba(0, 240, 255, 0.28) 10%,
+    rgba(0, 240, 255, 0.42) 50%,
+    rgba(0, 240, 255, 0.26) 90%,
     transparent 100%
   );
 }
@@ -2155,9 +2176,9 @@ p {
   background: linear-gradient(
     180deg,
     transparent 0%,
-    rgba(234, 88, 12, 0.14) 18%,
-    rgba(234, 88, 12, 0.20) 50%,
-    rgba(234, 88, 12, 0.10) 82%,
+    rgba(234, 88, 12, 0.28) 12%,
+    rgba(234, 88, 12, 0.40) 50%,
+    rgba(234, 88, 12, 0.24) 88%,
     transparent 100%
   );
 }
@@ -2166,9 +2187,9 @@ p {
   background: linear-gradient(
     180deg,
     transparent 0%,
-    rgba(255, 90, 31, 0.12) 18%,
-    rgba(255, 90, 31, 0.22) 50%,
-    rgba(255, 90, 31, 0.10) 82%,
+    rgba(255, 90, 31, 0.28) 12%,
+    rgba(255, 90, 31, 0.42) 50%,
+    rgba(255, 90, 31, 0.24) 88%,
     transparent 100%
   );
 }
@@ -2177,28 +2198,28 @@ p {
   position: absolute;
   left: -1px;
   top: 0;
-  width: 3px;
+  width: 3.5px;
   border-radius: 1px;
-  background: linear-gradient(180deg, transparent 0%, rgba(20, 86, 198, 0.85) 55%, #0284C7 100%);
-  box-shadow: 0 0 8px rgba(20, 86, 198, 0.35);
+  background: linear-gradient(180deg, transparent 0%, rgba(20, 86, 198, 0.92) 55%, #0284C7 92%, #FFFFFF 100%);
+  box-shadow: 0 0 12px rgba(20, 86, 198, 0.55), 0 0 4px rgba(2, 132, 199, 0.85);
   will-change: transform, opacity;
-  animation: vossan-packet-fall var(--stream-dur, 9s) linear var(--stream-delay, 0s) infinite;
+  animation: vossan-packet-fall var(--stream-dur, 6s) linear var(--stream-delay, 0s) infinite;
 }
 
 .dark .vossan-stream-packet {
-  background: linear-gradient(180deg, transparent 0%, rgba(0, 240, 255, 0.72) 58%, #D6FAFF 100%);
-  box-shadow: 0 0 10px rgba(0, 240, 255, 0.55);
+  background: linear-gradient(180deg, transparent 0%, rgba(0, 240, 255, 0.88) 52%, #7DF9FF 88%, #FFFFFF 100%);
+  box-shadow: 0 0 14px rgba(0, 240, 255, 0.82), 0 0 5px rgba(255, 255, 255, 0.75);
 }
 
 .vossan-stream-packet-signal {
-  background: linear-gradient(180deg, transparent 0%, rgba(234, 88, 12, 0.82) 58%, #F97316 100%);
-  box-shadow: 0 0 8px rgba(234, 88, 12, 0.32);
+  background: linear-gradient(0deg, transparent 0%, rgba(234, 88, 12, 0.90) 52%, #F97316 88%, #FFF7ED 100%);
+  box-shadow: 0 0 12px rgba(234, 88, 12, 0.55), 0 0 4px rgba(249, 115, 22, 0.8);
   animation-name: vossan-packet-rise;
 }
 
 .dark .vossan-stream-packet-signal {
-  background: linear-gradient(180deg, transparent 0%, rgba(255, 90, 31, 0.82) 58%, #FFD2B8 100%);
-  box-shadow: 0 0 10px rgba(255, 90, 31, 0.52);
+  background: linear-gradient(0deg, transparent 0%, rgba(255, 90, 31, 0.92) 52%, #FF8A4C 88%, #FFF1E6 100%);
+  box-shadow: 0 0 14px rgba(255, 90, 31, 0.82), 0 0 5px rgba(255, 210, 184, 0.8);
   animation-name: vossan-packet-rise;
 }
 
@@ -2206,52 +2227,83 @@ p {
   position: absolute;
   top: -96px;
   bottom: 0;
-  width: 14px;
-  opacity: 0.42;
+  width: 12px;
+  opacity: 0.62;
   background-image: repeating-linear-gradient(
     180deg,
-    rgba(20, 86, 198, 0.32) 0px,
-    rgba(20, 86, 198, 0.32) 1px,
-    transparent 1px,
-    transparent 24px
+    rgba(20, 86, 198, 0.45) 0px,
+    rgba(20, 86, 198, 0.45) 1.5px,
+    transparent 1.5px,
+    transparent 20px
   );
   will-change: transform;
-  animation: vossan-tick-drift 18s linear infinite;
+  animation: vossan-tick-drift 12s linear infinite;
 }
 
 .dark .vossan-stream-tick-rail {
-  opacity: 0.48;
+  opacity: 0.68;
   background-image: repeating-linear-gradient(
     180deg,
-    rgba(0, 240, 255, 0.30) 0px,
-    rgba(0, 240, 255, 0.30) 1px,
-    transparent 1px,
-    transparent 24px
+    rgba(0, 240, 255, 0.48) 0px,
+    rgba(0, 240, 255, 0.48) 1.5px,
+    transparent 1.5px,
+    transparent 20px
   );
 }
 
-.vossan-stream-hex-col {
+.vossan-stream-hex-track {
   position: absolute;
-  top: 8%;
-  bottom: 8%;
+  top: 4%;
+  bottom: 4%;
+  overflow: hidden;
+  mask-image: linear-gradient(180deg, transparent 0%, black 12%, black 88%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, black 12%, black 88%, transparent 100%);
+}
+
+.vossan-stream-hex-col {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  gap: 18px;
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: 8.5px;
+  font-weight: 600;
   line-height: 1;
-  letter-spacing: 0.14em;
-  color: rgba(20, 86, 198, 0.36);
+  letter-spacing: 0.12em;
+  color: rgba(20, 86, 198, 0.52);
   user-select: none;
+  will-change: transform;
+  animation: vossan-hex-scroll 18s linear infinite;
 }
 
 .dark .vossan-stream-hex-col {
-  color: rgba(140, 210, 242, 0.28);
+  color: rgba(0, 240, 255, 0.44);
+}
+
+.vossan-stream-hex-accent {
+  color: rgba(234, 88, 12, 0.68);
+}
+
+.dark .vossan-stream-hex-accent {
+  color: rgba(255, 90, 31, 0.64);
+}
+
+.vossan-stream-feeder-svg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 24px;
+  height: 100%;
+  color: rgba(20, 86, 198, 0.48);
+}
+
+.dark .vossan-stream-feeder-svg {
+  color: rgba(0, 240, 255, 0.48);
 }
 
 /* Strict silence switches: hidden tab, reduced motion, minimal HUD intensity */
 html[data-page-hidden="true"] .vossan-stream-packet,
-html[data-page-hidden="true"] .vossan-stream-tick-rail {
+html[data-page-hidden="true"] .vossan-stream-tick-rail,
+html[data-page-hidden="true"] .vossan-stream-hex-col {
   animation-play-state: paused !important;
 }
 
