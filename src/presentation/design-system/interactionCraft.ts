@@ -48,6 +48,30 @@ export const MECHA_SPRING_DETENT = {
 /* -------------------------------------------------------------------------- */
 /* 2. Pointer-Captured Discrete Scrub Control (Magnetic Detents + Bailout)    */
 /* -------------------------------------------------------------------------- */
+
+/**
+ * Prevents double-firing when a pointer-captured control commits on pointerdown
+ * and the browser subsequently dispatches a synthetic click on the child button.
+ */
+export function createPointerClickDeduper() {
+  let pointerCommitted = false;
+  return {
+    markPointerHandled() {
+      pointerCommitted = true;
+    },
+    consumeClick(): boolean {
+      if (pointerCommitted) {
+        pointerCommitted = false;
+        return false;
+      }
+      return true;
+    },
+    reset() {
+      pointerCommitted = false;
+    },
+  };
+}
+
 export function resolveScrubIndex(
   clientX: number,
   rectLeft: number,
@@ -522,27 +546,84 @@ export function useScrollRestoration(
   routeKey: string,
   containerRef: React.RefObject<HTMLElement | null>,
 ): void {
+  const activeRouteKeyRef = useRef(routeKey);
+  activeRouteKeyRef.current = routeKey;
+
   useEffect(() => {
     const node = containerRef.current;
     if (!node) return;
     const saved = readScrollPosition(routeKey);
-    let raf: number | null = null;
+    let cancelled = false;
+    let restoring = saved > 0;
+    let rafId: number | null = null;
+    let resizeObserver: ResizeObserver | null = null;
+    let stopTimer: number | null = null;
+    let attempts = 0;
+
+    const applySaved = () => {
+      if (cancelled || !restoring) return;
+      const el = containerRef.current;
+      if (!el) return;
+      el.scrollTop = saved;
+      const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+      if (Math.abs(el.scrollTop - saved) <= 2 && maxScroll >= saved - 2) {
+        restoring = false;
+        resizeObserver?.disconnect();
+        resizeObserver = null;
+        return;
+      }
+      attempts += 1;
+      if (attempts < 10) {
+        rafId = window.requestAnimationFrame(applySaved);
+      }
+    };
+
     if (saved > 0) {
-      raf = window.requestAnimationFrame(() => {
-        if (containerRef.current) {
-          containerRef.current.scrollTop = saved;
+      rafId = window.requestAnimationFrame(applySaved);
+      if (typeof ResizeObserver !== 'undefined') {
+        resizeObserver = new ResizeObserver(() => {
+          if (restoring) applySaved();
+        });
+        resizeObserver.observe(node);
+        if (node.firstElementChild) {
+          resizeObserver.observe(node.firstElementChild);
         }
-      });
+      }
+      stopTimer = window.setTimeout(() => {
+        restoring = false;
+        resizeObserver?.disconnect();
+        resizeObserver = null;
+      }, 450);
     } else {
       node.scrollTop = 0;
     }
 
-    const onScroll = () => saveScrollPosition(routeKey, node.scrollTop);
+    const onUserInterrupt = () => {
+      restoring = false;
+      resizeObserver?.disconnect();
+      resizeObserver = null;
+    };
+
+    const onScroll = () => {
+      if (!restoring && activeRouteKeyRef.current === routeKey) {
+        saveScrollPosition(routeKey, node.scrollTop);
+      }
+    };
+
     node.addEventListener('scroll', onScroll, { passive: true });
+    node.addEventListener('wheel', onUserInterrupt, { passive: true });
+    node.addEventListener('touchstart', onUserInterrupt, { passive: true });
     return () => {
-      if (raf !== null) window.cancelAnimationFrame(raf);
-      saveScrollPosition(routeKey, node.scrollTop);
+      cancelled = true;
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (stopTimer !== null) window.clearTimeout(stopTimer);
+      resizeObserver?.disconnect();
+      // Do NOT read node.scrollTop in cleanup: React commits the next route's DOM
+      // before running cleanup, so a shorter incoming route clamps node.scrollTop
+      // and would overwrite the already-persisted scroll position from onScroll.
       node.removeEventListener('scroll', onScroll);
+      node.removeEventListener('wheel', onUserInterrupt);
+      node.removeEventListener('touchstart', onUserInterrupt);
     };
   }, [routeKey, containerRef]);
 }

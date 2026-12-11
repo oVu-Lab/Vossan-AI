@@ -83,8 +83,8 @@ export const FeaturePage: React.FC = () => {
               )}
             </div>
           </div>
-          <div className="p-8 chamfer-md border border-[var(--border-subtle)] bg-[var(--surface-panel)]/70 flex flex-col items-center justify-center gap-4 min-h-[260px]">
-            <span className="w-24 h-24 inline-flex items-center justify-center chamfer-md border border-[var(--accent-primary)]/40 bg-[var(--accent-soft)] text-[var(--accent-strong)]">
+          <div className="py-8 px-6 border-t-2 border-t-[var(--endfield-accent)] border-b border-b-[var(--endfield-hairline)] flex flex-col items-center justify-center gap-4 min-h-[240px]">
+            <span className="w-24 h-24 inline-flex items-center justify-center chamfer-md border border-[var(--endfield-accent)]/50 bg-[var(--accent-soft)] text-[var(--endfield-accent)]">
               <Icon className="w-12 h-12" />
             </span>
             <HudChip tone="emerald">Ready</HudChip>
@@ -95,16 +95,17 @@ export const FeaturePage: React.FC = () => {
           <h2 id="feature-highlights" className="hud-h2 text-[var(--ink-primary)]">
             What it does
           </h2>
-          <ul className="grid gap-3 md:grid-cols-3">
-            {feature.highlights.map((h) => (
-              <li key={h}>
-                <div className="h-full p-5 border-t-2 border-t-[var(--accent-primary)]/45 border-x border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/45 flex gap-3">
-                  <Check className="w-5 h-5 shrink-0 text-[var(--signal-emerald)]" aria-hidden="true" />
-                  <p className="text-base leading-relaxed text-[var(--ink-primary)]">{h}</p>
-                </div>
+          <ol className="divide-y divide-[var(--endfield-hairline)] border-y border-[var(--endfield-hairline)]">
+            {feature.highlights.map((h, idx) => (
+              <li key={h} className="py-4 flex items-baseline gap-4">
+                <span className="font-mono text-xs font-semibold text-[var(--endfield-accent)] shrink-0">
+                  0{idx + 1}
+                </span>
+                <Check className="w-4 h-4 shrink-0 text-[var(--signal-emerald)] self-center" aria-hidden="true" />
+                <p className="text-base leading-relaxed text-[var(--ink-primary)]">{h}</p>
               </li>
             ))}
-          </ul>
+          </ol>
           <p className="flex items-center gap-2 text-sm text-[var(--ink-secondary)]">
             <Lock className="w-4 h-4 text-[var(--accent-strong)]" aria-hidden="true" />
             {feature.privacyNote}

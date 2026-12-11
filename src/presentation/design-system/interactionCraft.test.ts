@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   classifyPointerGesture,
+  createPointerClickDeduper,
   isPointInHoverTriangle,
   resolveScrubIndex,
   resolveNextRovingIndex,
@@ -126,5 +127,32 @@ describe('Interaction Craft & State Continuity Utilities', () => {
     const originBelow = { x: 180, y: 480 };
     assert.equal(isPointInHoverTriangle({ x: 165, y: 455 }, originBelow, targetAbove), true);
     assert.equal(isPointInHoverTriangle({ x: 40, y: 475 }, originBelow, targetAbove), false);
+  });
+
+  it('7. TactileRatingControl pointer+click deduper fires onChange exactly once on pointer press+release+click and once on keyboard click', () => {
+    const deduper = createPointerClickDeduper();
+    let commits = 0;
+
+    // Simulate pointerdown -> scrub commits once, then synthetic button click fires
+    deduper.markPointerHandled();
+    commits += 1; // pointerdown scrub commit
+    if (deduper.consumeClick()) {
+      commits += 1; // should NOT fire!
+    }
+    assert.equal(commits, 1, 'Pointer press + release + synthetic click must fire onChange exactly once');
+
+    // Subsequent keyboard activation (Enter/Space -> click without pointerdown) must commit once
+    if (deduper.consumeClick()) {
+      commits += 1;
+    }
+    assert.equal(commits, 2, 'Keyboard/non-pointer click must still fire onChange once');
+
+    // Pointer cancel resets state cleanly so a following click still works
+    deduper.markPointerHandled();
+    deduper.reset();
+    if (deduper.consumeClick()) {
+      commits += 1;
+    }
+    assert.equal(commits, 3);
   });
 });
