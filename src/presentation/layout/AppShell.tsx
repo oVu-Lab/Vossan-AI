@@ -650,7 +650,7 @@ export const AppShell: React.FC = () => {
               {APP_CONFIG.name}
             </span>
           </Link>
-          <span className="hidden font-mono text-[10px] text-[var(--border-strong)] select-none sm:inline" aria-hidden="true">//</span>
+          <span className="hidden h-3 w-px bg-[var(--border-strong)]/55 select-none sm:inline-block" aria-hidden="true" />
           <span
             key={location.pathname}
             className={`hidden min-w-0 items-center gap-1.5 truncate font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)] sm:inline-flex ${
@@ -702,15 +702,15 @@ export const AppShell: React.FC = () => {
               animateChange={hudIntensity.level !== 'minimal'}
             />
           </span>
-          <span className="hidden font-mono text-[9.5px] text-[var(--border-strong)] opacity-60 select-none md:inline" aria-hidden="true">//</span>
+          <span className="hidden h-2.5 w-px bg-[var(--border-strong)]/45 select-none md:inline-block" aria-hidden="true" />
           <div className="hidden md:block">
             <TelemetryChip compact label="Streak" value={streak} tone="amber" ariaLabel={`Current streak ${streak}`} animateChange={hudIntensity.level !== 'minimal'} />
           </div>
-          <span className="hidden font-mono text-[9.5px] text-[var(--border-strong)] opacity-60 select-none xl:inline" aria-hidden="true">//</span>
+          <span className="hidden h-2.5 w-px bg-[var(--border-strong)]/45 select-none xl:inline-block" aria-hidden="true" />
           <div className="hidden xl:block">
             <TelemetryChip compact label="Local Time" value={localTime} tone="neutral" animateChange={hudIntensity.level !== 'minimal'} />
           </div>
-          <span className="hidden font-mono text-[9.5px] text-[var(--border-strong)] opacity-60 select-none xl:inline" aria-hidden="true">//</span>
+          <span className="hidden h-2.5 w-px bg-[var(--border-strong)]/45 select-none xl:inline-block" aria-hidden="true" />
           <div className="hidden xl:flex items-center gap-1.5">
             <TelemetryChip
               compact
@@ -720,7 +720,7 @@ export const AppShell: React.FC = () => {
               animateChange={hudIntensity.level !== 'minimal'}
             />
           </div>
-          <span className="hidden font-mono text-[9.5px] text-[var(--border-strong)] opacity-60 select-none 2xl:inline" aria-hidden="true">//</span>
+          <span className="hidden h-2.5 w-px bg-[var(--border-strong)]/45 select-none 2xl:inline-block" aria-hidden="true" />
           <div className="hidden 2xl:block">
             <TelemetryChip
               compact
@@ -994,7 +994,7 @@ export const AppShell: React.FC = () => {
             </div>
           </>
         ) : (
-          <div className="flex h-full w-full min-w-0 lg:max-w-[1120px] xl:max-w-[1160px] 2xl:max-w-[1220px] mx-auto items-stretch justify-center">
+          <div className="flex h-full w-full min-w-0 min-[1120px]:max-w-[calc(100vw-136px)] min-[1280px]:max-w-[1060px] min-[1440px]:max-w-[1120px] 2xl:max-w-[1180px] mx-auto items-stretch justify-center">
             <div className="flex flex-1 min-w-0 h-full max-h-full flex-col min-h-0">
               <HudViewport sectionLabel={routeLabel} routeKey={location.pathname} reducedMotion={reducedMotion} enableScanline={!reducedMotion && hudIntensity.level !== 'minimal'}>
                 <main
