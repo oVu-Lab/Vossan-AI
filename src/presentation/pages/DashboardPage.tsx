@@ -812,7 +812,7 @@ export const DashboardPage: React.FC = () => {
             <div className="min-w-0">
               <div className="flex items-center gap-2 min-w-0">
                 <h1 className="font-hud text-xs sm:text-[13px] font-bold uppercase tracking-[0.16em] text-[var(--ink-primary)] truncate">
-                  COMMAND BRIDGE // {data.profile.displayName}
+                  {data.profile.displayName}
                 </h1>
                 <span className="inline-flex items-center gap-1.5 font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--signal-emerald)] shrink-0">
                   <span aria-hidden="true" className="h-[5px] w-[5px] rounded-full bg-[var(--signal-emerald)]" />
@@ -864,17 +864,17 @@ export const DashboardPage: React.FC = () => {
               data-testid="dashboard-deck-config-popover"
               role="region"
               aria-label="Deck configuration"
-              className="endfield-console-drawer absolute right-0 top-[calc(100%+8px)] z-30 w-[290px] max-w-[calc(100vw-2rem)] p-3.5 space-y-3"
+              className="endfield-console-drawer overscroll-contain absolute right-0 top-[calc(100%+8px)] z-30 w-[290px] max-w-[calc(100vw-2rem)] p-3.5 space-y-3"
             >
               <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
                 <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
-                  CFG // DECK CONFIGURATION
+                  Deck Configuration
                 </span>
                 <button
                   type="button"
                   onClick={() => setDeckConfigOpen(false)}
                   aria-label="Close deck configuration"
-                  className="p-1 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+                  className="mecha-hit-expand p-1 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -1064,7 +1064,7 @@ export const DashboardPage: React.FC = () => {
                           style={{ backgroundColor: urgencyAccent }}
                           aria-hidden="true"
                         />
-                        PRI-01 // LOCKED
+                        Priority 1
                       </span>
                     </span>
                     <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
@@ -1279,7 +1279,7 @@ export const DashboardPage: React.FC = () => {
                   >
                     <div className="min-w-0">
                       <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                        PL-01 // {guidance.currentBlock}
+                        {guidance.currentBlock}
                       </p>
                       <p className="font-display text-xs font-bold text-[var(--ink-primary)] truncate mt-0.5">
                         Plan Today
@@ -1297,7 +1297,7 @@ export const DashboardPage: React.FC = () => {
                   >
                     <div className="min-w-0">
                       <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                        FOC-01 // CHRONO
+                        Focus
                       </p>
                       <p className="font-display text-xs font-bold text-[var(--ink-primary)] truncate mt-0.5">
                         Start 25m Focus
@@ -1478,7 +1478,7 @@ export const DashboardPage: React.FC = () => {
                         className="border-l-2 border-l-[var(--signal-emerald)] bg-[var(--surface-subtle)]/45 px-3.5 py-3 flex flex-col gap-2"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="endfield-state-tag" data-state="LOCKED">PRI-01 // LOCKED</span>
+                          <span className="endfield-state-tag" data-state="LOCKED">Priority 1</span>
                           <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
                             0 OVERFLOW
                           </span>
@@ -1616,7 +1616,7 @@ export const DashboardPage: React.FC = () => {
                         className="border-l-2 border-l-[var(--signal-emerald)] bg-[var(--surface-subtle)]/45 px-3.5 py-3 flex flex-col gap-2"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="endfield-state-tag" data-state="LOCKED">HAB-02 // LOCKED</span>
+                          <span className="endfield-state-tag" data-state="LOCKED">Habits</span>
                           <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
                             1 ACTIVE ABOVE
                           </span>
@@ -2062,7 +2062,7 @@ export const DashboardPage: React.FC = () => {
               </aside>
             </div>
           );
-          return typeof document !== 'undefined' ? createPortal(overlay, document.body) : overlay;
+          return typeof document === 'undefined' ? overlay : createPortal(overlay, document.body);
         })()}
 
       {/* Customize Dashboard Layout Dialog */}
