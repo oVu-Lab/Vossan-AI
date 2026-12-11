@@ -46,7 +46,15 @@ import {
   TextArea,
 } from '../design-system/primitives';
 import { CommandHeader } from '../design-system/hud';
-import { triggerMicroHaptic } from '../design-system/interactionCraft';
+import { AnimatePresence, motion } from 'motion/react';
+import { emitMechaVfx } from '../design-system/MechaVfxLayer';
+import {
+  MECHA_SPRING_DETENT,
+  MECHA_SPRING_SNAPPY,
+  triggerMicroHaptic,
+  useRovingTabindex,
+} from '../design-system/interactionCraft';
+import { playInterfaceSound } from '../design-system/sound';
 
 /* -------------------------------------------------------------------------- */
 /* Screen 19: Posture & Ergonomics Wellness (Clean, Clutter-Free Analysis)    */
@@ -166,6 +174,15 @@ export const WellnessPage: React.FC = () => {
       notes: notes.trim(),
       createdAt: new Date().toISOString(),
     });
+    playInterfaceSound('complete');
+    triggerMicroHaptic('confirm');
+    emitMechaVfx({
+      x: Math.round(window.innerWidth * 0.42),
+      y: Math.round(window.innerHeight * 0.56),
+      color: '#22FF9B',
+      xpLabel: undefined,
+      sparkCount: 8,
+    });
     setNotes('');
     pushToast({
       title: 'Posture & vitality check-in saved',
@@ -187,12 +204,23 @@ export const WellnessPage: React.FC = () => {
     { id: 'wrist-unwind', title: 'Wrist & Forearm Unwind', duration: '40s', cue: 'Extend palms gently and roll wrists in slow circles.' },
   ];
 
-  const toggleDrill = (drillId: string) => {
+  const toggleDrill = (drillId: string, event?: React.MouseEvent<HTMLButtonElement>) => {
+    const rect = event?.currentTarget?.getBoundingClientRect();
     setCompletedDrills((prev) => {
       const exists = prev.includes(drillId);
       const next = exists ? prev.filter((id) => id !== drillId) : [...prev, drillId];
       if (!exists) {
         setChecklist((c) => ({ ...c, tookMovementBreak: true }));
+        playInterfaceSound('complete');
+        if (rect) {
+          emitMechaVfx({
+            x: rect.left + rect.width / 2,
+            y: rect.top + rect.height / 2,
+            color: '#22FF9B',
+            xpLabel: undefined,
+            sparkCount: 8,
+          });
+        }
       }
       return next;
     });
@@ -255,8 +283,17 @@ export const WellnessPage: React.FC = () => {
       {/* Open 2-Zone Operating Split (Zero Box Walls) */}
       <div className="grid lg:grid-cols-12 gap-6 items-start">
         <section className="lg:col-span-6 min-w-0 flex flex-col gap-4">
+          <AnimatePresence mode="wait" initial={false}>
           {leftTab === 'checkin' ? (
-            <form onSubmit={handleSaveCheckin} className="flex flex-col gap-4">
+            <motion.form
+              key="well-checkin"
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, transition: { duration: 0.08 } }}
+              transition={MECHA_SPRING_SNAPPY}
+              onSubmit={handleSaveCheckin}
+              className="flex flex-col gap-4"
+            >
               {/* Tactile 1–5 Magnetic Detent Energy Selector (Pointer-Captured Scrub + Roving Tabindex) */}
               <TactileRatingControl
                 label="Current Vitality"
@@ -339,9 +376,16 @@ export const WellnessPage: React.FC = () => {
                   Save Check-In
                 </Button>
               </div>
-            </form>
+            </motion.form>
           ) : (
-            <div className="space-y-3">
+            <motion.div
+              key="well-drills"
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, transition: { duration: 0.08 } }}
+              transition={MECHA_SPRING_SNAPPY}
+              className="space-y-3"
+            >
               <p className="font-mono text-[10.5px] uppercase tracking-[0.11em] text-[var(--ink-muted)]">
                 Quick Desk Resets · Tap each drill when complete
               </p>
@@ -349,14 +393,16 @@ export const WellnessPage: React.FC = () => {
                 {deskDrills.map((drill) => {
                   const done = completedDrills.includes(drill.id);
                   return (
-                    <button
+                    <motion.button
+                      whileTap={{ scale: 0.97 }}
+                      transition={MECHA_SPRING_DETENT}
                       key={drill.id}
                       type="button"
-                      onClick={() => {
+                      onClick={(e) => {
                         triggerMicroHaptic('detent');
-                        toggleDrill(drill.id);
+                        toggleDrill(drill.id, e);
                       }}
-                      className={`mecha-detent-node text-left p-3 chamfer-xs border transition-colors cursor-pointer flex flex-col justify-between gap-1.5 ${
+                      className={`vossan-hw-interactive mecha-detent-node text-left p-3 chamfer-xs border transition-colors cursor-pointer flex flex-col justify-between gap-1.5 ${
                         done
                           ? 'border-[var(--signal-emerald)]/60 bg-[var(--signal-emerald)]/10'
                           : 'border-[var(--endfield-hairline)] bg-[var(--vossan-l1-well)]/50 hover:border-[var(--endfield-accent)]'
@@ -376,12 +422,13 @@ export const WellnessPage: React.FC = () => {
                       </div>
                       <p className="font-display text-xs font-semibold text-[var(--ink-primary)]">{drill.title}</p>
                       <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">{drill.cue}</p>
-                    </button>
+                    </motion.button>
                   );
                 })}
               </div>
-            </div>
+            </motion.div>
           )}
+          </AnimatePresence>
         </section>
 
         <aside className="lg:col-span-6 lg:border-l lg:border-[var(--endfield-hairline)] lg:pl-6 min-w-0 flex flex-col gap-3">
@@ -400,8 +447,16 @@ export const WellnessPage: React.FC = () => {
             />
           </div>
 
+          <AnimatePresence mode="wait" initial={false}>
           {rightTab === 'mirror' ? (
-            <div className="flex flex-col justify-center gap-3">
+            <motion.div
+              key="well-mirror"
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, transition: { duration: 0.08 } }}
+              transition={MECHA_SPRING_SNAPPY}
+              className="flex flex-col justify-center gap-3"
+            >
               {!caps.cameraAvailable ? (
                 <p className="text-xs text-[var(--ink-muted)]">
                   Camera unavailable in this browser.
@@ -437,9 +492,16 @@ export const WellnessPage: React.FC = () => {
                   </div>
                 </div>
               )}
-            </div>
+            </motion.div>
           ) : (
-            <div className="mecha-anchor-stream max-h-[340px] overflow-y-auto pr-1">
+            <motion.div
+              key="well-history"
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, transition: { duration: 0.08 } }}
+              transition={MECHA_SPRING_SNAPPY}
+              className="mecha-anchor-stream max-h-[340px] overflow-y-auto pr-1"
+            >
               {data.wellnessEntries.length === 0 ? (
                 <div className="py-10 text-center">
                   <p className="text-xs font-medium text-[var(--ink-secondary)]">No check-ins recorded yet</p>
@@ -477,8 +539,9 @@ export const WellnessPage: React.FC = () => {
                   ))}
                 </ul>
               )}
-            </div>
+            </motion.div>
           )}
+          </AnimatePresence>
         </aside>
       </div>
 
@@ -514,7 +577,25 @@ export const WellnessPage: React.FC = () => {
 export const OutfitFeedbackPage: React.FC = () => {
   const { data, services, saveOutfitEntry, deleteOutfitEntry, updatePreferences } = useApp();
   const [confirmDeleteOutfit, setConfirmDeleteOutfit] = useState<OutfitEntry | null>(null);
-  const [occasion, setOccasion] = useState('Smart Casual / Office');
+  const occasionOptions = [
+    'Smart Casual / Office',
+    'Interview / Presentation',
+    'Relaxed Weekend',
+    'Evening Dinner / Event',
+    'Travel & Comfort',
+  ] as const;
+  const [occasion, setOccasion] = useState<string>(occasionOptions[0]);
+  const occasionRoving = useRovingTabindex({
+    count: occasionOptions.length,
+    activeIndex: Math.max(0, occasionOptions.indexOf(occasion as (typeof occasionOptions)[number])),
+    onSelect: (idx) => {
+      const next = occasionOptions[idx];
+      if (next) {
+        triggerMicroHaptic('tap');
+        setOccasion(next);
+      }
+    },
+  });
   const [description, setDescription] = useState('');
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [imagePayload, setImagePayload] = useState<{ mimeType: 'image/jpeg' | 'image/png' | 'image/webp'; base64Data: string } | null>(null);
@@ -605,13 +686,7 @@ export const OutfitFeedbackPage: React.FC = () => {
     await executeAnalyze();
   };
 
-  const occasionOptions = [
-    'Smart Casual / Office',
-    'Interview / Presentation',
-    'Relaxed Weekend',
-    'Evening Dinner / Event',
-    'Travel & Comfort',
-  ];
+
 
   return (
     <div className="flex flex-col gap-4">
@@ -634,24 +709,38 @@ export const OutfitFeedbackPage: React.FC = () => {
             <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
               Occasion
             </p>
-            <div className="mecha-snap-x flex items-center gap-1.5 pb-1 md:flex-wrap md:overflow-visible">
-              {occasionOptions.map((occ) => (
-                <button
-                  key={occ}
-                  type="button"
-                  onClick={() => {
-                    triggerMicroHaptic('tap');
-                    setOccasion(occ);
-                  }}
-                  className={`mecha-snap-item mecha-detent-node px-2.5 py-1.5 chamfer-xs text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 border ${
-                    occasion === occ
-                      ? 'bg-[var(--accent-soft)] border-[var(--endfield-accent)] text-[var(--ink-primary)]'
-                      : 'bg-[var(--vossan-l1-well)]/50 border-[var(--endfield-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                  }`}
-                >
-                  {occ}
-                </button>
-              ))}
+            <div role="tablist" aria-label="Outfit occasion" className="mecha-snap-x flex items-center gap-1.5 pb-1 md:flex-wrap md:overflow-visible">
+              {occasionOptions.map((occ, idx) => {
+                const active = occasion === occ;
+                return (
+                  <button
+                    key={occ}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    {...occasionRoving.getItemProps(idx)}
+                    onClick={() => {
+                      triggerMicroHaptic('tap');
+                      setOccasion(occ);
+                    }}
+                    className={`relative mecha-snap-item mecha-detent-node px-2.5 py-1.5 chamfer-xs text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 border ${
+                      active
+                        ? 'border-[var(--endfield-accent)] text-[var(--ink-primary)]'
+                        : 'bg-[var(--vossan-l1-well)]/50 border-[var(--endfield-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="style-occasion-pill"
+                        transition={MECHA_SPRING_DETENT}
+                        aria-hidden="true"
+                        className="absolute inset-0 bg-[var(--accent-soft)] chamfer-xs"
+                      />
+                    )}
+                    <span className="relative z-10">{occ}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -669,9 +758,20 @@ export const OutfitFeedbackPage: React.FC = () => {
             <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFile} className="sr-only" />
           </label>
 
-          {previewUrl && (
-            <img src={previewUrl} alt="Selected outfit preview" className="w-full max-h-40 object-cover image-frame-inset" />
-          )}
+          <AnimatePresence initial={false}>
+            {previewUrl && (
+              <motion.img
+                key="outfit-preview"
+                initial={{ opacity: 0, scale: 0.96, y: 6 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, transition: { duration: 0.08 } }}
+                transition={MECHA_SPRING_SNAPPY}
+                src={previewUrl}
+                alt="Selected outfit preview"
+                className="w-full max-h-40 object-cover image-frame-inset"
+              />
+            )}
+          </AnimatePresence>
           {error && <ErrorState message={error} onRetry={imagePayload ? handleAnalyze : undefined} />}
 
           <Button size="sm" onClick={handleAnalyze} disabled={!imagePayload || loading} className="w-full">
@@ -691,7 +791,7 @@ export const OutfitFeedbackPage: React.FC = () => {
           {data.outfitEntries.length === 0 ? (
             <div className="py-6 space-y-4">
               <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-                Upload an outfit photo to receive structured, clothing-only feedback across four dimensions:
+                Upload a photo for clothing-only feedback:
               </p>
               <div className="grid grid-cols-2 gap-2.5">
                 {['01 · Color Harmony', '02 · Layering & Pairing', '03 · Occasion Fit', '04 · Practical Swaps'].map(
