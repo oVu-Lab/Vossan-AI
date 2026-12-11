@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from 'motion/react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, MessageSquare, Mic, MicOff, Send, Sparkles, Trash2 } from 'lucide-react';
 import { PROMPT_TEMPLATES, SOCIAL_SCENARIOS } from '../../domain/aiContracts';
@@ -7,7 +8,7 @@ import { AISocialFeedbackSchema } from '../../domain/schemas';
 import type { SocialSession } from '../../domain/types';
 import { useApp } from '../context/AppContext';
 import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
-import { triggerMicroHaptic, useRovingTabindex } from '../design-system/interactionCraft';
+import { triggerMicroHaptic, useRovingTabindex, MECHA_SPRING_SNAPPY } from '../design-system/interactionCraft';
 import { useSyncedQueryParam } from '../hooks/useUrlSyncedState';
 import { PermissionExplainerDialog, queryNativePermissionState } from '../components/JustInTimeConsent';
 import { NeuralThinkingCard } from '../components/NeuralThinkingCard';
@@ -331,13 +332,21 @@ export const SocialPracticePage: React.FC = () => {
                     setSelectedScenarioId(nextList[0].id);
                   }
                 }}
-                className={`shrink-0 whitespace-nowrap px-2.5 py-1 chamfer-xs text-[11px] font-medium border transition-colors cursor-pointer ${
+                className={`relative overflow-hidden shrink-0 whitespace-nowrap px-2.5 py-1 chamfer-xs text-[11px] font-medium border transition-colors cursor-pointer ${
                   selected
-                    ? 'border-[var(--accent-primary)]/60 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
+                    ? 'border-[var(--accent-primary)]/60 text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
                     : 'border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
                 }`}
               >
-                {cat}
+                {selected && (
+                  <motion.span
+                    layoutId="social-cat-pill"
+                    transition={MECHA_SPRING_SNAPPY}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-[var(--accent-soft)]"
+                  />
+                )}
+                <span className="relative z-10">{cat}</span>
               </button>
             );
           })}
@@ -363,7 +372,15 @@ export const SocialPracticePage: React.FC = () => {
               <div className="vossan-comms-stage flex-1 min-h-[220px] p-4 sm:p-6 flex flex-col justify-between gap-5">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center flex-1">
                   {/* Left 7 cols: Partner Briefing + Single Focal Ignition */}
-                  <div className="lg:col-span-7 space-y-3.5 min-w-0">
+                  <AnimatePresence mode="wait">
+                  <motion.div
+                    key={activeScenarioMeta.id}
+                    initial={{ opacity: 0, x: 14 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -12 }}
+                    transition={MECHA_SPRING_SNAPPY}
+                    className="lg:col-span-7 space-y-3.5 min-w-0"
+                  >
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="vossan-mecha-ribbon">
                         <span>CH-0{Math.max(1, SOCIAL_SCENARIOS.findIndex((s) => s.id === activeScenarioMeta.id) + 1)} · {activeScenarioMeta.category}</span>
@@ -405,7 +422,8 @@ export const SocialPracticePage: React.FC = () => {
                         <span>LOCAL VAULT</span>
                       </div>
                     </div>
-                  </div>
+                  </motion.div>
+                  </AnimatePresence>
 
                   {/* Right 5 cols: Pure-SVG Live Acoustic Frequency Waveform & Signal Lock Reticle */}
                   <div className="lg:col-span-5 hidden sm:flex flex-col justify-center gap-2.5 lg:border-l lg:border-[var(--border-subtle)]/70 lg:pl-6">
@@ -508,9 +526,17 @@ export const SocialPracticePage: React.FC = () => {
                               triggerMicroHaptic('detent');
                               setSelectedScenarioId(sc.id);
                             }}
-                            className="vossan-freq-channel min-w-0 text-left px-4 py-2.5 flex flex-col justify-between gap-1 cursor-pointer"
+                            className="vossan-freq-channel relative overflow-hidden min-w-0 text-left px-4 py-2.5 flex flex-col justify-between gap-1 cursor-pointer"
                           >
-                            <div className="flex items-center justify-between gap-2">
+                            {isSelected && (
+                              <motion.span
+                                layoutId="social-channel-lock"
+                                transition={MECHA_SPRING_SNAPPY}
+                                aria-hidden="true"
+                                className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-[var(--endfield-accent)] shadow-[0_0_8px_var(--endfield-accent)]"
+                              />
+                            )}
+                            <div className="relative z-10 flex items-center justify-between gap-2">
                               <span
                                 className={`font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] truncate ${
                                   isSelected ? 'text-[var(--endfield-accent)]' : 'text-[var(--ink-muted)]'
