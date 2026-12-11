@@ -242,6 +242,12 @@ const WIDGET_LABELS: Record<DashboardWidgetId, string> = {
   achievements: 'Progression & Shields',
 };
 
+const CALIBRATION_UNAVAILABLE_WIDGETS: ReadonlySet<DashboardWidgetId> = new Set([
+  'priorities',
+  'habits',
+  'goals',
+]);
+
 const PRIORITY_ACCENTS: Record<string, string> = {
   high: 'var(--signal-coral)',
   medium: 'var(--highlight-primary)',
@@ -542,16 +548,26 @@ export const DashboardPage: React.FC = () => {
       (data.calibrationSession.messages.length > 0 || Boolean(data.calibrationSession.pausedAt)),
   );
 
+  const calibrationRequired =
+    data.habits.length === 0 && data.tasks.length === 0 && data.goals.length === 0;
   const isWidgetVisible = (id: DashboardWidgetId) => !data.preferences.hiddenWidgets.includes(id);
-  const tertiaryWidgets: DashboardWidgetId[] = data.preferences.dashboardOrder.filter(
+  const customizableWidgets: DashboardWidgetId[] = data.preferences.dashboardOrder.filter(
+    (id): id is DashboardWidgetId =>
+      id in WIDGET_LABELS && (!calibrationRequired || !CALIBRATION_UNAVAILABLE_WIDGETS.has(id)),
+  );
+  const tertiaryWidgets: DashboardWidgetId[] = customizableWidgets.filter(
     (id): id is DashboardWidgetId => id !== 'priorities' && isWidgetVisible(id),
   );
 
   const moveWidget = async (id: DashboardWidgetId, direction: -1 | 1) => {
+    const visibleIdx = customizableWidgets.indexOf(id);
+    const targetVisibleIdx = visibleIdx + direction;
+    if (visibleIdx < 0 || targetVisibleIdx < 0 || targetVisibleIdx >= customizableWidgets.length) return;
+    const neighborId = customizableWidgets[targetVisibleIdx];
     const order = [...data.preferences.dashboardOrder];
     const idx = order.indexOf(id);
-    const nextIdx = idx + direction;
-    if (idx < 0 || nextIdx < 0 || nextIdx >= order.length) return;
+    const nextIdx = order.indexOf(neighborId);
+    if (idx < 0 || nextIdx < 0) return;
     [order[idx], order[nextIdx]] = [order[nextIdx], order[idx]];
     playInterfaceSound('toggle');
     await updatePreferences({ dashboardOrder: order });
@@ -593,8 +609,6 @@ export const DashboardPage: React.FC = () => {
         : 'var(--signal-emerald)';
   const primaryStatus: HudPanelStatus =
     primaryAction.urgency === 'high' ? 'critical' : primaryAction.urgency === 'medium' ? 'attention' : 'nominal';
-  const calibrationRequired =
-    data.habits.length === 0 && data.tasks.length === 0 && data.goals.length === 0;
   const streakDays = Array.from({ length: 7 }, (_, index) => {
     const date = addDays(today, index - 6);
     return data.habitLogs.some((log) => log.date === date && log.completed);
@@ -669,13 +683,13 @@ export const DashboardPage: React.FC = () => {
     ],
   };
 
-  const allVisibleWidgets: DashboardWidgetId[] = data.preferences.dashboardOrder.filter(
+  const allVisibleWidgets: DashboardWidgetId[] = customizableWidgets.filter(
     (id): id is DashboardWidgetId => isWidgetVisible(id),
   );
   const dashboardWidgets = editMode
-    ? data.preferences.dashboardOrder
+    ? customizableWidgets
     : calibrationRequired
-      ? ['priorities' as DashboardWidgetId, ...allVisibleWidgets.filter((id) => id !== 'priorities' && id !== 'habits' && id !== 'goals')]
+      ? ['priorities' as DashboardWidgetId, ...allVisibleWidgets]
       : allVisibleWidgets;
   const effectiveDashboardLayout: UserPreferences['dashboardLayout'] =
     calibrationRequired && !editMode
@@ -1379,7 +1393,7 @@ export const DashboardPage: React.FC = () => {
                       TACTICAL MODULES
                     </h2>
                     <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
-                      {allVisibleWidgets.length} ACTIVE
+                      {dashboardWidgets.length} ACTIVE
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -2092,10 +2106,10 @@ export const DashboardPage: React.FC = () => {
         open={customizeOpen}
         onClose={() => setCustomizeOpen(false)}
         title="Customize Dashboard"
-        description="Reorder or hide sections to keep your daily workspace calm and focused."
+        description="Reorder or hide available Tactical Modules sections."
       >
         <div className="space-y-2">
-          {data.preferences.dashboardOrder.map((id, idx) => {
+          {customizableWidgets.map((id, idx) => {
             const isHidden = data.preferences.hiddenWidgets.includes(id);
             return (
               <div
@@ -2118,7 +2132,7 @@ export const DashboardPage: React.FC = () => {
                   <Button
                     size="sm"
                     variant="ghost"
-                    disabled={idx === data.preferences.dashboardOrder.length - 1}
+                    disabled={idx === customizableWidgets.length - 1}
                     onClick={() => moveWidget(id, 1)}
                   >
                     Down
