@@ -6,8 +6,11 @@ import {
   Check,
   Copy,
   Dumbbell,
+  Minus,
   Play,
   Plus,
+  RotateCcw,
+  SkipForward,
   Timer,
   Trash2,
 } from 'lucide-react';
@@ -28,6 +31,7 @@ import {
   TextArea,
 } from '../design-system/primitives';
 import { CommandHeader, SegmentedGauge } from '../design-system/hud';
+import { triggerMicroHaptic } from '../design-system/interactionCraft';
 import { emitMechaVfx } from '../design-system/MechaVfxLayer';
 import { playInterfaceSound } from '../design-system/sound';
 
@@ -140,13 +144,22 @@ export const WorkoutsDashboardPage: React.FC = () => {
     { id: 'qm-recov', title: 'Active Recovery Day', type: 'movement', minutes: 15, effort: 'light', cue: 'Gentle joint circulation' },
   ];
 
+  const resolveVfxOrigin = (event?: React.MouseEvent<HTMLElement>) => {
+    const rect = event?.currentTarget?.getBoundingClientRect();
+    if (rect && (rect.width > 0 || rect.height > 0)) {
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    }
+    return { x: window.innerWidth / 2, y: window.innerHeight * 0.35 };
+  };
+
   const handleQuickLogPreset = async (
     preset: (typeof quickMovePresets)[number],
     event?: React.MouseEvent<HTMLElement>,
   ) => {
+    const origin = resolveVfxOrigin(event);
     try {
       await logWorkoutSession({
-        id: `ws-${Date.now()}`,
+        id: `ws-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
         title: preset.title,
         activityType: preset.type,
         date: toDateKey(),
@@ -157,16 +170,14 @@ export const WorkoutsDashboardPage: React.FC = () => {
         createdAt: new Date().toISOString(),
       });
       playInterfaceSound('complete');
-      const rect = event?.currentTarget?.getBoundingClientRect();
-      if (rect) {
-        emitMechaVfx({
-          x: rect.left + rect.width / 2,
-          y: rect.top + rect.height / 2,
-          color: '#22FF9B',
-          xpLabel: '+30 XP',
-          sparkCount: 12,
-        });
-      }
+      triggerMicroHaptic('detent');
+      emitMechaVfx({
+        x: origin.x,
+        y: origin.y,
+        color: '#22FF9B',
+        xpLabel: '+30 XP',
+        sparkCount: 12,
+      });
       pushToast({
         title: `${preset.title} logged`,
         description: `${preset.minutes}m recorded (+30 pending XP).`,
@@ -175,6 +186,50 @@ export const WorkoutsDashboardPage: React.FC = () => {
     } catch (err) {
       pushToast({
         title: 'Could not record session',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    }
+  };
+
+  const handleRepeatSession = async (
+    session: WorkoutSession,
+    event?: React.MouseEvent<HTMLElement>,
+  ) => {
+    const origin = resolveVfxOrigin(event);
+    try {
+      await logWorkoutSession({
+        id: `ws-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        templateId: session.templateId,
+        title: session.title,
+        activityType: session.activityType,
+        date: toDateKey(),
+        durationMinutes: session.durationMinutes,
+        exercises: session.exercises.map((ex) => ({
+          ...ex,
+          sets: ex.sets.map((s) => ({ ...s })),
+        })),
+        notes: session.notes,
+        perceivedEffort: session.perceivedEffort,
+        createdAt: new Date().toISOString(),
+      });
+      playInterfaceSound('complete');
+      triggerMicroHaptic('detent');
+      emitMechaVfx({
+        x: origin.x,
+        y: origin.y,
+        color: '#22FF9B',
+        xpLabel: '+30 XP',
+        sparkCount: 12,
+      });
+      pushToast({
+        title: `${session.title} repeated`,
+        description: `${session.durationMinutes}m logged for today (+30 pending XP).`,
+        tone: 'success',
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Could not repeat session',
         description: err instanceof Error ? err.message : 'Please try again.',
         tone: 'error',
       });
@@ -596,14 +651,26 @@ export const WorkoutsDashboardPage: React.FC = () => {
                           {session.date} · {session.durationMinutes}m · {session.activityType}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteSession(session)}
-                        aria-label={`Delete session ${session.title}`}
-                        className="shrink-0 p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => void handleRepeatSession(session, e)}
+                          aria-label={`Repeat session ${session.title}`}
+                          data-testid={`workout-repeat-session-${session.id}`}
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/70 font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--signal-emerald)] hover:border-[var(--signal-emerald)]/60 transition-colors cursor-pointer"
+                        >
+                          <RotateCcw className="h-2.5 w-2.5" />
+                          <span>+ Repeat</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteSession(session)}
+                          aria-label={`Delete session ${session.title}`}
+                          className="shrink-0 p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -991,6 +1058,8 @@ export const WorkoutSessionPage: React.FC = () => {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [restSecondsLeft, setRestSecondsLeft] = useState(0);
   const [restTotalSeconds, setRestTotalSeconds] = useState(60);
+  const [newExerciseName, setNewExerciseName] = useState('');
+  const [savingSession, setSavingSession] = useState(false);
 
   const [exerciseLogs, setExerciseLogs] = useState<WorkoutExerciseLog[]>(() =>
     (template?.exercises ?? []).map((ex) => ({
@@ -1014,46 +1083,172 @@ export const WorkoutSessionPage: React.FC = () => {
 
   if (!data) return null;
 
-  const toggleSet = (exIdx: number, setIdx: number) => {
+  const toggleSet = (exIdx: number, setIdx: number, event?: React.MouseEvent<HTMLElement>) => {
+    const currentSet = exerciseLogs[exIdx]?.sets[setIdx];
+    if (!currentSet) return;
+    const nextDone = !currentSet.completed;
+    const rect = event?.currentTarget?.getBoundingClientRect();
+    const x = rect && rect.width > 0 ? rect.left + rect.width / 2 : window.innerWidth / 2;
+    const y = rect && rect.height > 0 ? rect.top + rect.height / 2 : window.innerHeight * 0.4;
+
     setExerciseLogs((prev) =>
       prev.map((ex, ei) => {
         if (ei !== exIdx) return ex;
         return {
           ...ex,
-          sets: ex.sets.map((s, si) => {
-            if (si !== setIdx) return s;
-            const nextDone = !s.completed;
-            if (nextDone) {
-              playInterfaceSound('complete');
-              const restCfg = template?.exercises[ei]?.restSeconds ?? 60;
-              if (restCfg > 0) {
-                setRestTotalSeconds(restCfg);
-                setRestSecondsLeft(restCfg);
-              }
-            }
-            return { ...s, completed: nextDone };
-          }),
+          sets: ex.sets.map((s, si) => (si === setIdx ? { ...s, completed: nextDone } : s)),
+        };
+      }),
+    );
+
+    if (nextDone) {
+      playInterfaceSound('complete');
+      triggerMicroHaptic('detent');
+      emitMechaVfx({
+        x,
+        y,
+        color: '#22FF9B',
+        xpLabel: undefined,
+        sparkCount: 10,
+      });
+      const restCfg = template?.exercises[exIdx]?.restSeconds ?? 60;
+      if (restCfg > 0) {
+        setRestTotalSeconds(restCfg);
+        setRestSecondsLeft(restCfg);
+      }
+    } else {
+      playInterfaceSound('toggle');
+    }
+  };
+
+  const updateSetReps = (exIdx: number, setIdx: number, nextReps: number) => {
+    const safeReps = Math.max(1, Math.min(999, Math.round(nextReps)));
+    setExerciseLogs((prev) =>
+      prev.map((ex, ei) =>
+        ei !== exIdx
+          ? ex
+          : {
+              ...ex,
+              sets: ex.sets.map((s, si) => (si === setIdx ? { ...s, reps: safeReps } : s)),
+            },
+      ),
+    );
+  };
+
+  const updateSetWeight = (exIdx: number, setIdx: number, raw: string) => {
+    const trimmed = raw.trim();
+    const parsed = trimmed === '' ? undefined : Math.max(0, Math.min(999, Number(trimmed)));
+    if (parsed !== undefined && !Number.isFinite(parsed)) return;
+    setExerciseLogs((prev) =>
+      prev.map((ex, ei) =>
+        ei !== exIdx
+          ? ex
+          : {
+              ...ex,
+              sets: ex.sets.map((s, si) => (si === setIdx ? { ...s, weightKg: parsed } : s)),
+            },
+      ),
+    );
+  };
+
+  const handleAddSet = (exIdx: number) => {
+    playInterfaceSound('toggle');
+    triggerMicroHaptic('detent');
+    setExerciseLogs((prev) =>
+      prev.map((ex, ei) => {
+        if (ei !== exIdx) return ex;
+        const last = ex.sets[ex.sets.length - 1];
+        return {
+          ...ex,
+          sets: [
+            ...ex.sets,
+            {
+              setNumber: ex.sets.length + 1,
+              reps: last?.reps ?? 10,
+              weightKg: last?.weightKg,
+              completed: false,
+            },
+          ],
         };
       }),
     );
   };
 
-  const handleFinish = async () => {
-    const minutes = Math.max(1, Math.round(elapsedSeconds / 60));
-    await logWorkoutSession({
-      id: `ws-${Date.now()}`,
-      templateId: template?.id,
-      title: title.trim() || 'Workout Session',
-      activityType: 'workout',
-      date: toDateKey(),
-      durationMinutes: minutes,
-      exercises: exerciseLogs,
-      notes: notes.trim(),
-      perceivedEffort: effort,
-      createdAt: new Date().toISOString(),
-    });
-    pushToast({ title: 'Workout session saved', description: `${minutes} minutes recorded.`, tone: 'success' });
-    navigate('/workouts');
+  const handleAddExercise = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = newExerciseName.trim();
+    if (!cleaned) return;
+    playInterfaceSound('toggle');
+    triggerMicroHaptic('detent');
+    setExerciseLogs((prev) => [
+      ...prev,
+      {
+        exerciseId: `custom-ex-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        name: cleaned,
+        sets: [
+          { setNumber: 1, reps: 10, completed: false },
+          { setNumber: 2, reps: 10, completed: false },
+          { setNumber: 3, reps: 10, completed: false },
+        ],
+      },
+    ]);
+    setNewExerciseName('');
+  };
+
+  const nudgeRestTimer = (deltaSeconds: number) => {
+    playInterfaceSound('toggle');
+    triggerMicroHaptic('detent');
+    const nextLeft = Math.max(0, restSecondsLeft + deltaSeconds);
+    setRestSecondsLeft(nextLeft);
+    if (nextLeft > restTotalSeconds) {
+      setRestTotalSeconds(nextLeft);
+    }
+  };
+
+  const handleFinish = async (event?: React.MouseEvent<HTMLElement>) => {
+    if (savingSession) return;
+    const rect = event?.currentTarget?.getBoundingClientRect();
+    const x = rect && rect.width > 0 ? rect.left + rect.width / 2 : window.innerWidth / 2;
+    const y = rect && rect.height > 0 ? rect.top + rect.height / 2 : window.innerHeight * 0.25;
+    setSavingSession(true);
+    try {
+      const minutes = Math.max(1, Math.round(elapsedSeconds / 60));
+      await logWorkoutSession({
+        id: `ws-${Date.now()}`,
+        templateId: template?.id,
+        title: title.trim() || 'Workout Session',
+        activityType: 'workout',
+        date: toDateKey(),
+        durationMinutes: minutes,
+        exercises: exerciseLogs,
+        notes: notes.trim(),
+        perceivedEffort: effort,
+        createdAt: new Date().toISOString(),
+      });
+      playInterfaceSound('complete');
+      triggerMicroHaptic('detent');
+      emitMechaVfx({
+        x,
+        y,
+        color: '#22FF9B',
+        xpLabel: '+30 XP',
+        sparkCount: 16,
+      });
+      pushToast({
+        title: 'Workout session saved',
+        description: `${minutes} minutes recorded (+30 pending XP).`,
+        tone: 'success',
+      });
+      navigate('/workouts');
+    } catch (err) {
+      pushToast({
+        title: 'Could not save workout session',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    } finally {
+      setSavingSession(false);
+    }
   };
 
   const mm = String(Math.floor(elapsedSeconds / 60)).padStart(2, '0');
@@ -1076,7 +1271,9 @@ export const WorkoutSessionPage: React.FC = () => {
               <span className="font-display tabular-nums text-sm font-bold px-2.5 py-1 chamfer-xs bg-[var(--surface-elevated)] border border-[var(--border-strong)]">
                 {mm}:{ss}
               </span>
-              <Button size="sm" onClick={handleFinish}>Save & Finish (+30 XP)</Button>
+              <Button size="sm" onClick={(e) => void handleFinish(e)} disabled={savingSession}>
+                {savingSession ? 'Saving...' : 'Save & Finish (+30 XP)'}
+              </Button>
             </div>
           }
         />
@@ -1085,16 +1282,39 @@ export const WorkoutSessionPage: React.FC = () => {
       <div className="grid lg:grid-cols-12 gap-3 items-start">
         <div className="lg:col-span-8 space-y-2.5">
           {restSecondsLeft > 0 && (
-            <div className="pl-4 py-3 border-l-2 border-l-[var(--endfield-accent)] bg-[var(--endfield-accent)]/6 space-y-2">
-              <div className="flex items-center justify-between">
+            <div
+              data-testid="workout-rest-timer"
+              className="pl-4 pr-3 py-3 border-l-2 border-l-[var(--endfield-accent)] bg-[var(--endfield-accent)]/6 space-y-2"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-xs font-medium text-[var(--ink-primary)]">
                   <Timer className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
                   <span>Rest & breathe between sets</span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className="font-display tabular-nums text-base font-bold text-[var(--accent-primary)]">{restSecondsLeft}s</span>
+                <div className="flex items-center gap-1.5">
+                  <span
+                    data-testid="workout-rest-seconds"
+                    className="font-display tabular-nums text-base font-bold text-[var(--accent-primary)] mr-1"
+                  >
+                    {restSecondsLeft}s
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => nudgeRestTimer(-15)}
+                    className="mecha-keycap px-2 py-1 font-mono text-[10px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+                  >
+                    -15s
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => nudgeRestTimer(15)}
+                    className="mecha-keycap px-2 py-1 font-mono text-[10px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+                  >
+                    +15s
+                  </button>
                   <Button size="sm" variant="secondary" onClick={() => setRestSecondsLeft(0)}>
-                    Skip Rest
+                    <SkipForward className="w-3 h-3" />
+                    Skip
                   </Button>
                 </div>
               </div>
@@ -1103,29 +1323,119 @@ export const WorkoutSessionPage: React.FC = () => {
           )}
 
           {exerciseLogs.map((ex, ei) => (
-            <div key={ex.exerciseId} className="vossan-loadout-strip p-3.5 space-y-2">
-              <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">{ex.name}</h2>
-              <div className="grid sm:grid-cols-3 gap-2">
+            <div key={ex.exerciseId} data-testid={`workout-exercise-${ei}`} className="vossan-loadout-strip p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)] truncate">{ex.name}</h2>
+                <button
+                  type="button"
+                  onClick={() => handleAddSet(ei)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/70 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:border-[var(--accent-primary)]/60 transition-colors cursor-pointer shrink-0"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>Add Set</span>
+                </button>
+              </div>
+              <div className="space-y-1.5">
                 {ex.sets.map((s, si) => (
-                  <button
+                  <div
                     key={s.setNumber}
-                    type="button"
-                    onClick={() => toggleSet(ei, si)}
-                    className={`flex items-center justify-between px-3 py-1.5 chamfer-xs border text-xs transition-colors cursor-pointer min-h-[40px] sm:min-h-[32px] ${
+                    className={`flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 chamfer-xs border transition-colors ${
                       s.completed
-                        ? 'bg-[var(--signal-emerald)] text-[#020810] font-semibold border-[var(--signal-emerald)]'
-                        : 'bg-[var(--surface-canvas)] text-[var(--ink-primary)] border-[var(--border-strong)] hud-interactive'
+                        ? 'bg-[var(--signal-emerald)]/12 border-[var(--signal-emerald)]/55'
+                        : 'bg-[var(--surface-canvas)] border-[var(--border-subtle)]'
                     }`}
                   >
-                    <span className="font-mono tabular-nums">
-                      Set {s.setNumber} · {s.reps}
+                    <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--ink-secondary)] w-11 shrink-0 tabular-nums">
+                      Set {s.setNumber}
                     </span>
-                    <Check className={`w-3.5 h-3.5 ${s.completed ? 'opacity-100' : 'opacity-25'}`} />
-                  </button>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => updateSetReps(ei, si, s.reps - 1)}
+                        aria-label={`Decrease reps for ${ex.name} set ${s.setNumber}`}
+                        className="inline-flex items-center justify-center w-6 h-6 border border-[var(--border-subtle)] bg-[var(--surface-panel)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+                      >
+                        <Minus className="w-3 h-3" />
+                      </button>
+                      <input
+                        type="number"
+                        min={1}
+                        max={999}
+                        value={s.reps}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          if (Number.isFinite(val) && val >= 1) updateSetReps(ei, si, val);
+                        }}
+                        aria-label={`Reps for ${ex.name} set ${s.setNumber}`}
+                        className="w-12 px-1.5 py-0.5 text-center font-mono text-xs tabular-nums bg-[var(--surface-panel)] border border-[var(--border-strong)] text-[var(--ink-primary)] chamfer-xs focus:outline-none focus:border-[var(--accent-primary)]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => updateSetReps(ei, si, s.reps + 1)}
+                        aria-label={`Increase reps for ${ex.name} set ${s.setNumber}`}
+                        className="inline-flex items-center justify-center w-6 h-6 border border-[var(--border-subtle)] bg-[var(--surface-panel)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+                      >
+                        <Plus className="w-3 h-3" />
+                      </button>
+                      <span className="font-mono text-[9.5px] uppercase text-[var(--ink-muted)]">reps</span>
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="number"
+                        min={0}
+                        max={999}
+                        step="any"
+                        placeholder="kg"
+                        value={s.weightKg ?? ''}
+                        onChange={(e) => updateSetWeight(ei, si, e.target.value)}
+                        aria-label={`Weight in kg for ${ex.name} set ${s.setNumber}`}
+                        className="w-14 px-1.5 py-0.5 text-center font-mono text-xs tabular-nums bg-[var(--surface-panel)] border border-[var(--border-subtle)] text-[var(--ink-primary)] chamfer-xs focus:outline-none focus:border-[var(--accent-primary)]"
+                      />
+                      <span className="font-mono text-[9.5px] uppercase text-[var(--ink-muted)]">kg</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={(e) => toggleSet(ei, si, e)}
+                      aria-pressed={s.completed}
+                      aria-label={`${s.completed ? 'Uncheck' : 'Complete'} ${ex.name} set ${s.setNumber}`}
+                      className={`inline-flex items-center justify-center gap-1 px-2.5 py-1 chamfer-xs border text-[11px] font-mono uppercase tracking-[0.06em] transition-colors cursor-pointer min-h-[30px] shrink-0 ${
+                        s.completed
+                          ? 'bg-[var(--signal-emerald)] text-[#020810] font-semibold border-[var(--signal-emerald)]'
+                          : 'bg-[var(--surface-panel)] text-[var(--ink-primary)] border-[var(--border-strong)] hover:border-[var(--accent-primary)]'
+                      }`}
+                    >
+                      <Check className={`w-3.5 h-3.5 ${s.completed ? 'opacity-100' : 'opacity-40'}`} />
+                      <span>{s.completed ? 'Done' : 'Log'}</span>
+                    </button>
+                  </div>
                 ))}
               </div>
             </div>
           ))}
+
+          {/* Compact Inline + Add Exercise Bar */}
+          <form
+            onSubmit={handleAddExercise}
+            data-testid="workout-session-add-exercise-form"
+            className="flex items-center gap-2 p-2.5 border border-dashed border-[var(--border-strong)] bg-[var(--surface-panel)]/55 chamfer-xs"
+          >
+            <input
+              type="text"
+              value={newExerciseName}
+              onChange={(e) => setNewExerciseName(e.target.value)}
+              placeholder="Add exercise (e.g., Pull-ups) and press Enter…"
+              aria-label="Add exercise to session"
+              data-testid="workout-session-add-exercise-input"
+              className="flex-1 min-w-0 bg-transparent px-2 py-1 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+            />
+            <Button size="sm" variant="secondary" type="submit" disabled={!newExerciseName.trim()}>
+              <Plus className="w-3.5 h-3.5" />
+              Add Exercise
+            </Button>
+          </form>
         </div>
 
         <aside className="lg:col-span-4 lg:border-l border-[var(--border-subtle)] lg:pl-5 space-y-3">
