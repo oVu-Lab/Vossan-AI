@@ -5,12 +5,12 @@ import {
   Palette,
   Pause,
   Play,
-  ShieldCheck,
   Square,
   Trash2,
   Upload,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import { APP_CONFIG } from '../../config/appConfig';
 import { PROMPT_TEMPLATES } from '../../domain/aiContracts';
@@ -38,10 +38,8 @@ import {
   InlineMarkdown,
   Input,
   MarkdownView,
-  PageHeader,
   SectionHeader,
   SegmentedTabs,
-  Select,
   TactileRatingControl,
   TextArea,
 } from '../design-system/primitives';
@@ -49,7 +47,7 @@ import { CommandHeader } from '../design-system/hud';
 import { triggerMicroHaptic } from '../design-system/interactionCraft';
 
 /* -------------------------------------------------------------------------- */
-/* Screen 19: Posture & Ergonomics Wellness (Clean, Clutter-Free Analysis)    */
+/* Screen 19: Posture & Ergonomics Wellness (Pinned 7:5 Cockpit)              */
 /* -------------------------------------------------------------------------- */
 export const WellnessPage: React.FC = () => {
   const { data, services, saveWellnessEntry, deleteWellnessEntry, pushToast } = useApp();
@@ -199,11 +197,26 @@ export const WellnessPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
       <CommandHeader
         code="WL-01"
         title="Vitality & Ergonomics"
         subtitle="Non-medical posture check-in & quick desk resets"
+        telemetryTestId="wellness-telemetry-ribbon"
+        telemetry={[
+          {
+            label: 'Readiness',
+            value: `${ergonomicScore}%`,
+            accentColor: 'var(--endfield-accent)',
+            active: checkedCount > 0,
+          },
+          {
+            label: 'Check-Ins',
+            value: data.wellnessEntries.length,
+            accentColor: 'var(--signal-emerald)',
+            active: data.wellnessEntries.length > 0,
+          },
+        ]}
         actions={
           <SegmentedTabs<'checkin' | 'drills'>
             ariaLabel="Ergonomic check-in view"
@@ -217,47 +230,16 @@ export const WellnessPage: React.FC = () => {
         }
       />
 
-      {/* Unboxed Baseline-Aligned Telemetry Strip */}
-      <div
-        data-testid="wellness-telemetry-ribbon"
-        className="grid grid-cols-2 sm:grid-cols-4 gap-4 pb-3 border-b border-[var(--endfield-hairline)]"
-      >
-        <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">Readiness</p>
-          <p className="font-display text-2xl font-bold tabular-nums text-[var(--endfield-accent)] mt-0.5">
-            {ergonomicScore}%
-            <span className="ml-1.5 font-mono text-[11px] font-normal text-[var(--ink-muted)]">{checkedCount}/5</span>
-          </p>
-        </div>
-        <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">Energy Detent</p>
-          <p className="font-display text-2xl font-bold tabular-nums text-[var(--ink-primary)] mt-0.5">
-            {energyRating}/5
-            <span className="ml-1.5 font-mono text-[11px] font-normal text-[var(--ink-secondary)]">
-              {energyLabels[energyRating - 1]}
-            </span>
-          </p>
-        </div>
-        <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">Check-Ins</p>
-          <p className="font-display text-2xl font-bold tabular-nums text-[var(--signal-emerald)] mt-0.5">
-            {data.wellnessEntries.length}
-          </p>
-        </div>
-        <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">Desk Resets</p>
-          <p className="font-display text-2xl font-bold tabular-nums text-[var(--ink-primary)] mt-0.5">
-            {completedDrills.length}/4
-          </p>
-        </div>
-      </div>
-
-      {/* Open 2-Zone Operating Split (Zero Box Walls) */}
-      <div className="grid lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-6 min-w-0 flex flex-col gap-4">
+      {/* Asymmetric 7:5 Operating Split — Single Focal Check-In Stage + Quiet Right Rail */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch lg:min-h-0 lg:flex-1 pt-0.5">
+        <section
+          aria-label="Vitality check-in workspace"
+          data-testid="wellness-primary-stage"
+          className="lg:col-span-7 min-w-0 flex flex-col gap-3 lg:min-h-0 lg:overflow-y-auto overscroll-contain pr-1"
+        >
           {leftTab === 'checkin' ? (
-            <form onSubmit={handleSaveCheckin} className="flex flex-col gap-4">
-              {/* Tactile 1–5 Magnetic Detent Energy Selector (Pointer-Captured Scrub + Roving Tabindex) */}
+            <form onSubmit={handleSaveCheckin} className="flex flex-col gap-3.5">
+              {/* Focal Point: Tactile 1–5 Magnetic Detent Vitality Selector */}
               <TactileRatingControl
                 label="Current Vitality"
                 value={energyRating}
@@ -273,9 +255,9 @@ export const WellnessPage: React.FC = () => {
               />
 
               {/* Ergonomic Checklist */}
-              <div className="space-y-1 border-t border-[var(--endfield-hairline)] pt-3">
-                <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[var(--ink-secondary)] mb-1.5">
-                  Posture &amp; Setup
+              <div className="space-y-0.5 border-t border-[var(--border-subtle)] pt-3">
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] mb-1">
+                  Posture &amp; Setup ({checkedCount}/5)
                 </p>
                 {(
                   [
@@ -288,7 +270,7 @@ export const WellnessPage: React.FC = () => {
                 ).map((item) => (
                   <label
                     key={item.key}
-                    className="flex items-center justify-between gap-2 py-2 px-2 border-b border-[var(--endfield-hairline)]/60 hover:bg-[var(--vossan-l1-well)]/45 text-xs text-[var(--ink-primary)] cursor-pointer transition-colors"
+                    className="flex items-center justify-between gap-2 py-2 px-2 border-b border-[var(--border-subtle)]/70 hover:bg-[var(--vossan-l1-well)]/45 text-xs text-[var(--ink-primary)] cursor-pointer transition-colors"
                   >
                     <span className="flex items-center gap-2.5 min-w-0">
                       <input
@@ -307,26 +289,20 @@ export const WellnessPage: React.FC = () => {
                       className="h-1.5 w-1.5 shrink-0"
                       style={{
                         backgroundColor: checklist[item.key] ? 'var(--signal-emerald)' : 'var(--border-strong)',
-                        boxShadow: checklist[item.key] ? '0 0 6px var(--signal-emerald)' : undefined,
                       }}
                     />
                   </label>
                 ))}
               </div>
 
-              <div className="space-y-1">
-                <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
-                  Recommendation
-                </p>
-                {computeObservations().slice(0, 1).map((o, idx) => (
-                  <p key={idx} className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-                    {o}
-                  </p>
-                ))}
-              </div>
+              {/* Single-Line Live Recommendation */}
+              <p className="border-l-2 border-[var(--endfield-accent)]/60 pl-3 py-0.5 text-xs text-[var(--ink-secondary)] leading-relaxed">
+                {computeObservations()[0]}
+              </p>
 
-              <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
-                <div className="flex-1">
+              {/* Notes + Single Focal CTA */}
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 pt-1">
+                <div className="flex-1 min-w-0">
                   <Input
                     aria-label="Notes (optional)"
                     placeholder="Notes (optional, e.g., Raised laptop stand)"
@@ -334,16 +310,20 @@ export const WellnessPage: React.FC = () => {
                     onChange={(e) => setNotes(e.target.value)}
                   />
                 </div>
-                <Button type="submit" size="sm" className="shrink-0">
+                <button
+                  type="submit"
+                  data-testid="wellness-save-checkin-cta"
+                  className="vossan-focal-cta min-h-[38px] px-5 py-1.5 text-xs shrink-0"
+                >
                   <Activity className="w-3.5 h-3.5" />
-                  Save Check-In
-                </Button>
+                  <span>Save Check-In</span>
+                </button>
               </div>
             </form>
           ) : (
             <div className="space-y-3">
-              <p className="font-mono text-[10.5px] uppercase tracking-[0.11em] text-[var(--ink-muted)]">
-                Quick Desk Resets · Tap each drill when complete
+              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                Tap each reset drill when complete
               </p>
               <div className="grid sm:grid-cols-2 gap-2.5">
                 {deskDrills.map((drill) => {
@@ -352,30 +332,29 @@ export const WellnessPage: React.FC = () => {
                     <button
                       key={drill.id}
                       type="button"
+                      data-completed={done ? 'true' : 'false'}
+                      aria-pressed={done}
                       onClick={() => {
                         triggerMicroHaptic('detent');
                         toggleDrill(drill.id);
                       }}
-                      className={`mecha-detent-node text-left p-3 chamfer-xs border transition-colors cursor-pointer flex flex-col justify-between gap-1.5 ${
-                        done
-                          ? 'border-[var(--signal-emerald)]/60 bg-[var(--signal-emerald)]/10'
-                          : 'border-[var(--endfield-hairline)] bg-[var(--vossan-l1-well)]/50 hover:border-[var(--endfield-accent)]'
-                      }`}
+                      className="vossan-habit-bay text-left px-3.5 py-3 cursor-pointer flex flex-col justify-between gap-1.5"
+                      style={{ '--habit-accent': done ? 'var(--signal-emerald)' : 'var(--endfield-accent)' } as React.CSSProperties}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[10px] uppercase text-[var(--endfield-accent)]">
+                        <span className="font-mono text-[10px] uppercase tabular-nums text-[var(--endfield-accent)]">
                           {drill.duration}
                         </span>
                         <span
-                          className={`font-mono text-[10px] uppercase ${
+                          className={`font-mono text-[10px] uppercase tracking-[0.08em] ${
                             done ? 'text-[var(--signal-emerald)] font-semibold' : 'text-[var(--ink-muted)]'
                           }`}
                         >
                           {done ? 'Done ✓' : 'Start'}
                         </span>
                       </div>
-                      <p className="font-display text-xs font-semibold text-[var(--ink-primary)]">{drill.title}</p>
-                      <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">{drill.cue}</p>
+                      <p className="font-display text-sm font-semibold text-[var(--ink-primary)]">{drill.title}</p>
+                      <p className="text-xs text-[var(--ink-secondary)] leading-snug">{drill.cue}</p>
                     </button>
                   );
                 })}
@@ -384,45 +363,51 @@ export const WellnessPage: React.FC = () => {
           )}
         </section>
 
-        <aside className="lg:col-span-6 lg:border-l lg:border-[var(--endfield-hairline)] lg:pl-6 min-w-0 flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--endfield-hairline)]">
-            <h2 className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-              {rightTab === 'mirror' ? 'Camera Mirror' : 'Check-In History'}
-            </h2>
+        {/* Quiet Right Hairline Rail: Mirror / Full-Height Check-In History */}
+        <aside
+          aria-label="Mirror and check-in history"
+          className="lg:col-span-5 min-w-0 flex flex-col gap-3 border-t lg:border-t-0 lg:border-l lg:border-[var(--border-subtle)]/75 pt-3 lg:pt-0 lg:pl-5 lg:min-h-0"
+        >
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)] shrink-0">
+            <span className="endfield-invert-plate whitespace-nowrap shrink-0">WL-02</span>
             <SegmentedTabs<'mirror' | 'history'>
               ariaLabel="Wellness console view"
               active={rightTab}
               onChange={setRightTab}
               items={[
                 { id: 'mirror', label: 'Mirror' },
-                { id: 'history', label: `History (${data.wellnessEntries.length})` },
+                { id: 'history', label: 'History' },
               ]}
             />
           </div>
 
           {rightTab === 'mirror' ? (
-            <div className="flex flex-col justify-center gap-3">
+            <div className="flex-1 min-h-0 flex flex-col justify-center gap-3">
               {!caps.cameraAvailable ? (
                 <p className="text-xs text-[var(--ink-muted)]">
                   Camera unavailable in this browser.
                 </p>
               ) : !cameraActive ? (
-                <div className="vossan-well p-6 flex flex-col items-center justify-center text-center gap-2.5 min-h-[210px]">
-                  <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                <div className="vossan-command-well p-6 flex flex-col items-center justify-center text-center gap-3 min-h-[220px]">
+                  <p className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
                     Local Posture Mirror
                   </p>
-                  <p className="text-xs text-[var(--ink-muted)] max-w-xs">
+                  <p className="text-xs text-[var(--ink-muted)] max-w-xs leading-relaxed">
                     On-device video only. Never uploaded or saved.
                   </p>
-                  <Button size="sm" variant="secondary" onClick={handleRequestCamera}>
+                  <button
+                    type="button"
+                    onClick={handleRequestCamera}
+                    className="vossan-arm-latch h-8 px-3.5 text-[11px] cursor-pointer"
+                  >
                     <Camera className="w-3.5 h-3.5" />
-                    Enable Camera Mirror
-                  </Button>
+                    <span>Enable Camera Mirror</span>
+                  </button>
                   {cameraError && <div className="w-full"><ErrorState message={cameraError} /></div>}
                 </div>
               ) : (
                 <div className="space-y-2.5">
-                  <div className="relative overflow-hidden bg-black aspect-video max-h-60 image-frame-inset">
+                  <div className="relative overflow-hidden bg-black aspect-video max-h-64 image-frame-inset">
                     <video ref={videoRef} muted playsInline className="w-full h-full object-cover scale-x-[-1]" />
                     <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                       <div className="w-full border-t border-dashed border-white/55" />
@@ -431,36 +416,49 @@ export const WellnessPage: React.FC = () => {
                   </div>
                   <div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
                     <span>Align shoulders with the guide.</span>
-                    <Button size="sm" variant="secondary" onClick={stopCamera}>
+                    <button
+                      type="button"
+                      onClick={stopCamera}
+                      className="vossan-arm-latch h-7 px-3 text-[10.5px] cursor-pointer"
+                    >
                       Stop Camera
-                    </Button>
+                    </button>
                   </div>
                 </div>
               )}
             </div>
           ) : (
-            <div className="mecha-anchor-stream max-h-[340px] overflow-y-auto pr-1">
+            <div
+              data-testid="wellness-history-stream"
+              className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1"
+            >
               {data.wellnessEntries.length === 0 ? (
-                <div className="py-10 text-center">
+                <div className="py-12 text-center">
                   <p className="text-xs font-medium text-[var(--ink-secondary)]">No check-ins recorded yet</p>
-                  <p className="text-[11px] text-[var(--ink-muted)] mt-1">
-                    Save your first posture check-in on the left to track ergonomics over time.
+                  <p className="text-[11px] text-[var(--ink-muted)] mt-1 max-w-xs mx-auto leading-relaxed">
+                    Save your first posture &amp; vitality check-in on the left to build your ergonomic log.
                   </p>
                 </div>
               ) : (
-                <ul className="divide-y divide-[var(--endfield-hairline)]">
-                  {data.wellnessEntries.slice(0, 12).map((entry) => (
+                <ul className="space-y-2 pb-1">
+                  {data.wellnessEntries.slice(0, 20).map((entry) => (
                     <li
                       key={entry.id}
-                      className="flex items-start justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
+                      className="vossan-habit-bay group px-3 py-2.5 flex items-start justify-between gap-2.5"
+                      style={{ '--habit-accent': 'var(--signal-emerald)' } as React.CSSProperties}
                     >
                       <div className="min-w-0 space-y-0.5">
-                        <p className="font-mono text-[10.5px] text-[var(--ink-primary)]">
+                        <p className="font-mono text-[10px] tabular-nums uppercase tracking-[0.08em] text-[var(--ink-muted)]">
                           {entry.date} · {entry.method === 'camera-snapshot' ? 'mirror check' : 'manual'}
                         </p>
-                        <p className="text-xs text-[var(--ink-secondary)] leading-snug line-clamp-1">
+                        <p className="text-xs font-medium text-[var(--ink-primary)] leading-snug">
                           {entry.observations[0]}
                         </p>
+                        {entry.observations[1] && (
+                          <p className="text-[11px] text-[var(--ink-secondary)] leading-snug line-clamp-1">
+                            {entry.observations[1]}
+                          </p>
+                        )}
                         {entry.notes && (
                           <p className="text-[11px] italic text-[var(--ink-muted)] truncate">Note: {entry.notes}</p>
                         )}
@@ -469,7 +467,7 @@ export const WellnessPage: React.FC = () => {
                         type="button"
                         onClick={() => setConfirmDeleteEntry(entry)}
                         aria-label={`Delete wellness entry ${entry.date}`}
-                        className="mecha-hit-expand shrink-0 p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                        className="mecha-hit-expand shrink-0 p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -509,7 +507,7 @@ export const WellnessPage: React.FC = () => {
 };
 
 /* -------------------------------------------------------------------------- */
-/* Screen 20: Style & Outfit Feedback (Clean Editorial Photo Presentation)    */
+/* Screen 20: Style & Outfit Feedback (Pinned 7:5 Asymmetric Cockpit)         */
 /* -------------------------------------------------------------------------- */
 export const OutfitFeedbackPage: React.FC = () => {
   const { data, services, saveOutfitEntry, deleteOutfitEntry, updatePreferences } = useApp();
@@ -614,156 +612,228 @@ export const OutfitFeedbackPage: React.FC = () => {
   ];
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
       <CommandHeader
         code="ST-01"
         title="Style & Outfit Feedback"
         subtitle="Clothing-only critique · Photos stay private and are never saved"
+        telemetry={[
+          {
+            label: 'Saved',
+            value: data.outfitEntries.length,
+            accentColor: 'var(--accent-primary)',
+            active: data.outfitEntries.length > 0,
+          },
+        ]}
       />
 
-      <div className="grid lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-5 flex flex-col gap-3.5 min-w-0">
-          <div className="flex items-center justify-between pb-1.5 border-b border-[var(--endfield-hairline)]">
-            <h2 className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-              Outfit Loadout
-            </h2>
-            <span className="font-mono text-[10px] text-[var(--ink-muted)]">JPEG · PNG · WebP</span>
-          </div>
-
+      {/* Asymmetric 7:5 Split: Primary Upload & Occasion Setup + Quiet Critique Rail */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch lg:min-h-0 lg:flex-1 pt-0.5">
+        <section
+          aria-label="Outfit upload and occasion setup"
+          data-testid="style-primary-stage"
+          className="lg:col-span-7 min-w-0 flex flex-col gap-3.5 lg:min-h-0 lg:overflow-y-auto overscroll-contain pr-1"
+        >
+          {/* Occasion Selector */}
           <div className="space-y-1.5">
-            <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
               Occasion
             </p>
-            <div className="mecha-snap-x flex items-center gap-1.5 pb-1 md:flex-wrap md:overflow-visible">
-              {occasionOptions.map((occ) => (
-                <button
-                  key={occ}
-                  type="button"
-                  onClick={() => {
-                    triggerMicroHaptic('tap');
-                    setOccasion(occ);
-                  }}
-                  className={`mecha-snap-item mecha-detent-node px-2.5 py-1.5 chamfer-xs text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 border ${
-                    occasion === occ
-                      ? 'bg-[var(--accent-soft)] border-[var(--endfield-accent)] text-[var(--ink-primary)]'
-                      : 'bg-[var(--vossan-l1-well)]/50 border-[var(--endfield-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                  }`}
-                >
-                  {occ}
-                </button>
-              ))}
+            <div
+              role="group"
+              aria-label="Select outfit occasion"
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              {occasionOptions.map((occ) => {
+                const selected = occasion === occ;
+                return (
+                  <button
+                    key={occ}
+                    type="button"
+                    aria-pressed={selected}
+                    data-active={selected ? 'true' : 'false'}
+                    onClick={() => {
+                      triggerMicroHaptic('tap');
+                      setOccasion(occ);
+                    }}
+                    className="vossan-cockpit-switch px-3 py-1.5 text-[11px] font-medium whitespace-nowrap cursor-pointer"
+                  >
+                    {occ}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          <Input
-            label="Context note (optional)"
-            placeholder="e.g., Cooler weather, outdoor lunch"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-          />
-
-          <label className="vossan-well flex flex-col items-center justify-center py-6 px-4 border border-dashed border-[var(--endfield-hairline-strong)] hover:border-[var(--endfield-accent)] cursor-pointer text-center transition-colors">
-            <Upload className="w-4 h-4 text-[var(--endfield-accent)] mb-1.5" />
-            <span className="text-xs font-semibold text-[var(--ink-primary)]">Choose outfit photo</span>
-            <span className="text-[11px] text-[var(--ink-muted)] mt-0.5">Max 5 MB · Processed on demand</span>
+          {/* Focal Point: Photo Upload Dropzone */}
+          <label
+            data-testid="style-upload-dropzone"
+            className="vossan-command-well flex flex-col items-center justify-center py-7 px-5 border border-dashed border-[var(--border-strong)] hover:border-[var(--endfield-accent)] cursor-pointer text-center transition-colors"
+          >
+            <Upload className="w-5 h-5 text-[var(--endfield-accent)] mb-2" />
+            <span className="font-display text-sm font-semibold text-[var(--ink-primary)]">
+              {previewUrl ? 'Replace outfit photo' : 'Choose outfit photo'}
+            </span>
+            <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)] mt-1">
+              JPEG · PNG · WebP · Max 5 MB · Processed on demand
+            </span>
             <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFile} className="sr-only" />
           </label>
 
           {previewUrl && (
-            <img src={previewUrl} alt="Selected outfit preview" className="w-full max-h-40 object-cover image-frame-inset" />
+            <div className="relative flex items-center gap-3 p-2 border border-[var(--border-subtle)] bg-[var(--vossan-l1-well)]">
+              <img src={previewUrl} alt="Selected outfit preview" className="h-20 w-20 object-cover shrink-0 image-frame-inset" />
+              <div className="min-w-0 flex-1">
+                <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--signal-emerald)]">
+                  Photo Ready
+                </p>
+                <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
+                  Queued for one-time clothing-only critique.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Remove selected photo"
+                onClick={() => {
+                  setPreviewUrl(null);
+                  setImagePayload(null);
+                }}
+                className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           )}
-          {error && <ErrorState message={error} onRetry={imagePayload ? handleAnalyze : undefined} />}
 
-          <Button size="sm" onClick={handleAnalyze} disabled={!imagePayload || loading} className="w-full">
-            <Palette className="w-3.5 h-3.5" />
-            {loading ? 'Analyzing...' : 'Get Clothing Feedback'}
-          </Button>
-        </section>
-
-        <section className="lg:col-span-7 lg:border-l lg:border-[var(--endfield-hairline)] lg:pl-6 flex flex-col gap-3 min-w-0">
-          <div className="flex items-center justify-between pb-1.5 border-b border-[var(--endfield-hairline)]">
-            <h2 className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-              Saved Style Notes
-            </h2>
-            <span className="font-mono text-[10px] text-[var(--ink-muted)]">{data.outfitEntries.length} saved</span>
+          {/* Context Note + Single Focal Analyze CTA */}
+          <div className="flex flex-col sm:flex-row sm:items-end gap-2.5">
+            <div className="flex-1 min-w-0">
+              <Input
+                label="Context note (optional)"
+                placeholder="e.g., Cooler weather, outdoor lunch"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </div>
+            <button
+              type="button"
+              data-testid="style-analyze-cta"
+              onClick={handleAnalyze}
+              disabled={!imagePayload || loading}
+              className="vossan-focal-cta min-h-[38px] px-5 py-1.5 text-xs shrink-0 disabled:opacity-45 disabled:cursor-not-allowed"
+            >
+              <Palette className="w-3.5 h-3.5" />
+              <span>{loading ? 'Analyzing...' : 'Get Clothing Feedback'}</span>
+            </button>
           </div>
 
-          {data.outfitEntries.length === 0 ? (
-            <div className="py-6 space-y-4">
-              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-                Upload an outfit photo to receive structured, clothing-only feedback across four dimensions:
-              </p>
-              <div className="grid grid-cols-2 gap-2.5">
-                {['01 · Color Harmony', '02 · Layering & Pairing', '03 · Occasion Fit', '04 · Practical Swaps'].map(
-                  (pillar) => (
-                    <div
-                      key={pillar}
-                      className="border-l-2 border-[var(--endfield-accent)]/60 pl-3 py-1 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--ink-primary)]"
-                    >
-                      {pillar}
-                    </div>
-                  ),
-                )}
-              </div>
-            </div>
-          ) : (
-            <div className="mecha-anchor-stream space-y-4">
-              {data.outfitEntries.map((entry) => (
-                <article
-                  key={entry.id}
-                  className="pb-4 border-b border-[var(--endfield-hairline)] last:border-b-0 space-y-2.5"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-mono text-[var(--ink-muted)]">
-                        {entry.date} · {entry.occasion}
-                      </p>
-                      <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)] mt-0.5 truncate">
-                        {entry.description}
-                      </h3>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteOutfit(entry)}
-                      aria-label="Delete style feedback"
-                      className="mecha-hit-expand p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer shrink-0"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                  <div className="grid sm:grid-cols-2 gap-3 text-xs">
-                    <div className="border-l-2 border-[var(--endfield-accent)]/50 pl-2.5">
-                      <p className="font-mono text-[10px] uppercase text-[var(--ink-primary)] font-semibold">Color Coordination</p>
-                      <MarkdownView content={entry.feedback.colorCoordination} compact className="text-[var(--ink-secondary)] mt-0.5" />
-                    </div>
-                    <div className="border-l-2 border-[var(--endfield-accent)]/50 pl-2.5">
-                      <p className="font-mono text-[10px] uppercase text-[var(--ink-primary)] font-semibold">Clothing Combinations</p>
-                      <MarkdownView content={entry.feedback.combinations} compact className="text-[var(--ink-secondary)] mt-0.5" />
-                    </div>
-                    <div className="border-l-2 border-[var(--endfield-hairline-strong)] pl-2.5">
-                      <p className="font-mono text-[10px] uppercase text-[var(--ink-primary)] font-semibold">Context Suitability</p>
-                      <MarkdownView content={entry.feedback.contextSuitability} compact className="text-[var(--ink-secondary)] mt-0.5" />
-                    </div>
-                    <div className="border-l-2 border-[var(--endfield-hairline-strong)] pl-2.5">
-                      <p className="font-mono text-[10px] uppercase text-[var(--ink-primary)] font-semibold">Styling Consistency</p>
-                      <MarkdownView content={entry.feedback.consistency} compact className="text-[var(--ink-secondary)] mt-0.5" />
-                    </div>
-                  </div>
-                  {entry.feedback.alternatives.length > 0 && (
-                    <div className="text-xs text-[var(--ink-secondary)] pt-1">
-                      <p className="font-semibold text-[var(--ink-primary)] mb-0.5">Practical Alternatives:</p>
-                      <ul className="list-disc pl-4 space-y-0.5">
-                        {entry.feedback.alternatives.map((alt, i) => (
-                          <li key={i}><InlineMarkdown content={alt} /></li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </article>
-              ))}
-            </div>
-          )}
+          {error && <ErrorState message={error} onRetry={imagePayload ? handleAnalyze : undefined} />}
         </section>
+
+        {/* Quiet Right Hairline Rail: AI Critique Output & Past Notes */}
+        <aside
+          aria-label="Saved style notes"
+          className="lg:col-span-5 min-w-0 flex flex-col gap-3 border-t lg:border-t-0 lg:border-l lg:border-[var(--border-subtle)]/75 pt-3 lg:pt-0 lg:pl-5 lg:min-h-0"
+        >
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)] shrink-0">
+            <span className="endfield-invert-plate whitespace-nowrap shrink-0">ST-02</span>
+            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+              Critique &amp; Notes
+            </span>
+          </div>
+
+          <div
+            data-testid="style-notes-stream"
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1"
+          >
+            {data.outfitEntries.length === 0 ? (
+              <div className="py-6 space-y-5">
+                <p className="text-xs text-[var(--ink-muted)] leading-relaxed">
+                  Upload a photo to receive structured, clothing-only feedback across four dimensions:
+                </p>
+                <div className="space-y-2.5">
+                  {[
+                    { code: '01', label: 'Color Harmony' },
+                    { code: '02', label: 'Layering & Pairing' },
+                    { code: '03', label: 'Occasion Fit' },
+                    { code: '04', label: 'Practical Swaps' },
+                  ].map((pillar) => (
+                    <div
+                      key={pillar.code}
+                      className="border-l-2 border-[var(--endfield-accent)]/55 pl-3 py-1 flex items-baseline gap-2.5"
+                    >
+                      <span className="font-mono text-[10px] tabular-nums text-[var(--endfield-accent)]">
+                        {pillar.code}
+                      </span>
+                      <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-secondary)]">
+                        {pillar.label}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3 pb-1">
+                {data.outfitEntries.map((entry) => (
+                  <article
+                    key={entry.id}
+                    className="vossan-habit-bay group px-3.5 py-3 space-y-2.5"
+                    style={{ '--habit-accent': 'var(--endfield-accent)' } as React.CSSProperties}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-mono tabular-nums uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+                          {entry.date} · {entry.occasion}
+                        </p>
+                        <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)] mt-0.5 truncate">
+                          {entry.description}
+                        </h3>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteOutfit(entry)}
+                        aria-label="Delete style feedback"
+                        className="mecha-hit-expand p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2.5 text-xs">
+                      <div className="border-l-2 border-[var(--endfield-accent)]/50 pl-2.5">
+                        <p className="font-mono text-[10px] uppercase text-[var(--ink-primary)] font-semibold">Color Coordination</p>
+                        <MarkdownView content={entry.feedback.colorCoordination} compact className="text-[var(--ink-secondary)] mt-0.5" />
+                      </div>
+                      <div className="border-l-2 border-[var(--endfield-accent)]/50 pl-2.5">
+                        <p className="font-mono text-[10px] uppercase text-[var(--ink-primary)] font-semibold">Clothing Combinations</p>
+                        <MarkdownView content={entry.feedback.combinations} compact className="text-[var(--ink-secondary)] mt-0.5" />
+                      </div>
+                      <div className="border-l-2 border-[var(--border-strong)] pl-2.5">
+                        <p className="font-mono text-[10px] uppercase text-[var(--ink-primary)] font-semibold">Context Suitability</p>
+                        <MarkdownView content={entry.feedback.contextSuitability} compact className="text-[var(--ink-secondary)] mt-0.5" />
+                      </div>
+                      <div className="border-l-2 border-[var(--border-strong)] pl-2.5">
+                        <p className="font-mono text-[10px] uppercase text-[var(--ink-primary)] font-semibold">Styling Consistency</p>
+                        <MarkdownView content={entry.feedback.consistency} compact className="text-[var(--ink-secondary)] mt-0.5" />
+                      </div>
+                    </div>
+                    {entry.feedback.alternatives.length > 0 && (
+                      <div className="text-xs text-[var(--ink-secondary)] pt-1 border-t border-[var(--border-subtle)]/70">
+                        <p className="font-mono text-[10px] uppercase text-[var(--ink-primary)] font-semibold mb-0.5">
+                          Practical Alternatives
+                        </p>
+                        <ul className="list-disc pl-4 space-y-0.5">
+                          {entry.feedback.alternatives.map((alt, i) => (
+                            <li key={i}><InlineMarkdown content={alt} /></li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        </aside>
       </div>
 
       <ThirdPartyAIDisclosureDialog
