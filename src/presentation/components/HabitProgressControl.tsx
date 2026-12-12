@@ -199,17 +199,17 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
           {completed ? (
             <span
               aria-hidden="true"
-              className="inline-flex items-center justify-center w-3.5 h-3.5 bg-[var(--signal-emerald)] text-[var(--surface-canvas)] shadow-[0_0_8px_rgba(14,232,154,0.55)]"
+              className="inline-flex items-center justify-center w-3 h-3 bg-[var(--signal-emerald)] text-[var(--surface-canvas)]"
             >
               <Check className="w-2.5 h-2.5 stroke-[3]" />
             </span>
           ) : (
             <span
               aria-hidden="true"
-              className={`inline-block w-2.5 h-2.5 rotate-45 border-[1.5px] transition-colors ${
+              className={`inline-block w-[5px] h-[5px] transition-colors ${
                 isFocal
-                  ? 'border-current/80'
-                  : 'border-[var(--endfield-accent)]'
+                  ? 'bg-current'
+                  : 'bg-[var(--endfield-accent)]'
               }`}
             />
           )}
@@ -434,14 +434,14 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
         </div>
       </div>
 
-      {/* Recessed Segmented LED Conduit Track */}
+      {/* Thin Orthographic Segmented Track (Zero Box-in-Box) */}
       <div
-        className={`vossan-well px-1.5 py-1 transition-opacity ${justUpdated && !reduced ? 'opacity-100' : 'opacity-95'}`}
+        className={`transition-opacity ${justUpdated && !reduced ? 'opacity-100' : 'opacity-95'}`}
       >
         <SegmentedGauge
           percent={percent}
           segments={14}
-          height={4}
+          height={3}
           color={completed ? 'var(--signal-emerald)' : habit.color}
           label={`${habit.name} progress ${percent}%`}
         />

@@ -516,12 +516,12 @@ export const SocialPracticePage: React.FC = () => {
                 <div className="lg:col-span-5 hidden sm:flex flex-col justify-center">
                   <div
                     data-testid="social-acoustic-scope"
-                    className="vossan-well-concentric vossan-comms-scope relative p-3.5 chamfer-xs flex flex-col gap-2"
+                    className="vossan-comms-scope relative p-3.5 flex flex-col gap-2"
                   >
                     <CornerBrackets size={9} />
                     <div className="flex items-center justify-between font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="h-1.5 w-1.5 bg-[var(--endfield-accent)] shadow-[0_0_6px_var(--endfield-accent)]" aria-hidden="true" />
+                        <span className="h-[5px] w-[5px] bg-[var(--endfield-accent)]" aria-hidden="true" />
                         <span>Acoustic Carrier</span>
                       </span>
                       <span className="text-[var(--endfield-accent)] font-semibold tabular-nums">142.8 MHz</span>
@@ -571,8 +571,24 @@ export const SocialPracticePage: React.FC = () => {
                         d="M 12 56 Q 56 22, 100 56 T 188 56 T 276 56 T 348 56"
                         fill="none"
                         stroke="url(#gzCommsWave)"
-                        strokeWidth="2"
+                        strokeWidth="1.75"
                       />
+                      {/* Orthographic Frequency Axis Ticks */}
+                      {[24, 98, 172, 246, 320].map((tx, idx) => (
+                        <g key={tx}>
+                          <line x1={tx} y1="104" x2={tx} y2="110" stroke="currentColor" strokeOpacity="0.32" strokeWidth="1" />
+                          <text
+                            x={tx}
+                            y="102"
+                            fontFamily="var(--font-mono)"
+                            fontSize="7"
+                            fill="currentColor"
+                            fillOpacity="0.42"
+                          >
+                            {['120', '135', '142', '158', '175'][idx]}
+                          </text>
+                        </g>
+                      ))}
                     </svg>
                     <div className="flex items-center justify-between pt-1 border-t border-[var(--border-subtle)]/70 font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
                       <span>Signal Lock: Nominal</span>
@@ -588,7 +604,7 @@ export const SocialPracticePage: React.FC = () => {
               <div className="flex items-center justify-between gap-2 px-0.5">
                 <div className="flex items-center gap-2">
                   <span
-                    className="h-1.5 w-1.5 bg-[var(--endfield-accent)] shadow-[0_0_6px_var(--endfield-accent)]"
+                    className="h-[5px] w-[5px] bg-[var(--endfield-accent)]"
                     aria-hidden="true"
                   />
                   <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
@@ -637,7 +653,7 @@ export const SocialPracticePage: React.FC = () => {
                           layoutId="social-channel-lock"
                           transition={MECHA_SPRING_SNAPPY}
                           aria-hidden="true"
-                          className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-[var(--endfield-accent)] shadow-[0_0_8px_var(--endfield-accent)]"
+                          className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-[var(--endfield-accent)]"
                         />
                       )}
                       <div className="relative z-10 flex items-center justify-between gap-2">
@@ -719,7 +735,9 @@ export const SocialPracticePage: React.FC = () => {
                           : 'text-[var(--endfield-signal)]'
                       }`}
                     >
-                      {m.role === 'user' ? 'TX · YOU' : 'RX · PARTNER'}
+                      {m.role === 'user'
+                        ? `TX-${String(i + 1).padStart(2, '0')} · YOU`
+                        : `RX-${String(i + 1).padStart(2, '0')} · PARTNER`}
                     </p>
                     {m.role === 'assistant' ? <MarkdownView content={m.content} compact /> : m.content}
                   </div>
