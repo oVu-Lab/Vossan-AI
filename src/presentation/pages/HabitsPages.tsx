@@ -111,6 +111,7 @@ export const HabitsPage: React.FC = () => {
   useScrollRestoration('habits-roster', rosterScrollRef);
   const [frequencyFilter, setFrequencyFilter] = useState<'all' | 'daily' | 'weekly'>('all');
   const [completionFilter, setCompletionFilter] = useState<'all' | 'remaining'>('all');
+  const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
   const [quickName, setQuickName] = useState('');
   const [quickCadence, setQuickCadence] = useState<'daily' | 'weekly_target'>('daily');
   const [savingQuick, setSavingQuick] = useState(false);
@@ -499,20 +500,20 @@ export const HabitsPage: React.FC = () => {
   const showRightRail = activeCount > 0 || data.habitLogs.length > 0;
 
   const renderStarterRows = () => (
-    <div className="divide-y divide-[var(--border-subtle)]/70 border-y border-[var(--border-subtle)]/70" data-testid="habits-starter-list">
+    <div className="space-y-2" data-testid="habits-starter-list">
       {HABIT_BLUEPRINTS.map((bp) => (
         <div
           key={bp.name}
           data-testid={`habit-starter-${bp.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
-          className="group py-3 pl-3.5 pr-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-l-2 hover:bg-[var(--surface-subtle)]/40 transition-colors"
-          style={{ borderLeftColor: bp.color }}
+          className="vossan-protocol-strip group py-2.5 pl-4 pr-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+          style={{ '--strip-accent': bp.color } as React.CSSProperties}
         >
           <div className="min-w-0 flex-1 space-y-0.5">
             <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
               <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)] truncate">
                 {bp.name}
               </h3>
-              <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+              <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
                 {bp.category} · {bp.frequencyType}
               </span>
             </div>
@@ -522,15 +523,20 @@ export const HabitsPage: React.FC = () => {
           </div>
 
           <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-            <span className="font-mono text-[11px] font-medium tabular-nums text-[var(--ink-muted)]">
-              {bp.targetValue} {bp.unit}
-            </span>
+            <div className="vossan-well px-2.5 py-1 flex items-baseline gap-1">
+              <span className="font-hud text-sm font-bold tabular-nums text-[var(--ink-primary)] leading-none">
+                {bp.targetValue}
+              </span>
+              <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+                {bp.unit}
+              </span>
+            </div>
             <button
               type="button"
               onClick={() => void handleAddBlueprint(bp)}
-              className="h-7 inline-flex items-center gap-1 px-2.5 chamfer-xs border border-[var(--border-strong)] bg-[var(--surface-canvas)]/80 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-strong)] dark:hover:text-[var(--accent-primary)] transition-colors cursor-pointer"
+              className="vossan-arm-latch h-8 px-3 text-[11px] cursor-pointer"
             >
-              <Plus className="w-3 h-3" />
+              <Plus className="w-3 h-3 text-[var(--endfield-accent)]" />
               <span>Add</span>
             </button>
           </div>
@@ -593,7 +599,7 @@ export const HabitsPage: React.FC = () => {
           <form
             onSubmit={(e) => void handleQuickAddHabit(e)}
             data-testid="habits-quick-add-form"
-            className="flex flex-wrap sm:flex-nowrap items-center gap-2 px-3 py-2 border border-[var(--border-subtle)] border-l-2 border-l-[var(--accent-primary)] bg-[var(--surface-panel)]/70 chamfer-xs shrink-0"
+            className="vossan-command-well flex flex-wrap sm:flex-nowrap items-center gap-2 px-3 py-2 shrink-0"
           >
             <input
               type="text"
@@ -604,7 +610,7 @@ export const HabitsPage: React.FC = () => {
               data-testid="habits-quick-add-input"
               className="flex-1 min-w-[180px] bg-transparent px-1 py-0.5 text-xs sm:text-[13px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
             />
-            <div className="inline-flex items-center gap-0.5 shrink-0" role="group" aria-label="Quick habit cadence">
+            <div className="inline-flex items-center gap-1 shrink-0" role="group" aria-label="Quick habit cadence">
               {([
                 ['daily', 'Daily'],
                 ['weekly_target', 'Weekly'],
@@ -613,12 +619,9 @@ export const HabitsPage: React.FC = () => {
                   key={val}
                   type="button"
                   aria-pressed={quickCadence === val}
+                  data-active={quickCadence === val ? 'true' : 'false'}
                   onClick={() => setQuickCadence(val)}
-                  className={`px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em] border transition-colors cursor-pointer ${
-                    quickCadence === val
-                      ? 'border-[var(--accent-primary)]/60 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] font-semibold'
-                      : 'border-[var(--border-subtle)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-                  }`}
+                  className="vossan-cockpit-switch px-3 py-1 font-mono text-[10px] uppercase tracking-[0.08em] cursor-pointer"
                 >
                   {lbl}
                 </button>
@@ -627,15 +630,15 @@ export const HabitsPage: React.FC = () => {
             <button
               type="submit"
               disabled={!quickName.trim() || savingQuick}
-              className={`h-7 inline-flex items-center gap-1 px-2.5 chamfer-xs border text-[11px] font-semibold transition-colors shrink-0 ${quickName.trim() ? "border-[var(--accent-primary)]/60 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:bg-[var(--accent-primary)]/20 cursor-pointer" : "border-[var(--border-subtle)] bg-[var(--surface-canvas)]/60 text-[var(--ink-muted)] cursor-not-allowed"}`}
+              className="vossan-arm-latch h-7 px-3 text-[10.5px] shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              <Plus className="w-3 h-3" />
+              <Plus className="w-3 h-3 text-[var(--endfield-accent)]" />
               <span>Add</span>
             </button>
             <button
               type="button"
               onClick={() => openNewWithPrefill(quickName.trim(), quickCadence)}
-              className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--accent-primary)] px-1.5 py-1 cursor-pointer shrink-0"
+              className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--endfield-accent)] px-1.5 py-1 cursor-pointer shrink-0"
             >
               Details…
             </button>
@@ -686,7 +689,7 @@ export const HabitsPage: React.FC = () => {
               />
 
               {filterTab !== 'blueprints' && activeCount > 0 && (
-                <div className="flex flex-wrap lg:flex-nowrap items-center gap-1 shrink-0">
+                <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 shrink-0">
                   {filterTab === 'active' && (
                     <div
                       className="inline-flex items-center gap-0.5"
@@ -703,13 +706,10 @@ export const HabitsPage: React.FC = () => {
                             key={val}
                             type="button"
                             aria-pressed={selected}
+                            data-active={selected ? 'true' : 'false'}
                             data-testid={`habits-completion-filter-${val}`}
                             onClick={() => setCompletionFilter(val)}
-                            className={`px-2 py-0.5 chamfer-xs text-[11px] font-medium border transition-colors cursor-pointer ${
-                              selected
-                                ? 'border-[var(--signal-emerald)]/60 bg-[var(--signal-emerald)]/12 text-[var(--signal-emerald)] font-semibold'
-                                : 'border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
-                            }`}
+                            className="vossan-cockpit-switch px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em] cursor-pointer whitespace-nowrap"
                           >
                             {lbl}
                           </button>
@@ -718,30 +718,65 @@ export const HabitsPage: React.FC = () => {
                     </div>
                   )}
 
-                  <select
-                    aria-label="Filter by cadence"
-                    value={frequencyFilter}
-                    onChange={(e) => setFrequencyFilter(e.target.value as 'all' | 'daily' | 'weekly')}
-                    className="h-6 px-1.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] text-[11px] text-[var(--ink-secondary)] focus:outline-none focus:border-[var(--accent-primary)] cursor-pointer"
-                  >
-                    <option value="all">Cadence</option>
-                    <option value="daily">Daily</option>
-                    <option value="weekly">Weekly / Custom</option>
-                  </select>
+                  {/* Slanted Cockpit Switches for Cadence (Zero Native Select) */}
+                  <div className="inline-flex items-center gap-0.5" role="group" aria-label="Filter by cadence">
+                    {([
+                      ['all', 'Any'],
+                      ['daily', 'Daily'],
+                      ['weekly', 'Weekly'],
+                    ] as const).map(([val, lbl]) => (
+                      <button
+                        key={val}
+                        type="button"
+                        aria-pressed={frequencyFilter === val}
+                        data-active={frequencyFilter === val ? 'true' : 'false'}
+                        onClick={() => setFrequencyFilter(val)}
+                        className="vossan-cockpit-switch px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em] cursor-pointer whitespace-nowrap"
+                      >
+                        {lbl}
+                      </button>
+                    ))}
+                  </div>
 
+                  {/* Chamfered HUD Category Switch + Popover (Zero Native Select) */}
                   {categories.length > 2 && (
-                    <select
-                      aria-label="Filter by category"
-                      value={categoryFilter}
-                      onChange={(e) => setCategoryFilter(e.target.value)}
-                      className="h-6 px-1.5 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] text-[11px] text-[var(--ink-secondary)] focus:outline-none focus:border-[var(--accent-primary)] cursor-pointer"
-                    >
-                      {categories.map((cat) => (
-                        <option key={cat} value={cat}>
-                          {cat === 'all' ? 'All categories' : cat}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="relative">
+                      <button
+                        type="button"
+                        aria-expanded={categoryMenuOpen}
+                        aria-haspopup="listbox"
+                        aria-label="Filter by category"
+                        data-active={categoryFilter !== 'all' ? 'true' : 'false'}
+                        onClick={() => setCategoryMenuOpen((prev) => !prev)}
+                        className="vossan-cockpit-switch px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em] cursor-pointer whitespace-nowrap"
+                      >
+                        {categoryFilter === 'all' ? 'Sector' : categoryFilter} ▾
+                      </button>
+                      {categoryMenuOpen && (
+                        <div
+                          role="listbox"
+                          aria-label="Habit category options"
+                          className="vossan-well absolute right-0 top-full mt-1.5 z-30 min-w-[140px] p-1.5 chamfer-xs flex flex-col gap-1 shadow-xl"
+                        >
+                          {categories.map((cat) => (
+                            <button
+                              key={cat}
+                              type="button"
+                              role="option"
+                              aria-selected={categoryFilter === cat}
+                              data-active={categoryFilter === cat ? 'true' : 'false'}
+                              onClick={() => {
+                                setCategoryFilter(cat);
+                                setCategoryMenuOpen(false);
+                              }}
+                              className="vossan-cockpit-switch w-full text-left px-3 py-1 font-mono text-[10px] uppercase tracking-[0.06em] cursor-pointer"
+                            >
+                              {cat === 'all' ? 'All Sectors' : cat}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
               )}
@@ -752,7 +787,7 @@ export const HabitsPage: React.FC = () => {
               <form
                 onSubmit={(e) => void handleQuickAddHabit(e)}
                 data-testid="habits-quick-add-form"
-                className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 px-2.5 py-1.5 border border-[var(--border-subtle)] border-l-2 border-l-[var(--accent-primary)] bg-[var(--surface-panel)]/70 chamfer-xs shrink-0"
+                className="vossan-command-well flex flex-wrap sm:flex-nowrap items-center gap-1.5 px-2.5 py-1.5 shrink-0"
               >
                 <input
                   type="text"
@@ -772,12 +807,9 @@ export const HabitsPage: React.FC = () => {
                       key={val}
                       type="button"
                       aria-pressed={quickCadence === val}
+                      data-active={quickCadence === val ? 'true' : 'false'}
                       onClick={() => setQuickCadence(val)}
-                      className={`px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em] border transition-colors cursor-pointer ${
-                        quickCadence === val
-                          ? 'border-[var(--accent-primary)]/60 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] font-semibold'
-                          : 'border-[var(--border-subtle)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-                      }`}
+                      className="vossan-cockpit-switch px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em] cursor-pointer"
                     >
                       {lbl}
                     </button>
@@ -786,15 +818,15 @@ export const HabitsPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={!quickName.trim() || savingQuick}
-                  className={`h-6 inline-flex items-center gap-1 px-2.5 chamfer-xs border text-[11px] font-semibold transition-colors shrink-0 ${quickName.trim() ? "border-[var(--accent-primary)]/60 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:bg-[var(--accent-primary)]/20 cursor-pointer" : "border-[var(--border-subtle)] bg-[var(--surface-canvas)]/60 text-[var(--ink-muted)] cursor-not-allowed"}`}
+                  className="vossan-arm-latch h-6 px-2.5 text-[10px] shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >
-                  <Plus className="w-3 h-3" />
+                  <Plus className="w-3 h-3 text-[var(--endfield-accent)]" />
                   <span>Add</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => openNewWithPrefill(quickName.trim(), quickCadence)}
-                  className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--accent-primary)] px-1 py-0.5 cursor-pointer shrink-0"
+                  className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--endfield-accent)] px-1 py-0.5 cursor-pointer shrink-0"
                 >
                   Details…
                 </button>
@@ -860,7 +892,7 @@ export const HabitsPage: React.FC = () => {
                   <EmptyState compact icon={<Flame className="w-4 h-4" />} title="No archived habits" />
                 </div>
               ) : (
-                <div className="divide-y divide-[var(--border-subtle)]/70" data-testid="habits-roster-list">
+                <div className="space-y-2 pb-1" data-testid="habits-roster-list">
                   {filteredHabits.map((habit) => {
                     const stats = calculateHabitStats(habit, data.habitLogs, today);
                     const recent7 = buildHabitHeatmap(habit, data.habitLogs, 7, today);
@@ -870,78 +902,89 @@ export const HabitsPage: React.FC = () => {
                         key={habit.id}
                         layout="position"
                         transition={MECHA_SPRING_SNAPPY}
-                        className="group py-2.5 pl-3 pr-1 border-l-2 hover:bg-[var(--surface-subtle)]/35 transition-colors"
+                        data-completed={stats.todayCompleted ? 'true' : 'false'}
+                        className="vossan-habit-bay group px-3 py-2.5"
                         style={{
-                          borderLeftColor: stats.todayCompleted ? 'var(--signal-emerald)' : habit.color,
-                        }}
+                          '--habit-accent': stats.todayCompleted ? 'var(--signal-emerald)' : habit.color,
+                        } as React.CSSProperties}
                       >
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                          {/* Left: Title + Streak + 7-Day Interactive Backfill Pips */}
-                          <div className="min-w-0 flex-1 space-y-1">
-                            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                              <Link
-                                to={`/habits/${habit.id}`}
-                                className="font-display text-sm font-semibold text-[var(--ink-primary)] hover:text-[var(--accent-primary)] transition-colors truncate"
-                              >
-                                {habit.name}
-                              </Link>
-                              <span
-                                className={`font-mono text-[10.5px] font-semibold tabular-nums ${
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                          {/* Left: Bold HUD Streak Well + Title + Recessed 7-Day LED Backfill */}
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                            <div
+                              className="vossan-well-concentric shrink-0 w-11 py-1 px-1 text-center chamfer-xs"
+                              title={`Best streak: ${stats.bestStreak}${stats.streakUnit === 'weeks' ? 'w' : 'd'}`}
+                            >
+                              <p
+                                className={`font-hud text-base font-bold tabular-nums leading-none ${
                                   stats.currentStreak > 0 ? 'text-[var(--highlight-primary)]' : 'text-[var(--ink-muted)]'
                                 }`}
-                                title={`Best streak: ${stats.bestStreak}${stats.streakUnit === 'weeks' ? 'w' : 'd'}`}
                               >
                                 {stats.currentStreak}
-                                {stats.streakUnit === 'weeks' ? 'w' : 'd'} streak
-                              </span>
-                              <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--ink-muted)]">
-                                {habit.category} · {habit.frequencyType.replace('_', ' ')}
-                                {habit.paused ? ' · Paused' : ''}
-                              </span>
+                              </p>
+                              <p className="font-mono text-[8.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)] mt-0.5">
+                                {stats.streakUnit === 'weeks' ? 'WK' : 'DAY'}
+                              </p>
                             </div>
 
-                            {/* Interactive 7-day backfill dots + compact 30d rate */}
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                              <div
-                                className="inline-flex items-center gap-1"
-                                role="group"
-                                aria-label="Last 7 days (click to toggle)"
-                              >
-                                {recent7.map((cell) => (
-                                  <button
-                                    key={cell.date}
-                                    type="button"
-                                    data-testid={`habit-backfill-${habit.id}-${cell.date}`}
-                                    onClick={(e) => void handleToggleHabitDate(habit, cell.date, cell.completed, e)}
-                                    title={`${formatShortDate(cell.date)}: ${
-                                      cell.completed
-                                        ? 'Completed — click to clear'
-                                        : cell.value > 0
-                                          ? `${formatHabitNumber(cell.value)} — click to complete`
-                                          : 'Open — click to backfill'
-                                    }`}
-                                    aria-label={`${habit.name} on ${cell.date}: ${
-                                      cell.completed ? 'completed' : 'incomplete'
-                                    }. Click to ${cell.completed ? 'clear' : 'backfill'}`}
-                                    aria-pressed={cell.completed}
-                                    className="h-2.5 w-3 transition-transform hover:scale-125 cursor-pointer focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--accent-primary)]"
-                                    style={{
-                                      backgroundColor: cell.completed
-                                        ? 'var(--signal-emerald)'
-                                        : cell.value > 0
-                                          ? habit.color
-                                          : 'var(--surface-subtle)',
-                                      border:
-                                        cell.date === today
-                                          ? '1px solid var(--accent-primary)'
-                                          : '1px solid var(--border-subtle)',
-                                    }}
-                                  />
-                                ))}
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                                <Link
+                                  to={`/habits/${habit.id}`}
+                                  className="font-display text-sm font-semibold text-[var(--ink-primary)] hover:text-[var(--endfield-accent)] transition-colors truncate"
+                                >
+                                  {habit.name}
+                                </Link>
+                                <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+                                  {habit.category} · {habit.frequencyType.replace('_', ' ')}
+                                  {habit.paused ? ' · Paused' : ''}
+                                </span>
                               </div>
-                              <span className="font-mono text-[10px] tabular-nums text-[var(--ink-muted)]">
-                                30d {stats.completionRate30d}% · 7d {stats.completedLast7d}/{stats.scheduledLast7d}
-                              </span>
+
+                              {/* Recessed 7-Day LED Backfill Well + 30d Rate */}
+                              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                                <div
+                                  className="vossan-well inline-flex items-center gap-1 px-1.5 py-0.5"
+                                  role="group"
+                                  aria-label="Last 7 days (click to toggle)"
+                                >
+                                  {recent7.map((cell) => (
+                                    <button
+                                      key={cell.date}
+                                      type="button"
+                                      data-testid={`habit-backfill-${habit.id}-${cell.date}`}
+                                      onClick={(e) => void handleToggleHabitDate(habit, cell.date, cell.completed, e)}
+                                      title={`${formatShortDate(cell.date)}: ${
+                                        cell.completed
+                                          ? 'Completed — click to clear'
+                                          : cell.value > 0
+                                            ? `${formatHabitNumber(cell.value)} — click to complete`
+                                            : 'Open — click to backfill'
+                                      }`}
+                                      aria-label={`${habit.name} on ${cell.date}: ${
+                                        cell.completed ? 'completed' : 'incomplete'
+                                      }. Click to ${cell.completed ? 'clear' : 'backfill'}`}
+                                      aria-pressed={cell.completed}
+                                      className="h-2.5 w-3 transition-transform hover:scale-125 cursor-pointer focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--accent-primary)]"
+                                      style={{
+                                        backgroundColor: cell.completed
+                                          ? 'var(--signal-emerald)'
+                                          : cell.value > 0
+                                            ? habit.color
+                                            : 'var(--surface-subtle)',
+                                        boxShadow: cell.completed ? '0 0 6px rgba(14, 232, 154, 0.5)' : undefined,
+                                        border:
+                                          cell.date === today
+                                            ? '1px solid var(--endfield-accent)'
+                                            : '1px solid var(--border-subtle)',
+                                      }}
+                                    />
+                                  ))}
+                                </div>
+                                <span className="font-mono text-[10px] tabular-nums text-[var(--ink-muted)]">
+                                  30D <strong className="text-[var(--ink-secondary)]">{stats.completionRate30d}%</strong> · 7D {stats.completedLast7d}/{stats.scheduledLast7d}
+                                </span>
+                              </div>
                             </div>
                           </div>
 
@@ -1064,7 +1107,7 @@ export const HabitsPage: React.FC = () => {
                           role="img"
                           data-testid="habits-signal-matrix-grid"
                           aria-label={`91-day habit completion heatmap with ${totalCompletions91} total completions`}
-                          className="grid grid-rows-7 grid-flow-col auto-cols-fr gap-[2.5px] p-1.5 bg-[var(--surface-canvas)]/75 border border-[var(--border-subtle)]"
+                          className="vossan-well-concentric grid grid-rows-7 grid-flow-col auto-cols-fr gap-[2.5px] p-2 chamfer-xs"
                         >
                           {cells91.map((cell, cellIdx) => {
                             const intensity =
