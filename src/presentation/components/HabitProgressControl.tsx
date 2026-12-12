@@ -11,7 +11,6 @@ import {
   validateAndParseHabitInput,
 } from '../../domain/habitProgress';
 import type { Habit } from '../../domain/types';
-import { SegmentedGauge } from '../design-system/hud';
 import { useReducedMotionSafe } from '../design-system/motion';
 import { triggerMicroHaptic } from '../design-system/interactionCraft';
 import { playInterfaceSound } from '../design-system/sound';
@@ -30,10 +29,10 @@ export interface HabitProgressControlProps {
 }
 
 /**
- * Precision machined aerospace instrument control for binary, duration, and quantitative habits.
- * - Binary habits: Tactical Arming Latch (.vossan-arm-latch) with 3px optical blade & emerald lockout
- * - Numeric habits: Recessed .vossan-instrument-trough (+step paddles + tabular readout) + Segmented LED conduit track
- * - Truthful post-await VFX: +20 XP streaks fire strictly on actual completion (never on partial increments)
+ * Minimal, precision-machined habit progress control.
+ * - Binary habits: single clean Mark Done / Locked latch
+ * - Numeric habits: compact +step + tabular readout + Done latch, with full steppers tucked inside the entry drawer
+ * - Truthful post-await VFX: +20 XP streaks fire strictly on completion (never on partial increments)
  */
 export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
   habit,
@@ -58,7 +57,6 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
 
   const safeTarget = Math.max(0.01, habit.targetValue);
   const percent = Math.min(100, Math.round((currentValue / safeTarget) * 100));
-  const remaining = Math.max(0, Math.round((safeTarget - currentValue) * 100) / 100);
 
   useEffect(() => {
     if (!justUpdated) return;
@@ -178,7 +176,7 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
     });
   };
 
-  // Binary habits: Tactical Arming Latch (.vossan-arm-latch)
+  // Binary habits: single clean Mark Done / Locked latch
   if (kind === 'binary') {
     const isFocal = primaryCta && !completed;
     const btnClasses = isFocal
@@ -186,7 +184,7 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
       : 'vossan-arm-latch h-8 px-3 text-[11px] cursor-pointer disabled:opacity-50';
 
     return (
-      <div className="flex items-center gap-1.5 shrink-0">
+      <div className="flex items-center shrink-0">
         <button
           type="button"
           disabled={disabled}
@@ -197,19 +195,12 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
           className={btnClasses}
         >
           {completed ? (
-            <span
-              aria-hidden="true"
-              className="inline-flex items-center justify-center w-3 h-3 bg-[var(--signal-emerald)] text-[var(--surface-canvas)]"
-            >
-              <Check className="w-2.5 h-2.5 stroke-[3]" />
-            </span>
+            <Check className="w-3 h-3 stroke-[2.75]" aria-hidden="true" />
           ) : (
             <span
               aria-hidden="true"
               className={`inline-block w-[5px] h-[5px] transition-colors ${
-                isFocal
-                  ? 'bg-current'
-                  : 'bg-[var(--endfield-accent)]'
+                isFocal ? 'bg-current' : 'bg-[var(--endfield-accent)]'
               }`}
             />
           )}
@@ -226,7 +217,6 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
     return (
       <div className="space-y-1.5">
         <div className="flex flex-wrap items-center gap-1.5">
-          {/* Recessed Precision Instrument Trough */}
           <div className="vossan-instrument-trough">
             {!completed && primaryStep !== undefined && (
               <button
@@ -342,29 +332,28 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
     );
   }
 
-  // Full variant (used on HabitsPage rows & HabitDetailPage): Precision Instrument Trough + Segmented LED Track
+  // Full variant (used on HabitsPage rows & HabitDetailPage): Minimal +step + readout + Done latch
+  const primaryStep = quickIncrements[0];
   const isFocal = primaryCta && !completed;
   return (
     <div
-      className="space-y-2"
+      className="space-y-1.5"
       data-testid={`habit-progress-control-${habit.id}`}
     >
-      {/* Recessed Instrument Trough + Emerald Lockout Latch */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <div className="vossan-instrument-trough">
-          {quickIncrements.map((step) => (
+          {!completed && primaryStep !== undefined && (
             <button
-              key={step}
               type="button"
               disabled={disabled}
-              onClick={(e) => handleQuickAdd(step, e)}
-              aria-label={`Add ${formatHabitNumber(step)} ${habit.unit} to ${habit.name}`}
-              className="vossan-instrument-paddle h-7 px-2.5 text-[11px] cursor-pointer disabled:opacity-50"
+              onClick={(e) => handleQuickAdd(primaryStep, e)}
+              aria-label={`Add ${formatHabitNumber(primaryStep)} ${habit.unit} to ${habit.name}`}
+              className="vossan-instrument-paddle h-8 px-2.5 text-[11px] cursor-pointer disabled:opacity-50"
             >
               <Plus className="w-2.5 h-2.5 text-[var(--endfield-accent)]" />
-              {formatHabitNumber(step)}
+              {formatHabitNumber(primaryStep)}
             </button>
-          ))}
+          )}
 
           <button
             type="button"
@@ -373,7 +362,7 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
             aria-expanded={entryOpen}
             data-active={entryOpen ? 'true' : undefined}
             aria-label={`Enter exact ${habit.unit} for ${habit.name}`}
-            className={`h-7 inline-flex items-center gap-1.5 px-2.5 text-[11px] font-mono tabular-nums transition-colors cursor-pointer disabled:opacity-50 ${
+            className={`h-8 inline-flex items-center gap-1.5 px-2.5 text-[11px] font-mono tabular-nums transition-colors cursor-pointer disabled:opacity-50 ${
               entryOpen
                 ? 'bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] font-semibold'
                 : 'text-[var(--ink-primary)] hover:bg-[var(--endfield-accent)]/10'
@@ -385,67 +374,60 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
             {dateLabel && (
               <span className="text-[10px] uppercase text-[var(--ink-muted)]">· {dateLabel}</span>
             )}
-            <Edit3 className="w-2.5 h-2.5 text-[var(--ink-muted)]" />
           </button>
         </div>
 
-        {/* Tactical Emerald Lockout Latch */}
-        <div className="flex items-center gap-2 shrink-0">
-          <span
-            className={`hidden sm:inline font-mono text-[10px] uppercase tracking-[0.06em] tabular-nums ${
-              completed ? 'text-[var(--signal-emerald)] font-semibold' : 'text-[var(--ink-muted)]'
-            }`}
-          >
-            {completed
-              ? '100% Locked'
-              : remaining > 0
-                ? `${formatHabitNumber(remaining)} left`
-                : `${percent}%`}
-          </span>
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={handleCompleteOrUndo}
+          data-locked={completed ? 'true' : 'false'}
+          aria-label={
+            completed
+              ? `Reset today's progress for ${habit.name}`
+              : `Complete target ${formatHabitTargetShort(habit.targetValue, habit.unit)} for ${habit.name}`
+          }
+          className={
+            isFocal
+              ? 'vossan-focal-cta min-h-[32px] px-3.5 py-0.5 text-[11px] cursor-pointer disabled:opacity-50'
+              : 'vossan-arm-latch h-8 px-3 text-[11px] cursor-pointer disabled:opacity-50'
+          }
+        >
+          {completed ? (
+            <>
+              <RotateCcw className="w-3 h-3" />
+              <span>Locked</span>
+            </>
+          ) : (
+            <>
+              <Check className="w-3 h-3" />
+              <span>Done</span>
+            </>
+          )}
+        </button>
+      </div>
 
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={handleCompleteOrUndo}
-            data-locked={completed ? 'true' : 'false'}
-            aria-label={
-              completed
-                ? `Reset today's progress for ${habit.name}`
-                : `Complete target ${formatHabitTargetShort(habit.targetValue, habit.unit)} for ${habit.name}`
-            }
-            className={
-              isFocal
-                ? 'vossan-focal-cta min-h-[30px] px-3.5 py-0.5 text-[11px] cursor-pointer disabled:opacity-50'
-                : 'vossan-arm-latch h-7 px-2.5 text-[10.5px] cursor-pointer disabled:opacity-50'
-            }
-          >
-            {completed ? (
-              <>
-                <RotateCcw className="w-3 h-3" />
-                <span>Locked</span>
-              </>
-            ) : (
-              <>
-                <Check className="w-3 h-3" />
-                <span>Done</span>
-              </>
-            )}
-          </button>
+      {/* Razor 2px hairline progress track (only when partially in progress or detail view) */}
+      {(percent > 0 || dateLabel) && (
+        <div
+          role="progressbar"
+          aria-valuenow={percent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label={`${habit.name} progress ${percent}%`}
+          className={`h-[2px] w-full bg-[var(--border-subtle)]/70 transition-opacity ${
+            justUpdated && !reduced ? 'opacity-100' : 'opacity-90'
+          }`}
+        >
+          <div
+            className="h-full transition-[width] duration-200"
+            style={{
+              width: `${percent}%`,
+              backgroundColor: completed ? 'var(--signal-emerald)' : habit.color,
+            }}
+          />
         </div>
-      </div>
-
-      {/* Thin Orthographic Segmented Track (Zero Box-in-Box) */}
-      <div
-        className={`transition-opacity ${justUpdated && !reduced ? 'opacity-100' : 'opacity-95'}`}
-      >
-        <SegmentedGauge
-          percent={percent}
-          segments={14}
-          height={3}
-          color={completed ? 'var(--signal-emerald)' : habit.color}
-          label={`${habit.name} progress ${percent}%`}
-        />
-      </div>
+      )}
 
       {/* Direct Numeric Entry Drawer (Set exact total OR Add amount, decimal-capable) */}
       {entryOpen && (
@@ -489,6 +471,25 @@ export const HabitProgressControl: React.FC<HabitProgressControlProps> = ({
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
+
+          {quickIncrements.length > 1 && (
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-[10px] font-mono uppercase text-[var(--ink-muted)] mr-1">Quick add:</span>
+              {quickIncrements.map((step) => (
+                <button
+                  key={step}
+                  type="button"
+                  onClick={(e) => {
+                    void handleQuickAdd(step, e);
+                    setEntryOpen(false);
+                  }}
+                  className="vossan-cockpit-switch px-2.5 py-0.5 text-[10.5px] font-mono tabular-nums cursor-pointer"
+                >
+                  +{formatHabitNumber(step)}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative flex-1 min-w-[140px]">

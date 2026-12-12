@@ -13,7 +13,7 @@ import { useSyncedQueryParam } from '../hooks/useUrlSyncedState';
 import { PermissionExplainerDialog, queryNativePermissionState } from '../components/JustInTimeConsent';
 import { NeuralThinkingCard } from '../components/NeuralThinkingCard';
 import { Button, ConfirmDialog, ErrorState, InlineMarkdown, MarkdownView } from '../design-system/primitives';
-import { CommandHeader, CornerBrackets } from '../design-system/hud';
+import { CommandHeader } from '../design-system/hud';
 
 interface SpeechRecognitionLike {
   lang: string;
@@ -352,10 +352,10 @@ export const SocialPracticePage: React.FC = () => {
         }
       />
 
-      {/* Pinned Category Filter Bar (Shown when browsing scenarios) */}
+      {/* Quiet Inline Text Category Tabs */}
       {!activeSession && !historyOpen && (
         <div
-          className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto max-w-full pb-1 sm:pb-0 [scrollbar-width:none] shrink-0"
+          className="flex flex-nowrap sm:flex-wrap items-center gap-4 overflow-x-auto max-w-full border-b border-[var(--border-subtle)]/70 [scrollbar-width:none] shrink-0"
           role="group"
           aria-label="Filter scenarios by category"
         >
@@ -373,8 +373,13 @@ export const SocialPracticePage: React.FC = () => {
                     setSelectedScenarioId(nextList[0].id);
                   }
                 }}
+                aria-pressed={selected}
                 data-active={selected ? 'true' : 'false'}
-                className="vossan-cockpit-switch shrink-0 whitespace-nowrap px-3.5 py-1 font-mono text-[10.5px] uppercase tracking-[0.06em] cursor-pointer"
+                className={`shrink-0 whitespace-nowrap pb-2 text-xs transition-colors border-b-2 -mb-px cursor-pointer ${
+                  selected
+                    ? 'border-[var(--endfield-accent)] text-[var(--ink-primary)] font-semibold'
+                    : 'border-transparent text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                }`}
               >
                 {cat}
               </button>
@@ -387,7 +392,7 @@ export const SocialPracticePage: React.FC = () => {
       <section
         aria-label="Social rehearsal stage"
         data-testid="social-primary-stage"
-        className={`flex-1 min-h-0 flex flex-col gap-2.5 ${
+        className={`flex-1 min-h-0 flex flex-col gap-3 ${
           historyOpen || activeSession ? 'lg:overflow-hidden' : 'overflow-y-auto overscroll-contain'
         }`}
       >
@@ -449,36 +454,28 @@ export const SocialPracticePage: React.FC = () => {
             </div>
           </div>
         ) : !activeSession ? (
-          /* Briefing + Frequency Channels Stage (Unclipped on 1280x720) */
-          <div className="flex-1 min-h-0 flex flex-col justify-between gap-3">
-            <div className="vossan-comms-stage flex-1 min-h-0 p-4 sm:p-5 flex items-center">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center w-full">
-                {/* Left 7 cols: Partner Briefing + Single Focal CTA */}
+          /* Spacious Briefing Hero + Clean 4-Channel Strip (Zero Fake Telemetry) */
+          <div className="flex-1 min-h-0 flex flex-col justify-between gap-4">
+            <div className="flex-1 min-h-0 py-6 px-2 sm:px-4 flex items-center">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center w-full">
+                {/* Left 7 cols: Single Unmistakable Focal Point */}
                 <motion.div
                   key={activeScenarioMeta.id}
                   initial={{ opacity: 0, x: 8 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={MECHA_SPRING_SNAPPY}
-                  className="lg:col-span-7 space-y-3 min-w-0"
+                  className="lg:col-span-7 space-y-4 min-w-0"
                 >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="endfield-invert-plate">
-                      CH-{String(Math.max(1, SOCIAL_SCENARIOS.findIndex((s) => s.id === activeScenarioMeta.id) + 1)).padStart(2, '0')}
-                    </span>
-                    <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-                      {activeScenarioMeta.category}
-                    </span>
-                    <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--endfield-accent)]">
-                      · Ready
-                    </span>
-                  </div>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--endfield-accent)]">
+                    {activeScenarioMeta.category}
+                  </p>
 
-                  <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[var(--ink-primary)] leading-tight">
+                  <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--ink-primary)] leading-tight">
                     {activeScenarioMeta.title}
                   </h2>
 
-                  <div className="border-l-2 border-[var(--endfield-accent)]/70 pl-3.5 py-0.5 space-y-1.5 max-w-xl">
-                    <p className="text-xs sm:text-[13px] text-[var(--ink-primary)] leading-relaxed">
+                  <div className="border-l-2 border-[var(--endfield-accent)]/65 pl-4 py-0.5 space-y-1.5 max-w-xl">
+                    <p className="text-xs sm:text-[13.5px] text-[var(--ink-primary)] leading-relaxed">
                       <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] mr-2">
                         Partner
                       </span>
@@ -492,133 +489,77 @@ export const SocialPracticePage: React.FC = () => {
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-4 pt-1">
+                  <div className="pt-2">
                     <button
                       type="button"
                       data-testid="social-start-rehearsal-cta"
                       onClick={() => startScenario(activeScenarioMeta.id)}
-                      className="vossan-focal-cta min-h-[38px] px-5 py-2 text-xs shrink-0"
+                      className="vossan-focal-cta min-h-[40px] px-6 py-2 text-xs shrink-0"
                     >
                       <MessageSquare className="w-4 h-4" />
                       <span>Start Rehearsal</span>
                     </button>
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
-                      <span>Text or Voice</span>
-                      <span aria-hidden="true">·</span>
-                      <span>6-Pt Rubric</span>
-                      <span aria-hidden="true">·</span>
-                      <span>Local Vault</span>
-                    </div>
                   </div>
                 </motion.div>
 
-                {/* Right 5 cols: Recessed Tactical Acoustic Carrier Scope */}
-                <div className="lg:col-span-5 hidden sm:flex flex-col justify-center">
-                  <div
-                    data-testid="social-acoustic-scope"
-                    className="vossan-comms-scope relative p-3.5 flex flex-col gap-2"
+                {/* Right 5 cols: Clean Unboxed Floating Minimal Acoustic Waveform Silhouette */}
+                <div
+                  data-testid="social-acoustic-waveform"
+                  className="lg:col-span-5 hidden sm:flex items-center justify-center px-2"
+                >
+                  <svg
+                    viewBox="0 0 360 112"
+                    className="w-full max-w-[360px] h-[108px] overflow-visible select-none"
+                    aria-hidden="true"
                   >
-                    <CornerBrackets size={9} />
-                    <div className="flex items-center justify-between font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className="h-[5px] w-[5px] bg-[var(--endfield-accent)]" aria-hidden="true" />
-                        <span>Acoustic Carrier</span>
-                      </span>
-                      <span className="text-[var(--endfield-accent)] font-semibold tabular-nums">142.8 MHz</span>
-                    </div>
-                    <svg
-                      viewBox="0 0 360 112"
-                      className="w-full h-[98px] overflow-visible select-none"
-                      aria-hidden="true"
-                    >
-                      <defs>
-                        <linearGradient id="gzCommsWave" x1="0%" y1="0%" x2="100%" y2="0%">
-                          <stop offset="0%" stopColor="var(--endfield-accent)" stopOpacity="0.16" />
-                          <stop offset="50%" stopColor="var(--endfield-accent)" stopOpacity="0.96" />
-                          <stop offset="100%" stopColor="var(--endfield-signal)" stopOpacity="0.52" />
-                        </linearGradient>
-                      </defs>
-                      <line x1="12" y1="28" x2="348" y2="28" stroke="currentColor" strokeOpacity="0.08" strokeDasharray="2 5" />
-                      <line
-                        x1="12"
-                        y1="56"
-                        x2="348"
-                        y2="56"
-                        stroke="currentColor"
-                        strokeOpacity="0.18"
-                        strokeDasharray="3 4"
-                      />
-                      <line x1="12" y1="84" x2="348" y2="84" stroke="currentColor" strokeOpacity="0.08" strokeDasharray="2 5" />
-                      {[
-                        14, 22, 36, 20, 48, 66, 42, 78, 58, 84, 48, 72, 38, 60, 80, 52, 68, 32, 44, 26, 18, 14,
-                      ].map((h, i) => {
-                        const x = 24 + i * 14.8;
-                        const y = 56 - h / 2;
-                        const isPeak = h >= 74;
-                        return (
-                          <rect
-                            key={i}
-                            x={x}
-                            y={y}
-                            width="6"
-                            height={h}
-                            fill={isPeak ? 'var(--endfield-signal)' : 'var(--endfield-accent)'}
-                            fillOpacity={isPeak ? 0.82 : 0.36 + h / 175}
-                          />
-                        );
-                      })}
-                      <path
-                        d="M 12 56 Q 56 22, 100 56 T 188 56 T 276 56 T 348 56"
-                        fill="none"
-                        stroke="url(#gzCommsWave)"
-                        strokeWidth="1.75"
-                      />
-                      {/* Orthographic Frequency Axis Ticks */}
-                      {[24, 98, 172, 246, 320].map((tx, idx) => (
-                        <g key={tx}>
-                          <line x1={tx} y1="104" x2={tx} y2="110" stroke="currentColor" strokeOpacity="0.32" strokeWidth="1" />
-                          <text
-                            x={tx}
-                            y="102"
-                            fontFamily="var(--font-mono)"
-                            fontSize="7"
-                            fill="currentColor"
-                            fillOpacity="0.42"
-                          >
-                            {['120', '135', '142', '158', '175'][idx]}
-                          </text>
-                        </g>
-                      ))}
-                    </svg>
-                    <div className="flex items-center justify-between pt-1 border-t border-[var(--border-subtle)]/70 font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-                      <span>Signal Lock: Nominal</span>
-                      <span className="text-[var(--signal-emerald)]">Standby</span>
-                    </div>
-                  </div>
+                    <defs>
+                      <linearGradient id="gzCommsWave" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stopColor="var(--endfield-accent)" stopOpacity="0.14" />
+                        <stop offset="50%" stopColor="var(--endfield-accent)" stopOpacity="0.92" />
+                        <stop offset="100%" stopColor="var(--endfield-signal)" stopOpacity="0.48" />
+                      </linearGradient>
+                    </defs>
+                    {[
+                      12, 20, 34, 18, 44, 62, 38, 76, 54, 82, 46, 70, 36, 58, 78, 50, 64, 30, 42, 24, 16, 12,
+                    ].map((h, i) => {
+                      const x = 24 + i * 14.8;
+                      const y = 56 - h / 2;
+                      const isPeak = h >= 74;
+                      return (
+                        <rect
+                          key={i}
+                          x={x}
+                          y={y}
+                          width="5"
+                          height={h}
+                          fill={isPeak ? 'var(--endfield-signal)' : 'var(--endfield-accent)'}
+                          fillOpacity={isPeak ? 0.72 : 0.28 + h / 190}
+                        />
+                      );
+                    })}
+                    <path
+                      d="M 12 56 Q 56 22, 100 56 T 188 56 T 276 56 T 348 56"
+                      fill="none"
+                      stroke="url(#gzCommsWave)"
+                      strokeWidth="1.5"
+                    />
+                  </svg>
                 </div>
               </div>
             </div>
 
-            {/* Bottom Frequency Tuner Rail */}
-            <div className="shrink-0 space-y-1.5">
+            {/* Bottom 4-Channel Strip (Clean Title + Category Only) */}
+            <div className="shrink-0 space-y-2 pt-2 border-t border-[var(--border-subtle)]/60">
               <div className="flex items-center justify-between gap-2 px-0.5">
-                <div className="flex items-center gap-2">
-                  <span
-                    className="h-[5px] w-[5px] bg-[var(--endfield-accent)]"
-                    aria-hidden="true"
-                  />
-                  <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
-                    {isTruncated
-                      ? `Frequency Channels (${displayedChannelList.length} of ${filteredScenarios.length})`
-                      : `All Frequency Channels (${filteredScenarios.length})`}
-                  </p>
-                </div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                  Scenarios
+                </p>
                 {categoryFilter === 'All' && filteredScenarios.length > 4 && (
                   <button
                     type="button"
                     data-testid="social-toggle-all-channels"
                     onClick={() => setShowAllScenarios((prev) => !prev)}
-                    className="vossan-quiet-action px-2.5 py-0.5 chamfer-xs font-mono text-[10px] uppercase tracking-[0.1em]"
+                    className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)] hover:text-[var(--endfield-accent)] cursor-pointer transition-colors"
                   >
                     {showAllScenarios ? 'Show fewer' : `Show all (${filteredScenarios.length})`}
                   </button>
@@ -627,26 +568,21 @@ export const SocialPracticePage: React.FC = () => {
 
               <div
                 data-testid="social-frequency-rail"
-                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2"
+                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"
               >
                 {displayedChannelList.map((sc, chanIdx) => {
                   const isSelected = activeScenarioMeta.id === sc.id;
-                  const globalChannelNum = Math.max(
-                    1,
-                    SOCIAL_SCENARIOS.findIndex((item) => item.id === sc.id) + 1,
-                  );
                   return (
                     <button
                       key={sc.id}
                       type="button"
                       {...getChannelItemProps(chanIdx)}
                       data-active={isSelected ? 'true' : 'false'}
-                      data-channel={`CH-${String(globalChannelNum).padStart(2, '0')}`}
                       onClick={() => {
                         triggerMicroHaptic('detent');
                         setSelectedScenarioId(sc.id);
                       }}
-                      className="vossan-freq-channel relative overflow-hidden min-w-0 text-left px-3.5 py-2 flex flex-col justify-between gap-1 cursor-pointer"
+                      className="vossan-freq-channel relative overflow-hidden min-w-0 text-left px-3.5 py-2.5 flex flex-col justify-between gap-1 cursor-pointer"
                     >
                       {isSelected && (
                         <motion.span
@@ -656,21 +592,14 @@ export const SocialPracticePage: React.FC = () => {
                           className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-[var(--endfield-accent)]"
                         />
                       )}
-                      <div className="relative z-10 flex items-center justify-between gap-2">
-                        <span
-                          className={`font-mono text-[9.5px] font-bold uppercase tracking-[0.12em] truncate ${
-                            isSelected ? 'text-[var(--endfield-accent)]' : 'text-[var(--ink-muted)]'
-                          }`}
-                        >
-                          CH-{String(globalChannelNum).padStart(2, '0')} · {sc.category}
-                        </span>
-                        <span className="inline-flex items-end gap-[2px] h-2.5" aria-hidden="true">
-                          <span className={`w-[2px] h-1 ${isSelected ? 'bg-[var(--endfield-accent)]' : 'bg-[var(--ink-muted)]/40'}`} />
-                          <span className={`w-[2px] h-1.5 ${isSelected ? 'bg-[var(--endfield-accent)]' : 'bg-[var(--ink-muted)]/40'}`} />
-                          <span className={`w-[2px] h-2.5 ${isSelected ? 'bg-[var(--endfield-signal)]' : 'bg-[var(--ink-muted)]/30'}`} />
-                        </span>
-                      </div>
-                      <span className="font-display text-[12.5px] font-bold text-[var(--ink-primary)] truncate">
+                      <span
+                        className={`font-mono text-[9.5px] uppercase tracking-[0.12em] truncate ${
+                          isSelected ? 'text-[var(--endfield-accent)]' : 'text-[var(--ink-muted)]'
+                        }`}
+                      >
+                        {sc.category}
+                      </span>
+                      <span className="font-display text-[13px] font-semibold text-[var(--ink-primary)] truncate">
                         {sc.title}
                       </span>
                     </button>
@@ -717,12 +646,12 @@ export const SocialPracticePage: React.FC = () => {
             {/* ONLY Scrollable Container During Rehearsal */}
             <div
               data-testid="social-transcript"
-              className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 space-y-2"
+              className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 space-y-2.5"
             >
               {activeSession.messages.map((m, i) => (
                 <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                   <div
-                    className={`relative overflow-hidden max-w-[84%] chamfer-xs px-3 py-2 text-xs sm:text-sm leading-snug ${
+                    className={`relative overflow-hidden max-w-[84%] chamfer-xs px-3.5 py-2.5 text-xs sm:text-sm leading-snug ${
                       m.role === 'user'
                         ? 'chat-tx-enter vossan-tx-bubble bg-[var(--accent-soft)] border border-[var(--accent-primary)]/45 text-[var(--ink-primary)] font-medium'
                         : 'chat-rx-enter vossan-rx-bubble bg-[var(--surface-canvas)] border border-[var(--border-subtle)] text-[var(--ink-primary)]'
@@ -735,9 +664,7 @@ export const SocialPracticePage: React.FC = () => {
                           : 'text-[var(--endfield-signal)]'
                       }`}
                     >
-                      {m.role === 'user'
-                        ? `TX-${String(i + 1).padStart(2, '0')} · YOU`
-                        : `RX-${String(i + 1).padStart(2, '0')} · PARTNER`}
+                      {m.role === 'user' ? 'YOU' : 'PARTNER'}
                     </p>
                     {m.role === 'assistant' ? <MarkdownView content={m.content} compact /> : m.content}
                   </div>
