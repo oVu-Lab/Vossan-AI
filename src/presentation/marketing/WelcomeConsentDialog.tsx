@@ -60,6 +60,7 @@ export const WelcomeConsentDialog: React.FC<WelcomeConsentDialogProps> = ({
           <li>
             <Link
               to="/legal/terms"
+              onClick={onClose}
               className="inline-flex items-center min-h-[44px] sm:min-h-[36px] px-3 chamfer-xs border border-[var(--border-subtle)] text-sm font-medium text-[var(--accent-strong)] hover:border-[var(--accent-primary)]"
             >
               Terms of Service
@@ -68,6 +69,7 @@ export const WelcomeConsentDialog: React.FC<WelcomeConsentDialogProps> = ({
           <li>
             <Link
               to="/legal/privacy"
+              onClick={onClose}
               className="inline-flex items-center min-h-[44px] sm:min-h-[36px] px-3 chamfer-xs border border-[var(--border-subtle)] text-sm font-medium text-[var(--accent-strong)] hover:border-[var(--accent-primary)]"
             >
               Privacy Policy
