@@ -115,7 +115,6 @@ export const WorkoutsDashboardPage: React.FC = () => {
   const last7Count = sessions.filter((s) => s.date >= toDateKey(new Date(Date.now() - 7 * 86400_000))).length;
   const avgMinutes = sessions.length > 0 ? Math.round(totalMinutes / sessions.length) : 0;
   const weeklyGoalSessions = 4;
-  const weeklyProgressPct = Math.min(100, Math.round((last7Count / weeklyGoalSessions) * 100));
 
   const last7Days = Array.from({ length: 7 }, (_, idx) => {
     const dt = new Date();
@@ -315,59 +314,6 @@ export const WorkoutsDashboardPage: React.FC = () => {
         }
       />
 
-      {/* Top Unboxed Kinetic Telemetry Band (Pure-SVG 7-Day Cadence Waveform) */}
-      <section aria-label="Weekly kinetic cadence" className="vossan-kinetic-band px-4 py-3 flex flex-wrap items-center justify-between gap-4 shrink-0">
-        <div className="flex items-center gap-4 min-w-0">
-          <div>
-            <span className="block font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-[var(--endfield-accent)]">
-              Weekly Output
-            </span>
-            <div className="flex items-baseline gap-2 mt-0.5">
-              <span className="font-display text-2xl font-bold vossan-tabular text-[var(--ink-primary)] leading-none">
-                {last7Count}
-              </span>
-              <span className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                / {weeklyGoalSessions} target ({weeklyProgressPct}%)
-              </span>
-            </div>
-          </div>
-          <svg viewBox="0 0 168 34" className="h-8 w-36 sm:w-44 shrink-0 overflow-visible" aria-hidden="true">
-            {last7Days.map((day, idx) => {
-              const maxDayMins = Math.max(30, ...last7Days.map((d) => d.mins));
-              const h = day.mins > 0 ? Math.max(8, Math.round((day.mins / maxDayMins) * 28)) : 3;
-              return (
-                <g key={day.key}>
-                  <rect
-                    x={idx * 24 + 2}
-                    y={30 - h}
-                    width="14"
-                    height={h}
-                    fill={day.mins > 0 ? 'var(--signal-emerald)' : day.isToday ? 'var(--endfield-accent)' : 'currentColor'}
-                    fillOpacity={day.mins > 0 ? 0.9 : day.isToday ? 0.55 : 0.16}
-                  />
-                  <text
-                    x={idx * 24 + 9}
-                    y="34"
-                    textAnchor="middle"
-                    fontSize="6"
-                    fontFamily="var(--font-mono)"
-                    fill="currentColor"
-                    fillOpacity={day.isToday ? '0.9' : '0.45'}
-                  >
-                    {day.dayLabel.slice(0, 1)}
-                  </text>
-                </g>
-              );
-            })}
-          </svg>
-        </div>
-        <div className="flex items-center gap-4 font-mono text-[10.5px] vossan-tabular text-[var(--ink-secondary)]">
-          <span>VOLUME <strong className="text-[var(--ink-primary)]">{totalMinutes}m</strong></span>
-          <span className="opacity-35">/</span>
-          <span>REWARD <strong className="text-[var(--highlight-primary)]">+30 XP</strong></span>
-        </div>
-      </section>
-
       {/* Open Asymmetric Loadout Bay + Hairline Session Log Rail (Zero Box Walls) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch lg:min-h-0 lg:flex-1 pt-1">
         <section className="lg:col-span-8 min-w-0 flex flex-col gap-2.5 lg:min-h-0">
@@ -395,14 +341,18 @@ export const WorkoutsDashboardPage: React.FC = () => {
           </div>
 
           {deckTab === 'routines' && (
-            <div className="flex flex-col gap-2 flex-1 min-h-0 justify-between">
-              <div className="space-y-2 flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1">
+            <div className="flex flex-col gap-2.5 flex-1 min-h-0 justify-between">
+              <div
+                data-testid="workouts-routines-list"
+                className="space-y-2.5 flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1"
+              >
                 {data.workoutTemplates.map((tpl, idx) => {
                   const totalSets = tpl.exercises.reduce((sum, ex) => sum + ex.sets, 0);
                   return (
                     <article
                       key={tpl.id}
-                      className="vossan-loadout-strip group relative px-5 py-4"
+                      data-testid={`workout-routine-${idx}`}
+                      className="vossan-loadout-strip group relative px-4 py-3.5"
                     >
                       <div className="grid sm:grid-cols-12 gap-4 items-center">
                         <div className="sm:col-span-5 flex items-start gap-3 min-w-0">
@@ -460,46 +410,6 @@ export const WorkoutsDashboardPage: React.FC = () => {
                     </article>
                   );
                 })}
-              </div>
-              {/* Rapid Conditioning 1-Click Micro-Sessions */}
-              <div className="pt-2 space-y-2 shrink-0">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.15em] text-[var(--ink-muted)]">
-                    Quick Log
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setDeckTab('quick-log')}
-                    className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--endfield-accent)] hover:underline cursor-pointer"
-                  >
-                    ALL PRESETS →
-                  </button>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  {quickMovePresets.slice(0, 3).map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={(e) => void handleQuickLogPreset(preset, e)}
-                      className="vossan-loadout-strip text-left px-3.5 py-2.5 flex flex-col justify-between gap-1 cursor-pointer !border-l-[var(--signal-emerald)]"
-                    >
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="font-hud text-base font-bold tabular-nums text-[var(--ink-primary)]">
-                          {preset.minutes}<span className="font-mono text-[9px] font-normal text-[var(--ink-muted)] ml-0.5">M</span>
-                        </span>
-                        <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] text-[var(--signal-emerald)]">
-                          + LOG
-                        </span>
-                      </div>
-                      <p className="font-display text-xs font-semibold text-[var(--ink-primary)] truncate">
-                        {preset.title}
-                      </p>
-                      <p className="font-mono text-[9.5px] text-[var(--ink-muted)] truncate">
-                        {preset.type}
-                      </p>
-                    </button>
-                  ))}
-                </div>
               </div>
               <div className="flex items-center justify-between pt-2.5 border-t border-[var(--border-subtle)] text-[11px] font-mono text-[var(--ink-muted)]">
                 <span>{data.workoutTemplates.length} templates ready</span>
@@ -595,24 +505,47 @@ export const WorkoutsDashboardPage: React.FC = () => {
               </span>
             </div>
 
-            {/* Non-duplicated Session Averages */}
-            <div className="grid grid-cols-2 gap-3 pb-3 border-b border-[var(--border-subtle)]/75">
-              <div>
-                <span className="block font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-                  AVG DURATION
+            {/* Compact 7-Day Cadence Sparkline & Session Average */}
+            <div className="flex items-center justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]/75">
+              <div className="min-w-0">
+                <span className="block font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                  7-DAY CADENCE
                 </span>
-                <span className="block font-display text-2xl font-bold tabular-nums text-[var(--ink-primary)] mt-0.5">
-                  {avgMinutes}<span className="font-mono text-[11px] font-normal text-[var(--ink-muted)] ml-0.5">m</span>
-                </span>
+                <p className="font-mono text-[10.5px] tabular-nums text-[var(--ink-secondary)] mt-0.5">
+                  AVG <strong className="text-[var(--ink-primary)]">{avgMinutes}m</strong>
+                  <span className="mx-1.5 opacity-35">·</span>
+                  <strong className="text-[var(--highlight-primary)]">+30 XP</strong>
+                </p>
               </div>
-              <div>
-                <span className="block font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-                  COMPLETED
-                </span>
-                <span className="block font-display text-2xl font-bold tabular-nums text-[var(--signal-emerald)] mt-0.5">
-                  {sessions.length}
-                </span>
-              </div>
+              <svg viewBox="0 0 168 34" className="h-7 w-32 shrink-0 overflow-visible" aria-hidden="true">
+                {last7Days.map((day, idx) => {
+                  const maxDayMins = Math.max(30, ...last7Days.map((d) => d.mins));
+                  const h = day.mins > 0 ? Math.max(8, Math.round((day.mins / maxDayMins) * 26)) : 3;
+                  return (
+                    <g key={day.key}>
+                      <rect
+                        x={idx * 24 + 2}
+                        y={28 - h}
+                        width="14"
+                        height={h}
+                        fill={day.mins > 0 ? 'var(--signal-emerald)' : day.isToday ? 'var(--endfield-accent)' : 'currentColor'}
+                        fillOpacity={day.mins > 0 ? 0.9 : day.isToday ? 0.55 : 0.16}
+                      />
+                      <text
+                        x={idx * 24 + 9}
+                        y="34"
+                        textAnchor="middle"
+                        fontSize="6"
+                        fontFamily="var(--font-mono)"
+                        fill="currentColor"
+                        fillOpacity={day.isToday ? '0.9' : '0.45'}
+                      >
+                        {day.dayLabel.slice(0, 1)}
+                      </text>
+                    </g>
+                  );
+                })}
+              </svg>
             </div>
 
             {/* Hairline Recent Activity Log */}
@@ -1059,6 +992,7 @@ export const WorkoutSessionPage: React.FC = () => {
   const [restSecondsLeft, setRestSecondsLeft] = useState(0);
   const [restTotalSeconds, setRestTotalSeconds] = useState(60);
   const [newExerciseName, setNewExerciseName] = useState('');
+  const [repsDrafts, setRepsDrafts] = useState<Record<string, string>>({});
   const [savingSession, setSavingSession] = useState(false);
 
   const [exerciseLogs, setExerciseLogs] = useState<WorkoutExerciseLog[]>(() =>
@@ -1255,9 +1189,18 @@ export const WorkoutSessionPage: React.FC = () => {
   const ss = String(elapsedSeconds % 60).padStart(2, '0');
   const restPct = restTotalSeconds > 0 ? Math.round((restSecondsLeft / restTotalSeconds) * 100) : 0;
 
+  const clearRepsDraft = (key: string) => {
+    setRepsDrafts((prev) => {
+      if (!(key in prev)) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
+
   return (
-    <div className="space-y-3">
-      <div className="space-y-1.5">
+    <div className="flex flex-col gap-2 lg:h-full lg:min-h-0">
+      <div className="shrink-0 sticky top-0 z-20 bg-[var(--surface-canvas)]/95 backdrop-blur-sm space-y-1 pb-1">
         <Link to="/workouts" className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--accent-primary)]">
           <ArrowLeft className="w-3 h-3" />
           Exit Session
@@ -1271,7 +1214,12 @@ export const WorkoutSessionPage: React.FC = () => {
               <span className="font-display tabular-nums text-sm font-bold px-2.5 py-1 chamfer-xs bg-[var(--surface-elevated)] border border-[var(--border-strong)]">
                 {mm}:{ss}
               </span>
-              <Button size="sm" onClick={(e) => void handleFinish(e)} disabled={savingSession}>
+              <Button
+                size="sm"
+                data-testid="workout-session-finish-btn"
+                onClick={(e) => void handleFinish(e)}
+                disabled={savingSession}
+              >
                 {savingSession ? 'Saving...' : 'Save & Finish (+30 XP)'}
               </Button>
             </div>
@@ -1279,12 +1227,12 @@ export const WorkoutSessionPage: React.FC = () => {
         />
       </div>
 
-      <div className="grid lg:grid-cols-12 gap-3 items-start">
-        <div className="lg:col-span-8 space-y-2.5">
+      <div className="grid lg:grid-cols-12 gap-3 items-stretch lg:flex-1 lg:min-h-0">
+        <div className="lg:col-span-8 flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto overscroll-contain pr-1">
           {restSecondsLeft > 0 && (
             <div
               data-testid="workout-rest-timer"
-              className="pl-4 pr-3 py-3 border-l-2 border-l-[var(--endfield-accent)] bg-[var(--endfield-accent)]/6 space-y-2"
+              className="shrink-0 pl-3 pr-2.5 py-2 border-l-2 border-l-[var(--endfield-accent)] bg-[var(--endfield-accent)]/6 space-y-1.5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-xs font-medium text-[var(--ink-primary)]">
@@ -1301,14 +1249,14 @@ export const WorkoutSessionPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => nudgeRestTimer(-15)}
-                    className="mecha-keycap px-2 py-1 font-mono text-[10px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+                    className="mecha-keycap px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
                   >
                     -15s
                   </button>
                   <button
                     type="button"
                     onClick={() => nudgeRestTimer(15)}
-                    className="mecha-keycap px-2 py-1 font-mono text-[10px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+                    className="mecha-keycap px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
                   >
                     +15s
                   </button>
@@ -1318,100 +1266,123 @@ export const WorkoutSessionPage: React.FC = () => {
                   </Button>
                 </div>
               </div>
-              <SegmentedGauge percent={restPct} segments={18} height={5} label="Rest countdown" />
+              <SegmentedGauge percent={restPct} segments={18} height={4} label="Rest countdown" />
             </div>
           )}
 
           {exerciseLogs.map((ex, ei) => (
-            <div key={ex.exerciseId} data-testid={`workout-exercise-${ei}`} className="vossan-loadout-strip p-3.5 space-y-2.5">
+            <div key={ex.exerciseId} data-testid={`workout-exercise-${ei}`} className="vossan-loadout-strip shrink-0 px-3 py-2 space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)] truncate">{ex.name}</h2>
+                <h2 className="font-display text-[13px] font-semibold text-[var(--ink-primary)] truncate">{ex.name}</h2>
                 <button
                   type="button"
                   onClick={() => handleAddSet(ei)}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/70 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:border-[var(--accent-primary)]/60 transition-colors cursor-pointer shrink-0"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/70 font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:border-[var(--accent-primary)]/60 transition-colors cursor-pointer shrink-0"
                 >
                   <Plus className="w-3 h-3" />
                   <span>Add Set</span>
                 </button>
               </div>
-              <div className="space-y-1.5">
-                {ex.sets.map((s, si) => (
-                  <div
-                    key={s.setNumber}
-                    className={`flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 chamfer-xs border transition-colors ${
-                      s.completed
-                        ? 'bg-[var(--signal-emerald)]/12 border-[var(--signal-emerald)]/55'
-                        : 'bg-[var(--surface-canvas)] border-[var(--border-subtle)]'
-                    }`}
-                  >
-                    <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--ink-secondary)] w-11 shrink-0 tabular-nums">
-                      Set {s.setNumber}
-                    </span>
-
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => updateSetReps(ei, si, s.reps - 1)}
-                        aria-label={`Decrease reps for ${ex.name} set ${s.setNumber}`}
-                        className="inline-flex items-center justify-center w-6 h-6 border border-[var(--border-subtle)] bg-[var(--surface-panel)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
-                      >
-                        <Minus className="w-3 h-3" />
-                      </button>
-                      <input
-                        type="number"
-                        min={1}
-                        max={999}
-                        value={s.reps}
-                        onChange={(e) => {
-                          const val = Number(e.target.value);
-                          if (Number.isFinite(val) && val >= 1) updateSetReps(ei, si, val);
-                        }}
-                        aria-label={`Reps for ${ex.name} set ${s.setNumber}`}
-                        className="w-12 px-1.5 py-0.5 text-center font-mono text-xs tabular-nums bg-[var(--surface-panel)] border border-[var(--border-strong)] text-[var(--ink-primary)] chamfer-xs focus:outline-none focus:border-[var(--accent-primary)]"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => updateSetReps(ei, si, s.reps + 1)}
-                        aria-label={`Increase reps for ${ex.name} set ${s.setNumber}`}
-                        className="inline-flex items-center justify-center w-6 h-6 border border-[var(--border-subtle)] bg-[var(--surface-panel)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
-                      >
-                        <Plus className="w-3 h-3" />
-                      </button>
-                      <span className="font-mono text-[9.5px] uppercase text-[var(--ink-muted)]">reps</span>
-                    </div>
-
-                    <div className="flex items-center gap-1">
-                      <input
-                        type="number"
-                        min={0}
-                        max={999}
-                        step="any"
-                        placeholder="kg"
-                        value={s.weightKg ?? ''}
-                        onChange={(e) => updateSetWeight(ei, si, e.target.value)}
-                        aria-label={`Weight in kg for ${ex.name} set ${s.setNumber}`}
-                        className="w-14 px-1.5 py-0.5 text-center font-mono text-xs tabular-nums bg-[var(--surface-panel)] border border-[var(--border-subtle)] text-[var(--ink-primary)] chamfer-xs focus:outline-none focus:border-[var(--accent-primary)]"
-                      />
-                      <span className="font-mono text-[9.5px] uppercase text-[var(--ink-muted)]">kg</span>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={(e) => toggleSet(ei, si, e)}
-                      aria-pressed={s.completed}
-                      aria-label={`${s.completed ? 'Uncheck' : 'Complete'} ${ex.name} set ${s.setNumber}`}
-                      className={`inline-flex items-center justify-center gap-1 px-2.5 py-1 chamfer-xs border text-[11px] font-mono uppercase tracking-[0.06em] transition-colors cursor-pointer min-h-[30px] shrink-0 ${
+              <div className="space-y-1">
+                {ex.sets.map((s, si) => {
+                  const draftKey = `${ei}:${si}`;
+                  const repsValue = repsDrafts[draftKey] ?? String(s.reps);
+                  return (
+                    <div
+                      key={s.setNumber}
+                      className={`flex flex-wrap items-center justify-between gap-2 px-2 py-1 chamfer-xs border transition-colors ${
                         s.completed
-                          ? 'bg-[var(--signal-emerald)] text-[#020810] font-semibold border-[var(--signal-emerald)]'
-                          : 'bg-[var(--surface-panel)] text-[var(--ink-primary)] border-[var(--border-strong)] hover:border-[var(--accent-primary)]'
+                          ? 'bg-[var(--signal-emerald)]/12 border-[var(--signal-emerald)]/55'
+                          : 'bg-[var(--surface-canvas)] border-[var(--border-subtle)]'
                       }`}
                     >
-                      <Check className={`w-3.5 h-3.5 ${s.completed ? 'opacity-100' : 'opacity-40'}`} />
-                      <span>{s.completed ? 'Done' : 'Log'}</span>
-                    </button>
-                  </div>
-                ))}
+                      <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--ink-secondary)] w-10 shrink-0 tabular-nums">
+                        Set {s.setNumber}
+                      </span>
+
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            clearRepsDraft(draftKey);
+                            updateSetReps(ei, si, s.reps - 1);
+                          }}
+                          aria-label={`Decrease reps for ${ex.name} set ${s.setNumber}`}
+                          className="inline-flex items-center justify-center w-6 h-6 border border-[var(--border-subtle)] bg-[var(--surface-panel)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          value={repsValue}
+                          onChange={(e) => {
+                            const digits = e.target.value.replace(/[^\d]/g, '').slice(0, 3);
+                            setRepsDrafts((prev) => ({ ...prev, [draftKey]: digits }));
+                            if (digits !== '') {
+                              const val = Number(digits);
+                              if (Number.isFinite(val) && val >= 1) updateSetReps(ei, si, val);
+                            }
+                          }}
+                          onBlur={() => {
+                            const raw = repsDrafts[draftKey];
+                            if (raw !== undefined) {
+                              const parsed = Number(raw);
+                              const nextVal = raw !== '' && Number.isFinite(parsed) && parsed >= 1 ? parsed : s.reps;
+                              updateSetReps(ei, si, nextVal);
+                              clearRepsDraft(draftKey);
+                            }
+                          }}
+                          aria-label={`Reps for ${ex.name} set ${s.setNumber}`}
+                          className="w-11 h-6 px-1 text-center font-mono text-xs tabular-nums bg-[var(--surface-panel)] border border-[var(--border-strong)] text-[var(--ink-primary)] chamfer-xs focus:outline-none focus:border-[var(--accent-primary)]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            clearRepsDraft(draftKey);
+                            updateSetReps(ei, si, s.reps + 1);
+                          }}
+                          aria-label={`Increase reps for ${ex.name} set ${s.setNumber}`}
+                          className="inline-flex items-center justify-center w-6 h-6 border border-[var(--border-subtle)] bg-[var(--surface-panel)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                        <span className="font-mono text-[9.5px] uppercase text-[var(--ink-muted)] ml-0.5">reps</span>
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        <input
+                          type="number"
+                          min={0}
+                          max={999}
+                          step="any"
+                          placeholder="—"
+                          value={s.weightKg ?? ''}
+                          onChange={(e) => updateSetWeight(ei, si, e.target.value)}
+                          aria-label={`Weight in kg for ${ex.name} set ${s.setNumber}`}
+                          className="w-13 h-6 px-1 text-center font-mono text-xs tabular-nums bg-[var(--surface-panel)] border border-[var(--border-subtle)] text-[var(--ink-primary)] chamfer-xs focus:outline-none focus:border-[var(--accent-primary)]"
+                        />
+                        <span className="font-mono text-[9.5px] uppercase text-[var(--ink-muted)]">kg</span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) => toggleSet(ei, si, e)}
+                        aria-pressed={s.completed}
+                        aria-label={`${s.completed ? 'Uncheck' : 'Complete'} ${ex.name} set ${s.setNumber}`}
+                        className={`inline-flex items-center justify-center gap-1 px-2.5 py-0.5 chamfer-xs border text-[10.5px] font-mono uppercase tracking-[0.06em] transition-colors cursor-pointer min-h-[26px] shrink-0 ${
+                          s.completed
+                            ? 'bg-[var(--signal-emerald)] text-[#020810] font-semibold border-[var(--signal-emerald)]'
+                            : 'bg-[var(--surface-panel)] text-[var(--ink-primary)] border-[var(--border-strong)] hover:border-[var(--accent-primary)]'
+                        }`}
+                      >
+                        <Check className={`w-3 h-3 ${s.completed ? 'opacity-100' : 'opacity-40'}`} />
+                        <span>{s.completed ? 'Done' : 'Log'}</span>
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           ))}
@@ -1420,7 +1391,7 @@ export const WorkoutSessionPage: React.FC = () => {
           <form
             onSubmit={handleAddExercise}
             data-testid="workout-session-add-exercise-form"
-            className="flex items-center gap-2 p-2.5 border border-dashed border-[var(--border-strong)] bg-[var(--surface-panel)]/55 chamfer-xs"
+            className="shrink-0 flex items-center gap-2 px-2.5 py-1.5 border border-dashed border-[var(--border-strong)] bg-[var(--surface-panel)]/55 chamfer-xs"
           >
             <input
               type="text"
@@ -1429,7 +1400,7 @@ export const WorkoutSessionPage: React.FC = () => {
               placeholder="Add exercise (e.g., Pull-ups) and press Enter…"
               aria-label="Add exercise to session"
               data-testid="workout-session-add-exercise-input"
-              className="flex-1 min-w-0 bg-transparent px-2 py-1 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+              className="flex-1 min-w-0 bg-transparent px-1.5 py-0.5 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
             />
             <Button size="sm" variant="secondary" type="submit" disabled={!newExerciseName.trim()}>
               <Plus className="w-3.5 h-3.5" />
@@ -1438,7 +1409,7 @@ export const WorkoutSessionPage: React.FC = () => {
           </form>
         </div>
 
-        <aside className="lg:col-span-4 lg:border-l border-[var(--border-subtle)] lg:pl-5 space-y-3">
+        <aside className="lg:col-span-4 lg:border-l border-[var(--border-subtle)] lg:pl-5 space-y-2.5 lg:min-h-0 lg:overflow-y-auto overscroll-contain">
           <SectionHeader title="Session Details" />
           <Input label="Session title" value={title} onChange={(e) => setTitle(e.target.value)} />
           <Select
