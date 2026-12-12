@@ -54,6 +54,7 @@ export const SocialPracticePage: React.FC = () => {
   const [categoryFilter, setCategoryFilter] = useSyncedQueryParam<string>('cat', null, 'All');
   const [historyOpen, setHistoryOpen] = useState(false);
   const [showAllScenarios, setShowAllScenarios] = useState(false);
+  const [waveformEngaged, setWaveformEngaged] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
   useEffect(() => {
@@ -494,6 +495,10 @@ export const SocialPracticePage: React.FC = () => {
                       type="button"
                       data-testid="social-start-rehearsal-cta"
                       onClick={() => startScenario(activeScenarioMeta.id)}
+                      onMouseEnter={() => setWaveformEngaged(true)}
+                      onMouseLeave={() => setWaveformEngaged(false)}
+                      onFocus={() => setWaveformEngaged(true)}
+                      onBlur={() => setWaveformEngaged(false)}
                       className="vossan-focal-cta min-h-[40px] px-6 py-2 text-xs shrink-0"
                     >
                       <MessageSquare className="w-4 h-4" />
@@ -502,49 +507,103 @@ export const SocialPracticePage: React.FC = () => {
                   </div>
                 </motion.div>
 
-                {/* Right 5 cols: Clean Unboxed Floating Minimal Acoustic Waveform Silhouette */}
-                <div
-                  data-testid="social-acoustic-waveform"
-                  className="lg:col-span-5 hidden sm:flex items-center justify-center px-2"
-                >
-                  <svg
-                    viewBox="0 0 360 112"
-                    className="w-full max-w-[360px] h-[108px] overflow-visible select-none"
-                    aria-hidden="true"
-                  >
-                    <defs>
-                      <linearGradient id="gzCommsWave" x1="0%" y1="0%" x2="100%" y2="0%">
-                        <stop offset="0%" stopColor="var(--endfield-accent)" stopOpacity="0.14" />
-                        <stop offset="50%" stopColor="var(--endfield-accent)" stopOpacity="0.92" />
-                        <stop offset="100%" stopColor="var(--endfield-signal)" stopOpacity="0.48" />
-                      </linearGradient>
-                    </defs>
-                    {[
-                      12, 20, 34, 18, 44, 62, 38, 76, 54, 82, 46, 70, 36, 58, 78, 50, 64, 30, 42, 24, 16, 12,
-                    ].map((h, i) => {
-                      const x = 24 + i * 14.8;
-                      const y = 56 - h / 2;
-                      const isPeak = h >= 74;
-                      return (
-                        <rect
-                          key={i}
-                          x={x}
-                          y={y}
-                          width="5"
-                          height={h}
-                          fill={isPeak ? 'var(--endfield-signal)' : 'var(--endfield-accent)'}
-                          fillOpacity={isPeak ? 0.72 : 0.28 + h / 190}
-                        />
-                      );
-                    })}
-                    <path
-                      d="M 12 56 Q 56 22, 100 56 T 188 56 T 276 56 T 348 56"
-                      fill="none"
-                      stroke="url(#gzCommsWave)"
-                      strokeWidth="1.5"
-                    />
-                  </svg>
-                </div>
+                {/* Right 5 cols: Living GPU-Composited Floating Minimal Acoustic Waveform */}
+                {(() => {
+                  const activeScenarioIdx = Math.max(
+                    0,
+                    SOCIAL_SCENARIOS.findIndex((s) => s.id === activeScenarioMeta.id),
+                  );
+                  const barDurations = ['2.2s', '2.7s', '3.2s'] as const;
+                  return (
+                    <div
+                      data-testid="social-acoustic-waveform"
+                      data-engaged={waveformEngaged ? 'true' : 'false'}
+                      data-scenario-idx={activeScenarioIdx}
+                      onMouseEnter={() => setWaveformEngaged(true)}
+                      onMouseLeave={() => setWaveformEngaged(false)}
+                      className="vossan-acoustic-waveform lg:col-span-5 hidden sm:flex items-center justify-center px-2"
+                    >
+                      <svg
+                        viewBox="0 0 360 112"
+                        className="w-full max-w-[360px] h-[108px] overflow-visible select-none"
+                        aria-hidden="true"
+                      >
+                        <defs>
+                          <linearGradient
+                            id="gzCommsWave"
+                            gradientUnits="userSpaceOnUse"
+                            x1="12"
+                            y1="56"
+                            x2="348"
+                            y2="56"
+                          >
+                            <stop offset="0%" stopColor="var(--endfield-accent)" stopOpacity="0.14" />
+                            <stop offset="50%" stopColor="var(--endfield-accent)" stopOpacity="0.92" />
+                            <stop offset="100%" stopColor="var(--endfield-signal)" stopOpacity="0.48" />
+                          </linearGradient>
+                          <clipPath id="gzCommsWaveClip">
+                            <rect x="12" y="0" width="336" height="112" />
+                          </clipPath>
+                        </defs>
+                        {[
+                          12, 20, 34, 18, 44, 62, 38, 76, 54, 82, 46, 70, 36, 58, 78, 50, 64, 30, 42, 24, 16, 12,
+                        ].map((h, i) => {
+                          const x = 24 + i * 14.8;
+                          const y = 56 - h / 2;
+                          const isPeak = h >= 74;
+                          const rawMod =
+                            0.9 +
+                            Math.sin(activeScenarioIdx * 1.15 + i * 0.58) * 0.16 +
+                            Math.cos(activeScenarioIdx * 0.7 - i * 0.31) * 0.08;
+                          const scenarioScale = Number(Math.min(1.12, Math.max(0.65, rawMod)).toFixed(3));
+                          const appliedScale = Number(
+                            (scenarioScale * (waveformEngaged ? 1.06 : 1)).toFixed(3),
+                          );
+                          return (
+                            <g
+                              key={i}
+                              className="vossan-eq-tune"
+                              data-bar-idx={i}
+                              data-scenario-scale={scenarioScale}
+                              style={{ transform: `scaleY(${appliedScale})` }}
+                            >
+                              <rect
+                                x={x}
+                                y={y}
+                                width="5"
+                                height={h}
+                                fill={isPeak ? 'var(--endfield-signal)' : 'var(--endfield-accent)'}
+                                fillOpacity={isPeak ? 0.72 : 0.28 + h / 190}
+                                className="vossan-eq-bar"
+                                style={{
+                                  animationDelay: `${(i * -0.14).toFixed(2)}s`,
+                                  animationDuration: barDurations[i % 3],
+                                }}
+                              />
+                            </g>
+                          );
+                        })}
+                        <g clipPath="url(#gzCommsWaveClip)">
+                          <path
+                            d="M 12 56 Q 56 78, 100 56 T 188 56 T 276 56 T 364 56 T 452 56 T 540 56"
+                            fill="none"
+                            stroke="url(#gzCommsWave)"
+                            strokeWidth="1"
+                            strokeOpacity="0.24"
+                            className="vossan-wave-echo"
+                          />
+                          <path
+                            d="M 12 56 Q 56 22, 100 56 T 188 56 T 276 56 T 364 56 T 452 56 T 540 56"
+                            fill="none"
+                            stroke="url(#gzCommsWave)"
+                            strokeWidth="1.5"
+                            className="vossan-wave-carrier"
+                          />
+                        </g>
+                      </svg>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
 
