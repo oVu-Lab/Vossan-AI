@@ -28,7 +28,7 @@ import { playInterfaceSound } from '../design-system/sound';
 function getCurrentDayBlock(): DayBlock {
   const hour = new Date().getHours();
   if (hour < 12) return 'morning';
-  if (hour < 17) return 'afternoon';
+  if (hour < 18) return 'afternoon';
   return 'evening';
 }
 import { useSyncedQueryParam } from '../hooks/useUrlSyncedState';
