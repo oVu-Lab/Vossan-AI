@@ -27,7 +27,9 @@ import type { Habit, HabitFrequencyType } from '../../domain/types';
 import { HabitProgressControl } from '../components/HabitProgressControl';
 import { useApp } from '../context/AppContext';
 import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
-import { useScrollRestoration, MECHA_SPRING_SNAPPY } from '../design-system/interactionCraft';
+import { triggerMicroHaptic, useScrollRestoration, MECHA_SPRING_SNAPPY } from '../design-system/interactionCraft';
+import { emitMechaVfx } from '../design-system/MechaVfxLayer';
+import { playInterfaceSound } from '../design-system/sound';
 import { useSyncedQueryParam } from '../hooks/useUrlSyncedState';
 import {
   Button,
@@ -110,6 +112,10 @@ export const HabitsPage: React.FC = () => {
   const rosterScrollRef = React.useRef<HTMLDivElement | null>(null);
   useScrollRestoration('habits-roster', rosterScrollRef);
   const [frequencyFilter, setFrequencyFilter] = useState<'all' | 'daily' | 'weekly'>('all');
+  const [completionFilter, setCompletionFilter] = useState<'all' | 'remaining'>('all');
+  const [quickName, setQuickName] = useState('');
+  const [quickCadence, setQuickCadence] = useState<'daily' | 'weekly_target'>('daily');
+  const [savingQuick, setSavingQuick] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Habit | null>(null);
 
@@ -143,28 +149,37 @@ export const HabitsPage: React.FC = () => {
         if (frequencyFilter === 'all') return true;
         if (frequencyFilter === 'daily') return h.frequencyType === 'daily';
         return h.frequencyType !== 'daily';
+      })
+      .filter((h) => {
+        if (filterTab !== 'active' || completionFilter !== 'remaining') return true;
+        return !calculateHabitStats(h, data.habitLogs, today).todayCompleted;
       });
-  }, [data, filterTab, categoryFilter, frequencyFilter]);
+  }, [data, filterTab, categoryFilter, frequencyFilter, completionFilter, today]);
 
-  const openNew = useCallback(() => {
-    setEditing(null);
-    setName('');
-    setDescription('');
-    setCategory('Learning');
-    setColor(HABIT_COLORS[0]);
-    setFrequencyType('daily');
-    setSelectedWeekdays([1, 2, 3, 4, 5]);
-    setWeeklyTarget('4');
-    setCustomIntervalDays('2');
-    setTargetValue('1');
-    setUnit('session');
-    setStartDate(today);
-    setEndDate('');
-    setReminderTime('');
-    setNotes('');
-    setFormError(null);
-    setModalOpen(true);
-  }, [today]);
+  const openNewWithPrefill = useCallback(
+    (prefillName = '', prefillFreq: HabitFrequencyType = 'daily') => {
+      setEditing(null);
+      setName(prefillName);
+      setDescription('');
+      setCategory('Learning');
+      setColor(HABIT_COLORS[0]);
+      setFrequencyType(prefillFreq);
+      setSelectedWeekdays([1, 2, 3, 4, 5]);
+      setWeeklyTarget('4');
+      setCustomIntervalDays('2');
+      setTargetValue('1');
+      setUnit('session');
+      setStartDate(today);
+      setEndDate('');
+      setReminderTime('');
+      setNotes('');
+      setFormError(null);
+      setModalOpen(true);
+    },
+    [today],
+  );
+
+  const openNew = useCallback(() => openNewWithPrefill('', 'daily'), [openNewWithPrefill]);
 
   const categories = useMemo(
     () => (data ? ['all', ...Array.from(new Set(data.habits.map((h) => h.category)))] : ['all']),
@@ -368,6 +383,92 @@ export const HabitsPage: React.FC = () => {
         );
   const longestActiveStreak = activeStatsList.reduce((max, item) => Math.max(max, item.stats.currentStreak), 0);
 
+  const handleQuickAddHabit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = quickName.trim();
+    if (!cleaned || savingQuick) return;
+    setSavingQuick(true);
+    try {
+      const now = new Date().toISOString();
+      await saveHabit({
+        id: `hab-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        name: cleaned,
+        description: '',
+        category: 'Focus',
+        icon: 'compass',
+        color: HABIT_COLORS[data.habits.length % HABIT_COLORS.length],
+        frequencyType: quickCadence,
+        selectedWeekdays: [1, 2, 3, 4, 5],
+        weeklyTarget: 4,
+        targetValue: 1,
+        unit: 'session',
+        startDate: today,
+        notes: '',
+        archived: false,
+        paused: false,
+        createdAt: now,
+        updatedAt: now,
+      });
+      setQuickName('');
+      setFilterTab('active');
+      setCategoryFilter('all');
+      playInterfaceSound('toggle');
+      triggerMicroHaptic('detent');
+      pushToast({ title: `Habit "${cleaned}" added`, tone: 'success' });
+    } catch (err) {
+      pushToast({
+        title: 'Could not create habit',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    } finally {
+      setSavingQuick(false);
+    }
+  };
+
+  const handleToggleHabitDate = async (
+    habit: Habit,
+    dateKey: string,
+    currentlyCompleted: boolean,
+    event?: React.MouseEvent<HTMLElement>,
+  ) => {
+    const rect = event?.currentTarget?.getBoundingClientRect();
+    const x = rect && rect.width > 0 ? rect.left + rect.width / 2 : window.innerWidth / 2;
+    const y = rect && rect.height > 0 ? rect.top + rect.height / 2 : window.innerHeight * 0.35;
+    const nextValue = currentlyCompleted ? 0 : habit.targetValue;
+    try {
+      await logHabitProgress(habit, dateKey, nextValue);
+      if (!currentlyCompleted) {
+        playInterfaceSound('complete');
+        triggerMicroHaptic('detent');
+        emitMechaVfx({
+          x,
+          y,
+          color: dateKey === today ? '#22FF9B' : habit.color,
+          xpLabel: dateKey === today ? '+20 XP' : undefined,
+          sparkCount: dateKey === today ? 14 : 8,
+        });
+        pushToast({
+          title: dateKey === today ? `${habit.name} logged (+20 XP)` : `${habit.name} backfilled`,
+          description: dateKey === today ? undefined : `Recorded for ${formatShortDate(dateKey)} (no retroactive XP).`,
+          tone: 'success',
+        });
+      } else {
+        playInterfaceSound('toggle');
+        pushToast({
+          title: `${habit.name} cleared for ${formatShortDate(dateKey)}`,
+          tone: 'info',
+        });
+      }
+    } catch (err) {
+      pushToast({
+        title: 'Could not update habit log',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    }
+  };
+
   const handleAddBlueprint = async (bp: (typeof HABIT_BLUEPRINTS)[number]) => {
     const now = new Date().toISOString();
     await saveHabit({
@@ -493,9 +594,39 @@ export const HabitsPage: React.FC = () => {
                       aria-label={`91-day habit completion heatmap with ${totalCompletions91} total completions`}
                       className="grid grid-rows-7 grid-flow-col auto-cols-fr gap-[3px] p-2 bg-[var(--surface-canvas)]/75 border border-[var(--border-subtle)]"
                     >
-                      {cells91.map((cell) => {
+                      {cells91.map((cell, cellIdx) => {
                         const intensity = cell.count === 0 ? 0 : Math.min(1, 0.34 + (cell.count / maxDayCount) * 0.66);
                         const isTodayCell = cell.dateKey === today;
+                        const isInteractiveWindow = cellIdx >= cells91.length - 7 && activeHabits.length > 0;
+                        if (isInteractiveWindow) {
+                          const incompleteOnDay = activeHabits.find(
+                            (h) => !data.habitLogs.some((l) => l.habitId === h.id && l.date === cell.dateKey && l.completed),
+                          );
+                          const targetHabit = incompleteOnDay ?? activeHabits[0];
+                          const alreadyDone = !incompleteOnDay;
+                          const actionLabel = alreadyDone
+                            ? `Clear ${targetHabit.name} on ${cell.dateKey}`
+                            : `Backfill ${targetHabit.name} on ${cell.dateKey}`;
+                          return (
+                            <button
+                              key={cell.dateKey}
+                              type="button"
+                              data-testid={`signal-matrix-cell-${cell.dateKey}`}
+                              onClick={(e) => void handleToggleHabitDate(targetHabit, cell.dateKey, alreadyDone, e)}
+                              title={`${cell.dateKey}: ${cell.count} habit${cell.count === 1 ? '' : 's'} completed · Click to ${alreadyDone ? 'clear' : 'backfill'}`}
+                              aria-label={`${cell.dateKey}: ${cell.count} completed. ${actionLabel}`}
+                              className="h-2 sm:h-2.5 block w-full cursor-pointer transition-transform hover:scale-125 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--accent-primary)]"
+                              style={{
+                                backgroundColor: cell.count > 0 ? 'var(--accent-primary)' : 'var(--surface-subtle)',
+                                opacity: cell.count > 0 ? intensity : 0.85,
+                                boxShadow: cell.count > 0 ? '0 0 6px rgba(44, 246, 255, 0.35)' : undefined,
+                                outline: isTodayCell
+                                  ? '1px solid var(--highlight-primary)'
+                                  : '1px solid rgba(44, 246, 255, 0.28)',
+                              }}
+                            />
+                          );
+                        }
                         return (
                           <span
                             key={cell.dateKey}
@@ -593,9 +724,84 @@ export const HabitsPage: React.FC = () => {
               />
             </div>
           )}
+            {filterTab === 'active' && (
+              <form
+                onSubmit={(e) => void handleQuickAddHabit(e)}
+                data-testid="habits-quick-add-form"
+                className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 px-2.5 py-1.5 border border-[var(--border-subtle)] bg-[var(--surface-panel)]/70 chamfer-xs"
+              >
+                <input
+                  type="text"
+                  value={quickName}
+                  onChange={(e) => setQuickName(e.target.value)}
+                  placeholder="Quick-add habit (e.g., Stretch 10m) and press Enter…"
+                  aria-label="Quick add habit name"
+                  data-testid="habits-quick-add-input"
+                  className="flex-1 min-w-[160px] bg-transparent px-1.5 py-1 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+                />
+                <div className="inline-flex items-center gap-0.5 shrink-0" role="group" aria-label="Quick habit cadence">
+                  {([
+                    ['daily', 'Daily'],
+                    ['weekly_target', 'Weekly'],
+                  ] as const).map(([val, lbl]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      aria-pressed={quickCadence === val}
+                      onClick={() => setQuickCadence(val)}
+                      className={`px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em] border transition-colors cursor-pointer ${
+                        quickCadence === val
+                          ? 'border-[var(--accent-primary)]/60 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] font-semibold'
+                          : 'border-[var(--border-subtle)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                      }`}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+                <Button size="sm" variant="secondary" type="submit" disabled={!quickName.trim() || savingQuick} className="!min-h-[28px] !py-0.5 !px-2.5 shrink-0">
+                  <Plus className="w-3 h-3" />
+                  Add
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => openNewWithPrefill(quickName.trim(), quickCadence)}
+                  className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--accent-primary)] px-1.5 py-1 cursor-pointer shrink-0"
+                >
+                  Details…
+                </button>
+              </form>
+            )}
+
             {filterTab !== 'blueprints' && activeCount > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                 <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter by cadence">
+                  {filterTab === 'active' && (
+                    <div className="inline-flex items-center gap-0.5 mr-1.5 pr-2 border-r border-[var(--border-subtle)]" role="group" aria-label="Filter by completion today">
+                      {([
+                        ['all', `All (${activeCount})`],
+                        ['remaining', `Remaining (${Math.max(0, activeCount - doneTodayCount)})`],
+                      ] as const).map(([val, lbl]) => {
+                        const selected = completionFilter === val;
+                        return (
+                          <button
+                            key={val}
+                            type="button"
+                            aria-pressed={selected}
+                            data-testid={`habits-completion-filter-${val}`}
+                            onClick={() => setCompletionFilter(val)}
+                            className={`px-2 py-0.5 chamfer-xs text-[11px] font-medium border transition-colors cursor-pointer ${
+                              selected
+                                ? 'border-[var(--signal-emerald)]/60 bg-[var(--signal-emerald)]/12 text-[var(--signal-emerald)] font-semibold'
+                                : 'border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
+                            }`}
+                          >
+                            {lbl}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                   {(['all', 'daily', 'weekly'] as const).map((freq) => {
                     const selected = frequencyFilter === freq;
                     return (
@@ -640,26 +846,46 @@ export const HabitsPage: React.FC = () => {
 
             <div ref={rosterScrollRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain mecha-anchor-stream pr-0.5">
             {filterTab === 'active' && activeCount > 0 && filteredHabits.length === 0 ? (
-              <div className="vossan-bay p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                <div>
-                  <p className="font-display text-sm font-bold text-[var(--ink-primary)]">
-                    No habits match the current filter
-                  </p>
-                  <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-                    Try clearing your cadence or category filter to see all {activeCount} active habits.
-                  </p>
-                </div>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => {
-                    setCategoryFilter('all');
-                    setFrequencyFilter('all');
-                  }}
+              completionFilter === 'remaining' && categoryFilter === 'all' && frequencyFilter === 'all' ? (
+                <div
+                  data-testid="habits-all-done-state"
+                  className="vossan-bay p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-l-2 border-l-[var(--signal-emerald)]"
                 >
-                  Reset filters
-                </Button>
-              </div>
+                  <div>
+                    <p className="font-display text-sm font-bold text-[var(--signal-emerald)]">
+                      All habits done for today
+                    </p>
+                    <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
+                      Every active habit ({activeCount}/{activeCount}) is checked off for today.
+                    </p>
+                  </div>
+                  <Button size="sm" variant="secondary" onClick={() => setCompletionFilter('all')}>
+                    Show All
+                  </Button>
+                </div>
+              ) : (
+                <div className="vossan-bay p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                  <div>
+                    <p className="font-display text-sm font-bold text-[var(--ink-primary)]">
+                      No habits match the current filter
+                    </p>
+                    <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
+                      Try clearing your cadence, category, or remaining filter to see all {activeCount} active habits.
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setCategoryFilter('all');
+                      setFrequencyFilter('all');
+                      setCompletionFilter('all');
+                    }}
+                  >
+                    Reset filters
+                  </Button>
+                </div>
+              )
             ) : filterTab === 'blueprints' || (activeCount === 0 && filterTab === 'active') ? (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-0 lg:gap-4 h-full min-h-0 items-stretch">
                 {/* LEFT COLUMN (4 cols): Vertical Ignition Spine with Pure-SVG Rhythmic Cadence Scope */}
@@ -914,12 +1140,17 @@ export const HabitsPage: React.FC = () => {
 
                             {/* Inline 7-Day Signal Pips + Telemetry */}
                             <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 pt-0.5">
-                              <div className="inline-flex items-center gap-1" aria-label="Last 7 days">
+                              <div className="inline-flex items-center gap-1" role="group" aria-label="Last 7 days (click to toggle)">
                                 {recent7.map((cell) => (
-                                  <span
+                                  <button
                                     key={cell.date}
-                                    title={`${formatShortDate(cell.date)}: ${cell.completed ? 'Completed' : cell.value > 0 ? formatHabitNumber(cell.value) : 'Open'}`}
-                                    className="h-2 w-2.5 transition-colors"
+                                    type="button"
+                                    data-testid={`habit-backfill-${habit.id}-${cell.date}`}
+                                    onClick={(e) => void handleToggleHabitDate(habit, cell.date, cell.completed, e)}
+                                    title={`${formatShortDate(cell.date)}: ${cell.completed ? 'Completed — click to clear' : cell.value > 0 ? `${formatHabitNumber(cell.value)} — click to complete` : 'Open — click to backfill'}`}
+                                    aria-label={`${habit.name} on ${cell.date}: ${cell.completed ? 'completed' : 'incomplete'}. Click to ${cell.completed ? 'clear' : 'backfill'}`}
+                                    aria-pressed={cell.completed}
+                                    className="h-3 w-3.5 transition-transform hover:scale-125 cursor-pointer focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--accent-primary)]"
                                     style={{
                                       backgroundColor: cell.completed
                                         ? 'var(--signal-emerald)'
@@ -1185,7 +1416,7 @@ export const HabitsPage: React.FC = () => {
 export const HabitDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { data, logHabitProgress, useStreakShield } = useApp();
+  const { data, logHabitProgress, useStreakShield, pushToast } = useApp();
   const hudIntensity = useHudIntensity(data?.preferences.hudIntensity);
   const [noteInput, setNoteInput] = useState('');
   const [selectedCellDate, setSelectedCellDate] = useState(toDateKey());
@@ -1248,6 +1479,48 @@ export const HabitDetailPage: React.FC = () => {
     setSelectedDateAmount(existing ? formatHabitNumber(existing.value) : '');
     setNoteInput(existing?.note ?? '');
     setSelectedDateError(null);
+  };
+
+  const handleMatrixCellClick = async (
+    cellDate: string,
+    cellCompleted: boolean,
+    isRecent7Day: boolean,
+    event: React.MouseEvent<HTMLButtonElement>,
+  ) => {
+    handleSelectMatrixDate(cellDate);
+    if (!isRecent7Day) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = rect.width > 0 ? rect.left + rect.width / 2 : window.innerWidth / 2;
+    const y = rect.height > 0 ? rect.top + rect.height / 2 : window.innerHeight * 0.35;
+    const nextVal = cellCompleted ? 0 : habit.targetValue;
+    try {
+      await logHabitProgress(habit, cellDate, nextVal);
+      if (!cellCompleted) {
+        playInterfaceSound('complete');
+        triggerMicroHaptic('detent');
+        emitMechaVfx({
+          x,
+          y,
+          color: cellDate === today ? '#22FF9B' : habit.color,
+          xpLabel: cellDate === today ? '+20 XP' : undefined,
+          sparkCount: cellDate === today ? 14 : 8,
+        });
+        pushToast({
+          title: cellDate === today ? `${habit.name} logged (+20 XP)` : `${habit.name} backfilled`,
+          description: cellDate === today ? undefined : `Recorded for ${formatShortDate(cellDate)} (no retroactive XP).`,
+          tone: 'success',
+        });
+      } else {
+        playInterfaceSound('toggle');
+        pushToast({ title: `Cleared ${formatShortDate(cellDate)}`, tone: 'info' });
+      }
+    } catch (err) {
+      pushToast({
+        title: 'Could not update habit log',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    }
   };
 
   const handleHeatmapKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -1334,7 +1607,7 @@ export const HabitDetailPage: React.FC = () => {
           {/* 13-Week (91-Day) Consistency Matrix */}
           <ChamferPanel chamfer="md" brackets accentTop accentColor={habit.color} className="p-3 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <SectionHeader title="91-Day Consistency Matrix" subtitle="Select any day to edit entry" />
+              <SectionHeader title="91-Day Consistency Matrix" subtitle="Click any of the last 7 days to toggle/backfill · older days inspect-only" />
               <div className="flex items-center gap-1 font-mono text-[9.5px] uppercase text-[var(--ink-muted)]">
                 <span>Less</span>
                 {[0, 0.25, 0.5, 0.75, 1].map((op, i) => (
@@ -1361,16 +1634,18 @@ export const HabitDetailPage: React.FC = () => {
                     const date = new Date(`${cell.date}T12:00:00`);
                     const readout = `${date.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase()} ${date.toLocaleDateString('en-US', { day: '2-digit', month: 'short' }).toUpperCase()} · ${formatHabitNumber(cell.value)}/${formatHabitNumber(habit.targetValue)} · ${percent}%`;
                     const isSelected = cell.date === selectedCellDate;
+                    const isRecent7Day = index >= heatmap.length - 7;
                     return (
                       <button
                         key={cell.date}
                         type="button"
                         role="gridcell"
                         tabIndex={isSelected ? 0 : -1}
-                        onClick={() => handleSelectMatrixDate(cell.date)}
+                        data-testid={`habit-detail-cell-${cell.date}`}
+                        onClick={(event) => void handleMatrixCellClick(cell.date, cell.completed, isRecent7Day, event)}
                         onKeyDown={(event) => handleHeatmapKeyDown(event, index)}
-                        title={readout}
-                        aria-label={`${readout}${cell.shieldUsed ? ' · SHIELDED' : ''}`}
+                        title={`${readout}${isRecent7Day ? ' · Click to toggle' : ''}`}
+                        aria-label={`${readout}${cell.shieldUsed ? ' · SHIELDED' : ''}${isRecent7Day ? ' · Click to toggle' : ''}`}
                         className={`habit-heatmap-cell group relative min-h-[44px] h-5 w-full min-w-[44px] sm:h-4 sm:min-h-0 sm:min-w-[14px] border transition-transform cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)] ${
                           isSelected
                             ? 'ring-2 ring-[var(--ink-primary)] scale-110 z-10'
