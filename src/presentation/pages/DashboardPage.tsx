@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { MECHA_SPRING_DRAWER, MECHA_SPRING_SNAPPY } from '../design-system/interactionCraft';
+import { MECHA_SPRING_DRAWER, MECHA_SPRING_SNAPPY, triggerMicroHaptic } from '../design-system/interactionCraft';
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -15,6 +15,7 @@ import {
   Clock,
   LayoutGrid,
   MessageSquare,
+  Play,
   Plus,
   Repeat,
   Shield,
@@ -31,7 +32,7 @@ import { ACHIEVEMENT_CATALOG } from '../../domain/gamification';
 import { calculateGoalProgress } from '../../domain/goals';
 import { formatHabitProgressLabel } from '../../domain/habitProgress';
 import { computeDashboardGuidance } from '../../domain/nextAction';
-import type { DashboardWidgetId, UserPreferences } from '../../domain/types';
+import type { DashboardWidgetId, DayBlock, Task, UserPreferences } from '../../domain/types';
 import { AdSenseSlot } from '../components/AdSenseSlot';
 import { DailyAffirmationCard } from '../components/DailyAffirmationCard';
 import { HabitProgressControl } from '../components/HabitProgressControl';
@@ -261,8 +262,10 @@ export const DashboardPage: React.FC = () => {
     xpSummary,
     ascensionTriggerId,
     logHabitProgress,
+    saveTask,
     toggleTask,
     updatePreferences,
+    pushToast,
   } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
@@ -291,6 +294,8 @@ export const DashboardPage: React.FC = () => {
   const [taskCheckAnimating, setTaskCheckAnimating] = useState(false);
   const [highlightedChannel, setHighlightedChannel] = useState<'habits' | 'tasks' | 'focus' | 'goals' | null>(null);
   const [xpSurge, setXpSurge] = useState(false);
+  const [quickTaskTitle, setQuickTaskTitle] = useState('');
+  const [savingQuickTask, setSavingQuickTask] = useState(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -712,6 +717,57 @@ export const DashboardPage: React.FC = () => {
   const reorderWidgets = (activeId: DashboardWidgetId, overId: DashboardWidgetId) => {
     const order = reorderDashboardWidgets(data.preferences.dashboardOrder, activeId, overId);
     if (order !== data.preferences.dashboardOrder) void updatePreferences({ dashboardOrder: order });
+  };
+
+  const launchTaskFocus = (task: Task) => {
+    playInterfaceSound('toggle');
+    triggerMicroHaptic('detent');
+    navigate(`/focus?taskId=${encodeURIComponent(task.id)}`, {
+      state: {
+        focusTaskId: task.id,
+        focusTaskTitle: task.title,
+        focusMinutes: task.estimatedMinutes,
+      },
+    });
+  };
+
+  const handleQuickCaptureTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = quickTaskTitle.trim();
+    if (!cleaned || savingQuickTask) return;
+    setSavingQuickTask(true);
+    try {
+      const hour = new Date().getHours();
+      const block: DayBlock = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
+      const now = new Date().toISOString();
+      await saveTask({
+        id: `task-dash-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        title: cleaned,
+        notes: '',
+        date: today,
+        block,
+        priority: 'medium',
+        category: 'General',
+        estimatedMinutes: 25,
+        recurrence: 'none',
+        completed: false,
+        order: data.tasks.filter((t) => t.date === today).length,
+        createdAt: now,
+        updatedAt: now,
+      });
+      setQuickTaskTitle('');
+      playInterfaceSound('toggle');
+      triggerMicroHaptic('detent');
+      pushToast({ title: 'Task added to today’s queue', tone: 'success' });
+    } catch (err) {
+      pushToast({
+        title: 'Could not add task',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    } finally {
+      setSavingQuickTask(false);
+    }
   };
 
   const lockedPrimaryTaskId = primaryTask?.id ?? null;
@@ -1162,7 +1218,13 @@ export const DashboardPage: React.FC = () => {
                       <CheckCircle2 className={`w-4 h-4 ${taskCheckAnimating ? 'hud-complete-check' : ''}`} />
                       {primaryAction.ctaLabel}
                     </Button>
-                    <Button size="md" variant="secondary" className="min-h-[38px] px-3" onClick={() => navigate('/focus')}>
+                    <Button
+                      size="md"
+                      variant="secondary"
+                      data-testid={`dashboard-primary-focus-${primaryTask.id}`}
+                      className="min-h-[38px] px-3"
+                      onClick={() => launchTaskFocus(primaryTask)}
+                    >
                       <Timer className="w-3.5 h-3.5" />
                       Focus {primaryTask.estimatedMinutes}m
                     </Button>
@@ -1238,6 +1300,31 @@ export const DashboardPage: React.FC = () => {
                 </Link>
               </div>
 
+              {/* Zero-Navigation Inline Quick-Capture Task Bar */}
+              <form
+                onSubmit={(e) => void handleQuickCaptureTask(e)}
+                data-testid="dashboard-quick-capture-form"
+                className="flex items-center gap-1.5 px-2.5 py-1.5 border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/70 chamfer-xs"
+              >
+                <input
+                  type="text"
+                  value={quickTaskTitle}
+                  onChange={(e) => setQuickTaskTitle(e.target.value)}
+                  placeholder="Capture a task for today and press Enter…"
+                  aria-label="Capture a task for today"
+                  data-testid="dashboard-quick-capture-input"
+                  className="flex-1 min-w-0 bg-transparent px-1 py-0.5 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={!quickTaskTitle.trim() || savingQuickTask}
+                  className="mecha-keycap shrink-0 inline-flex items-center gap-1 px-2 py-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] text-[var(--accent-primary)] disabled:opacity-45 cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>Add</span>
+                </button>
+              </form>
+
               {secondaryPriorityItems.length > 0 ? (
                 <ul className="space-y-1.5">
                   {secondaryPriorityItems.slice(0, 3).map((item) => {
@@ -1254,26 +1341,40 @@ export const DashboardPage: React.FC = () => {
                             </p>
                           </div>
                           {matchedTask ? (
-                            <button
-                              type="button"
-                              onClick={(event) => {
-                                playInterfaceSound('complete');
-                                if (!matchedTask.completed && hudIntensity.level !== 'minimal') {
-                                  const rect = event.currentTarget.getBoundingClientRect();
-                                  emitMechaVfx({
-                                    x: rect.left + rect.width / 2,
-                                    y: rect.top + rect.height / 2,
-                                    color: '#2CF6FF',
-                                    xpLabel: '+25 XP',
-                                    sparkCount: 12,
-                                  });
-                                }
-                                void toggleTask(matchedTask);
-                              }}
-                              className="mecha-keycap shrink-0 px-2.5 py-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-primary)] cursor-pointer"
-                            >
-                              Execute
-                            </button>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {!matchedTask.completed && (
+                                <button
+                                  type="button"
+                                  onClick={() => launchTaskFocus(matchedTask)}
+                                  aria-label={`Focus on ${matchedTask.title}`}
+                                  title={`Focus ${matchedTask.estimatedMinutes}m`}
+                                  data-testid={`dashboard-focus-task-${matchedTask.id}`}
+                                  className="mecha-keycap inline-flex items-center justify-center p-1.5 text-[var(--endfield-signal)] hover:border-[var(--endfield-signal)]/60 cursor-pointer"
+                                >
+                                  <Play className="w-3 h-3" />
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={(event) => {
+                                  playInterfaceSound('complete');
+                                  if (!matchedTask.completed && hudIntensity.level !== 'minimal') {
+                                    const rect = event.currentTarget.getBoundingClientRect();
+                                    emitMechaVfx({
+                                      x: rect.left + rect.width / 2,
+                                      y: rect.top + rect.height / 2,
+                                      color: '#2CF6FF',
+                                      xpLabel: '+15 XP',
+                                      sparkCount: 12,
+                                    });
+                                  }
+                                  void toggleTask(matchedTask);
+                                }}
+                                className="mecha-keycap shrink-0 px-2.5 py-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-primary)] cursor-pointer"
+                              >
+                                Execute
+                              </button>
+                            </div>
                           ) : (
                             <Link
                               to={item.kind === 'habit' ? '/habits' : item.kind === 'event' ? '/calendar' : '/planner'}
