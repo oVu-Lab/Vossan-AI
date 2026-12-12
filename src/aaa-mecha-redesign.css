@@ -2761,20 +2761,15 @@ html[data-hud-intensity="minimal"] .vossan-optical-field {
   border-color: rgba(15, 23, 42, 0.13);
 }
 
-/* 8. /nutrition Calibrated Horizontal Fuel-Trim Distribution Rows */
+/* 8. /nutrition Minimal Category Filter Rows (Zero Ruler Ticks / Grids) */
 .vossan-trim-row {
   position: relative;
   width: 100%;
   text-align: left;
-  padding: 0.55rem 0.65rem 0.6rem;
+  padding: 0.5rem 0.65rem;
   border-left: 2px solid transparent;
-  border-bottom: 1px solid var(--border-subtle);
   background: transparent;
   transition: background-color 140ms ease, border-color 140ms ease;
-}
-
-.vossan-trim-row:last-child {
-  border-bottom: none;
 }
 
 @media (hover: hover) {
@@ -2794,23 +2789,8 @@ html[data-hud-intensity="minimal"] .vossan-optical-field {
   background: rgba(20, 86, 198, 0.06);
 }
 
-/* 1px Calibrated Horizontal Ruler Track (0 · 25 · 50 · 75 · 100) */
-.vossan-trim-track {
-  position: relative;
-  height: 10px;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  background-image:
-    linear-gradient(90deg, var(--border-strong) 0px, var(--border-strong) 1px, transparent 1px),
-    linear-gradient(180deg, transparent 4px, var(--border-subtle) 4px, var(--border-subtle) 5px, transparent 5px);
-  background-size: 25% 100%, 100% 100%;
-  background-repeat: repeat-x, no-repeat;
-  border-right: 1px solid var(--border-strong);
-}
-
 .vossan-trim-fill {
-  height: 5px;
+  height: 3px;
   background: var(--ink-muted);
   transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms ease;
 }
@@ -2831,24 +2811,7 @@ html[data-hud-intensity="minimal"] .vossan-optical-field {
   background: #1456C6;
 }
 
-/* 9. /social Orthographic Matte-Void Acoustic Spectrum & TX/RX Signal Rails */
-.vossan-comms-scope {
-  position: relative;
-  background-color: var(--vossan-l0-void);
-  background-image:
-    linear-gradient(rgba(148, 163, 184, 0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(148, 163, 184, 0.07) 1px, transparent 1px);
-  background-size: 20px 20px;
-  border: 1px solid var(--border-subtle);
-}
-
-:root:not(.dark) .vossan-comms-scope {
-  background-color: #F6F8FC;
-  background-image:
-    linear-gradient(rgba(15, 23, 42, 0.055) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(15, 23, 42, 0.055) 1px, transparent 1px);
-  border-color: rgba(15, 23, 42, 0.14);
-}
+/* 9. /social TX/RX Signal Rails */
 
 .vossan-tx-bubble {
   border-right: 2px solid var(--endfield-accent);
