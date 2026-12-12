@@ -2523,3 +2523,348 @@ html[data-hud-intensity="minimal"] .vossan-optical-field {
 .mecha-detent-node:active {
   transform: scale(0.94);
 }
+
+/* ==========================================================================
+   WAVE C1 — AAA FUI ORTHOGRAPHIC MATERIAL SYSTEM (DARK + CERAMIC LIGHT)
+   Zero muddy neon fog, zero box-in-box nesting, strict Dark & Ceramic parity
+   ========================================================================== */
+
+/* 1. Flat-Matte Machined Tactile Switch (Binary Arming & Numeric Lockout Latch) */
+.vossan-arm-latch {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  border: 1px solid var(--border-strong);
+  border-left: 2.5px solid var(--endfield-accent);
+  background: var(--vossan-l1-well);
+  color: var(--ink-primary);
+  font-family: var(--font-mono);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    color 140ms ease,
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vossan-arm-latch:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+@media (hover: hover) {
+  .vossan-arm-latch:hover:not(:disabled) {
+    border-color: var(--endfield-accent);
+    background: color-mix(in oklch, var(--endfield-accent) 9%, var(--vossan-l1-well));
+    color: var(--endfield-accent);
+  }
+}
+
+.vossan-arm-latch[data-locked='true'] {
+  border-color: rgba(16, 232, 154, 0.55);
+  border-left-color: var(--signal-emerald);
+  background: rgba(16, 232, 154, 0.08);
+  color: var(--signal-emerald);
+}
+
+@media (hover: hover) {
+  .vossan-arm-latch[data-locked='true']:hover:not(:disabled) {
+    border-color: var(--signal-emerald);
+    background: rgba(16, 232, 154, 0.14);
+    color: var(--signal-emerald);
+  }
+}
+
+:root:not(.dark) .vossan-arm-latch {
+  background: #FFFFFF;
+  border-color: rgba(15, 23, 42, 0.18);
+  border-left-color: #1456C6;
+  color: var(--ink-primary);
+}
+
+@media (hover: hover) {
+  :root:not(.dark) .vossan-arm-latch:hover:not(:disabled) {
+    border-color: #1456C6;
+    background: rgba(20, 86, 198, 0.06);
+    color: #1456C6;
+  }
+}
+
+:root:not(.dark) .vossan-arm-latch[data-locked='true'] {
+  border-color: rgba(4, 120, 87, 0.48);
+  border-left-color: #059669;
+  background: rgba(16, 185, 129, 0.09);
+  color: #047857;
+}
+
+@media (hover: hover) {
+  :root:not(.dark) .vossan-arm-latch[data-locked='true']:hover:not(:disabled) {
+    border-color: #059669;
+    background: rgba(16, 185, 129, 0.15);
+    color: #065F46;
+  }
+}
+
+/* 2. Flat-Matte Inline Numeric Stepper Trough */
+.vossan-instrument-trough {
+  display: inline-flex;
+  align-items: stretch;
+  overflow: hidden;
+  background: var(--vossan-l0-void);
+  border: 1px solid var(--border-subtle);
+}
+
+:root:not(.dark) .vossan-instrument-trough {
+  background: #F4F7FC;
+  border-color: rgba(15, 23, 42, 0.15);
+}
+
+.vossan-instrument-paddle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-secondary);
+  border-right: 1px solid var(--border-subtle);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+@media (hover: hover) {
+  .vossan-instrument-paddle:hover:not(:disabled) {
+    background: color-mix(in oklch, var(--endfield-accent) 10%, transparent);
+    color: var(--ink-primary);
+  }
+}
+
+.vossan-instrument-paddle:active:not(:disabled) {
+  background: color-mix(in oklch, var(--endfield-accent) 18%, transparent);
+}
+
+/* 3. Flat-Matte Architectural Strip Row (/habits Roster & /nutrition Stream) */
+.vossan-habit-bay {
+  position: relative;
+  background: color-mix(in oklch, var(--vossan-l1-well) 82%, var(--vossan-l0-void));
+  border: 1px solid var(--border-subtle);
+  border-left: 2px solid var(--habit-accent, var(--endfield-accent));
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.vossan-habit-bay[data-completed='true'] {
+  border-left-color: var(--signal-emerald);
+  background: color-mix(in oklch, var(--signal-emerald) 4%, var(--vossan-l1-well));
+}
+
+:root:not(.dark) .vossan-habit-bay {
+  background: #FFFFFF;
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+:root:not(.dark) .vossan-habit-bay[data-completed='true'] {
+  border-left-color: #059669;
+  background: #F4FBF8;
+}
+
+@media (hover: hover) {
+  .vossan-habit-bay:hover {
+    border-color: var(--border-strong);
+    border-left-color: var(--habit-accent, var(--endfield-accent));
+    background: var(--vossan-l1-well);
+  }
+  .vossan-habit-bay[data-completed='true']:hover {
+    border-left-color: var(--signal-emerald);
+  }
+  :root:not(.dark) .vossan-habit-bay:hover {
+    border-color: rgba(20, 86, 198, 0.34);
+    background: #FAFBFD;
+  }
+}
+
+/* 4. Crisp Matte Command Input Strip (Quick-Add / Quick-Log) */
+.vossan-command-well {
+  position: relative;
+  background: var(--vossan-l0-void);
+  border: 1px solid var(--border-subtle);
+  border-left: 2px solid var(--well-accent, var(--endfield-accent));
+}
+
+:root:not(.dark) .vossan-command-well {
+  background: #F6F8FC;
+  border-color: rgba(15, 23, 42, 0.14);
+}
+
+/* 5. Selected state for slanted parallelogram .vossan-fuel-slot */
+.vossan-fuel-slot[data-selected='true'] {
+  border-top-color: rgba(0, 240, 255, 0.62);
+  border-bottom-color: var(--endfield-accent);
+}
+
+.vossan-fuel-slot[data-logged='true'][data-selected='true'] {
+  border-top-color: rgba(16, 232, 154, 0.68);
+  border-bottom-color: var(--signal-emerald);
+}
+
+:root:not(.dark) .vossan-fuel-slot[data-selected='true'] {
+  border-top-color: rgba(20, 86, 198, 0.56);
+  border-bottom-color: #1456C6;
+  background: rgba(20, 86, 198, 0.06);
+}
+
+:root:not(.dark) .vossan-fuel-slot[data-logged='true'][data-selected='true'] {
+  border-top-color: rgba(5, 150, 105, 0.65);
+  border-bottom-color: #059669;
+}
+
+/* 6. Explicit Emerald Tone for .vossan-cockpit-switch (+ Today) */
+.vossan-cockpit-switch[data-tone='emerald'] {
+  color: var(--signal-emerald);
+  border-top-color: rgba(16, 232, 154, 0.38);
+  background: rgba(16, 232, 154, 0.07);
+}
+@media (hover: hover) {
+  .vossan-cockpit-switch[data-tone='emerald']:hover:not(:disabled) {
+    color: var(--signal-emerald);
+    border-top-color: rgba(16, 232, 154, 0.72);
+    border-bottom-color: var(--signal-emerald);
+    background: rgba(16, 232, 154, 0.14);
+  }
+}
+:root:not(.dark) .vossan-cockpit-switch[data-tone='emerald'] {
+  color: #047857;
+  border-top-color: rgba(5, 150, 105, 0.44);
+  background: rgba(16, 185, 129, 0.08);
+}
+@media (hover: hover) {
+  :root:not(.dark) .vossan-cockpit-switch[data-tone='emerald']:hover:not(:disabled) {
+    color: #065F46;
+    border-top-color: rgba(5, 150, 105, 0.72);
+    border-bottom-color: #059669;
+    background: rgba(16, 185, 129, 0.15);
+  }
+}
+
+/* 7. Matte Orthographic FUI Ledger Bay (Zero Muddy Radial Fog, Zero Box-in-Box) */
+.vossan-fui-ledger {
+  position: relative;
+  background: color-mix(in oklch, var(--vossan-l0-void) 76%, var(--vossan-l1-well));
+  border: 1px solid var(--border-subtle);
+}
+
+:root:not(.dark) .vossan-fui-ledger {
+  background: #F8FAFD;
+  border-color: rgba(15, 23, 42, 0.13);
+}
+
+/* 8. /nutrition Calibrated Horizontal Fuel-Trim Distribution Rows */
+.vossan-trim-row {
+  position: relative;
+  width: 100%;
+  text-align: left;
+  padding: 0.55rem 0.65rem 0.6rem;
+  border-left: 2px solid transparent;
+  border-bottom: 1px solid var(--border-subtle);
+  background: transparent;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.vossan-trim-row:last-child {
+  border-bottom: none;
+}
+
+@media (hover: hover) {
+  .vossan-trim-row:hover:not(:disabled) {
+    background: color-mix(in oklch, var(--endfield-accent) 6%, transparent);
+    border-left-color: var(--border-strong);
+  }
+}
+
+.vossan-trim-row[data-active='true'] {
+  border-left-color: var(--endfield-accent);
+  background: color-mix(in oklch, var(--endfield-accent) 9%, transparent);
+}
+
+:root:not(.dark) .vossan-trim-row[data-active='true'] {
+  border-left-color: #1456C6;
+  background: rgba(20, 86, 198, 0.06);
+}
+
+/* 1px Calibrated Horizontal Ruler Track (0 · 25 · 50 · 75 · 100) */
+.vossan-trim-track {
+  position: relative;
+  height: 10px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  background-image:
+    linear-gradient(90deg, var(--border-strong) 0px, var(--border-strong) 1px, transparent 1px),
+    linear-gradient(180deg, transparent 4px, var(--border-subtle) 4px, var(--border-subtle) 5px, transparent 5px);
+  background-size: 25% 100%, 100% 100%;
+  background-repeat: repeat-x, no-repeat;
+  border-right: 1px solid var(--border-strong);
+}
+
+.vossan-trim-fill {
+  height: 5px;
+  background: var(--ink-muted);
+  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms ease;
+}
+
+.vossan-trim-row[data-charged='true'] .vossan-trim-fill {
+  background: var(--signal-emerald);
+}
+
+.vossan-trim-row[data-active='true'] .vossan-trim-fill {
+  background: var(--endfield-accent);
+}
+
+:root:not(.dark) .vossan-trim-row[data-charged='true'] .vossan-trim-fill {
+  background: #059669;
+}
+
+:root:not(.dark) .vossan-trim-row[data-active='true'] .vossan-trim-fill {
+  background: #1456C6;
+}
+
+/* 9. /social Orthographic Matte-Void Acoustic Spectrum & TX/RX Signal Rails */
+.vossan-comms-scope {
+  position: relative;
+  background-color: var(--vossan-l0-void);
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.07) 1px, transparent 1px);
+  background-size: 20px 20px;
+  border: 1px solid var(--border-subtle);
+}
+
+:root:not(.dark) .vossan-comms-scope {
+  background-color: #F6F8FC;
+  background-image:
+    linear-gradient(rgba(15, 23, 42, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 23, 42, 0.055) 1px, transparent 1px);
+  border-color: rgba(15, 23, 42, 0.14);
+}
+
+.vossan-tx-bubble {
+  border-right: 2px solid var(--endfield-accent);
+}
+
+.vossan-rx-bubble {
+  border-left: 2px solid var(--endfield-signal);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vossan-arm-latch,
+  .vossan-instrument-paddle,
+  .vossan-habit-bay,
+  .vossan-trim-row,
+  .vossan-trim-fill {
+    transition: none !important;
+    transform: none !important;
+  }
+}
