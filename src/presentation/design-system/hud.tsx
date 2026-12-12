@@ -1309,18 +1309,6 @@ export const HexReactorDial: React.FC<{
           )}
         </div>
       </div>
-      {calibrationRequired && (
-        <Link
-          to="/onboarding"
-          className="group mecha-btn mecha-btn-secondary mt-2.5 inline-flex min-h-[34px] items-center gap-2 pl-4 pr-3.5 py-1 font-mono text-[10.5px] font-semibold uppercase tracking-[0.1em]"
-        >
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute left-[2px] top-[4px] bottom-[4px] w-[3.5px] bg-[var(--accent-primary)] shadow-[0_0_8px_var(--accent-primary)]"
-          />
-          <span className="relative z-10">Initialize Core →</span>
-        </Link>
-      )}
       {showLegend && !calibrationRequired && (
         <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 font-mono text-[10.5px] tabular-nums text-[var(--ink-secondary)]">
           <span className="inline-flex items-center gap-1">
