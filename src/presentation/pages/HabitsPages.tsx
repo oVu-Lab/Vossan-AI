@@ -548,8 +548,8 @@ export const HabitsPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
-            <div className="vossan-well px-2.5 py-1 flex items-baseline gap-1">
+          <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+            <div className="flex items-baseline justify-end gap-1 min-w-[82px] pr-2.5 border-r border-[var(--border-subtle)]">
               <span className="font-hud text-sm font-bold tabular-nums text-[var(--ink-primary)] leading-none">
                 {bp.targetValue}
               </span>
@@ -570,30 +570,6 @@ export const HabitsPage: React.FC = () => {
       ))}
     </div>
   );
-
-  // Pure-SVG 180-degree Tactical Rhythm Sync Core Arc geometry
-  const arcRadius = 82;
-  const arcCx = 110;
-  const arcCy = 100;
-  const arcCircumference = Math.PI * arcRadius;
-  const arcOffset = arcCircumference * (1 - todayPct / 100);
-  const tipAngle = Math.PI * (1 - todayPct / 100);
-  const tipX = arcCx + arcRadius * Math.cos(tipAngle);
-  const tipY = arcCy - arcRadius * Math.sin(tipAngle);
-  const arcTicks = Array.from({ length: 25 }, (_, i) => {
-    const a = Math.PI * (1 - i / 24);
-    const isMajor = i % 6 === 0;
-    const rOuter = arcRadius + (isMajor ? 10 : 7);
-    const rInner = arcRadius + 3;
-    return {
-      x1: arcCx + rInner * Math.cos(a),
-      y1: arcCy - rInner * Math.sin(a),
-      x2: arcCx + rOuter * Math.cos(a),
-      y2: arcCy - rOuter * Math.sin(a),
-      isMajor,
-      lit: todayPct > 0 && (i / 24) * 100 <= todayPct + 0.5,
-    };
-  });
 
   return (
     <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
@@ -958,31 +934,22 @@ export const HabitsPage: React.FC = () => {
                             '--habit-accent': stats.todayCompleted ? 'var(--signal-emerald)' : habit.color,
                           } as React.CSSProperties}
                         >
-                          {/* Subtle upper-right chamfered status tick */}
-                          <span
-                            aria-hidden="true"
-                            className="pointer-events-none absolute top-1.5 right-2.5 h-1 w-3"
-                            style={{
-                              backgroundColor: stats.todayCompleted ? 'var(--signal-emerald)' : habit.color,
-                              opacity: stats.todayCompleted ? 0.9 : 0.45,
-                            }}
-                          />
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                            {/* Left: Bold HUD Streak Well (w-14, 22px numeral) + Title + Recessed 7-Day LED Backfill */}
+                            {/* Left: Stark Unboxed HUD Streak Numeral + Title + Inline 7-Day Backfill Squares */}
                             <div className="flex items-center gap-3 min-w-0 flex-1">
                               <div
-                                className="vossan-well-concentric shrink-0 w-14 py-1.5 px-1 text-center chamfer-xs"
+                                className="shrink-0 w-11 pr-2.5 border-r border-[var(--border-subtle)] text-right"
                                 title={`Best streak: ${stats.bestStreak}${stats.streakUnit === 'weeks' ? 'w' : 'd'}`}
                               >
                                 <p
-                                  className={`font-hud text-[22px] font-bold tabular-nums leading-none ${
+                                  className={`font-hud text-[24px] font-bold tabular-nums leading-none ${
                                     stats.currentStreak > 0 ? 'text-[var(--highlight-primary)]' : 'text-[var(--ink-muted)]'
                                   }`}
                                 >
-                                  {stats.currentStreak}
+                                  {String(stats.currentStreak).padStart(2, '0')}
                                 </p>
-                                <p className="font-mono text-[8px] uppercase tracking-[0.14em] text-[var(--ink-muted)] mt-1">
-                                  STREAK
+                                <p className="font-mono text-[8px] uppercase tracking-[0.14em] text-[var(--ink-muted)] mt-0.5">
+                                  STRK
                                 </p>
                               </div>
 
@@ -1000,10 +967,10 @@ export const HabitsPage: React.FC = () => {
                                   </span>
                                 </div>
 
-                                {/* Recessed 7-Day LED Backfill Well + 30d Rate */}
+                                {/* Inline 7-Day Tactile Backfill Squares (Zero Outer Box, Zero Glow) */}
                                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                                   <div
-                                    className="vossan-well inline-flex items-center gap-1 px-1.5 py-0.5"
+                                    className="inline-flex items-center gap-1"
                                     role="group"
                                     aria-label="Last 7 days (click to toggle)"
                                   >
@@ -1031,7 +998,6 @@ export const HabitsPage: React.FC = () => {
                                             : cell.value > 0
                                               ? habit.color
                                               : 'var(--surface-subtle)',
-                                          boxShadow: cell.completed ? '0 0 6px rgba(14, 232, 154, 0.5)' : undefined,
                                           border:
                                             cell.date === today
                                               ? '1px solid var(--endfield-accent)'
@@ -1111,9 +1077,9 @@ export const HabitsPage: React.FC = () => {
                             </div>
                           </div>
 
-                          {/* Numeric / Target Habits: Sleek Hairline Control Row Underneath */}
+                          {/* Numeric / Target Habits: Hairline-Separated Instrument Row */}
                           {!isBinary && !habit.archived && (
-                            <div className="mt-2">
+                            <div className="mt-2 pt-2 border-t border-[var(--border-subtle)]/60">
                               <HabitProgressControl
                                 habit={habit}
                                 currentValue={stats.todayValue}
@@ -1133,9 +1099,9 @@ export const HabitsPage: React.FC = () => {
           )}
         </section>
 
-        {/* Always-Present Right Cockpit Bay: Hero 180-deg Rhythm Sync Core + Framed 91-Day Signal Matrix */}
+        {/* Always-Present Right Cockpit Bay: Orthographic Cadence Matrix & Streak Ledger */}
         <aside
-          aria-label="Rhythm sync core and 91-day signal telemetry"
+          aria-label="Cadence matrix and 91-day streak ledger"
           data-testid="habits-signal-inspector"
           className="lg:col-span-4 min-w-0 flex flex-col justify-between gap-2.5 lg:min-h-0"
         >
@@ -1147,214 +1113,105 @@ export const HabitsPage: React.FC = () => {
             });
             const totalCompletions91 = cells91.reduce((sum, c) => sum + c.count, 0);
             const maxDayCount = Math.max(1, ...cells91.map((c) => c.count));
+            const statusText = activeCount === 0 ? 'STANDBY' : todayPct === 100 ? 'LOCKED' : 'LIVE';
+            const statusPipColor =
+              activeCount === 0
+                ? 'var(--ink-muted)'
+                : todayPct === 100
+                  ? 'var(--signal-emerald)'
+                  : 'var(--endfield-accent)';
             return (
-              <div className="vossan-hud-stage-bay relative flex-1 min-h-0 p-3 flex flex-col justify-between gap-2.5">
-                <CornerBrackets size={10} />
+              <div className="vossan-fui-ledger relative flex-1 min-h-0 p-3.5 flex flex-col justify-between gap-3">
+                <CornerBrackets size={8} />
 
-                <div className="space-y-2.5">
-                  {/* Top Header + Hero 180-Degree Tactical Arc Gauge */}
-                  <div className="space-y-1">
+                <div className="space-y-3">
+                  {/* Top Orthographic Sync Readout (Stark Industrial Typography — Zero Arcs/Rings) */}
+                  <div className="space-y-2 pb-2.5 border-b border-[var(--border-subtle)]">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="endfield-invert-plate">HB-02</span>
-                        <h2 className="font-display text-xs font-semibold uppercase tracking-[0.1em] text-[var(--ink-primary)] truncate">
-                          Rhythm Sync Core
+                        <span className="endfield-invert-plate whitespace-nowrap shrink-0">HB-02</span>
+                        <h2 className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-secondary)] truncate">
+                          Cadence Ledger
                         </h2>
                       </div>
                       <span
                         data-testid="habits-core-status"
-                        className={`font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] px-1.5 py-0.5 border ${
-                          activeCount === 0
-                            ? 'border-[var(--border-strong)] text-[var(--ink-muted)]'
-                            : todayPct === 100
-                              ? 'border-[var(--signal-emerald)]/60 text-[var(--signal-emerald)] bg-[var(--signal-emerald)]/10'
-                              : 'border-[var(--endfield-accent)]/50 text-[var(--endfield-accent)] bg-[var(--endfield-accent)]/10'
-                        }`}
+                        className="inline-flex items-center gap-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-secondary)] shrink-0"
                       >
-                        {activeCount === 0 ? 'STANDBY' : todayPct === 100 ? 'LOCKED' : 'LIVE'}
+                        <span
+                          aria-hidden="true"
+                          className="inline-block w-[5px] h-[5px]"
+                          style={{ backgroundColor: statusPipColor }}
+                        />
+                        <span style={{ color: activeCount === 0 ? undefined : statusPipColor }}>{statusText}</span>
                       </span>
                     </div>
 
-                    {/* Pure-SVG 180° Tactical Arc Gauge */}
-                    <div className="relative flex flex-col items-center pt-0.5" data-testid="habits-rhythm-arc">
-                      <svg
-                        viewBox="0 0 220 118"
-                        className="w-full max-w-[224px] h-[114px] overflow-visible select-none"
-                        role="img"
-                        aria-label={`Daily rhythm sync ${todayPct} percent, ${doneTodayCount} of ${activeCount} habits completed`}
-                      >
-                        <defs>
-                          <linearGradient id="gzRhythmArcGrad" x1="0%" y1="50%" x2="100%" y2="50%">
-                            <stop offset="0%" stopColor="var(--endfield-accent)" />
-                            <stop offset="100%" stopColor="var(--signal-emerald)" />
-                          </linearGradient>
-                          <radialGradient id="gzRhythmBloom" cx="50%" cy="82%" r="62%">
-                            <stop
-                              offset="0%"
-                              stopColor={todayPct >= 100 ? 'var(--signal-emerald)' : 'var(--endfield-accent)'}
-                              stopOpacity={todayPct > 0 ? '0.24' : '0.1'}
-                            />
-                            <stop offset="100%" stopColor="transparent" stopOpacity="0" />
-                          </radialGradient>
-                        </defs>
-
-                        {/* Volumetric Radial Stage Bloom */}
-                        <ellipse cx="110" cy="96" rx="88" ry="62" fill="url(#gzRhythmBloom)" />
-
-                        {/* 24 Graduated Calibration Ticks */}
-                        {arcTicks.map((t, i) => (
-                          <line
-                            key={i}
-                            x1={t.x1}
-                            y1={t.y1}
-                            x2={t.x2}
-                            y2={t.y2}
-                            stroke={t.lit ? 'var(--endfield-accent)' : 'var(--ink-muted)'}
-                            strokeOpacity={t.lit ? 0.95 : t.isMajor ? 0.55 : 0.28}
-                            strokeWidth={t.isMajor ? 1.6 : 1}
-                          />
-                        ))}
-
-                        {/* Inner Dashed Telemetry Ring */}
-                        <path
-                          d={`M ${arcCx - 66} ${arcCy} A 66 66 0 0 1 ${arcCx + 66} ${arcCy}`}
-                          fill="none"
-                          stroke="var(--border-strong)"
-                          strokeOpacity="0.45"
-                          strokeWidth="1"
-                          strokeDasharray="2 4"
-                        />
-
-                        {/* Machined Semicircular Base Track */}
-                        <path
-                          d={`M ${arcCx - arcRadius} ${arcCy} A ${arcRadius} ${arcRadius} 0 0 1 ${arcCx + arcRadius} ${arcCy}`}
-                          fill="none"
-                          stroke="var(--surface-subtle)"
-                          strokeWidth="7"
-                          strokeLinecap="butt"
-                        />
-
-                        {/* Active Glowing Cryo-Cyan -> Emerald Energy Arc */}
-                        <path
-                          d={`M ${arcCx - arcRadius} ${arcCy} A ${arcRadius} ${arcRadius} 0 0 1 ${arcCx + arcRadius} ${arcCy}`}
-                          fill="none"
-                          stroke="url(#gzRhythmArcGrad)"
-                          strokeWidth="7"
-                          strokeLinecap="butt"
-                          strokeDasharray={arcCircumference}
-                          strokeDashoffset={arcOffset}
-                          className="transition-all duration-500 ease-out"
-                          style={{
-                            filter: todayPct > 0 ? 'drop-shadow(0 0 6px rgba(0, 240, 255, 0.55))' : undefined,
-                          }}
-                        />
-
-                        {/* Glowing Tip Reticle Dot */}
-                        <circle
-                          cx={tipX}
-                          cy={tipY}
-                          r={todayPct > 0 ? 4.5 : 3}
-                          fill={todayPct >= 100 ? 'var(--signal-emerald)' : 'var(--endfield-accent)'}
-                          style={{
-                            filter: 'drop-shadow(0 0 6px var(--endfield-accent))',
-                          }}
-                        />
-                        {todayPct > 0 && (
-                          <circle
-                            cx={tipX}
-                            cy={tipY}
-                            r="8"
-                            fill="none"
-                            stroke="var(--endfield-accent)"
-                            strokeOpacity="0.45"
-                            strokeWidth="1"
-                          />
-                        )}
-
-                        {/* Baseline Horizon Rule + Scale Endpoints */}
-                        <line
-                          x1="18"
-                          y1={arcCy + 6}
-                          x2="202"
-                          y2={arcCy + 6}
-                          stroke="var(--border-subtle)"
-                          strokeWidth="1"
-                        />
-                        <text
-                          x="20"
-                          y={arcCy + 16}
-                          fontFamily="var(--font-mono)"
-                          fontSize="8"
-                          fill="var(--ink-muted)"
+                    <div
+                      data-testid="habits-sync-readout"
+                      className="flex items-baseline justify-between gap-3 pt-0.5"
+                    >
+                      <div className="flex items-baseline gap-1 leading-none">
+                        <span
+                          className={`font-hud text-[38px] font-bold tabular-nums tracking-tight ${
+                            todayPct === 100 && activeCount > 0
+                              ? 'text-[var(--signal-emerald)]'
+                              : 'text-[var(--ink-primary)]'
+                          }`}
                         >
-                          00
-                        </text>
-                        <text
-                          x="200"
-                          y={arcCy + 16}
-                          textAnchor="end"
-                          fontFamily="var(--font-mono)"
-                          fontSize="8"
-                          fill="var(--ink-muted)"
-                        >
-                          100
-                        </text>
+                          {String(doneTodayCount).padStart(2, '0')}
+                        </span>
+                        <span className="font-hud text-xl font-medium tabular-nums text-[var(--ink-muted)]">
+                          /{String(activeCount).padStart(2, '0')}
+                        </span>
+                      </div>
 
-                        {/* Heroic 36px font-hud Center Readout */}
-                        <text
-                          x={arcCx}
-                          y={arcCy - 20}
-                          textAnchor="middle"
-                          fontFamily="var(--font-hud)"
-                          fontSize="36"
-                          fontWeight="700"
-                          fill={
-                            todayPct >= 100
-                              ? 'var(--signal-emerald)'
-                              : activeCount === 0
-                                ? 'var(--ink-secondary)'
-                                : 'var(--ink-primary)'
-                          }
+                      <div className="text-right leading-none">
+                        <p
+                          className={`font-hud text-[22px] font-bold tabular-nums ${
+                            todayPct === 100 && activeCount > 0
+                              ? 'text-[var(--signal-emerald)]'
+                              : activeCount > 0
+                                ? 'text-[var(--endfield-accent)]'
+                                : 'text-[var(--ink-muted)]'
+                          }`}
                         >
                           {activeCount === 0 ? '00%' : `${todayPct}%`}
-                        </text>
-                        <text
-                          x={arcCx}
-                          y={arcCy - 3}
-                          textAnchor="middle"
-                          fontFamily="var(--font-mono)"
-                          fontSize="9.5"
-                          letterSpacing="1.2"
-                          fill="var(--endfield-accent)"
-                        >
-                          {`${doneTodayCount}/${activeCount} SYNCED`}
-                        </text>
-                      </svg>
+                        </p>
+                        <p className="font-mono text-[8.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)] mt-1">
+                          SYNCED TODAY
+                        </p>
+                      </div>
                     </div>
                   </div>
 
-                  {/* Framed 91-Day Holographic Signal Matrix Deck */}
+                  {/* Architectural 91-Day Dot/Cell Cadence Plot Directly on Matte Void */}
                   <div className="space-y-1.5">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-                        91D Holographic Matrix
+                        91D Cadence Matrix
                       </span>
-                      <span className="font-mono text-[9.5px] font-semibold tabular-nums text-[var(--endfield-accent)]">
-                        {totalCompletions91} logs
+                      <span className="font-mono text-[9.5px] font-semibold tabular-nums text-[var(--ink-muted)]">
+                        {totalCompletions91} LOGS
                       </span>
                     </div>
 
-                    <div className="vossan-well-concentric relative p-2 chamfer-xs">
-                      <CornerBrackets size={6} />
+                    {/* Top & Bottom 1px Hairline Axis Rulers with Corner Crosshairs */}
+                    <div className="relative py-2 border-y border-[var(--border-subtle)]">
+                      <span aria-hidden="true" className="pointer-events-none absolute -top-[5px] left-0 font-mono text-[8px] leading-none text-[var(--ink-muted)] select-none">+</span>
+                      <span aria-hidden="true" className="pointer-events-none absolute -top-[5px] right-0 font-mono text-[8px] leading-none text-[var(--ink-muted)] select-none">+</span>
+                      <span aria-hidden="true" className="pointer-events-none absolute -bottom-[4px] left-0 font-mono text-[8px] leading-none text-[var(--ink-muted)] select-none">+</span>
+                      <span aria-hidden="true" className="pointer-events-none absolute -bottom-[4px] right-0 font-mono text-[8px] leading-none text-[var(--ink-muted)] select-none">+</span>
+
                       <div
                         role="img"
                         data-testid="habits-signal-matrix-grid"
                         aria-label={`91-day habit completion heatmap with ${totalCompletions91} total completions`}
-                        className="grid grid-rows-7 grid-flow-col auto-cols-fr gap-[2.5px]"
+                        className="grid grid-rows-7 grid-flow-col auto-cols-fr gap-[3px]"
                       >
                         {cells91.map((cell, cellIdx) => {
                           const intensity =
-                            cell.count === 0 ? 0 : Math.min(1, 0.38 + (cell.count / maxDayCount) * 0.62);
+                            cell.count === 0 ? 0 : Math.min(1, 0.42 + (cell.count / maxDayCount) * 0.58);
                           const isTodayCell = cell.dateKey === today;
                           const isInteractiveWindow = cellIdx >= cells91.length - 7 && activeHabits.length > 0;
                           if (isInteractiveWindow) {
@@ -1379,15 +1236,15 @@ export const HabitsPage: React.FC = () => {
                                   cell.count === 1 ? '' : 's'
                                 } completed · Click to ${alreadyDone ? 'clear' : 'backfill'}`}
                                 aria-label={`${cell.dateKey}: ${cell.count} completed. ${actionLabel}`}
-                                className="h-2.5 block w-full cursor-pointer transition-transform hover:scale-125 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--accent-primary)]"
+                                className="h-[13px] block w-full cursor-pointer transition-transform hover:scale-125 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--accent-primary)]"
                                 style={{
                                   backgroundColor:
                                     cell.count > 0 ? 'var(--endfield-accent)' : 'var(--surface-subtle)',
                                   opacity: cell.count > 0 ? intensity : 0.85,
-                                  boxShadow: cell.count > 0 ? '0 0 6px rgba(0, 240, 255, 0.55)' : undefined,
                                   outline: isTodayCell
                                     ? '1px solid var(--signal-emerald)'
-                                    : '1px solid rgba(0, 240, 255, 0.42)',
+                                    : '1px solid var(--endfield-accent)',
+                                  outlineOffset: '-1px',
                                 }}
                               />
                             );
@@ -1396,12 +1253,12 @@ export const HabitsPage: React.FC = () => {
                             <span
                               key={cell.dateKey}
                               title={`${cell.dateKey}: ${cell.count} habit${cell.count === 1 ? '' : 's'} completed`}
-                              className="h-2.5 block"
+                              className="h-[13px] block"
                               style={{
                                 backgroundColor: cell.count > 0 ? 'var(--endfield-accent)' : 'var(--surface-subtle)',
-                                opacity: cell.count > 0 ? intensity : 0.65,
-                                boxShadow: cell.count > 0 ? '0 0 5px rgba(0, 240, 255, 0.4)' : undefined,
+                                opacity: cell.count > 0 ? intensity : 0.55,
                                 outline: isTodayCell ? '1px solid var(--signal-emerald)' : undefined,
+                                outlineOffset: '-1px',
                               }}
                             />
                           );
@@ -1409,26 +1266,27 @@ export const HabitsPage: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between font-mono text-[8.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-                      <span>90D ←</span>
-                      <span className="text-[var(--ink-secondary)]">SIGNAL MATRIX</span>
-                      <span>→ TODAY</span>
+                    <div className="flex items-center justify-between font-mono text-[8.5px] uppercase tracking-[0.1em] text-[var(--ink-muted)] tabular-nums">
+                      <span>-90D</span>
+                      <span>-60D</span>
+                      <span>-30D</span>
+                      <span className="text-[var(--endfield-accent)]">TODAY</span>
                     </div>
                   </div>
 
-                  {/* Top-3 30-Day Consistency Leader Bars */}
-                  <div className="space-y-1.5 pt-1.5 border-t border-[var(--border-subtle)]/75">
+                  {/* Compact 30-Day Consistency Ratio Lines */}
+                  <div className="space-y-1.5 pt-2 border-t border-[var(--border-subtle)]">
                     <span className="block font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
                       30-Day Consistency
                     </span>
                     {activeStatsList.length === 0 ? (
                       <p className="text-[11px] text-[var(--ink-muted)] leading-snug">
-                        Arm a starter routine on the left to calibrate your 30-day signal bars.
+                        Arm a starter routine on the left to populate your 30-day cadence ledger.
                       </p>
                     ) : (
-                      <div className="space-y-1.5">
+                      <div className="space-y-2">
                         {activeStatsList.slice(0, 3).map(({ habit, stats }) => (
-                          <div key={habit.id} className="space-y-0.5">
+                          <div key={habit.id} className="space-y-1">
                             <div className="flex items-baseline justify-between gap-2">
                               <Link
                                 to={`/habits/${habit.id}`}
@@ -1440,13 +1298,15 @@ export const HabitsPage: React.FC = () => {
                                 {stats.completionRate30d}%
                               </span>
                             </div>
-                            <SegmentedGauge
-                              percent={stats.completionRate30d}
-                              segments={10}
-                              height={3}
-                              color={habit.color}
-                              label={`${habit.name} 30-day consistency ${stats.completionRate30d}%`}
-                            />
+                            <div className="h-[2px] w-full bg-[var(--border-subtle)]">
+                              <div
+                                className="h-full"
+                                style={{
+                                  width: `${Math.min(100, stats.completionRate30d)}%`,
+                                  backgroundColor: stats.completionRate30d >= 80 ? 'var(--signal-emerald)' : habit.color,
+                                }}
+                              />
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -1454,14 +1314,18 @@ export const HabitsPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)] font-mono text-[10px] uppercase tracking-[0.08em]">
+                {/* Hairline Footer Links */}
+                <div className="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)] font-mono text-[9.5px] uppercase tracking-[0.12em]">
                   <Link
                     to="/analytics"
-                    className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
+                    className="text-[var(--ink-secondary)] hover:text-[var(--endfield-accent)] transition-colors"
                   >
                     Analytics →
                   </Link>
-                  <Link to="/planner" className="text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">
+                  <Link
+                    to="/planner"
+                    className="text-[var(--ink-secondary)] hover:text-[var(--endfield-accent)] transition-colors"
+                  >
                     Planner →
                   </Link>
                 </div>
