@@ -6,11 +6,13 @@ import {
   ArrowLeft,
   Edit3,
   Flame,
+  MoreHorizontal,
   Pause,
   Play,
   Plus,
   RotateCcw,
   Shield,
+  SlidersHorizontal,
   Trash2,
 } from 'lucide-react';
 import { addDays, formatShortDate, toDateKey } from '../../domain/dates';
@@ -43,7 +45,7 @@ import {
   Select,
   TextArea,
 } from '../design-system/primitives';
-import { CommandHeader, CornerBrackets, SegmentedGauge } from '../design-system/hud';
+import { CommandHeader, CornerBrackets } from '../design-system/hud';
 import { useHudIntensity } from '../design-system/useHudIntensity';
 
 const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -111,19 +113,26 @@ export const HabitsPage: React.FC = () => {
   useScrollRestoration('habits-roster', rosterScrollRef);
   const [frequencyFilter, setFrequencyFilter] = useState<'all' | 'daily' | 'weekly'>('all');
   const [completionFilter, setCompletionFilter] = useState<'all' | 'remaining'>('all');
-  const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
-  const categoryMenuRef = useRef<HTMLDivElement | null>(null);
+  const [filterMenuOpen, setFilterMenuOpen] = useState(false);
+  const filterMenuRef = useRef<HTMLDivElement | null>(null);
+  const [openRowMenuId, setOpenRowMenuId] = useState<string | null>(null);
+  const openRowMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!categoryMenuOpen) return;
+    if (!filterMenuOpen && !openRowMenuId) return;
     const handlePointerDown = (event: PointerEvent) => {
-      if (categoryMenuRef.current && !categoryMenuRef.current.contains(event.target as Node)) {
-        setCategoryMenuOpen(false);
+      const target = event.target as Node;
+      if (filterMenuOpen && filterMenuRef.current && !filterMenuRef.current.contains(target)) {
+        setFilterMenuOpen(false);
+      }
+      if (openRowMenuId && openRowMenuRef.current && !openRowMenuRef.current.contains(target)) {
+        setOpenRowMenuId(null);
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setCategoryMenuOpen(false);
+        setFilterMenuOpen(false);
+        setOpenRowMenuId(null);
       }
     };
     document.addEventListener('pointerdown', handlePointerDown);
@@ -132,7 +141,7 @@ export const HabitsPage: React.FC = () => {
       document.removeEventListener('pointerdown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [categoryMenuOpen]);
+  }, [filterMenuOpen, openRowMenuId]);
   const [quickName, setQuickName] = useState('');
   const [quickCadence, setQuickCadence] = useState<'daily' | 'weekly_target'>('daily');
   const [savingQuick, setSavingQuick] = useState(false);
@@ -395,12 +404,6 @@ export const HabitsPage: React.FC = () => {
     stats: calculateHabitStats(habit, data.habitLogs, today),
   }));
   const doneTodayCount = activeStatsList.filter((item) => item.stats.todayCompleted).length;
-  const avg30dRate =
-    activeStatsList.length === 0
-      ? 0
-      : Math.round(
-          activeStatsList.reduce((sum, item) => sum + item.stats.completionRate30d, 0) / activeStatsList.length,
-        );
   const longestActiveStreak = activeStatsList.reduce((max, item) => Math.max(max, item.stats.currentStreak), 0);
 
   const handleQuickAddHabit = async (e: React.FormEvent) => {
@@ -520,50 +523,40 @@ export const HabitsPage: React.FC = () => {
   const isEmptyStart = activeCount === 0 && filterTab === 'active';
   const todayPct = activeCount === 0 ? 0 : Math.round((doneTodayCount / activeCount) * 100);
 
+  const activeFilterCount =
+    (completionFilter !== 'all' ? 1 : 0) +
+    (frequencyFilter !== 'all' ? 1 : 0) +
+    (categoryFilter !== 'all' ? 1 : 0) +
+    (filterTab === 'archived' ? 1 : 0);
+
   const renderStarterRows = () => (
-    <div className="space-y-2" data-testid="habits-starter-list">
-      {HABIT_BLUEPRINTS.map((bp, idx) => (
+    <div className="divide-y divide-[var(--border-subtle)]/80 border-y border-[var(--border-subtle)]/80" data-testid="habits-starter-list">
+      {HABIT_BLUEPRINTS.map((bp) => (
         <div
           key={bp.name}
           data-testid={`habit-starter-${bp.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
-          className="vossan-protocol-strip group py-2.5 pl-3.5 pr-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
-          style={{ '--strip-accent': bp.color } as React.CSSProperties}
+          className="group py-3.5 px-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
-          <div className="flex items-center gap-3 min-w-0 flex-1">
-            <span className="font-hud text-base font-bold tabular-nums text-[var(--endfield-accent)]/85 shrink-0 w-6 text-center select-none">
-              {String(idx + 1).padStart(2, '0')}
-            </span>
-            <div className="min-w-0 flex-1 space-y-0.5">
-              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)] truncate">
-                  {bp.name}
-                </h3>
-                <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
-                  {bp.category} · {bp.frequencyType}
-                </span>
-              </div>
-              <p className="text-xs text-[var(--ink-secondary)] truncate">
-                {bp.description}
-              </p>
-            </div>
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)] truncate">
+              {bp.name}
+            </h3>
+            <p className="text-xs text-[var(--ink-muted)] truncate">
+              {bp.description}
+            </p>
           </div>
 
-          <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-            <div className="flex items-baseline justify-end gap-1 min-w-[82px] pr-2.5 border-r border-[var(--border-subtle)]">
-              <span className="font-hud text-sm font-bold tabular-nums text-[var(--ink-primary)] leading-none">
-                {bp.targetValue}
-              </span>
-              <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                {bp.unit}
-              </span>
-            </div>
+          <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0">
+            <span className="font-mono text-xs tabular-nums text-[var(--ink-secondary)] min-w-[74px] text-right">
+              {bp.targetValue} {bp.unit}
+            </span>
             <button
               type="button"
               onClick={() => void handleAddBlueprint(bp)}
               className="vossan-arm-latch h-8 px-3 text-[11px] cursor-pointer"
             >
               <Plus className="w-3 h-3 text-[var(--endfield-accent)]" />
-              <span>Arm</span>
+              <span>Add</span>
             </button>
           </div>
         </div>
@@ -572,29 +565,17 @@ export const HabitsPage: React.FC = () => {
   );
 
   return (
-    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
+    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
       <CommandHeader
         code="HB-00"
         title="Habit Tracker"
         telemetryTestId="habits-telemetry-ribbon"
         telemetry={[
           {
-            label: 'Active',
-            value: activeCount,
-            accentColor: 'var(--accent-primary)',
-            active: activeCount > 0,
-          },
-          {
             label: 'Today',
             value: `${doneTodayCount}/${activeCount}`,
             accentColor: 'var(--signal-emerald)',
             active: doneTodayCount > 0,
-          },
-          {
-            label: '30D',
-            value: `${avg30dRate}%`,
-            accentColor: 'var(--signal-teal)',
-            active: avg30dRate > 0,
           },
           {
             label: 'Streak',
@@ -615,50 +596,283 @@ export const HabitsPage: React.FC = () => {
         }
       />
 
-      {/* Asymmetric 2-Column Cockpit Layout: Always-Present 8-Col Command Runway + 4-Col Rhythm Sync Core Bay */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch lg:min-h-0 lg:flex-1 pt-0.5">
+      {isEmptyStart ? (
+        /* Empty State: Centered Spacious Setup Stage (Right Rail Hidden for Pure Negative Space) */
         <section
-          aria-label={isEmptyStart ? 'Habit setup workspace' : 'Operational habit protocols'}
+          aria-label="Habit setup workspace"
           data-testid="habits-protocol-console"
-          className="lg:col-span-8 min-w-0 flex flex-col gap-2 lg:min-h-0"
+          className="flex-1 min-h-0 flex flex-col justify-center w-full max-w-3xl mx-auto gap-6 py-2"
         >
-          {isEmptyStart ? (
-            <>
+          <form
+            onSubmit={(e) => void handleQuickAddHabit(e)}
+            data-testid="habits-quick-add-form"
+            className="vossan-command-well flex flex-wrap sm:flex-nowrap items-center gap-2 px-3.5 py-2.5 shrink-0"
+          >
+            <input
+              type="text"
+              value={quickName}
+              onChange={(e) => setQuickName(e.target.value)}
+              placeholder="Add your first habit (e.g., Stretch 10m) and press Enter…"
+              aria-label="Quick add habit name"
+              data-testid="habits-quick-add-input"
+              className="flex-1 min-w-[160px] bg-transparent px-1 py-0.5 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => setQuickCadence((prev) => (prev === 'daily' ? 'weekly_target' : 'daily'))}
+              aria-label={`Cadence: ${quickCadence === 'daily' ? 'Daily' : 'Weekly'}. Click to switch.`}
+              className="px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] border border-[var(--border-subtle)] cursor-pointer shrink-0"
+            >
+              {quickCadence === 'daily' ? 'Daily' : 'Weekly'}
+            </button>
+            <button
+              type="submit"
+              disabled={!quickName.trim() || savingQuick}
+              className="vossan-arm-latch h-8 px-3.5 text-[11px] shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <Plus className="w-3 h-3 text-[var(--endfield-accent)]" />
+              <span>Add</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openNewWithPrefill(quickName.trim(), quickCadence)}
+              className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--endfield-accent)] px-1.5 py-1 cursor-pointer shrink-0"
+            >
+              Details…
+            </button>
+          </form>
+
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+                Starter Routines
+              </h2>
+              {archivedCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setFilterTab('archived')}
+                  className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--endfield-accent)] cursor-pointer"
+                >
+                  Archived ({archivedCount}) →
+                </button>
+              )}
+            </div>
+            {renderStarterRows()}
+          </div>
+        </section>
+      ) : (
+        /* Populated State: Calm Spacious Checklist (8-Col) + Quiet 91D Cadence Rail (4-Col) */
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch lg:min-h-0 lg:flex-1 pt-0.5">
+          <section
+            aria-label="Operational habit protocols"
+            data-testid="habits-protocol-console"
+            className="lg:col-span-8 min-w-0 flex flex-col gap-3 lg:min-h-0"
+          >
+            {/* Minimal 3-Control Toolbar: Active + Starters + Single Filter Popover */}
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)] shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <SegmentedTabs<'active' | 'blueprints'>
+                  ariaLabel="Habit view"
+                  active={filterTab === 'blueprints' ? 'blueprints' : 'active'}
+                  onChange={(next) => setFilterTab(next)}
+                  items={[
+                    { id: 'active', label: `Active (${activeCount})` },
+                    { id: 'blueprints', label: 'Starters' },
+                  ]}
+                />
+                {filterTab === 'archived' && (
+                  <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--endfield-accent)]">
+                    Archived ({archivedCount})
+                  </span>
+                )}
+              </div>
+
+              {filterTab !== 'blueprints' && (
+                <div ref={filterMenuRef} className="relative shrink-0">
+                  <button
+                    type="button"
+                    data-testid="habits-filter-trigger"
+                    aria-expanded={filterMenuOpen}
+                    aria-haspopup="dialog"
+                    aria-label="Filter habits"
+                    onClick={() => setFilterMenuOpen((prev) => !prev)}
+                    className={`inline-flex items-center gap-1.5 h-7 px-2.5 font-mono text-[10.5px] uppercase tracking-[0.08em] border transition-colors cursor-pointer ${
+                      filterMenuOpen || activeFilterCount > 0
+                        ? 'border-[var(--endfield-accent)]/60 text-[var(--endfield-accent)] bg-[var(--endfield-accent)]/8'
+                        : 'border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    <SlidersHorizontal className="w-3 h-3" />
+                    <span>Filter</span>
+                    {activeFilterCount > 0 && (
+                      <span
+                        data-testid="habits-filter-dot"
+                        className="inline-block w-[5px] h-[5px] bg-[var(--endfield-accent)]"
+                        aria-label={`${activeFilterCount} active filters`}
+                      />
+                    )}
+                  </button>
+
+                  {filterMenuOpen && (
+                    <div
+                      data-testid="habits-filter-popover"
+                      role="dialog"
+                      aria-label="Habit filters"
+                      className="absolute right-0 top-full mt-1.5 z-40 w-64"
+                    >
+                      <div className="vossan-well chamfer-xs p-3 space-y-3 shadow-2xl border border-[var(--border-strong)]">
+                        {filterTab === 'active' && (
+                          <div className="space-y-1.5">
+                            <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                              Today
+                            </p>
+                            <div className="flex items-center gap-1.5" role="group" aria-label="Filter by completion today">
+                              {([
+                                ['all', 'All'],
+                                ['remaining', `Remaining (${Math.max(0, activeCount - doneTodayCount)})`],
+                              ] as const).map(([val, lbl]) => (
+                                <button
+                                  key={val}
+                                  type="button"
+                                  aria-pressed={completionFilter === val}
+                                  data-active={completionFilter === val ? 'true' : 'false'}
+                                  data-testid={`habits-completion-filter-${val}`}
+                                  onClick={() => setCompletionFilter(val)}
+                                  className="vossan-cockpit-switch flex-1 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.06em] cursor-pointer"
+                                >
+                                  {lbl}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="space-y-1.5">
+                          <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                            Cadence
+                          </p>
+                          <div className="flex items-center gap-1.5" role="group" aria-label="Filter by cadence">
+                            {([
+                              ['all', 'Any'],
+                              ['daily', 'Daily'],
+                              ['weekly', 'Weekly'],
+                            ] as const).map(([val, lbl]) => (
+                              <button
+                                key={val}
+                                type="button"
+                                aria-pressed={frequencyFilter === val}
+                                data-active={frequencyFilter === val ? 'true' : 'false'}
+                                onClick={() => setFrequencyFilter(val)}
+                                className="vossan-cockpit-switch flex-1 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.06em] cursor-pointer"
+                              >
+                                {lbl}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {categories.length > 2 && (
+                          <div className="space-y-1.5">
+                            <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                              Sector
+                            </p>
+                            <div className="flex flex-wrap gap-1">
+                              {categories.map((cat) => (
+                                <button
+                                  key={cat}
+                                  type="button"
+                                  aria-pressed={categoryFilter === cat}
+                                  data-active={categoryFilter === cat ? 'true' : 'false'}
+                                  onClick={() => setCategoryFilter(cat)}
+                                  className="vossan-cockpit-switch px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em] cursor-pointer"
+                                >
+                                  {cat === 'all' ? 'All' : cat}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="space-y-1.5 pt-2 border-t border-[var(--border-subtle)]">
+                          <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                            Status
+                          </p>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              data-active={filterTab === 'active' ? 'true' : 'false'}
+                              onClick={() => {
+                                setFilterTab('active');
+                                setFilterMenuOpen(false);
+                              }}
+                              className="vossan-cockpit-switch flex-1 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.06em] cursor-pointer"
+                            >
+                              Active ({activeCount})
+                            </button>
+                            <button
+                              type="button"
+                              data-active={filterTab === 'archived' ? 'true' : 'false'}
+                              onClick={() => {
+                                setFilterTab('archived');
+                                setFilterMenuOpen(false);
+                              }}
+                              className="vossan-cockpit-switch flex-1 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.06em] cursor-pointer"
+                            >
+                              Archived ({archivedCount})
+                            </button>
+                          </div>
+                        </div>
+
+                        {activeFilterCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFilterTab('active');
+                              setCategoryFilter('all');
+                              setFrequencyFilter('all');
+                              setCompletionFilter('all');
+                              setFilterMenuOpen(false);
+                            }}
+                            className="w-full pt-2 border-t border-[var(--border-subtle)] text-center font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--endfield-accent)] hover:underline cursor-pointer"
+                          >
+                            Reset Filters
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Quiet 1-Line Quick-Add Bar */}
+            {filterTab === 'active' && (
               <form
                 onSubmit={(e) => void handleQuickAddHabit(e)}
                 data-testid="habits-quick-add-form"
-                className="vossan-command-well flex flex-wrap sm:flex-nowrap items-center gap-2 px-3 py-2 shrink-0"
+                className="vossan-command-well flex flex-wrap sm:flex-nowrap items-center gap-2 px-3 py-1.5 shrink-0"
               >
                 <input
                   type="text"
                   value={quickName}
                   onChange={(e) => setQuickName(e.target.value)}
-                  placeholder="Quick-add your first habit (e.g., Stretch 10m) and press Enter…"
+                  placeholder="Quick-add habit and press Enter…"
                   aria-label="Quick add habit name"
                   data-testid="habits-quick-add-input"
-                  className="flex-1 min-w-[160px] bg-transparent px-1 py-0.5 text-xs sm:text-[13px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+                  className="flex-1 min-w-[150px] bg-transparent px-1 py-0.5 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
                 />
-                <div className="inline-flex items-center gap-1 shrink-0" role="group" aria-label="Quick habit cadence">
-                  {([
-                    ['daily', 'Daily'],
-                    ['weekly_target', 'Weekly'],
-                  ] as const).map(([val, lbl]) => (
-                    <button
-                      key={val}
-                      type="button"
-                      aria-pressed={quickCadence === val}
-                      data-active={quickCadence === val ? 'true' : 'false'}
-                      onClick={() => setQuickCadence(val)}
-                      className="vossan-cockpit-switch px-3 py-1 font-mono text-[10px] uppercase tracking-[0.08em] cursor-pointer"
-                    >
-                      {lbl}
-                    </button>
-                  ))}
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setQuickCadence((prev) => (prev === 'daily' ? 'weekly_target' : 'daily'))}
+                  aria-label={`Quick habit cadence: ${quickCadence === 'daily' ? 'Daily' : 'Weekly'}`}
+                  className="px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] border border-[var(--border-subtle)] cursor-pointer shrink-0"
+                >
+                  {quickCadence === 'daily' ? 'Daily' : 'Weekly'}
+                </button>
                 <button
                   type="submit"
                   disabled={!quickName.trim() || savingQuick}
-                  className="vossan-arm-latch h-7 px-3 text-[10.5px] shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="vossan-arm-latch h-7 px-3 text-[10px] shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <Plus className="w-3 h-3 text-[var(--endfield-accent)]" />
                   <span>Add</span>
@@ -666,420 +880,129 @@ export const HabitsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => openNewWithPrefill(quickName.trim(), quickCadence)}
-                  className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--endfield-accent)] px-1.5 py-1 cursor-pointer shrink-0"
+                  className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--endfield-accent)] px-1 py-0.5 cursor-pointer shrink-0"
                 >
                   Details…
                 </button>
               </form>
+            )}
 
-              <div className="flex-1 min-h-0 flex flex-col gap-2 pt-0.5">
-                <div className="flex items-center justify-between gap-2 shrink-0">
-                  <div className="flex items-center gap-2">
-                    <span className="endfield-invert-plate">HB-01</span>
-                    <h2 className="font-display text-xs sm:text-sm font-semibold uppercase tracking-[0.08em] text-[var(--ink-primary)]">
-                      1-Click Starter Routines
-                    </h2>
-                  </div>
-                  {archivedCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setFilterTab('archived')}
-                      className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-secondary)] hover:text-[var(--accent-primary)] cursor-pointer"
-                    >
-                      Archived ({archivedCount}) →
-                    </button>
-                  )}
-                </div>
-                {renderStarterRows()}
-              </div>
-            </>
-          ) : (
-            <>
-              {/* Single-Line Compact Toolbar: Tabs + Inline Completion/Cadence Filters */}
-              <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-1.5 pb-1.5 border-b border-[var(--border-subtle)] shrink-0">
-                <SegmentedTabs<'active' | 'archived' | 'blueprints'>
-                  ariaLabel="Habit status filter"
-                  active={filterTab}
-                  onChange={setFilterTab}
-                  items={[
-                    { id: 'active', label: `Active (${activeCount})` },
-                    { id: 'archived', label: `Archived (${archivedCount})` },
-                    { id: 'blueprints', label: 'Starters' },
-                  ]}
-                />
-
-                {filterTab !== 'blueprints' && activeCount > 0 && (
-                  <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 shrink-0">
-                    {filterTab === 'active' && (
-                      <div
-                        className="inline-flex items-center gap-0.5"
-                        role="group"
-                        aria-label="Filter by completion today"
-                      >
-                        {([
-                          ['all', 'All'],
-                          ['remaining', `Left (${Math.max(0, activeCount - doneTodayCount)})`],
-                        ] as const).map(([val, lbl]) => {
-                          const selected = completionFilter === val;
-                          return (
-                            <button
-                              key={val}
-                              type="button"
-                              aria-pressed={selected}
-                              data-active={selected ? 'true' : 'false'}
-                              data-testid={`habits-completion-filter-${val}`}
-                              onClick={() => setCompletionFilter(val)}
-                              className="vossan-cockpit-switch px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em] cursor-pointer whitespace-nowrap"
-                            >
-                              {lbl}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    {/* Slanted Cockpit Switches for Cadence (Zero Native Select) */}
-                    <div className="inline-flex items-center gap-0.5" role="group" aria-label="Filter by cadence">
-                      {([
-                        ['all', 'Any'],
-                        ['daily', 'Daily'],
-                        ['weekly', 'Weekly'],
-                      ] as const).map(([val, lbl]) => (
-                        <button
-                          key={val}
-                          type="button"
-                          aria-pressed={frequencyFilter === val}
-                          data-active={frequencyFilter === val ? 'true' : 'false'}
-                          onClick={() => setFrequencyFilter(val)}
-                          className="vossan-cockpit-switch px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em] cursor-pointer whitespace-nowrap"
-                        >
-                          {lbl}
-                        </button>
-                      ))}
-                    </div>
-
-                    {/* Chamfered HUD Category Switch + Absolute Wrapper Popover (Bug #1 Fix) */}
-                    {categories.length > 2 && (
-                      <div ref={categoryMenuRef} className="relative">
-                        <button
-                          type="button"
-                          data-testid="habits-sector-trigger"
-                          aria-expanded={categoryMenuOpen}
-                          aria-haspopup="listbox"
-                          aria-label="Filter by category"
-                          data-active={categoryFilter !== 'all' ? 'true' : 'false'}
-                          onClick={() => setCategoryMenuOpen((prev) => !prev)}
-                          className="vossan-cockpit-switch px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em] cursor-pointer whitespace-nowrap"
-                        >
-                          {categoryFilter === 'all' ? 'Sector' : categoryFilter} ▾
-                        </button>
-                        {categoryMenuOpen && (
-                          <div
-                            data-testid="habits-sector-popover"
-                            className="absolute right-0 top-full mt-1.5 z-40 min-w-[152px]"
-                          >
-                            <div
-                              role="listbox"
-                              aria-label="Habit category options"
-                              className="vossan-well chamfer-xs p-1.5 flex flex-col gap-1 shadow-2xl"
-                            >
-                              {categories.map((cat) => (
-                                <button
-                                  key={cat}
-                                  type="button"
-                                  role="option"
-                                  aria-selected={categoryFilter === cat}
-                                  data-active={categoryFilter === cat ? 'true' : 'false'}
-                                  onClick={() => {
-                                    setCategoryFilter(cat);
-                                    setCategoryMenuOpen(false);
-                                  }}
-                                  className="vossan-cockpit-switch w-full text-left px-3 py-1 font-mono text-[10px] uppercase tracking-[0.06em] cursor-pointer"
-                                >
-                                  {cat === 'all' ? 'All Sectors' : cat}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Sleek 1-Line Quick-Add Habit Bar (Pinned) */}
-              {filterTab === 'active' && (
-                <form
-                  onSubmit={(e) => void handleQuickAddHabit(e)}
-                  data-testid="habits-quick-add-form"
-                  className="vossan-command-well flex flex-wrap sm:flex-nowrap items-center gap-1.5 px-2.5 py-1.5 shrink-0"
-                >
-                  <input
-                    type="text"
-                    value={quickName}
-                    onChange={(e) => setQuickName(e.target.value)}
-                    placeholder="Quick-add habit (e.g., Stretch 10m) and press Enter…"
-                    aria-label="Quick add habit name"
-                    data-testid="habits-quick-add-input"
-                    className="flex-1 min-w-[150px] bg-transparent px-1 py-0.5 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
-                  />
-                  <div className="inline-flex items-center gap-0.5 shrink-0" role="group" aria-label="Quick habit cadence">
-                    {([
-                      ['daily', 'Daily'],
-                      ['weekly_target', 'Weekly'],
-                    ] as const).map(([val, lbl]) => (
-                      <button
-                        key={val}
-                        type="button"
-                        aria-pressed={quickCadence === val}
-                        data-active={quickCadence === val ? 'true' : 'false'}
-                        onClick={() => setQuickCadence(val)}
-                        className="vossan-cockpit-switch px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em] cursor-pointer"
-                      >
-                        {lbl}
-                      </button>
-                    ))}
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={!quickName.trim() || savingQuick}
-                    className="vossan-arm-latch h-6 px-2.5 text-[10px] shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            {/* Primary Scrollable Habit Roster (4 Clean Elements Per Row) */}
+            <div
+              ref={rosterScrollRef}
+              data-testid="habits-roster-scroll"
+              className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1"
+            >
+              {filterTab === 'active' && activeCount > 0 && filteredHabits.length === 0 ? (
+                completionFilter === 'remaining' && categoryFilter === 'all' && frequencyFilter === 'all' ? (
+                  <div
+                    data-testid="habits-all-done-state"
+                    className="py-5 px-4 border-l-2 border-l-[var(--signal-emerald)] bg-[var(--surface-panel)]/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
                   >
-                    <Plus className="w-3 h-3 text-[var(--endfield-accent)]" />
-                    <span>Add</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openNewWithPrefill(quickName.trim(), quickCadence)}
-                    className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--endfield-accent)] px-1 py-0.5 cursor-pointer shrink-0"
-                  >
-                    Details…
-                  </button>
-                </form>
-              )}
-
-              {/* Primary Scrollable Habit Roster */}
-              <div
-                ref={rosterScrollRef}
-                data-testid="habits-roster-scroll"
-                className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1"
-              >
-                {filterTab === 'active' && activeCount > 0 && filteredHabits.length === 0 ? (
-                  completionFilter === 'remaining' && categoryFilter === 'all' && frequencyFilter === 'all' ? (
-                    <div
-                      data-testid="habits-all-done-state"
-                      className="py-5 px-4 border-l-2 border-l-[var(--signal-emerald)] bg-[var(--surface-panel)]/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
-                    >
-                      <div>
-                        <p className="font-display text-sm font-bold text-[var(--signal-emerald)]">
-                          All habits done for today
-                        </p>
-                        <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-                          Every active habit ({activeCount}/{activeCount}) is checked off for today.
-                        </p>
-                      </div>
-                      <Button size="sm" variant="secondary" onClick={() => setCompletionFilter('all')}>
-                        Show All
-                      </Button>
+                    <div>
+                      <p className="font-display text-sm font-bold text-[var(--signal-emerald)]">
+                        All habits done for today
+                      </p>
+                      <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
+                        Every active habit ({activeCount}/{activeCount}) is checked off for today.
+                      </p>
                     </div>
-                  ) : (
-                    <div className="py-5 px-4 border-l-2 border-l-[var(--border-strong)] bg-[var(--surface-panel)]/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                      <div>
-                        <p className="font-display text-sm font-bold text-[var(--ink-primary)]">
-                          No habits match the current filter
-                        </p>
-                        <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-                          Clear your cadence, category, or remaining filter to see all {activeCount} active habits.
-                        </p>
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => {
-                          setCategoryFilter('all');
-                          setFrequencyFilter('all');
-                          setCompletionFilter('all');
-                        }}
-                      >
-                        Reset filters
-                      </Button>
-                    </div>
-                  )
-                ) : filterTab === 'blueprints' ? (
-                  <div className="space-y-2.5 pt-1">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-                      1-Click Starter Routines
-                    </p>
-                    {renderStarterRows()}
-                  </div>
-                ) : filteredHabits.length === 0 ? (
-                  <div className="flex-1 flex items-center justify-center py-8">
-                    <EmptyState compact icon={<Flame className="w-4 h-4" />} title="No archived habits" />
+                    <Button size="sm" variant="secondary" onClick={() => setCompletionFilter('all')}>
+                      Show All
+                    </Button>
                   </div>
                 ) : (
-                  <div className="space-y-2 pb-1" data-testid="habits-roster-list">
-                    {filteredHabits.map((habit) => {
-                      const stats = calculateHabitStats(habit, data.habitLogs, today);
-                      const recent7 = buildHabitHeatmap(habit, data.habitLogs, 7, today);
-                      const isBinary = classifyHabitTrackingType(habit) === 'binary';
-                      return (
-                        <motion.article
-                          key={habit.id}
-                          layout="position"
-                          transition={MECHA_SPRING_SNAPPY}
-                          data-completed={stats.todayCompleted ? 'true' : 'false'}
-                          className="vossan-habit-bay group px-3 py-2.5"
-                          style={{
-                            '--habit-accent': stats.todayCompleted ? 'var(--signal-emerald)' : habit.color,
-                          } as React.CSSProperties}
-                        >
-                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                            {/* Left: Stark Unboxed HUD Streak Numeral + Title + Inline 7-Day Backfill Squares */}
-                            <div className="flex items-center gap-3 min-w-0 flex-1">
-                              <div
-                                className="shrink-0 w-11 pr-2.5 border-r border-[var(--border-subtle)] text-right"
-                                title={`Best streak: ${stats.bestStreak}${stats.streakUnit === 'weeks' ? 'w' : 'd'}`}
+                  <div className="py-5 px-4 border-l-2 border-l-[var(--border-strong)] bg-[var(--surface-panel)]/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                    <div>
+                      <p className="font-display text-sm font-bold text-[var(--ink-primary)]">
+                        No habits match the current filter
+                      </p>
+                      <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
+                        Clear your filters to see all {activeCount} active habits.
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setCategoryFilter('all');
+                        setFrequencyFilter('all');
+                        setCompletionFilter('all');
+                      }}
+                    >
+                      Reset filters
+                    </Button>
+                  </div>
+                )
+              ) : filterTab === 'blueprints' ? (
+                <div className="space-y-2.5 pt-1">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                    Starter Routines
+                  </p>
+                  {renderStarterRows()}
+                </div>
+              ) : filteredHabits.length === 0 ? (
+                <div className="flex-1 flex items-center justify-center py-8">
+                  <EmptyState compact icon={<Flame className="w-4 h-4" />} title="No archived habits" />
+                </div>
+              ) : (
+                <div className="space-y-2.5 pb-2" data-testid="habits-roster-list">
+                  {filteredHabits.map((habit, rowIdx) => {
+                    const stats = calculateHabitStats(habit, data.habitLogs, today);
+                    const isRowMenuOpen = openRowMenuId === habit.id;
+                    const openUpward = filteredHabits.length > 2 && rowIdx >= filteredHabits.length - 2;
+                    const cadenceLabel =
+                      habit.frequencyType === 'weekly_target'
+                        ? 'Weekly'
+                        : habit.frequencyType === 'weekdays'
+                          ? 'Weekdays'
+                          : habit.frequencyType === 'custom'
+                            ? 'Custom'
+                            : 'Daily';
+
+                    return (
+                      <motion.article
+                        key={habit.id}
+                        layout="position"
+                        transition={MECHA_SPRING_SNAPPY}
+                        data-completed={stats.todayCompleted ? 'true' : 'false'}
+                        className={`vossan-habit-bay group px-4 py-3.5 ${isRowMenuOpen ? 'z-30' : ''}`}
+                        style={{
+                          '--habit-accent': stats.todayCompleted ? 'var(--signal-emerald)' : habit.color,
+                        } as React.CSSProperties}
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          {/* 1. Streak Numeral + 2. Habit Name & Quiet Cadence/Category */}
+                          <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                            <span
+                              title={`Best streak: ${stats.bestStreak}${stats.streakUnit === 'weeks' ? 'w' : 'd'}`}
+                              className={`shrink-0 w-10 text-right font-hud text-lg font-bold tabular-nums leading-none ${
+                                stats.currentStreak > 0 ? 'text-[var(--highlight-primary)]' : 'text-[var(--ink-muted)]'
+                              }`}
+                            >
+                              {String(stats.currentStreak).padStart(2, '0')}
+                              <span className="font-mono text-[10px] font-normal ml-0.5">
+                                {stats.streakUnit === 'weeks' ? 'w' : 'd'}
+                              </span>
+                            </span>
+
+                            <div className="min-w-0 flex-1">
+                              <Link
+                                to={`/habits/${habit.id}`}
+                                className="block font-display text-[14.5px] font-semibold text-[var(--ink-primary)] hover:text-[var(--endfield-accent)] transition-colors truncate"
                               >
-                                <p
-                                  className={`font-hud text-[24px] font-bold tabular-nums leading-none ${
-                                    stats.currentStreak > 0 ? 'text-[var(--highlight-primary)]' : 'text-[var(--ink-muted)]'
-                                  }`}
-                                >
-                                  {String(stats.currentStreak).padStart(2, '0')}
-                                </p>
-                                <p className="font-mono text-[8px] uppercase tracking-[0.14em] text-[var(--ink-muted)] mt-0.5">
-                                  STRK
-                                </p>
-                              </div>
-
-                              <div className="min-w-0 flex-1 space-y-1">
-                                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                                  <Link
-                                    to={`/habits/${habit.id}`}
-                                    className="font-display text-sm font-semibold text-[var(--ink-primary)] hover:text-[var(--endfield-accent)] transition-colors truncate"
-                                  >
-                                    {habit.name}
-                                  </Link>
-                                  <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                                    {habit.category} · {habit.frequencyType.replace('_', ' ')}
-                                    {habit.paused ? ' · Paused' : ''}
-                                  </span>
-                                </div>
-
-                                {/* Inline 7-Day Tactile Backfill Squares (Zero Outer Box, Zero Glow) */}
-                                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                                  <div
-                                    className="inline-flex items-center gap-1"
-                                    role="group"
-                                    aria-label="Last 7 days (click to toggle)"
-                                  >
-                                    {recent7.map((cell) => (
-                                      <button
-                                        key={cell.date}
-                                        type="button"
-                                        data-testid={`habit-backfill-${habit.id}-${cell.date}`}
-                                        onClick={(e) => void handleToggleHabitDate(habit, cell.date, cell.completed, e)}
-                                        title={`${formatShortDate(cell.date)}: ${
-                                          cell.completed
-                                            ? 'Completed — click to clear'
-                                            : cell.value > 0
-                                              ? `${formatHabitNumber(cell.value)} — click to complete`
-                                              : 'Open — click to backfill'
-                                        }`}
-                                        aria-label={`${habit.name} on ${cell.date}: ${
-                                          cell.completed ? 'completed' : 'incomplete'
-                                        }. Click to ${cell.completed ? 'clear' : 'backfill'}`}
-                                        aria-pressed={cell.completed}
-                                        className="h-2.5 w-3 transition-transform hover:scale-125 cursor-pointer focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--accent-primary)]"
-                                        style={{
-                                          backgroundColor: cell.completed
-                                            ? 'var(--signal-emerald)'
-                                            : cell.value > 0
-                                              ? habit.color
-                                              : 'var(--surface-subtle)',
-                                          border:
-                                            cell.date === today
-                                              ? '1px solid var(--endfield-accent)'
-                                              : '1px solid var(--border-subtle)',
-                                        }}
-                                      />
-                                    ))}
-                                  </div>
-                                  <span className="font-mono text-[10px] tabular-nums text-[var(--ink-muted)]">
-                                    30D <strong className="text-[var(--ink-secondary)]">{stats.completionRate30d}%</strong> · 7D {stats.completedLast7d}/{stats.scheduledLast7d}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* Right: Inline Binary Toggle + Subtle Hover/Focus Row Actions */}
-                            <div className="flex items-center justify-between sm:justify-end gap-1.5 shrink-0">
-                              {isBinary && !habit.archived && (
-                                <HabitProgressControl
-                                  habit={habit}
-                                  currentValue={stats.todayValue}
-                                  completed={stats.todayCompleted}
-                                  onCommitValue={(nextVal) => logHabitProgress(habit, today, nextVal)}
-                                  variant="full"
-                                />
-                              )}
-                              <div className="flex items-center gap-0.5 sm:opacity-55 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
-                                <button
-                                  type="button"
-                                  onClick={() => openEdit(habit)}
-                                  aria-label={`Edit ${habit.name}`}
-                                  title="Edit habit"
-                                  className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
-                                >
-                                  <Edit3 className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    saveHabit({ ...habit, paused: !habit.paused, updatedAt: new Date().toISOString() })
-                                  }
-                                  aria-label={habit.paused ? `Resume ${habit.name}` : `Pause ${habit.name}`}
-                                  title={habit.paused ? 'Resume' : 'Pause'}
-                                  className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
-                                >
-                                  {habit.paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    saveHabit({
-                                      ...habit,
-                                      archived: !habit.archived,
-                                      updatedAt: new Date().toISOString(),
-                                    })
-                                  }
-                                  aria-label={habit.archived ? `Restore ${habit.name}` : `Archive ${habit.name}`}
-                                  title={habit.archived ? 'Restore' : 'Archive'}
-                                  className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
-                                >
-                                  {habit.archived ? (
-                                    <RotateCcw className="w-3.5 h-3.5" />
-                                  ) : (
-                                    <Archive className="w-3.5 h-3.5" />
-                                  )}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeleteHabit(habit)}
-                                  aria-label={`Delete ${habit.name}`}
-                                  title="Delete habit"
-                                  className="p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
+                                {habit.name}
+                              </Link>
+                              <p className="font-mono text-[10.5px] text-[var(--ink-muted)] truncate mt-0.5">
+                                {cadenceLabel} · {habit.category}
+                                {habit.paused ? ' · Paused' : ''}
+                              </p>
                             </div>
                           </div>
 
-                          {/* Numeric / Target Habits: Hairline-Separated Instrument Row */}
-                          {!isBinary && !habit.archived && (
-                            <div className="mt-2 pt-2 border-t border-[var(--border-subtle)]/60">
+                          {/* 3. Minimal HabitProgressControl + 4. Single Subtle ⋯ Row Menu */}
+                          <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                            {!habit.archived && (
                               <HabitProgressControl
                                 habit={habit}
                                 currentValue={stats.todayValue}
@@ -1087,253 +1010,251 @@ export const HabitsPage: React.FC = () => {
                                 onCommitValue={(nextVal) => logHabitProgress(habit, today, nextVal)}
                                 variant="full"
                               />
+                            )}
+
+                            <div
+                              ref={isRowMenuOpen ? openRowMenuRef : undefined}
+                              className="relative shrink-0"
+                            >
+                              <button
+                                type="button"
+                                data-testid={`habit-row-menu-${habit.id}`}
+                                aria-label={`Actions for ${habit.name}`}
+                                aria-expanded={isRowMenuOpen}
+                                aria-haspopup="menu"
+                                onClick={() => setOpenRowMenuId((prev) => (prev === habit.id ? null : habit.id))}
+                                className={`p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer transition-opacity ${
+                                  isRowMenuOpen
+                                    ? 'opacity-100 text-[var(--ink-primary)]'
+                                    : 'opacity-40 group-hover:opacity-100 focus-visible:opacity-100'
+                                }`}
+                              >
+                                <MoreHorizontal className="w-4 h-4" />
+                              </button>
+
+                              {isRowMenuOpen && (
+                                <div
+                                  role="menu"
+                                  data-testid={`habit-row-popover-${habit.id}`}
+                                  className={`absolute right-0 z-40 w-36 ${
+                                    openUpward ? 'bottom-full mb-1' : 'top-full mt-1'
+                                  }`}
+                                >
+                                  <div className="vossan-well chamfer-xs p-1 flex flex-col gap-0.5 shadow-2xl border border-[var(--border-strong)]">
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setOpenRowMenuId(null);
+                                        openEdit(habit);
+                                      }}
+                                      className="flex items-center gap-2 w-full px-2.5 py-1.5 text-left text-xs text-[var(--ink-primary)] hover:bg-[var(--endfield-accent)]/10 cursor-pointer"
+                                    >
+                                      <Edit3 className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+                                      <span>Edit</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setOpenRowMenuId(null);
+                                        void saveHabit({
+                                          ...habit,
+                                          paused: !habit.paused,
+                                          updatedAt: new Date().toISOString(),
+                                        });
+                                      }}
+                                      className="flex items-center gap-2 w-full px-2.5 py-1.5 text-left text-xs text-[var(--ink-primary)] hover:bg-[var(--endfield-accent)]/10 cursor-pointer"
+                                    >
+                                      {habit.paused ? (
+                                        <Play className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+                                      ) : (
+                                        <Pause className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+                                      )}
+                                      <span>{habit.paused ? 'Resume' : 'Pause'}</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setOpenRowMenuId(null);
+                                        void saveHabit({
+                                          ...habit,
+                                          archived: !habit.archived,
+                                          updatedAt: new Date().toISOString(),
+                                        });
+                                      }}
+                                      className="flex items-center gap-2 w-full px-2.5 py-1.5 text-left text-xs text-[var(--ink-primary)] hover:bg-[var(--endfield-accent)]/10 cursor-pointer"
+                                    >
+                                      {habit.archived ? (
+                                        <RotateCcw className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+                                      ) : (
+                                        <Archive className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+                                      )}
+                                      <span>{habit.archived ? 'Restore' : 'Archive'}</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setOpenRowMenuId(null);
+                                        setConfirmDeleteHabit(habit);
+                                      }}
+                                      className="flex items-center gap-2 w-full px-2.5 py-1.5 text-left text-xs text-[var(--state-danger)] hover:bg-[var(--state-danger)]/10 cursor-pointer"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                      <span>Delete</span>
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
                             </div>
-                          )}
-                        </motion.article>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </>
-          )}
-        </section>
+                          </div>
+                        </div>
+                      </motion.article>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </section>
 
-        {/* Always-Present Right Cockpit Bay: Orthographic Cadence Matrix & Streak Ledger */}
-        <aside
-          aria-label="Cadence matrix and 91-day streak ledger"
-          data-testid="habits-signal-inspector"
-          className="lg:col-span-4 min-w-0 flex flex-col justify-between gap-2.5 lg:min-h-0"
-        >
-          {(() => {
-            const cells91 = Array.from({ length: 91 }, (_, index) => {
-              const dateKey = addDays(today, index - 90);
-              const count = data.habitLogs.filter((log) => log.date === dateKey && log.completed).length;
-              return { dateKey, count };
-            });
-            const totalCompletions91 = cells91.reduce((sum, c) => sum + c.count, 0);
-            const maxDayCount = Math.max(1, ...cells91.map((c) => c.count));
-            const statusText = activeCount === 0 ? 'STANDBY' : todayPct === 100 ? 'LOCKED' : 'LIVE';
-            const statusPipColor =
-              activeCount === 0
-                ? 'var(--ink-muted)'
-                : todayPct === 100
-                  ? 'var(--signal-emerald)'
-                  : 'var(--endfield-accent)';
-            return (
-              <div className="vossan-fui-ledger relative flex-1 min-h-0 p-3.5 flex flex-col justify-between gap-3">
-                <CornerBrackets size={8} />
-
-                <div className="space-y-3">
-                  {/* Top Orthographic Sync Readout (Stark Industrial Typography — Zero Arcs/Rings) */}
-                  <div className="space-y-2 pb-2.5 border-b border-[var(--border-subtle)]">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="endfield-invert-plate whitespace-nowrap shrink-0">HB-02</span>
-                        <h2 className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-secondary)] truncate">
-                          Cadence Ledger
-                        </h2>
-                      </div>
+          {/* Calm, Spacious Right Rail: Today Fraction + 91D Cadence Matrix Only */}
+          <aside
+            aria-label="Today progress and 91-day cadence matrix"
+            data-testid="habits-signal-inspector"
+            className="lg:col-span-4 min-w-0 flex flex-col justify-start pt-1 lg:pl-5 lg:border-l lg:border-[var(--border-subtle)]/70"
+          >
+            {(() => {
+              const cells91 = Array.from({ length: 91 }, (_, index) => {
+                const dateKey = addDays(today, index - 90);
+                const count = data.habitLogs.filter((log) => log.date === dateKey && log.completed).length;
+                return { dateKey, count };
+              });
+              const totalCompletions91 = cells91.reduce((sum, c) => sum + c.count, 0);
+              const maxDayCount = Math.max(1, ...cells91.map((c) => c.count));
+              return (
+                <div className="space-y-6">
+                  {/* 1. Stark Today Readout */}
+                  <div
+                    data-testid="habits-sync-readout"
+                    className="flex items-baseline justify-between gap-3 pb-4 border-b border-[var(--border-subtle)]/70"
+                  >
+                    <div className="flex items-baseline gap-1.5 leading-none">
                       <span
-                        data-testid="habits-core-status"
-                        className="inline-flex items-center gap-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-secondary)] shrink-0"
+                        className={`font-hud text-[40px] font-bold tabular-nums tracking-tight ${
+                          todayPct === 100 && activeCount > 0
+                            ? 'text-[var(--signal-emerald)]'
+                            : 'text-[var(--ink-primary)]'
+                        }`}
                       >
-                        <span
-                          aria-hidden="true"
-                          className="inline-block w-[5px] h-[5px]"
-                          style={{ backgroundColor: statusPipColor }}
-                        />
-                        <span style={{ color: activeCount === 0 ? undefined : statusPipColor }}>{statusText}</span>
+                        {String(doneTodayCount).padStart(2, '0')}
+                      </span>
+                      <span className="font-hud text-xl font-medium tabular-nums text-[var(--ink-muted)]">
+                        / {String(activeCount).padStart(2, '0')}
+                      </span>
+                    </div>
+
+                    <div className="text-right leading-none">
+                      <p
+                        className={`font-hud text-2xl font-bold tabular-nums ${
+                          todayPct === 100 && activeCount > 0
+                            ? 'text-[var(--signal-emerald)]'
+                            : 'text-[var(--endfield-accent)]'
+                        }`}
+                      >
+                        {todayPct}%
+                      </p>
+                      <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--ink-muted)] mt-1">
+                        Today
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* 2. Clean 91-Day Cadence Matrix (Interactive Last 7 Days for Backfill) */}
+                  <div className="space-y-2">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                        91-Day Cadence
+                      </span>
+                      <span className="font-mono text-[9.5px] tabular-nums text-[var(--ink-muted)]">
+                        {totalCompletions91} logs
                       </span>
                     </div>
 
                     <div
-                      data-testid="habits-sync-readout"
-                      className="flex items-baseline justify-between gap-3 pt-0.5"
+                      role="img"
+                      data-testid="habits-signal-matrix-grid"
+                      aria-label={`91-day habit completion heatmap with ${totalCompletions91} total completions`}
+                      className="grid grid-rows-7 grid-flow-col auto-cols-fr gap-[3px]"
                     >
-                      <div className="flex items-baseline gap-1 leading-none">
-                        <span
-                          className={`font-hud text-[38px] font-bold tabular-nums tracking-tight ${
-                            todayPct === 100 && activeCount > 0
-                              ? 'text-[var(--signal-emerald)]'
-                              : 'text-[var(--ink-primary)]'
-                          }`}
-                        >
-                          {String(doneTodayCount).padStart(2, '0')}
-                        </span>
-                        <span className="font-hud text-xl font-medium tabular-nums text-[var(--ink-muted)]">
-                          /{String(activeCount).padStart(2, '0')}
-                        </span>
-                      </div>
-
-                      <div className="text-right leading-none">
-                        <p
-                          className={`font-hud text-[22px] font-bold tabular-nums ${
-                            todayPct === 100 && activeCount > 0
-                              ? 'text-[var(--signal-emerald)]'
-                              : activeCount > 0
-                                ? 'text-[var(--endfield-accent)]'
-                                : 'text-[var(--ink-muted)]'
-                          }`}
-                        >
-                          {activeCount === 0 ? '00%' : `${todayPct}%`}
-                        </p>
-                        <p className="font-mono text-[8.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)] mt-1">
-                          SYNCED TODAY
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Architectural 91-Day Dot/Cell Cadence Plot Directly on Matte Void */}
-                  <div className="space-y-1.5">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-                        91D Cadence Matrix
-                      </span>
-                      <span className="font-mono text-[9.5px] font-semibold tabular-nums text-[var(--ink-muted)]">
-                        {totalCompletions91} LOGS
-                      </span>
-                    </div>
-
-                    {/* Top & Bottom 1px Hairline Axis Rulers with Corner Crosshairs */}
-                    <div className="relative py-2 border-y border-[var(--border-subtle)]">
-                      <span aria-hidden="true" className="pointer-events-none absolute -top-[5px] left-0 font-mono text-[8px] leading-none text-[var(--ink-muted)] select-none">+</span>
-                      <span aria-hidden="true" className="pointer-events-none absolute -top-[5px] right-0 font-mono text-[8px] leading-none text-[var(--ink-muted)] select-none">+</span>
-                      <span aria-hidden="true" className="pointer-events-none absolute -bottom-[4px] left-0 font-mono text-[8px] leading-none text-[var(--ink-muted)] select-none">+</span>
-                      <span aria-hidden="true" className="pointer-events-none absolute -bottom-[4px] right-0 font-mono text-[8px] leading-none text-[var(--ink-muted)] select-none">+</span>
-
-                      <div
-                        role="img"
-                        data-testid="habits-signal-matrix-grid"
-                        aria-label={`91-day habit completion heatmap with ${totalCompletions91} total completions`}
-                        className="grid grid-rows-7 grid-flow-col auto-cols-fr gap-[3px]"
-                      >
-                        {cells91.map((cell, cellIdx) => {
-                          const intensity =
-                            cell.count === 0 ? 0 : Math.min(1, 0.42 + (cell.count / maxDayCount) * 0.58);
-                          const isTodayCell = cell.dateKey === today;
-                          const isInteractiveWindow = cellIdx >= cells91.length - 7 && activeHabits.length > 0;
-                          if (isInteractiveWindow) {
-                            const incompleteOnDay = activeHabits.find(
-                              (h) =>
-                                !data.habitLogs.some(
-                                  (l) => l.habitId === h.id && l.date === cell.dateKey && l.completed,
-                                ),
-                            );
-                            const targetHabit = incompleteOnDay ?? activeHabits[0];
-                            const alreadyDone = !incompleteOnDay;
-                            const actionLabel = alreadyDone
-                              ? `Clear ${targetHabit.name} on ${cell.dateKey}`
-                              : `Backfill ${targetHabit.name} on ${cell.dateKey}`;
-                            return (
-                              <button
-                                key={cell.dateKey}
-                                type="button"
-                                data-testid={`signal-matrix-cell-${cell.dateKey}`}
-                                onClick={(e) => void handleToggleHabitDate(targetHabit, cell.dateKey, alreadyDone, e)}
-                                title={`${cell.dateKey}: ${cell.count} habit${
-                                  cell.count === 1 ? '' : 's'
-                                } completed · Click to ${alreadyDone ? 'clear' : 'backfill'}`}
-                                aria-label={`${cell.dateKey}: ${cell.count} completed. ${actionLabel}`}
-                                className="h-[13px] block w-full cursor-pointer transition-transform hover:scale-125 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--accent-primary)]"
-                                style={{
-                                  backgroundColor:
-                                    cell.count > 0 ? 'var(--endfield-accent)' : 'var(--surface-subtle)',
-                                  opacity: cell.count > 0 ? intensity : 0.85,
-                                  outline: isTodayCell
-                                    ? '1px solid var(--signal-emerald)'
-                                    : '1px solid var(--endfield-accent)',
-                                  outlineOffset: '-1px',
-                                }}
-                              />
-                            );
-                          }
+                      {cells91.map((cell, cellIdx) => {
+                        const intensity =
+                          cell.count === 0 ? 0 : Math.min(1, 0.42 + (cell.count / maxDayCount) * 0.58);
+                        const isTodayCell = cell.dateKey === today;
+                        const isInteractiveWindow = cellIdx >= cells91.length - 7 && activeHabits.length > 0;
+                        if (isInteractiveWindow) {
+                          const incompleteOnDay = activeHabits.find(
+                            (h) =>
+                              !data.habitLogs.some(
+                                (l) => l.habitId === h.id && l.date === cell.dateKey && l.completed,
+                              ),
+                          );
+                          const targetHabit = incompleteOnDay ?? activeHabits[0];
+                          const alreadyDone = !incompleteOnDay;
+                          const actionLabel = alreadyDone
+                            ? `Clear ${targetHabit.name} on ${cell.dateKey}`
+                            : `Backfill ${targetHabit.name} on ${cell.dateKey}`;
                           return (
-                            <span
+                            <button
                               key={cell.dateKey}
-                              title={`${cell.dateKey}: ${cell.count} habit${cell.count === 1 ? '' : 's'} completed`}
-                              className="h-[13px] block"
+                              type="button"
+                              data-testid={`signal-matrix-cell-${cell.dateKey}`}
+                              onClick={(e) => void handleToggleHabitDate(targetHabit, cell.dateKey, alreadyDone, e)}
+                              title={`${cell.dateKey}: ${cell.count} habit${
+                                cell.count === 1 ? '' : 's'
+                              } completed · Click to ${alreadyDone ? 'clear' : 'backfill'}`}
+                              aria-label={`${cell.dateKey}: ${cell.count} completed. ${actionLabel}`}
+                              className="h-[13px] block w-full cursor-pointer transition-transform hover:scale-125 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--accent-primary)]"
                               style={{
-                                backgroundColor: cell.count > 0 ? 'var(--endfield-accent)' : 'var(--surface-subtle)',
-                                opacity: cell.count > 0 ? intensity : 0.55,
-                                outline: isTodayCell ? '1px solid var(--signal-emerald)' : undefined,
+                                backgroundColor:
+                                  cell.count > 0 ? 'var(--endfield-accent)' : 'var(--surface-subtle)',
+                                opacity: cell.count > 0 ? intensity : 0.85,
+                                outline: isTodayCell
+                                  ? '1px solid var(--signal-emerald)'
+                                  : '1px solid var(--endfield-accent)',
                                 outlineOffset: '-1px',
                               }}
                             />
                           );
-                        })}
-                      </div>
+                        }
+                        return (
+                          <span
+                            key={cell.dateKey}
+                            title={`${cell.dateKey}: ${cell.count} habit${cell.count === 1 ? '' : 's'} completed`}
+                            className="h-[13px] block"
+                            style={{
+                              backgroundColor: cell.count > 0 ? 'var(--endfield-accent)' : 'var(--surface-subtle)',
+                              opacity: cell.count > 0 ? intensity : 0.55,
+                              outline: isTodayCell ? '1px solid var(--signal-emerald)' : undefined,
+                              outlineOffset: '-1px',
+                            }}
+                          />
+                        );
+                      })}
                     </div>
 
-                    <div className="flex items-center justify-between font-mono text-[8.5px] uppercase tracking-[0.1em] text-[var(--ink-muted)] tabular-nums">
+                    <div className="flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--ink-muted)] tabular-nums">
                       <span>-90D</span>
-                      <span>-60D</span>
-                      <span>-30D</span>
                       <span className="text-[var(--endfield-accent)]">TODAY</span>
                     </div>
                   </div>
-
-                  {/* Compact 30-Day Consistency Ratio Lines */}
-                  <div className="space-y-1.5 pt-2 border-t border-[var(--border-subtle)]">
-                    <span className="block font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-                      30-Day Consistency
-                    </span>
-                    {activeStatsList.length === 0 ? (
-                      <p className="text-[11px] text-[var(--ink-muted)] leading-snug">
-                        Arm a starter routine on the left to populate your 30-day cadence ledger.
-                      </p>
-                    ) : (
-                      <div className="space-y-2">
-                        {activeStatsList.slice(0, 3).map(({ habit, stats }) => (
-                          <div key={habit.id} className="space-y-1">
-                            <div className="flex items-baseline justify-between gap-2">
-                              <Link
-                                to={`/habits/${habit.id}`}
-                                className="truncate text-[11.5px] font-medium text-[var(--ink-primary)] hover:text-[var(--endfield-accent)] transition-colors"
-                              >
-                                {habit.name}
-                              </Link>
-                              <span className="shrink-0 font-mono text-[10px] font-semibold tabular-nums text-[var(--ink-secondary)]">
-                                {stats.completionRate30d}%
-                              </span>
-                            </div>
-                            <div className="h-[2px] w-full bg-[var(--border-subtle)]">
-                              <div
-                                className="h-full"
-                                style={{
-                                  width: `${Math.min(100, stats.completionRate30d)}%`,
-                                  backgroundColor: stats.completionRate30d >= 80 ? 'var(--signal-emerald)' : habit.color,
-                                }}
-                              />
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
                 </div>
-
-                {/* Hairline Footer Links */}
-                <div className="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)] font-mono text-[9.5px] uppercase tracking-[0.12em]">
-                  <Link
-                    to="/analytics"
-                    className="text-[var(--ink-secondary)] hover:text-[var(--endfield-accent)] transition-colors"
-                  >
-                    Analytics →
-                  </Link>
-                  <Link
-                    to="/planner"
-                    className="text-[var(--ink-secondary)] hover:text-[var(--endfield-accent)] transition-colors"
-                  >
-                    Planner →
-                  </Link>
-                </div>
-              </div>
-            );
-          })()}
-        </aside>
-      </div>
+              );
+            })()}
+          </aside>
+        </div>
+      )}
 
       {/* Create/Edit Habit Dialog */}
       <Dialog
