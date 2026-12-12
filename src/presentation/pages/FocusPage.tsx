@@ -443,6 +443,12 @@ export const FocusPage: React.FC = () => {
   const handleSelectPlannerTask = (taskId: string, title: string, minutes: number) => {
     triggerMicroHaptic('detent');
     playInterfaceSound('toggle');
+    if (!running) {
+      activeSessionIdRef.current = null;
+      completionDispatchedRef.current = false;
+      const clamped = Math.max(5, Math.min(180, Math.round(minutes)));
+      setSecondsLeft(clamped * 60);
+    }
     setLinkedTaskId(taskId);
     setIntention(title);
     applyDurationMinutes(minutes);

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { MECHA_SPRING_DRAWER, MECHA_SPRING_SNAPPY } from '../design-system/interactionCraft';
+import { MECHA_SPRING_DRAWER, MECHA_SPRING_SNAPPY, triggerMicroHaptic } from '../design-system/interactionCraft';
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -15,6 +15,7 @@ import {
   Clock,
   LayoutGrid,
   MessageSquare,
+  Play,
   Plus,
   Repeat,
   Shield,
@@ -31,7 +32,7 @@ import { ACHIEVEMENT_CATALOG } from '../../domain/gamification';
 import { calculateGoalProgress } from '../../domain/goals';
 import { formatHabitProgressLabel } from '../../domain/habitProgress';
 import { computeDashboardGuidance } from '../../domain/nextAction';
-import type { DashboardWidgetId, UserPreferences } from '../../domain/types';
+import type { DashboardWidgetId, DayBlock, Task, UserPreferences } from '../../domain/types';
 import { AdSenseSlot } from '../components/AdSenseSlot';
 import { DailyAffirmationCard } from '../components/DailyAffirmationCard';
 import { HabitProgressControl } from '../components/HabitProgressControl';
@@ -242,6 +243,12 @@ const WIDGET_LABELS: Record<DashboardWidgetId, string> = {
   achievements: 'Progression & Shields',
 };
 
+const CALIBRATION_UNAVAILABLE_WIDGETS: ReadonlySet<DashboardWidgetId> = new Set([
+  'priorities',
+  'habits',
+  'goals',
+]);
+
 const PRIORITY_ACCENTS: Record<string, string> = {
   high: 'var(--signal-coral)',
   medium: 'var(--highlight-primary)',
@@ -255,8 +262,10 @@ export const DashboardPage: React.FC = () => {
     xpSummary,
     ascensionTriggerId,
     logHabitProgress,
+    saveTask,
     toggleTask,
     updatePreferences,
+    pushToast,
   } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
@@ -285,6 +294,8 @@ export const DashboardPage: React.FC = () => {
   const [taskCheckAnimating, setTaskCheckAnimating] = useState(false);
   const [highlightedChannel, setHighlightedChannel] = useState<'habits' | 'tasks' | 'focus' | 'goals' | null>(null);
   const [xpSurge, setXpSurge] = useState(false);
+  const [quickTaskTitle, setQuickTaskTitle] = useState('');
+  const [savingQuickTask, setSavingQuickTask] = useState(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -542,16 +553,26 @@ export const DashboardPage: React.FC = () => {
       (data.calibrationSession.messages.length > 0 || Boolean(data.calibrationSession.pausedAt)),
   );
 
+  const calibrationRequired =
+    data.habits.length === 0 && data.tasks.length === 0 && data.goals.length === 0;
   const isWidgetVisible = (id: DashboardWidgetId) => !data.preferences.hiddenWidgets.includes(id);
-  const tertiaryWidgets: DashboardWidgetId[] = data.preferences.dashboardOrder.filter(
+  const customizableWidgets: DashboardWidgetId[] = data.preferences.dashboardOrder.filter(
+    (id): id is DashboardWidgetId =>
+      id in WIDGET_LABELS && (!calibrationRequired || !CALIBRATION_UNAVAILABLE_WIDGETS.has(id)),
+  );
+  const tertiaryWidgets: DashboardWidgetId[] = customizableWidgets.filter(
     (id): id is DashboardWidgetId => id !== 'priorities' && isWidgetVisible(id),
   );
 
   const moveWidget = async (id: DashboardWidgetId, direction: -1 | 1) => {
+    const visibleIdx = customizableWidgets.indexOf(id);
+    const targetVisibleIdx = visibleIdx + direction;
+    if (visibleIdx < 0 || targetVisibleIdx < 0 || targetVisibleIdx >= customizableWidgets.length) return;
+    const neighborId = customizableWidgets[targetVisibleIdx];
     const order = [...data.preferences.dashboardOrder];
     const idx = order.indexOf(id);
-    const nextIdx = idx + direction;
-    if (idx < 0 || nextIdx < 0 || nextIdx >= order.length) return;
+    const nextIdx = order.indexOf(neighborId);
+    if (idx < 0 || nextIdx < 0) return;
     [order[idx], order[nextIdx]] = [order[nextIdx], order[idx]];
     playInterfaceSound('toggle');
     await updatePreferences({ dashboardOrder: order });
@@ -593,8 +614,6 @@ export const DashboardPage: React.FC = () => {
         : 'var(--signal-emerald)';
   const primaryStatus: HudPanelStatus =
     primaryAction.urgency === 'high' ? 'critical' : primaryAction.urgency === 'medium' ? 'attention' : 'nominal';
-  const calibrationRequired =
-    data.habits.length === 0 && data.tasks.length === 0 && data.goals.length === 0;
   const streakDays = Array.from({ length: 7 }, (_, index) => {
     const date = addDays(today, index - 6);
     return data.habitLogs.some((log) => log.date === date && log.completed);
@@ -669,13 +688,13 @@ export const DashboardPage: React.FC = () => {
     ],
   };
 
-  const allVisibleWidgets: DashboardWidgetId[] = data.preferences.dashboardOrder.filter(
+  const allVisibleWidgets: DashboardWidgetId[] = customizableWidgets.filter(
     (id): id is DashboardWidgetId => isWidgetVisible(id),
   );
   const dashboardWidgets = editMode
-    ? data.preferences.dashboardOrder
+    ? customizableWidgets
     : calibrationRequired
-      ? ['priorities' as DashboardWidgetId, ...allVisibleWidgets.filter((id) => id !== 'priorities' && id !== 'habits' && id !== 'goals')]
+      ? ['priorities' as DashboardWidgetId, ...allVisibleWidgets]
       : allVisibleWidgets;
   const effectiveDashboardLayout: UserPreferences['dashboardLayout'] =
     calibrationRequired && !editMode
@@ -698,6 +717,57 @@ export const DashboardPage: React.FC = () => {
   const reorderWidgets = (activeId: DashboardWidgetId, overId: DashboardWidgetId) => {
     const order = reorderDashboardWidgets(data.preferences.dashboardOrder, activeId, overId);
     if (order !== data.preferences.dashboardOrder) void updatePreferences({ dashboardOrder: order });
+  };
+
+  const launchTaskFocus = (task: Task) => {
+    playInterfaceSound('toggle');
+    triggerMicroHaptic('detent');
+    navigate(`/focus?taskId=${encodeURIComponent(task.id)}`, {
+      state: {
+        focusTaskId: task.id,
+        focusTaskTitle: task.title,
+        focusMinutes: task.estimatedMinutes,
+      },
+    });
+  };
+
+  const handleQuickCaptureTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = quickTaskTitle.trim();
+    if (!cleaned || savingQuickTask) return;
+    setSavingQuickTask(true);
+    try {
+      const hour = new Date().getHours();
+      const block: DayBlock = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
+      const now = new Date().toISOString();
+      await saveTask({
+        id: `task-dash-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        title: cleaned,
+        notes: '',
+        date: today,
+        block,
+        priority: 'medium',
+        category: 'General',
+        estimatedMinutes: 25,
+        recurrence: 'none',
+        completed: false,
+        order: data.tasks.filter((t) => t.date === today).length,
+        createdAt: now,
+        updatedAt: now,
+      });
+      setQuickTaskTitle('');
+      playInterfaceSound('toggle');
+      triggerMicroHaptic('detent');
+      pushToast({ title: 'Task added to today’s queue', tone: 'success' });
+    } catch (err) {
+      pushToast({
+        title: 'Could not add task',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    } finally {
+      setSavingQuickTask(false);
+    }
   };
 
   const lockedPrimaryTaskId = primaryTask?.id ?? null;
@@ -998,14 +1068,21 @@ export const DashboardPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="mt-2.5 flex items-center gap-3 font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)] tabular-nums">
+              <div
+                data-testid="dashboard-core-status"
+                className="mt-2.5 flex items-center gap-2 font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)] tabular-nums"
+              >
                 <span>CORE <strong className="text-[var(--ink-primary)]">{dailySummary.overallProgressPercent}%</strong></span>
-                <span aria-hidden="true" className="text-[var(--border-strong)]">/</span>
-                <span>QUEUE <strong className="text-[var(--ink-primary)]">{String(guidance.topTodayItems.length).padStart(2, '0')}</strong></span>
-                <span aria-hidden="true" className="text-[var(--border-strong)]">/</span>
-                <span className="endfield-state-tag" data-state={calibrationRequired ? 'READY' : 'LIVE'}>
-                  {calibrationRequired ? 'STANDBY' : 'NOMINAL'}
-                </span>
+                <span aria-hidden="true" className="opacity-40">·</span>
+                {calibrationRequired ? (
+                  <span className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)] font-semibold">STANDBY</span>
+                ) : (
+                  <>
+                    <span>QUEUE <strong className="text-[var(--ink-primary)]">{String(guidance.topTodayItems.length).padStart(2, '0')}</strong></span>
+                    <span aria-hidden="true" className="opacity-40">·</span>
+                    <span className="text-[var(--signal-emerald)] font-semibold">NOMINAL</span>
+                  </>
+                )}
               </div>
             </div>
 
@@ -1015,7 +1092,7 @@ export const DashboardPage: React.FC = () => {
                 <span>CHANNEL TELEMETRY</span>
                 <span>VECTOR LINK</span>
               </div>
-              <div className="space-y-1.5">
+              <div data-testid="dashboard-channel-telemetry" className="divide-y divide-[var(--border-subtle)]/55">
                 {channelCallouts.map((row) => (
                   <Link
                     key={row.ch}
@@ -1025,28 +1102,26 @@ export const DashboardPage: React.FC = () => {
                     onFocus={() => setHighlightedChannel(row.sector)}
                     onBlur={() => setHighlightedChannel(null)}
                     style={{ borderLeftColor: row.color }}
-                    className="endfield-callout group"
+                    className="group flex items-center justify-between gap-3 border-l-2 pl-3 pr-1.5 py-2.5 hover:bg-[var(--surface-panel)]/55 transition-colors"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-2 min-w-0">
-                        <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)] shrink-0">
-                          {row.ch}
-                        </span>
-                        <span className="font-display text-[13px] font-semibold text-[var(--ink-primary)] group-hover:text-[var(--accent-primary)] transition-colors truncate">
-                          {row.label}
-                        </span>
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                      <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)] shrink-0">
+                        {row.ch}
                       </span>
-                      <span className="font-mono text-[10.5px] font-semibold tabular-nums text-[var(--ink-primary)] shrink-0">
-                        {row.readout}
-                        <span className="ml-1.5 text-[var(--ink-muted)] font-normal">{row.pct}%</span>
+                      <span className="font-display text-[13px] font-semibold text-[var(--ink-primary)] group-hover:text-[var(--accent-primary)] transition-colors truncate">
+                        {row.label}
                       </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2.5">
-                      <span className="vossan-well inline-flex items-center px-1.5 py-1"><ChannelLedBar percent={row.pct} color={row.color} segments={10} standby={calibrationRequired} /></span>
-                      <span className="endfield-state-tag shrink-0" data-state={row.state}>
-                        {row.state}
+                    </span>
+                    <span className="inline-flex items-center gap-2.5 shrink-0">
+                      <ChannelLedBar percent={row.pct} color={row.color} segments={8} standby={calibrationRequired} />
+                      <span className="font-mono text-[10.5px] font-semibold tabular-nums text-[var(--ink-primary)] min-w-[68px] text-right">
+                        {calibrationRequired ? `${row.pct}%` : row.readout}
                       </span>
-                    </div>
+                      <ArrowRight
+                        aria-hidden="true"
+                        className="w-3 h-3 text-[var(--ink-muted)] opacity-45 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:text-[var(--accent-primary)] transition-all shrink-0"
+                      />
+                    </span>
                   </Link>
                 ))}
               </div>
@@ -1148,7 +1223,13 @@ export const DashboardPage: React.FC = () => {
                       <CheckCircle2 className={`w-4 h-4 ${taskCheckAnimating ? 'hud-complete-check' : ''}`} />
                       {primaryAction.ctaLabel}
                     </Button>
-                    <Button size="md" variant="secondary" className="min-h-[38px] px-3" onClick={() => navigate('/focus')}>
+                    <Button
+                      size="md"
+                      variant="secondary"
+                      data-testid={`dashboard-primary-focus-${primaryTask.id}`}
+                      className="min-h-[38px] px-3"
+                      onClick={() => launchTaskFocus(primaryTask)}
+                    >
                       <Timer className="w-3.5 h-3.5" />
                       Focus {primaryTask.estimatedMinutes}m
                     </Button>
@@ -1224,6 +1305,31 @@ export const DashboardPage: React.FC = () => {
                 </Link>
               </div>
 
+              {/* Zero-Navigation Inline Quick-Capture Task Bar */}
+              <form
+                onSubmit={(e) => void handleQuickCaptureTask(e)}
+                data-testid="dashboard-quick-capture-form"
+                className="flex items-center gap-1.5 px-2.5 py-1.5 border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/70 chamfer-xs"
+              >
+                <input
+                  type="text"
+                  value={quickTaskTitle}
+                  onChange={(e) => setQuickTaskTitle(e.target.value)}
+                  placeholder="Capture a task for today and press Enter…"
+                  aria-label="Capture a task for today"
+                  data-testid="dashboard-quick-capture-input"
+                  className="flex-1 min-w-0 bg-transparent px-1 py-0.5 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={!quickTaskTitle.trim() || savingQuickTask}
+                  className="mecha-keycap shrink-0 inline-flex items-center gap-1 px-2 py-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] text-[var(--accent-primary)] disabled:opacity-45 cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>Add</span>
+                </button>
+              </form>
+
               {secondaryPriorityItems.length > 0 ? (
                 <ul className="space-y-1.5">
                   {secondaryPriorityItems.slice(0, 3).map((item) => {
@@ -1240,26 +1346,40 @@ export const DashboardPage: React.FC = () => {
                             </p>
                           </div>
                           {matchedTask ? (
-                            <button
-                              type="button"
-                              onClick={(event) => {
-                                playInterfaceSound('complete');
-                                if (!matchedTask.completed && hudIntensity.level !== 'minimal') {
-                                  const rect = event.currentTarget.getBoundingClientRect();
-                                  emitMechaVfx({
-                                    x: rect.left + rect.width / 2,
-                                    y: rect.top + rect.height / 2,
-                                    color: '#2CF6FF',
-                                    xpLabel: '+25 XP',
-                                    sparkCount: 12,
-                                  });
-                                }
-                                void toggleTask(matchedTask);
-                              }}
-                              className="mecha-keycap shrink-0 px-2.5 py-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-primary)] cursor-pointer"
-                            >
-                              Execute
-                            </button>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {!matchedTask.completed && (
+                                <button
+                                  type="button"
+                                  onClick={() => launchTaskFocus(matchedTask)}
+                                  aria-label={`Focus on ${matchedTask.title}`}
+                                  title={`Focus ${matchedTask.estimatedMinutes}m`}
+                                  data-testid={`dashboard-focus-task-${matchedTask.id}`}
+                                  className="mecha-keycap inline-flex items-center justify-center p-1.5 text-[var(--endfield-signal)] hover:border-[var(--endfield-signal)]/60 cursor-pointer"
+                                >
+                                  <Play className="w-3 h-3" />
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={(event) => {
+                                  playInterfaceSound('complete');
+                                  if (!matchedTask.completed && hudIntensity.level !== 'minimal') {
+                                    const rect = event.currentTarget.getBoundingClientRect();
+                                    emitMechaVfx({
+                                      x: rect.left + rect.width / 2,
+                                      y: rect.top + rect.height / 2,
+                                      color: '#2CF6FF',
+                                      xpLabel: '+15 XP',
+                                      sparkCount: 12,
+                                    });
+                                  }
+                                  void toggleTask(matchedTask);
+                                }}
+                                className="mecha-keycap shrink-0 px-2.5 py-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-primary)] cursor-pointer"
+                              >
+                                Execute
+                              </button>
+                            </div>
                           ) : (
                             <Link
                               to={item.kind === 'habit' ? '/habits' : item.kind === 'event' ? '/calendar' : '/planner'}
@@ -1274,49 +1394,28 @@ export const DashboardPage: React.FC = () => {
                   })}
                 </ul>
               ) : (
-                <div className="space-y-2.5">
+                <div className="space-y-1.5 pt-0.5">
                   {guidance.topTodayItems.length > 0 && (
                     <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
                       Primary directive locked above · secondary queue clear
                     </p>
                   )}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <Link
-                    to="/planner"
-                    style={{ '--cartridge-accent': 'var(--endfield-accent)' } as React.CSSProperties}
-                    className="vossan-cartridge vossan-interactive flex items-center justify-between gap-2.5 px-3 py-2.5 text-left"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                        {guidance.currentBlock}
-                      </p>
-                      <p className="font-display text-xs font-bold text-[var(--ink-primary)] truncate mt-0.5">
-                        Plan Today
-                      </p>
-                      <p className="font-mono text-[10px] vossan-tabular text-[var(--ink-secondary)] mt-0.5">
-                        {dailySummary.tasksCompleted}/{dailySummary.tasksTotalToday} tasks done
-                      </p>
-                    </div>
-                    <ArrowRight className="w-3.5 h-3.5 text-[var(--endfield-accent)] shrink-0" />
-                  </Link>
-                  <Link
-                    to="/focus"
-                    style={{ '--cartridge-accent': 'var(--endfield-signal)' } as React.CSSProperties}
-                    className="vossan-cartridge vossan-interactive flex items-center justify-between gap-2.5 px-3 py-2.5 text-left"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                        Focus
-                      </p>
-                      <p className="font-display text-xs font-bold text-[var(--ink-primary)] truncate mt-0.5">
-                        Start 25m Focus
-                      </p>
-                      <p className="font-mono text-[10px] vossan-tabular text-[var(--ink-secondary)] mt-0.5">
-                        {dailySummary.focusMinutesToday}/{dailySummary.focusGoalMinutes}m logged
-                      </p>
-                    </div>
-                    <Timer className="w-3.5 h-3.5 text-[var(--endfield-signal)] shrink-0" />
-                  </Link>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                    <Link
+                      to="/planner"
+                      className="inline-flex items-center gap-1 hover:text-[var(--accent-primary)] transition-colors"
+                    >
+                      <span>Open Planner</span>
+                      <ArrowRight className="w-3 h-3" />
+                    </Link>
+                    <span aria-hidden="true" className="opacity-35">·</span>
+                    <Link
+                      to="/focus"
+                      className="inline-flex items-center gap-1 hover:text-[var(--signal-emerald)] transition-colors"
+                    >
+                      <span>Start 25m Focus</span>
+                      <ArrowRight className="w-3 h-3" />
+                    </Link>
                   </div>
                 </div>
               )}
@@ -1379,7 +1478,7 @@ export const DashboardPage: React.FC = () => {
                       TACTICAL MODULES
                     </h2>
                     <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] tabular-nums">
-                      {allVisibleWidgets.length} ACTIVE
+                      {dashboardWidgets.length} ACTIVE
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -2092,10 +2191,10 @@ export const DashboardPage: React.FC = () => {
         open={customizeOpen}
         onClose={() => setCustomizeOpen(false)}
         title="Customize Dashboard"
-        description="Reorder or hide sections to keep your daily workspace calm and focused."
+        description="Reorder or hide available Tactical Modules sections."
       >
         <div className="space-y-2">
-          {data.preferences.dashboardOrder.map((id, idx) => {
+          {customizableWidgets.map((id, idx) => {
             const isHidden = data.preferences.hiddenWidgets.includes(id);
             return (
               <div
@@ -2118,7 +2217,7 @@ export const DashboardPage: React.FC = () => {
                   <Button
                     size="sm"
                     variant="ghost"
-                    disabled={idx === data.preferences.dashboardOrder.length - 1}
+                    disabled={idx === customizableWidgets.length - 1}
                     onClick={() => moveWidget(id, 1)}
                   >
                     Down
