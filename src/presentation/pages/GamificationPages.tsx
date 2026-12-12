@@ -3,6 +3,7 @@ import { Award, Check, CheckCircle2, Flame, Lock, Plus, RotateCcw, Sparkles, Tar
 import { toDateKey } from '../../domain/dates';
 import {
   ACHIEVEMENT_CATALOG,
+  XP_RULES,
   getUnlockedPalettes,
   validateChallengeSafety,
 } from '../../domain/gamification';
@@ -780,12 +781,12 @@ export const AchievementsPage: React.FC = () => {
                 </div>
                 <ul className="divide-y divide-[var(--border-subtle)]/70">
                   {[
-                    { source: 'Focus Session', reward: '+25 XP', icon: Timer, accent: '#2CE8FF' },
-                    { source: 'Movement', reward: '+30 XP', icon: Flame, accent: '#FF4D1F' },
-                    { source: 'Habit Check-In', reward: '+15 XP', icon: CheckCircle2, accent: '#0EE89A' },
-                    { source: 'Planner Task', reward: '+10 XP', icon: Target, accent: '#2575FF' },
-                    { source: 'Reflection', reward: '+20 XP', icon: Sparkles, accent: '#10E89A' },
-                    { source: 'Breathing Reset', reward: '+15 XP', icon: Wind, accent: '#67D9FF' },
+                    { source: 'Focus Session', reward: `+${XP_RULES.focusSessionComplete} XP`, icon: Timer, accent: '#2CE8FF' },
+                    { source: 'Movement', reward: `+${XP_RULES.workoutComplete} XP`, icon: Flame, accent: '#FF4D1F' },
+                    { source: 'Habit Check-In', reward: `+${XP_RULES.habitComplete} XP`, icon: CheckCircle2, accent: '#0EE89A' },
+                    { source: 'Planner Task', reward: `+${XP_RULES.taskComplete} XP`, icon: Target, accent: '#2575FF' },
+                    { source: 'Reflection', reward: `+${XP_RULES.reflectionWritten} XP`, icon: Sparkles, accent: '#10E89A' },
+                    { source: 'Breathing Reset', reward: `+${XP_RULES.breathingSessionComplete} XP`, icon: Wind, accent: '#67D9FF' },
                   ].map(({ source, reward, icon: ActionIcon, accent }) => (
                     <li key={source} className="py-2 flex items-center justify-between gap-2">
                       <span className="flex items-center gap-2 min-w-0">
