@@ -2525,10 +2525,11 @@ html[data-hud-intensity="minimal"] .vossan-optical-field {
 }
 
 /* ==========================================================================
-   WAVE C1 — PRECISION AEROSPACE HUD INSTRUMENTS (DARK + CERAMIC LIGHT)
+   WAVE C1 — AAA FUI ORTHOGRAPHIC MATERIAL SYSTEM (DARK + CERAMIC LIGHT)
+   Zero muddy neon fog, zero box-in-box nesting, strict Dark & Ceramic parity
    ========================================================================== */
 
-/* 1. Tactical Arming Latch (Binary Habits & Numeric Lockout Latch) */
+/* 1. Flat-Matte Machined Tactile Switch (Binary Arming & Numeric Lockout Latch) */
 .vossan-arm-latch {
   position: relative;
   overflow: hidden;
@@ -2536,15 +2537,9 @@ html[data-hud-intensity="minimal"] .vossan-optical-field {
   align-items: center;
   justify-content: center;
   gap: 0.375rem;
-  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
-  border: 1px solid var(--vossan-bay-border);
-  border-left: 3px solid var(--endfield-accent);
-  background: linear-gradient(
-    168deg,
-    color-mix(in oklch, var(--vossan-l2-chassis) 96%, transparent) 0%,
-    color-mix(in oklch, var(--vossan-l1-well) 98%, transparent) 100%
-  );
-  box-shadow: inset 0 1px 0 rgba(226, 248, 255, 0.14);
+  border: 1px solid var(--border-strong);
+  border-left: 2.5px solid var(--endfield-accent);
+  background: var(--vossan-l1-well);
   color: var(--ink-primary);
   font-family: var(--font-mono);
   font-weight: 600;
@@ -2554,114 +2549,78 @@ html[data-hud-intensity="minimal"] .vossan-optical-field {
     border-color 140ms ease,
     background-color 140ms ease,
     color 140ms ease,
-    transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 160ms ease;
-}
-
-.vossan-arm-latch::before {
-  content: '';
-  pointer-events: none;
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    110deg,
-    transparent 20%,
-    rgba(0, 240, 255, 0.16) 50%,
-    transparent 80%
-  );
-  transform: translateX(-115%);
-  transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .vossan-arm-latch:active:not(:disabled) {
-  transform: translateY(1px) scale(0.98);
+  transform: translateY(1px);
 }
 
 @media (hover: hover) {
   .vossan-arm-latch:hover:not(:disabled) {
-    border-color: rgba(0, 240, 255, 0.56);
-    border-left-color: var(--endfield-accent);
-    box-shadow:
-      0 6px 16px -10px rgba(0, 240, 255, 0.42),
-      inset 0 1px 0 rgba(226, 248, 255, 0.24);
-  }
-  .vossan-arm-latch:hover:not(:disabled)::before {
-    transform: translateX(115%);
+    border-color: var(--endfield-accent);
+    background: color-mix(in oklch, var(--endfield-accent) 9%, var(--vossan-l1-well));
+    color: var(--endfield-accent);
   }
 }
 
 .vossan-arm-latch[data-locked='true'] {
-  border-color: rgba(14, 232, 154, 0.55);
+  border-color: rgba(16, 232, 154, 0.55);
   border-left-color: var(--signal-emerald);
-  background: linear-gradient(
-    135deg,
-    rgba(14, 232, 154, 0.18) 0%,
-    color-mix(in oklch, var(--vossan-l1-well) 94%, var(--vossan-l0-void)) 88%
-  );
-  box-shadow:
-    inset 0 1px 0 rgba(14, 232, 154, 0.22),
-    0 0 14px -8px rgba(14, 232, 154, 0.45);
+  background: rgba(16, 232, 154, 0.08);
   color: var(--signal-emerald);
 }
 
-.vossan-arm-latch[data-locked='true']::before {
-  background: linear-gradient(
-    110deg,
-    transparent 20%,
-    rgba(14, 232, 154, 0.16) 50%,
-    transparent 80%
-  );
+@media (hover: hover) {
+  .vossan-arm-latch[data-locked='true']:hover:not(:disabled) {
+    border-color: var(--signal-emerald);
+    background: rgba(16, 232, 154, 0.14);
+    color: var(--signal-emerald);
+  }
 }
 
 :root:not(.dark) .vossan-arm-latch {
-  background: linear-gradient(168deg, #FFFFFF 0%, #EEF3FA 100%);
+  background: #FFFFFF;
   border-color: rgba(15, 23, 42, 0.18);
   border-left-color: #1456C6;
-  box-shadow:
-    0 2px 6px -4px rgba(10, 18, 36, 0.18),
-    inset 0 1px 0 #FFFFFF;
   color: var(--ink-primary);
-}
-
-:root:not(.dark) .vossan-arm-latch::before {
-  background: linear-gradient(
-    110deg,
-    transparent 20%,
-    rgba(20, 86, 198, 0.12) 50%,
-    transparent 80%
-  );
 }
 
 @media (hover: hover) {
   :root:not(.dark) .vossan-arm-latch:hover:not(:disabled) {
-    border-color: rgba(20, 86, 198, 0.52);
-    border-left-color: #1456C6;
+    border-color: #1456C6;
+    background: rgba(20, 86, 198, 0.06);
     color: #1456C6;
-    box-shadow:
-      0 6px 14px -10px rgba(20, 86, 198, 0.28),
-      inset 0 1px 0 #FFFFFF;
   }
 }
 
 :root:not(.dark) .vossan-arm-latch[data-locked='true'] {
-  border-color: rgba(16, 185, 129, 0.58);
-  border-left-color: var(--signal-emerald);
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, #FFFFFF 85%);
+  border-color: rgba(4, 120, 87, 0.48);
+  border-left-color: #059669;
+  background: rgba(16, 185, 129, 0.09);
   color: #047857;
-  box-shadow:
-    inset 0 1px 0 #FFFFFF,
-    0 4px 10px -8px rgba(16, 185, 129, 0.35);
 }
 
-/* 2. Precision Instrument Trough (Numeric Habit Recessed Stepper + Readout) */
+@media (hover: hover) {
+  :root:not(.dark) .vossan-arm-latch[data-locked='true']:hover:not(:disabled) {
+    border-color: #059669;
+    background: rgba(16, 185, 129, 0.15);
+    color: #065F46;
+  }
+}
+
+/* 2. Flat-Matte Inline Numeric Stepper Trough */
 .vossan-instrument-trough {
   display: inline-flex;
   align-items: stretch;
   overflow: hidden;
-  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
-  background: var(--vossan-well-bg);
-  border: 1px solid var(--vossan-well-border);
-  box-shadow: var(--vossan-well-shadow);
+  background: var(--vossan-l0-void);
+  border: 1px solid var(--border-subtle);
+}
+
+:root:not(.dark) .vossan-instrument-trough {
+  background: #F4F7FC;
+  border-color: rgba(15, 23, 42, 0.15);
 }
 
 .vossan-instrument-paddle {
@@ -2673,307 +2632,238 @@ html[data-hud-intensity="minimal"] .vossan-optical-field {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--ink-secondary);
-  border-right: 1px solid var(--vossan-well-border);
+  border-right: 1px solid var(--border-subtle);
   transition: background-color 120ms ease, color 120ms ease;
 }
 
-.vossan-instrument-paddle:hover:not(:disabled) {
-  background: color-mix(in oklch, var(--endfield-accent) 12%, transparent);
-  color: var(--ink-primary);
+@media (hover: hover) {
+  .vossan-instrument-paddle:hover:not(:disabled) {
+    background: color-mix(in oklch, var(--endfield-accent) 10%, transparent);
+    color: var(--ink-primary);
+  }
 }
 
 .vossan-instrument-paddle:active:not(:disabled) {
-  background: color-mix(in oklch, var(--endfield-accent) 20%, transparent);
+  background: color-mix(in oklch, var(--endfield-accent) 18%, transparent);
 }
 
-/* 3. Sculpted Chamfered Habit Bay Row (/habits Roster & /nutrition Stream) */
+/* 3. Flat-Matte Architectural Strip Row (/habits Roster & /nutrition Stream) */
 .vossan-habit-bay {
   position: relative;
-  background-color: var(--vossan-l1-well);
-  background-image:
-    linear-gradient(98deg, rgba(0, 240, 255, 0.045) 0%, transparent 32%),
-    linear-gradient(174deg, color-mix(in oklch, var(--vossan-l2-chassis) 82%, transparent) 0%, color-mix(in oklch, var(--vossan-l1-well) 96%, transparent) 100%);
-  border: 1px solid var(--vossan-bay-border);
-  border-left: 3px solid var(--habit-accent, var(--endfield-accent));
-  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
-  box-shadow: inset 0 1px 0 rgba(226, 248, 255, 0.08);
-  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 160ms ease;
+  background: color-mix(in oklch, var(--vossan-l1-well) 82%, var(--vossan-l0-void));
+  border: 1px solid var(--border-subtle);
+  border-left: 2px solid var(--habit-accent, var(--endfield-accent));
+  transition: border-color 140ms ease, background-color 140ms ease;
 }
 
 .vossan-habit-bay[data-completed='true'] {
   border-left-color: var(--signal-emerald);
-  background-image:
-    linear-gradient(98deg, rgba(14, 232, 154, 0.075) 0%, transparent 36%),
-    linear-gradient(174deg, color-mix(in oklch, var(--vossan-l2-chassis) 76%, transparent) 0%, color-mix(in oklch, var(--vossan-l1-well) 96%, transparent) 100%);
+  background: color-mix(in oklch, var(--signal-emerald) 4%, var(--vossan-l1-well));
 }
 
 :root:not(.dark) .vossan-habit-bay {
-  background-color: #FFFFFF;
-  background-image:
-    linear-gradient(98deg, rgba(20, 86, 198, 0.04) 0%, transparent 32%),
-    linear-gradient(174deg, #FFFFFF 0%, #F3F6FB 100%);
-  border-color: rgba(15, 23, 42, 0.14);
-  box-shadow:
-    0 4px 12px -10px rgba(10, 18, 36, 0.16),
-    inset 0 1px 0 #FFFFFF;
+  background: #FFFFFF;
+  border-color: rgba(15, 23, 42, 0.12);
 }
 
 :root:not(.dark) .vossan-habit-bay[data-completed='true'] {
-  border-left-color: var(--signal-emerald);
-  background-image:
-    linear-gradient(98deg, rgba(16, 185, 129, 0.07) 0%, transparent 36%),
-    linear-gradient(174deg, #FFFFFF 0%, #F1F8F5 100%);
+  border-left-color: #059669;
+  background: #F4FBF8;
 }
 
 @media (hover: hover) {
   .vossan-habit-bay:hover {
-    border-color: rgba(0, 240, 255, 0.42);
-    box-shadow: inset 0 1px 0 rgba(226, 248, 255, 0.16);
+    border-color: var(--border-strong);
+    border-left-color: var(--habit-accent, var(--endfield-accent));
+    background: var(--vossan-l1-well);
   }
   .vossan-habit-bay[data-completed='true']:hover {
-    border-color: rgba(14, 232, 154, 0.45);
+    border-left-color: var(--signal-emerald);
   }
   :root:not(.dark) .vossan-habit-bay:hover {
-    border-color: rgba(20, 86, 198, 0.36);
+    border-color: rgba(20, 86, 198, 0.34);
+    background: #FAFBFD;
   }
 }
 
-/* 4. Recessed Cockpit Input Well (Quick-Add / Quick-Log Command Strip) */
+/* 4. Crisp Matte Command Input Strip (Quick-Add / Quick-Log) */
 .vossan-command-well {
   position: relative;
-  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
-  background: var(--vossan-well-bg);
-  border: 1px solid var(--vossan-well-border);
-  border-left: 3px solid var(--well-accent, var(--endfield-accent));
-  box-shadow: var(--vossan-well-shadow);
+  background: var(--vossan-l0-void);
+  border: 1px solid var(--border-subtle);
+  border-left: 2px solid var(--well-accent, var(--endfield-accent));
 }
 
-/* Selected state highlight for slanted parallelogram .vossan-fuel-slot */
+:root:not(.dark) .vossan-command-well {
+  background: #F6F8FC;
+  border-color: rgba(15, 23, 42, 0.14);
+}
+
+/* 5. Selected state for slanted parallelogram .vossan-fuel-slot */
 .vossan-fuel-slot[data-selected='true'] {
-  border-top-color: rgba(0, 240, 255, 0.65);
+  border-top-color: rgba(0, 240, 255, 0.62);
   border-bottom-color: var(--endfield-accent);
-  box-shadow: inset 0 1px 0 rgba(0, 240, 255, 0.22);
 }
 
 .vossan-fuel-slot[data-logged='true'][data-selected='true'] {
-  border-top-color: rgba(14, 232, 154, 0.72);
+  border-top-color: rgba(16, 232, 154, 0.68);
   border-bottom-color: var(--signal-emerald);
 }
 
 :root:not(.dark) .vossan-fuel-slot[data-selected='true'] {
-  border-top-color: rgba(20, 86, 198, 0.58);
+  border-top-color: rgba(20, 86, 198, 0.56);
   border-bottom-color: #1456C6;
-  background: linear-gradient(135deg, rgba(20, 86, 198, 0.1) 0%, #FFFFFF 82%);
+  background: rgba(20, 86, 198, 0.06);
 }
 
 :root:not(.dark) .vossan-fuel-slot[data-logged='true'][data-selected='true'] {
-  border-top-color: rgba(16, 185, 129, 0.7);
-  border-bottom-color: var(--signal-emerald);
+  border-top-color: rgba(5, 150, 105, 0.65);
+  border-bottom-color: #059669;
 }
 
-/* Bug #2 Fix: Explicit Emerald Tone for .vossan-cockpit-switch (unlayered specificity) */
+/* 6. Explicit Emerald Tone for .vossan-cockpit-switch (+ Today) */
 .vossan-cockpit-switch[data-tone='emerald'] {
   color: var(--signal-emerald);
-  border-top-color: rgba(14, 232, 154, 0.36);
-  background: linear-gradient(
-    135deg,
-    rgba(14, 232, 154, 0.1) 0%,
-    color-mix(in oklch, var(--vossan-l1-well) 90%, transparent) 84%
-  );
+  border-top-color: rgba(16, 232, 154, 0.38);
+  background: rgba(16, 232, 154, 0.07);
 }
 @media (hover: hover) {
   .vossan-cockpit-switch[data-tone='emerald']:hover:not(:disabled) {
     color: var(--signal-emerald);
-    border-top-color: rgba(14, 232, 154, 0.68);
+    border-top-color: rgba(16, 232, 154, 0.72);
     border-bottom-color: var(--signal-emerald);
-    background: linear-gradient(
-      135deg,
-      rgba(14, 232, 154, 0.2) 0%,
-      color-mix(in oklch, var(--vossan-l2-chassis) 92%, var(--vossan-l0-void)) 84%
-    );
+    background: rgba(16, 232, 154, 0.14);
   }
 }
 :root:not(.dark) .vossan-cockpit-switch[data-tone='emerald'] {
   color: #047857;
-  border-top-color: rgba(16, 185, 129, 0.44);
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, #FFFFFF 86%);
+  border-top-color: rgba(5, 150, 105, 0.44);
+  background: rgba(16, 185, 129, 0.08);
 }
 @media (hover: hover) {
   :root:not(.dark) .vossan-cockpit-switch[data-tone='emerald']:hover:not(:disabled) {
     color: #065F46;
-    border-top-color: rgba(16, 185, 129, 0.72);
+    border-top-color: rgba(5, 150, 105, 0.72);
     border-bottom-color: #059669;
-    background: linear-gradient(135deg, rgba(16, 185, 129, 0.18) 0%, #FFFFFF 86%);
+    background: rgba(16, 185, 129, 0.15);
   }
 }
 
-/* ==========================================================================
-   WAVE C1 PASS 3 — AAA DIEGETIC SCI-FI HUD INSTRUMENTS (DARK + CERAMIC LIGHT)
-   ========================================================================== */
-
-/* 5. Volumetric Hero Instrument Stage Bay (/habits Rhythm Core & /nutrition Reactor) */
-.vossan-hud-stage-bay {
+/* 7. Matte Orthographic FUI Ledger Bay (Zero Muddy Radial Fog, Zero Box-in-Box) */
+.vossan-fui-ledger {
   position: relative;
-  overflow: hidden;
-  background-color: var(--vossan-l1-well);
-  background-image:
-    radial-gradient(280px circle at 50% 18%, rgba(0, 240, 255, 0.14) 0%, transparent 70%),
-    linear-gradient(180deg, color-mix(in oklch, var(--vossan-l2-chassis) 88%, transparent) 0%, color-mix(in oklch, var(--vossan-l0-void) 92%, transparent) 100%);
-  border: 1px solid var(--vossan-bay-border);
-  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
-  box-shadow:
-    inset 0 1px 0 rgba(226, 248, 255, 0.14),
-    0 14px 32px -22px rgba(0, 0, 0, 0.9);
-}
-.vossan-hud-stage-bay-emerald {
-  background-image:
-    radial-gradient(280px circle at 50% 24%, rgba(14, 232, 154, 0.14) 0%, transparent 70%),
-    radial-gradient(220px circle at 82% 84%, rgba(0, 240, 255, 0.08) 0%, transparent 66%),
-    linear-gradient(180deg, color-mix(in oklch, var(--vossan-l2-chassis) 88%, transparent) 0%, color-mix(in oklch, var(--vossan-l0-void) 92%, transparent) 100%);
-}
-:root:not(.dark) .vossan-hud-stage-bay {
-  background-color: #FFFFFF;
-  background-image:
-    radial-gradient(280px circle at 50% 18%, rgba(20, 86, 198, 0.085) 0%, transparent 70%),
-    linear-gradient(180deg, #FFFFFF 0%, #EEF3FA 100%);
-  border-color: rgba(15, 23, 42, 0.15);
-  box-shadow:
-    inset 0 1px 0 #FFFFFF,
-    0 12px 26px -18px rgba(10, 18, 36, 0.18);
-}
-:root:not(.dark) .vossan-hud-stage-bay-emerald {
-  background-image:
-    radial-gradient(280px circle at 50% 24%, rgba(16, 185, 129, 0.095) 0%, transparent 70%),
-    radial-gradient(220px circle at 82% 84%, rgba(20, 86, 198, 0.06) 0%, transparent 66%),
-    linear-gradient(180deg, #FFFFFF 0%, #EDF5F3 100%);
+  background: color-mix(in oklch, var(--vossan-l0-void) 76%, var(--vossan-l1-well));
+  border: 1px solid var(--border-subtle);
 }
 
-/* 6. 4-Chamber Vertical Plasma Bio-Fuel Canisters (/nutrition) */
-.vossan-reactor-chamber {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.45rem 0.3rem 0.4rem;
-  border: 1px solid var(--vossan-bay-border);
-  background: color-mix(in oklch, var(--vossan-l1-well) 74%, transparent);
-  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
-  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 160ms ease, transform 140ms ease;
-}
-.vossan-reactor-chamber:hover:not(:disabled) {
-  border-color: rgba(0, 240, 255, 0.48);
-  transform: translateY(-1px);
-}
-.vossan-reactor-chamber[data-active='true'] {
-  border-color: var(--endfield-accent);
-  background: linear-gradient(180deg, rgba(0, 240, 255, 0.14) 0%, color-mix(in oklch, var(--vossan-l1-well) 92%, transparent) 100%);
-  box-shadow:
-    0 0 14px -4px rgba(0, 240, 255, 0.48),
-    inset 0 1px 0 rgba(0, 240, 255, 0.35);
-}
-:root:not(.dark) .vossan-reactor-chamber {
-  background: rgba(248, 251, 255, 0.92);
+:root:not(.dark) .vossan-fui-ledger {
+  background: #F8FAFD;
   border-color: rgba(15, 23, 42, 0.13);
 }
-:root:not(.dark) .vossan-reactor-chamber:hover:not(:disabled) {
-  border-color: rgba(20, 86, 198, 0.45);
-}
-:root:not(.dark) .vossan-reactor-chamber[data-active='true'] {
-  border-color: #1456C6;
-  background: linear-gradient(180deg, rgba(20, 86, 198, 0.1) 0%, #FFFFFF 100%);
-  box-shadow: 0 6px 14px -8px rgba(20, 86, 198, 0.34);
-}
 
-.vossan-reactor-tube {
+/* 8. /nutrition Calibrated Horizontal Fuel-Trim Distribution Rows */
+.vossan-trim-row {
   position: relative;
   width: 100%;
-  height: 112px;
-  overflow: hidden;
-  border: 1px solid var(--vossan-well-border);
-  background-color: color-mix(in oklch, var(--vossan-l0-void) 92%, transparent);
+  text-align: left;
+  padding: 0.55rem 0.65rem 0.6rem;
+  border-left: 2px solid transparent;
+  border-bottom: 1px solid var(--border-subtle);
+  background: transparent;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.vossan-trim-row:last-child {
+  border-bottom: none;
+}
+
+@media (hover: hover) {
+  .vossan-trim-row:hover:not(:disabled) {
+    background: color-mix(in oklch, var(--endfield-accent) 6%, transparent);
+    border-left-color: var(--border-strong);
+  }
+}
+
+.vossan-trim-row[data-active='true'] {
+  border-left-color: var(--endfield-accent);
+  background: color-mix(in oklch, var(--endfield-accent) 9%, transparent);
+}
+
+:root:not(.dark) .vossan-trim-row[data-active='true'] {
+  border-left-color: #1456C6;
+  background: rgba(20, 86, 198, 0.06);
+}
+
+/* 1px Calibrated Horizontal Ruler Track (0 · 25 · 50 · 75 · 100) */
+.vossan-trim-track {
+  position: relative;
+  height: 10px;
+  width: 100%;
+  display: flex;
+  align-items: center;
   background-image:
-    linear-gradient(180deg, transparent 24%, rgba(255, 255, 255, 0.12) 24.5%, transparent 25.5%, transparent 49%, rgba(255, 255, 255, 0.16) 49.5%, transparent 50.5%, transparent 74%, rgba(255, 255, 255, 0.12) 74.5%, transparent 75.5%),
-    repeating-linear-gradient(90deg, rgba(0, 240, 255, 0.04) 0px, rgba(0, 240, 255, 0.04) 1px, transparent 1px, transparent 8px);
-  box-shadow:
-    inset 0 2px 8px rgba(0, 0, 0, 0.65),
-    inset 1px 0 0 rgba(255, 255, 255, 0.06);
-}
-:root:not(.dark) .vossan-reactor-tube {
-  background-color: #EBF0F7;
-  border-color: rgba(15, 23, 42, 0.16);
-  background-image:
-    linear-gradient(180deg, transparent 24%, rgba(15, 23, 42, 0.14) 24.5%, transparent 25.5%, transparent 49%, rgba(15, 23, 42, 0.2) 49.5%, transparent 50.5%, transparent 74%, rgba(15, 23, 42, 0.14) 74.5%, transparent 75.5%),
-    repeating-linear-gradient(90deg, rgba(20, 86, 198, 0.05) 0px, rgba(20, 86, 198, 0.05) 1px, transparent 1px, transparent 8px);
-  box-shadow: inset 0 2px 6px rgba(15, 23, 42, 0.12);
+    linear-gradient(90deg, var(--border-strong) 0px, var(--border-strong) 1px, transparent 1px),
+    linear-gradient(180deg, transparent 4px, var(--border-subtle) 4px, var(--border-subtle) 5px, transparent 5px);
+  background-size: 25% 100%, 100% 100%;
+  background-repeat: repeat-x, no-repeat;
+  border-right: 1px solid var(--border-strong);
 }
 
-.vossan-reactor-liquid {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(180deg, rgba(14, 232, 154, 0.92) 0%, rgba(14, 232, 154, 0.52) 55%, rgba(0, 240, 255, 0.32) 100%);
-  box-shadow: 0 0 16px rgba(14, 232, 154, 0.45);
-  transition: height 320ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.vossan-reactor-chamber[data-active='true'] .vossan-reactor-liquid {
-  background: linear-gradient(180deg, rgba(0, 240, 255, 0.92) 0%, rgba(0, 240, 255, 0.5) 55%, rgba(14, 232, 154, 0.35) 100%);
-  box-shadow: 0 0 18px rgba(0, 240, 255, 0.55);
-}
-:root:not(.dark) .vossan-reactor-liquid {
-  background: linear-gradient(180deg, #10B981 0%, rgba(16, 185, 129, 0.68) 60%, rgba(20, 86, 198, 0.38) 100%);
-  box-shadow: 0 0 10px rgba(16, 185, 129, 0.28);
-}
-:root:not(.dark) .vossan-reactor-chamber[data-active='true'] .vossan-reactor-liquid {
-  background: linear-gradient(180deg, #1456C6 0%, rgba(20, 86, 198, 0.72) 60%, rgba(16, 185, 129, 0.42) 100%);
-  box-shadow: 0 0 10px rgba(20, 86, 198, 0.32);
+.vossan-trim-fill {
+  height: 5px;
+  background: var(--ink-muted);
+  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms ease;
 }
 
-.vossan-reactor-meniscus {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: #E8FFF6;
-  box-shadow: 0 0 8px rgba(232, 255, 246, 0.9);
-}
-:root:not(.dark) .vossan-reactor-meniscus {
-  background: #FFFFFF;
-  box-shadow: 0 0 4px rgba(16, 185, 129, 0.55);
+.vossan-trim-row[data-charged='true'] .vossan-trim-fill {
+  background: var(--signal-emerald);
 }
 
-/* 7. /social Tactical Acoustic Scope & TX/RX Signal Rails */
+.vossan-trim-row[data-active='true'] .vossan-trim-fill {
+  background: var(--endfield-accent);
+}
+
+:root:not(.dark) .vossan-trim-row[data-charged='true'] .vossan-trim-fill {
+  background: #059669;
+}
+
+:root:not(.dark) .vossan-trim-row[data-active='true'] .vossan-trim-fill {
+  background: #1456C6;
+}
+
+/* 9. /social Orthographic Matte-Void Acoustic Spectrum & TX/RX Signal Rails */
 .vossan-comms-scope {
   position: relative;
-  background-color: color-mix(in oklch, var(--vossan-l0-void) 84%, transparent);
+  background-color: var(--vossan-l0-void);
   background-image:
-    linear-gradient(rgba(0, 240, 255, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(0, 240, 255, 0.05) 1px, transparent 1px);
-  background-size: 18px 18px;
-  border: 1px solid var(--vossan-well-border);
-  box-shadow: var(--vossan-well-shadow);
+    linear-gradient(rgba(148, 163, 184, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.07) 1px, transparent 1px);
+  background-size: 20px 20px;
+  border: 1px solid var(--border-subtle);
 }
+
 :root:not(.dark) .vossan-comms-scope {
-  background-color: #F4F7FC;
+  background-color: #F6F8FC;
   background-image:
-    linear-gradient(rgba(20, 86, 198, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(20, 86, 198, 0.06) 1px, transparent 1px);
+    linear-gradient(rgba(15, 23, 42, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 23, 42, 0.055) 1px, transparent 1px);
   border-color: rgba(15, 23, 42, 0.14);
 }
 
 .vossan-tx-bubble {
-  border-right: 2.5px solid var(--endfield-accent);
+  border-right: 2px solid var(--endfield-accent);
 }
+
 .vossan-rx-bubble {
-  border-left: 2.5px solid var(--endfield-signal);
+  border-left: 2px solid var(--endfield-signal);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .vossan-arm-latch,
-  .vossan-arm-latch::before,
-  .vossan-habit-bay {
+  .vossan-instrument-paddle,
+  .vossan-habit-bay,
+  .vossan-trim-row,
+  .vossan-trim-fill {
     transition: none !important;
     transform: none !important;
   }
