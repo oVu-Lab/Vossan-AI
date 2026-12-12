@@ -541,9 +541,31 @@ export const SocialPracticePage: React.FC = () => {
                             <stop offset="50%" stopColor="var(--endfield-accent)" stopOpacity="0.92" />
                             <stop offset="100%" stopColor="var(--endfield-signal)" stopOpacity="0.48" />
                           </linearGradient>
-                          <clipPath id="gzCommsWaveClip">
-                            <rect x="12" y="0" width="336" height="112" />
-                          </clipPath>
+                          <mask
+                            id="gzCommsWaveMask"
+                            maskUnits="userSpaceOnUse"
+                            maskContentUnits="userSpaceOnUse"
+                            x="12"
+                            y="0"
+                            width="336"
+                            height="112"
+                          >
+                            <path
+                              d="M 12 56 Q 56 78, 100 56 T 188 56 T 276 56 T 364 56 T 452 56 T 540 56"
+                              fill="none"
+                              stroke="#ffffff"
+                              strokeWidth="1"
+                              strokeOpacity="0.28"
+                              className="vossan-wave-echo"
+                            />
+                            <path
+                              d="M 12 56 Q 56 22, 100 56 T 188 56 T 276 56 T 364 56 T 452 56 T 540 56"
+                              fill="none"
+                              stroke="#ffffff"
+                              strokeWidth="1.5"
+                              className="vossan-wave-carrier"
+                            />
+                          </mask>
                         </defs>
                         {[
                           12, 20, 34, 18, 44, 62, 38, 76, 54, 82, 46, 70, 36, 58, 78, 50, 64, 30, 42, 24, 16, 12,
@@ -583,23 +605,15 @@ export const SocialPracticePage: React.FC = () => {
                             </g>
                           );
                         })}
-                        <g clipPath="url(#gzCommsWaveClip)">
-                          <path
-                            d="M 12 56 Q 56 78, 100 56 T 188 56 T 276 56 T 364 56 T 452 56 T 540 56"
-                            fill="none"
-                            stroke="url(#gzCommsWave)"
-                            strokeWidth="1"
-                            strokeOpacity="0.24"
-                            className="vossan-wave-echo"
-                          />
-                          <path
-                            d="M 12 56 Q 56 22, 100 56 T 188 56 T 276 56 T 364 56 T 452 56 T 540 56"
-                            fill="none"
-                            stroke="url(#gzCommsWave)"
-                            strokeWidth="1.5"
-                            className="vossan-wave-carrier"
-                          />
-                        </g>
+                        <rect
+                          x="12"
+                          y="0"
+                          width="336"
+                          height="112"
+                          fill="url(#gzCommsWave)"
+                          mask="url(#gzCommsWaveMask)"
+                          className="vossan-wave-fill"
+                        />
                       </svg>
                     </div>
                   );
