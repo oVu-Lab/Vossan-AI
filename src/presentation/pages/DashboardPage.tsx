@@ -738,7 +738,7 @@ export const DashboardPage: React.FC = () => {
     setSavingQuickTask(true);
     try {
       const hour = new Date().getHours();
-      const block: DayBlock = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
+      const block: DayBlock = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
       const now = new Date().toISOString();
       await saveTask({
         id: `task-dash-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
@@ -1068,14 +1068,21 @@ export const DashboardPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="mt-2.5 flex items-center gap-3 font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)] tabular-nums">
+              <div
+                data-testid="dashboard-core-status"
+                className="mt-2.5 flex items-center gap-2 font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)] tabular-nums"
+              >
                 <span>CORE <strong className="text-[var(--ink-primary)]">{dailySummary.overallProgressPercent}%</strong></span>
-                <span aria-hidden="true" className="text-[var(--border-strong)]">/</span>
-                <span>QUEUE <strong className="text-[var(--ink-primary)]">{String(guidance.topTodayItems.length).padStart(2, '0')}</strong></span>
-                <span aria-hidden="true" className="text-[var(--border-strong)]">/</span>
-                <span className="endfield-state-tag" data-state={calibrationRequired ? 'READY' : 'LIVE'}>
-                  {calibrationRequired ? 'STANDBY' : 'NOMINAL'}
-                </span>
+                <span aria-hidden="true" className="opacity-40">·</span>
+                {calibrationRequired ? (
+                  <span className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)] font-semibold">STANDBY</span>
+                ) : (
+                  <>
+                    <span>QUEUE <strong className="text-[var(--ink-primary)]">{String(guidance.topTodayItems.length).padStart(2, '0')}</strong></span>
+                    <span aria-hidden="true" className="opacity-40">·</span>
+                    <span className="text-[var(--signal-emerald)] font-semibold">NOMINAL</span>
+                  </>
+                )}
               </div>
             </div>
 
@@ -1085,7 +1092,7 @@ export const DashboardPage: React.FC = () => {
                 <span>CHANNEL TELEMETRY</span>
                 <span>VECTOR LINK</span>
               </div>
-              <div className="space-y-1.5">
+              <div data-testid="dashboard-channel-telemetry" className="divide-y divide-[var(--border-subtle)]/55">
                 {channelCallouts.map((row) => (
                   <Link
                     key={row.ch}
@@ -1095,28 +1102,26 @@ export const DashboardPage: React.FC = () => {
                     onFocus={() => setHighlightedChannel(row.sector)}
                     onBlur={() => setHighlightedChannel(null)}
                     style={{ borderLeftColor: row.color }}
-                    className="endfield-callout group"
+                    className="group flex items-center justify-between gap-3 border-l-2 pl-3 pr-1.5 py-2.5 hover:bg-[var(--surface-panel)]/55 transition-colors"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-2 min-w-0">
-                        <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)] shrink-0">
-                          {row.ch}
-                        </span>
-                        <span className="font-display text-[13px] font-semibold text-[var(--ink-primary)] group-hover:text-[var(--accent-primary)] transition-colors truncate">
-                          {row.label}
-                        </span>
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                      <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)] shrink-0">
+                        {row.ch}
                       </span>
-                      <span className="font-mono text-[10.5px] font-semibold tabular-nums text-[var(--ink-primary)] shrink-0">
-                        {row.readout}
-                        <span className="ml-1.5 text-[var(--ink-muted)] font-normal">{row.pct}%</span>
+                      <span className="font-display text-[13px] font-semibold text-[var(--ink-primary)] group-hover:text-[var(--accent-primary)] transition-colors truncate">
+                        {row.label}
                       </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2.5">
-                      <span className="vossan-well inline-flex items-center px-1.5 py-1"><ChannelLedBar percent={row.pct} color={row.color} segments={10} standby={calibrationRequired} /></span>
-                      <span className="endfield-state-tag shrink-0" data-state={row.state}>
-                        {row.state}
+                    </span>
+                    <span className="inline-flex items-center gap-2.5 shrink-0">
+                      <ChannelLedBar percent={row.pct} color={row.color} segments={8} standby={calibrationRequired} />
+                      <span className="font-mono text-[10.5px] font-semibold tabular-nums text-[var(--ink-primary)] min-w-[68px] text-right">
+                        {calibrationRequired ? `${row.pct}%` : row.readout}
                       </span>
-                    </div>
+                      <ArrowRight
+                        aria-hidden="true"
+                        className="w-3 h-3 text-[var(--ink-muted)] opacity-45 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:text-[var(--accent-primary)] transition-all shrink-0"
+                      />
+                    </span>
                   </Link>
                 ))}
               </div>
@@ -1389,49 +1394,28 @@ export const DashboardPage: React.FC = () => {
                   })}
                 </ul>
               ) : (
-                <div className="space-y-2.5">
+                <div className="space-y-1.5 pt-0.5">
                   {guidance.topTodayItems.length > 0 && (
                     <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
                       Primary directive locked above · secondary queue clear
                     </p>
                   )}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <Link
-                    to="/planner"
-                    style={{ '--cartridge-accent': 'var(--endfield-accent)' } as React.CSSProperties}
-                    className="vossan-cartridge vossan-interactive flex items-center justify-between gap-2.5 px-3 py-2.5 text-left"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                        {guidance.currentBlock}
-                      </p>
-                      <p className="font-display text-xs font-bold text-[var(--ink-primary)] truncate mt-0.5">
-                        Plan Today
-                      </p>
-                      <p className="font-mono text-[10px] vossan-tabular text-[var(--ink-secondary)] mt-0.5">
-                        {dailySummary.tasksCompleted}/{dailySummary.tasksTotalToday} tasks done
-                      </p>
-                    </div>
-                    <ArrowRight className="w-3.5 h-3.5 text-[var(--endfield-accent)] shrink-0" />
-                  </Link>
-                  <Link
-                    to="/focus"
-                    style={{ '--cartridge-accent': 'var(--endfield-signal)' } as React.CSSProperties}
-                    className="vossan-cartridge vossan-interactive flex items-center justify-between gap-2.5 px-3 py-2.5 text-left"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                        Focus
-                      </p>
-                      <p className="font-display text-xs font-bold text-[var(--ink-primary)] truncate mt-0.5">
-                        Start 25m Focus
-                      </p>
-                      <p className="font-mono text-[10px] vossan-tabular text-[var(--ink-secondary)] mt-0.5">
-                        {dailySummary.focusMinutesToday}/{dailySummary.focusGoalMinutes}m logged
-                      </p>
-                    </div>
-                    <Timer className="w-3.5 h-3.5 text-[var(--endfield-signal)] shrink-0" />
-                  </Link>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                    <Link
+                      to="/planner"
+                      className="inline-flex items-center gap-1 hover:text-[var(--accent-primary)] transition-colors"
+                    >
+                      <span>Open Planner</span>
+                      <ArrowRight className="w-3 h-3" />
+                    </Link>
+                    <span aria-hidden="true" className="opacity-35">·</span>
+                    <Link
+                      to="/focus"
+                      className="inline-flex items-center gap-1 hover:text-[var(--signal-emerald)] transition-colors"
+                    >
+                      <span>Start 25m Focus</span>
+                      <ArrowRight className="w-3 h-3" />
+                    </Link>
                   </div>
                 </div>
               )}
