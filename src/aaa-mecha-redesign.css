@@ -2749,18 +2749,6 @@ html[data-hud-intensity="minimal"] .vossan-optical-field {
   }
 }
 
-/* 7. Matte Orthographic FUI Ledger Bay (Zero Muddy Radial Fog, Zero Box-in-Box) */
-.vossan-fui-ledger {
-  position: relative;
-  background: color-mix(in oklch, var(--vossan-l0-void) 76%, var(--vossan-l1-well));
-  border: 1px solid var(--border-subtle);
-}
-
-:root:not(.dark) .vossan-fui-ledger {
-  background: #F8FAFD;
-  border-color: rgba(15, 23, 42, 0.13);
-}
-
 /* 8. /nutrition Minimal Category Filter Rows (Zero Ruler Ticks / Grids) */
 .vossan-trim-row {
   position: relative;
@@ -2821,13 +2809,98 @@ html[data-hud-intensity="minimal"] .vossan-optical-field {
   border-left: 2px solid var(--endfield-signal);
 }
 
+/* 10. /social Living GPU-Composited Acoustic Waveform (Zero setInterval, Safari-safe) */
+.vossan-acoustic-waveform {
+  opacity: 0.9;
+  transition: opacity 240ms ease;
+}
+
+.vossan-acoustic-waveform[data-engaged='true'] {
+  opacity: 1;
+}
+
+.vossan-eq-tune {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes vossan-eq-breathe {
+  0%, 100% {
+    transform: scaleY(0.76);
+  }
+  38% {
+    transform: scaleY(1.12);
+  }
+  68% {
+    transform: scaleY(0.88);
+  }
+}
+
+.vossan-eq-bar {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation-name: vossan-eq-breathe;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+@keyframes vossan-wave-drift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-176px, 0, 0);
+  }
+}
+
+.vossan-wave-carrier {
+  animation: vossan-wave-drift 3.8s linear infinite;
+  will-change: transform;
+}
+
+.vossan-wave-echo {
+  animation: vossan-wave-drift 5.8s linear infinite reverse;
+  will-change: transform;
+}
+
+.vossan-acoustic-waveform[data-engaged='true'] .vossan-wave-carrier {
+  animation-duration: 2.9s;
+}
+
+.vossan-acoustic-waveform[data-engaged='true'] .vossan-wave-echo {
+  animation-duration: 4.4s;
+}
+
+html[data-hud-intensity='minimal'] .vossan-eq-bar,
+html[data-hud-intensity='minimal'] .vossan-wave-carrier,
+html[data-hud-intensity='minimal'] .vossan-wave-echo {
+  animation: none !important;
+  transform: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .vossan-arm-latch,
   .vossan-instrument-paddle,
   .vossan-habit-bay,
   .vossan-trim-row,
-  .vossan-trim-fill {
+  .vossan-trim-fill,
+  .vossan-eq-tune,
+  .vossan-acoustic-waveform {
     transition: none !important;
+  }
+  .vossan-arm-latch,
+  .vossan-instrument-paddle,
+  .vossan-habit-bay,
+  .vossan-trim-row,
+  .vossan-trim-fill {
+    transform: none !important;
+  }
+  .vossan-eq-bar,
+  .vossan-wave-carrier,
+  .vossan-wave-echo {
+    animation: none !important;
     transform: none !important;
   }
 }
