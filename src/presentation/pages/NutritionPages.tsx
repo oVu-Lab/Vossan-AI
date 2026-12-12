@@ -397,7 +397,7 @@ export const NutritionJournalPage: React.FC = () => {
       <CommandHeader
         code="NU-00"
         title="Nutrition Journal"
-        subtitle="Personal meal log & optional AI estimates (not medical advice)."
+        subtitle="Personal meal log & AI estimates — not medical or dietary advice."
         telemetryTestId="nutrition-telemetry-ribbon"
         telemetry={[
           {
@@ -420,20 +420,14 @@ export const NutritionJournalPage: React.FC = () => {
           },
         ]}
         actions={
-          <>
-            <Button variant="secondary" size="sm" onClick={() => navigate('/nutrition/scanner')} className="!min-h-[28px] !py-0.5 !px-2.5">
-              <Camera className="w-3.5 h-3.5" />
-              AI Food Scanner
-            </Button>
-            <button
-              type="button"
-              onClick={() => openNewMealModal()}
-              className="vossan-focal-cta min-h-[28px] px-3.5 py-1 text-[11px]"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Log Meal</span>
-            </button>
-          </>
+          <button
+            type="button"
+            onClick={() => openNewMealModal()}
+            className="vossan-focal-cta min-h-[28px] px-3.5 py-1 text-[11px]"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Log Meal</span>
+          </button>
         }
       />
 
@@ -460,17 +454,15 @@ export const NutritionJournalPage: React.FC = () => {
             </div>
 
             {deckTab === 'meals' && meals.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter meals by category">
+              <div className="flex flex-wrap items-center gap-0.5" role="group" aria-label="Filter meals by category">
                 {(['all', 'breakfast', 'lunch', 'dinner', 'snack'] as const).map((cat) => (
                   <button
                     key={cat}
                     type="button"
+                    aria-pressed={categoryFilter === cat}
+                    data-active={categoryFilter === cat ? 'true' : 'false'}
                     onClick={() => setCategoryFilter(cat)}
-                    className={`px-2 py-0.5 text-[10.5px] font-mono uppercase tracking-[0.05em] border-b-2 cursor-pointer transition-colors ${
-                      categoryFilter === cat
-                        ? 'border-[var(--accent-primary)] text-[var(--ink-primary)] font-semibold'
-                        : 'border-transparent text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-                    }`}
+                    className="vossan-cockpit-switch px-2.5 py-0.5 text-[10px] font-mono uppercase tracking-[0.06em] cursor-pointer"
                   >
                     {cat}
                   </button>
@@ -479,10 +471,13 @@ export const NutritionJournalPage: React.FC = () => {
             )}
           </div>
 
-          {/* Unified Bio-Fuel Slot Selector + Inline Quick-Log Command Strip (Pinned) */}
-          <div className="border border-[var(--border-subtle)] border-l-2 border-l-[var(--signal-emerald)] bg-[var(--surface-panel)]/70 chamfer-xs p-2 space-y-1.5 shrink-0">
-            <div className="flex flex-wrap items-center justify-between gap-1.5">
-              <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Select daily bio-fuel slot">
+          {/* Unified Slanted Bio-Fuel Slots + Recessed Quick-Log Command Console (Pinned) */}
+          <div
+            className="vossan-command-well p-2.5 space-y-2 shrink-0"
+            style={{ '--well-accent': 'var(--signal-emerald)' } as React.CSSProperties}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 flex-1 min-w-0" role="group" aria-label="Select daily bio-fuel slot">
                 {mealSlots.map((slot) => {
                   const matched = todayMeals.find((m) => m.category === slot.id);
                   const isSelectedSlot = quickSlot === slot.id;
@@ -495,21 +490,22 @@ export const NutritionJournalPage: React.FC = () => {
                       data-testid={`biofuel-slot-${slot.id}`}
                       aria-pressed={isSelectedSlot}
                       onClick={() => selectQuickSlot(slot.id, slot.defaultTime)}
-                      className={`px-2 py-0.5 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.06em] border chamfer-xs transition-colors cursor-pointer ${
-                        isSelectedSlot
-                          ? 'border-[var(--signal-emerald)]/70 bg-[var(--signal-emerald)]/12 text-[var(--ink-primary)] font-semibold'
-                          : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)]/70 text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
-                      }`}
+                      className="vossan-fuel-slot px-3 py-1 flex items-center justify-between sm:justify-start gap-2 font-mono text-[10px] uppercase tracking-[0.08em] cursor-pointer"
                     >
-                      <span
-                        aria-hidden="true"
-                        className="w-1.5 h-1.5 rounded-full shrink-0"
-                        style={{ backgroundColor: matched ? 'var(--signal-emerald)' : 'var(--border-strong)' }}
-                      />
-                      <span className={matched ? 'text-[var(--signal-emerald)]' : undefined}>
-                        {slot.label}
+                      <span className="inline-flex items-center gap-1.5">
+                        <span
+                          aria-hidden="true"
+                          className="w-1.5 h-1.5 shrink-0"
+                          style={{
+                            backgroundColor: matched ? 'var(--signal-emerald)' : isSelectedSlot ? 'var(--endfield-accent)' : 'var(--border-strong)',
+                            boxShadow: matched ? '0 0 6px rgba(14, 232, 154, 0.7)' : undefined,
+                          }}
+                        />
+                        <span className={matched ? 'text-[var(--signal-emerald)] font-semibold' : isSelectedSlot ? 'text-[var(--ink-primary)] font-semibold' : 'text-[var(--ink-secondary)]'}>
+                          {slot.label}
+                        </span>
                       </span>
-                      <span className="text-[var(--ink-muted)] vossan-tabular">
+                      <span className="text-[var(--ink-muted)] vossan-tabular text-[9.5px]">
                         {matched ? matched.time : '+'}
                       </span>
                     </button>
@@ -518,7 +514,7 @@ export const NutritionJournalPage: React.FC = () => {
               </div>
               <span
                 data-testid="nutrition-quick-slot-badge"
-                className="hidden sm:inline font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)] tabular-nums"
+                className="hidden sm:inline font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--endfield-accent)] tabular-nums shrink-0"
               >
                 {quickSlot} · {quickTime}
               </span>
@@ -527,7 +523,7 @@ export const NutritionJournalPage: React.FC = () => {
             <form
               onSubmit={handleInlineQuickLog}
               data-testid="nutrition-quick-log-form"
-              className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 pt-1 border-t border-[var(--border-subtle)]/60"
+              className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 pt-1.5 border-t border-[var(--border-subtle)]/60"
             >
               <input
                 ref={quickInputRef}
@@ -545,7 +541,8 @@ export const NutritionJournalPage: React.FC = () => {
                   type="submit"
                   disabled={!quickName.trim()}
                   data-testid="nutrition-quick-log-submit"
-                  className="inline-flex items-center gap-1 h-7 px-2.5 chamfer-xs font-mono text-[10px] font-bold uppercase tracking-[0.06em] border border-[var(--signal-emerald)]/55 bg-[var(--signal-emerald)]/12 text-[var(--signal-emerald)] hover:bg-[var(--signal-emerald)]/22 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                  data-locked={quickName.trim() ? 'true' : 'false'}
+                  className="vossan-arm-latch h-7 px-3 text-[10.5px] cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
                 >
                   <Plus className="w-3 h-3" />
                   <span>Log</span>
@@ -643,22 +640,25 @@ export const NutritionJournalPage: React.FC = () => {
                 </div>
               </div>
             ) : (
-              <ul className="divide-y divide-[var(--border-subtle)]/75" data-testid="nutrition-meal-list">
+              <ul className="space-y-2 pb-1" data-testid="nutrition-meal-list">
                 {filteredMeals.map((m) => (
                   <li
                     key={m.id}
                     data-meal-category={m.category}
-                    className="group py-2.5 pl-3 pr-1 flex items-start justify-between gap-3 border-l-2 border-l-[var(--endfield-accent)] hover:bg-[var(--endfield-accent)]/5 transition-colors"
+                    className="vossan-habit-bay group px-3 py-2.5 flex items-start justify-between gap-3"
+                    style={{ '--habit-accent': 'var(--endfield-accent)' } as React.CSSProperties}
                   >
                     <div className="grid sm:grid-cols-12 gap-1.5 sm:gap-3 flex-1 min-w-0 items-baseline">
                       <div className="sm:col-span-3 shrink-0">
-                        <p className="font-mono text-[11px] font-semibold tabular-nums text-[var(--ink-primary)] whitespace-nowrap">
-                          {m.time}
-                          <span className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)] uppercase ml-1.5">
+                        <p className="whitespace-nowrap">
+                          <span className="font-hud text-sm font-bold tabular-nums text-[var(--ink-primary)]">
+                            {m.time}
+                          </span>
+                          <span className="font-mono text-[10px] font-semibold text-[var(--accent-strong)] dark:text-[var(--accent-primary)] uppercase ml-1.5 tracking-[0.06em]">
                             {m.category}
                           </span>
                         </p>
-                        <p className="font-mono text-[9.5px] text-[var(--ink-muted)] tabular-nums">
+                        <p className="font-mono text-[9.5px] text-[var(--ink-muted)] tabular-nums mt-0.5">
                           {m.date}
                           {m.aiAnalyzed ? ` · AI (${m.uncertaintyLevel ?? 'medium'})` : ''}
                         </p>
@@ -680,13 +680,13 @@ export const NutritionJournalPage: React.FC = () => {
                         {m.notes && <p className="text-[11px] text-[var(--ink-muted)] italic">Note: {m.notes}</p>}
                       </div>
                     </div>
-                    <div className="flex items-center gap-1 shrink-0 sm:opacity-65 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
+                    <div className="flex items-center gap-1 shrink-0 sm:opacity-70 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
                       <button
                         type="button"
                         onClick={(e) => void handleRepeatMealToday(m, e)}
                         aria-label={`Log ${m.name} again today`}
                         title="Log again today"
-                        className="px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.05em] border border-[var(--signal-emerald)]/45 text-[var(--signal-emerald)] hover:bg-[var(--signal-emerald)]/12 transition-colors cursor-pointer whitespace-nowrap"
+                        className="vossan-cockpit-switch px-2.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.06em] text-[var(--signal-emerald)] cursor-pointer whitespace-nowrap"
                       >
                         + Today
                       </button>
@@ -718,29 +718,29 @@ export const NutritionJournalPage: React.FC = () => {
         {/* Right Hairline Rail (NU-02): Compact Rhythm Ring + Telemetry + Interactive Meal Mix */}
         <aside className="lg:col-span-4 min-w-0 flex flex-col justify-between gap-4 border-t lg:border-t-0 lg:border-l border-[var(--border-subtle)] pt-3 lg:pt-0 lg:pl-5 lg:min-h-0">
           <div className="space-y-4">
-            {/* Compact Header with Integrated X/4 Slots SVG Ring */}
-            <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-[var(--border-subtle)]">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <svg viewBox="0 0 44 44" className="w-10 h-10 shrink-0" aria-hidden="true">
-                  <circle cx="22" cy="22" r="17" fill="none" stroke="var(--surface-subtle)" strokeWidth="3.5" />
+            {/* Recessed Bio-Fuel Telemetry Core (NU-02) */}
+            <div className="vossan-well-concentric chamfer-xs p-3 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <svg viewBox="0 0 48 48" className="w-12 h-12 shrink-0" aria-hidden="true">
+                  <circle cx="24" cy="24" r="19" fill="none" stroke="var(--surface-subtle)" strokeWidth="4" />
                   <circle
-                    cx="22"
-                    cy="22"
-                    r="17"
+                    cx="24"
+                    cy="24"
+                    r="19"
                     fill="none"
                     stroke={rhythmPct >= 75 ? 'var(--signal-emerald)' : 'var(--endfield-accent)'}
-                    strokeWidth="3.5"
-                    strokeDasharray={2 * Math.PI * 17}
-                    strokeDashoffset={2 * Math.PI * 17 * (1 - rhythmPct / 100)}
-                    transform="rotate(-90 22 22)"
+                    strokeWidth="4"
+                    strokeDasharray={2 * Math.PI * 19}
+                    strokeDashoffset={2 * Math.PI * 19 * (1 - rhythmPct / 100)}
+                    transform="rotate(-90 24 24)"
                     className="transition-all duration-300"
                   />
                   <text
-                    x="22"
-                    y="25"
+                    x="24"
+                    y="27"
                     textAnchor="middle"
                     fontFamily="var(--font-mono)"
-                    fontSize="10"
+                    fontSize="11"
                     fontWeight="700"
                     fill="var(--ink-primary)"
                   >
@@ -748,20 +748,23 @@ export const NutritionJournalPage: React.FC = () => {
                   </text>
                 </svg>
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="endfield-invert-plate">NU-02</span>
-                    <h2 className="font-display text-xs font-semibold uppercase tracking-[0.06em] text-[var(--ink-primary)] truncate">
-                      Bio-Fuel Mix
-                    </h2>
-                  </div>
-                  <p className="font-mono text-[10px] text-[var(--ink-muted)] tabular-nums mt-0.5">
+                  <span className="endfield-invert-plate inline-flex whitespace-nowrap">NU-02</span>
+                  <h2 className="font-display text-xs font-semibold uppercase tracking-[0.08em] text-[var(--ink-primary)] truncate mt-1">
+                    Bio-Fuel Core
+                  </h2>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--ink-muted)] tabular-nums mt-0.5">
                     {summary.varietyCount} unique · {summary.uniqueDays} {summary.uniqueDays === 1 ? 'day' : 'days'}
                   </p>
                 </div>
               </div>
-              <span className="font-mono text-[11px] font-semibold tabular-nums text-[var(--signal-emerald)] shrink-0">
-                {rhythmPct}%
-              </span>
+              <div className="text-right shrink-0">
+                <p className="font-hud text-xl font-bold tabular-nums leading-none text-[var(--signal-emerald)]">
+                  {rhythmPct}%
+                </p>
+                <p className="font-mono text-[8.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)] mt-0.5">
+                  RHYTHM
+                </p>
+              </div>
             </div>
 
             {/* Historical Meal Category Distribution (Interactive Filter) */}
