@@ -373,21 +373,10 @@ export const SocialPracticePage: React.FC = () => {
                     setSelectedScenarioId(nextList[0].id);
                   }
                 }}
-                className={`relative overflow-hidden shrink-0 whitespace-nowrap px-2.5 py-1 chamfer-xs text-[11px] font-medium border transition-colors cursor-pointer ${
-                  selected
-                    ? 'border-[var(--accent-primary)]/60 text-[var(--accent-strong)] dark:text-[var(--accent-primary)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--surface-panel-quiet)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
-                }`}
+                data-active={selected ? 'true' : 'false'}
+                className="vossan-cockpit-switch shrink-0 whitespace-nowrap px-3.5 py-1 font-mono text-[10.5px] uppercase tracking-[0.06em] cursor-pointer"
               >
-                {selected && (
-                  <motion.span
-                    layoutId="social-cat-pill"
-                    transition={MECHA_SPRING_SNAPPY}
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-[var(--accent-soft)]"
-                  />
-                )}
-                <span className="relative z-10">{cat}</span>
+                {cat}
               </button>
             );
           })}
@@ -398,7 +387,9 @@ export const SocialPracticePage: React.FC = () => {
       <section
         aria-label="Social rehearsal stage"
         data-testid="social-primary-stage"
-        className="flex-1 min-h-0 flex flex-col gap-2.5 lg:overflow-hidden"
+        className={`flex-1 min-h-0 flex flex-col gap-2.5 ${
+          historyOpen || activeSession ? 'lg:overflow-hidden' : 'overflow-y-auto overscroll-contain'
+        }`}
       >
         {historyOpen && data.socialSessions.length > 0 ? (
           /* Dedicated Full-Stage Saved Sessions View (Zero Nested Scroll) */
