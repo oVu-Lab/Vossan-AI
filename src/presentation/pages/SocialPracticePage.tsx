@@ -13,7 +13,7 @@ import { useSyncedQueryParam } from '../hooks/useUrlSyncedState';
 import { PermissionExplainerDialog, queryNativePermissionState } from '../components/JustInTimeConsent';
 import { NeuralThinkingCard } from '../components/NeuralThinkingCard';
 import { Button, ConfirmDialog, ErrorState, InlineMarkdown, MarkdownView } from '../design-system/primitives';
-import { CommandHeader } from '../design-system/hud';
+import { CommandHeader, CornerBrackets } from '../design-system/hud';
 
 interface SpeechRecognitionLike {
   lang: string;
@@ -512,68 +512,72 @@ export const SocialPracticePage: React.FC = () => {
                   </div>
                 </motion.div>
 
-                {/* Right 5 cols: Compact Acoustic Frequency Waveform */}
-                <div className="lg:col-span-5 hidden sm:flex flex-col justify-center gap-2 lg:border-l lg:border-[var(--border-subtle)]/70 lg:pl-5">
-                  <div className="flex items-center justify-between font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-                    <span>Voice-Ready Practice</span>
-                    <span className="text-[var(--endfield-accent)] tabular-nums">142.8 MHz</span>
-                  </div>
-                  <svg
-                    viewBox="0 0 360 112"
-                    className="w-full h-[96px] overflow-visible select-none"
-                    aria-hidden="true"
+                {/* Right 5 cols: Recessed Tactical Acoustic Carrier Scope */}
+                <div className="lg:col-span-5 hidden sm:flex flex-col justify-center">
+                  <div
+                    data-testid="social-acoustic-scope"
+                    className="vossan-well-concentric vossan-comms-scope relative p-3.5 chamfer-xs flex flex-col gap-2"
                   >
-                    <defs>
-                      <linearGradient id="gzCommsWave" x1="0%" y1="0%" x2="100%" y2="0%">
-                        <stop offset="0%" stopColor="var(--endfield-accent)" stopOpacity="0.12" />
-                        <stop offset="50%" stopColor="var(--endfield-accent)" stopOpacity="0.95" />
-                        <stop offset="100%" stopColor="var(--endfield-signal)" stopOpacity="0.4" />
-                      </linearGradient>
-                    </defs>
-                    <path
-                      d="M 2 12 L 2 2 L 14 2 M 346 2 L 358 2 L 358 12 M 2 100 L 2 110 L 14 110 M 346 110 L 358 110 L 358 100"
-                      fill="none"
-                      stroke="var(--endfield-accent)"
-                      strokeOpacity="0.4"
-                      strokeWidth="1.2"
-                    />
-                    <line
-                      x1="12"
-                      y1="56"
-                      x2="348"
-                      y2="56"
-                      stroke="currentColor"
-                      strokeOpacity="0.15"
-                      strokeDasharray="3 4"
-                    />
-                    {[
-                      14, 22, 36, 20, 48, 66, 42, 78, 58, 84, 48, 72, 38, 60, 80, 52, 68, 32, 44, 26, 18, 14,
-                    ].map((h, i) => {
-                      const x = 24 + i * 14.8;
-                      const y = 56 - h / 2;
-                      const isPeak = h >= 74;
-                      return (
-                        <rect
-                          key={i}
-                          x={x}
-                          y={y}
-                          width="6"
-                          height={h}
-                          fill={isPeak ? 'var(--endfield-signal)' : 'var(--endfield-accent)'}
-                          fillOpacity={isPeak ? 0.78 : 0.34 + h / 180}
-                        />
-                      );
-                    })}
-                    <path
-                      d="M 12 56 Q 56 22, 100 56 T 188 56 T 276 56 T 348 56"
-                      fill="none"
-                      stroke="url(#gzCommsWave)"
-                      strokeWidth="1.8"
-                    />
-                  </svg>
-                  <div className="flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-                    <span>Signal Lock: Nominal</span>
-                    <span>Standby</span>
+                    <CornerBrackets size={9} />
+                    <div className="flex items-center justify-between font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="h-1.5 w-1.5 bg-[var(--endfield-accent)] shadow-[0_0_6px_var(--endfield-accent)]" aria-hidden="true" />
+                        <span>Acoustic Carrier</span>
+                      </span>
+                      <span className="text-[var(--endfield-accent)] font-semibold tabular-nums">142.8 MHz</span>
+                    </div>
+                    <svg
+                      viewBox="0 0 360 112"
+                      className="w-full h-[98px] overflow-visible select-none"
+                      aria-hidden="true"
+                    >
+                      <defs>
+                        <linearGradient id="gzCommsWave" x1="0%" y1="0%" x2="100%" y2="0%">
+                          <stop offset="0%" stopColor="var(--endfield-accent)" stopOpacity="0.16" />
+                          <stop offset="50%" stopColor="var(--endfield-accent)" stopOpacity="0.96" />
+                          <stop offset="100%" stopColor="var(--endfield-signal)" stopOpacity="0.52" />
+                        </linearGradient>
+                      </defs>
+                      <line x1="12" y1="28" x2="348" y2="28" stroke="currentColor" strokeOpacity="0.08" strokeDasharray="2 5" />
+                      <line
+                        x1="12"
+                        y1="56"
+                        x2="348"
+                        y2="56"
+                        stroke="currentColor"
+                        strokeOpacity="0.18"
+                        strokeDasharray="3 4"
+                      />
+                      <line x1="12" y1="84" x2="348" y2="84" stroke="currentColor" strokeOpacity="0.08" strokeDasharray="2 5" />
+                      {[
+                        14, 22, 36, 20, 48, 66, 42, 78, 58, 84, 48, 72, 38, 60, 80, 52, 68, 32, 44, 26, 18, 14,
+                      ].map((h, i) => {
+                        const x = 24 + i * 14.8;
+                        const y = 56 - h / 2;
+                        const isPeak = h >= 74;
+                        return (
+                          <rect
+                            key={i}
+                            x={x}
+                            y={y}
+                            width="6"
+                            height={h}
+                            fill={isPeak ? 'var(--endfield-signal)' : 'var(--endfield-accent)'}
+                            fillOpacity={isPeak ? 0.82 : 0.36 + h / 175}
+                          />
+                        );
+                      })}
+                      <path
+                        d="M 12 56 Q 56 22, 100 56 T 188 56 T 276 56 T 348 56"
+                        fill="none"
+                        stroke="url(#gzCommsWave)"
+                        strokeWidth="2"
+                      />
+                    </svg>
+                    <div className="flex items-center justify-between pt-1 border-t border-[var(--border-subtle)]/70 font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                      <span>Signal Lock: Nominal</span>
+                      <span className="text-[var(--signal-emerald)]">Standby</span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -704,16 +708,19 @@ export const SocialPracticePage: React.FC = () => {
                   <div
                     className={`relative overflow-hidden max-w-[84%] chamfer-xs px-3 py-2 text-xs sm:text-sm leading-snug ${
                       m.role === 'user'
-                        ? 'chat-tx-enter bg-[var(--accent-soft)] border border-[var(--accent-primary)]/50 text-[var(--ink-primary)] font-medium'
-                        : 'chat-rx-enter bg-[var(--surface-canvas)] border border-[var(--border-subtle)] text-[var(--ink-primary)]'
+                        ? 'chat-tx-enter vossan-tx-bubble bg-[var(--accent-soft)] border border-[var(--accent-primary)]/45 text-[var(--ink-primary)] font-medium'
+                        : 'chat-rx-enter vossan-rx-bubble bg-[var(--surface-canvas)] border border-[var(--border-subtle)] text-[var(--ink-primary)]'
                     }`}
                   >
-                    {m.role === 'assistant' && (
-                      <span
-                        aria-hidden="true"
-                        className="ai-spectral-rail pointer-events-none absolute top-0 inset-x-0 h-[2px]"
-                      />
-                    )}
+                    <p
+                      className={`font-mono text-[8.5px] font-semibold uppercase tracking-[0.14em] mb-1 ${
+                        m.role === 'user'
+                          ? 'text-right text-[var(--endfield-accent)]'
+                          : 'text-[var(--endfield-signal)]'
+                      }`}
+                    >
+                      {m.role === 'user' ? 'TX · YOU' : 'RX · PARTNER'}
+                    </p>
                     {m.role === 'assistant' ? <MarkdownView content={m.content} compact /> : m.content}
                   </div>
                 </div>
