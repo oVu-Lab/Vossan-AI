@@ -2811,11 +2811,20 @@ html[data-hud-intensity="minimal"] .vossan-optical-field {
 
 /* 10. /social Living GPU-Composited Acoustic Waveform (Zero setInterval, Safari-safe) */
 .vossan-acoustic-waveform {
-  opacity: 0.9;
+  opacity: 0.86;
   transition: opacity 240ms ease;
 }
 
 .vossan-acoustic-waveform[data-engaged='true'] {
+  opacity: 1;
+}
+
+.vossan-wave-fill {
+  opacity: 0.88;
+  transition: opacity 240ms ease;
+}
+
+.vossan-acoustic-waveform[data-engaged='true'] .vossan-wave-fill {
   opacity: 1;
 }
 
@@ -2865,14 +2874,6 @@ html[data-hud-intensity="minimal"] .vossan-optical-field {
   will-change: transform;
 }
 
-.vossan-acoustic-waveform[data-engaged='true'] .vossan-wave-carrier {
-  animation-duration: 2.9s;
-}
-
-.vossan-acoustic-waveform[data-engaged='true'] .vossan-wave-echo {
-  animation-duration: 4.4s;
-}
-
 html[data-hud-intensity='minimal'] .vossan-eq-bar,
 html[data-hud-intensity='minimal'] .vossan-wave-carrier,
 html[data-hud-intensity='minimal'] .vossan-wave-echo {
@@ -2887,6 +2888,7 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
   .vossan-trim-row,
   .vossan-trim-fill,
   .vossan-eq-tune,
+  .vossan-wave-fill,
   .vossan-acoustic-waveform {
     transition: none !important;
   }
