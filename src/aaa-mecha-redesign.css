@@ -2771,6 +2771,205 @@ html[data-hud-intensity="minimal"] .vossan-optical-field {
   border-bottom-color: var(--signal-emerald);
 }
 
+/* Bug #2 Fix: Explicit Emerald Tone for .vossan-cockpit-switch (unlayered specificity) */
+.vossan-cockpit-switch[data-tone='emerald'] {
+  color: var(--signal-emerald);
+  border-top-color: rgba(14, 232, 154, 0.36);
+  background: linear-gradient(
+    135deg,
+    rgba(14, 232, 154, 0.1) 0%,
+    color-mix(in oklch, var(--vossan-l1-well) 90%, transparent) 84%
+  );
+}
+@media (hover: hover) {
+  .vossan-cockpit-switch[data-tone='emerald']:hover:not(:disabled) {
+    color: var(--signal-emerald);
+    border-top-color: rgba(14, 232, 154, 0.68);
+    border-bottom-color: var(--signal-emerald);
+    background: linear-gradient(
+      135deg,
+      rgba(14, 232, 154, 0.2) 0%,
+      color-mix(in oklch, var(--vossan-l2-chassis) 92%, var(--vossan-l0-void)) 84%
+    );
+  }
+}
+:root:not(.dark) .vossan-cockpit-switch[data-tone='emerald'] {
+  color: #047857;
+  border-top-color: rgba(16, 185, 129, 0.44);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, #FFFFFF 86%);
+}
+@media (hover: hover) {
+  :root:not(.dark) .vossan-cockpit-switch[data-tone='emerald']:hover:not(:disabled) {
+    color: #065F46;
+    border-top-color: rgba(16, 185, 129, 0.72);
+    border-bottom-color: #059669;
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.18) 0%, #FFFFFF 86%);
+  }
+}
+
+/* ==========================================================================
+   WAVE C1 PASS 3 — AAA DIEGETIC SCI-FI HUD INSTRUMENTS (DARK + CERAMIC LIGHT)
+   ========================================================================== */
+
+/* 5. Volumetric Hero Instrument Stage Bay (/habits Rhythm Core & /nutrition Reactor) */
+.vossan-hud-stage-bay {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--vossan-l1-well);
+  background-image:
+    radial-gradient(280px circle at 50% 18%, rgba(0, 240, 255, 0.14) 0%, transparent 70%),
+    linear-gradient(180deg, color-mix(in oklch, var(--vossan-l2-chassis) 88%, transparent) 0%, color-mix(in oklch, var(--vossan-l0-void) 92%, transparent) 100%);
+  border: 1px solid var(--vossan-bay-border);
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  box-shadow:
+    inset 0 1px 0 rgba(226, 248, 255, 0.14),
+    0 14px 32px -22px rgba(0, 0, 0, 0.9);
+}
+.vossan-hud-stage-bay-emerald {
+  background-image:
+    radial-gradient(280px circle at 50% 24%, rgba(14, 232, 154, 0.14) 0%, transparent 70%),
+    radial-gradient(220px circle at 82% 84%, rgba(0, 240, 255, 0.08) 0%, transparent 66%),
+    linear-gradient(180deg, color-mix(in oklch, var(--vossan-l2-chassis) 88%, transparent) 0%, color-mix(in oklch, var(--vossan-l0-void) 92%, transparent) 100%);
+}
+:root:not(.dark) .vossan-hud-stage-bay {
+  background-color: #FFFFFF;
+  background-image:
+    radial-gradient(280px circle at 50% 18%, rgba(20, 86, 198, 0.085) 0%, transparent 70%),
+    linear-gradient(180deg, #FFFFFF 0%, #EEF3FA 100%);
+  border-color: rgba(15, 23, 42, 0.15);
+  box-shadow:
+    inset 0 1px 0 #FFFFFF,
+    0 12px 26px -18px rgba(10, 18, 36, 0.18);
+}
+:root:not(.dark) .vossan-hud-stage-bay-emerald {
+  background-image:
+    radial-gradient(280px circle at 50% 24%, rgba(16, 185, 129, 0.095) 0%, transparent 70%),
+    radial-gradient(220px circle at 82% 84%, rgba(20, 86, 198, 0.06) 0%, transparent 66%),
+    linear-gradient(180deg, #FFFFFF 0%, #EDF5F3 100%);
+}
+
+/* 6. 4-Chamber Vertical Plasma Bio-Fuel Canisters (/nutrition) */
+.vossan-reactor-chamber {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.3rem 0.4rem;
+  border: 1px solid var(--vossan-bay-border);
+  background: color-mix(in oklch, var(--vossan-l1-well) 74%, transparent);
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 160ms ease, transform 140ms ease;
+}
+.vossan-reactor-chamber:hover:not(:disabled) {
+  border-color: rgba(0, 240, 255, 0.48);
+  transform: translateY(-1px);
+}
+.vossan-reactor-chamber[data-active='true'] {
+  border-color: var(--endfield-accent);
+  background: linear-gradient(180deg, rgba(0, 240, 255, 0.14) 0%, color-mix(in oklch, var(--vossan-l1-well) 92%, transparent) 100%);
+  box-shadow:
+    0 0 14px -4px rgba(0, 240, 255, 0.48),
+    inset 0 1px 0 rgba(0, 240, 255, 0.35);
+}
+:root:not(.dark) .vossan-reactor-chamber {
+  background: rgba(248, 251, 255, 0.92);
+  border-color: rgba(15, 23, 42, 0.13);
+}
+:root:not(.dark) .vossan-reactor-chamber:hover:not(:disabled) {
+  border-color: rgba(20, 86, 198, 0.45);
+}
+:root:not(.dark) .vossan-reactor-chamber[data-active='true'] {
+  border-color: #1456C6;
+  background: linear-gradient(180deg, rgba(20, 86, 198, 0.1) 0%, #FFFFFF 100%);
+  box-shadow: 0 6px 14px -8px rgba(20, 86, 198, 0.34);
+}
+
+.vossan-reactor-tube {
+  position: relative;
+  width: 100%;
+  height: 112px;
+  overflow: hidden;
+  border: 1px solid var(--vossan-well-border);
+  background-color: color-mix(in oklch, var(--vossan-l0-void) 92%, transparent);
+  background-image:
+    linear-gradient(180deg, transparent 24%, rgba(255, 255, 255, 0.12) 24.5%, transparent 25.5%, transparent 49%, rgba(255, 255, 255, 0.16) 49.5%, transparent 50.5%, transparent 74%, rgba(255, 255, 255, 0.12) 74.5%, transparent 75.5%),
+    repeating-linear-gradient(90deg, rgba(0, 240, 255, 0.04) 0px, rgba(0, 240, 255, 0.04) 1px, transparent 1px, transparent 8px);
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.65),
+    inset 1px 0 0 rgba(255, 255, 255, 0.06);
+}
+:root:not(.dark) .vossan-reactor-tube {
+  background-color: #EBF0F7;
+  border-color: rgba(15, 23, 42, 0.16);
+  background-image:
+    linear-gradient(180deg, transparent 24%, rgba(15, 23, 42, 0.14) 24.5%, transparent 25.5%, transparent 49%, rgba(15, 23, 42, 0.2) 49.5%, transparent 50.5%, transparent 74%, rgba(15, 23, 42, 0.14) 74.5%, transparent 75.5%),
+    repeating-linear-gradient(90deg, rgba(20, 86, 198, 0.05) 0px, rgba(20, 86, 198, 0.05) 1px, transparent 1px, transparent 8px);
+  box-shadow: inset 0 2px 6px rgba(15, 23, 42, 0.12);
+}
+
+.vossan-reactor-liquid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(180deg, rgba(14, 232, 154, 0.92) 0%, rgba(14, 232, 154, 0.52) 55%, rgba(0, 240, 255, 0.32) 100%);
+  box-shadow: 0 0 16px rgba(14, 232, 154, 0.45);
+  transition: height 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.vossan-reactor-chamber[data-active='true'] .vossan-reactor-liquid {
+  background: linear-gradient(180deg, rgba(0, 240, 255, 0.92) 0%, rgba(0, 240, 255, 0.5) 55%, rgba(14, 232, 154, 0.35) 100%);
+  box-shadow: 0 0 18px rgba(0, 240, 255, 0.55);
+}
+:root:not(.dark) .vossan-reactor-liquid {
+  background: linear-gradient(180deg, #10B981 0%, rgba(16, 185, 129, 0.68) 60%, rgba(20, 86, 198, 0.38) 100%);
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.28);
+}
+:root:not(.dark) .vossan-reactor-chamber[data-active='true'] .vossan-reactor-liquid {
+  background: linear-gradient(180deg, #1456C6 0%, rgba(20, 86, 198, 0.72) 60%, rgba(16, 185, 129, 0.42) 100%);
+  box-shadow: 0 0 10px rgba(20, 86, 198, 0.32);
+}
+
+.vossan-reactor-meniscus {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #E8FFF6;
+  box-shadow: 0 0 8px rgba(232, 255, 246, 0.9);
+}
+:root:not(.dark) .vossan-reactor-meniscus {
+  background: #FFFFFF;
+  box-shadow: 0 0 4px rgba(16, 185, 129, 0.55);
+}
+
+/* 7. /social Tactical Acoustic Scope & TX/RX Signal Rails */
+.vossan-comms-scope {
+  position: relative;
+  background-color: color-mix(in oklch, var(--vossan-l0-void) 84%, transparent);
+  background-image:
+    linear-gradient(rgba(0, 240, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 240, 255, 0.05) 1px, transparent 1px);
+  background-size: 18px 18px;
+  border: 1px solid var(--vossan-well-border);
+  box-shadow: var(--vossan-well-shadow);
+}
+:root:not(.dark) .vossan-comms-scope {
+  background-color: #F4F7FC;
+  background-image:
+    linear-gradient(rgba(20, 86, 198, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(20, 86, 198, 0.06) 1px, transparent 1px);
+  border-color: rgba(15, 23, 42, 0.14);
+}
+
+.vossan-tx-bubble {
+  border-right: 2.5px solid var(--endfield-accent);
+}
+.vossan-rx-bubble {
+  border-left: 2.5px solid var(--endfield-signal);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .vossan-arm-latch,
   .vossan-arm-latch::before,
