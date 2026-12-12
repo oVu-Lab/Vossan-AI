@@ -950,7 +950,9 @@ export const HabitsPage: React.FC = () => {
                   {filteredHabits.map((habit, rowIdx) => {
                     const stats = calculateHabitStats(habit, data.habitLogs, today);
                     const isRowMenuOpen = openRowMenuId === habit.id;
-                    const openUpward = filteredHabits.length > 2 && rowIdx >= filteredHabits.length - 2;
+                    const openUpward =
+                      (filteredHabits.length >= 4 && rowIdx >= filteredHabits.length - 2) ||
+                      (filteredHabits.length === 3 && rowIdx === 2);
                     const cadenceLabel =
                       habit.frequencyType === 'weekly_target'
                         ? 'Weekly'
