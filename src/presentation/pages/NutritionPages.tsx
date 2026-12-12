@@ -28,7 +28,7 @@ import {
   Select,
   TextArea,
 } from '../design-system/primitives';
-import { CommandHeader, SegmentedGauge } from '../design-system/hud';
+import { CommandHeader, CornerBrackets } from '../design-system/hud';
 import { emitMechaVfx } from '../design-system/MechaVfxLayer';
 import { triggerMicroHaptic } from '../design-system/interactionCraft';
 import { playInterfaceSound } from '../design-system/sound';
@@ -683,10 +683,12 @@ export const NutritionJournalPage: React.FC = () => {
                     <div className="flex items-center gap-1 shrink-0 sm:opacity-70 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
                       <button
                         type="button"
+                        data-tone="emerald"
+                        data-testid={`nutrition-repeat-today-${m.id}`}
                         onClick={(e) => void handleRepeatMealToday(m, e)}
                         aria-label={`Log ${m.name} again today`}
                         title="Log again today"
-                        className="vossan-cockpit-switch px-2.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.06em] text-[var(--signal-emerald)] cursor-pointer whitespace-nowrap"
+                        className="vossan-cockpit-switch px-2.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.06em] cursor-pointer whitespace-nowrap"
                       >
                         + Today
                       </button>
@@ -715,129 +717,165 @@ export const NutritionJournalPage: React.FC = () => {
           </div>
         </section>
 
-        {/* Right Hairline Rail (NU-02): Compact Rhythm Ring + Telemetry + Interactive Meal Mix */}
-        <aside className="lg:col-span-4 min-w-0 flex flex-col justify-between gap-4 border-t lg:border-t-0 lg:border-l border-[var(--border-subtle)] pt-3 lg:pt-0 lg:pl-5 lg:min-h-0">
-          <div className="space-y-4">
-            {/* Recessed Bio-Fuel Telemetry Core (NU-02) */}
-            <div className="vossan-well-concentric chamfer-xs p-3 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <svg viewBox="0 0 48 48" className="w-12 h-12 shrink-0" aria-hidden="true">
-                  <circle cx="24" cy="24" r="19" fill="none" stroke="var(--surface-subtle)" strokeWidth="4" />
-                  <circle
-                    cx="24"
-                    cy="24"
-                    r="19"
-                    fill="none"
-                    stroke={rhythmPct >= 75 ? 'var(--signal-emerald)' : 'var(--endfield-accent)'}
-                    strokeWidth="4"
-                    strokeDasharray={2 * Math.PI * 19}
-                    strokeDashoffset={2 * Math.PI * 19 * (1 - rhythmPct / 100)}
-                    transform="rotate(-90 24 24)"
-                    className="transition-all duration-300"
-                  />
-                  <text
-                    x="24"
-                    y="27"
-                    textAnchor="middle"
-                    fontFamily="var(--font-mono)"
-                    fontSize="11"
-                    fontWeight="700"
-                    fill="var(--ink-primary)"
-                  >
-                    {todaySlotCount}/4
-                  </text>
-                </svg>
-                <div className="min-w-0">
-                  <span className="endfield-invert-plate inline-flex whitespace-nowrap">NU-02</span>
-                  <h2 className="font-display text-xs font-semibold uppercase tracking-[0.08em] text-[var(--ink-primary)] truncate mt-1">
-                    Bio-Fuel Core
+        {/* Right Cockpit Bay (NU-02): 4-Chamber Vertical Bio-Fuel Reactor Deck */}
+        <aside
+          aria-label="Bio-fuel reactor telemetry"
+          data-testid="nutrition-reactor-bay"
+          className="lg:col-span-4 min-w-0 flex flex-col justify-between gap-3 lg:min-h-0"
+        >
+          <div className="vossan-hud-stage-bay vossan-hud-stage-bay-emerald relative flex-1 min-h-0 p-3.5 flex flex-col justify-between gap-3">
+            <CornerBrackets size={10} />
+
+            {/* Top Telemetry Header */}
+            <div className="flex items-start justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]/80">
+              <div className="min-w-0 space-y-1">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="endfield-invert-plate whitespace-nowrap shrink-0">NU-02</span>
+                  <h2 className="font-display text-[11.5px] font-semibold uppercase tracking-[0.08em] text-[var(--ink-primary)] whitespace-nowrap truncate">
+                    Bio-Fuel Reactor
                   </h2>
-                  <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--ink-muted)] tabular-nums mt-0.5">
-                    {summary.varietyCount} unique · {summary.uniqueDays} {summary.uniqueDays === 1 ? 'day' : 'days'}
-                  </p>
                 </div>
+                <p className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)] tabular-nums">
+                  {todaySlotCount}/4 CELLS · {summary.varietyCount} ITEMS · {summary.uniqueDays}D
+                </p>
               </div>
               <div className="text-right shrink-0">
-                <p className="font-hud text-xl font-bold tabular-nums leading-none text-[var(--signal-emerald)]">
+                <p
+                  data-testid="nutrition-reactor-charge"
+                  className="font-hud text-[28px] xl:text-[32px] font-bold tabular-nums leading-none text-[var(--signal-emerald)]"
+                >
                   {rhythmPct}%
                 </p>
-                <p className="font-mono text-[8.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)] mt-0.5">
-                  RHYTHM
+                <p className="font-mono text-[8.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)] mt-0.5">
+                  CHARGE
                 </p>
               </div>
             </div>
 
-            {/* Historical Meal Category Distribution (Interactive Filter) */}
-            <div className="space-y-2">
+            {/* 4 Vertical Interactive Plasma Fuel Canisters */}
+            <div className="space-y-1.5 flex-1 flex flex-col justify-center">
               <div className="flex items-center justify-between gap-2">
-                <span className="block font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                  ALL-TIME MEAL MIX
+                <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                  Chamber Mix · Click to Filter
                 </span>
-                {categoryFilter !== 'all' && (
+                {categoryFilter !== 'all' ? (
                   <button
                     type="button"
                     onClick={() => setCategoryFilter('all')}
                     className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[var(--endfield-accent)] hover:underline cursor-pointer"
                   >
-                    Clear
+                    Clear Filter
                   </button>
+                ) : (
+                  <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--ink-muted)] tabular-nums">
+                    {meals.length} TOTAL
+                  </span>
                 )}
               </div>
-              {meals.length === 0 ? (
-                <p className="text-xs text-[var(--ink-muted)] leading-relaxed">
-                  Pick a fuel slot above or log a 1-click starter on the left to build your meal balance breakdown.
-                </p>
-              ) : (
-                <div className="space-y-1.5" data-testid="nutrition-meal-mix">
-                  {mealSlots.map((slot) => {
-                    const count = meals.filter((m) => m.category === slot.id).length;
-                    const sharePct = meals.length > 0 ? Math.round((count / meals.length) * 100) : 0;
-                    const isActiveFilter = categoryFilter === slot.id;
-                    return (
-                      <button
-                        key={slot.id}
-                        type="button"
-                        aria-pressed={isActiveFilter}
-                        data-testid={`meal-mix-filter-${slot.id}`}
-                        onClick={() => {
-                          triggerMicroHaptic('detent');
-                          playInterfaceSound('toggle');
-                          setDeckTab('meals');
-                          setCategoryFilter((prev) => (prev === slot.id ? 'all' : slot.id));
+
+              <div className="grid grid-cols-4 gap-2" data-testid="nutrition-meal-mix">
+                {mealSlots.map((slot) => {
+                  const codeMap: Record<MealCategory, string> = {
+                    breakfast: 'BRK',
+                    lunch: 'LNC',
+                    dinner: 'DIN',
+                    snack: 'SNK',
+                  };
+                  const count = meals.filter((m) => m.category === slot.id).length;
+                  const loggedToday = todayMeals.some((m) => m.category === slot.id);
+                  const sharePct = meals.length > 0 ? Math.round((count / meals.length) * 100) : 0;
+                  const fillPct =
+                    count === 0
+                      ? 0
+                      : loggedToday
+                        ? Math.max(sharePct, 32)
+                        : Math.max(sharePct, 16);
+                  const isActiveFilter = categoryFilter === slot.id;
+                  return (
+                    <button
+                      key={slot.id}
+                      type="button"
+                      aria-pressed={isActiveFilter}
+                      aria-label={`Filter by ${slot.label}: ${count} meals (${sharePct}%)`}
+                      data-active={isActiveFilter ? 'true' : 'false'}
+                      data-charged={loggedToday ? 'true' : 'false'}
+                      data-testid={`meal-mix-filter-${slot.id}`}
+                      onClick={() => {
+                        triggerMicroHaptic('detent');
+                        playInterfaceSound('toggle');
+                        setDeckTab('meals');
+                        setCategoryFilter((prev) => (prev === slot.id ? 'all' : slot.id));
+                      }}
+                      className="vossan-reactor-chamber cursor-pointer focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--endfield-accent)]"
+                    >
+                      {/* Top LED Indicator Dot */}
+                      <span
+                        aria-hidden="true"
+                        className="h-1.5 w-4 shrink-0"
+                        style={{
+                          backgroundColor: isActiveFilter
+                            ? 'var(--endfield-accent)'
+                            : loggedToday
+                              ? 'var(--signal-emerald)'
+                              : count > 0
+                                ? 'rgba(14, 232, 154, 0.45)'
+                                : 'var(--border-strong)',
+                          boxShadow: isActiveFilter
+                            ? '0 0 8px var(--endfield-accent)'
+                            : loggedToday
+                              ? '0 0 8px rgba(14, 232, 154, 0.75)'
+                              : undefined,
                         }}
-                        className={`w-full text-left space-y-1 py-1.5 px-2 -mx-2 border-l-2 transition-colors cursor-pointer ${
-                          isActiveFilter
-                            ? 'border-l-[var(--endfield-accent)] bg-[var(--accent-soft)]/50'
-                            : 'border-l-transparent hover:bg-[var(--surface-subtle)]/70'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.08em]">
-                          <span className={isActiveFilter ? 'text-[var(--endfield-accent)] font-bold' : 'text-[var(--ink-secondary)]'}>
-                            {slot.label}
-                          </span>
-                          <span className="text-[var(--ink-primary)] tabular-nums">
-                            {count} ({sharePct}%)
-                          </span>
-                        </div>
-                        <SegmentedGauge
-                          percent={sharePct}
-                          segments={10}
-                          height={4}
-                          color={isActiveFilter ? 'var(--endfield-accent)' : count > 0 ? 'var(--signal-emerald)' : 'var(--border-subtle)'}
-                          label={`${slot.label} share ${sharePct}%`}
-                        />
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+                      />
+
+                      {/* Recessed Vertical Plasma Glass Tube */}
+                      <div className="vossan-reactor-tube" aria-hidden="true">
+                        {fillPct > 0 && (
+                          <div
+                            className="vossan-reactor-liquid"
+                            style={{ height: `${Math.min(100, fillPct)}%` }}
+                          >
+                            <span className="vossan-reactor-meniscus" />
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Bottom Chamber Code & Tabular Share */}
+                      <div className="text-center leading-tight">
+                        <p
+                          className={`font-mono text-[10px] font-bold uppercase tracking-[0.1em] ${
+                            isActiveFilter
+                              ? 'text-[var(--endfield-accent)]'
+                              : loggedToday
+                                ? 'text-[var(--signal-emerald)]'
+                                : 'text-[var(--ink-primary)]'
+                          }`}
+                        >
+                          {codeMap[slot.id]}
+                        </p>
+                        <p className="font-mono text-[9px] tabular-nums text-[var(--ink-muted)] mt-0.5">
+                          {count}·{sharePct}%
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Footer Status Line */}
+            <div className="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)]/75 font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+              <span>{meals.length === 0 ? 'CELLS: STANDBY' : `TODAY: ${todayMeals.length} LOGGED`}</span>
+              <span className={rhythmPct >= 75 ? 'text-[var(--signal-emerald)]' : 'text-[var(--endfield-accent)]'}>
+                {rhythmPct >= 75 ? 'OPTIMAL' : rhythmPct > 0 ? 'CHARGING' : 'READY'}
+              </span>
             </div>
           </div>
 
           <button
             type="button"
             onClick={() => navigate('/nutrition/scanner')}
-            className="endfield-module-tile endfield-tile-row text-left px-3.5 py-2.5 flex items-center justify-between gap-3 cursor-pointer"
+            className="endfield-module-tile endfield-tile-row text-left px-3.5 py-2.5 flex items-center justify-between gap-3 cursor-pointer shrink-0"
           >
             <div className="min-w-0">
               <p className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
