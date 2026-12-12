@@ -7,7 +7,6 @@ import {
   ChevronRight,
   ChevronUp,
   Copy,
-  Crosshair,
   Edit3,
   Layers,
   MessageSquarePlus,
@@ -822,26 +821,10 @@ export const AICoachPage: React.FC = () => {
                 Threads
               </p>
             </div>
-            {data.conversations.length === 0 ? (
-              <div className="flex-1 flex flex-col items-center justify-center gap-1.5 py-4 px-2 text-center">
-                <span
-                  aria-hidden="true"
-                  className="inline-flex h-6 w-6 items-center justify-center border border-[var(--border-subtle)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]"
-                >
-                  <Crosshair className="w-3 h-3" />
-                </span>
-                <p className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
-                  No threads yet
-                </p>
-                <p className="text-[11px] text-[var(--ink-muted)] leading-snug">
-                  Pick a prompt or send a message to open a thread.
-                </p>
-              </div>
-            ) : (
-              <ul
-                data-testid="coach-thread-list"
-                className="divide-y divide-[var(--border-subtle)]/55 lg:overflow-y-auto lg:overscroll-contain lg:flex-1 lg:min-h-0"
-              >
+            <ul
+              data-testid="coach-thread-list"
+              className="divide-y divide-[var(--border-subtle)]/55 max-h-[180px] overflow-y-auto overscroll-contain lg:max-h-none lg:flex-1 lg:min-h-0"
+            >
                 {data.conversations.map((conv, convIdx) => {
                   const isActive = conv.id === activeConvId;
                   return (
@@ -913,8 +896,7 @@ export const AICoachPage: React.FC = () => {
                     </li>
                   );
                 })}
-              </ul>
-            )}
+            </ul>
           </aside>
         )}
 
