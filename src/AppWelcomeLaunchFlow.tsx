@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { getAppContainer } from './bootstrap/container';
 import { AppProvider, useApp } from './presentation/context/AppContext';
 import { LegalConsentProvider, useLegalConsent } from './presentation/context/LegalConsentContext';
@@ -10,11 +10,20 @@ import { trackMarketingEvent } from './presentation/marketing/analytics';
 const LaunchFlowContent: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const { data, loading, updateProfile } = useApp();
   const { termsEvaluation, acceptTerms, acknowledgePrivacy } = useLegalConsent();
+  const location = useLocation();
   const navigate = useNavigate();
   const [dialogOpen, setDialogOpen] = useState(false);
+  const initialPathnameRef = useRef(location.pathname);
   const calibrationEventSent = useRef(false);
   const initializedRef = useRef(false);
   const submittingRef = useRef(false);
+
+  useEffect(() => {
+    if (location.pathname !== initialPathnameRef.current) {
+      setDialogOpen(false);
+      onClose();
+    }
+  }, [location.pathname, onClose]);
 
   const hasInProgressCalibration = Boolean(
     data?.calibrationSession &&
