@@ -18,10 +18,19 @@ import { formatUserFacingAIError } from '../../domain/aiErrorPresentation';
 import { addDays, toDateKey } from '../../domain/dates';
 import { calculateGoalProgress } from '../../domain/goals';
 import { AIGoalBreakdownSchema, GoalCreateSchema } from '../../domain/schemas';
-import type { Goal, GoalHorizon, GoalMilestone, GoalStatus, PriorityLevel } from '../../domain/types';
+import type { DayBlock, Goal, GoalHorizon, GoalMilestone, GoalStatus, PriorityLevel } from '../../domain/types';
 import { useApp } from '../context/AppContext';
 import { useRegisterContextualUtility } from '../context/ContextualUtilityContext';
 import { triggerMicroHaptic, useScrollRestoration, MECHA_SPRING_SNAPPY } from '../design-system/interactionCraft';
+import { emitMechaVfx } from '../design-system/MechaVfxLayer';
+import { playInterfaceSound } from '../design-system/sound';
+
+function getCurrentDayBlock(): DayBlock {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'morning';
+  if (hour < 17) return 'afternoon';
+  return 'evening';
+}
 import { useSyncedQueryParam } from '../hooks/useUrlSyncedState';
 import {
   Button,
@@ -112,7 +121,7 @@ const GOAL_STARTERS: Array<{
 /* Screen 10: Goals Dashboard                                                 */
 /* -------------------------------------------------------------------------- */
 export const GoalsPage: React.FC = () => {
-  const { data, saveGoal, toggleMilestone, deleteGoal, pushToast } = useApp();
+  const { data, saveGoal, saveMilestone, toggleMilestone, deleteGoal, saveTask, pushToast } = useApp();
   const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
   const [selectedBlueprintIdx, setSelectedBlueprintIdx] = useState<number>(0);
   const [statusTab, setStatusTab] = useSyncedQueryParam<'active' | 'completed' | 'all' | 'blueprints'>(
@@ -136,6 +145,8 @@ export const GoalsPage: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [confirmDeleteGoal, setConfirmDeleteGoal] = useState<Goal | null>(null);
   const [deletingGoal, setDeletingGoal] = useState(false);
+  const [inlineMilestoneTitle, setInlineMilestoneTitle] = useState('');
+  const [savingInlineMilestone, setSavingInlineMilestone] = useState(false);
 
   const activeGoalsCount = useMemo(
     () => (data ? data.goals.filter((g) => g.status === 'active').length : 0),
@@ -337,6 +348,113 @@ export const GoalsPage: React.FC = () => {
           activeGoalProgress.reduce((sum, item) => sum + item.prog.percentComplete, 0) / activeGoalProgress.length,
         );
   const completedMilestonesTotal = data.milestones.filter((m) => m.completed).length;
+
+  const handleInlineAddMilestone = async (goalId: string, existingCount: number, e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = inlineMilestoneTitle.trim();
+    if (!cleaned || savingInlineMilestone) return;
+    setSavingInlineMilestone(true);
+    try {
+      await saveMilestone({
+        id: `ms-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        goalId,
+        title: cleaned,
+        completed: false,
+        order: existingCount,
+      });
+      setInlineMilestoneTitle('');
+      playInterfaceSound('toggle');
+      triggerMicroHaptic('detent');
+      pushToast({ title: 'Milestone added', tone: 'success' });
+    } catch (err) {
+      pushToast({
+        title: 'Could not add milestone',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    } finally {
+      setSavingInlineMilestone(false);
+    }
+  };
+
+  const handleToggleMilestoneWithVfx = async (
+    ms: GoalMilestone,
+    event: React.MouseEvent<HTMLElement>,
+  ) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = rect.width > 0 ? rect.left + rect.width / 2 : window.innerWidth / 2;
+    const y = rect.height > 0 ? rect.top + rect.height / 2 : window.innerHeight * 0.4;
+    const completing = !ms.completed;
+    try {
+      await toggleMilestone(ms);
+      if (completing) {
+        playInterfaceSound('complete');
+        triggerMicroHaptic('detent');
+        emitMechaVfx({
+          x,
+          y,
+          color: '#22FF9B',
+          xpLabel: '+35 XP',
+          sparkCount: 14,
+        });
+      } else {
+        playInterfaceSound('toggle');
+      }
+    } catch (err) {
+      pushToast({
+        title: 'Could not update milestone',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    }
+  };
+
+  const handleDispatchMilestoneToToday = async (goal: Goal, ms: GoalMilestone) => {
+    const normalized = ms.title.trim().toLowerCase();
+    const alreadyInToday = data.tasks.some(
+      (t) => t.date === today && !t.completed && t.title.trim().toLowerCase() === normalized,
+    );
+    if (alreadyInToday) {
+      pushToast({
+        title: 'Already in today’s Planner',
+        description: `"${ms.title}" is already queued for today.`,
+        tone: 'info',
+      });
+      return;
+    }
+    try {
+      const now = new Date().toISOString();
+      await saveTask({
+        id: `task-ms-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        title: ms.title,
+        notes: `Milestone for goal: ${goal.title}`,
+        date: today,
+        block: getCurrentDayBlock(),
+        priority: goal.priority,
+        category: goal.category,
+        estimatedMinutes: 30,
+        recurrence: 'none',
+        completed: false,
+        goalId: goal.id,
+        order: data.tasks.filter((t) => t.date === today).length,
+        createdAt: now,
+        updatedAt: now,
+      });
+      playInterfaceSound('toggle');
+      triggerMicroHaptic('detent');
+      pushToast({
+        title: 'Dispatched to Today’s Planner',
+        description: `"${ms.title}" added (30m).`,
+        tone: 'success',
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Could not schedule milestone',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    }
+  };
 
   const openStarterGoal = (starter: (typeof GOAL_STARTERS)[number]) => {
     setTitle(starter.title);
@@ -865,12 +983,13 @@ export const GoalsPage: React.FC = () => {
                           >
                             {selectedMilestones.map((ms, msIdx) => {
                               const isNext = !ms.completed && selectedMilestones.find((m) => !m.completed)?.id === ms.id;
+                              const dispatchedToday = !ms.completed && data.tasks.some(
+                                (t) => t.date === today && !t.completed && t.title.trim().toLowerCase() === ms.title.trim().toLowerCase(),
+                              );
                               return (
-                                <button
+                                <div
                                   key={ms.id}
-                                  type="button"
-                                  onClick={() => void toggleMilestone(ms)}
-                                  className={`relative z-10 text-left p-2.5 border transition-colors cursor-pointer flex flex-col gap-1.5 ${
+                                  className={`relative z-10 p-2.5 border transition-colors flex flex-col justify-between gap-2 ${
                                     ms.completed
                                       ? 'border-[var(--signal-emerald)]/55 bg-[var(--signal-emerald)]/12'
                                       : isNext
@@ -878,35 +997,73 @@ export const GoalsPage: React.FC = () => {
                                         : 'border-[var(--border-subtle)] bg-[var(--surface-panel)]/75 hover:border-[var(--border-strong)]'
                                   }`}
                                 >
-                                  <div className="flex items-center justify-between gap-2 font-mono text-[9.5px] uppercase tracking-[0.12em]">
-                                    <span className={ms.completed ? 'text-[var(--signal-emerald)] font-bold' : isNext ? 'text-[var(--accent-strong)] dark:text-[var(--accent-primary)] font-bold' : 'text-[var(--ink-muted)]'}>
-                                      WP-{String(msIdx + 1).padStart(2, '0')}
+                                  <button
+                                    type="button"
+                                    onClick={(e) => void handleToggleMilestoneWithVfx(ms, e)}
+                                    data-testid={`goal-milestone-toggle-${ms.id}`}
+                                    className="text-left flex flex-col gap-1.5 cursor-pointer w-full"
+                                  >
+                                    <div className="flex items-center justify-between gap-2 font-mono text-[9.5px] uppercase tracking-[0.12em]">
+                                      <span className={ms.completed ? 'text-[var(--signal-emerald)] font-bold' : isNext ? 'text-[var(--accent-strong)] dark:text-[var(--accent-primary)] font-bold' : 'text-[var(--ink-muted)]'}>
+                                        WP-{String(msIdx + 1).padStart(2, '0')}
+                                      </span>
+                                      <span aria-hidden="true" className={ms.completed ? 'text-[var(--signal-emerald)]' : isNext ? 'text-[var(--accent-primary)]' : 'text-[var(--ink-muted)]'}>
+                                        {ms.completed ? '◆' : '◇'}
+                                      </span>
+                                    </div>
+                                    <span className={`text-xs font-medium leading-snug ${ms.completed ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'}`}>
+                                      {ms.title}
                                     </span>
-                                    <span aria-hidden="true" className={ms.completed ? 'text-[var(--signal-emerald)]' : isNext ? 'text-[var(--accent-primary)]' : 'text-[var(--ink-muted)]'}>
-                                      {ms.completed ? '◆' : '◇'}
-                                    </span>
-                                  </div>
-                                  <span className={`text-xs font-medium leading-snug ${ms.completed ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'}`}>
-                                    {ms.title}
-                                  </span>
-                                </button>
+                                  </button>
+                                  {!ms.completed && (
+                                    <div className="flex items-center justify-end pt-1 border-t border-[var(--border-subtle)]/50">
+                                      <button
+                                        type="button"
+                                        onClick={() => void handleDispatchMilestoneToToday(activeSelectedGoal, ms)}
+                                        data-testid={`goal-milestone-to-today-${ms.id}`}
+                                        className={`font-mono text-[9.5px] uppercase tracking-[0.08em] px-1.5 py-0.5 border transition-colors cursor-pointer ${
+                                          dispatchedToday
+                                            ? 'border-[var(--signal-emerald)]/45 text-[var(--signal-emerald)] bg-[var(--signal-emerald)]/8'
+                                            : 'border-[var(--border-subtle)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:border-[var(--accent-primary)]/60'
+                                        }`}
+                                      >
+                                        {dispatchedToday ? 'In Today ✓' : '→ Today'}
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
                               );
                             })}
                           </div>
                         </div>
                       ) : (
-                        <div className="flex items-center justify-between gap-3 py-3 px-3.5 border border-dashed border-[var(--border-strong)] bg-[var(--surface-panel)]/45">
+                        <div className="py-2.5 px-3 border border-dashed border-[var(--border-strong)] bg-[var(--surface-panel)]/45">
                           <span className="text-xs text-[var(--ink-secondary)]">
-                            No vector waypoints locked yet. Add milestones to track campaign progress.
+                            No vector waypoints locked yet. Add a milestone below to track campaign progress.
                           </span>
-                          <Link
-                            to={`/goals/${activeSelectedGoal.id}`}
-                            className="shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:underline"
-                          >
-                            + Add Waypoint →
-                          </Link>
                         </div>
                       )}
+
+                      {/* Zero-Modal Inline Quick-Add Milestone */}
+                      <form
+                        onSubmit={(e) => void handleInlineAddMilestone(activeSelectedGoal.id, selectedMilestones.length, e)}
+                        data-testid="goals-inline-milestone-form"
+                        className="flex items-center gap-2 px-2.5 py-1.5 border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/70 chamfer-xs"
+                      >
+                        <input
+                          type="text"
+                          value={inlineMilestoneTitle}
+                          onChange={(e) => setInlineMilestoneTitle(e.target.value)}
+                          placeholder="Add milestone and press Enter…"
+                          aria-label="Add milestone"
+                          data-testid="goals-inline-milestone-input"
+                          className="flex-1 min-w-0 bg-transparent px-1 py-0.5 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+                        />
+                        <Button size="sm" variant="secondary" type="submit" disabled={!inlineMilestoneTitle.trim() || savingInlineMilestone} className="!min-h-[26px] !py-0.5 !px-2.5 shrink-0">
+                          <Plus className="w-3 h-3" />
+                          Add
+                        </Button>
+                      </form>
                     </div>
 
                     {/* Linked Habit Protocols + Dossier Actions */}
@@ -1123,8 +1280,112 @@ export const GoalDetailPage: React.FC = () => {
     setConfirmDeleteMilestone(null);
   };
 
-  const handleStatusChange = async (status: GoalStatus) => {
-    await saveGoal({ ...goal, status, updatedAt: new Date().toISOString() });
+  const handleToggleMilestoneWithVfx = async (
+    ms: GoalMilestone,
+    event: React.MouseEvent<HTMLElement>,
+  ) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = rect.width > 0 ? rect.left + rect.width / 2 : window.innerWidth / 2;
+    const y = rect.height > 0 ? rect.top + rect.height / 2 : window.innerHeight * 0.4;
+    const completing = !ms.completed;
+    try {
+      await toggleMilestone(ms);
+      if (completing) {
+        playInterfaceSound('complete');
+        triggerMicroHaptic('detent');
+        emitMechaVfx({
+          x,
+          y,
+          color: '#22FF9B',
+          xpLabel: '+35 XP',
+          sparkCount: 14,
+        });
+      } else {
+        playInterfaceSound('toggle');
+      }
+    } catch (err) {
+      pushToast({
+        title: 'Could not update milestone',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    }
+  };
+
+  const handleDispatchMilestoneToToday = async (ms: GoalMilestone) => {
+    const normalized = ms.title.trim().toLowerCase();
+    const alreadyInToday = data.tasks.some(
+      (t) => t.date === today && !t.completed && t.title.trim().toLowerCase() === normalized,
+    );
+    if (alreadyInToday) {
+      pushToast({
+        title: 'Already in today’s Planner',
+        description: `"${ms.title}" is already queued for today.`,
+        tone: 'info',
+      });
+      return;
+    }
+    try {
+      const now = new Date().toISOString();
+      await saveTask({
+        id: `task-ms-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        title: ms.title,
+        notes: `Milestone for goal: ${goal.title}`,
+        date: today,
+        block: getCurrentDayBlock(),
+        priority: goal.priority,
+        category: goal.category,
+        estimatedMinutes: 30,
+        recurrence: 'none',
+        completed: false,
+        goalId: goal.id,
+        order: data.tasks.filter((t) => t.date === today).length,
+        createdAt: now,
+        updatedAt: now,
+      });
+      playInterfaceSound('toggle');
+      triggerMicroHaptic('detent');
+      pushToast({
+        title: 'Dispatched to Today’s Planner',
+        description: `"${ms.title}" added (30m).`,
+        tone: 'success',
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Could not schedule milestone',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    }
+  };
+
+  const handleStatusChange = async (
+    status: GoalStatus,
+    event?: React.MouseEvent<HTMLElement>,
+  ) => {
+    const rect = event?.currentTarget?.getBoundingClientRect();
+    const x = rect && rect.width > 0 ? rect.left + rect.width / 2 : window.innerWidth / 2;
+    const y = rect && rect.height > 0 ? rect.top + rect.height / 2 : window.innerHeight * 0.25;
+    try {
+      await saveGoal({ ...goal, status, updatedAt: new Date().toISOString() });
+      if (status === 'completed') {
+        playInterfaceSound('burst');
+        triggerMicroHaptic('detent');
+        emitMechaVfx({
+          x,
+          y,
+          color: '#2CF6FF',
+          xpLabel: '+120 XP',
+          sparkCount: 22,
+        });
+      }
+    } catch (err) {
+      pushToast({
+        title: 'Could not update goal status',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        tone: 'error',
+      });
+    }
   };
 
   async function handleAddReflection(e: React.FormEvent) {
@@ -1257,12 +1518,12 @@ export const GoalDetailPage: React.FC = () => {
                 AI Breakdown
               </Button>
               {goal.status !== 'completed' ? (
-                <Button size="sm" onClick={() => handleStatusChange('completed')}>
+                <Button size="sm" onClick={(e) => void handleStatusChange('completed', e)}>
                   <Flag className="w-3.5 h-3.5" />
                   Complete (+120 XP)
                 </Button>
               ) : (
-                <Button size="sm" variant="secondary" onClick={() => handleStatusChange('active')}>
+                <Button size="sm" variant="secondary" onClick={(e) => void handleStatusChange('active', e)}>
                   Reopen
                 </Button>
               )}
@@ -1284,11 +1545,70 @@ export const GoalDetailPage: React.FC = () => {
 
           <SegmentedGauge percent={prog.percentComplete} segments={16} height={5} label="Goal milestone progress" />
 
-          <form onSubmit={handleAddMilestone} className="flex gap-2">
+          {milestones.length === 0 ? (
+            <p className="text-xs text-[var(--ink-muted)] py-2">
+              No milestones yet. Add one below or use AI Breakdown.
+            </p>
+          ) : (
+            <ul className="space-y-1.5">
+              {milestones.map((m) => {
+                const dispatchedToday = !m.completed && data.tasks.some(
+                  (t) => t.date === today && !t.completed && t.title.trim().toLowerCase() === m.title.trim().toLowerCase(),
+                );
+                return (
+                  <li key={m.id} className="px-2.5 py-1.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)] flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={(e) => void handleToggleMilestoneWithVfx(m, e)}
+                      className="flex items-center gap-2 text-left flex-1 min-w-0 cursor-pointer min-h-[28px]"
+                    >
+                      {m.completed ? (
+                        <CheckCircle2 className="w-4 h-4 text-[var(--signal-emerald)] shrink-0" />
+                      ) : (
+                        <Circle className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />
+                      )}
+                      <div className="min-w-0">
+                        <p className={`text-xs font-medium ${m.completed ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'}`}>
+                          {m.title}
+                        </p>
+                        {m.dueDate && <p className="text-[10px] font-mono text-[var(--ink-muted)]">Checkpoint: {m.dueDate}</p>}
+                      </div>
+                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {!m.completed && (
+                        <button
+                          type="button"
+                          onClick={() => void handleDispatchMilestoneToToday(m)}
+                          data-testid={`goal-detail-milestone-to-today-${m.id}`}
+                          className={`font-mono text-[9.5px] uppercase tracking-[0.08em] px-1.5 py-0.5 border transition-colors cursor-pointer ${
+                            dispatchedToday
+                              ? 'border-[var(--signal-emerald)]/45 text-[var(--signal-emerald)] bg-[var(--signal-emerald)]/8'
+                              : 'border-[var(--border-subtle)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)] hover:border-[var(--accent-primary)]/60'
+                          }`}
+                        >
+                          {dispatchedToday ? 'In Today ✓' : '→ Today'}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteMilestone(m)}
+                        aria-label={`Delete milestone ${m.title}`}
+                        className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          <form onSubmit={handleAddMilestone} className="flex gap-2 pt-1">
             <div className="flex-1">
               <Input
                 aria-label="New milestone title"
-                placeholder="Add a concrete milestone..."
+                placeholder="Add milestone and press Enter…"
                 value={newMilestoneTitle}
                 onChange={(e) => setNewMilestoneTitle(e.target.value)}
               />
@@ -1297,44 +1617,6 @@ export const GoalDetailPage: React.FC = () => {
               {savingMilestone ? 'Adding...' : 'Add'}
             </Button>
           </form>
-
-          {milestones.length === 0 ? (
-            <p className="text-xs text-[var(--ink-muted)] py-2">
-              No milestones yet. Add one above or use AI Breakdown.
-            </p>
-          ) : (
-            <ul className="space-y-1.5">
-              {milestones.map((m) => (
-                <li key={m.id} className="px-2.5 py-1.5 chamfer-xs bg-[var(--surface-canvas)] border border-[var(--border-subtle)] flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => toggleMilestone(m)}
-                    className="flex items-center gap-2 text-left flex-1 cursor-pointer min-h-[28px]"
-                  >
-                    {m.completed ? (
-                      <CheckCircle2 className="w-4 h-4 text-[var(--signal-emerald)] shrink-0" />
-                    ) : (
-                      <Circle className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />
-                    )}
-                    <div className="min-w-0">
-                      <p className={`text-xs font-medium ${m.completed ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'}`}>
-                        {m.title}
-                      </p>
-                      {m.dueDate && <p className="text-[10px] font-mono text-[var(--ink-muted)]">Checkpoint: {m.dueDate}</p>}
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDeleteMilestone(m)}
-                    aria-label={`Delete milestone ${m.title}`}
-                    className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
         </ChamferPanel>
 
         <div className="lg:col-span-5 space-y-3 min-w-0">
